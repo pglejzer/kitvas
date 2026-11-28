@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { realpathSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createDraftCommand, createStudioCommand, runCli } from '../../../src/cli/index.ts';
@@ -113,6 +113,21 @@ test('with a draft name the link opens that draft; an unknown draft is an error'
   assert.equal(h.data().fallbackUrl, fallback);
   assert.equal(await h.run('studio', 'nope'), 9);
   assert.equal(await h.run('studio', 'Not_A_Slug'), 2);
+});
+
+test('draft new and draft version mark the version a skill writes; kitvas studio <slug> hands it over', async () => {
+  const h = harness(fakeLifecycle().deps);
+  const file = join(h.io.cwd, '.kitvas', 'drafts', 'shop', 'draft.json');
+  const writing = (): unknown =>
+    (JSON.parse(readFileSync(file, 'utf8')) as { writing?: unknown }).writing;
+  await h.run('draft', 'new', 'shop', '--title', 'Shop');
+  assert.equal(writing(), 1);
+  assert.equal(await h.run('studio', 'shop', '--json'), 0);
+  assert.equal(writing(), undefined);
+  await h.run('draft', 'version', 'shop');
+  assert.equal(writing(), 2);
+  assert.equal(await h.run('studio', 'shop', '--json'), 0);
+  assert.equal(writing(), undefined);
 });
 
 test("with --kit the link opens that kit's page", async () => {

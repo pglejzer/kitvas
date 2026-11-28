@@ -263,6 +263,8 @@ const PANEL_TEXT_KEYS = [
   'unsave',
   'unsave.refused',
   'unsave.failed',
+  'writing',
+  'writing.anyway',
   'undo',
   'redo',
   'menu.copy-location',

@@ -18,6 +18,8 @@ export type History = {
   keepMine(): Promise<void>;
   /** The conflict choice "keep theirs": the gesture is dropped, the new ETag kept. */
   keepTheirs(): void;
+  /** "Edit anyway" after `DRAFT_WRITING`: the failed change again, with `anyway`. */
+  editAnyway(): Promise<void>;
 };
 
 export type EditorContext = {

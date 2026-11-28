@@ -95,7 +95,13 @@ export type Refused = { gesture: Gesture; index: number; reason: Refusal };
  * A change, an undo or a redo the studio did not save: the request got no answer, or an error
  * (ADR 0061). Both stacks stay as they were; the next answered request clears it.
  */
-export type Failed = { kind: 'apply' | 'undo' | 'redo'; gesture: Gesture; status: number };
+/** `code` is the server's error code, when it gave one (`DRAFT_WRITING`: a skill writes the version). */
+export type Failed = {
+  kind: 'apply' | 'undo' | 'redo';
+  gesture: Gesture;
+  status: number;
+  code: string | null;
+};
 
 export type EditorState = {
   slug: string;

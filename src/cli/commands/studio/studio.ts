@@ -3,7 +3,7 @@
 // `status` and `stop`; `serve` runs the servers themselves and is what the detached process runs.
 
 import { realpathSync } from 'node:fs';
-import { type DraftStore, isSlug, loadDraft } from '../../../drafts/index.ts';
+import { type DraftStore, handOver, isSlug } from '../../../drafts/index.ts';
 import { KitvasError, loadSettings, type Translate } from '../../../shared/index.ts';
 import {
   ensureStudio,
@@ -83,7 +83,8 @@ async function start(
     if (!isSlug(slug)) {
       throw new KitvasError('USAGE', { detail: ctx.t('drafts.usage.slugInvalid', { name: slug }) });
     }
-    loadDraft(deps.draftsAt(project), slug);
+    // The skill hands the draft over here: the version it wrote is done, and the editor may start.
+    handOver(deps.draftsAt(project), slug);
   }
   const lifecycle = deps.lifecycle(project);
   const studio = await ensureStudio(lifecycle);

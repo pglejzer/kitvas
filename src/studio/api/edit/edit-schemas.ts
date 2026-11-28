@@ -330,6 +330,8 @@ export const EditRequestSchema = z.strictObject({
    * no longer `before`. A place that is gone is still refused.
    */
   force: z.boolean().optional(),
+  /** "Edit anyway": start a session on a version a skill is still writing (`DRAFT_WRITING`). */
+  anyway: z.boolean().optional(),
 });
 
 export const EditOutcomeSchema = z.discriminatedUnion('outcome', [

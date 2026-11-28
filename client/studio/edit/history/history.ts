@@ -318,6 +318,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     sent: Gesture,
     original: Gesture,
     force: boolean,
+    anyway = false,
   ): Promise<EditOutcome | null> {
     pending = { kind, original };
     store.set({ busy: true, conflict: null, refused: null });
@@ -328,13 +329,23 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     if (changes.length > 0) bridge.send({ type: 'preview', changes });
     const { edit, etags } = store.get();
     const request: EditRequest | null = edit
-      ? { version: edit.version, ops: sent.ops, etags, ...(force ? { force } : {}) }
+      ? {
+          version: edit.version,
+          ops: sent.ops,
+          etags,
+          ...(force ? { force } : {}),
+          ...(anyway ? { anyway } : {}),
+        }
       : null;
     const answer = request ? await io.post(slug, request) : null;
     if (!answer?.ok) {
       // Nothing was saved: the stacks stay, and the person is told (no answer, or an error).
       notTaken();
-      store.set({ busy: false, failed: { kind, gesture: sent, status: answer?.status ?? 0 } });
+      const code = answer && !answer.ok ? answer.code : null;
+      store.set({
+        busy: false,
+        failed: { kind, gesture: sent, status: answer?.status ?? 0, code },
+      });
       return null;
     }
     const outcome = answer.body;
@@ -393,6 +404,13 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         store.set({ etags: { ...etags, [outcome.file]: outcome.etag } });
         const kind = pending?.kind ?? 'apply';
         await submit(kind, gesture, pending?.original ?? gesture, true);
+      }),
+    editAnyway: () =>
+      enqueue(async () => {
+        const { failed } = store.get();
+        // Only the first change of a session meets a version a skill still writes.
+        if (failed?.code !== 'DRAFT_WRITING' || failed.kind !== 'apply') return;
+        await submit('apply', failed.gesture, failed.gesture, false, true);
       }),
     keepTheirs() {
       const { conflict, etags, undo, redo } = store.get();

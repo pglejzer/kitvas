@@ -318,6 +318,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
             ops: body.ops,
             etags: body.etags,
             ...(body.force === undefined ? {} : { force: body.force }),
+            ...(body.anyway === undefined ? {} : { anyway: body.anyway }),
           },
         );
         if (outcome.outcome !== 'applied') return { status: 200, body: outcome };

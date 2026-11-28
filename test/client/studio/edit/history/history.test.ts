@@ -420,6 +420,24 @@ test('keep mine sends the same ops with force and the conflict etag', async () =
   assert.equal(store.get().redo.length, 1);
 });
 
+test('a version a skill still writes keeps the change back until Edit anyway sends it again', async () => {
+  const writing: Answer<EditOutcome> = { ok: false, status: 409, code: 'DRAFT_WRITING' };
+  const { store, history, requests } = setup([writing, applied()]);
+  const op = gap('13px', '8px');
+  await history.apply(gesture(op));
+  assert.equal(store.get().failed?.code, 'DRAFT_WRITING');
+  assert.equal(store.get().undo.length, 0);
+  await history.editAnyway();
+  assert.equal(requests[0]?.anyway, undefined);
+  assert.equal(requests[1]?.anyway, true);
+  assert.deepEqual(requests[1]?.ops, [op]);
+  assert.equal(store.get().failed, null);
+  assert.equal(store.get().undo.length, 1);
+  // Only that refusal is answered by it: another failure sends nothing again.
+  await history.editAnyway();
+  assert.equal(requests.length, 2);
+});
+
 test('keep theirs on an undo drops the gesture and takes their etag', async () => {
   const { store, history, requests } = setup([applied(), conflictAnswer()]);
   await history.apply(gesture(gap('13px', '8px')));

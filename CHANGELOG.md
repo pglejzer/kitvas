@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - A check no longer reads a page halfway through an entrance animation: every animation and transition that ends is put at its end before the page is measured and shot. A text that fades in was reported as low contrast, and the shots came out faded.
 - `ux/current-page` no longer fires on a landing page, whose navigation holds no link to the page itself.
 - `ux/dead-control` no longer fires on a button that scrolls the page to a section: a scroll counts as what the press did, also a smooth one.
+- The editor no longer starts on a version a skill is still writing, which left an unfinished copy as the next version: `draft new`, `draft version`, `rework new` and `craft new` mark the version until `kitvas studio <slug>` hands the draft over, and a change made before that says so and offers "Edit anyway".
 
 ## [1.1.0] - 2026-11-28
 
