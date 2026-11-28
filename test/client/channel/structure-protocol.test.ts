@@ -289,7 +289,7 @@ test('a carry past the edge tells its phase, the source, the point, the buttons 
 });
 
 test('the page says how a carry ended, or that the pointer is back over the frame', () => {
-  for (const how of ['dropped', 'cancelled', 'back']) {
+  for (const how of ['dropped', 'taken', 'cancelled', 'back']) {
     const fields = { type: 'carried', how };
     assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
     // And through the whole channel, as the frame hears it.
@@ -303,23 +303,45 @@ test('the page says how a carry ended, or that the pointer is back over the fram
   assert.equal(parseStructureFrame({ type: 'carried', how: 'dropped' }, CHANNEL), undefined);
 });
 
-test('the page asks a spare frame for one element alone, or for the whole page again', () => {
+test('a carry with Alt held goes into a card as a copy, and that card drops it as one', () => {
+  const copy = { kind: 'move', ids: [id], copy: true };
+  const drag = { type: 'drag', phase: 'start', source: copy, x: 10, y: 20 };
+  assert.deepEqual(parseStructureStudio(drag, CHANNEL), { ...head, ...drag });
+  const drop = { type: 'drop', source: copy, anchor: row, place: 'after' };
+  assert.deepEqual(parseStructureFrame(drop, CHANNEL), { ...head, ...drop });
+  // Anything but `true` is a move, as a source without it is.
+  for (const value of [false, 'yes', 1]) {
+    const source = { kind: 'move', ids: [id], copy: value };
+    assert.deepEqual(parseStructureFrame({ ...drop, source }, CHANNEL), {
+      ...head,
+      ...drop,
+      source: { kind: 'move', ids: [id] },
+    });
+  }
+});
+
+test('the page asks a spare frame for the carried elements alone, or for the whole page again', () => {
   const good = [
-    { type: 'only', request: 3, id },
-    { type: 'only', request: 0, id: null },
+    { type: 'only', request: 3, ids: [id] },
+    { type: 'only', request: 4, ids: [id, row] },
+    { type: 'only', request: 0, ids: null },
   ];
   for (const fields of good) {
     assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
     assert.deepEqual(parseStudioMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
   }
   const bad = [
-    { type: 'only', request: -1, id },
-    { type: 'only', request: 1.5, id },
-    { type: 'only', request: '3', id },
-    { type: 'only', id },
-    { type: 'only', request: 3, id: '<b>' },
-    { type: 'only', request: 3, id: 4 },
+    { type: 'only', request: -1, ids: [id] },
+    { type: 'only', request: 1.5, ids: [id] },
+    { type: 'only', request: '3', ids: [id] },
+    { type: 'only', ids: [id] },
+    { type: 'only', request: 3, ids: ['<b>'] },
+    { type: 'only', request: 3, ids: [4] },
+    { type: 'only', request: 3, ids: [] },
+    { type: 'only', request: 3, ids: id },
     { type: 'only', request: 3 },
+    // The message before the fix wave named one element.
+    { type: 'only', request: 3, id },
   ];
   for (const [index, fields] of bad.entries()) {
     assert.equal(parseStructureStudio(fields, CHANNEL), undefined, `only ${index}`);

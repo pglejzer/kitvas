@@ -5,10 +5,11 @@ import { paintOut, reachOf, thingOf } from '../../../../client/frame/page/thing.
 
 const PLAIN = { style: 'none', width: 0, offset: 0 };
 
-test('a frame is asked for a thing by its name and the width of its box', () => {
+test('a frame is asked for a thing by its name, the width of its box and whether it hugs', () => {
   const card = thingOf('?state=filled&thing=PriceCard&box=320');
-  assert.deepEqual(card, { name: 'PriceCard', box: 320 });
-  assert.deepEqual(thingOf('?box=2560&thing=A'), { name: 'A', box: 2560 });
+  assert.deepEqual(card, { name: 'PriceCard', box: 320, fit: false });
+  assert.deepEqual(thingOf('?box=2560&thing=A'), { name: 'A', box: 2560, fit: false });
+  assert.deepEqual(thingOf('?thing=A&box=320&fit=1'), { name: 'A', box: 320, fit: true });
   for (const search of [
     '',
     '?state=filled',

@@ -9,7 +9,7 @@
 //
 // Past the frame's edge the page owns a drag of the frame's (plan 31): the frame tells it where the
 // pointer is (`carry`) and the page tells the frame how it ended (`carried`). A spare frame shows
-// the carried element alone for the board (`only`, answered by `only-box`).
+// the carried elements alone for the board (`only`, answered by `only-box`).
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import type { FrameBox } from './canvas-protocol.ts';
@@ -46,8 +46,11 @@ export type Place = (typeof PLACES)[number];
  */
 export const CARRY_PHASES = ['out', 'move', 'in', 'end', 'cancel'] as const;
 export type CarryPhase = (typeof CARRY_PHASES)[number];
-/** The page's word on a carried drag: it dropped it, it cancelled it, the pointer is back. */
-export const CARRIED = ['dropped', 'cancelled', 'back'] as const;
+/**
+ * The page's word on a carried drag: it dropped it, it took a move of it out of the page (let go
+ * on the board), it cancelled it, the pointer is back.
+ */
+export const CARRIED = ['dropped', 'taken', 'cancelled', 'back'] as const;
 export type Carried = (typeof CARRIED)[number];
 
 /** What the frame needs of one element to offer drop slots (from `GET …/structure`). */
@@ -77,7 +80,13 @@ export type FrameEntry = {
 /** One step of a kit scale, its size in CSS pixels as the frame computes it. */
 export type ScaleStep = { name: string; var: string; px: number };
 
-export type DragSource = { kind: 'move'; ids: string[] } | { kind: 'insert'; label: string };
+/**
+ * What a drag carries. `copy`: Alt is held over the card a carry went into (plan 31): the card's
+ * drop gives it back, and the elements stay where they are while a copy lands at the slot.
+ */
+export type DragSource =
+  | { kind: 'move'; ids: string[]; copy?: true }
+  | { kind: 'insert'; label: string };
 export type DragPhase = 'start' | 'move' | 'end' | 'cancel';
 export type HandleValue = { token: string } | { raw: string };
 
@@ -115,15 +124,18 @@ export type StructureStudioMessage = Head &
      */
     | { type: 'handles'; on: boolean; blocked: string[]; stepped: string[] }
     /**
-     * A carried drag ended on the page (`dropped`, `cancelled`): the frame puts its part away and
-     * drops nothing. `back`: the pointer is over the frame again, which shows its slots.
+     * A carried drag ended on the page (`dropped`, `taken`, `cancelled`): the frame puts its part
+     * away and drops nothing. `taken`: the moved elements left the page, so the frame hides them
+     * until its build (or a `drop-back`). `back`: the pointer is over the frame again, which shows
+     * its slots.
      */
     | { type: 'carried'; how: Carried }
     /**
-     * Show the first element that carries `id` alone, at the view's top left, and answer
-     * `only-box`; `null` shows the whole page again.
+     * Show the first element that carries each of `ids` alone, as they stand to each other, with
+     * the box around them at the view's top left, and answer `only-box`; `null` shows the whole
+     * page again.
      */
-    | { type: 'only'; request: number; id: string | null }
+    | { type: 'only'; request: number; ids: string[] | null }
   );
 
 export type StructureFrameMessage = Head &
@@ -170,7 +182,7 @@ export type StructureFrameMessage = Head &
         buttons: number;
         alt: boolean;
       }
-    /** The answer to `only`: the element's box in the frame's view, or `null` without it. */
+    /** The answer to `only`: the elements' box in the frame's view, or `null` without them. */
     | { type: 'only-box'; request: number; box: FrameBox | null }
   );
 
@@ -268,7 +280,8 @@ function scale(value: unknown): ScaleStep[] | undefined {
 function source(value: unknown): DragSource | undefined {
   if (!isObject(value)) return undefined;
   if (value.kind === 'move' && isIds(value.ids) && value.ids.length > 0) {
-    return { kind: 'move', ids: [...value.ids] };
+    const copy = value.copy === true ? { copy: true as const } : {};
+    return { kind: 'move', ids: [...value.ids], ...copy };
   }
   if (value.kind === 'insert' && typeof value.label === 'string') {
     return value.label.length > 0 && value.label.length <= MAX_LABEL
@@ -416,9 +429,12 @@ export function parseStructureStudio(
       return how ? { ...head, type: 'carried', how } : undefined;
     }
     case 'only': {
-      const { request, id } = message;
-      if (!isCount(request) || !(id === null || isId(id))) return undefined;
-      return { ...head, type: 'only', request, id };
+      const { request, ids } = message;
+      if (!isCount(request)) return undefined;
+      if (ids === null) return { ...head, type: 'only', request, ids };
+      return isIds(ids) && ids.length > 0
+        ? { ...head, type: 'only', request, ids: [...ids] }
+        : undefined;
     }
     default:
       return undefined;

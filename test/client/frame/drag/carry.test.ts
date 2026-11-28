@@ -258,6 +258,42 @@ test('dropped or cancelled by the page, the frame puts the drag away and posts n
   }
 });
 
+test('a move the page took out onto the board ends the drag, and the frame hides what it dragged', () => {
+  const b = bench();
+  out(b);
+  assert.equal(b.session.carried('taken'), true);
+  assert.equal(b.session.active(), false);
+  assert.deepEqual(b.posted, [carry('out', -20, 120)]);
+  assert.deepEqual(b.log, ['started', 'ended']);
+  assert.deepEqual(b.heard, ['end released kept']);
+  // Dropped (a copy, or into another card), cancelled or back: nothing hides.
+  for (const how of ['dropped', 'cancelled', 'back'] as const) {
+    const other = bench();
+    out(other);
+    assert.equal(other.session.carried(how), false, how);
+  }
+  // With no carry running nothing was taken.
+  assert.equal(bench().session.carried('taken'), false);
+});
+
+test('a release the frame heard itself (it holds the pointer) is still taken when the page says so', () => {
+  const b = bench();
+  out(b);
+  b.set.down = UP;
+  b.session.release(at(-60, 140));
+  assert.equal(b.session.active(), false);
+  // The page let it go on the board: the frame hides what it dragged, once.
+  assert.equal(b.session.carried('taken'), true);
+  assert.equal(b.session.carried('taken'), false);
+  // A copy the page let go: nothing hides.
+  const copy = bench();
+  out(copy);
+  copy.set.down = UP;
+  copy.session.release(at(-60, 140));
+  assert.equal(copy.session.carried('dropped'), false);
+  assert.deepEqual(copy.heard, ['end released kept'], 'its end is told once');
+});
+
 test('back over the card, the page says so and the frame shows its slots again', () => {
   const b = bench();
   out(b);

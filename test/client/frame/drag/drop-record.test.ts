@@ -155,6 +155,26 @@ test('a parent that left the page with a build gets nothing put into it', () => 
   assert.deepEqual(names(header), ['rest']);
 });
 
+test('what a drop hid where it stands shows again with back, once, and never after forget', () => {
+  const header = box('stack', 'rest');
+  const card = box('title');
+  const record = createDropRecord<Leaf>();
+  const shown: string[] = [];
+  record.note([first(header)]);
+  card.insertBefore(first(header), null);
+  record.keep(() => shown.push('rest'));
+  record.back();
+  assert.deepEqual(names(header), ['stack', 'rest']);
+  assert.deepEqual(shown, ['rest']);
+  record.back();
+  assert.deepEqual(shown, ['rest'], 'once');
+  // The build replaced the page: what it hid left with it.
+  record.keep(() => shown.push('again'));
+  record.forget();
+  record.back();
+  assert.deepEqual(shown, ['rest']);
+});
+
 test('when the next sibling is gone, the node goes last in its old parent', () => {
   const header = box('stack', 'rest');
   const card = box('title');

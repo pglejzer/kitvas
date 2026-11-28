@@ -22,6 +22,7 @@ import type {
   StructureStudioMessage,
 } from '../../channel/structure-protocol.ts';
 import { carried, copyOfPick } from '../edit/items.ts';
+import { labelName } from '../edit/label.ts';
 import { elementsWith } from '../edit/tree.ts';
 import { hold } from '../page/busy.ts';
 import { boxOf, takenBy } from '../page/rect.ts';
@@ -30,7 +31,7 @@ import { createCursor } from './gesture/cursor.ts';
 import type { GestureEnd, GestureLog } from './gesture/gesture-log.ts';
 import { createRectLayer } from './gesture/rect-layer.ts';
 import { createDropRecord } from './motion/drop-record.ts';
-import { dim, placeDrop, placeholderOf, showDrop } from './motion/preview.ts';
+import { dim, hide, placeDrop, placeholderOf, showDrop } from './motion/preview.ts';
 import {
   chainOf,
   draggedOf,
@@ -93,7 +94,10 @@ export type Drag = {
    * back where they stood and its placeholder leaves.
    */
   dropBack(): void;
-  /** The page's word on a carried drag: dropped or cancelled there, or the pointer is back. */
+  /**
+   * The page's word on a carried drag: dropped, taken out or cancelled there, or the pointer is
+   * back. Taken out, the moved elements hide until the build (`swapped`) or a `dropBack`.
+   */
   carried(how: Carried): void;
 };
 
@@ -166,10 +170,14 @@ export function createDrag(deps: DragDeps): Drag {
   }
 
   function preview(source: DragSource, slot: Slot): void {
-    if (source.kind === 'insert') {
+    // An insert, a copy, or an element this page does not have (a thing's, carried in, plan 31):
+    // a placeholder holds the slot until the build shows what lands there.
+    if (source.kind === 'insert' || source.copy === true || moved.length === 0) {
       const anchor = firstOf([slot.anchor])[0];
       if (!anchor) return;
-      placeholder = placeholderOf(source.label);
+      placeholder = placeholderOf(
+        source.kind === 'insert' ? source.label : labelName(source.ids[0] ?? ''),
+      );
       dropped.note([placeholder]);
       showDrop([placeholder], anchor, slot.place);
       return;
@@ -482,6 +490,10 @@ export function createDrag(deps: DragDeps): Drag {
       placeholder = undefined;
     },
 
-    carried: (how) => session.carried(how),
+    carried(how) {
+      // They left the page: kept with the drop's record, so the build forgets them and a refusal
+      // shows them again where they stand.
+      if (session.carried(how)) dropped.keep(hide(moved));
+    },
   };
 }

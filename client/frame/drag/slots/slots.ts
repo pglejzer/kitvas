@@ -69,7 +69,17 @@ export type SlotSource = {
   interactive: boolean;
   /** The slot root the dragged element sits in: it may only move inside that one. */
   slot: string | null;
+  /**
+   * The lists around a moved element (`FrameEntry.lists`): it goes only where the same lists are
+   * around the place, as one element in a list item's template is in every item. None for an
+   * insert, which may go into an item.
+   */
+  lists?: readonly string[] | null;
 };
+
+/** The same lists around two places, or both uncounted. */
+const sameLists = (a: readonly string[] | null, b: readonly string[] | null): boolean =>
+  a === null || b === null ? a === b : a.length === b.length && a.every((id, at) => id === b[at]);
 
 /** Near an element's edge the drop goes beside it, not into it: in pixels, at most a quarter. */
 const EDGE = 8;
@@ -253,7 +263,9 @@ function halfOf(point: Point, box: Box, flow: Flow): 'before' | 'after' {
  * - inside an element only when it `accepts`; when it has no element children it must also have
  *   no text of its own (a drop there would make it mixed);
  * - an interactive source never under an interactive element;
- * - nothing into or out of a slot: the nearest slot root around the place is the source's own.
+ * - nothing into or out of a slot: the nearest slot root around the place is the source's own;
+ * - a moved element only where the lists around the place are its own, never into a list item's
+ *   template from outside it.
  * Near an element's edge the drop goes beside it, so two boxes that touch still have a slot
  * between them; elsewhere on a container it goes inside.
  * `depth`: only the first `depth` elements of the chain may take the drop (`heldSearches`); the
@@ -273,6 +285,7 @@ export function chooseSlot(
   const hosts = (index: number): boolean => {
     const entry = entries.get(chain[index]?.id ?? '');
     if (!entry || entry.mixed) return false;
+    if (source.lists !== undefined && !sameLists(entry.lists, source.lists)) return false;
     let slot: string | null = null;
     for (const node of chain.slice(index)) {
       const around = entries.get(node.id);

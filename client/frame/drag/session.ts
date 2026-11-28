@@ -4,7 +4,8 @@
 //
 // A drag of the frame's own pointer that goes past the frame's view is carried (plan 31, CB2):
 // the page owns it from there. The frame tells the page where the pointer is (`carry`), shows no
-// slot until the pointer is back, and drops nothing itself; the page ends it (`carried`).
+// slot until the pointer is back, and drops nothing itself; the page ends it (`carried`), and when
+// it took a move out of the page (`taken`), the frame hides what it dragged until its build.
 
 import { samePath } from '../../../src/shared/values/paths.ts';
 import type { CopyRef, EditFrameMessage } from '../../channel/edit-protocol.ts';
@@ -213,8 +214,11 @@ export type Session = {
   note(why: GestureEnd): void;
   /** The pointer of a drag is past the frame's view: the page owns the drag. */
   out(): boolean;
-  /** The page's word on a carried drag: dropped or cancelled there, or the pointer is back. */
-  carried(how: Carried): void;
+  /**
+   * The page's word on a carried drag: dropped, taken out or cancelled there, or the pointer is
+   * back. `true` when a running carry was taken out: the frame hides what it dragged.
+   */
+  carried(how: Carried): boolean;
 };
 
 /**
@@ -241,6 +245,8 @@ export function createSession(env: SessionEnv): Session {
   let state: State = IDLE;
   /** A `carry` `move` waits for the next frame. */
   let queued = false;
+  /** This frame heard a carried drag's release and told the page: the page's word comes next. */
+  let told = false;
 
   function carry(phase: CarryPhase, source: DragSource, at: Point): void {
     env.post({ ...head, type: 'carry', phase, source, x: at.x, y: at.y, ...env.down() });
@@ -248,8 +254,10 @@ export function createSession(env: SessionEnv): Session {
 
   function slotFor(source: DragSource, point: Point): Slot | null {
     const slot = env.slot(point, source);
-    // Next to itself is no place to go.
-    if (slot && source.kind === 'move' && source.ids.includes(slot.anchor)) return null;
+    // Next to itself is no place to go; a copy may lie next to its original.
+    if (slot && source.kind === 'move' && !source.copy && source.ids.includes(slot.anchor)) {
+      return null;
+    }
     return slot;
   }
 
@@ -266,7 +274,7 @@ export function createSession(env: SessionEnv): Session {
 
   function stays(source: DragSource, slot: Slot): boolean {
     const first = source.kind === 'move' ? source.ids[0] : undefined;
-    if (source.kind !== 'move' || first === undefined) return false;
+    if (source.kind !== 'move' || source.copy || first === undefined) return false;
     return samePlace(source.ids, slot, env.family(first));
   }
 
@@ -283,6 +291,7 @@ export function createSession(env: SessionEnv): Session {
   /** A carried drag ends on the frame's side: the page hears where, and drops it. */
   function tell(source: DragSource, at: Point, why: GestureEnd): void {
     putAway();
+    told = true;
     carry('end', source, at);
     env.log?.end(why, true);
   }
@@ -462,16 +471,23 @@ export function createSession(env: SessionEnv): Session {
     out: () => state.kind === 'drag' && state.out !== null,
 
     carried(how) {
-      if (state.kind !== 'drag' || !state.out) return;
+      // The frame ended the drag itself (it holds the pointer): only taken is left to do.
+      if (told && state.kind === 'idle') {
+        told = false;
+        return how === 'taken';
+      }
+      if (state.kind !== 'drag' || !state.out) return false;
       if (how === 'back') {
         const at = state.out;
         state = { ...state, out: null };
         env.indicate(slotFor(state.source, at));
-        return;
+        return false;
       }
       putAway();
-      // Dropped, the page took the drag; cancelled, it was Esc there.
-      env.log?.end(how === 'dropped' ? 'released' : 'escape', how === 'dropped');
+      // Dropped or taken, the page took the drag; cancelled, it was Esc there.
+      const took = how !== 'cancelled';
+      env.log?.end(took ? 'released' : 'escape', took);
+      return how === 'taken';
     },
   };
 }

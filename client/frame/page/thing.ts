@@ -1,6 +1,7 @@
 // One thing of the board in a frame (plan 30, C5). A frame of the version's build asked for one
 // thing (`?thing=<Name>&box=<px>`) draws that thing alone (the entry, `src/render/domain/mount.ts`,
-// marks `<html data-thing="shown|missing">`). Here the body is the thing's box wide and keeps
+// marks `<html data-thing="shown|missing">`). Here the body is the thing's box wide (with `fit`, as wide as
+// what it holds and at most the box: a component from the palette) and keeps
 // `MAX_REACH` of room on every side, so the box's top left is at that room's corner and nothing a
 // shadow draws runs off the frame. The frame tells the studio the box's size and how far its
 // shadows and outlines reach past it: after the first render, after every render and build taken
@@ -10,13 +11,17 @@
 import { MAX_BOX, THING_NAME } from '../../../src/shared/values/board.ts';
 import { type FrameMessage, MAX_REACH, type Reach } from '../../channel/protocol.ts';
 
-/** The thing an address asks for, and its box's width; `undefined` for any other address. */
-export function thingOf(search: string): { name: string; box: number } | undefined {
+/**
+ * The thing an address asks for, its box's width and whether the box hugs what it holds (`fit`);
+ * `undefined` for any other address.
+ */
+export function thingOf(search: string): { name: string; box: number; fit: boolean } | undefined {
   const query = new URLSearchParams(search);
   const name = query.get('thing');
   const box = Number(query.get('box'));
   if (name === null || !THING_NAME.test(name)) return undefined;
-  return Number.isInteger(box) && box >= 1 && box <= MAX_BOX ? { name, box } : undefined;
+  const fit = query.get('fit') === '1';
+  return Number.isInteger(box) && box >= 1 && box <= MAX_BOX ? { name, box, fit } : undefined;
 }
 
 /** Four sides: a rectangle's edges in the frame's viewport, or how far something goes past them. */
@@ -107,9 +112,11 @@ export type ThingDeps = {
   post(message: FrameMessage): void;
   name: string;
   box: number;
+  /** The box hugs what it holds, at most `box` wide (a component from the palette). */
+  fit: boolean;
 };
 
-export function createThing({ channel, post, name, box }: ThingDeps): ThingFrame {
+export function createThing({ channel, post, name, box, fit }: ThingDeps): ThingFrame {
   const root = document.documentElement;
   // Inline, so the kit's own rules for the body do not move the box from the room's corner. The
   // page never scrolls: what it would scroll to is cut off by the studio all the same.
@@ -118,7 +125,8 @@ export function createThing({ channel, post, name, box }: ThingDeps): ThingFrame
   body.setProperty('box-sizing', 'content-box');
   body.setProperty('margin', '0');
   body.setProperty('padding', `${MAX_REACH}px`);
-  body.setProperty('width', `${box}px`);
+  body.setProperty(fit ? 'max-width' : 'width', `${box}px`);
+  if (fit) body.setProperty('width', 'fit-content');
 
   /** The thing's root element (C2: `board/<Name>:div`), while the page draws it. */
   const find = (): HTMLElement | null =>

@@ -1,7 +1,8 @@
 // What a drag shows on the page's own elements (spec 4b, decision 11; plan 14, task C2): the
-// dragged elements dimmed, a dropped element moved at once with the motion of `flip.ts`, and a
-// placeholder for a component the build has not rendered yet. Only the frame's DOM changes, and
-// only until the build replaces the page: nothing here is written to the draft.
+// dragged elements dimmed, a dropped element moved at once with the motion of `flip.ts`, a
+// placeholder for a component the build has not rendered yet, and the elements of a move taken out
+// of the page hidden. Only the frame's DOM changes, and only until the build replaces the page:
+// nothing here is written to the draft.
 
 import type { Place } from '../../../channel/structure-protocol.ts';
 import { boxOf } from '../../page/rect.ts';
@@ -69,15 +70,30 @@ function put(anchor: Element, place: Place, nodes: Element[]): void {
 
 const canAnimate = (element: Element): boolean => typeof element.animate === 'function';
 
-/** Shows the dragged elements as lifted. An animation, so no style of theirs is changed. */
-export function dim(elements: Element[]): () => void {
-  const frames = [{ opacity: DIMMED }, { opacity: DIMMED }];
+/**
+ * Keeps `look` on the elements until the answer is called. An animation, so no style of theirs is
+ * changed, and the build's new elements never have it.
+ */
+function keepLook(elements: Element[], look: Keyframe): () => void {
   const held = elements
     .filter(canAnimate)
-    .map((element) => element.animate(frames, { duration: 1, fill: 'forwards' }));
+    .map((element) => element.animate([look, look], { duration: 1, fill: 'forwards' }));
   return () => {
     for (const animation of held) animation.cancel();
   };
+}
+
+/** Shows the dragged elements as lifted. */
+export function dim(elements: Element[]): () => void {
+  return keepLook(elements, { opacity: DIMMED });
+}
+
+/**
+ * Hides the elements of a move the page took out onto the board (plan 31) until the build
+ * replaces them: the page closes up around them at once, as it does with the build.
+ */
+export function hide(elements: Element[]): () => void {
+  return keepLook(elements, { display: 'none' });
 }
 
 /** Only sliding: a moved element's new size is the layout's, not something to stretch into. */

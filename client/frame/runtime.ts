@@ -252,8 +252,8 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'flash') flash.show(message.ids);
     else if (message.type === 'swap') swap.ask(message.live);
     else if (message.type === 'only') {
-      const { request, id } = message;
-      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(id) });
+      const { request, ids } = message;
+      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(ids) });
     } else if (isLiveStudio(message)) {
       if (message.type === 'force') {
         const { ids, state } = message;

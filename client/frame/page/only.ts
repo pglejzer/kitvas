@@ -1,32 +1,47 @@
 // The spare picture of a carry (plan 31, CB3). The moment a drag passes a card's edge the board
-// shows the element from the build the page already has: a spare frame of that build is told
-// `only`, hides everything but the element and what is inside it, scrolls the element's top left
-// to the view's top left and tells the element's box, and the studio cuts the frame down to it.
-// Hidden by `visibility`, from one style element of the frame's own, so nothing moves in the
-// layout and the element keeps the size and the look it has in the page. `null` shows the whole
-// page again, scrolled where it was.
+// shows the carried elements from the build the page already has: a spare frame of that build is
+// told `only`, hides everything but the elements and what is inside them, scrolls the top left of
+// the box around them to the view's top left and tells that box, and the studio cuts the frame
+// down to it. Hidden by `visibility`, from one style element of the frame's own, so nothing moves
+// in the layout and the elements keep the size, the look and the places they have in the page.
+// `null` shows the whole page again, scrolled where it was.
 
 import type { FrameBox } from '../../channel/canvas-protocol.ts';
 import { boxOf } from './canvas.ts';
 
 /**
- * The rules that hide everything in the body but the elements that carry `id` and what is inside
- * them. The protocol lets only an element id through, which never leaves the quotes.
+ * The rules that hide everything in the body but the elements that carry one of `ids` and what is
+ * inside them. The protocol lets only element ids through, which never leave the quotes.
  */
-export function onlyCss(id: string): string {
-  const at = `[data-ks="${id}"]`;
-  return `body *:not(${at}, ${at} *){visibility:hidden!important}${at}{visibility:visible!important}`;
+export function onlyCss(ids: readonly string[]): string {
+  const at = ids.map((id) => `[data-ks="${id}"]`);
+  const shown = at.join(', ');
+  const kept = [...at, ...at.map((one) => `${one} *`)].join(', ');
+  return `body *:not(${kept}){visibility:hidden!important}${shown}{visibility:visible!important}`;
+}
+
+/** The box around the elements, in the view's pixels. */
+function around(elements: readonly Element[]): FrameBox | null {
+  const rects = elements.map((element) => element.getBoundingClientRect());
+  const left = Math.min(...rects.map((rect) => rect.left));
+  const top = Math.min(...rects.map((rect) => rect.top));
+  const right = Math.max(...rects.map((rect) => rect.left + rect.width));
+  const bottom = Math.max(...rects.map((rect) => rect.top + rect.height));
+  return boxOf({ left, top, width: right - left, height: bottom - top });
 }
 
 export type Only = {
-  /** Shows the first element that carries `id` alone and answers its box; `null` with none. */
-  show(id: string | null): FrameBox | null;
+  /**
+   * Shows the first element that carries each of `ids` alone and answers the box around them;
+   * `null` with none of them, and for `null`.
+   */
+  show(ids: readonly string[] | null): FrameBox | null;
 };
 
 export function createOnly(doc: Document): Only {
   const page = doc.documentElement;
   let sheet: HTMLStyleElement | null = null;
-  /** Where the page was scrolled before it showed one element. */
+  /** Where the page was scrolled before it showed the elements alone. */
   let was = { left: 0, top: 0 };
 
   function whole(): void {
@@ -37,9 +52,9 @@ export function createOnly(doc: Document): Only {
   }
 
   return {
-    show(id) {
-      const element = id === null ? null : doc.querySelector(`[data-ks="${id}"]`);
-      if (id === null || !element) {
+    show(ids) {
+      const elements = (ids ?? []).flatMap((id) => doc.querySelector(`[data-ks="${id}"]`) ?? []);
+      if (ids === null || elements.length === 0) {
         whole();
         return null;
       }
@@ -48,11 +63,11 @@ export function createOnly(doc: Document): Only {
         sheet = doc.createElement('style');
         (doc.head ?? page).append(sheet);
       }
-      sheet.textContent = onlyCss(id);
-      // At once: a page that scrolls smoothly would show the element on its way.
-      const { left, top } = element.getBoundingClientRect();
-      page.scrollBy({ left, top, behavior: 'instant' });
-      return boxOf(element.getBoundingClientRect());
+      sheet.textContent = onlyCss(ids);
+      // At once: a page that scrolls smoothly would show the elements on their way.
+      const corner = around(elements);
+      page.scrollBy({ left: corner?.x ?? 0, top: corner?.y ?? 0, behavior: 'instant' });
+      return around(elements);
     },
   };
 }
