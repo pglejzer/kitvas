@@ -43,7 +43,7 @@ export type BriefDeps = {
   here?: ProjectSetup;
   /** The text of `.kitvas/decisions.md`; undefined when there is none. */
   decisions(): string | undefined;
-  /** Absolute path of the plugin's `reference/handoff-code.md`: the one path of the brief outside the project. */
+  /** Absolute path of the plugin's `reference/handoff-code.md`; `kitCode` too may point outside the project. */
   rules: string;
   /** The facts and the listing of the project; the real ones unless a test hands in its own. */
   target?: (deps: { files: ProjectSetup }, input: { base: string }) => TargetFacts;
@@ -141,6 +141,22 @@ function projectModule(loaded: LoadedKit, name: string): string | null {
   if (component === undefined) return null;
   const { from, name: exported } = component.import;
   return exported === undefined ? from : `${from}#${exported}`;
+}
+
+/**
+ * The kit's own code, for a project with no module of a kit component the draft uses: the fitter
+ * writes the component from it, never from its name. Paths with forward slashes, as in the brief.
+ */
+function kitCodeOf(loaded: LoadedKit): NonNullable<CodeBrief['kitCode']> {
+  const dir = loaded.dir.replace(/\\/g, '/');
+  return {
+    entry: loaded.entry.replace(/\\/g, '/'),
+    styles: loaded.kit.runtime.styles.files.map((file) => `${dir}/${file}`),
+    tokens: loaded.tokens.map((token) => ({
+      var: cssVarName(token.path),
+      css: formatTokenValue(token),
+    })),
+  };
 }
 
 function originOf(loaded: LoadedKit, name: string): 'kit' | 'addition' | 'draft' {
@@ -299,6 +315,9 @@ export function writeBrief(
     },
     components,
     tokens,
+    ...(components.some((one) => one.origin !== 'draft' && one.project === null)
+      ? { kitCode: kitCodeOf(loaded) }
+      : {}),
     ...(added.length === 0 ? {} : { added }),
     write,
     ...(options.length === 0

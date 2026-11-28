@@ -62,6 +62,13 @@ export type CodeBrief = {
     uses: number;
   }[];
   /**
+   * The kit's own code, when a kit component of the brief has no module of the project (`project`
+   * null): `entry` (absolute) exports every component, `styles` (absolute) are the kit's sheets with
+   * its font, `tokens` every token of the kit with its value. Absent when every kit component is
+   * the project's own.
+   */
+  kitCode?: { entry: string; styles: string[]; tokens: { var: string; css: string }[] };
+  /**
    * The tokens the draft uses that the project added to the kit (`.kitvas/additions/<kit>/`): not
    * part of the design system, so the project creates each one; absent when the draft uses none.
    */

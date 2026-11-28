@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- `/kitvas:handoff code` hands the kit's own code on when the project has no component of its own for one the draft uses (the built-in kit, a kit from Figma, a website or screenshots, a new project): the kit's entry, its style sheets with the font and every token with its value, so the component is written as the kit draws it instead of guessed from its name.
 - Running text in a draft is at least 14 px on a phone also in a kit whose default text step is smaller: the rule for makers (R-COMPOSE-38) and the hint of `ui/text-size` now name the step of the kit's scale that gives it, and the kitvas UI kit says which of its steps is for paragraphs (`lg`, 15 px; `md`, 13 px, stays for interface text). Before, a draft that followed the rule in that kit still got the finding.
 - In the editor, a style row a prop covers at another width or state (a `Text`'s colour from its `tone`) no longer answers a click with a red line: its control is off, and a quiet note under it names the prop and offers "Edit tone", "All widths, Default" and Ask Claude. The rule is the same (ADR 0055).
 
