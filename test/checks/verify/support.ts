@@ -1,6 +1,7 @@
 // Fakes for the `kit verify` tests: a loaded kit without a store, and the bundler, type checker,
 // disk and browser the steps talk to.
 
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
@@ -205,6 +206,10 @@ export function memoryFs(): MemoryFs {
         .map((file) => file.slice(dir.length + 1).replaceAll('\\', '/'))
         .sort(),
     readBytes: (file) => new TextEncoder().encode(files.get(file) ?? ''),
+    digest: (file) => {
+      const text = files.get(file);
+      return text === undefined ? null : createHash('sha256').update(text).digest('hex');
+    },
     readText: (file) => files.get(file),
     writeText: (file, text) => {
       files.set(file, text);

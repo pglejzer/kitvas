@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { type DraftStore, readOptions, versionFolder } from '../../drafts/index.ts';
 import { catalogDir, KitvasError, type Translate } from '../../shared/index.ts';
+import type { BuildMemory } from '../frame/build-memory.ts';
 import { catalogBuildDir } from '../frame/catalog-files.ts';
 import { frameFile, SERVED_PREVIEWS, type Served } from '../frame/frame-files.ts';
 import { pageWithChoice } from '../frame/frame-page.ts';
@@ -30,6 +31,8 @@ export type FrameContext = {
   onError: ((error: unknown) => void) | undefined;
   /** Logs the refusals. */
   denied: DeniedLog | undefined;
+  /** The build files the studio's own builds just wrote; the disk is read for any other. */
+  memory: BuildMemory | undefined;
 };
 
 /** The folder an address's files are below; a catalog address without a project has none. */
@@ -92,7 +95,9 @@ function bodyOf(
   file: { file: string; type: string },
   query: URLSearchParams,
 ): Buffer | string {
-  if (found.kind !== 'draft' || !file.type.startsWith('text/html')) return readFileSync(file.file);
+  if (found.kind !== 'draft' || !file.type.startsWith('text/html')) {
+    return ctx.memory?.read(file.file) ?? readFileSync(file.file);
+  }
   const options = readOptions(ctx.drafts, found.slug, versionFolder(found.version));
   return pageWithChoice(readFileSync(file.file, 'utf8'), options, query);
 }

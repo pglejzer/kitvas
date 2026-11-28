@@ -141,9 +141,9 @@ test("a write whose ETags the editor registered is the editor's; any other is no
   write('shop', `v1/${HERO}`, 'theirs');
   clock.advance(QUIET_MS);
   // The editor's file and a file nobody registered, in one quiet time: not only the editor's.
+  write('shop', `v1/${HERO_SCSS}`, '.hero { gap: 0; }');
   watcher.expect('shop', 1, { [HERO]: etagOf('mine again') });
   write('shop', `v1/${HERO}`, 'mine again');
-  write('shop', `v1/${HERO_SCSS}`, '.hero { gap: 0; }');
   clock.advance(QUIET_MS);
   assert.deepEqual(
     events.map((event) => event.by),
@@ -310,4 +310,40 @@ test('close stops the watch and drops what was waiting', () => {
   assert.deepEqual(builds, []);
   assert.equal(closed(), 1);
   assert.equal(clock.pending(), 0);
+});
+
+test("a file and its folder reported again after the editor's write is all on disk hold the build back no more", () => {
+  const { clock, events, builds, watcher, write, tell } = setup();
+  watcher.expect('shop', 1, { [HERO]: etagOf('hero') });
+  write('shop', `v1/${HERO}`, 'hero');
+  // Before the build starts, Windows reports the replaced file once more, and its folder.
+  write('shop', `v1/${HERO}`, 'hero');
+  tell('shop\\v1\\src\\tsx\\sections');
+  clock.advance(0);
+  assert.deepEqual(builds, ['shop@1'], 'without the quiet time');
+  assert.equal(events.length, 1);
+});
+
+test("the editor's write is looked at as soon as the watch reported each of its files", () => {
+  const { clock, events, builds, watcher, write } = setup();
+  // The board file is written too, and a build reads it not: the watch never reports it.
+  watcher.expect('shop', 1, {
+    [HERO]: etagOf('hero'),
+    [HERO_SCSS]: etagOf('.hero {}'),
+    'board/things.json': etagOf('[]'),
+  });
+  write('shop', `v1/${HERO}`, 'hero');
+  clock.advance(0);
+  assert.equal(events.length, 0, 'one of its two files is not written yet');
+  write('shop', `v1/${HERO_SCSS}`, '.hero {}');
+  clock.advance(0);
+  assert.deepEqual(
+    events.map((event) => [event.by, Object.keys(event.files).sort()]),
+    [['editor', [HERO, HERO_SCSS].sort()]],
+  );
+  assert.deepEqual(builds, ['shop@1'], 'without the quiet time');
+  // The same text reported again is no change.
+  write('shop', `v1/${HERO}`, 'hero');
+  clock.advance(QUIET_MS);
+  assert.equal(events.length, 1);
 });

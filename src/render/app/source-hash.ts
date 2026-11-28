@@ -23,12 +23,12 @@ export function sourceHash(fs: BuildFs, input: HashInput): string {
   for (const [index, dir] of input.dirs.entries()) {
     hash.update(`\0dir ${index}\0`);
     for (const relPath of fs.listFiles(dir)) {
-      hash.update(relPath).update(fs.readBytes(join(dir, relPath)));
+      hash.update(relPath).update(fs.digest(join(dir, relPath)) ?? '\0missing');
     }
   }
   for (const file of input.files) {
     hash.update(`\0file ${file}\0`);
-    hash.update(fs.exists(file) ? fs.readBytes(file) : '\0missing');
+    hash.update(fs.digest(file) ?? '\0missing');
   }
   return hash.digest('hex');
 }

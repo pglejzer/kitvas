@@ -1,7 +1,8 @@
 // The live loop's eyes (spec 4a, "code is the canvas"): one recursive watch over `.kitvas/drafts/`.
 // A change to what a version's build reads becomes a `source` event once its draft has been quiet
 // for 100 ms, and a build request. The editor's own writes are told from anyone else's by the
-// ETags the edit API registers right before it writes (`expect`, its `beforeWrite` hook).
+// ETags the edit API registers right before it writes (`expect`, its `beforeWrite` hook); once
+// the watch reported each of those files, the draft is looked at without the quiet time.
 
 import { type FSWatcher, watch } from 'node:fs';
 import { isSlug } from '../../drafts/index.ts';
@@ -78,8 +79,21 @@ export type SourceWatcher = {
   close(): void;
 };
 
-type Batch = { paths: Map<number, Set<string>>; since: number; cancel: () => void };
-type Expected = { slug: string; version: number; etags: Record<string, string>; at: number };
+/** `ready`: an editor's write it holds is all on disk; what the watch still reports holds it back no more. */
+type Batch = {
+  paths: Map<number, Set<string>>;
+  since: number;
+  cancel: () => void;
+  ready: boolean;
+};
+type Expected = {
+  slug: string;
+  version: number;
+  etags: Record<string, string>;
+  at: number;
+  /** The files of `etags` a build reads (the watch reports no other), not yet reported. */
+  waiting: Set<string>;
+};
 type Read = { etag: string } | 'missing' | 'busy';
 
 const codeOf = (error: unknown): string | undefined =>
@@ -110,19 +124,33 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
       (item) => item.slug === slug && item.version === version && item.etags[path] === etag,
     );
 
-  function note(slug: string, version: number, path: string): void {
+  /** The watch reported `path`: true when that completes a write the editor registered. */
+  function written(slug: string, version: number, path: string): boolean {
+    let all = false;
+    for (const item of expected) {
+      if (item.slug !== slug || item.version !== version || !item.waiting.delete(path)) continue;
+      all ||= item.waiting.size === 0;
+    }
+    return all;
+  }
+
+  function note(slug: string, version: number, path: string, now = false): void {
     if (closed) return;
-    const now = clock.now();
+    const at = clock.now();
     const batch: Batch = batches.get(slug) ?? {
       paths: new Map<number, Set<string>>(),
-      since: now,
+      since: at,
       cancel: () => undefined,
+      ready: false,
     };
     batches.set(slug, batch);
     const paths = batch.paths.get(version) ?? new Set<string>();
     batch.paths.set(version, paths.add(path));
     batch.cancel();
-    const wait = Math.max(0, Math.min(QUIET_MS, batch.since + MAX_WAIT_MS - now));
+    // The editor's write is all on disk: its rename is the last step of each file. Windows still
+    // reports a replaced file once more and its folder: they are no reason to wait again.
+    batch.ready ||= now;
+    const wait = batch.ready ? 0 : Math.max(0, Math.min(QUIET_MS, batch.since + MAX_WAIT_MS - at));
     batch.cancel = clock.after(wait, () => flush(slug));
   }
 
@@ -214,7 +242,10 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
   const handle = deps.watch(
     (reported) => {
       const change = changeOf(reported);
-      if (change) note(change.slug, change.version, change.path);
+      if (change) {
+        const { slug, version, path } = change;
+        note(slug, version, path, written(slug, version, path));
+      }
     },
     (error) => deps.onError?.(error),
   );
@@ -223,9 +254,17 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
     expect(slug, version, etags) {
       if (closed) return;
       forget();
-      expected.push({ slug, version, etags: { ...etags }, at: clock.now() });
+      // The board file and the like build nothing and are never reported.
+      const read = Object.keys(etags).filter((path) => changeOf(`${slug}/v${version}/${path}`));
+      expected.push({
+        slug,
+        version,
+        etags: { ...etags },
+        at: clock.now(),
+        waiting: new Set(read),
+      });
       // Looked at even when the watch misses them, as it may in a folder that was just made.
-      for (const path of Object.keys(etags)) note(slug, version, path);
+      for (const path of read) note(slug, version, path);
     },
     close() {
       if (closed) return;

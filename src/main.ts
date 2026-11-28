@@ -77,7 +77,13 @@ import {
 } from './shared/index.ts';
 import { createEsbuildAssets } from './studio/adapters/esbuild-assets.ts';
 import { createSystemBrowser } from './studio/adapters/system-browser.ts';
-import { createLifecycle, fsWatchPort, serveProject } from './studio/index.ts';
+import {
+  createBuildMemory,
+  createLifecycle,
+  fsWatchPort,
+  keepBuildFiles,
+  serveProject,
+} from './studio/index.ts';
 
 export function main(argv: string[]): Promise<number> {
   const cwd = process.cwd();
@@ -313,6 +319,9 @@ export function main(argv: string[]): Promise<number> {
       // One set of build tools kept loaded for the studio's life: a rebuild after an edit costs no
       // process start.
       const warm = render();
+      // The files its builds write are kept for the frame origin, which would wait for the disk.
+      const buildMemory = createBuildMemory();
+      warm.fs = keepBuildFiles(warm.fs, buildMemory);
       const projectDrafts = drafts.draftsAt(project);
       const projectKits = kitsAt(project);
       return serveProject({
@@ -334,6 +343,7 @@ export function main(argv: string[]): Promise<number> {
           dispose: () => compiler.dispose(),
         },
         imageStore: createImageStore(projectDrafts),
+        buildMemory,
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
         previews: {
           read: (kitId) =>
