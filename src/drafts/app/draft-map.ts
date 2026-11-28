@@ -1,10 +1,12 @@
 // Use case: the map of the workspace for agents, from kitvas's own files only.
 // The checks module reads drafts, so what comes from checks is passed in, not imported.
 
+import { thingFiles } from '../domain/board.ts';
 import { latestVersion } from '../domain/draft.ts';
 import { parseLayout } from '../domain/layout.ts';
 import { versionFolder } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { readVersionBoard } from './board/board.ts';
 import { sectionPaths } from './layout.ts';
 import { listDrafts, loadDraft } from './load-draft.ts';
 
@@ -35,6 +37,8 @@ export type DraftMap = {
   built: boolean;
   /** Each section of md/layout.md with the files of it that exist, paths inside the draft. */
   sections: { id: string; files: string[] }[];
+  /** Each thing of the board with the files of it that exist; apart from `sections`. */
+  board: { name: string; files: string[] }[];
   /** Empty when the version is not built. */
   elements: MapElement[];
   checked: MapChecked | null;
@@ -86,11 +90,21 @@ export function draftMap(store: DraftStore, sources: MapSources, slug: string): 
       };
     },
   );
+  const board = readVersionBoard(store, slug, base).things.map((thing) => {
+    const { tsx, scss } = thingFiles(thing.name);
+    return {
+      name: thing.name,
+      files: [tsx, scss]
+        .map((file) => `${base}/${file}`)
+        .filter((path) => store.exists(slug, path)),
+    };
+  });
   return {
     slug,
     version,
     built,
     sections,
+    board,
     elements: built ? sources.elements(idFile(store, slug, base)) : [],
     checked: built ? sources.checked(slug, version) : null,
   };

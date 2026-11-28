@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   frameHash,
   MAX_ITEMS,
+  MAX_REACH,
   MAX_SIZE,
   MAX_STYLE,
   MAX_TEXT,
@@ -234,6 +235,53 @@ test('the studio refuses an example it cannot trust', () => {
     assert.equal(parseFrameMessage(data, CHANNEL), undefined, name);
   }
   assert.equal(parseStudioMessage(example(), CHANNEL), undefined, 'a frame refuses example');
+});
+
+const box = (fields: Record<string, unknown> = {}) =>
+  sent({
+    type: 'box',
+    width: 320,
+    height: 48,
+    reach: { top: 2, right: 6, bottom: 10, left: 6 },
+    ...fields,
+  });
+const reach = (fields: Record<string, unknown>) =>
+  box({ reach: { top: 0, right: 0, bottom: 0, left: 0, ...fields } });
+
+test('the studio takes a box from a thing frame, a box of no width too', () => {
+  assert.deepEqual(parseFrameMessage(box({ extra: '<b>' }), CHANNEL), {
+    kitvas: 1,
+    channel: CHANNEL,
+    type: 'box',
+    width: 320,
+    height: 48,
+    reach: { top: 2, right: 6, bottom: 10, left: 6 },
+  });
+  const deep = parseFrameMessage(reach({ top: MAX_REACH }), CHANNEL);
+  assert.equal(deep?.type === 'box' && deep.reach.top, MAX_REACH);
+  assert.ok(parseFrameMessage(box({ width: 0, height: 0 }), CHANNEL));
+  assert.ok(parseFrameMessage(box({ width: MAX_SIZE, height: 120.5 }), CHANNEL));
+});
+
+test('a box message with a size out of range is dropped', () => {
+  const refused: [string, unknown][] = [
+    ['another channel', { ...box(), channel: OTHER }],
+    ['a negative width', box({ width: -1 })],
+    ['a width too large', box({ width: MAX_SIZE + 1 })],
+    ['a height that is not a number', box({ height: Number.NaN })],
+    ['an endless height', box({ height: Number.POSITIVE_INFINITY })],
+    ['a size as text', box({ width: '320' })],
+    ['no reach', box({ reach: undefined })],
+    ['a reach that is no object', box({ reach: [0, 0, 0, 0] })],
+    ['a reach past the room', reach({ left: MAX_REACH + 1 })],
+    ['a negative reach', reach({ bottom: -1 })],
+    ['a fractional reach', reach({ right: 1.5 })],
+    ['a reach without a side', box({ reach: { top: 0, right: 0, bottom: 0 } })],
+  ];
+  for (const [name, data] of refused) {
+    assert.equal(parseFrameMessage(data, CHANNEL), undefined, name);
+  }
+  assert.equal(parseStudioMessage(box(), CHANNEL), undefined, 'a frame refuses box');
 });
 
 test('what the studio takes keeps only the known fields', () => {

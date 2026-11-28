@@ -1,0 +1,127 @@
+// The board's rules on the page (plan 30), pure so they are tested without a DOM: a place from a
+// pointer, the range of a place (C1), the part of a thing's frame the page shows, the scrolled area
+// around the cards and the things, and where the world sits when that area reaches past the cards.
+// A place is in whole world pixels from the top left of the frame of the card of the width shown.
+
+import { MAX_BOX, MAX_PLACE, THING_NAME, type Thing } from '../../../src/shared/values/board.ts';
+import { isRecord } from '../../../src/shared/values/guards.ts';
+import { MAX_REACH, type Reach } from '../../channel/protocol.ts';
+import {
+  type Box,
+  PAD,
+  type Pad,
+  type Placement,
+  type Point,
+  type Size,
+  unionBox,
+} from '../canvas/zoom.ts';
+
+/** World pixels around every thing that the canvas can be scrolled to, so a thing can go there. */
+export const DROP_ROOM = 480;
+
+/** Whole world pixels within the range of a place; a bad number is 0. */
+const inRange = (value: number): number =>
+  Number.isFinite(value) ? Math.min(MAX_PLACE, Math.max(-MAX_PLACE, Math.round(value))) : 0;
+
+/** A place kept in the range C1 allows. */
+export const placeOf = (x: number, y: number): Point => ({ x: inRange(x), y: inRange(y) });
+
+/**
+ * Where the pointer is, as a place: `pointer` and `card` (the top left of the frame of the card
+ * of the width shown) in page pixels, which the canvas draws at `zoom`.
+ */
+export function worldPoint(
+  pointer: Point,
+  card: { left: number; top: number },
+  zoom: number,
+): Point {
+  const scale = zoom > 0 && Number.isFinite(zoom) ? zoom : 1;
+  return placeOf((pointer.x - card.left) / scale, (pointer.y - card.top) / scale);
+}
+
+/**
+ * The part of a thing's frame the page shows: the box the frame told plus its reach, from the
+ * box's top left, and where the frame sits in it. The frame keeps the box at `MAX_REACH` from its
+ * own top left (`client/frame/page/thing.ts`).
+ */
+export type Cut = { left: number; top: number; width: number; height: number; frame: Point };
+
+export function cutOf(width: number, height: number, reach: Reach): Cut {
+  return {
+    left: -reach.left,
+    top: -reach.top,
+    width: reach.left + width + reach.right,
+    height: reach.top + height + reach.bottom,
+    frame: { x: reach.left - MAX_REACH, y: reach.top - MAX_REACH },
+  };
+}
+
+/**
+ * The scrolled area in world pixels: the box around the cards (from the world's corner, `cards`
+ * big) and every thing (`things`, each the box it shows), with `room` around every thing to drop
+ * into. With no thing it is the cards' box alone, as the canvas was before the board.
+ */
+export function scrolledArea(cards: Size, things: readonly Box[], room = DROP_ROOM): Box {
+  const roomy = things.map((box) => ({
+    x: box.x - room,
+    y: box.y - room,
+    width: box.width + 2 * room,
+    height: box.height + 2 * room,
+  }));
+  const own: Box = { x: 0, y: 0, width: cards.width, height: cards.height };
+  return unionBox([own, ...roomy]) ?? own;
+}
+
+/**
+ * Where the world sits when the scrolled area reaches past the cards: `cards` is the placement of
+ * the cards alone (`placeWorld`), `area` the scrolled area at `zoom`. The cards stay where they
+ * are while the area fits in the room around them; past it, the world moves right (or down) by as
+ * much as the area reaches past the room, and the content grows to hold the rest. `left` and
+ * `top` are the world's corner in the content.
+ */
+export function spread(cards: Placement, area: Box, zoom: number, pad: Pad = PAD): Placement {
+  const left = cards.left + Math.max(0, Math.ceil(pad.x - area.x * zoom - cards.left));
+  const top = cards.top + Math.max(0, Math.ceil(pad.top - area.y * zoom - cards.top));
+  const right = Math.ceil(left + (area.x + area.width) * zoom + pad.x);
+  const bottom = Math.ceil(top + (area.y + area.height) * zoom + pad.bottom);
+  return {
+    width: Math.max(cards.width + left - cards.left, right),
+    height: Math.max(cards.height + top - cards.top, bottom),
+    left,
+    top,
+    // A card grows to both sides only while the cards decide where the world is.
+    centred: cards.centred && left === cards.left,
+  };
+}
+
+/** A thing as the page's data names it, with the channel its frame talks on. */
+export type Placed = { thing: Thing; channel: string };
+
+const CHANNEL = /^[A-Za-z0-9_-]{16,64}$/;
+const isPlace = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && Math.abs(value) <= MAX_PLACE;
+const isWidth = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_BOX;
+
+/** The things the server wrote into the page (`data-board`); one that does not read is left out. */
+export function boardData(text: string | undefined): Placed[] {
+  let read: unknown;
+  try {
+    read = JSON.parse(text ?? '[]');
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(read)) return [];
+  const seen = new Set<string>();
+  const placed: Placed[] = [];
+  for (const one of read) {
+    if (!isRecord(one)) continue;
+    const { name, x, y, box, card, channel } = one;
+    if (typeof name !== 'string' || !THING_NAME.test(name) || seen.has(name)) continue;
+    if (!isPlace(x) || !isPlace(y) || !isWidth(box) || !isWidth(card)) continue;
+    if (typeof channel !== 'string' || !CHANNEL.test(channel)) continue;
+    seen.add(name);
+    placed.push({ thing: { name, x, y, box, card }, channel });
+  }
+  return placed;
+}

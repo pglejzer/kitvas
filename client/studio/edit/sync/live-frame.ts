@@ -19,6 +19,8 @@ import { buildOf, sourceOf } from '../../live/job-events.ts';
 import { onStudioEvent } from '../../live/live.ts';
 import type { StreamEvent } from '../../live/sse.ts';
 import { type Answer, getEditState } from '../api.ts';
+import { boardView } from '../board/board-access.ts';
+import { takesBuild } from '../board/builds.ts';
 import type { EditorContext } from '../context.ts';
 import type { ChangeEntry, EditorState } from '../store.ts';
 import { text } from '../texts.ts';
@@ -133,6 +135,14 @@ export type LiveFrameIo = {
   claudeLabel(): string;
   /** Asks a card's frame to take build `live` into the page it shows (`sendSwap`). */
   swap(frame: Frame, live: number): void;
+  /**
+   * The thing a card's frame draws, `null` for a page card. With it (and `things`) a build of the
+   * same version reaches only the frames whose own files changed (plan 30, `board/builds.ts`);
+   * without it every card takes every build.
+   */
+  thingOf?(frame: Frame): string | null;
+  /** The names of the things on the board. */
+  things?(): string[];
 };
 
 export type LiveFrameDeps = Pick<EditorContext, 'slug' | 'store' | 'bridge'> & {
@@ -173,6 +183,8 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   let heard = 0;
   /** A newer version was heard while an edit was on its way. */
   let recheck = false;
+  /** The files that changed since the last load: the frames that draw them take the next build. */
+  const changed = new Set<string>();
   let reads = 0;
 
   async function readState(): Promise<void> {
@@ -217,6 +229,7 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     const shown = state.edit?.version;
     if (shown === undefined || source.version < shown) return;
     const names = Object.keys(source.files);
+    for (const name of names) changed.add(name);
     const patch: Partial<EditorState> = {};
     // ETags of another version are not the ones the editor's requests name.
     if (
@@ -289,8 +302,17 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     loads += 1;
     const live = loads;
     const next = { version, state: main.dataset.state, live, page: io.page() };
+    // Only the frames whose files changed take a build of the version they show; a new version
+    // (the first edit of a session), a reset and a change that names no file reach all of them.
+    const { thingOf } = io;
+    const takes =
+      thingOf !== undefined && from === undefined && main.dataset.version === String(version)
+        ? takesBuild([...changed], io.things?.() ?? [])
+        : null;
+    changed.clear();
     const moves: [Frame, string][] = [];
     for (const frame of bridge.frames()) {
+      if (takes !== null && thingOf !== undefined && !takes(thingOf(frame))) continue;
       const address = frameAddress(from?.(frame) ?? frame.element.src, next);
       if (address !== undefined) moves.push([frame, address]);
     }
@@ -433,6 +455,12 @@ const pageIo: LiveFrameIo = {
   servedFrame,
   claudeLabel: () => text('live.changed'),
   swap: sendSwap,
+  // The board is mounted by the draft page; a page without one draws page cards only.
+  thingOf: (frame) => boardView()?.byFrame(frame)?.thing.name ?? null,
+  things: () =>
+    boardView()
+      ?.things()
+      .map((view) => view.thing.name) ?? [],
 };
 
 export function watchSources(ctx: EditorContext): void {

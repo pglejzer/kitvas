@@ -28,11 +28,11 @@ import { LiveCodeFindingSchema } from './live-schemas.ts';
 export const SOURCE_PATH =
   /^src\/(?:tsx|scss)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:tsx|scss)$/;
 /**
- * A file an edit may change: a source file, the layout the section ops change (spec 4b), or the
- * options file "Make default" and its Undo write (plan 25).
+ * A file an edit may change: a source file, the layout the section ops change (spec 4b), the
+ * options file "Make default" and its Undo write (plan 25), or the board file (plan 30).
  */
 export const EDIT_PATH =
-  /^(?:src\/(?:tsx|scss)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:tsx|scss)|md\/layout\.md|src\/json\/options\.json)$/;
+  /^(?:src\/(?:tsx|scss)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:tsx|scss)|md\/layout\.md|src\/json\/options\.json|board\/things\.json)$/;
 /** A strong ETag as `etagOf` writes it (http/etag.ts). */
 export const ETAG = /^"[A-Za-z0-9_-]{27}"$/;
 

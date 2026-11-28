@@ -1,0 +1,169 @@
+// The editor's side of the board (plan 30, task 3): a palette item released over the empty stage,
+// Delete and Ctrl+D on a thing, a thing placed by its label, and the figures following an undo or a
+// redo without a load. The rules are in `board-ops.ts` and `board-sync.ts`; this file only wires
+// the board's view, the history and the store. Nothing here reads a layout during a gesture.
+
+import type { EditOp } from '../../../../src/edit/index.ts';
+import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
+import type { BoardView } from '../../board/board.ts';
+import { worldPoint } from '../../board/place.ts';
+import { getSubtree } from '../api.ts';
+import type { EditorContext } from '../context.ts';
+import type { Item } from '../insert/rules.ts';
+import { text } from '../texts.ts';
+import { boardView } from './board-access.ts';
+import {
+  boardKey,
+  copyOps,
+  dropOnStage,
+  newThing,
+  overEmptyStage,
+  placeOp,
+  rootOf,
+  stageSource,
+  thingOfId,
+} from './board-ops.ts';
+import { diffBoard, thingsAfter } from './board-sync.ts';
+
+export type BoardEditing = {
+  /** A palette item released at `point` (page pixels); `true` when the empty stage took it. */
+  dropItem(item: Item, point: { x: number; y: number }): boolean;
+  /** Delete or Ctrl+D on a selection of the board; `true` when the board took the key. */
+  key(key: 'delete' | 'duplicate'): boolean;
+};
+
+const editings = new WeakMap<EditorContext, BoardEditing>();
+
+/** The board's editing for `ctx`: made once, and joined to the board's view as soon as it is there. */
+export function boardEditing(ctx: EditorContext): BoardEditing {
+  const found = editings.get(ctx);
+  if (found) return found;
+  const made = createBoardEditing(ctx);
+  editings.set(ctx, made);
+  return made;
+}
+
+function createBoardEditing(ctx: EditorContext): BoardEditing {
+  const { store, bridge, history } = ctx;
+  let attached: BoardView | null = null;
+  /** The things as the editor last wrote or heard them, and the board file's ETag that goes with them. */
+  let current: Thing[] = [];
+  let tag = store.get().etags[BOARD_FILE] ?? '';
+  const known = new Map<string, Thing[]>();
+
+  /** Makes the figures match `next`: moves, adds and removes, never a load of a page card. */
+  function follow(view: BoardView, next: Thing[]): void {
+    const change = diffBoard(current, next);
+    current = next;
+    for (const name of change.remove) view.remove(name);
+    for (const thing of change.place) view.place(thing.name, thing.x, thing.y);
+    for (const thing of change.add) view.add(thing);
+  }
+
+  function attach(): BoardView | null {
+    const view = boardView();
+    if (view === null || view === attached) return view;
+    attached = view;
+    current = view.things().map((one) => one.thing);
+    tag = store.get().etags[BOARD_FILE] ?? '';
+    known.set(tag, current);
+    view.onPlaced((name, x, y) => {
+      void commit([placeOp(name, x, y)], text('layers.move'), false);
+    });
+    return view;
+  }
+
+  /** Writes `ops`; the figures follow once the server has applied them. */
+  async function commit(ops: EditOp[], label: string, select: boolean): Promise<boolean> {
+    const view = attach();
+    if (view === null) return false;
+    const expected = thingsAfter(current, ops);
+    const outcome = await history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
+    if (outcome?.outcome !== 'applied') return false;
+    tag = store.get().etags[BOARD_FILE] ?? tag;
+    known.set(tag, expected);
+    follow(view, expected);
+    return true;
+  }
+
+  // An undo or a redo brings the board file back to an ETag it had before: the figures go with it.
+  store.subscribe((state) => {
+    const view = attach();
+    const now = state.etags[BOARD_FILE] ?? '';
+    if (view === null || now === tag) return;
+    tag = now;
+    const things = known.get(now);
+    if (things !== undefined) follow(view, things);
+  });
+
+  /** What a drop may land in: the page's cards and the things' figures (a thing's frame is wider than its cut). */
+  function cardRects(view: BoardView): DOMRect[] {
+    const pages = bridge.frames().filter((frame) => view.byFrame(frame) === undefined);
+    const things = view.things().map((one) => one.figure);
+    return [...pages.map((frame) => frame.element), ...things].map((el) =>
+      el.getBoundingClientRect(),
+    );
+  }
+
+  function dropItem(item: Item, point: { x: number; y: number }): boolean {
+    const view = attach();
+    const made = stageSource(item);
+    if (view === null || made === null || store.get().busy) return false;
+    const over = document.elementFromPoint(point.x, point.y);
+    if (over === null || over.closest('section.stage-canvas') === null) return false;
+    if (!overEmptyStage(cardRects(view), point)) return false;
+    // A place starts at the top left of the lead card, as the board draws it; the box takes the
+    // width of the card the person edits in.
+    const card = bridge.cards?.widthOf(bridge.frame) ?? (Number(bridge.frame.element.width) || 0);
+    const at = worldPoint(point, view.lead.element.getBoundingClientRect(), store.get().zoom);
+    const taken = view.things().map((one) => one.thing.name);
+    const thing = newThing(made.base, taken, at, card);
+    const label = text('palette.insert', { name: made.base });
+    void commit(dropOnStage(thing, made.source), label, true);
+    return true;
+  }
+
+  /** A copy of each thing in `names`, one request each, beside the thing. */
+  async function copy(view: BoardView, names: readonly string[]): Promise<void> {
+    for (const name of names) {
+      const one = view.things().find((entry) => entry.thing.name === name);
+      if (one === undefined) continue;
+      const child = store
+        .get()
+        .structure?.elements.find((entry) => entry.parent === rootOf(name))?.id;
+      const answer = child === undefined ? null : await getSubtree(ctx.slug, child);
+      const source = answer?.ok ? answer.body.source : null;
+      const taken = view.things().map((entry) => entry.thing.name);
+      await commit(
+        copyOps(one.thing, taken, source),
+        text('actions.label.duplicate', { count: 1 }),
+        true,
+      );
+    }
+  }
+
+  function key(which: 'delete' | 'duplicate'): boolean {
+    const view = attach();
+    const { selection, structure } = store.get();
+    if (
+      view === null ||
+      selection.length === 0 ||
+      !selection.every((id) => thingOfId(id) !== null)
+    ) {
+      return false;
+    }
+    const hashes = new Map((structure?.elements ?? []).map((entry) => [entry.id, entry.hash]));
+    const hit = boardKey(which, selection, hashes);
+    if (hit.kind === 'remove') {
+      void commit(hit.ops, text('actions.label.delete', { count: selection.length }), false);
+      return true;
+    }
+    if (hit.kind === 'copy') {
+      void copy(view, hit.names);
+      return true;
+    }
+    return false;
+  }
+
+  return { dropItem, key };
+}

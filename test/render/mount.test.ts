@@ -13,6 +13,7 @@ test('the entry hands the frame runtime the states, its stamp and a way to mount
       options: [],
       shared: [],
       themes: [],
+      things: false,
       runtime: 'abc123',
     }),
     [
@@ -68,6 +69,7 @@ test('options go to the runtime as data and to the draft as the choice it is ren
     // Not the option `theme`: the themes stay out of the entry.
     shared: [],
     themes: [{ id: 'dark', attributes: { 'data-scheme': 'dark' } }],
+    things: false,
     runtime: 'r',
   });
   assert.ok(source.includes('const OPTIONS = [{"id":"columns","label":"Columns \\"x\\"",'));
@@ -101,6 +103,7 @@ test('with the option theme, the attributes of the themes that have some go to t
       { id: 'light', attributes: {} },
       { id: 'dark', attributes: { 'data-mui-color-scheme': 'dark' } },
     ],
+    things: false,
     runtime: 'r',
   });
   assert.ok(source.includes('const THEMES = {"dark":{"data-mui-color-scheme":"dark"}};'));
@@ -121,6 +124,7 @@ test('the entry makes no root itself: only `mount` does, when the runtime calls 
     options: [],
     shared: [],
     themes: [],
+    things: false,
     runtime: 'r',
   });
   const body = source.slice(source.indexOf('if (element) {'));
@@ -137,6 +141,7 @@ test('the stamp of the runtime is written as a string, whatever it holds', () =>
     options: [],
     shared: [],
     themes: [],
+    things: false,
     runtime: '"x',
   });
   assert.ok(source.includes('const RUNTIME = "\\"x";'));
@@ -153,6 +158,7 @@ test('the providers of the kit wrap the draft, the first outermost', () => {
     options: [],
     shared: [],
     themes: [],
+    things: false,
     runtime: 'abc123',
   });
   assert.match(source, /^import \{ Theme as Provider0 \} from "@kit";$/m);
@@ -180,6 +186,7 @@ test('a provider bound to a theme export gets it as a prop, its import after the
     options: [],
     shared: [],
     themes: [],
+    things: false,
     runtime: 'abc123',
   });
   assert.ok(
@@ -234,6 +241,7 @@ test('shared values are held by the entry and the draft is drawn through Held', 
     options: [],
     shared: [RANGE],
     themes: [],
+    things: false,
     runtime: 'r',
   });
   assert.ok(source.includes("import { useState } from 'react';"));
@@ -259,6 +267,7 @@ test('with options and shared values Held takes the choice too', () => {
     options: [RANGE],
     shared: [RANGE],
     themes: [],
+    things: false,
     runtime: 'r',
   });
   assert.ok(source.includes('props: { state: string; options: Record<string, string> }'));
@@ -273,9 +282,46 @@ test('a draft with no shared values has no trace of them in the entry', () => {
     options: [],
     shared: [],
     themes: [],
+    things: false,
     runtime: 'r',
   });
   for (const word of ['holdShared', 'useState', 'Held', 'SHARED']) {
     assert.ok(!source.includes(word), word);
   }
+});
+
+const THINGS = {
+  providers: [],
+  states: ['filled'],
+  defaultState: 'filled',
+  options: [],
+  shared: [],
+  themes: [],
+  runtime: 'r',
+};
+
+test('a bundle asked for ?thing= of a name it has imports Board; one with no thing has no trace of it', () => {
+  const source = mountSource({ ...THINGS, things: true });
+  assert.ok(source.includes("import { Board, Draft } from '@draft';"));
+  assert.ok(source.includes("get('thing')"));
+  assert.ok(source.includes('Object.hasOwn(Board, THING)'));
+  assert.ok(source.includes("dataset.thing = Thing === null ? 'missing' : 'shown'"));
+  assert.ok(source.includes('root.render(<Page state={shown} />)'));
+  assert.ok(source.includes('if (THING === null) return <Draft {...props} />;'));
+  const without = mountSource({ ...THINGS, things: false });
+  for (const word of ['Board', 'THING', 'Page', 'data-thing', 'dataset.thing']) {
+    assert.ok(!without.includes(word), word);
+  }
+  assert.ok(without.includes('root.render(<Draft state={shown} />)'));
+});
+
+test('a thing is drawn in the providers, and shared values go through Held', () => {
+  const source = mountSource({
+    ...THINGS,
+    providers: [{ from: '@kit', name: 'Provider', isDefault: false, props: {} }],
+    shared: [{ id: 'q', label: 'Q', default: '', values: null }],
+    things: true,
+  });
+  assert.ok(source.includes('<Provider0><Page state={shown} /></Provider0>'));
+  assert.ok(source.includes('<Held {...props} />'));
 });

@@ -29,9 +29,37 @@ test('the map of a draft that is not built has sections and no elements', () => 
       { id: 'hero', files: ['v1/src/tsx/sections/Hero.tsx', 'v1/src/scss/sections/hero.scss'] },
       { id: 'order-summary', files: ['v1/src/tsx/sections/OrderSummary.tsx'] },
     ],
+    board: [],
     elements: [],
     checked: null,
   });
+});
+
+test('the map lists board files apart from sections', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  store.writeText('shop', 'v1/src/tsx/sections/Hero.tsx', 'x');
+  store.writeText('shop', 'v1/src/tsx/board/PriceCard.tsx', 'x');
+  store.writeText('shop', 'v1/src/scss/board/price-card.scss', 'x');
+  store.writeText(
+    'shop',
+    'v1/board/things.json',
+    JSON.stringify({
+      schemaVersion: 1,
+      things: [{ name: 'PriceCard', x: 10, y: 20, box: 300, card: 1280 }],
+    }),
+  );
+  const map = draftMap(store, sources, 'shop');
+  assert.deepEqual(map.board, [
+    {
+      name: 'PriceCard',
+      files: ['v1/src/tsx/board/PriceCard.tsx', 'v1/src/scss/board/price-card.scss'],
+    },
+  ]);
+  assert.deepEqual(
+    map.sections.map((section) => section.id),
+    ['hero', 'order-summary'],
+  );
 });
 
 test('a built draft lists its elements and the counts of its check', () => {

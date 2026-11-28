@@ -26,6 +26,8 @@ function fillBox(box: HTMLElement, state: PreviewState, name: string): void {
     picture.className = 'insert-tv-img';
     picture.alt = '';
     picture.loading = 'lazy';
+    // The browser's own drag of an image would cancel the tile's drag (pointercancel).
+    picture.draggable = false;
     picture.src = state.src;
     // A preview that does not load falls back to the name, never a broken-image mark.
     picture.addEventListener('error', () => fillBox(box, { kind: 'none' }, name));

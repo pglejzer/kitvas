@@ -6,6 +6,7 @@ import {
   cardsAddress,
   channelOf,
   parseCards,
+  thingAddress,
 } from '../../../../client/studio/canvas/card-rules.ts';
 
 const CHANNEL = 'c'.repeat(22);
@@ -47,6 +48,15 @@ test('no card is made from an address without a channel, or with a bad channel',
   assert.equal(cardAddress(PAGE, CHANNEL, ''), undefined);
   assert.equal(cardAddress('not an address', CHANNEL, ''), undefined);
   assert.equal(cardAddress(FRAME, 'short', ''), undefined);
+});
+
+test("thingAddress adds thing and box and keeps the channel's hash", () => {
+  assert.equal(
+    thingAddress(FRAME, CHANNEL, 'PriceCard', 320),
+    `${PAGE}?state=filled&live=2&thing=PriceCard&box=320#kitvas=${CHANNEL}&studio=5173`,
+  );
+  assert.equal(thingAddress(PAGE, CHANNEL, 'PriceCard', 320), undefined, 'no frame hash');
+  assert.equal(thingAddress(FRAME, 'short', 'PriceCard', 320), undefined, 'a bad channel');
 });
 
 test('the card under a point is the first whose rectangle holds it', () => {

@@ -6,7 +6,15 @@
 // `op-limits.ts`, and what an op does without its schema in `op-kinds.ts`. This file re-exports
 // both, so the rest of `src/` imports the ops from here alone.
 
-import { OPTION_ID, OPTION_VALUE, type Zod, z } from '../../shared/index.ts';
+import {
+  MAX_BOX,
+  MAX_PLACE,
+  OPTION_ID,
+  OPTION_VALUE,
+  THING_NAME,
+  type Zod,
+  z,
+} from '../../shared/index.ts';
 import {
   CLASS_NAME,
   COMPONENT_TAG,
@@ -91,6 +99,10 @@ const place = { anchor: ElementIdSchema, place: z.enum(PLACES) };
 /** The subtree as the editor last saw it (`Inspect.hash`); another one there is a conflict. */
 const seen = { hash: HashSchema.optional() };
 const SectionSchema = z.string().max(48).regex(SECTION);
+const ThingNameSchema = z.string().regex(THING_NAME);
+/** A whole world pixel of the board, and a width in pixels (`src/shared/values/board.ts`). */
+const WorldSchema = z.number().int().min(-MAX_PLACE).max(MAX_PLACE);
+const WidthSchema = z.number().int().min(1).max(MAX_BOX);
 const HunkSchema = z.strictObject({
   find: z.string().max(MAX_HUNK),
   replace: z.string().max(MAX_HUNK),
@@ -227,6 +239,25 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     after: SectionSchema.nullable(),
   }),
   z.strictObject({ op: z.literal('removeSection'), section: SectionSchema }),
+  // The board (plan 30): the things a version keeps beside its page. Server-made inverses.
+  /** A thing with an empty root: its two files and its place in `board/things.json`. */
+  z.strictObject({
+    op: z.literal('addThing'),
+    name: ThingNameSchema,
+    x: WorldSchema,
+    y: WorldSchema,
+    box: WidthSchema,
+    card: WidthSchema,
+  }),
+  /** Where a thing lies; the board file only. */
+  z.strictObject({
+    op: z.literal('placeThing'),
+    name: ThingNameSchema,
+    x: WorldSchema,
+    y: WorldSchema,
+  }),
+  /** A thing's two files and its place in the board file go. */
+  z.strictObject({ op: z.literal('removeThing'), name: ThingNameSchema }),
   // Data lists (spec 4c, goal 9; ADR 0065): `id` is the root element a `.map` callback returns,
   // `item` which array element. Server-made inverses. `path`: the copy's place in each `.map`
   // around the element, outer first (ADR 0060); with it the op is for the innermost list of that

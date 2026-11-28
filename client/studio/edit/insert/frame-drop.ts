@@ -7,6 +7,7 @@
 import type { EditOp } from '../../../../src/edit/index.ts';
 import type { Structure } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import type { Place } from '../../../channel/structure-protocol.ts';
+import { boardEditing } from '../board/board-edit.ts';
 import type { EditorContext } from '../context.ts';
 import { partDone, partOf } from '../structure/list-parts.ts';
 import { sayDone } from '../structure/refusal-note.ts';
@@ -48,6 +49,8 @@ export function mountFrameDrop(ctx: EditorContext): void {
   const { bridge, store, history } = ctx;
   // A file dragged in from the desktop (spec 4c, goal 10) is the same kind of drop.
   mountFileDrop(ctx);
+  // The board's editing hears the store from here on: undo and redo move its figures (plan 30).
+  boardEditing(ctx);
   bridge.on((message) => {
     if (message.type !== 'drop' || message.source.kind !== 'move') return;
     const { structure } = store.get();

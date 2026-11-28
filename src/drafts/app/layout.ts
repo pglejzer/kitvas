@@ -9,6 +9,7 @@ import { type Layout, layoutIssues, parseLayout } from '../domain/layout.ts';
 import { pascalCase, versionFolder } from '../domain/names.ts';
 import { statesIssues } from '../domain/states.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { boardIssues, drawnThings } from './board/board.ts';
 import { loadDraft } from './load-draft.ts';
 import { checkOptions, readOptions } from './options.ts';
 import { checkSharedValues, readSharedValues } from './shared-values.ts';
@@ -125,14 +126,17 @@ export function checkLayout(store: DraftStore, kits: KitStore, slug: string): La
   });
 
   const generated: string[] = [];
+  // A thing without both files is an issue that names it; the page and the other things still build.
+  const things = drawnThings(store, slug, base);
+  const boardProblems = boardIssues(store, slug, base);
   if (issues.length === 0) {
     const options = readOptions(store, slug, base);
     const shared = readSharedValues(store, slug, base);
     const optionsFile = `${base}/src/tsx/options.ts`;
     const sharedFile = `${base}/src/tsx/shared.ts`;
     const files: [string, string][] = [
-      [`${base}/src/tsx/index.tsx`, entryTsx(layout.sections, options, shared)],
-      [`${base}/src/scss/index.scss`, entryScss(layout.sections)],
+      [`${base}/src/tsx/index.tsx`, entryTsx(layout.sections, options, shared, things)],
+      [`${base}/src/scss/index.scss`, entryScss(layout.sections, things)],
       ...(options.length > 0 ? [[optionsFile, optionsTs(options)] as [string, string]] : []),
       ...(shared.length > 0 ? [[sharedFile, sharedTs(shared)] as [string, string]] : []),
     ];
@@ -148,5 +152,6 @@ export function checkLayout(store: DraftStore, kits: KitStore, slug: string): La
       store.replaceAll(slug, [{ relPath: sharedFile, text: null }]);
     }
   }
-  return { slug, version, valid: issues.length === 0, issues, sections, generated };
+  const all = [...issues, ...boardProblems];
+  return { slug, version, valid: all.length === 0, issues: all, sections, generated };
 }

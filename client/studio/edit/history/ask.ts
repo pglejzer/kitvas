@@ -67,6 +67,7 @@ const REASONS: Record<AskSubject['reason'], string> = {
   'kit-state-wins':
     "the kit's own style for this state is more specific than a class rule, so a value set there would not show",
   'item-key': "the list's key does not give each item a name a class can use",
+  'board-full': 'the board already holds 30 things',
 };
 
 const tokenName = (token: string): string => token.replace(/^--kit-/, '').replace('-', '.');
@@ -184,6 +185,12 @@ export function opWords(op: EditOp): string {
       return `copy the section "${op.from.section}" of the draft "${op.from.slug}"`;
     case 'removeSection':
       return `delete the section "${op.section}"`;
+    case 'addThing':
+      return `put a new thing "${op.name}" on the board beside the page`;
+    case 'placeThing':
+      return `move the thing "${op.name}" on the board`;
+    case 'removeThing':
+      return `remove the thing "${op.name}" from the board`;
     case 'patch':
     case 'file':
       return `undo an earlier change in ${op.file}`;

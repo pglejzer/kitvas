@@ -178,12 +178,14 @@ export function main(argv: string[]): Promise<number> {
           'frame/page/snapshot.ts',
           'frame/page/swap.ts',
           'frame/page/theme-body.ts',
+          'frame/page/thing.ts',
           'frame/edit/structure.ts',
           'frame/edit/tree.ts',
         ].map((file) => join(PLUGIN_ROOT, 'client', file)),
         // The package-free `src/` files the frame imports (ADR 0080).
         ...[
           'edit/domain/types.ts',
+          'shared/values/board.ts',
           'shared/values/colour.ts',
           'shared/values/guards.ts',
           'shared/values/numbers.ts',

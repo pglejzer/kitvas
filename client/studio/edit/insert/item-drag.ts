@@ -1,6 +1,7 @@
 // The drag of a palette tile to the frame: movement past `DRAG_THRESHOLD` starts it, the frame
 // decides the drop (`forwardDrag`). A drag ends in a click event; `takeSuppressed` swallows that one.
 
+import { boardEditing } from '../board/board-edit.ts';
 import type { EditorContext } from '../context.ts';
 import { forwardDrag } from '../select/forward.ts';
 import { DRAG_THRESHOLD, type Item, labelOf } from './rules.ts';
@@ -30,9 +31,15 @@ export function createItemDrag(ctx: EditorContext): ItemDrag {
     });
     const finish = (phase: 'end' | 'cancel', event: PointerEvent): void => {
       if (moving) {
-        forwardDrag(ctx, phase, point(event));
+        // Released over the empty stage with no card under it: the item becomes a thing on the
+        // board (plan 30); the frame's drag is cancelled, so no drop message follows.
+        const onBoard =
+          phase === 'end' &&
+          dragging !== null &&
+          boardEditing(ctx).dropItem(dragging, point(event));
+        forwardDrag(ctx, onBoard ? 'cancel' : phase, point(event));
         suppressClick = true;
-        if (phase === 'cancel') dragging = null;
+        if (phase === 'cancel' || onBoard) dragging = null;
       }
       start = null;
       moving = false;

@@ -34,6 +34,7 @@ import {
   type Work,
   whole,
 } from '../request-state.ts';
+import { applyBoardOp } from './board.ts';
 import { carryAcross, carryCopy, checkPaste, checkScope } from './carry.ts';
 import { applyListOp } from './list-ops.ts';
 import { replaceNeeds } from './replace-scope.ts';
@@ -393,6 +394,29 @@ async function sectionOp(
   return 'done';
 }
 
+/**
+ * `addThing`, `placeThing`, `removeThing`: the board file and a thing's files (plan 30). A thing
+ * added by this request has its root's place kept, so a later op of the request can insert into it.
+ */
+async function boardOp(
+  work: Work,
+  index: number,
+  op: OpOf<'addThing' | 'placeThing' | 'removeThing'>,
+): Promise<OpResult> {
+  const current = (file: string): string | undefined => stateOf(work, file).text ?? undefined;
+  const result = applyBoardOp({ drafts: work.deps.drafts }, work.slug, work.version, op, current);
+  if ('refused' in result) return { refused: result.refused };
+  for (const { file, text } of result.files) {
+    if (file.endsWith('.tsx')) await startOf(work, file);
+    if (stateOf(work, file).text !== text) commit(work, file, index, text, () => null);
+    const root = text === null ? -1 : text.indexOf('<div');
+    if (op.op === 'addThing' && file.endsWith('.tsx') && root >= 0) {
+      work.track.set(`board/${op.name}:div`, { file, at: root, tag: 'div', own: false });
+    }
+  }
+  return 'done';
+}
+
 export function applyStructural(work: Work, index: number, op: ShapeOp): Promise<OpResult> {
   switch (op.op) {
     case 'moveElement':
@@ -417,6 +441,10 @@ export function applyStructural(work: Work, index: number, op: ShapeOp): Promise
     case 'removeItem':
     case 'setItemText':
       return applyListOp(work, index, op);
+    case 'addThing':
+    case 'placeThing':
+    case 'removeThing':
+      return boardOp(work, index, op);
     default:
       return sectionOp(work, index, op);
   }

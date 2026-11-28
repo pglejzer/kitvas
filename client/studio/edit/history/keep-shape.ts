@@ -19,6 +19,7 @@ const id: Check = (value) => typeof value === 'string' && value.length > 0 && va
 const flag: Check = (value) => typeof value === 'boolean';
 const index: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const width: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+const whole: Check = (value) => typeof value === 'number' && Number.isInteger(value);
 const orNull =
   (check: Check): Check =>
   (value) =>
@@ -104,6 +105,9 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   moveSection: { section: text, after: orNull(text) },
   insertSection: { from: shaped({ slug: text, section: text }), after: orNull(text) },
   removeSection: { section: text },
+  addThing: { name: text, x: whole, y: whole, box: width, card: width },
+  placeThing: { name: text, x: whole, y: whole },
+  removeThing: { name: text },
   moveItem: { id, item: index, to: index, path: optional(path), toPath: optional(path) },
   duplicateItem: { id, item: index, path: optional(path) },
   removeItem: { id, item: index, path: optional(path) },

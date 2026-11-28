@@ -1,0 +1,167 @@
+// One thing of the board in a frame (plan 30, C5). A frame of the version's build asked for one
+// thing (`?thing=<Name>&box=<px>`) draws that thing alone (the entry, `src/render/domain/mount.ts`,
+// marks `<html data-thing="shown|missing">`). Here the body is the thing's box wide and keeps
+// `MAX_REACH` of room on every side, so the box's top left is at that room's corner and nothing a
+// shadow draws runs off the frame. The frame tells the studio the box's size and how far its
+// shadows and outlines reach past it: after the first render, after every render and build taken
+// in place, and whenever the box changes size. The page cuts the frame down to that
+// (`client/studio/board/`). A thing the page cannot draw tells a box of no width.
+
+import { MAX_BOX, THING_NAME } from '../../../src/shared/values/board.ts';
+import { type FrameMessage, MAX_REACH, type Reach } from '../../channel/protocol.ts';
+
+/** The thing an address asks for, and its box's width; `undefined` for any other address. */
+export function thingOf(search: string): { name: string; box: number } | undefined {
+  const query = new URLSearchParams(search);
+  const name = query.get('thing');
+  const box = Number(query.get('box'));
+  if (name === null || !THING_NAME.test(name)) return undefined;
+  return Number.isInteger(box) && box >= 1 && box <= MAX_BOX ? { name, box } : undefined;
+}
+
+/** Four sides: a rectangle's edges in the frame's viewport, or how far something goes past them. */
+export type Edges = { top: number; right: number; bottom: number; left: number };
+
+/** An element's computed outline: its style, and its width and offset in pixels. */
+export type Outline = { style: string; width: number; offset: number };
+
+const NONE: Reach = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** The lengths in pixels of one shadow of a computed `box-shadow`, in the order written. */
+const PIXELS = /(-?[0-9.]+(?:e-?[0-9]+)?)px/g;
+
+/**
+ * How far an element's own paint goes past its border box on each side: its outer shadows (a
+ * computed `box-shadow`, whose colour has no pixels in it) and its outline (its width plus its
+ * offset, nothing for the style `none`).
+ */
+export function paintOut(shadow: string, outline: Outline): Edges {
+  const out = { ...NONE };
+  // Shadows are split at the commas outside a colour's brackets.
+  for (const one of shadow.split(/,(?![^(]*\))/)) {
+    if (one.includes('inset')) continue;
+    const [x = 0, y = 0, blur = 0, spread = 0] = [...one.matchAll(PIXELS)].map((match) =>
+      Number(match[1]),
+    );
+    const grow = Math.max(0, blur) + spread;
+    out.top = Math.max(out.top, grow - y);
+    out.right = Math.max(out.right, grow + x);
+    out.bottom = Math.max(out.bottom, grow + y);
+    out.left = Math.max(out.left, grow - x);
+  }
+  if (outline.style !== 'none') {
+    const ring = outline.width + outline.offset;
+    out.top = Math.max(out.top, ring);
+    out.right = Math.max(out.right, ring);
+    out.bottom = Math.max(out.bottom, ring);
+    out.left = Math.max(out.left, ring);
+  }
+  return out;
+}
+
+/**
+ * How far what the box holds draws past the box: each element's rectangle grown by its own paint,
+ * measured from the box's edges, in whole pixels from 0 to `MAX_REACH`.
+ */
+export function reachOf(box: Edges, drawn: Iterable<{ rect: Edges; out: Edges }>): Reach {
+  const reach = { ...NONE };
+  for (const { rect, out } of drawn) {
+    reach.top = Math.max(reach.top, box.top - (rect.top - out.top));
+    reach.right = Math.max(reach.right, rect.right + out.right - box.right);
+    reach.bottom = Math.max(reach.bottom, rect.bottom + out.bottom - box.bottom);
+    reach.left = Math.max(reach.left, box.left - (rect.left - out.left));
+  }
+  const keep = (value: number): number =>
+    Number.isFinite(value) ? Math.min(MAX_REACH, Math.max(0, Math.ceil(value))) : 0;
+  return {
+    top: keep(reach.top),
+    right: keep(reach.right),
+    bottom: keep(reach.bottom),
+    left: keep(reach.left),
+  };
+}
+
+/** The root and every element in it that has a box, each with its rectangle and its own paint. */
+function* drawnOf(root: Element): Generator<{ rect: Edges; out: Edges }> {
+  for (const element of [root, ...root.querySelectorAll('*')]) {
+    const rect = element.getBoundingClientRect();
+    // An element that is not drawn (`display: none`) has a box of nothing at the page's corner.
+    if (rect.width === 0 && rect.height === 0) continue;
+    const style = getComputedStyle(element);
+    const outline: Outline = {
+      style: style.outlineStyle,
+      width: Number.parseFloat(style.outlineWidth) || 0,
+      offset: Number.parseFloat(style.outlineOffset) || 0,
+    };
+    yield { rect, out: paintOut(style.boxShadow, outline) };
+  }
+}
+
+export type ThingFrame = {
+  /** Tells the box now: after a render, a state, other options or a build taken in place. */
+  measure(): void;
+};
+
+export type ThingDeps = {
+  channel: string;
+  post(message: FrameMessage): void;
+  name: string;
+  box: number;
+};
+
+export function createThing({ channel, post, name, box }: ThingDeps): ThingFrame {
+  const root = document.documentElement;
+  // Inline, so the kit's own rules for the body do not move the box from the room's corner. The
+  // page never scrolls: what it would scroll to is cut off by the studio all the same.
+  root.style.setProperty('overflow', 'hidden');
+  const body = document.body.style;
+  body.setProperty('box-sizing', 'content-box');
+  body.setProperty('margin', '0');
+  body.setProperty('padding', `${MAX_REACH}px`);
+  body.setProperty('width', `${box}px`);
+
+  /** The thing's root element (C2: `board/<Name>:div`), while the page draws it. */
+  const find = (): HTMLElement | null =>
+    root.dataset.thing === 'missing'
+      ? null
+      : document.querySelector<HTMLElement>(`[data-ks="board/${name}:div"]`);
+
+  let watched: HTMLElement | null = null;
+  let frame = 0;
+  const sizes =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          // At most once a frame, however many changes the observer saw.
+          if (frame !== 0) return;
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            measure();
+          });
+        })
+      : null;
+
+  function measure(): void {
+    const found = find();
+    // A new render has a new root: the observer watches the one shown.
+    if (found !== watched) {
+      if (watched) sizes?.unobserve(watched);
+      if (found) sizes?.observe(found);
+      watched = found;
+    }
+    if (!found) {
+      post({ kitvas: 1, channel, type: 'box', width: 0, height: 0, reach: NONE });
+      return;
+    }
+    const rect = found.getBoundingClientRect();
+    post({
+      kitvas: 1,
+      channel,
+      type: 'box',
+      width: Math.ceil(rect.width),
+      height: Math.ceil(rect.height),
+      reach: reachOf(rect, drawnOf(found)),
+    });
+  }
+
+  return { measure };
+}

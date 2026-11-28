@@ -90,6 +90,8 @@ export const REFUSALS = [
    * name a class can use (not a field of the item, a value missing, repeated or no class part).
    */
   'item-key',
+  /** The board holds `MAX_THINGS` things already (plan 30). */
+  'board-full',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 

@@ -1,6 +1,7 @@
 // Messages between a studio page and a prototype frame. Both sides check every message they get.
 // Nothing secret goes through here: the channel id only tells two frames on one page apart.
-// The example frames of the kit page only send `example`; the studio sends them nothing.
+// The example frames of the kit page only send `example`; the studio sends them nothing. A frame
+// that draws one thing of the board (plan 30, `frame/page/thing.ts`) also sends `box`.
 // The editor's messages are in `edit-protocol.ts` and the editor screen's canvas messages in
 // `canvas-protocol.ts`; the two parsers here hand them over.
 
@@ -27,7 +28,7 @@ import {
   parseEditFrame,
   parseEditStudio,
 } from './edit-protocol.ts';
-import { isCount, isText, ours } from './guards.ts';
+import { isCount, isText, itemUpTo, ours } from './guards.ts';
 import {
   LIVE_FRAME_TYPES,
   LIVE_STUDIO_TYPES,
@@ -74,6 +75,13 @@ export type ElementSnapshot = {
 export const SWAP_STEPS = ['held', 'free', 'failed'] as const;
 export type SwapStep = (typeof SWAP_STEPS)[number];
 
+/**
+ * How far a shadow or an outline goes past a thing's box, each side in whole CSS pixels. A thing's
+ * frame keeps this much room around the box, so nothing of it is cut that the page shows.
+ */
+export const MAX_REACH = 64;
+export type Reach = { top: number; right: number; bottom: number; left: number };
+
 export type FrameMessage =
   /**
    * `live`: the build a `swap` asked for is in the page now; absent after a load. `choice`: the
@@ -95,6 +103,11 @@ export type FrameMessage =
    * with `failed` so the page loaded again opens there.
    */
   | { kitvas: 1; channel: string; type: 'swap'; live: number; step: SwapStep; scroll?: Scroll }
+  /**
+   * A thing's frame: the size of the thing's box and how far it draws past it. A thing the page
+   * could not draw (`<html data-thing="missing">`) tells a box of no width.
+   */
+  | { kitvas: 1; channel: string; type: 'box'; width: number; height: number; reach: Reach }
   | EditFrameMessage
   | CanvasFrameMessage
   | LiveFrameMessage;
@@ -197,6 +210,16 @@ function snapshot(value: unknown): ElementSnapshot | undefined {
   return { id, width, height, text, style };
 }
 
+const isReach = itemUpTo(MAX_REACH);
+
+/** Four whole numbers from 0 to `MAX_REACH`; `undefined` for anything else. */
+function reachOf(value: unknown): Reach | undefined {
+  if (!isObject(value)) return undefined;
+  const { top, right, bottom, left } = value;
+  if (!isReach(top) || !isReach(right) || !isReach(bottom) || !isReach(left)) return undefined;
+  return { top, right, bottom, left };
+}
+
 function mark(value: unknown): Mark | undefined {
   if (!isObject(value)) return undefined;
   const { id, label, tone } = value;
@@ -252,6 +275,12 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     const { shown, height } = message;
     if (typeof shown !== 'boolean' || !isSize(height)) return undefined;
     return { kitvas: 1, channel, type: 'example', shown, height };
+  }
+  if (message.type === 'box') {
+    const { width, height } = message;
+    const reach = reachOf(message.reach);
+    if (!isSize(width) || !isSize(height) || !reach) return undefined;
+    return { kitvas: 1, channel, type: 'box', width, height, reach };
   }
   return undefined;
 }

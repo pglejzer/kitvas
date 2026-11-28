@@ -7,12 +7,15 @@
 //
 // The cards sit in one "world" inside a scroller. The page script scales the world for the zoom
 // and sizes the frames in place; a frame is never moved in the DOM, which would reload it.
+// Plan 30: where the editor can edit, the world also holds the board's host, with the version's
+// things as data (`client/studio/board/board.ts` makes a frame for each).
 
 import type { States } from '../../../drafts/index.ts';
 import {
   type DraftOption,
   OPTION_PARAM,
   type OptionChoice,
+  type Thing,
   type Translate,
 } from '../../../shared/index.ts';
 import { newChannel } from '../../security/token.ts';
@@ -89,6 +92,11 @@ export type StageInput = {
   original?: Html | null;
   /** Cards shown side by side (`DraftChoice.cards`); one without it, and always one to compare. */
   cards?: CardCount;
+  /**
+   * The version's things (plan 30), only where the editor can edit; left out: no board. Compare and
+   * a rework's original have none whatever is given.
+   */
+  board?: readonly Thing[];
 };
 
 /** The compare sentence at the canvas's bottom centre; the page script writes it. */
@@ -124,9 +132,18 @@ function widthCard(input: StageInput, width: Width): Html {
   return html`<figure class="card-box" data-card="width" data-card-width="${width}"><figcaption class="card-caption"><span class="card-name">${input.name}</span><span class="card-size" data-card-size>${cardSize(t, width)}</span></figcaption>${frame}</figure>`;
 }
 
+/**
+ * The board's host (plan 30): the things as data, each with a fresh channel for its frame, and the
+ * words the page script shows. The script makes the figures; the host stays empty without it.
+ */
+function boardHost(t: Translate, things: readonly Thing[]): Html {
+  const data = things.map((thing) => ({ ...thing, channel: newChannel() }));
+  return html`<div class="stage-board" data-board="${JSON.stringify(data)}" data-board-thing="${t('studio.board.thing')}" data-board-cannot="${t('studio.board.cannotDraw')}" role="group" aria-label="${t('studio.board.label')}"></div>`;
+}
+
 /** The scroller, the sizer the script gives the zoomed size, the world and the pan shield. */
-function canvas(cards: Html | Html[]): Html {
-  return html`<div class="stage-scroll" data-canvas="scroll"><div class="stage-sizer" data-canvas="sizer"><div class="stage-world" data-canvas="world">${cards}</div><div class="stage-shield" data-canvas="shield" hidden></div></div></div>`;
+function canvas(cards: Html | Html[], board: Html | '' = ''): Html {
+  return html`<div class="stage-scroll" data-canvas="scroll"><div class="stage-sizer" data-canvas="sizer"><div class="stage-world" data-canvas="world">${board}${cards}</div><div class="stage-shield" data-canvas="shield" hidden></div></div></div>`;
 }
 
 /** A version that is not built: one sentence, and the command that builds it (spec goal 6). */
@@ -150,7 +167,8 @@ export function stage(input: StageInput): Html {
   if (!compare) {
     const box = frameBox({ ...base, src: input.src, title: named, role: 'current' });
     const extra = extraWidths(input.cards ?? 1, width).map((one) => widthCard(input, one));
-    return canvas([card(t, 'current', input.name, width, box), ...extra]);
+    const board = input.board ? boardHost(t, input.board) : '';
+    return canvas([card(t, 'current', input.name, width, box), ...extra], board);
   }
   const before = compare.built
     ? frameBox({ ...base, src: compare.src, title: titleOf(compare.version), role: 'before' })

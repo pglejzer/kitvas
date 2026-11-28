@@ -6,8 +6,13 @@
 // iframe reloads it. The sizer gets the size of the scaled world, so the scroller
 // (`[data-canvas="scroll"]`) is the only thing that scrolls. The rules are in `zoom.ts`; this
 // file applies them.
+//
+// Plan 30: the board's things lie in the world beside the cards. The scrolled area is the box
+// around the cards and every thing (`../board/place.ts`), measured when the board says something
+// changed, and the cards stay where they were on the screen when it grows; Fit keeps to the cards.
 
 import type { CanvasFrameMessage, CanvasStudioMessage } from '../../channel/canvas-protocol.ts';
+import { scrolledArea, spread } from '../board/place.ts';
 import type { Frame } from '../frames.ts';
 import { emitShellKey, onShellKey } from '../shell/bus.ts';
 import type { CardSource } from './card-list.ts';
@@ -48,6 +53,10 @@ export type Canvas = {
   selectionFrom(read: () => string | undefined): void;
   /** "Every width" (spec 4c): zooms so the selection shows in every card; Fit without one. */
   everyWidth(): void;
+  /** Where the board reads the boxes its things show, in world pixels (plan 30). */
+  areaFrom(read: () => readonly Box[]): void;
+  /** The board changed: the scrolled area is measured again, and what shows stays in its place. */
+  measure(): void;
 };
 
 /** The answers "Every width" waits for: one `located` from each card. */
@@ -130,6 +139,9 @@ export function mountCanvas(
   /** Fit follows the room: on until the person picks any other zoom. */
   let fitted = true;
   let place: Placement = { width: 0, height: 0, left: 0, top: 0, centred: true };
+  /** Where the cards alone would put the world: Fit scrolls the world back to it. */
+  let cardsPlace = place;
+  let readThings: () => readonly Box[] = () => [];
   let readSelection: () => string | undefined = () => undefined;
   let locating = 0;
   const listeners = new Set<(zoom: number) => void>();
@@ -139,9 +151,16 @@ export function mountCanvas(
   const room = (): Size => ({ width: scroll.offsetWidth, height: scroll.offsetHeight });
   const worldSize = (): Size => ({ width: world.offsetWidth, height: world.offsetHeight });
 
-  /** Puts the world where the zoom and the room say; the frames keep their own size. */
+  /**
+   * Puts the world where the zoom and the room say; the frames keep their own size. The board's
+   * things widen the scrolled area past the cards (plan 30).
+   */
   function draw(): void {
-    place = placeWorld(room(), worldSize(), zoom);
+    const cards = worldSize();
+    const things = readThings();
+    cardsPlace = placeWorld(room(), cards, zoom);
+    place =
+      things.length === 0 ? cardsPlace : spread(cardsPlace, scrolledArea(cards, things), zoom);
     sizer.style.width = `${place.width}px`;
     sizer.style.height = `${place.height}px`;
     world.style.transform = `translate(${place.left}px, ${place.top}px) scale(${zoom})`;
@@ -201,13 +220,28 @@ export function mountCanvas(
     tell(true);
   }
 
-  /** The room or the world changed size: Fit follows it, any other zoom only finds its place. */
+  /**
+   * The room or the world changed size: Fit follows it, any other zoom only finds its place. Fit
+   * fits the cards, and shows them where they would be without the board's things.
+   */
   function follow(): void {
     const next = fitted ? fitZoom(room(), worldSize()) : zoom;
     const changed = next !== zoom;
     zoom = next;
     draw();
+    if (fitted && place !== cardsPlace) {
+      scroll.scrollLeft = place.left - cardsPlace.left;
+      scroll.scrollTop = place.top - cardsPlace.top;
+    }
     tell(changed);
+  }
+
+  /** The area again at the same zoom; the world's corner stays where it was on the screen. */
+  function measure(): void {
+    const before = place;
+    draw();
+    scroll.scrollLeft += place.left - before.left;
+    scroll.scrollTop += place.top - before.top;
   }
 
   function fit(): void {
@@ -390,5 +424,9 @@ export function mountCanvas(
       readSelection = read;
     },
     everyWidth,
+    areaFrom(read) {
+      readThings = read;
+    },
+    measure,
   };
 }

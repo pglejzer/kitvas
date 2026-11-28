@@ -53,6 +53,24 @@ export function cardAddress(
   return url.href;
 }
 
+/**
+ * The frame address of a thing of the board (plan 30, C5): the card's address on the thing's own
+ * channel, asking for that one thing and the width of its box. `undefined` as for `cardAddress`.
+ */
+export function thingAddress(
+  from: string,
+  channel: string,
+  thing: string,
+  box: number,
+): string | undefined {
+  const card = cardAddress(from, channel, undefined);
+  if (card === undefined) return undefined;
+  const url = new URL(card);
+  url.searchParams.set('thing', thing);
+  url.searchParams.set('box', String(box));
+  return url.href;
+}
+
 /** A rectangle on the page, as `getBoundingClientRect` gives it. */
 export type PageRect = { left: number; top: number; right: number; bottom: number };
 

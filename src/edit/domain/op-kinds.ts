@@ -43,6 +43,9 @@ export function idsOf(op: EditOp): string[] {
     case 'moveSection':
     case 'insertSection':
     case 'removeSection':
+    case 'addThing':
+    case 'placeThing':
+    case 'removeThing':
     case 'patch':
     case 'file':
       return [];

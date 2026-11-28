@@ -213,6 +213,33 @@ test('three cards: the width shown first, then one card per other preset', () =>
   assert.equal(count(text, '<span class="card-name">Shop</span>'), 3);
 });
 
+test('the board is data in the world, a channel a thing; compare and an original have none', () => {
+  const things = [
+    { name: 'PriceCard', x: -40, y: 120, box: 320, card: 1280 },
+    { name: 'Quote', x: 1400, y: 0, box: 480, card: 390 },
+  ];
+  const text = stage(input({ board: things })).text;
+  const host = /<div class="stage-board" data-board="([^"]*)"[^>]*><\/div>/.exec(text);
+  assert.ok(host, 'the host, empty: the page script makes the figures');
+  assert.ok(text.indexOf('class="stage-board"') > text.indexOf('data-canvas="world"'));
+  assert.ok(text.indexOf('class="stage-board"') < text.indexOf('<figure class="card-box"'));
+  const json = (host?.[1] ?? '').replaceAll('&quot;', '"');
+  const channels = [...json.matchAll(/"channel":"([A-Za-z0-9_-]{16,64})"/g)].map((one) => one[1]);
+  assert.equal(new Set(channels).size, 2, 'a channel of its own for each thing');
+  const data: unknown = JSON.parse(json.replaceAll(/,"channel":"[^"]*"/g, ''));
+  assert.deepEqual(data, things);
+  assert.ok(text.includes(`data-board-thing="${escapeHtml(t('studio.board.thing'))}"`));
+  assert.ok(text.includes(`data-board-cannot="${escapeHtml(t('studio.board.cannotDraw'))}"`));
+  assert.ok(text.includes(`aria-label="${escapeHtml(t('studio.board.label'))}"`));
+  // An empty board still has its host, for the first thing to come.
+  assert.ok(stage(input({ board: [] })).text.includes('data-board="[]"'));
+  assert.ok(!stage(input()).text.includes('data-board'));
+  const compare = { version: 1, built: true, src: SRC.replace('v3', 'v1') };
+  assert.ok(!stage(input({ board: things, compare })).text.includes('data-board'));
+  const original = html`<figure class="card-box cmp-card" data-card="original"></figure>`;
+  assert.ok(!stage(input({ board: things, original })).text.includes('data-board'));
+});
+
 test('two cards add the next preset; one card and compare add none', () => {
   const two = stage(input({ width: 390, cards: 2 })).text;
   assert.equal(count(two, 'data-frame="width"'), 1);

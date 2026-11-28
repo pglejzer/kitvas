@@ -35,6 +35,13 @@ export type MountInput = {
    * the themes that have some, so every other entry stays as it was.
    */
   themes: readonly { id: string; attributes: Readonly<Record<string, string>> }[];
+  /**
+   * The version has things on its board (plan 30, C4). With some, the entry imports `Board` from
+   * the draft and a frame asked for `?thing=<Name>` draws that one thing, in the providers, in
+   * place of the draft: `<html data-thing="shown">`, or `"missing"` for a name `Board` lacks.
+   * With none the entry has no trace of them.
+   */
+  things: boolean;
   /** Changes whenever a file of the frame runtime does. */
   runtime: string;
 };
@@ -46,12 +53,14 @@ export function mountSource({
   options,
   shared,
   themes,
+  things,
   runtime,
 }: MountInput): string {
   const { imports, open, close } = providerSource(providers);
   const withOptions = options.length > 0;
   const withShared = shared.length > 0;
-  const drawn = withShared ? 'Held' : 'Draft';
+  const page = withShared ? 'Held' : 'Draft';
+  const drawn = things ? 'Page' : page;
   const switched = options.some((option) => option.id === THEME_OPTION)
     ? themes.filter((theme) => Object.keys(theme.attributes).length > 0)
     : [];
@@ -69,7 +78,7 @@ export function mountSource({
     withShared
       ? "import { holdShared, startFrame } from 'kitvas-frame';"
       : "import { startFrame } from 'kitvas-frame';",
-    "import { Draft } from '@draft';",
+    things ? "import { Board, Draft } from '@draft';" : "import { Draft } from '@draft';",
     "import * as Kit from '@kit';",
     ...imports,
     '',
@@ -86,6 +95,16 @@ export function mountSource({
           '}',
         ]
       : []),
+    ...(things
+      ? [
+          "const THING = new URLSearchParams(window.location.search).get('thing');",
+          'const Thing = THING !== null && Object.hasOwn(Board, THING) ? Board[THING as keyof typeof Board] : null;',
+          `function Page(props: { state: string${withOptions ? '; options: Record<string, string>' : ''} }) {`,
+          `  if (THING === null) return <${page} {...props} />;`,
+          '  return Thing === null ? null : <Thing />;',
+          '}',
+        ]
+      : []),
     ...(themed ? [`const THEMES = ${JSON.stringify(bodies)};`] : []),
     `const RUNTIME = ${JSON.stringify(runtime)};`,
     "const asked = new URLSearchParams(window.location.search).get('state');",
@@ -99,6 +118,11 @@ export function mountSource({
       ? '      render(shown: string, choice: Record<string, string>): void {'
       : '      render(shown: string): void {',
     '        document.documentElement.dataset.state = shown;',
+    ...(things
+      ? [
+          "        if (THING !== null) document.documentElement.dataset.thing = Thing === null ? 'missing' : 'shown';",
+        ]
+      : []),
     `        flushSync(() => root.render(${open}<${drawn} state={shown}${withOptions ? ' options={choice}' : ''} />${close}));`,
     '      },',
     '      unmount(): void {',

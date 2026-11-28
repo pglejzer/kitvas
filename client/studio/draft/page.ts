@@ -10,17 +10,23 @@
 // Plan 19: the lenses (`../lens/mount.ts`) draw over the width shown and the width cards. The
 // findings' numbered dots are the Checks lens's pins now, so `marks` carries compare's outlines
 // alone; the lenses hear every moment the marks were sent at.
+//
+// Plan 30: the board's things (`../board/board.ts`) are frames in the card list too; they get the
+// editor's messages and the zoom, never the state, the findings or a lens.
 
 import { isCanvasFrame } from '../../channel/canvas-protocol.ts';
 import { isEditFrameMessage } from '../../channel/edit-protocol.ts';
 import { isLiveFrame } from '../../channel/live-protocol.ts';
 import type { ElementSnapshot } from '../../channel/protocol.ts';
+import { mountBoard } from '../board/board.ts';
 import { type Canvas, mountCanvas } from '../canvas/canvas.ts';
 import { createCardList, frameWidth } from '../canvas/card-list.ts';
 import { type Cards, mountCards } from '../canvas/cards.ts';
 import { mountFit } from '../canvas/fit/mount.ts';
 import { mountWidth, type WidthControl } from '../canvas/width-control.ts';
 import { isPlainClick } from '../clicks.ts';
+import { provideBoard } from '../edit/board/board-access.ts';
+import { rootOf } from '../edit/board/board-ops.ts';
 import { CHECKS_SWAPPED_EVENT } from '../edit/live/check.ts';
 import { type Editor, startEditor } from '../edit/start.ts';
 import {
@@ -276,6 +282,12 @@ function onClick(page: Page, event: MouseEvent): void {
   switchState(page, state, href);
 }
 
+/** A click on a thing's label picks its root, as a click in the thing's frame picks an element. */
+function pickRoot(editor: Editor, frame: Frame, name: string, add: boolean): void {
+  const id = rootOf(name);
+  editor.receive({ kitvas: 1, channel: frame.channel, type: 'pick', id, add, double: false });
+}
+
 /** The editor's zoom is the canvas zoom, and "zoom to selection" reads the editor's selection. */
 function joinEditor(canvas: Canvas, editor: Editor): void {
   const { store } = editor;
@@ -354,6 +366,19 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   const editor = current && !page.compare ? startEditor(main, current) : undefined;
   if (canvas && editor) joinEditor(canvas, editor);
   if (editor) options?.joinEditor(editor.store);
+  // Plan 30: the board beside the cards, where the server wrote one; the editor reaches it there.
+  const board =
+    current && list && canvas && editor
+      ? mountBoard({
+          main,
+          lead: current,
+          list,
+          canvas,
+          hold: () => opening.hold(),
+          pick: (frame, name, add) => pickRoot(editor, frame, name, add),
+        })
+      : undefined;
+  if (board) provideBoard(board);
   if (editor?.store.get().on === true) {
     // The page opens in Edit: the screen waits for the tree the Layers pane draws.
     const listed = opening.hold();
@@ -384,7 +409,8 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   mountFit(main);
   window.addEventListener('message', (event) => {
     const extras = extraFrames(page);
-    const heard = frameMessage([...page.frames, ...extras], event);
+    const things = board?.things().map((view) => view.frame) ?? [];
+    const heard = frameMessage([...page.frames, ...extras, ...things], event);
     if (!heard) return;
     const { frame, message } = heard;
     if (message.type === 'ready' || message.type === 'elements') drawn.get(frame)?.();
@@ -407,12 +433,13 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
       editor?.receiveLive(frame, message);
       return;
     }
-    if (extras.includes(frame)) {
-      // A width card: it shows the page's state, and the findings stay with the width shown.
+    if (extras.includes(frame) || things.includes(frame)) {
+      // A width card: it shows the page's state, and the findings stay with the width shown. A
+      // thing of the board has no state; its box is the board's (`../board/board.ts`).
       if (message.type !== 'ready') return;
       frame.ready = true;
       canvas?.frameReady(frame);
-      if (message.state !== page.state) sendState(frame, page.state);
+      if (extras.includes(frame) && message.state !== page.state) sendState(frame, page.state);
       return;
     }
     if (message.type === 'ready') {

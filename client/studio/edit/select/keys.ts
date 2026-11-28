@@ -4,6 +4,7 @@
 
 import type { EditKey } from '../../../channel/edit-protocol.ts';
 import { focusAsk } from '../ask/focus.ts';
+import { boardEditing } from '../board/board-edit.ts';
 import type { EditorContext } from '../context.ts';
 import { stepVariant } from '../seltools/step.ts';
 import {
@@ -135,6 +136,8 @@ export function mountKeys(ctx: EditorContext): void {
     if (key === 'ask') return focusAsk();
     if (key === 'variant-prev') return stepVariant(-1);
     if (key === 'variant-next') return stepVariant(1);
+    // Delete and Ctrl+D on a selection that lies in the board are the board's (plan 30).
+    if ((key === 'delete' || key === 'duplicate') && boardEditing(ctx).key(key)) return true;
     const actions = actionsFor(state);
     const todo = resolveKey(key, actions);
     if (todo === null) {

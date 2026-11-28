@@ -240,6 +240,40 @@ test('the first edit starts a version, the next goes into it, and saving ends it
   assert.deepEqual(errors, []);
 });
 
+test("a kit component dropped on the board is applied and the board file's ETag comes back", async () => {
+  const { drafts, studio, errors, post } = await editStudio();
+  try {
+    const answer = await post(EDITS, {
+      version: 1,
+      ops: [
+        { op: 'addThing', name: 'Button1', x: 600, y: 40, box: 320, card: 390 },
+        {
+          op: 'insertElement',
+          anchor: 'board/Button1:div',
+          place: 'first',
+          source: '<Button>Save</Button>',
+        },
+      ],
+      etags: {},
+    });
+    assert.equal(answer.status, 200, answer.text);
+    const outcome = json<EditOutcome>(answer.text);
+    assert.equal(outcome.outcome, 'applied', answer.text);
+    const board = drafts.readText('shop', 'v2/board/things.json') ?? '';
+    assert.equal(
+      outcome.outcome === 'applied' && outcome.etags['board/things.json'],
+      etagOf(board),
+    );
+    assert.match(
+      drafts.readText('shop', 'v2/src/tsx/board/Button1.tsx') ?? '',
+      /<Button>Save<\/Button>/,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await studio.close();
+  }
+});
+
 test('an applied edit answers the worded code findings of the files it wrote', async () => {
   const { studio, errors, post } = await editStudio();
   try {

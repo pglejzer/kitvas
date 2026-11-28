@@ -1,6 +1,6 @@
 // The entry files of a draft version, generated from its layout and its options.
 
-import type { DraftOption, SharedValue } from '../../shared/index.ts';
+import { type DraftOption, kebab, type SharedValue } from '../../shared/index.ts';
 import { pascalCase } from './names.ts';
 
 const BANNER =
@@ -22,6 +22,7 @@ export function entryTsx(
   sections: { id: string }[],
   options: readonly DraftOption[] = [],
   shared: readonly SharedValue[] = [],
+  things: readonly string[] = [],
 ): string {
   const names = sections.map((section) => pascalCase(section.id));
   const withOptions = options.length > 0;
@@ -38,6 +39,7 @@ export function entryTsx(
     ...(withOptions ? ["import type { Options } from './options.ts';"] : []),
     ...(withShared ? ["import type { SetShared, Shared } from './shared.ts';"] : []),
     ...names.map((name) => `import { ${name} } from './sections/${name}.tsx';`),
+    ...things.map((name) => `import { ${name} } from './board/${name}.tsx';`),
     '',
     `export type DraftProps = { ${fields.join('; ')} };`,
     '',
@@ -51,6 +53,7 @@ export function entryTsx(
     '  );',
     '}',
     '',
+    ...(things.length > 0 ? [`export const Board = { ${things.join(', ')} };`, ''] : []),
   ].join('\n');
 }
 
@@ -83,6 +86,12 @@ export function sharedTs(shared: readonly SharedValue[]): string {
   ].join('\n');
 }
 
-export function entryScss(sections: { id: string }[]): string {
-  return [BANNER, ...sections.map((section) => `@use 'sections/${section.id}';`), ''].join('\n');
+/** `index.scss`: each section's sheet, then each thing's (`things` are the names of C2). */
+export function entryScss(sections: { id: string }[], things: readonly string[] = []): string {
+  return [
+    BANNER,
+    ...sections.map((section) => `@use 'sections/${section.id}';`),
+    ...things.map((name) => `@use 'board/${kebab(name)}';`),
+    '',
+  ].join('\n');
 }

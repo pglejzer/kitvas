@@ -6,7 +6,8 @@
 // Studio tokens only (`--st-*`); shared classes are `../` (`k-`).
 //
 // The page script scales the world (`client/studio/canvas/canvas.ts`) and sets `--canvas-zoom` on
-// it; the labels and the handle divide by it to keep their size on the screen.
+// it; the labels and the handle divide by it to keep their size on the screen. A thing of the
+// board (plan 30, `client/studio/board/`) gets `--board-reach`, how far it draws above its box.
 
 export const SKIN_EDITOR_STAGE = `
 .stage-canvas {
@@ -104,6 +105,59 @@ export const SKIN_EDITOR_STAGE = `
   outline: 1px dashed var(--st-color-line-strong);
   outline-offset: var(--st-space-4);
 }
+
+/* The board (plan 30): the things beside the cards, each its own frame cut down to its box. The
+   host sits at the world's corner and takes no room; a thing's place is its transform. Above the
+   cards, so a thing laid over one stays in sight. */
+.stage-board { position: absolute; top: 0; left: 0; z-index: 1; width: 0; height: 0; }
+.board-thing { position: absolute; top: 0; left: 0; margin: 0; will-change: transform; }
+/* Preview hides a thing and keeps its frame laid out as it was, so it shows again unchanged: a
+   frame with no box would lay its page out at no width, so here \`hidden\` keeps the box. */
+.board-thing[hidden] { display: block !important; visibility: hidden; }
+.board-cut {
+  position: absolute;
+  overflow: hidden;
+  border-radius: var(--st-radius-sm);
+  box-shadow: var(--st-shadow-frame);
+}
+.board-cut > iframe {
+  position: absolute;
+  display: block;
+  border: 0;
+  color-scheme: light;
+  background: Canvas;
+}
+/* The label: the thing's name above what it shows, one size on the screen at any zoom, as a
+   card's caption. Pressing it moves the thing; a click picks the thing's own box. */
+.board-label {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + var(--board-reach, 0px) + var(--st-space-8));
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-8);
+  height: var(--st-space-24);
+  color: var(--st-color-ink-mid);
+  font-size: var(--st-font-size-sm);
+  line-height: var(--st-space-24);
+  white-space: nowrap;
+  transform: scale(calc(1 / var(--canvas-zoom, 1)));
+  transform-origin: 0 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.board-label:focus { outline: none; }
+.board-name { color: var(--st-color-ink); font-weight: var(--st-font-weight-medium); }
+.board-said { color: var(--st-color-review); }
+/* The thing edits go to, in Edit: its name and its cut in the accent, as the edit card. */
+[data-mode="edit"] .board-thing[data-editing] .board-name { color: var(--st-color-accent); }
+[data-mode="edit"] .board-thing[data-editing] > .board-cut {
+  outline: 1px solid var(--st-color-accent);
+  outline-offset: var(--st-space-4);
+}
+/* While a thing is moved no frame takes the pointer, and the hand holds it. */
+.stage-world[data-moving], .stage-world[data-moving] .board-label { cursor: grabbing; }
+.stage-world[data-moving] iframe { pointer-events: none; }
 
 /* The width handle on the current card's right edge. */
 .card-handle {

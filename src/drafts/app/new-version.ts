@@ -5,8 +5,11 @@ import { versionFolder } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
 import { loadDraft } from './load-draft.ts';
 
-/** What a new version starts with. `build/` is never copied; the reasons (`why/`) go along. */
-const COPIED = ['md', 'src', 'why'];
+/**
+ * What a new version starts with. `build/` is never copied; the reasons (`why/`) and the board
+ * (`board/`, where the things lie) go along. A picked craft draft has no board.
+ */
+const COPIED = ['md', 'src', 'why', 'board'];
 
 /** A picked craft draft carries on with the picked sketch only: these `src/` parts, then the sketch. */
 const COPIED_WITHOUT_SKETCHES = ['src/json', 'src/scss', 'src/img', 'src/tsx/sections'];

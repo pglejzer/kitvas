@@ -11,6 +11,9 @@
 //
 // The lens pins (plan 19, `lens/pins.ts`) have a reader of their own (`lens-protocol.ts`), asked
 // before the others; their overlay is made first, so its listeners on the window run first.
+//
+// A frame asked for one thing of the board (`?thing=`, plan 30) is a card like any other, and also
+// tells the studio its thing's box (`page/thing.ts`) after every render.
 
 import { choiceFromQuery } from '../../src/shared/values/options.ts';
 import { isCanvasStudio } from '../channel/canvas-protocol.ts';
@@ -40,6 +43,7 @@ import { createChoices } from './page/options.ts';
 import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
 import { createThemeBody } from './page/theme-body.ts';
+import { createThing, thingOf } from './page/thing.ts';
 import { setTones } from './tones/tones.ts';
 
 /** The entry of a draft with shared values holds them with this. */
@@ -98,6 +102,9 @@ export function startFrame(input: FrameInput): void {
   const post = (message: FrameMessage): void => {
     studio.postMessage(message, studioOrigin);
   };
+  // A frame asked for one thing of the board (plan 30) tells its box after each render.
+  const asked = thingOf(location.search);
+  const thing = asked ? createThing({ channel, post, ...asked }) : null;
   // First of all: a press on a lens pin is stopped before the editor and the gestures hear it.
   const lensPins = createLensPins({
     report: (key) => studio.postMessage({ kitvas: 1, channel, type: 'pin', key }, studioOrigin),
@@ -149,6 +156,7 @@ export function startFrame(input: FrameInput): void {
       marks.follow(moved);
       edit.follow(moved);
       lensPins.follow(moved);
+      thing?.measure();
     },
     answer: (state, choice) => post({ kitvas: 1, channel, type: 'shown', state, choice }),
   });
@@ -186,6 +194,7 @@ export function startFrame(input: FrameInput): void {
       structure.swapped();
       // The pins find their elements in the new render.
       lensPins.swapped();
+      thing?.measure();
     },
     scroll: () => ({ x: window.scrollX, y: window.scrollY }),
     answer(build, step, scroll) {
@@ -280,6 +289,7 @@ export function startFrame(input: FrameInput): void {
     }
   };
   // `render` has committed the first state by now.
+  thing?.measure();
   announce();
   for (const delay of READY_AGAIN_MS) setTimeout(announce, delay);
 }

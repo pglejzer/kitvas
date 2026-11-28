@@ -5,6 +5,8 @@
 import type { EditOp } from '../../../../src/edit/index.ts';
 import type { TreeNode } from '../../../channel/edit-protocol.ts';
 import { icon } from '../../ui/icon.ts';
+import { boardView } from '../board/board-access.ts';
+import { boardGroup, boardRows } from '../board/board-layers.ts';
 import type { EditorContext } from '../context.ts';
 import { modeStorage } from '../select/mode-memory.ts';
 import { filterTree, nextSelection } from '../select/selection.ts';
@@ -201,6 +203,19 @@ export function mountLayers(ctx: EditorContext): void {
   function render(): void {
     const state = store.get();
     const nodes: TreeNode[] = filterTree(state.tree, query);
+    /** The Board group, after the sections: one row a thing (plan 30). */
+    const board = (): void => {
+      const names =
+        boardView()
+          ?.things()
+          .map((one) => one.thing.name) ?? [];
+      const group = boardGroup(boardRows(names, state.selection, query), {
+        label: text('board.label'),
+        select: (id) => store.set({ selection: [id] }),
+        hover: (id) => bridge.send({ type: 'hover', id }),
+      });
+      if (group !== null) list.append(group);
+    };
     // Rebuilding the list must not drop the keyboard focus from the row the person used.
     const active = document.activeElement;
     const inList = active instanceof HTMLElement && list.contains(active) ? active : null;
@@ -218,10 +233,12 @@ export function mountLayers(ctx: EditorContext): void {
           : 'layers.nomatch';
       empty.textContent = text(key);
       list.append(empty);
+      board();
       return;
     }
     const rowEnv = env(state);
     for (const item of nestTree(nodes)) list.append(layerRow(item, 1, rowEnv));
+    board();
     markHover(state.hovered);
     if (focused) {
       for (const button of list.querySelectorAll<HTMLElement>('.layers-row')) {

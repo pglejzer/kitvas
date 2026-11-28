@@ -39,6 +39,8 @@ const KEEP_OUT = [
   '[data-dock="zoom"]',
   '[data-ask-bar]',
   '[data-ask-bar] .ask-above > *',
+  // A thing's label is what moves it (plan 30): the tools never cover it.
+  '.board-label',
 ];
 
 const HOLDS: readonly HoldReason[] = ['drag', 'handle', 'resize', 'text'];
