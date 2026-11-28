@@ -235,6 +235,15 @@ test('a deleted element that no other one replaces leaves the selection too', as
   assert.deepEqual(store.get().selection, [id]);
 });
 
+test('a thing taken off the board takes its elements out of the selection', async () => {
+  const { store, history } = setup([applied(false, { inverse: [hunk('x', 'y')] })]);
+  store.set({
+    selection: ['board/Button1:div', 'board/Button1:div/Button', 'board/Button2:div', id],
+  });
+  await history.apply({ ops: [{ op: 'removeThing', name: 'Button1' }], label: 'Delete' });
+  assert.deepEqual(store.get().selection, ['board/Button2:div', id]);
+});
+
 test('a gesture that asks for it selects what its answer created', async () => {
   const { store, history } = setup([
     applied(false, { inverse: [hunk('x', 'y')], created: [CARD], renames: { [CARD]: id } }),

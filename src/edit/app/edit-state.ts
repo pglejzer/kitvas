@@ -16,7 +16,12 @@ import {
   type LoadedKit,
   loadKit,
 } from '../../kit/index.ts';
-import { KitvasError, readTailwindFile, type TailwindTheme } from '../../shared/index.ts';
+import {
+  BOARD_FILE,
+  KitvasError,
+  readTailwindFile,
+  type TailwindTheme,
+} from '../../shared/index.ts';
 import { TOKEN_VAR } from '../domain/ops.ts';
 import { themeKeyOf } from '../domain/style/theme-keys.ts';
 import type { TokenOption } from '../domain/types.ts';
@@ -132,7 +137,8 @@ export function editState(deps: EditStateDeps, slug: string): EditStateView {
   const format = styleFormat(kit);
   const base = versionFolder(version);
   const etags: Record<string, string> = {};
-  for (const file of sourceFiles(deps.drafts, slug, version)) {
+  // The board file too (plan 30): the board knows an undo that brings it back by its ETag.
+  for (const file of [...sourceFiles(deps.drafts, slug, version), BOARD_FILE]) {
     const text = deps.drafts.readText(slug, `${base}/${file}`);
     if (text !== undefined) etags[file] = deps.etag(text);
   }

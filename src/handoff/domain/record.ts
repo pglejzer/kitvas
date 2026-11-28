@@ -31,13 +31,12 @@ const version = z.number().int().min(1);
 const width = z.number().int().min(1).max(10_000);
 const time = z.string().regex(ISO_TIME);
 const projectPath = z.string().max(500).refine(isInsideProject, { message: 'outside' });
-/** The folder written to, from the project root; '' is the root. */
+/** The folder written to, from the project root, kept as the brief keeps it: `.` is the root (''). */
 const folder = z
   .string()
   .max(500)
-  .refine((path) => path === normalizeFolder(path) && (path === '' || isInsideProject(path)), {
-    message: 'outside',
-  });
+  .transform(normalizeFolder)
+  .refine((path) => path === '' || isInsideProject(path), { message: 'outside' });
 const frame = z.strictObject({ width, node: z.string().regex(NODE_ID) });
 const script = z.strictObject({ command: oneLine(500), ok: z.boolean() });
 const look = z.strictObject({ width, score: z.number().min(0).max(100) });

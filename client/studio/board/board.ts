@@ -3,8 +3,8 @@
 // carry them. Each is drawn by a sandboxed frame of the version's own build asked for that one
 // thing (`thingAddress`); the frame is in the card list, so the editor reaches it as it reaches a
 // width card, and `widthOf` answers the width of the card the thing was made at. A place is from
-// the top left of the frame of the card of the width shown: the figures follow that frame when the
-// cards change. The server writes the things into the page (`data-board`, `draft-stage.ts`) only
+// the top left of the page at the width the thing was taken at; on other cards `drawnX` keeps it
+// beside them (`place.ts`), and the figures follow when the cards change. The server writes the things into the page (`data-board`, `draft-stage.ts`) only
 // where the editor can edit, never while comparing, for a rework's original or a craft draft.
 //
 // The board is the editor's: in Preview the figures are hidden and their frames kept, so coming
@@ -19,7 +19,7 @@ import { channelOf, thingAddress } from '../canvas/card-rules.ts';
 import type { Box, Point } from '../canvas/zoom.ts';
 import { type Frame, frameMessage } from '../frames.ts';
 import { mountMove } from './move.ts';
-import { boardData, placeOf } from './place.ts';
+import { boardData, drawnX, placedX, placeOf, type Span } from './place.ts';
 import {
   createThingFigure,
   type ThingFigure,
@@ -39,6 +39,8 @@ export type BoardView = {
   byFrame(frame: Frame): ThingView | undefined;
   /** The frame whose top left the places start at. */
   lead: Frame;
+  /** The place of a thing taken at a card `card` wide, drawn at `at` from the lead frame (a drop). */
+  placeAt(at: Point, card: number): Point;
   /** Hears a thing the person moved by its label, once, when it is let go somewhere else. */
   onPlaced(listener: (name: string, x: number, y: number) => void): void;
 };
@@ -107,11 +109,11 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   const editing = (): boolean => main.dataset.mode === 'edit';
   const all = (): Entry[] => [...entries.values()];
 
-  /** The lead frame's top left in the world's own pixels: a layout read, never during a move. */
-  function originOf(): Point {
+  /** An element's top left in the world's own pixels: a layout read, never during a move. */
+  function offsetOf(element: HTMLElement): Point {
     let x = 0;
     let y = 0;
-    let node: Element | null = lead.element;
+    let node: Element | null = element;
     while (node instanceof HTMLElement && node !== world) {
       x += node.offsetLeft;
       y += node.offsetTop;
@@ -119,18 +121,41 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     }
     return { x, y };
   }
-  let origin = originOf();
+
+  /** The width cards shown, from the lead frame's top left; the things' frames are no card. */
+  function spanOf(at: Point): Span {
+    const own = new Set(all().map((entry) => entry.figure.view.frame));
+    let left = 0;
+    let right = lead.element.offsetWidth;
+    for (const frame of list.frames()) {
+      const { element } = frame;
+      if (own.has(frame) || element.offsetWidth === 0) continue;
+      const x = offsetOf(element).x - at.x;
+      left = Math.min(left, x);
+      right = Math.max(right, x + element.offsetWidth);
+    }
+    return { left, right };
+  }
+
+  let origin = offsetOf(lead.element);
+  let span = spanOf(origin);
+
+  /** Where a thing's box lies across, in the world's pixels. */
+  const across = (thing: Thing): number => origin.x + drawnX(thing.x, thing.card, span);
 
   function position(entry: Entry): void {
     const { thing } = entry.figure.view;
-    entry.figure.at(origin.x + thing.x, origin.y + thing.y);
+    entry.figure.at(across(thing), origin.y + thing.y);
   }
 
-  /** The frame of the width shown moved in the world: the things go with it. */
+  /** The frame of the width shown moved in the world, or the cards grew: the things go with it. */
   function refollow(): boolean {
-    const next = originOf();
-    if (next.x === origin.x && next.y === origin.y) return false;
+    const next = offsetOf(lead.element);
+    const nextSpan = spanOf(next);
+    const same = next.x === origin.x && next.y === origin.y;
+    if (same && nextSpan.left === span.left && nextSpan.right === span.right) return false;
     origin = next;
+    span = nextSpan;
     for (const entry of all()) position(entry);
     return true;
   }
@@ -149,7 +174,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     const { thing } = entry.figure.view;
     const cut = entry.figure.cut();
     return {
-      x: origin.x + thing.x + cut.left,
+      x: across(thing) + cut.left,
       y: origin.y + thing.y + cut.top,
       width: cut.width,
       height: cut.height,
@@ -205,11 +230,12 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
         view.figure.toggleAttribute('data-moving', true);
       },
       step(dx, dy) {
-        figure.at(origin.x + view.thing.x + dx, origin.y + view.thing.y + dy);
+        figure.at(across(view.thing) + dx, origin.y + view.thing.y + dy);
       },
       end(dx, dy) {
         const was = view.thing;
-        const at = placeOf(was.x + dx, was.y + dy);
+        const drawn = drawnX(was.x, was.card, span) + dx;
+        const at = placeOf(placedX(drawn, was.card, span), was.y + dy);
         view.thing = { ...was, ...at };
         settle(entry);
         if (at.x === was.x && at.y === was.y) return;
@@ -303,6 +329,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     },
     byFrame: (frame) => views().find((view) => view.frame === frame),
     lead,
+    placeAt: (at, card) => placeOf(placedX(at.x, card, span), at.y),
     onPlaced(listener) {
       placed.add(listener);
     },

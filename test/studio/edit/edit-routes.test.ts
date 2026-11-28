@@ -241,7 +241,7 @@ test('the first edit starts a version, the next goes into it, and saving ends it
 });
 
 test("a kit component dropped on the board is applied and the board file's ETag comes back", async () => {
-  const { drafts, studio, errors, post } = await editStudio();
+  const { drafts, studio, errors, get, post } = await editStudio();
   try {
     const answer = await post(EDITS, {
       version: 1,
@@ -268,6 +268,9 @@ test("a kit component dropped on the board is applied and the board file's ETag 
       drafts.readText('shop', 'v2/src/tsx/board/Button1.tsx') ?? '',
       /<Button>Save<\/Button>/,
     );
+    // The edit state names it too, so the board knows an undo that brings the file back.
+    const state = json<{ etags: Record<string, string> }>((await get(EDITS)).text);
+    assert.equal(state.etags['board/things.json'], etagOf(board));
     assert.deepEqual(errors, []);
   } finally {
     await studio.close();

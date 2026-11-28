@@ -26,6 +26,7 @@ import type {
 } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { CopyRef } from '../../../channel/edit-protocol.ts';
 import { type Answer, getEditState, postEdits } from '../api.ts';
+import { thingOfId } from '../board/board-ops.ts';
 import type { History, HistoryDeps } from '../context.ts';
 import { copiesAfter } from '../select/copies.ts';
 import { elementOf, type Gesture } from '../store.ts';
@@ -249,7 +250,12 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       // The new line names the element as the request found it, so it follows the renames too.
       // An element the request removed leaves the selection at once: the props panel would ask
       // the server about it before the structure is read again.
-      const removed = new Set(sent.ops.flatMap((op) => (op.op === 'removeElement' ? [op.id] : [])));
+      // A thing taken off the board takes every element of it along.
+      const things = new Set(sent.ops.flatMap((op) => (op.op === 'removeThing' ? [op.name] : [])));
+      const removed = new Set([
+        ...sent.ops.flatMap((op) => (op.op === 'removeElement' ? [op.id] : [])),
+        ...state.selection.filter((one) => things.has(thingOfId(one) ?? '')),
+      ]);
       const selection = state.selection.filter((id) => !removed.has(id));
       const view = remapCurrent({ ...state, changes, selection }, renames, outcome.created);
       const created =

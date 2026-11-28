@@ -1,7 +1,8 @@
 // The board's rules on the page (plan 30), pure so they are tested without a DOM: a place from a
 // pointer, the range of a place (C1), the part of a thing's frame the page shows, the scrolled area
 // around the cards and the things, and where the world sits when that area reaches past the cards.
-// A place is in whole world pixels from the top left of the frame of the card of the width shown.
+// A place is in whole world pixels from the top left of the page at the width its thing was taken
+// at; `drawnX` lays it beside the cards shown, whatever their width.
 
 import { MAX_BOX, MAX_PLACE, THING_NAME, type Thing } from '../../../src/shared/values/board.ts';
 import { isRecord } from '../../../src/shared/values/guards.ts';
@@ -25,6 +26,33 @@ const inRange = (value: number): number =>
 
 /** A place kept in the range C1 allows. */
 export const placeOf = (x: number, y: number): Point => ({ x: inRange(x), y: inRange(y) });
+
+/** The cards shown: their left and right edges, in world pixels from the lead frame's top left. */
+export type Span = { left: number; right: number };
+
+/**
+ * Where a thing lies across, from the lead frame's top left, for its place `x` and the width of the
+ * card it was taken at (`card`): left of the page it keeps its distance from the cards' left edge,
+ * right of it from their right edge, and over or under the page its share of the page's width, so
+ * a wider page never covers it. Shown alone at the width it was taken at, it lies at its place.
+ */
+export function drawnX(x: number, card: number, span: Span): number {
+  const width = span.right - span.left;
+  // Cards not laid out yet have no width: the place as it is.
+  if (!(width > 0)) return x;
+  if (x < 0) return span.left + x;
+  if (x >= card) return span.right + x - card;
+  return span.left + (x * width) / card;
+}
+
+/** The place `x` of a thing drawn at `drawn` across (the way back of `drawnX`), whole pixels. */
+export function placedX(drawn: number, card: number, span: Span): number {
+  const width = span.right - span.left;
+  if (!(width > 0)) return inRange(drawn);
+  if (drawn < span.left) return inRange(drawn - span.left);
+  if (drawn >= span.right) return inRange(drawn - span.right + card);
+  return inRange(((drawn - span.left) * card) / width);
+}
 
 /**
  * Where the pointer is, as a place: `pointer` and `card` (the top left of the frame of the card

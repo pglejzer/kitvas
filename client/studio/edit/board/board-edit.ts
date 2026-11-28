@@ -91,9 +91,13 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const view = attach();
     const now = state.etags[BOARD_FILE] ?? '';
     if (view === null || now === tag) return;
+    // The first ETag heard (the edit state, read after the board was joined) is the file the page
+    // drew the things from.
+    const first = tag === '';
     tag = now;
     const things = known.get(now);
     if (things !== undefined) follow(view, things);
+    else if (first) known.set(now, current);
   });
 
   /** What a drop may land in: the page's cards and the things' figures (a thing's frame is wider than its cut). */
@@ -112,10 +116,11 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const over = document.elementFromPoint(point.x, point.y);
     if (over === null || over.closest('section.stage-canvas') === null) return false;
     if (!overEmptyStage(cardRects(view), point)) return false;
-    // A place starts at the top left of the lead card, as the board draws it; the box takes the
-    // width of the card the person edits in.
+    // The box takes the width of the card the person edits in; the place is read back from where
+    // the board draws it, from the top left of the lead card.
     const card = bridge.cards?.widthOf(bridge.frame) ?? (Number(bridge.frame.element.width) || 0);
-    const at = worldPoint(point, view.lead.element.getBoundingClientRect(), store.get().zoom);
+    const drawn = worldPoint(point, view.lead.element.getBoundingClientRect(), store.get().zoom);
+    const at = view.placeAt(drawn, card);
     const taken = view.things().map((one) => one.thing.name);
     const thing = newThing(made.base, taken, at, card);
     const label = text('palette.insert', { name: made.base });

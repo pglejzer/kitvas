@@ -5,6 +5,8 @@ import {
   boardData,
   cutOf,
   DROP_ROOM,
+  drawnX,
+  placedX,
   placeOf,
   scrolledArea,
   spread,
@@ -14,6 +16,38 @@ import { PAD, placeWorld } from '../../../../client/studio/canvas/zoom.ts';
 import { MAX_PLACE } from '../../../../src/shared/values/board.ts';
 
 const CHANNEL = 'c'.repeat(22);
+
+test('a thing shown at the width it was taken at, alone, lies at its place', () => {
+  const alone = { left: 0, right: 390 };
+  for (const x of [-300, 0, 200, 389, 390, 460]) assert.equal(drawnX(x, 390, alone), x);
+});
+
+test('on a wider page a thing right of it keeps its distance from the right edge, left of it from the left', () => {
+  const wide = { left: 0, right: 1280 };
+  assert.equal(drawnX(460, 390, wide), 1350);
+  assert.equal(drawnX(-300, 390, wide), -300);
+  // Under the page it keeps its share of the width: the middle stays the middle.
+  assert.equal(drawnX(195, 390, wide), 640);
+  // Every width: the cards reach left of the lead frame too.
+  assert.equal(drawnX(-300, 390, { left: -1200, right: 1280 }), -1500);
+});
+
+test('a place drawn on any page reads back as the place, and a drop past the edges keeps its distance', () => {
+  const spans = [
+    { left: 0, right: 390 },
+    { left: 0, right: 1280 },
+    { left: -1200, right: 1280 },
+  ];
+  for (const span of spans) {
+    for (const x of [-300, 0, 195, 390, 460])
+      assert.equal(placedX(drawnX(x, 390, span), 390, span), x);
+  }
+  assert.equal(placedX(1350, 390, { left: 0, right: 1280 }), 460);
+  assert.equal(placedX(641, 390, { left: 0, right: 1280 }), 195);
+  // Cards not laid out yet (no width): the place is the drawn point.
+  assert.equal(drawnX(460, 390, { left: 0, right: 0 }), 460);
+  assert.equal(placedX(460, 390, { left: 0, right: 0 }), 460);
+});
 
 test("a pointer at the world's zoom gives whole world pixels", () => {
   const card = { left: 100, top: 60 };

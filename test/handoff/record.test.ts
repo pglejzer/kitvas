@@ -129,8 +129,13 @@ test('a link outside figma.com, a path outside the project and a score over 100 
     refusal({ ...codeResult, look: [{ width: 1280, score: 101 }] }).params.at,
     'look.0.score',
   );
-  // The project root is a folder too.
+  // The project root is a folder too, also as `.` (what `--to .` names), kept as ''.
   assert.equal(accepted({ ...codeResult, to: '' }).target, 'code');
+  const root = accepted({ ...codeResult, to: '.' });
+  assert.equal(root.target === 'code' && root.to, '');
+  const nested = accepted({ ...codeResult, to: './src/pages/' });
+  assert.equal(nested.target === 'code' && nested.to, 'src/pages');
+  assert.equal(refusal({ ...codeResult, to: '../site' }).params.at, 'to');
 });
 
 test('withSend keeps the newest 50, newest first', () => {
