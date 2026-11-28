@@ -116,7 +116,7 @@ export function createDraftCommand(deps: DraftDeps): Command {
       switch (sub) {
         case 'new': {
           const slug = slugAt(ctx, 1);
-          const kitId = projectKitId(deps.kits, ctx);
+          const kitId = ctx.flags.kit ?? projectKitId(deps.kits, ctx);
           const { kit, hash } = requireKit(deps.kits, kitId);
           const draft = createDraft(drafts, {
             slug,

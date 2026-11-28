@@ -94,6 +94,11 @@ export const SKIN_EDITOR_PROPS = `
 .props-offer { justify-items: start; }
 .props-hint { color: var(--st-color-ink-mid); font-size: var(--st-font-size-sm); }
 .props-error { color: var(--st-color-fix); font-size: var(--st-font-size-sm); }
+/* A row a prop covers in a width or a state: its control is off (inert), and the note under it
+   names the prop and the ways out. */
+.props-control[inert] { opacity: 0.45; }
+.props-covered { display: grid; gap: var(--st-space-2); flex-basis: 100%; }
+.props-covered-acts { display: flex; flex-wrap: wrap; gap: var(--st-space-2) var(--st-space-4); }
 
 /* A group: the shared fold; its rows with a little air between them. */
 .props-block-title { font-size: inherit; }

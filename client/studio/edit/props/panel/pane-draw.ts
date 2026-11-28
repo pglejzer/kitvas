@@ -93,6 +93,20 @@ export function focusCustom(section: HTMLElement, row: string): void {
 }
 
 /**
+ * The cursor goes into the row `row` (a prop's row after "Edit <prop>"): its first control, and
+ * the row comes into view.
+ */
+export function focusRow(section: HTMLElement, row: string): void {
+  const entry = section.querySelector<HTMLElement>(`[data-row="${CSS.escape(row)}"]`);
+  const target = entry?.querySelector<HTMLElement>(
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), [role="combobox"]',
+  );
+  if (!entry || !target) return;
+  entry.scrollIntoView({ block: 'nearest' });
+  target.focus();
+}
+
+/**
  * The cursor goes back to what opened the "Custom" editor of `row` after Escape closed it: the
  * row's "Custom..." button, else its list.
  */

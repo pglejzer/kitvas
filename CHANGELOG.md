@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `kitvas draft new <slug> --kit <id>` makes one draft in another kit than the project's, as `rework new` and `craft new` already could.
+
+### Changed
+
+- Running text in a draft is at least 14 px on a phone also in a kit whose default text step is smaller: the rule for makers (R-COMPOSE-38) and the hint of `ui/text-size` now name the step of the kit's scale that gives it, and the kitvas UI kit says which of its steps is for paragraphs (`lg`, 15 px; `md`, 13 px, stays for interface text). Before, a draft that followed the rule in that kit still got the finding.
+- In the editor, a style row a prop covers at another width or state (a `Text`'s colour from its `tone`) no longer answers a click with a red line: its control is off, and a quiet note under it names the prop and offers "Edit tone", "All widths, Default" and Ask Claude. The rule is the same (ADR 0055).
+
+### Fixed
+
+- A check no longer reads a page halfway through an entrance animation: every animation and transition that ends is put at its end before the page is measured and shot. A text that fades in was reported as low contrast, and the shots came out faded.
+- `ux/current-page` no longer fires on a landing page, whose navigation holds no link to the page itself.
+- `ux/dead-control` no longer fires on a button that scrolls the page to a section: a scroll counts as what the press did, also a smooth one.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

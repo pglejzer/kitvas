@@ -12,13 +12,14 @@ const TEST_MS = 120_000;
 before(openBrowser);
 after(closeBrowser);
 
-test('the effect is page for anything outside the scope, a dialog, an address or moved focus', () => {
-  const none = { own: false, outside: false, moved: false, address: false };
+test('the effect is page for anything outside the scope, a dialog, an address, a scroll or moved focus', () => {
+  const none = { own: false, outside: false, moved: false, address: false, scrolled: false };
   assert.equal(effectOf(none, 0), 'none');
   assert.equal(effectOf({ ...none, own: true }, 0), 'own');
   assert.equal(effectOf({ ...none, own: true, outside: true }, 0), 'page');
   assert.equal(effectOf(none, 1), 'page');
   assert.equal(effectOf({ ...none, address: true }, 0), 'page');
+  assert.equal(effectOf({ ...none, scrolled: true }, 0), 'page');
   assert.equal(effectOf({ ...none, own: true, moved: true }, 0), 'page');
 });
 
@@ -35,6 +36,8 @@ test('the press pass tells what each kind of control did', { timeout: TEST_MS },
   assert.deepEqual(shape('Own label'), ['button', 'own']);
   assert.deepEqual(shape('Elsewhere'), ['button', 'page']);
   assert.deepEqual(shape('Alerts'), ['button', 'page']);
+  // A jump to another part of the page is seen, also while its scroll still eases in.
+  assert.deepEqual(shape('Jumps down'), ['button', 'page']);
   // A group of toggles: one read, with the first member that is not on.
   assert.deepEqual(shape('Own B'), ['choice', 'own']);
   assert.deepEqual(shape('Page B'), ['choice', 'page']);
@@ -50,7 +53,7 @@ test('the press pass tells what each kind of control did', { timeout: TEST_MS },
   for (const name of ['Form select', 'Send', 'Read the billing guide']) {
     assert.equal(byName.has(name), false, name);
   }
-  assert.equal(reads.length, 9);
+  assert.equal(reads.length, 10);
 });
 
 test('the press pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {

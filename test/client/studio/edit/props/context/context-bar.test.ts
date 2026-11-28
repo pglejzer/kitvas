@@ -11,6 +11,7 @@ import type { EditorContext } from '../../../../../../client/studio/edit/context
 import {
   mountContextBar,
   scopeOf,
+  showBase,
 } from '../../../../../../client/studio/edit/props/context/context-bar.ts';
 import { createStore } from '../../../../../../client/studio/edit/store.ts';
 import type { Frame } from '../../../../../../client/studio/frames.ts';
@@ -76,13 +77,60 @@ function setup(main?: HTMLElement) {
     nextRequest: () => 7,
     setPreviewWidth: (width: number | null) => previews.push(width),
   } as unknown as Bridge;
-  mountContextBar({ store, bridge, main } as unknown as EditorContext);
+  const ctx = { store, bridge, main } as unknown as EditorContext;
+  mountContextBar(ctx);
   store.set({ on: true, selection: ['sections/Hero:a'] });
   const hear = (message: EditFrameMessage): void => {
     for (const listener of listeners) listener(message);
   };
-  return { store, list, tablet, sent, live, previews, hear };
+  return { ctx, store, list, tablet, sent, live, previews, hear };
 }
+
+test('"All widths, Default" clears the state and goes back to the phone card, selection kept', () => {
+  const { ctx, store, list, tablet } = setup();
+  list.setEdit(tablet);
+  store.set({ context: { ...store.get().context, state: 'hover' } });
+  assert.equal(store.get().context.width, 768);
+  showBase(ctx);
+  assert.deepEqual(store.get().context, { width: null, state: null, option: null });
+  assert.deepEqual(store.get().selection, ['sections/Hero:a']);
+  assert.notEqual(list.edit(), tablet);
+});
+
+test('"All widths, Default" also takes the option back to All options', () => {
+  const { ctx, store } = setup();
+  store.set({ context: { ...store.get().context, option: { id: 'theme', value: 'dark' } } });
+  showBase(ctx);
+  assert.equal(store.get().context.option, null);
+  // Already at the base: nothing else moves.
+  showBase(ctx);
+  assert.deepEqual(store.get().context, { width: null, state: null, option: null });
+});
+
+test('"All widths, Default" presses the narrowest width of the dock when no card is that narrow', () => {
+  const { ctx, store, list, tablet } = setup();
+  const phone = list.frames().find((frame) => frame !== tablet);
+  assert.ok(phone);
+  const sized = phone.element as { width: string };
+  sized.width = '1280';
+  list.setEdit(tablet);
+  const pressed: string[] = [];
+  // The dock's link does what the width control does on a press: the card of the width shown is
+  // the phone again.
+  const main = {
+    querySelector: (selector: string) => ({
+      click() {
+        pressed.push(selector);
+        sized.width = '390';
+        list.changed();
+      },
+    }),
+  } as unknown as HTMLElement;
+  showBase({ ...ctx, main });
+  assert.deepEqual(pressed, ['a[data-dock-width]']);
+  assert.equal(store.get().context.width, null);
+  assert.equal(list.edit(), phone);
+});
 
 test('edits go to every width from the phone card, and from 768 up from the tablet', () => {
   const { store, list, tablet, previews } = setup();

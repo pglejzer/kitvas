@@ -16,6 +16,7 @@ import {
 } from '../../../../../src/shared/values/options.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
 import { frameWidth } from '../../../canvas/card-list.ts';
+import type { Frame } from '../../../frames.ts';
 import { choiceStoreOf } from '../../../options/choice.ts';
 import type { EditorContext } from '../../context.ts';
 import {
@@ -157,6 +158,25 @@ export function scopeBarView(scope: ScopeBar): HTMLElement {
     bar.append(button);
   }
   return bar;
+}
+
+/**
+ * "All widths, Default" (and All options) in one gesture, the selection kept: the state and the
+ * option are cleared, and the edit card becomes one whose width is the base (the width context
+ * follows the edit card). With no such card the dock's narrowest width is pressed first, as a
+ * person would press it.
+ */
+export function showBase(ctx: Pick<EditorContext, 'store' | 'bridge' | 'main'>): void {
+  const { store, bridge, main } = ctx;
+  store.set({ context: { ...store.get().context, state: null, option: null } });
+  const { cards } = bridge;
+  if (cards === undefined) return;
+  const breakpoints = breakpointsOf(store.get().inspected);
+  const base = (): Frame | undefined =>
+    cards.frames().find((one) => contextWidthOf(cards.widthOf(one), breakpoints) === null);
+  if (base() === undefined) main.querySelector<HTMLElement>('a[data-dock-width]')?.click();
+  const card = base();
+  if (card !== undefined) cards.setEdit(card);
 }
 
 export function mountContextBar(ctx: EditorContext): void {
