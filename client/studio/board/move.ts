@@ -1,24 +1,35 @@
-// The label's press and drag (plan 30): a thing is moved by its label. A press that moves more than
-// `MOVE_PX` screen pixels drags the thing; one let go before that is a click. The label holds the
-// pointer from the press on, so the release reaches it over any frame. While the drag runs nothing
-// of the layout is read: the way the pointer went, divided by the zoom read at the press, is the
-// way the thing goes, and one transform a frame is written, in `requestAnimationFrame`. The drag
-// ends once: on the release, on a move with no button down, or when the pointer is lost; Esc and a
-// cancelled pointer put the thing back.
+// The press and drag of a board's handle (plans 30 and 31): a thing's label moves the thing (and
+// every selected thing with it), a gap handle moves a row. A press that moves more than `MOVE_PX`
+// screen pixels drags; one let go before that is a click. The element holds the pointer from the
+// press on, so the release reaches it over any frame. While the drag runs nothing of the layout is
+// read: the way the pointer went, divided by the zoom read at the press, is the way the drag goes,
+// and one step a frame is told, in `requestAnimationFrame`, with the keys the pointer last carried.
+// The drag ends once: on the release, on a move with no button down, or when the pointer is lost;
+// Esc and a cancelled pointer put it back.
 
 /** A press that moves this far, in pixels on the screen, drags the thing (as a drag in a frame). */
 export const MOVE_PX = 4;
+
+/** The keys held while dragging: `free` is Ctrl or Cmd (no snap), `axis` is Shift (one axis). */
+export type MoveKeys = { free: boolean; axis: boolean };
+
+/** The keys of a pointer event; Cmd on a Mac is Ctrl. */
+export const keysOf = (event: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}): MoveKeys => ({ free: event.ctrlKey || event.metaKey, axis: event.shiftKey });
 
 export type MoveDeps = {
   /** The canvas zoom, read once at the press. */
   zoom(): number;
   /** The drag began. */
   begin(): void;
-  /** The thing is drawn `dx`, `dy` world pixels from where it lies; at most once a frame. */
-  step(dx: number, dy: number): void;
-  /** The drag ended `dx`, `dy` world pixels from where the thing lay. */
-  end(dx: number, dy: number): void;
-  /** The drag was cancelled: the thing lies where it lay. */
+  /** The pointer went `dx`, `dy` world pixels from the press; at most once a frame. */
+  step(dx: number, dy: number, keys: MoveKeys): void;
+  /** The drag ended `dx`, `dy` world pixels from the press, with the keys of its last step. */
+  end(dx: number, dy: number, keys: MoveKeys): void;
+  /** The drag was cancelled: what it moved lies where it lay. */
   cancel(): void;
   /** A press let go without a drag; `add` with Shift, Ctrl or Cmd held. */
   click(add: boolean): void;
@@ -32,6 +43,7 @@ type Press = {
   dragging: boolean;
   dx: number;
   dy: number;
+  keys: MoveKeys;
   frame: number;
 };
 
@@ -52,7 +64,7 @@ export function mountMove(label: HTMLElement, deps: MoveDeps): () => void {
     if (!done.dragging) {
       if (how === 'release') deps.click(add);
     } else if (how === 'cancel') deps.cancel();
-    else deps.end(done.dx, done.dy);
+    else deps.end(done.dx, done.dy, done.keys);
   }
 
   label.addEventListener('pointerdown', (event) => {
@@ -71,6 +83,7 @@ export function mountMove(label: HTMLElement, deps: MoveDeps): () => void {
       dragging: false,
       dx: 0,
       dy: 0,
+      keys: keysOf(event),
       frame: 0,
     };
   });
@@ -92,10 +105,11 @@ export function mountMove(label: HTMLElement, deps: MoveDeps): () => void {
     }
     now.dx = sx / now.zoom;
     now.dy = sy / now.zoom;
+    now.keys = keysOf(event);
     if (now.frame !== 0) return;
     now.frame = requestAnimationFrame(() => {
       now.frame = 0;
-      if (press === now) deps.step(now.dx, now.dy);
+      if (press === now) deps.step(now.dx, now.dy, now.keys);
     });
   });
 

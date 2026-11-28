@@ -10,6 +10,7 @@ import {
   MAX_THINGS,
   THING_NAME,
   type Thing,
+  type Zod,
   z,
 } from '../../shared/index.ts';
 import { serializeJson } from './draft.ts';
@@ -23,11 +24,30 @@ export const ThingSchema = z.strictObject({
   y: place,
   box: width,
   card: width,
+  home: z
+    .strictObject({
+      anchor: z.string().min(1).max(200),
+      place: z.enum(['before', 'after', 'first', 'last']),
+    })
+    .optional(),
+  variant: z
+    .strictObject({
+      request: z.string().min(1).max(100),
+      index: z.number().int().min(0).max(99),
+    })
+    .optional(),
 });
 
 // Two names that differ only in case would share a file on a case-insensitive disk.
-const lowerNames = (things: readonly Thing[]): Set<string> =>
+const lowerNames = (things: readonly { name: string }[]): Set<string> =>
   new Set(things.map((thing) => thing.name.toLowerCase()));
+
+// A mark the file leaves out stays out of the thing, so it is never written back as `undefined`.
+const toThing = ({ home, variant, ...thing }: Zod.infer<typeof ThingSchema>): Thing => ({
+  ...thing,
+  ...(home === undefined ? {} : { home }),
+  ...(variant === undefined ? {} : { variant }),
+});
 
 const BoardSchema = z.strictObject({
   schemaVersion: z.literal(1),
@@ -42,7 +62,9 @@ export const EMPTY_BOARD: Board = { schemaVersion: 1, things: [] };
 /** The board of a file's parsed text; anything unreadable is the empty board. */
 export function readBoard(value: unknown): Board {
   const parsed = BoardSchema.safeParse(value);
-  return parsed.success ? { schemaVersion: 1, things: [...parsed.data.things] } : EMPTY_BOARD;
+  return parsed.success
+    ? { schemaVersion: 1, things: parsed.data.things.map(toThing) }
+    : EMPTY_BOARD;
 }
 
 /** The board of a file's text; the empty board for a missing file and for text that is not JSON. */
@@ -88,6 +110,20 @@ export function placeThing(board: Board, name: string, x: number, y: number): Bo
   return {
     schemaVersion: 1,
     things: board.things.map((thing) => (thing.name === name ? { ...thing, x, y } : thing)),
+  };
+}
+
+/** The thing without its variant mark; `null` for a name the board lacks. */
+export function unmarkThing(board: Board, name: string): Board | null {
+  if (!board.things.some((thing) => thing.name === name)) return null;
+  return {
+    schemaVersion: 1,
+    things: board.things.map((thing) => {
+      if (thing.name !== name) return thing;
+      const unmarked = { ...thing };
+      delete unmarked.variant;
+      return unmarked;
+    }),
   };
 }
 

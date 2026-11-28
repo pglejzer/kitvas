@@ -15,7 +15,8 @@ const MAX_STEP_MS = 50;
  * How fast the page scrolls with the pointer at `y` in a viewport `height` high, both in frame
  * pixels: frame pixels per second, negative upwards, 0 outside the zones. `scale`: frame pixels
  * per pixel on the screen, so the zone and the speed are the same on the screen at any canvas
- * zoom. A pointer past an edge (it is captured) scrolls at the full speed.
+ * zoom. At the edge the speed is the full one. Past it a drag is carried out of the frame (plan
+ * 31) and `drag.ts` stops the scroll there: only the zone inside the edge scrolls the page.
  */
 export function edgeScroll(y: number, height: number, scale = 1): number {
   if (!(height > 0) || !(scale > 0) || !Number.isFinite(y)) return 0;

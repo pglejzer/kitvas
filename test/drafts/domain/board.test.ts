@@ -11,6 +11,7 @@ import {
   thingFiles,
   thingScss,
   thingTsx,
+  unmarkThing,
 } from '../../../src/drafts/domain/board.ts';
 import { type Board, MAX_THINGS, type Thing } from '../../../src/shared/index.ts';
 
@@ -71,6 +72,30 @@ test('addThing adds one, refuses a taken name and the 31st', () => {
   const last = addThing(boardOf(MAX_THINGS - 1), QUOTE);
   assert.ok(typeof last !== 'string' && last.things.length === MAX_THINGS);
   assert.equal(addThing(boardOf(MAX_THINGS), QUOTE), 'board-full');
+});
+
+test('home and variant read back, are kept by add and place, and a bad one is unreadable', () => {
+  const marked: Thing = {
+    ...QUOTE,
+    home: { anchor: 'sections/Hero:section/h1', place: 'after' },
+    variant: { request: 'r1', index: 2 },
+  };
+  const board: Board = { schemaVersion: 1, things: [marked] };
+  assert.deepEqual(readBoard(board), board);
+  assert.deepEqual(addThing(EMPTY_BOARD, marked), board);
+  assert.deepEqual(placeThing(board, 'Quote', 5, 6)?.things, [{ ...marked, x: 5, y: 6 }]);
+  const bad = { ...marked, home: { anchor: 'a', place: 'beside' } };
+  assert.deepEqual(readBoard({ schemaVersion: 1, things: [bad] }), EMPTY_BOARD);
+});
+
+test('unmarkThing drops only the variant mark and is null for a name the board lacks', () => {
+  const home = { anchor: 'a', place: 'first' } as const;
+  const board: Board = {
+    schemaVersion: 1,
+    things: [{ ...QUOTE, home, variant: { request: 'r1', index: 0 } }],
+  };
+  assert.deepEqual(unmarkThing(board, 'Quote')?.things, [{ ...QUOTE, home }]);
+  assert.equal(unmarkThing(board, 'Other'), null);
 });
 
 test('placeThing and removeThing answer null for a name the board lacks', () => {

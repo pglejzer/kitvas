@@ -4,6 +4,7 @@
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { MAX_BOX, type Thing } from '../../../../src/shared/values/board.ts';
+import type { Align } from '../../board/arrange/align.ts';
 import { placeOf } from '../../board/place.ts';
 import { codeOf, type Item, iconCode } from '../insert/rules.ts';
 
@@ -23,6 +24,13 @@ const INSIDE = /^board\/([A-Z][A-Za-z0-9]*):/;
 export function thingOfRoot(id: string): string | null {
   return ROOT.exec(id)?.[1] ?? null;
 }
+
+/** How things are arranged: aligned, spread out along an axis, or tidied up (plan 31). */
+export type ArrangeHow = Align | 'across' | 'down' | 'tidy';
+
+/** Whether `ids` are some things' roots and nothing else (the selection the board's keys and tools act on). */
+export const allThingRoots = (ids: readonly string[]): boolean =>
+  ids.length > 0 && ids.every((id) => thingOfRoot(id) !== null);
 
 /** The thing `id` belongs to (its root or an element inside it); `null` for an element of the page. */
 export function thingOfId(id: string): string | null {
@@ -68,13 +76,16 @@ export function newThing(
   };
 }
 
-const addOp = (thing: Thing): EditOp => ({
+/** The `addThing` of a thing, with the marks it carries. */
+export const addThingOp = (thing: Thing): EditOp => ({
   op: 'addThing',
   name: thing.name,
   x: thing.x,
   y: thing.y,
   box: thing.box,
   card: thing.card,
+  ...(thing.home === undefined ? {} : { home: thing.home }),
+  ...(thing.variant === undefined ? {} : { variant: thing.variant }),
 });
 
 /** What goes into a new thing: first in its empty root. */
@@ -87,7 +98,7 @@ const fillOp = (name: string, source: string): EditOp => ({
 
 /** A component dropped on the empty stage: the thing, then the component in it, one request. */
 export function dropOnStage(thing: Thing, source: string | null): EditOp[] {
-  return source === null ? [addOp(thing)] : [addOp(thing), fillOp(thing.name, source)];
+  return source === null ? [addThingOp(thing)] : [addThingOp(thing), fillOp(thing.name, source)];
 }
 
 /** What a palette item makes on the board: the name to start from and its code; `null` for a

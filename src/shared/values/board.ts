@@ -21,9 +21,19 @@ export const MAX_BOX = 2560;
 /**
  * One thing on the board. `x` and `y` are whole world pixels from the top left of the card of the
  * width shown, each within `MAX_PLACE`; `box` is the width of the thing's own box; `card` is the
- * width of the window its frame draws in, the width of the card it was made at.
+ * width of the window its frame draws in, the width of the card it was made at. `home`: where its
+ * element stood in the page when it was taken out (the id of a neighbour and the side of it), so
+ * "Put back" knows the place. `variant`: the request and the index of the Claude variant it shows.
  */
-export type Thing = { name: string; x: number; y: number; box: number; card: number };
+export type Thing = {
+  name: string;
+  x: number;
+  y: number;
+  box: number;
+  card: number;
+  home?: { anchor: string; place: 'before' | 'after' | 'first' | 'last' };
+  variant?: { request: string; index: number };
+};
 
 export type Board = { schemaVersion: 1; things: Thing[] };
 

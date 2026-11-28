@@ -11,6 +11,7 @@ import type {
 import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { StructureEntry } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import { getSubtree, inspect as readInspect } from '../api.ts';
+import { boardEditing } from '../board/board-edit.ts';
 import type { EditorContext } from '../context.ts';
 import { opsForProp, opsForStyle } from '../props/panel/panel.ts';
 import { PROPERTIES, styleValueOf } from '../props/values/steps.ts';
@@ -373,6 +374,9 @@ export async function runAction(
   id: ActionId,
   extra: ActionExtra = {},
 ): Promise<void> {
+  // Things on the board are the board's: a thing's root is a section root to the server, which
+  // would refuse it (plan 31, the bar's Delete and Duplicate).
+  if ((id === 'delete' || id === 'duplicate') && boardEditing(ctx).key(id)) return;
   const state = ctx.store.get();
   const off = reasonOf(state, id, true);
   if (off !== null) {

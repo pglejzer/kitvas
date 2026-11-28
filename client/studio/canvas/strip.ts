@@ -1,9 +1,21 @@
 // The zoom pill at the canvas's bottom right (`div[data-dock="zoom"]`; plan 15, task B; plan 18,
 // task A): −, a typed percent, +, and a menu with Fit, Selection, 50 %, 100 % and 200 % that opens
-// upwards. It only asks; `canvas.ts` zooms.
+// upwards. Plan 31: Back at the pill's start after a jump, and the saved views in the menu (Save
+// view, then each by name: a jump there, rename, delete), kept per draft (`views.ts`). It only
+// asks; `canvas.ts` zooms and moves.
 
 import { text } from '../edit/texts.ts';
 import { icon, iconButton } from '../ui/icon.ts';
+import {
+  browserStorage,
+  freeName,
+  MAX_NAME,
+  MAX_SAVED,
+  readSaved,
+  type SavedView,
+  type View,
+  writeSaved,
+} from './views.ts';
 import { MAX_ZOOM, MIN_ZOOM, parsePercent, percentOf } from './zoom.ts';
 
 export type StripActions = {
@@ -13,11 +25,19 @@ export type StripActions = {
   selection(): void;
   /** Whether "Selection" has something to zoom to. */
   hasSelection(): boolean;
+  /** Back to the view before the last jump. */
+  back(): void;
+  /** The view shown, which Save view keeps. */
+  view(): View;
+  /** A saved view was chosen: a jump there. */
+  jump(to: View): void;
 };
 
 export type Strip = {
   /** Shows the zoom; `fitted` while the canvas is in Fit. */
   show(zoom: number, fitted: boolean): void;
+  /** Shows Back while there is a view to go back to. */
+  canBack(on: boolean): void;
 };
 
 /** The zooms the menu offers besides Fit and Selection. */
@@ -46,10 +66,14 @@ function menuItem(label: string, keys: string | null, onClick: () => void): HTML
   return node;
 }
 
-export function mountStrip(host: HTMLElement | null, actions: StripActions): Strip {
-  if (!host) return { show() {} };
+/** `slug`: the draft whose saved views the menu lists. */
+export function mountStrip(host: HTMLElement | null, actions: StripActions, slug: string): Strip {
+  if (!host) return { show() {}, canBack() {} };
   let shown = 1;
 
+  const back = iconButton('arrow-left', text('canvas.views.back'));
+  back.hidden = true;
+  back.addEventListener('click', () => actions.back());
   const out = iconButton('minus', text('zoom.out'));
   out.addEventListener('click', () => actions.step(-1));
   const more = iconButton('plus', text('zoom.in'));
@@ -109,7 +133,92 @@ export function mountStrip(host: HTMLElement | null, actions: StripActions): Str
       choose(() => actions.set(zoom)),
     ),
   );
-  list.append(fit, selection, ...fixed);
+
+  // The saved views: read once, kept in memory, written on each change.
+  let saved = readSaved(slug, browserStorage);
+  const views = document.createElement('div');
+  views.className = 'pill-views';
+  const keep = (next: SavedView[]): void => {
+    saved = next;
+    writeSaved(slug, saved, browserStorage);
+    drawViews();
+  };
+  const save = menuItem(text('canvas.views.save'), null, () => {
+    const name = freeName(saved, (n) => text('canvas.views.name', { n }));
+    keep([...saved, { name, ...actions.view() }]);
+  });
+
+  /** The name becomes a field: Enter or leaving it keeps what was typed, Esc the name it had. */
+  function rename(index: number, name: HTMLElement): void {
+    const field = document.createElement('input');
+    field.type = 'text';
+    field.className = 'k-field pill-view-name';
+    field.maxLength = MAX_NAME;
+    field.value = saved[index]?.name ?? '';
+    field.setAttribute('aria-label', text('canvas.views.rename'));
+    let done = false;
+    const finish = (typed: boolean): void => {
+      if (done) return;
+      done = true;
+      const named = field.value.trim();
+      if (!typed || named === '') {
+        drawViews();
+        return;
+      }
+      keep(saved.map((one, at) => (at === index ? { ...one, name: named } : one)));
+    };
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        finish(true);
+      } else if (event.key === 'Escape') {
+        // The menu stays open: only the renaming ends.
+        event.preventDefault();
+        event.stopPropagation();
+        finish(false);
+      }
+    });
+    field.addEventListener('blur', () => finish(true));
+    name.replaceWith(field);
+    field.focus();
+    field.select();
+  }
+
+  function viewRow(one: SavedView, index: number): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'pill-view';
+    const name = menuItem(
+      one.name,
+      null,
+      choose(() => actions.jump(one)),
+    );
+    const renaming = iconButton('text', text('canvas.views.rename'));
+    renaming.addEventListener('click', () => rename(index, name));
+    const remove = iconButton('trash', text('canvas.views.delete'));
+    remove.addEventListener('click', () => {
+      keep(saved.filter((_, at) => at !== index));
+      save.focus();
+    });
+    row.append(name, renaming, remove);
+    return row;
+  }
+
+  function drawViews(): void {
+    save.disabled = saved.length >= MAX_SAVED;
+    const rows: HTMLElement[] = saved.map(viewRow);
+    if (rows.length === 0) {
+      const none = document.createElement('p');
+      none.className = 'k-meta pill-views-empty';
+      none.textContent = text('canvas.views.empty');
+      rows.push(none);
+    }
+    views.replaceChildren(...rows);
+  }
+  drawViews();
+
+  const line = document.createElement('div');
+  line.className = 'k-menu-sep';
+  list.append(fit, selection, ...fixed, line, save, views);
   menu.append(summary, list);
   menu.addEventListener('toggle', () => {
     if (menu.open) selection.disabled = !actions.hasSelection();
@@ -127,7 +236,7 @@ export function mountStrip(host: HTMLElement | null, actions: StripActions): Str
     }
   });
 
-  host.replaceChildren(out, level, more, menu);
+  host.replaceChildren(back, out, level, more, menu);
 
   return {
     show(zoom, fitted) {
@@ -138,6 +247,9 @@ export function mountStrip(host: HTMLElement | null, actions: StripActions): Str
       more.disabled = zoom >= MAX_ZOOM;
       host.toggleAttribute('data-fit', fitted);
       fit.setAttribute('aria-pressed', String(fitted));
+    },
+    canBack(on) {
+      back.hidden = !on;
     },
   };
 }

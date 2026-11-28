@@ -395,13 +395,13 @@ async function sectionOp(
 }
 
 /**
- * `addThing`, `placeThing`, `removeThing`: the board file and a thing's files (plan 30). A thing
+ * `addThing`, `placeThing`, `removeThing`, `unmarkThing`: the board file and a thing's files (plan 30). A thing
  * added by this request has its root's place kept, so a later op of the request can insert into it.
  */
 async function boardOp(
   work: Work,
   index: number,
-  op: OpOf<'addThing' | 'placeThing' | 'removeThing'>,
+  op: OpOf<'addThing' | 'placeThing' | 'removeThing' | 'unmarkThing'>,
 ): Promise<OpResult> {
   const current = (file: string): string | undefined => stateOf(work, file).text ?? undefined;
   const result = applyBoardOp({ drafts: work.deps.drafts }, work.slug, work.version, op, current);
@@ -444,6 +444,7 @@ export function applyStructural(work: Work, index: number, op: ShapeOp): Promise
     case 'addThing':
     case 'placeThing':
     case 'removeThing':
+    case 'unmarkThing':
       return boardOp(work, index, op);
     default:
       return sectionOp(work, index, op);

@@ -1,8 +1,10 @@
 // The editor screen's part of the skin, one file per area so no two areas share a file.
 
 import { SKIN_EDITOR_ASK } from './canvas/ask.ts';
+import { SKIN_EDITOR_BOARD_TOOLS } from './canvas/board-tools.ts';
 import { SKIN_EDITOR_COMPARE } from './canvas/compare.ts';
 import { SKIN_EDITOR_LENS } from './canvas/lens.ts';
+import { SKIN_EDITOR_NAVIGATION } from './canvas/navigation.ts';
 import { SKIN_EDITOR_OPTIONS } from './canvas/options.ts';
 import { SKIN_EDITOR_SELTOOLS } from './canvas/seltools.ts';
 import { SKIN_EDITOR_STAGE } from './canvas/stage.ts';
@@ -11,6 +13,7 @@ import { SKIN_EDITOR_LAYERS } from './left/layers.ts';
 import { SKIN_EDITOR_NOTES } from './left/notes.ts';
 import { SKIN_EDITOR_VERSIONS } from './left/versions.ts';
 import { SKIN_EDITOR_WHY } from './left/why.ts';
+import { SKIN_EDITOR_ARRANGE } from './right/arrange.ts';
 import { SKIN_EDITOR_CHANGES } from './right/changes.ts';
 import { SKIN_EDITOR_CHECKS } from './right/checks.ts';
 import { SKIN_EDITOR_CLAUDE } from './right/claude.ts';
@@ -31,6 +34,8 @@ export const EDITOR_PARTS = {
   ask: SKIN_EDITOR_ASK,
   seltools: SKIN_EDITOR_SELTOOLS,
   compare: SKIN_EDITOR_COMPARE,
+  'board-tools': SKIN_EDITOR_BOARD_TOOLS,
+  navigation: SKIN_EDITOR_NAVIGATION,
   layers: SKIN_EDITOR_LAYERS,
   versions: SKIN_EDITOR_VERSIONS,
   insert: SKIN_EDITOR_INSERT,
@@ -38,6 +43,7 @@ export const EDITOR_PARTS = {
   notes: SKIN_EDITOR_NOTES,
   props: SKIN_EDITOR_PROPS,
   'props-controls': SKIN_EDITOR_PROPS_CONTROLS,
+  arrange: SKIN_EDITOR_ARRANGE,
   changes: SKIN_EDITOR_CHANGES,
   checks: SKIN_EDITOR_CHECKS,
   claude: SKIN_EDITOR_CLAUDE,

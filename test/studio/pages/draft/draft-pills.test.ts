@@ -137,6 +137,11 @@ test('More holds every size, the custom width, Cards 1 2 3 and Every width', () 
   const counts = [...menu.matchAll(/data-dock-cards="(\d)"/g)].map((match) => match[1]);
   assert.deepEqual(counts, ['1', '2', '3']);
   assert.match(menu, /<button type="button" class="k-menu-item" data-dock-every [^>]*hidden>/);
+  // Cards scroll together (plan 31): on at first, the script shows it with two cards or more.
+  const together = /<button [^>]*data-dock-together[^>]*>(.*?)<\/button>/.exec(menu);
+  assert.match(together?.[0] ?? '', /aria-pressed="true" hidden>/);
+  assert.ok(together?.[1]?.includes(escapeHtml(t('studio.edit.canvas.together.on'))));
+  assert.ok(menu.indexOf('data-dock-every') < menu.indexOf('data-dock-together'));
   assert.ok(menu.indexOf('data-dock="sizes"') < menu.indexOf('data-dock="view"'));
   assert.ok(menu.indexOf('data-dock="view"') < menu.indexOf('data-dock="cards"'));
 });
@@ -257,6 +262,7 @@ test('while comparing the cards in More are off, with the reason, and a comparis
   assert.ok(part.includes(`title="${escapeHtml(t('studio.edit.canvas.cardsOff'))}"`));
   assert.ok(!text.includes('data-dock-cards'));
   assert.ok(!text.includes('data-dock-every'));
+  assert.ok(!text.includes('data-dock-together'));
   assert.equal(count(text, 'aria-disabled="true"'), 3);
   const preset = /<a class="k-btn pill-opt" data-dock-width="768"[^>]*>/.exec(text)?.[0] ?? '';
   assert.ok(preset.includes(escapeHtml('width=768&compare=1')));

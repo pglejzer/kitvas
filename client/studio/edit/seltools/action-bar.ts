@@ -11,6 +11,7 @@ import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { icon } from '../../ui/icon.ts';
 import { namesOf } from '../ai/names.ts';
 import { focusAsk } from '../ask/focus.ts';
+import { allThingRoots } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import { el } from '../props/controls/controls.ts';
 import type { EditorState } from '../store.ts';
@@ -77,9 +78,13 @@ export function barModel(state: EditorState, mac: boolean): BarModel {
     items.find((item) => item.action === id);
   // The menu lists the one of Lock and Unlock that applies.
   const unlock = find('unlock');
+  const duplicate = asAction(find('duplicate'), 'duplicate');
   return {
     ...selectionName(state),
-    duplicate: asAction(find('duplicate'), 'duplicate'),
+    // A thing's root is a section root to the menu, which refuses it; the board copies a thing.
+    duplicate: allThingRoots(state.selection)
+      ? { ...duplicate, enabled: true, reason: null }
+      : duplicate,
     lock: unlock ? asAction(unlock, 'unlock') : asAction(find('lock'), 'lock'),
   };
 }

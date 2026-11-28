@@ -191,6 +191,8 @@ export function opWords(op: EditOp): string {
       return `move the thing "${op.name}" on the board`;
     case 'removeThing':
       return `remove the thing "${op.name}" from the board`;
+    case 'unmarkThing':
+      return `take the Claude mark off the thing "${op.name}"`;
     case 'patch':
     case 'file':
       return `undo an earlier change in ${op.file}`;

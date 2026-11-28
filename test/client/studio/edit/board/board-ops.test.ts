@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  allThingRoots,
   boardKey,
   copyOps,
   dropOnStage,
@@ -14,6 +15,13 @@ import {
   thingOfRoot,
 } from '../../../../../client/studio/edit/board/board-ops.ts';
 import type { Item } from '../../../../../client/studio/edit/insert/rules.ts';
+
+test('only roots of things are a selection the board arranges', () => {
+  assert.equal(allThingRoots(['board/A1:div', 'board/B1:div']), true);
+  assert.equal(allThingRoots([]), false);
+  assert.equal(allThingRoots(['board/A1:div', 'board/A1:div/Button']), false);
+  assert.equal(allThingRoots(['board/A1:div', 'sections/Hero:section']), false);
+});
 
 test('a free name counts up from the component name and is never the name itself', () => {
   // A thing named Button would hide the kit's Button in its own file.

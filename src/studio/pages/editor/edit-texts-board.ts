@@ -1,0 +1,42 @@
+// The editor's text keys of the board's navigation and arranging (plan 31, part A): the arranging
+// row and the guides' labels, the minimap, the saved views, the cards that scroll together and the
+// shortcuts that go with them. Listed apart so `edit-texts.ts` stays under the size limit; see that
+// file for how the keys reach the script.
+
+export const BOARD_TEXT_KEYS = [
+  'board.arrange.left',
+  'board.arrange.centre',
+  'board.arrange.right',
+  'board.arrange.top',
+  'board.arrange.middle',
+  'board.arrange.bottom',
+  'board.arrange.across',
+  'board.arrange.down',
+  'board.arrange.tidy',
+  'board.arrange.label',
+  'board.gap',
+  'board.px',
+  'canvas.minimap',
+  'canvas.views.save',
+  'canvas.views.name',
+  'canvas.views.rename',
+  'canvas.views.delete',
+  'canvas.views.back',
+  'canvas.views.empty',
+  'canvas.together.on',
+  'canvas.together.off',
+  'shortcuts.board-rect',
+  'shortcuts.board-free',
+  'shortcuts.board-axis',
+  'shortcuts.board-nudge',
+  'shortcuts.align-left',
+  'shortcuts.align-centre',
+  'shortcuts.align-right',
+  'shortcuts.align-top',
+  'shortcuts.align-middle',
+  'shortcuts.align-bottom',
+  'shortcuts.distribute-across',
+  'shortcuts.distribute-down',
+  'shortcuts.tidy',
+  'shortcuts.view-back',
+] as const;

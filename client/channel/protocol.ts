@@ -43,6 +43,8 @@ const HASH =
   /^#kitvas=([A-Za-z0-9_-]{16,64})&studio=([1-9][0-9]{0,4})(?:&scroll=([0-9]{1,7}),([0-9]{1,7}))?$/;
 const ELEMENT_ID = /^[A-Za-z0-9_.:/-]{1,200}$/;
 const STATE_ID = /^[a-z][a-z0-9-]{0,62}$/;
+/** A computed colour as `getComputedStyle` writes it: `rgb(…)`, `oklch(…)`, `color(srgb …)`. */
+const GROUND = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([0-9a-z.,%/ +-]{1,80}\)$/;
 
 export const MAX_ITEMS = 2000;
 export const MAX_TEXT = 200;
@@ -85,7 +87,8 @@ export type Reach = { top: number; right: number; bottom: number; left: number }
 export type FrameMessage =
   /**
    * `live`: the build a `swap` asked for is in the page now; absent after a load. `choice`: the
-   * values of the version's options the page shows (`{}` for a version with none).
+   * values of the version's options the page shows (`{}` for a version with none). `ground`: the
+   * colour the page paints its canvas with, absent when it paints none (`page/ground.ts`).
    */
   | {
       kitvas: 1;
@@ -94,9 +97,17 @@ export type FrameMessage =
       state: string;
       choice: OptionChoice;
       live?: number;
+      ground?: string;
     }
   | { kitvas: 1; channel: string; type: 'elements'; request: number; items: ElementSnapshot[] }
-  | { kitvas: 1; channel: string; type: 'shown'; state: string; choice: OptionChoice }
+  | {
+      kitvas: 1;
+      channel: string;
+      type: 'shown';
+      state: string;
+      choice: OptionChoice;
+      ground?: string;
+    }
   | { kitvas: 1; channel: string; type: 'example'; shown: boolean; height: number }
   /**
    * The answer to a `swap` that did not end in `ready`. `scroll`: where the page is scrolled, sent
@@ -242,15 +253,20 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     return parseLiveFrame(message, channel);
   }
   if (message.type === 'ready' || message.type === 'shown') {
-    const { state, live } = message;
+    const { state, live, ground } = message;
     if (typeof state !== 'string' || !STATE_ID.test(state)) return undefined;
     const choice = choiceOf(message.choice);
     if (!choice) return undefined;
+    if (ground !== undefined && (typeof ground !== 'string' || !GROUND.test(ground))) {
+      return undefined;
+    }
+    const painted = ground === undefined ? {} : { ground };
     // Only a `ready` that answers a `swap` names a build.
     if (message.type === 'ready' && live !== undefined) {
-      return isCount(live) ? { kitvas: 1, channel, type: 'ready', state, choice, live } : undefined;
+      if (!isCount(live)) return undefined;
+      return { kitvas: 1, channel, type: 'ready', state, choice, live, ...painted };
     }
-    return { kitvas: 1, channel, type: message.type, state, choice };
+    return { kitvas: 1, channel, type: message.type, state, choice, ...painted };
   }
   if (message.type === 'swap') {
     const { live } = message;

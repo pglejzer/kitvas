@@ -7,6 +7,8 @@
 // motion) and posts `drop` or `reorder`; a drag forwarded from the page (`drag` messages) uses the
 // same slots, and an insert shows a placeholder box with the component's name until the build
 // replaces the page. After a drag, the click that follows never reaches the editor's pick.
+// A drag whose pointer goes past what shows of the frame is carried (plan 31, CB2): the page owns
+// it from there, and a lost capture or a blur ends it where the pointer was, never cancels it.
 //
 // The rules are in `session.ts` (no DOM), `item-slots.ts`, `slots.ts` and `rect.ts`. The page is
 // read by `page-read.ts` and `slot-read.ts`, and what a drop shows is in `preview.ts`. This file
@@ -14,6 +16,7 @@
 
 import { type EditFrameMessage, MAX_COPIES } from '../../channel/edit-protocol.ts';
 import type {
+  Carried,
   DragSource,
   FrameEntry,
   StructureStudioMessage,
@@ -21,7 +24,7 @@ import type {
 import { carried, copyOfPick } from '../edit/items.ts';
 import { elementsWith } from '../edit/tree.ts';
 import { hold } from '../page/busy.ts';
-import { takenBy } from '../page/rect.ts';
+import { boxOf, takenBy } from '../page/rect.ts';
 import { createAutoScroll } from './gesture/autoscroll.ts';
 import { createCursor } from './gesture/cursor.ts';
 import type { GestureEnd, GestureLog } from './gesture/gesture-log.ts';
@@ -46,7 +49,7 @@ import {
 import { createSession, pressOf } from './session.ts';
 import { ITEM_REACH, type ItemList, type ListSlot, listSlot } from './slots/item-slots.ts';
 import type { slotAt } from './slots/slot-read.ts';
-import { HOME_REACH, type Indicator, type Point, type Slot } from './slots/slots.ts';
+import { type Box, HOME_REACH, type Indicator, type Point, type Slot } from './slots/slots.ts';
 
 export type DragDeps = {
   /** A drag also posts the `pick` of the element it takes, so the message is any edit message. */
@@ -90,6 +93,8 @@ export type Drag = {
    * back where they stood and its placeholder leaves.
    */
   dropBack(): void;
+  /** The page's word on a carried drag: dropped or cancelled there, or the pointer is back. */
+  carried(how: Carried): void;
 };
 
 /** The frame's own overlays (outlines, handles, the rectangle): never a place to press. */
@@ -98,6 +103,16 @@ const isOverlay = (target: Element): boolean => target.localName.startsWith('kit
 const isTyping = (target: Element): boolean =>
   target instanceof HTMLElement && target.isContentEditable;
 
+/**
+ * What shows of the frame: its window, or in a thing's frame (plan 30), which the page cuts down
+ * to the thing, the thing's box: its first marked element.
+ */
+function viewOf(): Box {
+  const shown = document.documentElement.dataset.thing === 'shown';
+  const thing = shown ? document.querySelector('[data-ks]') : null;
+  return thing ? boxOf(thing) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+}
+
 export function createDrag(deps: DragDeps): Drag {
   let on = false;
   /** The click that ends a drag is not a pick. */
@@ -105,6 +120,10 @@ export function createDrag(deps: DragDeps): Drag {
   /** The pointer of a press in the frame; a forwarded drag has none. */
   let pointer: number | undefined;
   let last: Point | undefined;
+  /** What the frame's pointer had down when it was last heard: its buttons and Alt. */
+  let down = { buttons: 0, alt: false };
+  /** What shows of the frame, read when a drag starts: it neither scrolls nor resizes meanwhile. */
+  let view: Box = { left: 0, top: 0, width: 0, height: 0 };
   let zoom = 1;
   let undim: (() => void) | undefined;
   let placeholder: HTMLElement | undefined;
@@ -199,7 +218,8 @@ export function createDrag(deps: DragDeps): Drag {
     },
     indicate(slot, around) {
       deps.indicator.show(slot, around);
-      if (dragging) cursor.set(slot ? 'grabbing' : 'not-allowed');
+      // Past the edge it is the page's to drop: still held, never refused.
+      if (dragging) cursor.set(slot || session.out() ? 'grabbing' : 'not-allowed');
     },
     scroll: () => ({ x: scrollX, y: scrollY }),
     outline: (rect, boxes) => rectangle.draw(rect, boxes, zoom),
@@ -213,6 +233,7 @@ export function createDrag(deps: DragDeps): Drag {
     started(source) {
       free?.();
       free = hold();
+      view = viewOf();
       measured = undefined;
       lists = undefined;
       rows = undefined;
@@ -258,6 +279,9 @@ export function createDrag(deps: DragDeps): Drag {
     },
     preview,
     previewItem: (_source, slot) => previewItem(slot),
+    view: () => view,
+    down: () => down,
+    frame: (step) => requestAnimationFrame(step),
     ...(deps.log ? { log: deps.log } : {}),
   });
 
@@ -295,12 +319,14 @@ export function createDrag(deps: DragDeps): Drag {
     });
     pressed = chain;
     pointer = event.pointerId;
+    down = { buttons: event.buttons, alt: event.altKey };
     last = { x: event.clientX, y: event.clientY };
     session.press(press, last, add);
   }
 
   function onMove(event: PointerEvent): void {
     if (event.pointerId !== pointer) return;
+    down = { buttons: event.buttons, alt: event.altKey };
     // No button is down any more: the release happened where the frame could not hear it.
     if (event.buttons === 0) {
       letGo('no-buttons');
@@ -308,11 +334,14 @@ export function createDrag(deps: DragDeps): Drag {
     }
     last = { x: event.clientX, y: event.clientY };
     session.move(last);
-    if (dragging) auto.at(last.y);
+    // Past the edge the frame's page is not what the pointer is over: it does not scroll.
+    if (session.out()) auto.stop();
+    else if (dragging) auto.at(last.y);
   }
 
   function onUp(event: PointerEvent): void {
     if (event.pointerId === pointer) {
+      down = { buttons: event.buttons, alt: event.altKey };
       last = { x: event.clientX, y: event.clientY };
       session.release(last);
       pointer = undefined;
@@ -452,5 +481,7 @@ export function createDrag(deps: DragDeps): Drag {
       dropped.back();
       placeholder = undefined;
     },
+
+    carried: (how) => session.carried(how),
   };
 }

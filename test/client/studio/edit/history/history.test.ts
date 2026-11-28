@@ -4,17 +4,16 @@ import type { EditStudioBody } from '../../../../../client/channel/edit-protocol
 import type { Answer } from '../../../../../client/studio/edit/api.ts';
 import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
 import {
-  clientInverse,
   createHistory,
   GROUP_MS,
   type HistoryIo,
 } from '../../../../../client/studio/edit/history/history.ts';
 import { readGesture, readList } from '../../../../../client/studio/edit/history/keep-shape.ts';
+import { clientInverse } from '../../../../../client/studio/edit/history/steps.ts';
 import { createStore, elementOf, type Gesture } from '../../../../../client/studio/edit/store.ts';
 import {
   type EditOp,
   type SimpleOp,
-  inverseAll as serverAll,
   inverse as serverInverse,
 } from '../../../../../src/edit/index.ts';
 import type { EditOutcome, EditRequest } from '../../../../../src/studio/api/edit/edit-schemas.ts';
@@ -608,62 +607,123 @@ test('requests wait for each other', async () => {
   assert.equal(requests[0]?.ops[0]?.op, 'setStyle');
 });
 
-const samples: SimpleOp[] = [
-  {
-    op: 'setProp',
-    id,
-    name: 'variant',
-    value: { kind: 'string', value: 'outline' },
-    before: { kind: 'string', value: 'solid' },
-    after: null,
-  },
-  {
-    op: 'setProp',
-    id,
-    name: 'size',
-    value: { kind: 'string', value: 'sm' },
-    before: null,
-    after: 'variant',
-  },
-  {
-    op: 'removeProp',
-    id,
-    name: 'disabled',
-    before: { kind: 'boolean', value: true },
-    after: 'size',
-  },
-  { op: 'setText', id, value: 'Start free', before: "Don't wait" },
-  {
-    op: 'setStyle',
-    id,
-    className: 'card',
-    property: 'gap',
-    value: { token: '--kit-space-md' },
-    before: { raw: '13px' },
-    newRule: false,
-  },
-  {
-    op: 'setStyle',
-    id,
-    className: 'card',
-    property: 'padding',
-    value: { raw: '13px' },
-    before: null,
-    newRule: true,
-  },
-  {
-    op: 'removeStyle',
-    id,
-    className: 'card',
-    property: 'color',
-    before: { token: '--kit-color-ink' },
-    dropRule: false,
-  },
-  { op: 'addClass', id, className: 'pricing-card' },
-  { op: 'removeClass', id, className: 'pricing-card' },
+// Laying a variant out (plan 31, CC2): the copy on the board, then the variant's change on the
+// copy's ids, which exist only after the first request.
+const THING = 'board/Card1:div';
+const COPY = `${THING}/Card`;
+const copy: EditOp[] = [
+  { op: 'addThing', name: 'Card1', x: 1400, y: 0, box: 320, card: 1280 },
+  { op: 'insertElement', anchor: THING, place: 'first', source: '<Card />', from: TSX },
 ];
+const change: EditOp[] = [variant(COPY)];
+const uncopy: EditOp = { op: 'removeThing', name: 'Card1' };
+const unchange = serverInverse(variant(COPY));
+const layOut = (ops: EditOp[], join = false): Gesture =>
+  join ? { ops, label: 'Lay out', join: true } : { ops, label: 'Lay out' };
 
-test('the client makes no inverse for a gesture with a structural op', () => {
-  assert.deepEqual(clientInverse(samples), serverAll(samples));
-  assert.equal(clientInverse([samples[0] ?? move, move]), null);
+test('two joined requests are one undo step: undone by one request, redone by both', async () => {
+  const { store, history, requests } = setup([
+    applied(false, { inverse: [uncopy], created: [THING, COPY] }),
+    applied(false, { inverse: [unchange] }),
+    applied(false, { inverse: [hunk('a', 'b')] }),
+    applied(false, { inverse: [uncopy] }),
+    applied(false, { inverse: [unchange] }),
+    applied(),
+  ]);
+  await history.apply(layOut(copy));
+  await history.apply(layOut(change, true));
+  assert.equal(store.get().undo.length, 1);
+  assert.deepEqual(store.get().undo[0]?.parts, [copy, change]);
+  assert.equal(store.get().changes.length, 1);
+  await history.undo();
+  assert.deepEqual(requests[2]?.ops, [unchange, uncopy]);
+  assert.deepEqual(store.get().changes, []);
+  await history.redo();
+  // Each part is its own request again: the second names the elements the first makes.
+  assert.deepEqual(requests[3]?.ops, copy);
+  assert.deepEqual(requests[4]?.ops, change);
+  assert.equal(store.get().undo.length, 1);
+  assert.equal(store.get().redo.length, 0);
+  assert.equal(store.get().changes.length, 1);
+  await history.undo();
+  assert.deepEqual(requests[5]?.ops, [unchange, uncopy]);
+  assert.equal(requests.length, 6);
+});
+
+test('a join after an undo, a redo or a reload is a step of its own', async () => {
+  const { store, history } = setup(Array.from({ length: 7 }, () => applied()));
+  await history.apply(gesture(gap('9px', '8px')));
+  await history.apply(gesture(variant(CARD), 'Set variant'));
+  await history.undo();
+  await history.apply(layOut(change, true));
+  assert.equal(store.get().undo.length, 2);
+  await history.undo();
+  await history.redo();
+  await history.apply(layOut([variant(id)], true));
+  assert.equal(store.get().undo.length, 3);
+  assert.ok(store.get().undo.every((step) => step.parts === undefined));
+  // A step kept from before a reload: nothing was applied in this page yet.
+  const { store: again, history: next } = setup([applied()]);
+  again.set({ undo: [gesture(variant(CARD), 'Set variant')] });
+  await next.apply(layOut(change, true));
+  assert.equal(again.get().undo.length, 2);
+});
+
+test('a join after an edit of the person between its two requests is a step of its own', async () => {
+  const { store, history } = setup([applied(), applied(), applied()]);
+  await history.apply(layOut(copy));
+  await history.apply(gesture(gap('9px', '8px')));
+  await history.apply(layOut(change, true));
+  assert.equal(store.get().undo.length, 3);
+  assert.ok(store.get().undo.every((step) => step.parts === undefined));
+});
+
+test('a part of a redo that is not applied stops it, and keep mine joins it then', async () => {
+  const { store, history, requests } = setup([
+    applied(false, { inverse: [uncopy] }),
+    applied(false, { inverse: [unchange] }),
+    applied(false, { inverse: [hunk('a', 'b')] }),
+    applied(false, { inverse: [uncopy] }),
+    conflictAnswer(),
+    applied(false, { inverse: [unchange] }),
+  ]);
+  await history.apply(layOut(copy));
+  await history.apply(layOut(change, true));
+  await history.undo();
+  await history.redo();
+  // The copy is back and is a step; its change waits for the choice.
+  assert.equal(store.get().conflict?.outcome.reason, 'changed');
+  assert.deepEqual(
+    store.get().undo.map((step) => step.ops),
+    [copy],
+  );
+  assert.equal(store.get().redo.length, 0);
+  await history.keepMine();
+  assert.deepEqual(requests[5]?.ops, change);
+  assert.equal(requests[5]?.force, true);
+  assert.equal(store.get().undo.length, 1);
+  assert.deepEqual(store.get().undo[0]?.parts, [copy, change]);
+});
+
+test('a joined step kept across a reload is still redone by its parts', async () => {
+  const { store: before, history: first } = setup([
+    applied(false, { inverse: [uncopy] }),
+    applied(false, { inverse: [unchange] }),
+  ]);
+  await first.apply(layOut(copy));
+  await first.apply(layOut(change, true));
+  const kept = readList(JSON.parse(JSON.stringify(before.get().undo)), readGesture) ?? [];
+  assert.deepEqual(kept[0]?.parts, [copy, change]);
+  const { store, history, requests } = setup([
+    applied(false, { inverse: [hunk('a', 'b')] }),
+    applied(),
+    applied(),
+  ]);
+  store.set({ undo: kept });
+  await history.undo();
+  await history.redo();
+  assert.deepEqual(
+    requests.map((request) => request.ops),
+    [[unchange, uncopy], copy, change],
+  );
 });

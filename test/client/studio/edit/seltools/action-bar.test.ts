@@ -101,6 +101,17 @@ test('an action that is off says why, in the words of the menu', () => {
   assert.equal(model.duplicate.reason, 'menu.reason.section-root');
 });
 
+test("things' roots are section roots to the menu, but the board duplicates them", () => {
+  const roots = ['board/Card1:div', 'board/Card2:div', 'board/Card3:div'];
+  const model = barModel(state(roots), false);
+  assert.equal(model.name, 'seltools.many');
+  assert.equal(model.count, 3);
+  assert.equal(model.duplicate.enabled, true);
+  assert.equal(model.duplicate.reason, null);
+  // One element of the page among them: the menu's answer stands.
+  assert.equal(barModel(state([ROOT, roots[0] ?? '']), false).duplicate.enabled, false);
+});
+
 test('a title carries the key when there is one', () => {
   assert.equal(titleOf('Duplicate', null), 'Duplicate');
   assert.equal(titleOf('Duplicate', 'Ctrl+D'), 'seltools.withKey');

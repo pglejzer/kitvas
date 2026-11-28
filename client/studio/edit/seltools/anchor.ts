@@ -49,10 +49,10 @@ export type AnchorPorts = {
   /** Asks the edit card where a copy is; its `located` answer comes to `located`. False: no card. */
   locate(target: AnchorTarget, request: number): boolean;
   /**
-   * A box of the edit card's viewport as stage pixels, cut to what shows of the card and the
-   * stage; `null` when none of it shows. Read when the answers are in.
+   * A box of the viewport of the frame `target` lives in, as stage pixels, cut to what shows of
+   * that frame; `null` when none of it shows. Read when the answers are in.
    */
-  toStage(box: FrameBox): PageBox | null;
+  toStage(box: FrameBox, target: AnchorTarget): PageBox | null;
 };
 
 export type Anchor = {
@@ -93,7 +93,11 @@ const sameTargets = (a: readonly AnchorTarget[], b: readonly AnchorTarget[]): bo
   a.length === b.length && a.every((one, at) => one.id === b[at]?.id && one.item === b[at]?.item);
 
 /** One `locate` per target, answered in any order. */
-type Round = { first: number; boxes: (FrameBox | null | undefined)[] };
+type Round = {
+  first: number;
+  targets: readonly AnchorTarget[];
+  boxes: (FrameBox | null | undefined)[];
+};
 
 export function createAnchor(ports: AnchorPorts): Anchor {
   let targets: AnchorTarget[] = [];
@@ -121,7 +125,7 @@ export function createAnchor(ports: AnchorPorts): Anchor {
     if (next + targets.length > LAST_REQUEST) next = FIRST_REQUEST;
     const first = next;
     next += targets.length;
-    const asked: Round = { first, boxes: targets.map(() => undefined) };
+    const asked: Round = { first, targets, boxes: targets.map(() => undefined) };
     round = asked;
     const sent = targets.every((target, index) => ports.locate(target, first + index));
     if (!sent && round === asked) {
@@ -190,9 +194,14 @@ export function createAnchor(ports: AnchorPorts): Anchor {
       now.boxes[index] = box;
       if (now.boxes.includes(undefined)) return;
       round = null;
-      const found = now.boxes.filter((one): one is FrameBox => one !== null && one !== undefined);
-      const union = unionBox(found);
-      result = union === null ? null : ports.toStage(union);
+      // Each box is turned by the frame its element lives in (a thing's root is in the thing's own).
+      const shown = now.boxes.flatMap((one, at) => {
+        const target = now.targets[at];
+        if (one === null || one === undefined || !target) return [];
+        const stage = ports.toStage(one, target);
+        return stage === null ? [] : [stage];
+      });
+      result = unionBox(shown);
       tell();
     },
     onChange(listener) {

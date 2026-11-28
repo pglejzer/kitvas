@@ -7,17 +7,24 @@
 // (`[data-canvas="scroll"]`) is the only thing that scrolls. The rules are in `zoom.ts`; this
 // file applies them.
 //
-// Plan 30: the board's things lie in the world beside the cards. The scrolled area is the box
-// around the cards and every thing (`../board/place.ts`), measured when the board says something
-// changed, and the cards stay where they were on the screen when it grows; Fit keeps to the cards.
+// Plans 30 and 31: in Edit, where the page has a board, the scrolled area holds the cards, every
+// thing and the view, with one room past them (`../board/arrange/area.ts`): the board has no edge.
+// It is measured when a gesture ends and the cards keep their place on the screen; Preview and Fit
+// keep to the cards. Back, the minimap, sections and scrolling together are files beside this one.
 
-import type { CanvasFrameMessage, CanvasStudioMessage } from '../../channel/canvas-protocol.ts';
-import { scrolledArea, spread } from '../board/place.ts';
+import type { CanvasFrameMessage, FrameBox } from '../../channel/canvas-protocol.ts';
+import { boardArea } from '../board/arrange/area.ts';
+import { spread } from '../board/place.ts';
 import type { Frame } from '../frames.ts';
 import { emitShellKey, onShellKey } from '../shell/bus.ts';
 import type { CardSource } from './card-list.ts';
+import { contentCorner, sendLocate, sendScrollTo, sendZoom } from './frame-link.ts';
+import { mountMinimap } from './minimap.ts';
 import { mountPan } from './pan.ts';
+import { createSectionAsk } from './sections.ts';
 import { mountStrip } from './strip.ts';
+import { mountTogether } from './together.ts';
+import { createJumps, type View } from './views.ts';
 import {
   anchorScroll,
   type Box,
@@ -57,6 +64,16 @@ export type Canvas = {
   areaFrom(read: () => readonly Box[]): void;
   /** The board changed: the scrolled area is measured again, and what shows stays in its place. */
   measure(): void;
+  /** A box of a frame's viewport in the world's own pixels: a layout read (plan 31). */
+  worldBox(frame: Frame, box: FrameBox): Box;
+  /** The section roots `frame` shows now, in world pixels, cut to the card; none in 300 ms: `[]`. */
+  sections(frame: Frame): Promise<readonly Box[]>;
+  /** The view: its centre in world pixels, and the zoom. */
+  view(): View;
+  /** Shows `to`, Fit off; not a jump. */
+  go(to: View): void;
+  /** Hears each jump (Fit, zoom to selection, Every width, the minimap, a saved view) first. */
+  onJump(listener: (from: View) => void): () => void;
 };
 
 /** The answers "Every width" waits for: one `located` from each card. */
@@ -68,44 +85,6 @@ type Gathering = {
   boxes: Box[];
   timer: ReturnType<typeof setTimeout>;
 };
-
-/** A sandboxed frame has an opaque origin, so the target is `*`; nothing secret is sent. */
-function sendLocate(frame: Frame, request: number, id: string): void {
-  const message: CanvasStudioMessage = {
-    kitvas: 1,
-    channel: frame.channel,
-    type: 'locate',
-    request,
-    id,
-  };
-  frame.element.contentWindow?.postMessage(message, '*');
-}
-
-/** Tells a frame the zoom, so its element labels keep one size on the screen. */
-function sendZoom(frame: Frame, value: number): void {
-  const message: CanvasStudioMessage = { kitvas: 1, channel: frame.channel, type: 'zoom', value };
-  frame.element.contentWindow?.postMessage(message, '*');
-}
-
-/** Scrolls the page in a frame to the same place as the other side of a compare. */
-function sendScrollTo(frame: Frame, ratio: number): void {
-  const message: CanvasStudioMessage = {
-    kitvas: 1,
-    channel: frame.channel,
-    type: 'scroll-to',
-    ratio,
-  };
-  frame.element.contentWindow?.postMessage(message, '*');
-}
-
-/** The corner of a frame's own viewport on the page: inside its border. */
-function contentCorner(frame: Frame, zoom: number): { left: number; top: number } {
-  const rect = frame.element.getBoundingClientRect();
-  return {
-    left: rect.left + frame.element.clientLeft * zoom,
-    top: rect.top + frame.element.clientTop * zoom,
-  };
-}
 
 /** The canvas's three parts; `null` on a page without them. */
 function partsOf(
@@ -136,11 +115,17 @@ export function mountCanvas(
   const region = main.querySelector<HTMLElement>('[data-shell="canvas"]') ?? scroll;
 
   let zoom = 1;
+  /** The zoom the world was last drawn at: the scroll the browser holds belongs to it. */
+  let drawnZoom = zoom;
   /** Fit follows the room: on until the person picks any other zoom. */
   let fitted = true;
   let place: Placement = { width: 0, height: 0, left: 0, top: 0, centred: true };
   /** Where the cards alone would put the world: Fit scrolls the world back to it. */
   let cardsPlace = place;
+  /** The scrolled area in world pixels: the cards alone, or the board's (plan 31). */
+  let area: Box = { x: 0, y: 0, width: 0, height: 0 };
+  /** The page has a board, whose things are read here (plan 30). */
+  let board = false;
   let readThings: () => readonly Box[] = () => [];
   let readSelection: () => string | undefined = () => undefined;
   let locating = 0;
@@ -150,32 +135,102 @@ export function mountCanvas(
   // room that shrank with them would move the world sideways at that step.
   const room = (): Size => ({ width: scroll.offsetWidth, height: scroll.offsetHeight });
   const worldSize = (): Size => ({ width: world.offsetWidth, height: world.offsetHeight });
+  /** In Edit, where the page has a board, the area holds the things and the view (plan 31). */
+  const boarded = (): boolean => board && main.dataset.mode === 'edit';
 
-  /**
-   * Puts the world where the zoom and the room say; the frames keep their own size. The board's
-   * things widen the scrolled area past the cards (plan 30).
-   */
-  function draw(): void {
-    const cards = worldSize();
-    const things = readThings();
-    cardsPlace = placeWorld(room(), cards, zoom);
-    place =
-      things.length === 0 ? cardsPlace : spread(cardsPlace, scrolledArea(cards, things), zoom);
+  /** The world box the scroller shows, at the zoom and the place it was drawn with. */
+  function shown(): Box {
+    return {
+      x: (scroll.scrollLeft - place.left) / drawnZoom,
+      y: (scroll.scrollTop - place.top) / drawnZoom,
+      width: scroll.clientWidth / drawnZoom,
+      height: scroll.clientHeight / drawnZoom,
+    };
+  }
+
+  /** Puts the world where the zoom and the room say; on the board the area holds `seen` too. */
+  function draw(seen: Box = shown()): void {
+    const size = worldSize();
+    const own: Box = { x: 0, y: 0, ...size };
+    cardsPlace = placeWorld(room(), size, zoom);
+    if (boarded()) {
+      const content = unionBox([own, ...readThings()]) ?? own;
+      const { width, height } = room();
+      area = boardArea(content, seen, { width: width / zoom, height: height / zoom });
+      place = spread(cardsPlace, area, zoom);
+    } else {
+      area = own;
+      place = cardsPlace;
+    }
+    drawnZoom = zoom;
     sizer.style.width = `${place.width}px`;
     sizer.style.height = `${place.height}px`;
     world.style.transform = `translate(${place.left}px, ${place.top}px) scale(${zoom})`;
     // Captions and the width handle keep their size on the screen (the skin divides by this).
     world.style.setProperty('--canvas-zoom', String(zoom));
+    map.draw();
   }
 
-  const pan = mountPan(scroll, main.querySelector<HTMLElement>('[data-canvas="shield"]'));
-  const strip = mountStrip(main.querySelector<HTMLElement>('[data-dock="zoom"]'), {
-    step: (direction) => setZoom(stepZoom(zoom, direction)),
-    set: (next) => setZoom(next),
-    fit,
-    selection: toSelection,
-    hasSelection: () => readSelection() !== undefined,
+  /** Scrolls so that world point `at` is in the middle of the canvas, at this zoom. */
+  function centre(at: Point): void {
+    scroll.scrollTo(
+      centreScroll(at.x, { zoom, offset: place.left }, scroll.clientWidth),
+      centreScroll(at.y, { zoom, offset: place.top }, scroll.clientHeight),
+    );
+  }
+
+  const view = (): View => ({
+    x: (scroll.scrollLeft + scroll.clientWidth / 2 - place.left) / zoom,
+    y: (scroll.scrollTop + scroll.clientHeight / 2 - place.top) / zoom,
+    zoom,
   });
+
+  /** Shows `to`, its centre in the middle of the canvas; Fit goes off. */
+  function go(to: View): void {
+    const next = clampZoom(to.zoom);
+    const changed = next !== zoom;
+    fitted = false;
+    zoom = next;
+    const width = scroll.clientWidth / zoom;
+    const height = scroll.clientHeight / zoom;
+    draw({ x: to.x - width / 2, y: to.y - height / 2, width, height });
+    centre(to);
+    tell(changed);
+  }
+
+  const jumps = createJumps({ view, go, canBack: (on) => strip.canBack(on) });
+  const pan = mountPan(scroll, main.querySelector<HTMLElement>('[data-canvas="shield"]'), measure);
+  const strip = mountStrip(
+    main.querySelector<HTMLElement>('[data-dock="zoom"]'),
+    {
+      step: (direction) => setZoom(stepZoom(zoom, direction)),
+      set: (next) => setZoom(next),
+      fit,
+      selection: toSelection,
+      hasSelection: () => readSelection() !== undefined,
+      back: jumps.back,
+      view,
+      jump(to) {
+        jumps.jumping();
+        go(to);
+      },
+    },
+    main.dataset.draft ?? '',
+  );
+  const map = mountMinimap({
+    region,
+    scroll,
+    world,
+    shown: boarded,
+    area: () => area,
+    things: () => readThings(),
+    view: shown,
+    jump: jumps.jumping,
+    centre,
+    ended: measure,
+  });
+  const together = mountTogether(main, cards);
+  const sections = createSectionAsk();
 
   function tell(changed: boolean): void {
     strip.show(zoom, fitted);
@@ -221,17 +276,20 @@ export function mountCanvas(
   }
 
   /**
-   * The room or the world changed size: Fit follows it, any other zoom only finds its place. Fit
-   * fits the cards, and shows them where they would be without the board's things.
+   * The room or the world changed size: Fit fits the cards to it and shows them where they would
+   * be without the board's things; any other zoom keeps, and so does what shows.
    */
   function follow(): void {
     const next = fitted ? fitZoom(room(), worldSize()) : zoom;
     const changed = next !== zoom;
     zoom = next;
-    draw();
-    if (fitted && place !== cardsPlace) {
-      scroll.scrollLeft = place.left - cardsPlace.left;
-      scroll.scrollTop = place.top - cardsPlace.top;
+    if (!fitted) measure();
+    else {
+      draw();
+      if (place !== cardsPlace) {
+        scroll.scrollLeft = place.left - cardsPlace.left;
+        scroll.scrollTop = place.top - cardsPlace.top;
+      }
     }
     tell(changed);
   }
@@ -239,14 +297,20 @@ export function mountCanvas(
   /** The area again at the same zoom; the world's corner stays where it was on the screen. */
   function measure(): void {
     const before = place;
+    const left = scroll.scrollLeft;
+    const top = scroll.scrollTop;
     draw();
-    scroll.scrollLeft += place.left - before.left;
-    scroll.scrollTop += place.top - before.top;
+    const dx = place.left - before.left;
+    const dy = place.top - before.top;
+    if (dx !== 0 || dy !== 0) scroll.scrollTo(left + dx, top + dy);
   }
 
+  /** A jump to the cards; the area keeps to the view it shows then. */
   function fit(): void {
+    jumps.jumping();
     fitted = true;
     follow();
+    measure();
   }
 
   /** Asks the edit card (the current frame) where the selected element is; `located` answers. */
@@ -260,7 +324,7 @@ export function mountCanvas(
   }
 
   /** A box of a frame's viewport in the world's own pixels. */
-  function inWorldOf(frame: Frame, box: Box): Box {
+  function worldBox(frame: Frame, box: FrameBox): Box {
     const corner = contentCorner(frame, zoom);
     const origin = world.getBoundingClientRect();
     return {
@@ -308,35 +372,16 @@ export function mountCanvas(
     const now = gathering;
     if (!now?.waiting.delete(frame)) return;
     // The world moves while cards come: boxes are read when each answer is here.
-    if (box) now.boxes.push(inWorldOf(frame, box));
+    if (box) now.boxes.push(worldBox(frame, box));
     if (now.waiting.size === 0) endGathering();
   }
 
-  /** The element is in view in its frame at `box`: zoom so that it fills most of the canvas. */
-  function onLocated(frame: Frame, box: Box): void {
-    zoomTo(inWorldOf(frame, box));
-  }
-
-  /** Zooms and scrolls so that `inWorld` fills most of the canvas. */
+  /** A jump that zooms and scrolls so that `inWorld` fills most of the canvas. */
   function zoomTo(inWorld: Box): void {
     const next = selectionZoom(room(), inWorld);
     if (next === null) return;
-    const changed = next !== zoom;
-    fitted = false;
-    zoom = next;
-    draw();
-    const { width, height } = room();
-    scroll.scrollLeft = centreScroll(
-      inWorld.x + inWorld.width / 2,
-      { zoom, offset: place.left },
-      width,
-    );
-    scroll.scrollTop = centreScroll(
-      inWorld.y + inWorld.height / 2,
-      { zoom, offset: place.top },
-      height,
-    );
-    tell(changed);
+    jumps.jumping();
+    go({ x: inWorld.x + inWorld.width / 2, y: inWorld.y + inWorld.height / 2, zoom: next });
   }
 
   // A pinch arrives as a wheel with `ctrlKey`; the browser's own zoom must not take it. A plain
@@ -351,11 +396,17 @@ export function mountCanvas(
     },
     { passive: false },
   );
+  // A scroll by the wheel, a trackpad or a scrollbar ended: the area holds the view again. A pan
+  // (`data-panning`, also on the minimap) measures once it ends.
+  scroll.addEventListener('scrollend', () => {
+    if (boarded() && !scroll.hasAttribute('data-panning')) measure();
+  });
 
   onShellKey((key) => {
     if (key === 'fit') fit();
     else if (key === 'selection') toSelection();
     else if (key === 'actual') setZoom(1);
+    else if (key === 'view-back') jumps.back();
   });
 
   // The skin places the world by the script from here on.
@@ -374,7 +425,8 @@ export function mountCanvas(
 
   return {
     zoom: () => zoom,
-    centred: () => place.centred,
+    // While Fit is on the cards keep their place by the scroll, as they would alone.
+    centred: () => (fitted ? cardsPlace : place).centred,
     onZoom(listener) {
       listeners.add(listener);
       return () => {
@@ -397,15 +449,21 @@ export function mountCanvas(
         case 'located':
           if (message.request !== locating) break;
           if (gathering?.request === locating) gathered(frame, message.box);
-          else if (frame.role === 'current' && message.box) onLocated(frame, message.box);
+          // The element is in view in its frame: zoom so that it fills most of the canvas.
+          else if (frame.role === 'current' && message.box) zoomTo(worldBox(frame, message.box));
           break;
         case 'scrolled':
-          // Compare: the other side follows, at the same place of its own page. The width cards
-          // lay their pages out differently, so they scroll on their own.
-          if (!frames.includes(frame)) break;
-          for (const other of frames) {
-            if (other !== frame) sendScrollTo(other, message.ratio);
+          // Compare: the other side follows, at the same share of its own page. The width cards
+          // follow each other by section (`together.ts`).
+          if (frames.length < 2) together.scrolled(frame, message);
+          else if (frames.includes(frame)) {
+            for (const other of frames) {
+              if (other !== frame) sendScrollTo(other, message.ratio);
+            }
           }
+          break;
+        case 'section-boxes':
+          sections.heard(frame, message.request, message.boxes);
           break;
       }
     },
@@ -425,8 +483,16 @@ export function mountCanvas(
     },
     everyWidth,
     areaFrom(read) {
+      board = true;
       readThings = read;
+      // A board with no thing yet has room past the cards too.
+      measure();
     },
     measure,
+    worldBox,
+    sections: async (frame) => (await sections.ask(frame)).map((box) => worldBox(frame, box)),
+    view,
+    go,
+    onJump: jumps.onJump,
   };
 }

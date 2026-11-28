@@ -105,9 +105,18 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   moveSection: { section: text, after: orNull(text) },
   insertSection: { from: shaped({ slug: text, section: text }), after: orNull(text) },
   removeSection: { section: text },
-  addThing: { name: text, x: whole, y: whole, box: width, card: width },
+  addThing: {
+    name: text,
+    x: whole,
+    y: whole,
+    box: width,
+    card: width,
+    home: optional(shaped({ anchor: id, place })),
+    variant: optional(shaped({ request: text, index })),
+  },
   placeThing: { name: text, x: whole, y: whole },
   removeThing: { name: text },
+  unmarkThing: { name: text },
   moveItem: { id, item: index, to: index, path: optional(path), toPath: optional(path) },
   duplicateItem: { id, item: index, path: optional(path) },
   removeItem: { id, item: index, path: optional(path) },
@@ -179,6 +188,15 @@ export function readGesture(value: unknown): Gesture | null {
     const line = readChange(value.line);
     if (line === null) return null;
     gesture.line = line;
+  }
+  // A joined step (plan 31): each request's ops, in order; its redo sends them one by one.
+  if (value.parts !== undefined) {
+    const parts = readList(value.parts, (part) => {
+      const ops = readOps(part);
+      return ops !== null && ops.length > 0 ? ops : null;
+    });
+    if (parts === null || parts.length < 2) return null;
+    gesture.parts = parts;
   }
   return gesture;
 }

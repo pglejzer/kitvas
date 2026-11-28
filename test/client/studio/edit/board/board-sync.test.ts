@@ -22,6 +22,16 @@ test('the board after addThing, placeThing and removeThing', () => {
   assert.equal(writesBoard([{ op: 'removeElement', id: 'x' }]), false);
 });
 
+test('addThing keeps home and variant, and unmarkThing drops only the variant', () => {
+  const home = { anchor: 'sections/Hero:section/h1', place: 'after' } as const;
+  const marked: Thing = { ...button, home, variant: { request: 'r1', index: 0 } };
+  const ops = [{ op: 'addThing', ...marked }] as unknown as EditOp[];
+  assert.deepEqual(thingsAfter([quote], ops), [quote, marked]);
+  const unmark: EditOp[] = [{ op: 'unmarkThing', name: 'Button' }];
+  assert.deepEqual(thingsAfter([quote, marked], unmark), [quote, { ...button, home }]);
+  assert.equal(writesBoard(unmark), true);
+});
+
 test('an undo or a redo changes the figures by what differs between two boards', () => {
   assert.deepEqual(diffBoard([quote], [quote, button]), { add: [button], remove: [], place: [] });
   assert.deepEqual(diffBoard([quote, button], [quote]), { add: [], remove: ['Button'], place: [] });

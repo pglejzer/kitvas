@@ -3,8 +3,11 @@
 // whose action is off says why over the canvas (ADR 0065), and select-all selects the siblings.
 
 import type { EditKey } from '../../../channel/edit-protocol.ts';
+import type { Align } from '../../board/arrange/align.ts';
 import { focusAsk } from '../ask/focus.ts';
 import { boardEditing } from '../board/board-edit.ts';
+import { type ArrangeHow, allThingRoots } from '../board/board-ops.ts';
+import { nudgeOf } from '../board/nudge.ts';
 import type { EditorContext } from '../context.ts';
 import { stepVariant } from '../seltools/step.ts';
 import {
@@ -88,6 +91,46 @@ export function editKeyOf(event: KeyLike): EditKey | null {
   return null;
 }
 
+/** A keyboard event with the physical key: Alt changes `key` on a Mac, so the Alt shortcuts read `code`. */
+export type CodeLike = KeyLike & { code: string };
+
+/** What a key does to selected things: nudge them, or arrange them. */
+export type BoardShortcut =
+  | { kind: 'nudge'; dx: number; dy: number }
+  | { kind: 'arrange'; how: ArrangeHow };
+
+const ALIGN_CODES: Readonly<Record<string, Align>> = {
+  KeyA: 'left',
+  KeyD: 'right',
+  KeyH: 'centre',
+  KeyW: 'top',
+  KeyS: 'bottom',
+  KeyV: 'middle',
+};
+
+/**
+ * The board's key (plan 31): an arrow nudges (Shift: 10 px), Alt+A D H W S V align, Alt+Shift+H and
+ * Alt+Shift+V distribute, Ctrl+Alt+T tidies. `null` for any other key. Only for a selection of
+ * things' roots; the caller checks that.
+ */
+export function boardShortcutOf(event: CodeLike): BoardShortcut | null {
+  const mod = event.ctrlKey || event.metaKey;
+  if (!mod && !event.altKey) {
+    const step = nudgeOf(event.code, event.shiftKey);
+    return step === null ? null : { kind: 'nudge', dx: step.x, dy: step.y };
+  }
+  if (event.altKey && mod) {
+    return event.code === 'KeyT' && !event.shiftKey ? { kind: 'arrange', how: 'tidy' } : null;
+  }
+  if (!event.altKey) return null;
+  if (event.shiftKey) {
+    if (event.code === 'KeyH') return { kind: 'arrange', how: 'across' };
+    return event.code === 'KeyV' ? { kind: 'arrange', how: 'down' } : null;
+  }
+  const how = ALIGN_CODES[event.code];
+  return how === undefined ? null : { kind: 'arrange', how };
+}
+
 /** The parts of an event target the text field check reads. */
 export type TargetLike = { tagName?: string; isContentEditable?: boolean } | null;
 
@@ -169,6 +212,18 @@ export function mountKeys(ctx: EditorContext): void {
       event.preventDefault();
       void (back === 'undo' ? history.undo() : history.redo());
       return;
+    }
+    // Things selected by their roots: the arrows and the Alt shortcuts are the board's (plan 31).
+    const { on, selection } = store.get();
+    const board = on && allThingRoots(selection) ? boardShortcutOf(event) : null;
+    if (board !== null) {
+      const editing = boardEditing(ctx);
+      const took =
+        board.kind === 'nudge' ? editing.nudge(board.dx, board.dy) : editing.arrange(board.how);
+      if (took) {
+        event.preventDefault();
+        return;
+      }
     }
     const key = editKeyOf(event);
     if (key === null) return;

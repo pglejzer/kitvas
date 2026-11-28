@@ -103,6 +103,10 @@ const ThingNameSchema = z.string().regex(THING_NAME);
 /** A whole world pixel of the board, and a width in pixels (`src/shared/values/board.ts`). */
 const WorldSchema = z.number().int().min(-MAX_PLACE).max(MAX_PLACE);
 const WidthSchema = z.number().int().min(1).max(MAX_BOX);
+const VariantMarkSchema = z.strictObject({
+  request: z.string().min(1).max(100),
+  index: z.number().int().min(0).max(99),
+});
 const HunkSchema = z.strictObject({
   find: z.string().max(MAX_HUNK),
   replace: z.string().max(MAX_HUNK),
@@ -248,6 +252,10 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     y: WorldSchema,
     box: WidthSchema,
     card: WidthSchema,
+    /** Where its element stood in the page (Put back). */
+    home: z.strictObject(place).optional(),
+    /** The Claude variant it shows. */
+    variant: VariantMarkSchema.optional(),
   }),
   /** Where a thing lies; the board file only. */
   z.strictObject({
@@ -258,6 +266,8 @@ export const EditOpSchema = z.discriminatedUnion('op', [
   }),
   /** A thing's two files and its place in the board file go. */
   z.strictObject({ op: z.literal('removeThing'), name: ThingNameSchema }),
+  /** A thing loses its variant mark; the board file only. */
+  z.strictObject({ op: z.literal('unmarkThing'), name: ThingNameSchema }),
   // Data lists (spec 4c, goal 9; ADR 0065): `id` is the root element a `.map` callback returns,
   // `item` which array element. Server-made inverses. `path`: the copy's place in each `.map`
   // around the element, outer first (ADR 0060); with it the op is for the innermost list of that

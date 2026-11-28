@@ -26,7 +26,8 @@ import { mountFit } from '../canvas/fit/mount.ts';
 import { mountWidth, type WidthControl } from '../canvas/width-control.ts';
 import { isPlainClick } from '../clicks.ts';
 import { provideBoard } from '../edit/board/board-access.ts';
-import { rootOf } from '../edit/board/board-ops.ts';
+import { spacingTokens } from '../edit/board/board-edit.ts';
+import { rootOf, thingOfRoot } from '../edit/board/board-ops.ts';
 import { CHECKS_SWAPPED_EVENT } from '../edit/live/check.ts';
 import { type Editor, startEditor } from '../edit/start.ts';
 import {
@@ -288,6 +289,13 @@ function pickRoot(editor: Editor, frame: Frame, name: string, add: boolean): voi
   editor.receive({ kitvas: 1, channel: frame.channel, type: 'pick', id, add, double: false });
 }
 
+/** The things the board's rectangle touched join the selection by their roots (plan 31). */
+function pickThings(editor: Editor, names: readonly string[]): void {
+  const { selection, copies } = editor.store.get();
+  const added = names.map(rootOf).filter((id) => !selection.includes(id));
+  if (added.length > 0) editor.store.set({ selection: [...selection, ...added], copies });
+}
+
 /** The editor's zoom is the canvas zoom, and "zoom to selection" reads the editor's selection. */
 function joinEditor(canvas: Canvas, editor: Editor): void {
   const { store } = editor;
@@ -376,6 +384,14 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
           canvas,
           hold: () => opening.hold(),
           pick: (frame, name, add) => pickRoot(editor, frame, name, add),
+          pickMany: (names) => pickThings(editor, names),
+          selected: () => editor.store.get().selection.flatMap((id) => thingOfRoot(id) ?? []),
+          onSelect: (listener) => {
+            editor.store.subscribe((state, previous) => {
+              if (state.selection !== previous.selection) listener();
+            });
+          },
+          tokens: () => spacingTokens(editor.store.get().edit?.tokens ?? []),
         })
       : undefined;
   if (board) provideBoard(board);
@@ -414,6 +430,11 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
     if (!heard) return;
     const { frame, message } = heard;
     if (message.type === 'ready' || message.type === 'elements') drawn.get(frame)?.();
+    // The frame's backdrop is the page's ground: where the page's picture does not cover the
+    // frame (a zoom it has not caught up with, a rounded edge), no white shows. None: a page's white.
+    if (message.type === 'ready' || message.type === 'shown') {
+      frame.element.style.backgroundColor = message.ground ?? '';
+    }
     // A frame that loaded again or took a build in shows the options it was built with: it is
     // told the ones the page shows. The width shown answers a switch with what it shows.
     if (message.type === 'ready') options?.control.frameReady(frame, message.choice);

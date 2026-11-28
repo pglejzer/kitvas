@@ -1,23 +1,13 @@
 // A click on the ground of the canvas, beside the cards, clears the selection. A frame hears a
 // click only on its own page (a `pick` with no element, `mode.ts`); the ground around the cards
-// is the studio's, so it is heard here and goes through the same rule (`pickSelection`).
+// is the studio's, so it is heard here and goes through the same rule (`pickSelection`). The ground
+// is the canvas's own rule (`isGround` of `canvas/pan.ts`); a press there that drags pans or draws
+// the selection rectangle, and the click such a drag ends with never comes here (`swallowClick`).
 
 import { addsToSelection, type ClickKeys } from '../../../channel/edit-protocol.ts';
+import { isGround } from '../../canvas/pan.ts';
 import type { EditorContext } from '../context.ts';
 import { type Chosen, pickSelection, sameChosen } from './copies.ts';
-
-/** The parts of the canvas that are its ground: the scroll box, its sizer, the world's gaps. */
-const GROUND: readonly string[] = ['scroll', 'sizer', 'world'];
-
-/** An element's own `data-canvas`; a card, a handle or a pill on the ground has another or none. */
-function canvasPart(target: unknown): string | undefined {
-  if (typeof target !== 'object' || target === null || !('dataset' in target)) return undefined;
-  const { dataset } = target;
-  if (typeof dataset !== 'object' || dataset === null || !('canvas' in dataset)) return undefined;
-  return typeof dataset.canvas === 'string' ? dataset.canvas : undefined;
-}
-
-const isGround = (target: unknown): boolean => GROUND.includes(canvasPart(target) ?? '');
 
 /** Where a click of the page began (the press) and where the browser says it was. */
 export type GroundClick = { press: unknown; target: unknown };

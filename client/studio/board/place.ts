@@ -1,24 +1,13 @@
 // The board's rules on the page (plan 30), pure so they are tested without a DOM: a place from a
-// pointer, the range of a place (C1), the part of a thing's frame the page shows, the scrolled area
-// around the cards and the things, and where the world sits when that area reaches past the cards.
+// pointer, the range of a place (C1), the part of a thing's frame the page shows, and where the
+// world sits when the scrolled area (`arrange/area.ts`) reaches past the cards.
 // A place is in whole world pixels from the top left of the page at the width its thing was taken
 // at; `drawnX` lays it beside the cards shown, whatever their width.
 
 import { MAX_BOX, MAX_PLACE, THING_NAME, type Thing } from '../../../src/shared/values/board.ts';
 import { isRecord } from '../../../src/shared/values/guards.ts';
 import { MAX_REACH, type Reach } from '../../channel/protocol.ts';
-import {
-  type Box,
-  PAD,
-  type Pad,
-  type Placement,
-  type Point,
-  type Size,
-  unionBox,
-} from '../canvas/zoom.ts';
-
-/** World pixels around every thing that the canvas can be scrolled to, so a thing can go there. */
-export const DROP_ROOM = 480;
+import { type Box, PAD, type Pad, type Placement, type Point } from '../canvas/zoom.ts';
 
 /** Whole world pixels within the range of a place; a bad number is 0. */
 const inRange = (value: number): number =>
@@ -85,22 +74,6 @@ export function cutOf(width: number, height: number, reach: Reach): Cut {
 }
 
 /**
- * The scrolled area in world pixels: the box around the cards (from the world's corner, `cards`
- * big) and every thing (`things`, each the box it shows), with `room` around every thing to drop
- * into. With no thing it is the cards' box alone, as the canvas was before the board.
- */
-export function scrolledArea(cards: Size, things: readonly Box[], room = DROP_ROOM): Box {
-  const roomy = things.map((box) => ({
-    x: box.x - room,
-    y: box.y - room,
-    width: box.width + 2 * room,
-    height: box.height + 2 * room,
-  }));
-  const own: Box = { x: 0, y: 0, width: cards.width, height: cards.height };
-  return unionBox([own, ...roomy]) ?? own;
-}
-
-/**
  * Where the world sits when the scrolled area reaches past the cards: `cards` is the placement of
  * the cards alone (`placeWorld`), `area` the scrolled area at `zoom`. The cards stay where they
  * are while the area fits in the room around them; past it, the world moves right (or down) by as
@@ -131,6 +104,21 @@ const isPlace = (value: unknown): value is number =>
 const isWidth = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_BOX;
 
+const PLACES = ['before', 'after', 'first', 'last'] as const;
+
+/** The marks a thing carries (plan 31): where it came from in the page, the variant it shows. */
+function marksOf(home: unknown, variant: unknown): Pick<Thing, 'home' | 'variant'> {
+  const marks: Pick<Thing, 'home' | 'variant'> = {};
+  if (isRecord(home) && typeof home.anchor === 'string') {
+    const place = PLACES.find((one) => one === home.place);
+    if (place) marks.home = { anchor: home.anchor, place };
+  }
+  if (isRecord(variant) && typeof variant.request === 'string' && isPlace(variant.index)) {
+    marks.variant = { request: variant.request, index: variant.index };
+  }
+  return marks;
+}
+
 /** The things the server wrote into the page (`data-board`); one that does not read is left out. */
 export function boardData(text: string | undefined): Placed[] {
   let read: unknown;
@@ -144,12 +132,12 @@ export function boardData(text: string | undefined): Placed[] {
   const placed: Placed[] = [];
   for (const one of read) {
     if (!isRecord(one)) continue;
-    const { name, x, y, box, card, channel } = one;
+    const { name, x, y, box, card, channel, home, variant } = one;
     if (typeof name !== 'string' || !THING_NAME.test(name) || seen.has(name)) continue;
     if (!isPlace(x) || !isPlace(y) || !isWidth(box) || !isWidth(card)) continue;
     if (typeof channel !== 'string' || !CHANNEL.test(channel)) continue;
     seen.add(name);
-    placed.push({ thing: { name, x, y, box, card }, channel });
+    placed.push({ thing: { name, x, y, box, card, ...marksOf(home, variant) }, channel });
   }
   return placed;
 }

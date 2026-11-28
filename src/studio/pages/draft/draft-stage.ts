@@ -254,8 +254,9 @@ function sizeGroups(input: PillsInput): Html {
 }
 
 /**
- * How many cards (spec 4c, goal 4): links that work without the script, and "Every width", which
- * needs it (the script shows it). Off while comparing: compare has a card per version.
+ * How many cards (spec 4c, goal 4): links that work without the script, and "Every width" and
+ * "Cards scroll together" (plan 31), which need it (the script shows them). Off while comparing:
+ * compare has a card per version.
  */
 function cardsBlock({ t, choice, link }: PillsInput): Html {
   const label = t('studio.edit.canvas.cards');
@@ -274,7 +275,8 @@ function cardsBlock({ t, choice, link }: PillsInput): Html {
     return html`<a class="k-btn pill-opt" data-dock-cards="${count}" href="${href}" title="${name}"${mark}>${count}</a>`;
   });
   const every = html`<button type="button" class="k-menu-item" data-dock-every title="${t('studio.edit.canvas.everyTitle')}" hidden>${t('studio.edit.canvas.every')}</button>`;
-  return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}">${head(label)}<div class="pill-count">${links}</div>${every}</div>`;
+  const together = html`<button type="button" class="k-menu-item pill-together" data-dock-together aria-pressed="true" hidden>${icon('check')}<span>${t('studio.edit.canvas.together.on')}</span></button>`;
+  return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}">${head(label)}<div class="pill-count">${links}</div>${every}${together}</div>`;
 }
 
 /** The custom width: a field, in its own section of More. */

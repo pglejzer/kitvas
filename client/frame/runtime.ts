@@ -13,7 +13,8 @@
 // before the others; their overlay is made first, so its listeners on the window run first.
 //
 // A frame asked for one thing of the board (`?thing=`, plan 30) is a card like any other, and also
-// tells the studio its thing's box (`page/thing.ts`) after every render.
+// tells the studio its thing's box (`page/thing.ts`) after every render. Any frame told `only`
+// (plan 31) shows one element alone for the board while a drag is carried (`page/only.ts`).
 
 import { choiceFromQuery } from '../../src/shared/values/options.ts';
 import { isCanvasStudio } from '../channel/canvas-protocol.ts';
@@ -35,10 +36,12 @@ import { createForce } from './live/force.ts';
 import { createLive } from './live/live.ts';
 import { createPins } from './live/pins.ts';
 import { createCanvas } from './page/canvas.ts';
+import { groundOf } from './page/ground.ts';
 import { hushed } from './page/hush.ts';
 import { keepPage } from './page/links.ts';
 import { createMarks } from './page/marks.ts';
 import { measureElements, settle } from './page/measure.ts';
+import { createOnly } from './page/only.ts';
 import { createChoices } from './page/options.ts';
 import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
@@ -102,6 +105,11 @@ export function startFrame(input: FrameInput): void {
   const post = (message: FrameMessage): void => {
     studio.postMessage(message, studioOrigin);
   };
+  /** The page's ground, told with every `ready` and `shown`: a state or a theme may change it. */
+  const painted = (): { ground?: string } => {
+    const ground = groundOf(document);
+    return ground === undefined ? {} : { ground };
+  };
   // A frame asked for one thing of the board (plan 30) tells its box after each render.
   const asked = thingOf(location.search);
   const thing = asked ? createThing({ channel, post, ...asked }) : null;
@@ -140,6 +148,8 @@ export function startFrame(input: FrameInput): void {
   const force = createForce();
   // The ring on an element a change was just applied to (ADR 0057).
   const flash = createFlash();
+  // The spare picture of a carry (plan 31), in Preview as in Edit.
+  const only = createOnly(document);
   let heard = false;
   /** What the studio forced last, to force it again on the elements of a new render. */
   let forced: { ids: string[]; state: ForceState } | null = null;
@@ -158,7 +168,8 @@ export function startFrame(input: FrameInput): void {
       lensPins.follow(moved);
       thing?.measure();
     },
-    answer: (state, choice) => post({ kitvas: 1, channel, type: 'shown', state, choice }),
+    answer: (state, choice) =>
+      post({ kitvas: 1, channel, type: 'shown', state, choice, ...painted() }),
   });
 
   const answer = async (request: number): Promise<void> => {
@@ -214,6 +225,7 @@ export function startFrame(input: FrameInput): void {
           state: shown.current(),
           choice: choices.get(),
           live: build,
+          ...painted(),
         });
       }
     },
@@ -239,7 +251,10 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'tones') setTones({ theme: message.theme, accent: message.accent });
     else if (message.type === 'flash') flash.show(message.ids);
     else if (message.type === 'swap') swap.ask(message.live);
-    else if (isLiveStudio(message)) {
+    else if (message.type === 'only') {
+      const { request, id } = message;
+      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(id) });
+    } else if (isLiveStudio(message)) {
       if (message.type === 'force') {
         const { ids, state } = message;
         forced = state === null || ids.length === 0 ? null : { ids, state };
@@ -285,7 +300,14 @@ export function startFrame(input: FrameInput): void {
 
   const announce = (): void => {
     if (!heard) {
-      post({ kitvas: 1, channel, type: 'ready', state: shown.current(), choice: choices.get() });
+      post({
+        kitvas: 1,
+        channel,
+        type: 'ready',
+        state: shown.current(),
+        choice: choices.get(),
+        ...painted(),
+      });
     }
   };
   // `render` has committed the first state by now.

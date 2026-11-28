@@ -1,14 +1,18 @@
 // The rules of a drag in the frame (ADRs 0059 and 0066), with no DOM: what a press will do, when
 // it becomes a drag, what a release posts. `drag.ts` gives it the pointer and the page; a test
 // gives it fakes. Points, boxes and slots are viewport pixels of the frame.
+//
+// A drag of the frame's own pointer that goes past the frame's view is carried (plan 31, CB2):
+// the page owns it from there. The frame tells the page where the pointer is (`carry`), shows no
+// slot until the pointer is back, and drops nothing itself; the page ends it (`carried`).
 
 import { samePath } from '../../../src/shared/values/paths.ts';
 import type { CopyRef, EditFrameMessage } from '../../channel/edit-protocol.ts';
-import type { DragSource } from '../../channel/structure-protocol.ts';
+import type { Carried, CarryPhase, DragSource } from '../../channel/structure-protocol.ts';
 import { rectOf } from '../page/rect.ts';
 import type { GestureEnd, GestureLog } from './gesture/gesture-log.ts';
 import type { ListSlot } from './slots/item-slots.ts';
-import type { Box, Point, Slot } from './slots/slots.ts';
+import { type Box, distance, type Point, type Slot } from './slots/slots.ts';
 
 /** A press becomes a drag or a rectangle once the pointer is more than this far, on the screen. */
 export const THRESHOLD = 4;
@@ -178,6 +182,12 @@ export type SessionEnv = {
   preview(source: DragSource, slot: Slot): void;
   /** The optimistic preview of a moved item. */
   previewItem(source: ItemSource, slot: ListSlot): void;
+  /** What shows of the frame: a drag of its own pointer past it is carried (CB2). */
+  view(): Box;
+  /** What the pointer had down when it was last heard: its buttons and Alt, which copies. */
+  down(): { buttons: number; alt: boolean };
+  /** Runs `step` before the next paint: a carry tells at most one move a frame. */
+  frame(step: () => void): void;
   /** Hears every change of state, and why each gesture ended (`gesture-log.ts`). */
   log?: GestureLog;
 };
@@ -194,25 +204,47 @@ export type Session = {
   /** Also called again with the same point after a scroll: the slot is another one then. */
   move(point: Point): void;
   release(point: Point): void;
-  /** Ends whatever runs with nothing posted. `why` is for the log. */
+  /**
+   * Ends whatever runs with nothing posted. `why` is for the log. A carried drag is cancelled on
+   * the page too; when the frame only lost the pointer (`LOST`) it ends there instead.
+   */
   cancel(why?: GestureEnd): void;
   /** Something happened under a press or a gesture, which goes on: the log hears of it. */
   note(why: GestureEnd): void;
+  /** The pointer of a drag is past the frame's view: the page owns the drag. */
+  out(): boolean;
+  /** The page's word on a carried drag: dropped or cancelled there, or the pointer is back. */
+  carried(how: Carried): void;
 };
+
+/**
+ * A drag. `own`: of the frame's own pointer (a forwarded one is the page's). `out`: that pointer
+ * is past the frame's view, where it was last; `null` while it is in.
+ */
+type DragState = { kind: 'drag'; source: DragSource; own: boolean; out: Point | null };
 
 type State =
   | { kind: 'idle' }
   | { kind: 'pressed'; press: Press; start: Point; origin: Point; add: boolean }
-  | { kind: 'drag'; source: DragSource }
+  | DragState
   | { kind: 'item'; source: ItemSource }
   | { kind: 'rect'; origin: Point; add: boolean };
 
 const IDLE: State = { kind: 'idle' };
 
+/** The frame only lost the pointer: a carried drag ends where it was, the page drops it. */
+const LOST: readonly GestureEnd[] = ['blur', 'capture-lost', 'no-buttons'];
+
 /** One gesture at a time. */
 export function createSession(env: SessionEnv): Session {
   const head = { kitvas: 1 as const, channel: env.channel };
   let state: State = IDLE;
+  /** A `carry` `move` waits for the next frame. */
+  let queued = false;
+
+  function carry(phase: CarryPhase, source: DragSource, at: Point): void {
+    env.post({ ...head, type: 'carry', phase, source, x: at.x, y: at.y, ...env.down() });
+  }
 
   function slotFor(source: DragSource, point: Point): Slot | null {
     const slot = env.slot(point, source);
@@ -248,8 +280,41 @@ export function createSession(env: SessionEnv): Session {
     return ending;
   }
 
+  /** A carried drag ends on the frame's side: the page hears where, and drops it. */
+  function tell(source: DragSource, at: Point, why: GestureEnd): void {
+    putAway();
+    carry('end', source, at);
+    env.log?.end(why, true);
+  }
+
   function cancel(why: GestureEnd = 'cancelled'): void {
-    if (putAway().kind !== 'idle') env.log?.end(why, false);
+    const ending = state;
+    const out = ending.kind === 'drag' ? ending.out : null;
+    if (ending.kind === 'drag' && out && LOST.includes(why)) {
+      tell(ending.source, out, why);
+      return;
+    }
+    if (putAway().kind === 'idle') return;
+    // The page drops its part of the drag too, and the element shows where it stands.
+    if (ending.kind === 'drag' && out) carry('cancel', ending.source, out);
+    env.log?.end(why, false);
+  }
+
+  /** The pointer of an own drag is past the view: the frame only tells the page where it is. */
+  function moveOut(drag: DragState, point: Point): void {
+    state = { ...drag, out: point };
+    if (drag.out === null) {
+      // The page owns the drag from here: no slot in the frame until the pointer is back.
+      env.indicate(null);
+      carry('out', drag.source, point);
+      return;
+    }
+    if (queued) return;
+    queued = true;
+    env.frame(() => {
+      queued = false;
+      if (state.kind === 'drag' && state.out) carry('move', state.source, state.out);
+    });
   }
 
   /** The threshold is behind: the press becomes what `pressOf` said it would. */
@@ -264,7 +329,7 @@ export function createSession(env: SessionEnv): Session {
     if (press.pick) env.post({ ...head, type: 'pick', ...press.pick, add: false, double: false });
     if (press.kind === 'move') {
       const source: DragSource = { kind: 'move', ids: [...press.ids] };
-      state = { kind: 'drag', source };
+      state = { kind: 'drag', source, own: true, out: null };
       env.log?.step('drag');
       env.started(source);
       return;
@@ -284,6 +349,14 @@ export function createSession(env: SessionEnv): Session {
     if (state.kind === 'pressed') {
       if (!passed(state.start, point, env.scale())) return;
       start(state.press, state.origin, state.add);
+    }
+    if (state.kind === 'drag' && state.own && distance(point, env.view()) > 0) {
+      moveOut(state, point);
+      return;
+    }
+    if (state.kind === 'drag' && state.out) {
+      state = { ...state, out: null };
+      carry('in', state.source, point);
     }
     if (state.kind === 'drag') env.indicate(slotFor(state.source, point));
     if (state.kind === 'item') {
@@ -344,7 +417,7 @@ export function createSession(env: SessionEnv): Session {
 
     begin(source, point) {
       cancel('new-press');
-      state = { kind: 'drag', source };
+      state = { kind: 'drag', source, own: false, out: null };
       env.log?.step('drag');
       env.started(source);
       move(point);
@@ -354,6 +427,11 @@ export function createSession(env: SessionEnv): Session {
 
     release(point) {
       const ending = state;
+      // Let go past the edge: the page drops it.
+      if (ending.kind === 'drag' && ending.out) {
+        tell(ending.source, point, 'released');
+        return;
+      }
       // Read before the gesture is put away, which removes the indicator, the outlines and the
       // dimming.
       const slot = ending.kind === 'drag' ? slotFor(ending.source, point) : null;
@@ -379,6 +457,21 @@ export function createSession(env: SessionEnv): Session {
 
     note(why) {
       if (state.kind !== 'idle') env.log?.step(state.kind, why);
+    },
+
+    out: () => state.kind === 'drag' && state.out !== null,
+
+    carried(how) {
+      if (state.kind !== 'drag' || !state.out) return;
+      if (how === 'back') {
+        const at = state.out;
+        state = { ...state, out: null };
+        env.indicate(slotFor(state.source, at));
+        return;
+      }
+      putAway();
+      // Dropped, the page took the drag; cancelled, it was Esc there.
+      env.log?.end(how === 'dropped' ? 'released' : 'escape', how === 'dropped');
     },
   };
 }

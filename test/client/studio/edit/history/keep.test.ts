@@ -220,6 +220,7 @@ test('every op kind has its fields checked', () => {
     addThing: true,
     placeThing: true,
     removeThing: true,
+    unmarkThing: true,
     moveItem: true,
     duplicateItem: true,
     removeItem: true,

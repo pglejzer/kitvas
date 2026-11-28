@@ -1,11 +1,17 @@
-// The board on the page (plan 30): the things a version keeps beside its page lie in the canvas's
-// one world beside the width cards, each placed by a transform, so the zoom, Fit and the scroll
-// carry them. Each is drawn by a sandboxed frame of the version's own build asked for that one
-// thing (`thingAddress`); the frame is in the card list, so the editor reaches it as it reaches a
-// width card, and `widthOf` answers the width of the card the thing was made at. A place is from
+// The board on the page (plans 30 and 31): the things a version keeps beside its page lie in the
+// canvas's one world beside the width cards, each placed by a transform, so the zoom, Fit and the
+// scroll carry them. Each is drawn by a sandboxed frame of the version's own build asked for that
+// one thing (`thingAddress`); the frame is in the card list, so the editor reaches it as it reaches
+// a width card, and `widthOf` answers the width of the card the thing was made at. A place is from
 // the top left of the page at the width the thing was taken at; on other cards `drawnX` keeps it
-// beside them (`place.ts`), and the figures follow when the cards change. The server writes the things into the page (`data-board`, `draft-stage.ts`) only
-// where the editor can edit, never while comparing, for a rework's original or a craft draft.
+// beside them (`place.ts`), and the figures follow when the cards change. The server writes the
+// things into the page (`data-board`, `draft-stage.ts`) only where the editor can edit, never while
+// comparing, for a rework's original or a craft draft.
+//
+// Plan 31: a label moves every selected thing with it, snapping with guides (`guides.ts`); the
+// gaps of a selected row have handles (`gap-handles.ts`); Shift and a drag on the empty board
+// picks things by a rectangle (`marquee.ts`). A gesture reads no layout after its press, and the
+// board hears its places once, at its end (`onPlaced`).
 //
 // The board is the editor's: in Preview the figures are hidden and their frames kept, so coming
 // back to Edit loads nothing, and the scrolled area holds the cards alone. The area is measured
@@ -16,8 +22,12 @@ import type { Reach } from '../../channel/protocol.ts';
 import type { Canvas } from '../canvas/canvas.ts';
 import type { CardList } from '../canvas/card-list.ts';
 import { channelOf, thingAddress } from '../canvas/card-rules.ts';
-import type { Box, Point } from '../canvas/zoom.ts';
+import type { Box, Point, Size } from '../canvas/zoom.ts';
 import { type Frame, frameMessage } from '../frames.ts';
+import type { SpacingToken } from './arrange/snap.ts';
+import { mountGapHandles } from './gap-handles.ts';
+import { type Carry, mountGuides, moveThings } from './guides.ts';
+import { mountMarquee } from './marquee.ts';
 import { mountMove } from './move.ts';
 import { boardData, drawnX, placedX, placeOf, type Span } from './place.ts';
 import {
@@ -37,12 +47,20 @@ export type BoardView = {
   /** Puts a thing at another place (an undo, a redo): its figure moves, nothing loads. */
   place(name: string, x: number, y: number): void;
   byFrame(frame: Frame): ThingView | undefined;
+  frameOf(name: string): Frame | undefined;
   /** The frame whose top left the places start at. */
   lead: Frame;
   /** The place of a thing taken at a card `card` wide, drawn at `at` from the lead frame (a drop). */
   placeAt(at: Point, card: number): Point;
-  /** Hears a thing the person moved by its label, once, when it is let go somewhere else. */
-  onPlaced(listener: (name: string, x: number, y: number) => void): void;
+  /** Every thing's box (as its frame told it) in world pixels, where the board last put it. */
+  boxes(): ReadonlyMap<string, Box>;
+  /**
+   * Puts things at once with their boxes' top lefts at `places` (world pixels, as `boxes` has
+   * them) and answers the stored place of each one whose place changed.
+   */
+  placeDrawn(places: ReadonlyMap<string, Point>): Map<string, Point>;
+  /** Hears the things one gesture (a label's drag, a gap handle) placed elsewhere, at its end. */
+  onPlaced(listener: (places: ReadonlyMap<string, Point>) => void): void;
 };
 
 export type BoardDeps = {
@@ -50,11 +68,19 @@ export type BoardDeps = {
   /** The frame of the card of the width shown: the places start at its top left. */
   lead: Frame;
   list: CardList;
-  canvas: Pick<Canvas, 'zoom' | 'areaFrom' | 'measure'>;
+  canvas: Pick<Canvas, 'zoom' | 'areaFrom' | 'measure' | 'sections'>;
   /** The screen waits for each thing on the page from the start (`draft/opening.ts`). */
   hold(): () => void;
   /** A click on a thing's label picks its root, as a click in its frame picks an element. */
   pick(frame: Frame, name: string, add: boolean): void;
+  /** The rectangle touched these things: they join the selection. */
+  pickMany(names: readonly string[]): void;
+  /** The names of the things whose root is selected. */
+  selected(): readonly string[];
+  /** Hears every change of the selection. */
+  onSelect(listener: () => void): void;
+  /** The kit's spacing tokens, which moves and gaps snap to. */
+  tokens(): readonly SpacingToken[];
 };
 
 /** A thing whose frame told no box in this time says it cannot be drawn. */
@@ -66,6 +92,8 @@ type Entry = {
   drew: boolean;
   /** The last box it told, so the same one is heard once. */
   last: string;
+  /** The size of that box; the thing's box wide and no height until then. */
+  size: Size;
   timer: ReturnType<typeof setTimeout>;
   /** Lets the screen show: at the first box, or when the time is up. */
   release: () => void;
@@ -100,11 +128,12 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     cannot: host.dataset.boardCannot ?? '',
   };
   const entries = new Map<string, Entry>();
-  const placed = new Set<(name: string, x: number, y: number) => void>();
-  /** A thing is being moved: nothing is measured until it ends. */
+  const placed = new Set<(places: ReadonlyMap<string, Point>) => void>();
+  /** A gesture moves things: nothing is measured until it ends. */
   let moving = false;
   let following = 0;
   let measuring = 0;
+  let tooling = 0;
 
   const editing = (): boolean => main.dataset.mode === 'edit';
   const all = (): Entry[] => [...entries.values()];
@@ -122,14 +151,17 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     return { x, y };
   }
 
-  /** The width cards shown, from the lead frame's top left; the things' frames are no card. */
-  function spanOf(at: Point): Span {
+  /** The frames of the width cards shown; the things' frames are no card. */
+  function cards(): Frame[] {
     const own = new Set(all().map((entry) => entry.figure.view.frame));
+    return list.frames().filter((frame) => !own.has(frame) && frame.element.offsetWidth > 0);
+  }
+
+  /** The width cards shown, from the lead frame's top left. */
+  function spanOf(at: Point): Span {
     let left = 0;
     let right = lead.element.offsetWidth;
-    for (const frame of list.frames()) {
-      const { element } = frame;
-      if (own.has(frame) || element.offsetWidth === 0) continue;
+    for (const { element } of cards()) {
       const x = offsetOf(element).x - at.x;
       left = Math.min(left, x);
       right = Math.max(right, x + element.offsetWidth);
@@ -146,6 +178,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   function position(entry: Entry): void {
     const { thing } = entry.figure.view;
     entry.figure.at(across(thing), origin.y + thing.y);
+    retool();
   }
 
   /** The frame of the width shown moved in the world, or the cards grew: the things go with it. */
@@ -169,8 +202,17 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     });
   }
 
-  /** What a thing shows, in the world's pixels. */
-  function boxOf(entry: Entry): Box {
+  /** The gap handles again, once a frame and never during a gesture. */
+  function retool(): void {
+    if (tooling !== 0) return;
+    tooling = requestAnimationFrame(() => {
+      tooling = 0;
+      if (!moving) handles.show();
+    });
+  }
+
+  /** What a thing shows, its reach included, in the world's pixels: the scrolled area holds it. */
+  function shownOf(entry: Entry): Box {
     const { thing } = entry.figure.view;
     const cut = entry.figure.cut();
     return {
@@ -179,6 +221,71 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       width: cut.width,
       height: cut.height,
     };
+  }
+
+  /** Every thing's box, from its place and the size its frame told: no layout read. */
+  function boxes(): Map<string, Box> {
+    return new Map(
+      all().map(({ figure, size }) => {
+        const { thing } = figure.view;
+        return [thing.name, { x: across(thing), y: origin.y + thing.y, ...size }] as const;
+      }),
+    );
+  }
+
+  /** The selected things' boxes, in Edit: the gap handles' row. */
+  function selectedBoxes(): Map<string, Box> {
+    if (!editing()) return new Map();
+    const every = boxes();
+    return new Map(
+      deps.selected().flatMap((name) => {
+        const box = every.get(name);
+        return box === undefined ? [] : [[name, box] as const];
+      }),
+    );
+  }
+
+  function placeDrawn(places: ReadonlyMap<string, Point>): Map<string, Point> {
+    const changed = new Map<string, Point>();
+    for (const [name, at] of places) {
+      const entry = entries.get(name);
+      if (!entry) continue;
+      const was = entry.figure.view.thing;
+      const place = placeOf(placedX(at.x - origin.x, was.card, span), at.y - origin.y);
+      entry.figure.view.thing = { ...was, ...place };
+      position(entry);
+      if (place.x !== was.x || place.y !== was.y) changed.set(name, place);
+    }
+    measure();
+    return changed;
+  }
+
+  function lift(): void {
+    moving = true;
+    // No frame takes the pointer while things are carried over it.
+    world.toggleAttribute('data-moving', true);
+    handles.hide();
+  }
+
+  function draw(places: ReadonlyMap<string, Point>): void {
+    for (const [name, at] of places) entries.get(name)?.figure.at(at.x, at.y);
+  }
+
+  /** A gesture ended: what it moved lies at its new place, or where it lay; it is heard once. */
+  function drop(names: readonly string[], places: ReadonlyMap<string, Point> | null): void {
+    moving = false;
+    world.removeAttribute('data-moving');
+    if (places === null) {
+      for (const name of names) {
+        const entry = entries.get(name);
+        if (entry) position(entry);
+      }
+    }
+    const changed = places === null ? new Map<string, Point>() : placeDrawn(places);
+    refollow();
+    measure();
+    if (changed.size === 0) return;
+    for (const listener of [...placed]) listener(changed);
   }
 
   /** The thing edits go to is marked, as the edit card is among the width cards. */
@@ -203,51 +310,52 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     const key = `${width} ${height} ${reach.top} ${reach.right} ${reach.bottom} ${reach.left}`;
     if (key === entry.last) return;
     entry.last = key;
+    entry.size = { width, height };
     entry.figure.told(width, height, reach);
     measure();
+    retool();
   }
 
-  /** A move ended or was cancelled: the thing lies where its place says, the area is measured. */
-  function settle(entry: Entry): void {
-    moving = false;
-    world.removeAttribute('data-moving');
-    entry.figure.view.figure.removeAttribute('data-moving');
-    position(entry);
-    refollow();
-    canvas.measure();
-  }
+  const guides = mountGuides(world);
+  const carry: Carry = { lift, draw, drop };
+  const zoom = (): number => canvas.zoom();
+  const tokens = (): readonly SpacingToken[] => deps.tokens();
+  const handles = mountGapHandles({
+    ...carry,
+    layer: guides.layer,
+    zoom,
+    tokens,
+    boxes: selectedBoxes,
+  });
+  const moves = {
+    ...carry,
+    zoom,
+    tokens,
+    boxes,
+    guides,
+    selected: () => deps.selected(),
+    cards: () =>
+      cards().map(({ element }) => ({
+        ...offsetOf(element),
+        width: element.offsetWidth,
+        height: element.offsetHeight,
+      })),
+    sections: () => cards().map((frame) => canvas.sections(frame)),
+  };
 
   function make(thing: Thing, channel: string, waited: boolean): Entry {
     const src = thingAddress(lead.element.src, channel, thing.name, thing.box);
     const figure = createThingFigure({ thing, channel, src, texts });
     const { view } = figure;
     const stop = mountMove(figure.label, {
-      zoom: () => canvas.zoom(),
-      begin() {
-        moving = true;
-        // No frame takes the pointer while a thing is carried over it.
-        world.toggleAttribute('data-moving', true);
-        view.figure.toggleAttribute('data-moving', true);
-      },
-      step(dx, dy) {
-        figure.at(across(view.thing) + dx, origin.y + view.thing.y + dy);
-      },
-      end(dx, dy) {
-        const was = view.thing;
-        const drawn = drawnX(was.x, was.card, span) + dx;
-        const at = placeOf(placedX(drawn, was.card, span), was.y + dy);
-        view.thing = { ...was, ...at };
-        settle(entry);
-        if (at.x === was.x && at.y === was.y) return;
-        for (const listener of [...placed]) listener(was.name, at.x, at.y);
-      },
-      cancel: () => settle(entry),
+      ...moveThings(thing.name, moves),
       click: (add) => deps.pick(view.frame, view.thing.name, add),
     });
     const entry: Entry = {
       figure,
       drew: false,
       last: '',
+      size: { width: thing.box, height: 0 },
       timer: setTimeout(() => {
         entry.release();
         if (!entry.drew) figure.cannot(true);
@@ -277,7 +385,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     if (entry) told(entry, message.width, message.height, message.reach);
   });
 
-  canvas.areaFrom(() => (editing() ? all().map(boxOf) : []));
+  canvas.areaFrom(() => (editing() ? all().map(shownOf) : []));
   list.onChange(() => {
     markEdit();
     // The width handle tells every frame of its drag: the things follow once a frame.
@@ -292,7 +400,19 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     const on = editing();
     for (const { figure } of all()) figure.view.figure.hidden = !on;
     measure();
+    retool();
   }).observe(main, { attributes: true, attributeFilter: ['data-mode'] });
+  deps.onSelect(retool);
+  const scroll = main.querySelector<HTMLElement>('[data-canvas="scroll"]');
+  if (scroll) {
+    mountMarquee({
+      scroll,
+      layer: guides.layer,
+      figures: () =>
+        all().map(({ figure }) => ({ name: figure.view.thing.name, element: figure.view.figure })),
+      pick: (names) => deps.pickMany(names),
+    });
+  }
 
   for (const { thing, channel } of boardData(host.dataset.board)) make(thing, channel, true);
   markEdit();
@@ -319,6 +439,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       entry.figure.view.figure.remove();
       list.remove(entry.figure.view.frame);
       measure();
+      retool();
     },
     place(name, x, y) {
       const entry = entries.get(name);
@@ -328,8 +449,11 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       measure();
     },
     byFrame: (frame) => views().find((view) => view.frame === frame),
+    frameOf: (name) => entries.get(name)?.figure.view.frame,
     lead,
     placeAt: (at, card) => placeOf(placedX(at.x, card, span), at.y),
+    boxes,
+    placeDrawn,
     onPlaced(listener) {
       placed.add(listener);
     },

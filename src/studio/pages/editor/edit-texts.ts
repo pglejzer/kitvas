@@ -4,6 +4,7 @@
 // editor with Claude (stage 4d) keep theirs in `edit-texts-claude.ts`, the redesign's (plan 18) are
 // in `edit-texts-look.ts`, and those of the tools on the canvas (plan 19) in `edit-texts-canvas.ts`.
 
+import { BOARD_TEXT_KEYS } from './edit-texts-board.ts';
 import { CANVAS_TEXT_KEYS } from './edit-texts-canvas.ts';
 import { CLAUDE_TEXT_KEYS } from './edit-texts-claude.ts';
 import { CONTEXT_TEXT_KEYS } from './edit-texts-context.ts';
@@ -476,4 +477,5 @@ export const EDIT_TEXT_KEYS: readonly string[] = [
   ...LOOK_TEXT_KEYS,
   ...FIDELITY_TEXT_KEYS,
   ...CANVAS_TEXT_KEYS,
+  ...BOARD_TEXT_KEYS,
 ];

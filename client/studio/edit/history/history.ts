@@ -16,9 +16,11 @@
 // A request that gets no answer, or an error, saves nothing: both stacks stay as they were and
 // `failed` tells the person (ADR 0061). The stacks and the change list are kept across a reload by
 // `keep.ts`, so a step carries its own renames.
+//
+// A gesture marked `join` is one more request of the step on top (plan 31, CC2; `steps.ts`): its
+// undo is one request, and its redo sends the parts again one request each, as fresh edits.
 
-import { inverseAll, isSimpleOp } from '../../../../src/edit/domain/op-kinds.ts';
-import type { EditOp, SimpleOp } from '../../../../src/edit/index.ts';
+import type { EditOp } from '../../../../src/edit/index.ts';
 import type {
   EditOutcome,
   EditRequest,
@@ -42,6 +44,7 @@ import {
 import { appliedNote } from './applied.ts';
 import { valuesOf } from './change-chips.ts';
 import { opChips, type StepEntry } from './chips.ts';
+import { joinSteps, mergeGestures, undoOpsOf } from './steps.ts';
 
 /** Two edits of one property this close together are one undo step (R13): a stepper drag. */
 export const GROUP_MS = 800;
@@ -55,60 +58,6 @@ export type HistoryIo = {
 };
 
 const realIo: HistoryIo = { post: postEdits, now: () => Date.now(), state: getEditState };
-
-/** The client inverse of a gesture of 4a ops; `null` when only the server knows one op's. */
-export function clientInverse(ops: readonly EditOp[]): SimpleOp[] | null {
-  const simple = ops.filter(isSimpleOp);
-  return simple.length === ops.length ? inverseAll(simple) : null;
-}
-
-/** What undo (or redo) of `step` sends: the server's inverse, else the client's, else `null`. */
-export function undoOpsOf(step: Gesture): EditOp[] | null {
-  if (step.undoOps !== undefined && step.undoOps.length > 0) return step.undoOps;
-  return clientInverse(step.ops);
-}
-
-/** What an op changes, for grouping; `null` for ops that are never grouped. */
-export function groupKey(op: EditOp): string | null {
-  switch (op.op) {
-    case 'setProp':
-      return `prop|${op.id}|${op.name}`;
-    case 'setText':
-      return `text|${op.id}`;
-    case 'setStyle':
-      return `style|${op.id}|${op.className}|${op.property}`;
-    default:
-      return null;
-  }
-}
-
-/** One op that does what `first` then `second` did: the first `before`, the last value. */
-function joinOps(first: EditOp, second: EditOp): EditOp {
-  if (first.op === 'setProp' && second.op === 'setProp') return { ...second, before: first.before };
-  if (first.op === 'setText' && second.op === 'setText') return { ...second, before: first.before };
-  if (first.op === 'setStyle' && second.op === 'setStyle') {
-    return { ...second, before: first.before, newRule: first.newRule };
-  }
-  return second;
-}
-
-/**
- * `next` folded into `top` when it is one more step of the same change, else `null`. Only 4a
- * steps fold: the server's inverse of `top` would undo only its first part, so the joined step's
- * inverse is made here.
- */
-export function mergeGestures(top: Gesture, next: Gesture): Gesture | null {
-  // An undo the server wrote as a patch (a word outside the list) is not rebuilt here.
-  if (top.undoOps?.some((op) => op.op === 'patch')) return null;
-  const [only] = next.ops;
-  const last = top.ops[top.ops.length - 1];
-  if (next.ops.length !== 1 || !only || !last) return null;
-  const key = groupKey(only);
-  if (key === null || key !== groupKey(last)) return null;
-  const ops = [...top.ops.slice(0, -1), joinOps(last, only)];
-  const undoOps = clientInverse(ops);
-  return undoOps ? { ops, label: next.label, undoOps } : null;
-}
 
 /** A raw value written with the off-kit marker; a keyword or an image (`mark: false`) is not one. */
 const isOffKit = (ops: readonly EditOp[]): boolean =>
@@ -172,7 +121,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
   const { store, bridge, slug } = deps;
   let tail: Promise<unknown> = Promise.resolve();
   let pending: Pending | null = null;
-  /** The last gesture that was applied by `apply`, and when; the one a new step may join. */
+  /** The last step an apply (or a part of a redo) made, and when; the one a new step may join. */
   let last: { gesture: Gesture; at: number } | null = null;
   /** The renames the step's own answer made; a remapped copy carries those of its first stacking. */
   const renamesOf = (step: Gesture): Renames => step.renames ?? originOf(step).renames ?? {};
@@ -211,6 +160,17 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
   }
 
   /**
+   * The step on top with `sent` (its step `next`) folded in, when the top is the last step
+   * applied in this page: a gesture marked `join` always, a stepper drag within `GROUP_MS`.
+   */
+  function foldInto(top: Gesture | undefined, sent: Gesture, next: Gesture): Gesture | null {
+    if (!top || !last || !sameStep(last.gesture, top)) return null;
+    // A join folds only into its own first request: a person's edit between the two keeps its step.
+    if (sent.join) return top.label === sent.label ? joinSteps(top, next) : null;
+    return io.now() - last.at < GROUP_MS ? mergeGestures(top, sent) : null;
+  }
+
+  /**
    * The first edit of a session opened it, and the page named its start by its own clock. The
    * server's `startedAt` is read once, since it names the session the kept history belongs to.
    */
@@ -235,17 +195,15 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
             : state.edit.session,
         }
       : state.edit;
-    if (kind === 'apply') {
+    // An apply, and each part of a joined step's redo: a fresh edit, renamed by its own answer.
+    if (kind === 'apply' || (kind === 'redo' && original.parts !== undefined)) {
       const renames = outcome.renames;
-      const top = state.undo[state.undo.length - 1];
-      const merged =
-        top && last && sameStep(last.gesture, top) && io.now() - last.at < GROUP_MS
-          ? mergeGestures(top, sent)
-          : null;
-      const step = merged ?? stepOf(sent, outcome, renames);
-      const undo = merged ? [...state.undo.slice(0, -1), merged] : [...state.undo, step];
+      const next = stepOf(sent, outcome, renames);
+      const folded = foldInto(state.undo[state.undo.length - 1], sent, next);
+      const step = folded ?? next;
+      const undo = folded ? [...state.undo.slice(0, -1), folded] : [...state.undo, step];
       const line = entry(step.ops, step.label, firstElement(step.ops));
-      const changes = merged ? [...state.changes.slice(0, -1), line] : [...state.changes, line];
+      const changes = folded ? [...state.changes.slice(0, -1), line] : [...state.changes, line];
       last = { gesture: step, at: io.now() };
       // The new line names the element as the request found it, so it follows the renames too.
       // An element the request removed leaves the selection at once: the props panel would ask
@@ -263,7 +221,8 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       // What stays selected stays on its copies; the store drops those of ids that left.
       const gone = goneAfter(renames, outcome.created, removed);
       const copies = copiesAfter(state.copies, renames, gone);
-      store.set({ etags, edit, undo, redo: [], changes, selection, copies, ...view, ...created });
+      const redo = kind === 'apply' ? [] : withoutStep(state.redo, original);
+      store.set({ etags, edit, undo, redo, changes, selection, copies, ...view, ...created });
       return;
     }
     last = null;
@@ -287,13 +246,15 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         (line) => line.by === 'person' && line.label === original.label,
       );
       const line = listed[at];
+      // A joined step is redone by its parts.
+      const redone = original.parts ? { ...step, parts: original.parts } : step;
       store.set({
         etags,
         edit,
         ...view,
         changes: listed.filter((_, index) => index !== at),
         undo: withoutStep(state.undo, original),
-        redo: [...state.redo, line ? { ...step, line } : step],
+        redo: [...state.redo, line ? { ...redone, line } : redone],
       });
     } else {
       // The undo's ops name the element as it is again after the redo; hunks name none.
@@ -386,6 +347,18 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       const stack = store.get()[kind];
       const top = stack[stack.length - 1];
       if (!top) return;
+      if (kind === 'redo' && top.parts) {
+        // One request a part: a later part names elements an earlier one made. A part that is
+        // not applied stops the redo, and the parts before it stay one step.
+        for (const [index, ops] of top.parts.entries()) {
+          const part: Gesture =
+            index === 0 ? { ops, label: top.label } : { ops, label: top.label, join: true };
+          if ((await submit('redo', part, top, false))?.outcome !== 'applied') return;
+        }
+        // A redo came between: the next gesture marked `join` is a step of its own.
+        last = null;
+        return;
+      }
       const ops = undoOpsOf(top);
       if (ops === null) {
         // No inverse is known for it (the server sent none): left on top, it would block every

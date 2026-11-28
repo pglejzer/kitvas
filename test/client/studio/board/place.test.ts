@@ -4,11 +4,9 @@ import { MAX_REACH } from '../../../../client/channel/protocol.ts';
 import {
   boardData,
   cutOf,
-  DROP_ROOM,
   drawnX,
   placedX,
   placeOf,
-  scrolledArea,
   spread,
   worldPoint,
 } from '../../../../client/studio/board/place.ts';
@@ -63,25 +61,6 @@ test('a place past the range is kept in it', () => {
   assert.deepEqual(placeOf(Number.NaN, Number.POSITIVE_INFINITY), { x: 0, y: 0 });
   const far = worldPoint({ x: 1e9, y: -1e9 }, { left: 0, top: 0 }, 0.1);
   assert.deepEqual(far, { x: MAX_PLACE, y: -MAX_PLACE });
-});
-
-test('the scrolled area is the box around the cards and every thing plus the room to drop', () => {
-  const cards = { width: 1280, height: 832 };
-  assert.deepEqual(scrolledArea(cards, []), { x: 0, y: 0, width: 1280, height: 832 });
-  const right = { x: 1400, y: 100, width: 320, height: 60 };
-  assert.deepEqual(scrolledArea(cards, [right], 100), {
-    x: 0,
-    y: 0,
-    width: 1820,
-    height: 832,
-  });
-  const above = { x: -50, y: -300, width: 200, height: 40 };
-  assert.deepEqual(scrolledArea(cards, [right, above]), {
-    x: -50 - DROP_ROOM,
-    y: -300 - DROP_ROOM,
-    width: 1400 + 320 + DROP_ROOM + 50 + DROP_ROOM,
-    height: 832 + 300 + DROP_ROOM,
-  });
 });
 
 test('the cut is the box plus its reach', () => {
@@ -144,4 +123,27 @@ test('the board of the page reads only whole things with a channel each', () => 
   assert.deepEqual(boardData(JSON.stringify(bad)), []);
   assert.equal(boardData(JSON.stringify([thing, thing])).length, 1, 'a name once');
   for (const text of [undefined, '', '{', '{}', 'null']) assert.deepEqual(boardData(text), []);
+});
+
+test('a thing keeps the place it came from and the variant it shows; a mark that does not read is left off', () => {
+  const home = { anchor: 'sections/Hero:section/h1', place: 'after' };
+  const variant = { request: 'r1', index: 2 };
+  const thing = { name: 'PriceCard', x: 0, y: 0, box: 320, card: 1280, channel: CHANNEL };
+  assert.deepEqual(boardData(JSON.stringify([{ ...thing, home, variant }]))[0]?.thing, {
+    name: 'PriceCard',
+    x: 0,
+    y: 0,
+    box: 320,
+    card: 1280,
+    home,
+    variant,
+  });
+  const odd = { ...thing, home: { anchor: 'x', place: 'inside' }, variant: { request: 'r1' } };
+  assert.deepEqual(boardData(JSON.stringify([odd]))[0]?.thing, {
+    name: 'PriceCard',
+    x: 0,
+    y: 0,
+    box: 320,
+    card: 1280,
+  });
 });

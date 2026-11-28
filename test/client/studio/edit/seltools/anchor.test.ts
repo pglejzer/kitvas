@@ -103,6 +103,23 @@ test('nothing found, or no card to ask: no box', () => {
   assert.equal(none.anchor.box(), null);
 });
 
+test('each box is turned by the frame of its target: things lie in frames of their own', () => {
+  const { clock } = fakeClock();
+  const asked: { target: AnchorTarget; request: number }[] = [];
+  const anchor = createAnchor({
+    clock,
+    locate: (target, request) => {
+      asked.push({ target, request });
+      return true;
+    },
+    // The thing's frame stands 500 px right of the stage's corner; the card's, 100.
+    toStage: (box, target) => ({ ...box, x: box.x + (target.id.startsWith('board/') ? 500 : 100) }),
+  });
+  anchor.follow([{ id: 'board/Card1:div' }, { id: ID }]);
+  for (const one of asked) anchor.located(one.request, { x: 0, y: 0, width: 10, height: 10 });
+  assert.deepEqual(anchor.box(), { x: 100, y: 0, width: 410, height: 10 });
+});
+
 test("an answer to another request (the canvas's zoom to selection) is not the anchor's", () => {
   const h = harness();
   h.anchor.follow([{ id: ID }]);

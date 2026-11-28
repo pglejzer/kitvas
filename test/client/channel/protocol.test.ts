@@ -87,6 +87,28 @@ test('the studio takes ready and shown from its channel', () => {
   assert.ok(parseFrameMessage(sent({ type: 'shown', state: longState }), CHANNEL));
 });
 
+test('a ready or a shown may tell the colour the page paints its canvas with', () => {
+  for (const ground of ['rgb(15, 16, 19)', 'rgba(255, 255, 255, 0.5)', 'oklch(0.2 0.01 260)']) {
+    assert.deepEqual(parseFrameMessage(sent({ type: 'shown', state: 'a', ground }), CHANNEL), {
+      kitvas: 1,
+      channel: CHANNEL,
+      type: 'shown',
+      state: 'a',
+      choice: {},
+      ground,
+    });
+  }
+  const swapped = sent({ type: 'ready', state: 'filled', live: 2, ground: 'rgb(0, 0, 0)' });
+  assert.equal(parseFrameMessage(swapped, CHANNEL)?.type, 'ready');
+  // Anything that is no computed colour refuses the message.
+  for (const ground of ['red; top: 0', 'url(x)', 'rgb(0,0,0) !important', 7, '']) {
+    assert.equal(
+      parseFrameMessage(sent({ type: 'ready', state: 'a', ground }), CHANNEL),
+      undefined,
+    );
+  }
+});
+
 test('the studio takes a ready that answers a swap, with the build it names', () => {
   const ready = parseFrameMessage(sent({ type: 'ready', state: 'filled', live: 4 }), CHANNEL);
   assert.deepEqual(ready, {

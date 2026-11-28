@@ -17,12 +17,16 @@ import {
   thingFiles,
   thingScss,
   thingTsx,
+  unmarkThing,
 } from '../../../drafts/index.ts';
 import { BOARD_FILE, type Board, KitvasError } from '../../../shared/index.ts';
 import type { EditOp } from '../../domain/ops.ts';
 import type { CurrentText, SectionResult } from './sections.ts';
 
-export type BoardOp = Extract<EditOp, { op: 'addThing' | 'placeThing' | 'removeThing' }>;
+export type BoardOp = Extract<
+  EditOp,
+  { op: 'addThing' | 'placeThing' | 'removeThing' | 'unmarkThing' }
+>;
 type OpOf<K extends BoardOp['op']> = Extract<BoardOp, { op: K }>;
 
 export type BoardDeps = { drafts: DraftStore };
@@ -48,18 +52,35 @@ export function applyBoardOp(
   const board = parseBoard(texts(BOARD_FILE));
   if (op.op === 'addThing') return add(board, op, texts);
   if (op.op === 'placeThing') return place(board, op);
+  if (op.op === 'unmarkThing') return unmark(board, op);
   return remove(board, op, texts);
 }
 
+function unmark(board: Board, { name }: OpOf<'unmarkThing'>): SectionResult {
+  const there = board.things.find((thing) => thing.name === name);
+  const unmarked = unmarkThing(board, name);
+  if (there === undefined || unmarked === null) return { refused: 'not-found' };
+  if (there.variant === undefined) return { files: [] };
+  return { files: [{ file: BOARD_FILE, text: boardText(unmarked) }] };
+}
+
 function add(board: Board, op: OpOf<'addThing'>, texts: CurrentText): SectionResult {
-  const { name, x, y, box, card } = op;
+  const { name, x, y, box, card, home, variant } = op;
   const { tsx, scss } = thingFiles(name);
   // A section with the same component name would import the name twice.
   const layout = texts(LAYOUT);
   const sections = layout === undefined ? [] : parseLayout(layout).sections;
   if (sections.some((section) => pascalCase(section.id) === name)) return { refused: 'invalid' };
   if (texts(tsx) !== undefined || texts(scss) !== undefined) return { refused: 'invalid' };
-  const added = addThing(board, { name, x, y, box, card });
+  const added = addThing(board, {
+    name,
+    x,
+    y,
+    box,
+    card,
+    ...(home === undefined ? {} : { home }),
+    ...(variant === undefined ? {} : { variant }),
+  });
   if (typeof added === 'string') return { refused: added };
   return {
     files: [

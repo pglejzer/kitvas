@@ -7,14 +7,21 @@
 //
 // Keys typed into a field stay with the field. The editor's own keys (`keys.ts`) are other keys,
 // and its inline text editor is a field, so no key is handled twice.
-// `wheelOf`, `spaceStep`, `isField`, `pressedBySpace` and `boxOf` are pure; the rest is the DOM
-// around them.
+//
+// Plan 31: it answers `sections` with the boxes of the section roots the view meets (the board
+// snaps to them), and each scroll it tells carries the section at the top of the view (`anchor`),
+// so a width card that follows (`scroll-to` with that anchor) puts its own copy of the section at
+// the same place, or goes by the share of its page when it has no such section.
+// `wheelOf`, `spaceStep`, `isField`, `pressedBySpace`, `boxOf`, `sectionBoxes`, `anchorOf` and
+// `scrollTopFor` are pure; the rest is the DOM around them.
 
 import {
   type CanvasStudioMessage,
   type FrameBox,
   MAX_CANVAS_PX,
   MAX_DELTA,
+  MAX_SECTIONS,
+  type SectionAnchor,
   type ShellKeyLike,
   shellKeyOf,
 } from '../../channel/canvas-protocol.ts';
@@ -148,7 +155,90 @@ export function scrollTopOf(ratio: number, height: number, view: number): number
   return Math.round(Math.min(1, Math.max(0, ratio)) * Math.max(0, height - view));
 }
 
-/** After a `scroll-to`, the scrolls it causes are not reported back for this long. */
+/** A section's root (plan 31, CA3): the section's file, then the root's own name. */
+const SECTION_ROOT = /^sections\/[A-Z][A-Za-z0-9]*:[a-z][a-z0-9-]*$/;
+
+/** A section root and its box in the view, as `getBoundingClientRect` gives it. */
+export type SectionRect = { id: string; rect: RectLike };
+
+/** Some of `rect` lies in a view `width` by `height` pixels. */
+const meets = (rect: RectLike, width: number, height: number): boolean =>
+  rect.left < width &&
+  rect.left + rect.width > 0 &&
+  rect.top < height &&
+  rect.top + rect.height > 0;
+
+/** The answer to `sections`: the roots the view meets, each box cut to the view, at most 50. */
+export function sectionBoxes(
+  sections: readonly SectionRect[],
+  width: number,
+  height: number,
+): { id: string; box: FrameBox }[] {
+  const found: { id: string; box: FrameBox }[] = [];
+  for (const { id, rect } of sections) {
+    if (found.length === MAX_SECTIONS) break;
+    const left = Math.max(0, rect.left);
+    const top = Math.max(0, rect.top);
+    const right = Math.min(width, rect.left + rect.width);
+    const bottom = Math.min(height, rect.top + rect.height);
+    // Outside the view, or of no size there (a hidden section).
+    if (!(right > left && bottom > top)) continue;
+    const box = boxOf({ left, top, width: right - left, height: bottom - top });
+    if (box) found.push({ id, box });
+  }
+  return found;
+}
+
+/** A section's top and height, in the pixels of the view or of the page. */
+export type SectionTop = { id: string; top: number; height: number };
+
+/**
+ * Where a scroll stands: of the sections the view meets, the one whose top is nearest the view's
+ * top, and how far the view's top is below it as a share of its height (−1 to 1). `undefined`
+ * when the view meets none.
+ */
+export function anchorOf(
+  sections: readonly SectionTop[],
+  viewTop: number,
+): SectionAnchor | undefined {
+  let nearest: SectionTop | undefined;
+  for (const one of sections) {
+    if (!(one.height > 0)) continue;
+    if (!nearest || Math.abs(one.top - viewTop) < Math.abs(nearest.top - viewTop)) nearest = one;
+  }
+  if (!nearest) return undefined;
+  const share = (viewTop - nearest.top) / nearest.height;
+  return { id: nearest.id, share: Math.min(1, Math.max(-1, share)) };
+}
+
+/**
+ * The scroll for a `scroll-to`: `anchor`'s section (in `sections`, page pixels) stands as it stood
+ * in the card that scrolled; a page without that section (one hidden at this width) goes to
+ * `ratio` of itself, as compare does.
+ */
+export function scrollTopFor(
+  anchor: SectionAnchor | undefined,
+  sections: readonly SectionTop[],
+  ratio: number,
+  height: number,
+  view: number,
+): number {
+  const section = anchor && sections.find((one) => one.id === anchor.id);
+  if (!anchor || !section) return scrollTopOf(ratio, height, view);
+  const top = section.top + anchor.share * section.height;
+  return Math.round(Math.min(Math.max(0, height - view), Math.max(0, top)));
+}
+
+/** The section roots of the page and their boxes in the view: a layout read. */
+function sectionRects(): SectionRect[] {
+  const found: SectionRect[] = [];
+  for (const element of document.querySelectorAll('[data-ks]')) {
+    const id = element.getAttribute('data-ks') ?? '';
+    if (SECTION_ROOT.test(id)) found.push({ id, rect: element.getBoundingClientRect() });
+  }
+  return found;
+}
+
 /**
  * Where an element lands when the canvas brings it into view: `null` when all of it shows already
  * (the page does not move), the middle of the view when it fits, its start when it is taller.
@@ -159,6 +249,7 @@ export function revealBlock(top: number, bottom: number, view: number): 'center'
   return bottom - top > view ? 'start' : 'center';
 }
 
+/** After a `scroll-to`, the scrolls it causes are not reported back for this long. */
 export const FOLLOW_QUIET_MS = 120;
 
 export function createCanvas({ channel, post }: CanvasDeps): Canvas {
@@ -220,7 +311,8 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
   // The key may come up outside the frame.
   window.addEventListener('blur', release);
 
-  // Compare scrolls both sides together: the page hears each scroll, once a frame.
+  // Compare scrolls both sides together, and the width cards follow each other by section: the
+  // page hears each scroll, once a frame, with the section at the top of the view.
   let quietUntil = 0;
   let scrollFrame = 0;
   const page = (): { top: number; height: number; view: number } => ({
@@ -236,7 +328,11 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
         scrollFrame = 0;
         if (performance.now() < quietUntil) return;
         const { top, height, view } = page();
-        post({ ...head, type: 'scrolled', ratio: scrollRatio(top, height, view) });
+        const seen = sectionRects().filter(({ rect }) => meets(rect, window.innerWidth, view));
+        const tops = seen.map(({ id, rect }) => ({ id, top: rect.top, height: rect.height }));
+        const anchor = anchorOf(tops, 0);
+        const ratio = scrollRatio(top, height, view);
+        post({ ...head, type: 'scrolled', ratio, ...(anchor ? { anchor } : {}) });
       });
     },
     { passive: true },
@@ -246,9 +342,19 @@ export function createCanvas({ channel, post }: CanvasDeps): Canvas {
     handle(message) {
       // `zoom` goes to the edit layer's labels (`runtime.ts`).
       if (message.type === 'scroll-to') {
-        const { height, view } = page();
+        const { top, height, view } = page();
+        const { anchor } = message;
+        const sections = anchor
+          ? sectionRects().map(({ id, rect }) => ({ id, top: rect.top + top, height: rect.height }))
+          : [];
         quietUntil = performance.now() + FOLLOW_QUIET_MS;
-        window.scrollTo({ top: scrollTopOf(message.ratio, height, view), behavior: 'instant' });
+        const to = scrollTopFor(anchor, sections, message.ratio, height, view);
+        window.scrollTo({ top: to, behavior: 'instant' });
+        return;
+      }
+      if (message.type === 'sections') {
+        const boxes = sectionBoxes(sectionRects(), window.innerWidth, window.innerHeight);
+        post({ ...head, type: 'section-boxes', request: message.request, boxes });
         return;
       }
       if (message.type !== 'locate') return;

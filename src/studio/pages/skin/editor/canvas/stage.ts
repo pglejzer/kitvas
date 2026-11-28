@@ -41,7 +41,6 @@ export const SKIN_EDITOR_STAGE = `
 }
 .stage-scroll[data-live] .stage-world { margin: 0; }
 .stage-shield { position: absolute; inset: 0; z-index: 2; cursor: grab; touch-action: none; }
-.stage-scroll[data-pan] { cursor: grab; }
 .stage-scroll[data-panning],
 .stage-scroll[data-panning] .stage-shield { cursor: grabbing; user-select: none; }
 .stage-scroll[data-panning] iframe,

@@ -21,7 +21,9 @@ after(() => compiler.dispose());
 const BOARD = 'board/things.json';
 const TSX = 'src/tsx/board/Quote.tsx';
 const SCSS = 'src/scss/board/quote.scss';
-const FILES = [BOARD, TSX, SCSS];
+const HERO = 'src/tsx/sections/Hero.tsx';
+const HERO_SCSS = 'src/scss/sections/hero.scss';
+const FILES = [BOARD, TSX, SCSS, HERO, HERO_SCSS];
 const ROOT = 'board/Quote:div';
 const LATER = new Date('2026-11-23T09:00:00.000Z');
 
@@ -174,6 +176,73 @@ test('add, fill, place and remove: four undos and four redos give the files back
     assert.ok(result.outcome === 'applied', JSON.stringify(result));
     assert.deepEqual(files(), { ...states[at + 1] });
   }
+});
+
+/** The hero section; `declaration` is a local variable its paragraph names. */
+const heroTsx = (declaration: string | null): string =>
+  [
+    "import { Button } from '@kit';",
+    '',
+    'export function Hero() {',
+    ...(declaration === null ? [] : [declaration]),
+    '  return (',
+    '    <section className="hero">',
+    '      <Button>Save</Button>',
+    `      <p>${declaration === null ? 'Hi' : '{label}'}</p>`,
+    '    </section>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+
+const EMPTY_BOARD = `${JSON.stringify({ schemaVersion: 1, things: [] }, null, 2)}\n`;
+const PARAGRAPH = 'sections/Hero:section/p';
+const OUT: EditOp = { op: 'moveElement', id: PARAGRAPH, anchor: ROOT, place: 'first' };
+
+function withHero(declaration: string | null) {
+  const setupped = setup();
+  writeVersionFiles(setupped.store, 'shop', 1, {
+    [BOARD]: EMPTY_BOARD,
+    [HERO]: heroTsx(declaration),
+    [HERO_SCSS]: '.hero {\n}\n',
+  });
+  return setupped;
+}
+
+test('an element goes from a section into a new thing and back: every file byte for byte, also after undo', async () => {
+  const { send, files } = withHero(null);
+  const start = files();
+  const out = await send([ADD, OUT]);
+  assert.ok(out.outcome === 'applied', JSON.stringify(out));
+  const outside = files();
+  assert.ok(outside[TSX]?.includes('<p>Hi</p>'));
+  assert.ok(!outside[HERO]?.includes('<p>'));
+  const back = await send([
+    {
+      op: 'moveElement',
+      id: 'board/Quote:div/p',
+      anchor: 'sections/Hero:section/Button',
+      place: 'after',
+    },
+    { op: 'removeThing', name: 'Quote' },
+  ]);
+  assert.ok(back.outcome === 'applied', JSON.stringify(back));
+  assert.deepEqual(files(), { ...start });
+  const undone = await send(back.inverse);
+  assert.ok(undone.outcome === 'applied', JSON.stringify(undone));
+  assert.deepEqual(files(), { ...outside });
+  const undoneOut = await send(out.inverse);
+  assert.ok(undoneOut.outcome === 'applied', JSON.stringify(undoneOut));
+  assert.deepEqual(files(), { ...start });
+});
+
+test('a subtree that names a variable is refused with scope and nothing is written', async () => {
+  const { send, files } = withHero("  const label = 'Hi';");
+  const start = files();
+  const result = await send([ADD, OUT]);
+  assert.ok(result.outcome === 'refused', JSON.stringify(result));
+  assert.equal(result.refusals[0]?.reason, 'scope');
+  assert.deepEqual(files(), { ...start });
 });
 
 test('the 31st thing is refused with board-full through applyEdits', async () => {

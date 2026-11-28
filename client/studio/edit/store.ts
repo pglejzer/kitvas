@@ -37,6 +37,13 @@ export type Gesture = {
   renames?: Readonly<Record<string, string>>;
   /** On the redo stack: the change list's line the undo took out, which a redo puts back. */
   line?: ChangeEntry;
+  /**
+   * Plan 31, CC2: one more request of the step on top, folded into it when that step is the last
+   * one applied in this page; otherwise a step of its own.
+   */
+  join?: true;
+  /** A joined step: each request's ops, in order; its redo sends them one request each. */
+  parts?: EditOp[][];
 };
 
 /** What copy and cut keep (task D4): each element's source and the TSX file it came from. */

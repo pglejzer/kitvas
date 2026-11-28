@@ -105,6 +105,28 @@ test('placeThing changes only board/things.json', () => {
   assert.deepEqual(apply({ op: 'removeThing', name: 'Other' }), { refused: 'not-found' });
 });
 
+test('addThing keeps home and variant; unmarkThing drops the mark and writes only the board file', () => {
+  const { store, apply, write } = setup();
+  const home = { anchor: 'sections/Hero:section/h1', place: 'after' } as const;
+  const variant = { request: 'r1', index: 1 };
+  write(apply({ ...add('Quote'), home, variant }));
+  assert.deepEqual(parseBoard(store.readText('shop', `v1/${BOARD}`)).things, [
+    { name: 'Quote', x: 10, y: 20, box: 320, card: 1280, home, variant },
+  ]);
+  const unmarked = apply({ op: 'unmarkThing', name: 'Quote' });
+  assert.deepEqual(Object.keys(filesOf(unmarked)), [BOARD]);
+  assert.deepEqual(parseBoard(filesOf(unmarked)[BOARD] ?? '').things, [
+    { name: 'Quote', x: 10, y: 20, box: 320, card: 1280, home },
+  ]);
+  assert.deepEqual(apply({ op: 'unmarkThing', name: 'Other' }), { refused: 'not-found' });
+});
+
+test('unmarkThing on a thing with no mark changes nothing', () => {
+  const { apply, write } = setup();
+  write(apply(add('Quote')));
+  assert.deepEqual(apply({ op: 'unmarkThing', name: 'Quote' }), { files: [] });
+});
+
 test('an op for a version that is not the latest is stale', () => {
   const { apply } = setup();
   assert.throws(

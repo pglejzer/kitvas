@@ -56,6 +56,7 @@ function setup(): Calls {
     scale: (value) => calls.log.push(`drag.scale ${value}`),
     swapped: () => calls.log.push('drag.swapped'),
     dropBack: () => calls.log.push('drag.dropBack'),
+    carried: (how) => calls.log.push(`drag.carried ${how}`),
   };
   const handles: Handles = {
     enable: (on) => calls.log.push(`handles.enable ${on}`),
@@ -251,6 +252,16 @@ test('a drop the studio did not take reaches the drag, while editing only', () =
   calls.log.length = 0;
   send(calls, { ...head, type: 'drop-back' });
   assert.deepEqual(calls.log, ['drag.dropBack']);
+});
+
+test('the end of a carried drag reaches the drag, while editing only (plan 31)', () => {
+  const calls = setup();
+  send(calls, { ...head, type: 'carried', how: 'dropped' });
+  assert.deepEqual(calls.log, []);
+  send(calls, { ...head, type: 'edit', on: true });
+  calls.log.length = 0;
+  send(calls, { ...head, type: 'carried', how: 'back' });
+  assert.deepEqual(calls.log, ['drag.carried back']);
 });
 
 test('the handles hear what the element cannot take before they are placed', () => {

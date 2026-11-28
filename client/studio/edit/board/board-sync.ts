@@ -10,12 +10,30 @@ export function thingsAfter(things: readonly Thing[], ops: readonly EditOp[]): T
   let next = [...things];
   for (const op of ops) {
     if (op.op === 'addThing') {
-      const { name, x, y, box, card } = op;
-      next = [...next, { name, x, y, box, card }];
+      const { name, x, y, box, card, home, variant } = op;
+      next = [
+        ...next,
+        {
+          name,
+          x,
+          y,
+          box,
+          card,
+          ...(home === undefined ? {} : { home }),
+          ...(variant === undefined ? {} : { variant }),
+        },
+      ];
     } else if (op.op === 'placeThing') {
       next = next.map((thing) => (thing.name === op.name ? { ...thing, x: op.x, y: op.y } : thing));
     } else if (op.op === 'removeThing') {
       next = next.filter((thing) => thing.name !== op.name);
+    } else if (op.op === 'unmarkThing') {
+      next = next.map((thing) => {
+        if (thing.name !== op.name) return thing;
+        const unmarked = { ...thing };
+        delete unmarked.variant;
+        return unmarked;
+      });
     }
   }
   return next;
@@ -39,4 +57,10 @@ export function diffBoard(before: readonly Thing[], after: readonly Thing[]): Bo
 
 /** Whether `ops` write the board file. */
 export const writesBoard = (ops: readonly EditOp[]): boolean =>
-  ops.some((op) => op.op === 'addThing' || op.op === 'placeThing' || op.op === 'removeThing');
+  ops.some(
+    (op) =>
+      op.op === 'addThing' ||
+      op.op === 'placeThing' ||
+      op.op === 'removeThing' ||
+      op.op === 'unmarkThing',
+  );

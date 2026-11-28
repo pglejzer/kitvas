@@ -14,6 +14,7 @@ import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts
 import { MAX_PREVIEW, type PreviewChange } from '../../../../channel/edit-protocol.ts';
 import { choiceStoreOf } from '../../../options/choice.ts';
 import { inspect as readInspect } from '../../api.ts';
+import { boardEditing } from '../../board/board-edit.ts';
 import type { EditorContext } from '../../context.ts';
 import { uploadControl } from '../../insert/image-upload.ts';
 import { type EditorState, elementOf } from '../../store.ts';
@@ -176,6 +177,7 @@ export function mountProps(ctx: EditorContext): void {
       render();
     },
     finding: (rule) => findingIn(ctx.panel, rule),
+    arrange: (how) => void boardEditing(ctx).arrange(how),
   });
 
   /** The selected elements as read, the first one first; `null` while one is being read. */

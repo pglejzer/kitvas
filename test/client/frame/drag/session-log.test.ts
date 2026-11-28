@@ -72,6 +72,10 @@ function bench(): Bench {
     ended: () => undefined,
     preview: () => undefined,
     previewItem: () => undefined,
+    // Every point here is in the view: no drag is carried out (`carry.test.ts`).
+    view: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
+    down: () => ({ buttons: 1, alt: false }),
+    frame: () => undefined,
     log,
   });
   return { session, heard, set };

@@ -271,6 +271,10 @@ export function createStructure(deps: StructureDeps): FrameStructure {
           // The drop was refused, in conflict or lost: the frame's own moves of it are undone.
           if (editing) drag.dropBack();
           break;
+        case 'carried':
+          // The page ended or took back a drag carried past the frame's edge (plan 31).
+          if (editing) drag.carried(message.how);
+          break;
         case 'release':
           // The page heard a release the frame did not: whichever tool still holds a press ends
           // it. A press on a handle is never a press of the drag, so at most one of them acts.

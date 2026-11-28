@@ -6,10 +6,15 @@
 // drop slot from the real layout and reports the drop. The page owns the writes: it turns a drop, a
 // reordered list item or a handle into ops. A drag that starts on the page (the palette, the tree)
 // is forwarded into the frame as `drag` messages in the frame's own CSS pixels.
+//
+// Past the frame's edge the page owns a drag of the frame's (plan 31): the frame tells it where the
+// pointer is (`carry`) and the page tells the frame how it ended (`carried`). A spare frame shows
+// the carried element alone for the board (`only`, answered by `only-box`).
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
+import type { FrameBox } from './canvas-protocol.ts';
 import type { CopyRef } from './edit-protocol.ts';
-import { isId, itemUpTo } from './guards.ts';
+import { isCount, isId, itemUpTo } from './guards.ts';
 
 const PROPERTY = /^[a-z][a-z-]{0,47}$/;
 const TOKEN_VAR = /^--kit-[A-Za-z0-9_-]{1,80}$/;
@@ -29,9 +34,21 @@ export const MAX_PX = 100_000;
 export const MAX_ITEM = 10_000;
 /** The most properties a `handles` message names in one of its lists. */
 export const MAX_HANDLE_PROPERTIES = 16;
+/** `PointerEvent.buttons` of a mouse's five buttons. */
+export const MAX_BUTTONS = 31;
 
 export const PLACES = ['before', 'after', 'first', 'last'] as const;
 export type Place = (typeof PLACES)[number];
+
+/**
+ * A carried drag (CB2): the pointer went past the frame's view, moves outside it, came back in,
+ * was let go (or only lost by the frame) there, or the drag was cancelled.
+ */
+export const CARRY_PHASES = ['out', 'move', 'in', 'end', 'cancel'] as const;
+export type CarryPhase = (typeof CARRY_PHASES)[number];
+/** The page's word on a carried drag: it dropped it, it cancelled it, the pointer is back. */
+export const CARRIED = ['dropped', 'cancelled', 'back'] as const;
+export type Carried = (typeof CARRIED)[number];
 
 /** What the frame needs of one element to offer drop slots (from `GET …/structure`). */
 export type FrameEntry = {
@@ -97,6 +114,16 @@ export type StructureStudioMessage = Head &
      * ones a kit prop covers, which take a step of the scale and never free pixels.
      */
     | { type: 'handles'; on: boolean; blocked: string[]; stepped: string[] }
+    /**
+     * A carried drag ended on the page (`dropped`, `cancelled`): the frame puts its part away and
+     * drops nothing. `back`: the pointer is over the frame again, which shows its slots.
+     */
+    | { type: 'carried'; how: Carried }
+    /**
+     * Show the first element that carries `id` alone, at the view's top left, and answer
+     * `only-box`; `null` shows the whole page again.
+     */
+    | { type: 'only'; request: number; id: string | null }
   );
 
 export type StructureFrameMessage = Head &
@@ -130,9 +157,32 @@ export type StructureFrameMessage = Head &
         path?: number[];
         box?: MenuBox;
       }
+    /**
+     * A drag of the frame's own pointer past its view: where the pointer is, in frame pixels
+     * (outside the view while out), the buttons it had down and whether Alt was held (a copy).
+     */
+    | {
+        type: 'carry';
+        phase: CarryPhase;
+        source: DragSource;
+        x: number;
+        y: number;
+        buttons: number;
+        alt: boolean;
+      }
+    /** The answer to `only`: the element's box in the frame's view, or `null` without it. */
+    | { type: 'only-box'; request: number; box: FrameBox | null }
   );
 
-export const STRUCTURE_FRAME_TYPES = new Set(['drop', 'reorder', 'handle', 'rect', 'menu']);
+export const STRUCTURE_FRAME_TYPES = new Set([
+  'drop',
+  'reorder',
+  'handle',
+  'rect',
+  'menu',
+  'carry',
+  'only-box',
+]);
 export const STRUCTURE_STUDIO_TYPES = new Set([
   'structure',
   'tokens',
@@ -142,6 +192,8 @@ export const STRUCTURE_STUDIO_TYPES = new Set([
   'hide',
   'lock',
   'handles',
+  'carried',
+  'only',
 ]);
 
 type Loose = Record<string, unknown>;
@@ -154,6 +206,7 @@ const isPlace = (value: unknown): value is Place => PLACES.some((place) => place
 const isRoot = (value: unknown): value is FrameEntry['root'] =>
   value === null || value === 'section' || value === 'slot';
 const isItem = itemUpTo(MAX_ITEM);
+const isButtons = itemUpTo(MAX_BUTTONS);
 /** A copy's place in each list around an element (ADR 0060): list item places, outer first. */
 const isPath = (value: unknown): value is number[] =>
   Array.isArray(value) && value.length <= MAX_LISTS && value.every(isItem);
@@ -190,8 +243,8 @@ function copyRef(value: unknown): CopyRef | undefined {
   };
 }
 
-/** The box of the element under a context menu: four numbers, no negative size. */
-function menuBox(value: unknown): MenuBox | undefined {
+/** The box of an element (under a context menu, shown alone): four numbers, no negative size. */
+function boxOf(value: unknown): MenuBox | undefined {
   if (!isObject(value)) return undefined;
   const { x, y, width, height } = value;
   if (!isPx(x) || !isPx(y) || !isPx(width) || !isPx(height)) return undefined;
@@ -277,7 +330,7 @@ export function parseStructureFrame(
       if (!(id === null || isId(id)) || !isPx(x) || !isPx(y)) return undefined;
       if (!(item === undefined || isItem(item))) return undefined;
       if (!(path === undefined || isPath(path))) return undefined;
-      const box = message.box === undefined ? undefined : menuBox(message.box);
+      const box = message.box === undefined ? undefined : boxOf(message.box);
       if (message.box !== undefined && box === undefined) return undefined;
       return {
         ...head,
@@ -289,6 +342,20 @@ export function parseStructureFrame(
         ...(path === undefined ? {} : { path: [...path] }),
         ...(box === undefined ? {} : { box }),
       };
+    }
+    case 'carry': {
+      const { x, y, buttons, alt } = message;
+      const phase = CARRY_PHASES.find((name) => name === message.phase);
+      const from = source(message.source);
+      if (!phase || !from || !isPx(x) || !isPx(y)) return undefined;
+      if (!isButtons(buttons) || typeof alt !== 'boolean') return undefined;
+      return { ...head, type: 'carry', phase, source: from, x, y, buttons, alt };
+    }
+    case 'only-box': {
+      const { request } = message;
+      const box = message.box === null ? null : boxOf(message.box);
+      if (!isCount(request) || box === undefined) return undefined;
+      return { ...head, type: 'only-box', request, box };
     }
     default:
       return undefined;
@@ -343,6 +410,15 @@ export function parseStructureStudio(
         return undefined;
       }
       return { ...head, type: 'handles', on, blocked: [...blocked], stepped: [...stepped] };
+    }
+    case 'carried': {
+      const how = CARRIED.find((name) => name === message.how);
+      return how ? { ...head, type: 'carried', how } : undefined;
+    }
+    case 'only': {
+      const { request, id } = message;
+      if (!isCount(request) || !(id === null || isId(id))) return undefined;
+      return { ...head, type: 'only', request, id };
     }
     default:
       return undefined;
