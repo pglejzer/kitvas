@@ -1,7 +1,7 @@
 // Compare mode: which elements differ between two versions' answers to `measure`, and the
 // sentence that says so.
 
-import type { ElementSnapshot } from '../../channel/protocol.ts';
+import { type ElementSnapshot, MAX_ITEMS, type Mark } from '../../channel/protocol.ts';
 
 /** Element ids, each once: in the newer version's order for changed and added, else the older. */
 export type ElementDiff = { changed: string[]; added: string[]; removed: string[] };
@@ -60,6 +60,18 @@ export function diffElements(
   }
   const removed = [...older.keys()].filter((id) => !newer.has(id));
   return { changed, added, removed };
+}
+
+export const REMOVED_LABEL = '−';
+
+/**
+ * The marks of the compared frame: `−` on each element only it has, in the second tone (the one
+ * of `added`). At most `MAX_ITEMS`: the frame refuses a longer list whole.
+ */
+export function removedMarks(diff: ElementDiff | undefined): Mark[] {
+  return (diff?.removed ?? [])
+    .slice(0, MAX_ITEMS)
+    .map((id): Mark => ({ id, label: REMOVED_LABEL, tone: 'added' }));
 }
 
 const fill = (template: string, count: number): string =>

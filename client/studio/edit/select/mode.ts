@@ -12,6 +12,7 @@ import { type EditFrameMessage, textEditOf } from '../../../channel/edit-protoco
 import { choiceStoreOf } from '../../options/choice.ts';
 import type { Mode } from '../../shell/layout.ts';
 import { inspect } from '../api.ts';
+import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
 import { text } from '../texts.ts';
@@ -131,8 +132,9 @@ export function mountMode(ctx: EditorContext): void {
       // one is read again when its copy stands in another list.
       bridge.send(selectBody(state));
       const moved = !samePath(inspectPath(state), inspectPath(previous));
-      if (first !== undefined && (moved || state.etags !== previous.etags)) load(first, true);
-    } else if (state.on && state.etags !== previous.etags && first !== undefined) {
+      if (first !== undefined && (moved || codeChanged(state.etags, previous.etags)))
+        load(first, true);
+    } else if (state.on && codeChanged(state.etags, previous.etags) && first !== undefined) {
       // A file changed (our edit, or Claude's): the source view of the element may have moved.
       load(first, true);
     }

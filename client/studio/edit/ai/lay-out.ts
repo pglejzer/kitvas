@@ -32,6 +32,10 @@ export function variantOnCopy(
   return { ...variant, changes };
 }
 
+/** Where the row starts: right of the cards, at the element's top (`top`, a place y) when it is known. */
+export const rowAt = (start: Point, top: number | null): Point =>
+  top === null ? start : { x: start.x, y: top };
+
 /**
  * Per variant an `addThing` marked with the request and its index, and an `insertElement` of the
  * element's source with the file it came from (its class rules come along). The things lie in a

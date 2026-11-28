@@ -33,11 +33,13 @@ test('a free name counts up from the component name and is never the name itself
 });
 
 test('a drop on the empty stage gives addThing then insertElement with the same name', () => {
-  const thing = newThing('Button', ['Button1'], { x: 120.4, y: -30 }, 1280);
-  assert.deepEqual(thing, { name: 'Button2', x: 120, y: -30, box: 320, card: 1280 });
+  const made = newThing('Button', ['Button1'], { x: 120.4, y: -30 }, 1280);
+  assert.deepEqual(made, { name: 'Button2', x: 120, y: -30, box: 320, card: 1280 });
+  // A component from the palette hugs what it holds: its box is only the most it may take.
+  const thing = { ...made, fit: true as const };
   const ops = dropOnStage(thing, '<Button>Save</Button>');
   assert.deepEqual(ops, [
-    { op: 'addThing', name: 'Button2', x: 120, y: -30, box: 320, card: 1280 },
+    { op: 'addThing', name: 'Button2', x: 120, y: -30, box: 320, card: 1280, fit: true },
     {
       op: 'insertElement',
       anchor: 'board/Button2:div',

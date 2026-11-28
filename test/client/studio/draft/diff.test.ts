@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { ElementSnapshot } from '../../../../client/channel/protocol.ts';
+import { type ElementSnapshot, MAX_ITEMS } from '../../../../client/channel/protocol.ts';
 import {
   compareSummary,
   diffElements,
   type ElementDiff,
+  REMOVED_LABEL,
+  removedMarks,
 } from '../../../../client/studio/draft/diff.ts';
 
 const el = (id: string, change: Partial<ElementSnapshot> = {}): ElementSnapshot => ({
@@ -76,6 +78,18 @@ test('the summary names the counts that are not zero, or says nothing changed', 
   assert.equal(compareSummary(all, TEXTS), '3 changed, 1 added, 2 removed');
   assert.equal(compareSummary(some, TEXTS), '1 added, 2 removed');
   assert.equal(compareSummary(NONE, TEXTS), 'Nothing changed');
+});
+
+test('the removed elements are marked on the compared frame, in the second tone', () => {
+  const diff = { changed: ['a'], added: ['b'], removed: ['c:main/p', 'd:main/h2'] };
+  assert.deepEqual(removedMarks(diff), [
+    { id: 'c:main/p', label: REMOVED_LABEL, tone: 'added' },
+    { id: 'd:main/h2', label: REMOVED_LABEL, tone: 'added' },
+  ]);
+  assert.deepEqual(removedMarks(undefined), []);
+  assert.deepEqual(removedMarks(NONE), []);
+  const ids = Array.from({ length: MAX_ITEMS + 5 }, (_, n) => `a:main/p${n}`);
+  assert.equal(removedMarks({ ...NONE, removed: ids }).length, MAX_ITEMS);
 });
 
 test('every {count} in a template is filled; an empty template is left out', () => {

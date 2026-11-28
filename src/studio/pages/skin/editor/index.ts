@@ -2,6 +2,7 @@
 
 import { SKIN_EDITOR_ASK } from './canvas/ask.ts';
 import { SKIN_EDITOR_BOARD_TOOLS } from './canvas/board-tools.ts';
+import { SKIN_EDITOR_CARRY } from './canvas/carry.ts';
 import { SKIN_EDITOR_COMPARE } from './canvas/compare.ts';
 import { SKIN_EDITOR_LENS } from './canvas/lens.ts';
 import { SKIN_EDITOR_NAVIGATION } from './canvas/navigation.ts';
@@ -36,6 +37,7 @@ export const EDITOR_PARTS = {
   compare: SKIN_EDITOR_COMPARE,
   'board-tools': SKIN_EDITOR_BOARD_TOOLS,
   navigation: SKIN_EDITOR_NAVIGATION,
+  carry: SKIN_EDITOR_CARRY,
   layers: SKIN_EDITOR_LAYERS,
   versions: SKIN_EDITOR_VERSIONS,
   insert: SKIN_EDITOR_INSERT,

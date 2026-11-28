@@ -2,18 +2,54 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import type { BoardView, ThingView } from '../../../../../client/studio/board/board.ts';
 import type { Point } from '../../../../../client/studio/canvas/zoom.ts';
+import { type AiControl, setAiControl } from '../../../../../client/studio/edit/ai/control.ts';
 import { provideBoard } from '../../../../../client/studio/edit/board/board-access.ts';
 import { boardEditing, spacingTokens } from '../../../../../client/studio/edit/board/board-edit.ts';
 import { rootOf } from '../../../../../client/studio/edit/board/board-ops.ts';
 import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
-import { createStore, type Gesture, type Store } from '../../../../../client/studio/edit/store.ts';
+import {
+  createStore,
+  type Gesture,
+  type Store,
+  withEtags,
+} from '../../../../../client/studio/edit/store.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
-import type { TokenOption } from '../../../../../src/edit/index.ts';
-import type { Thing } from '../../../../../src/shared/values/board.ts';
+import type { EditOp, TokenOption } from '../../../../../src/edit/index.ts';
+import { BOARD_FILE, type Thing } from '../../../../../src/shared/values/board.ts';
 import type { Structure } from '../../../../../src/studio/api/edit/structure-schemas.ts';
 import { until } from '../../../../helpers/wait.ts';
 
 const thing = (name: string, x: number, y: number): Thing => ({ name, x, y, box: 100, card: 390 });
+
+/** A button of a label as the test sees it: the attributes and the title the board sets. */
+type Button = {
+  attrs: Record<string, string>;
+  title: string;
+  setAttribute(name: string, value: string): void;
+};
+const buttons = new Map<string, Button>();
+/** A figure that holds one button for each act: `querySelector('[data-act="use"]')`. */
+function figureOf(name: string): HTMLElement {
+  return {
+    querySelector(selector: string): Button | null {
+      const key = `${name} ${selector}`;
+      let found = buttons.get(key);
+      if (found === undefined && selector.startsWith('[data-act=')) {
+        found = {
+          attrs: {},
+          title: '',
+          setAttribute(name, value) {
+            this.attrs[name] = value;
+          },
+        };
+        buttons.set(key, found);
+      }
+      return found ?? null;
+    },
+  } as unknown as HTMLElement;
+}
+const buttonOf = (name: string, act: string): Button | undefined =>
+  buttons.get(`${name} [data-act="${act}"]`);
 
 /** A board's view over plain things: a box is the thing's place, its box wide and 50 high. */
 function fakeBoard(start: Thing[]): {
@@ -22,9 +58,13 @@ function fakeBoard(start: Thing[]): {
 } {
   let things = [...start];
   const placed: ((places: ReadonlyMap<string, Point>) => void)[] = [];
-  const viewOf = (one: Thing): ThingView => ({ thing: one }) as unknown as ThingView;
+  const viewOf = (one: Thing): ThingView =>
+    ({ thing: one, figure: figureOf(one.name) }) as unknown as ThingView;
   const view: BoardView = {
     things: () => things.map(viewOf),
+    update(one) {
+      things = things.map((was) => (was.name === one.name ? one : was));
+    },
     add(one) {
       things = [...things, one];
       return viewOf(one);
@@ -37,6 +77,10 @@ function fakeBoard(start: Thing[]): {
     },
     byFrame: () => undefined,
     frameOf: () => undefined,
+    carry: () => {
+      throw new Error('no carry in these tests');
+    },
+    hold: () => () => {},
     lead: {} as Frame,
     placeAt: (at) => at,
     boxes: () =>
@@ -66,6 +110,7 @@ type Fixture = {
   gestures: Gesture[];
   placed: ((places: ReadonlyMap<string, Point>) => void)[];
   editing: ReturnType<typeof boardEditing>;
+  view: BoardView;
 };
 
 function fixture(selection: string[], things: Thing[], structure?: Structure): Fixture {
@@ -85,13 +130,15 @@ function fixture(selection: string[], things: Thing[], structure?: Structure): F
   } as unknown as EditorContext;
   const board = fakeBoard(things);
   provideBoard(board.view);
-  return { store, gestures, placed: board.placed, editing: boardEditing(ctx) };
+  return { store, gestures, placed: board.placed, editing: boardEditing(ctx), view: board.view };
 }
 
 const real = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = real;
   provideBoard(null);
+  setAiControl(null);
+  buttons.clear();
 });
 
 const HASH = '0'.repeat(16);
@@ -228,4 +275,138 @@ test('the spacing tokens are the gap scale by size, named without --kit-', () =>
     { name: 'space-8', px: 8 },
     { name: 'space-24', px: 24 },
   ]);
+});
+
+const HERO = 'sections/Hero:section';
+const home = { anchor: `${HERO}/h1`, place: 'after' } as const;
+
+/** The page's h1 (the home's anchor, unless `withAnchor` is off) and the one element of Card1. */
+function homeStructure(withAnchor: boolean): Structure {
+  const elements = [
+    ...(withAnchor ? [{ id: `${HERO}/h1`, parent: HERO, hash: HASH }] : []),
+    { id: `${rootOf('Card1')}/Button`, parent: rootOf('Card1'), hash: HASH },
+  ];
+  return { version: 2, folder: '/d', etags: {}, elements, sections: [] } as unknown as Structure;
+}
+
+test('Put back is one request that moves the element home and takes the empty thing away', async () => {
+  const f = fixture([], [{ ...thing('Card1', 0, 0), home }], homeStructure(true));
+  assert.equal(await f.editing.putBack('Card1'), true);
+  assert.equal(f.gestures.length, 1);
+  assert.equal(f.gestures[0]?.label, 'board.putBack');
+  assert.deepEqual(
+    f.gestures[0]?.ops.map((op) => op.op),
+    ['moveElement', 'removeThing'],
+  );
+  assert.equal(buttonOf('Card1', 'put-back')?.attrs['aria-disabled'], 'false');
+  assert.deepEqual(f.view.things(), []);
+});
+
+test('with its place gone Put back writes nothing and its button says so', async () => {
+  const f = fixture([], [{ ...thing('Card1', 0, 0), home }], homeStructure(false));
+  assert.equal(await f.editing.putBack('Card1'), false);
+  assert.deepEqual(f.gestures, []);
+  assert.equal(buttonOf('Card1', 'put-back')?.attrs['aria-disabled'], 'true');
+  assert.equal(buttonOf('Card1', 'put-back')?.title, 'board.putBack.gone');
+});
+
+const aiWith = (over: Partial<AiControl>): AiControl => ({
+  send: async () => true,
+  improve: async () => false,
+  variantsFor: () => [],
+  show: () => {},
+  apply: async () => false,
+  refOf: () => null,
+  layOut: async () => false,
+  onChange: () => () => {},
+  ...over,
+});
+
+const variantThing = (name: string, request: string, index: number): Thing => ({
+  ...thing(name, 0, 0),
+  variant: { request, index },
+});
+const VARIANTS = [
+  variantThing('Variant1', 'r1', 0),
+  variantThing('Variant2', 'r1', 1),
+  variantThing('Variant3', 'r2', 0),
+];
+
+test('Use applies the variant and takes every thing of its request away, in one request', async () => {
+  const f = fixture([], VARIANTS);
+  const calls: { key: string; also: readonly EditOp[] | undefined }[] = [];
+  setAiControl(
+    aiWith({
+      apply: async (key, also) => {
+        calls.push({ key, also });
+        return true;
+      },
+    }),
+  );
+  assert.equal(await f.editing.use('Variant2'), true);
+  assert.deepEqual(calls, [
+    {
+      key: 'r1#1',
+      also: [
+        { op: 'removeThing', name: 'Variant1' },
+        { op: 'removeThing', name: 'Variant2' },
+      ],
+    },
+  ]);
+  // The things of another request stay.
+  assert.deepEqual(
+    f.view.things().map((one) => one.thing.name),
+    ['Variant3'],
+  );
+});
+
+test('a Use that was not applied leaves the things', async () => {
+  const f = fixture([], VARIANTS);
+  setAiControl(aiWith({ apply: async () => false }));
+  assert.equal(await f.editing.use('Variant1'), false);
+  assert.equal(f.view.things().length, 3);
+});
+
+test('Discard is a removeThing of that one thing', async () => {
+  const f = fixture([], VARIANTS);
+  assert.equal(await f.editing.discard('Variant2'), true);
+  assert.deepEqual(f.gestures, [
+    { ops: [{ op: 'removeThing', name: 'Variant2' }], label: 'board.variant.discard' },
+  ]);
+});
+
+test('a request that is out of date turns Use off with the reason, on the label and on the bar', () => {
+  const f = fixture([], VARIANTS);
+  assert.equal(f.editing.variantUse('Card9'), null);
+  // No card of the request in the tab: it is out of date or gone.
+  assert.deepEqual(f.editing.variantUse('Variant1'), { reason: 'board.variant.stale' });
+  assert.equal(buttonOf('Variant1', 'use')?.attrs['aria-disabled'], 'true');
+  const ref = (ready: boolean, reason: string | null) => ({
+    key: 'r1#0',
+    request: 'r1',
+    index: 0,
+    label: 'Bolder',
+    ready,
+    reason,
+  });
+  setAiControl(aiWith({ refOf: () => ref(false, 'The element changed since Claude’s answer.') }));
+  assert.deepEqual(f.editing.variantUse('Variant1'), {
+    reason: 'The element changed since Claude’s answer.',
+  });
+  setAiControl(aiWith({ refOf: () => ref(true, null) }));
+  assert.deepEqual(f.editing.variantUse('Variant1'), { reason: null });
+});
+
+test('an undo that takes the board file away takes the figures with it, and a redo brings them back', () => {
+  const { store, view } = fixture([], THREE);
+  store.set({ etags: { [BOARD_FILE]: '"b1"' } });
+  // The undo's answer: the board file was removed, so it has no ETag any more.
+  store.set({ etags: withEtags(store.get().etags, { [BOARD_FILE]: '' }) });
+  assert.equal(store.get().etags[BOARD_FILE], undefined);
+  assert.deepEqual(view.things(), []);
+  store.set({ etags: withEtags(store.get().etags, { [BOARD_FILE]: '"b1"' }) });
+  assert.deepEqual(
+    view.things().map((one) => one.thing.name),
+    THREE.map((one) => one.name),
+  );
 });

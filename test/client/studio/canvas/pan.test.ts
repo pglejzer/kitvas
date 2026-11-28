@@ -202,3 +202,26 @@ test('the middle button pans from the press, and a release nobody heard ends it 
   assert.ok(!fake.attrs.has('data-panning'));
   assert.equal(fake.ended, 1);
 });
+
+test('a press on the empty board takes the keys from a panel control, so the board hears them', () => {
+  class Control {
+    blurred = 0;
+    blur(): void {
+      this.blurred += 1;
+    }
+  }
+  const tile = new Control();
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+  Object.defineProperty(globalThis, 'HTMLElement', { value: Control, configurable: true });
+  Object.defineProperty(fake.scroll, 'ownerDocument', { value: { activeElement: tile } });
+  try {
+    pointer('pointerdown', 100, 100, { target: { dataset: { canvas: 'card' } } });
+    assert.equal(tile.blurred, 0, 'a press on a card leaves it');
+    pointer('pointerup', 100, 100);
+    pointer('pointerdown', 100, 100);
+    assert.equal(tile.blurred, 1);
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'HTMLElement', had);
+    else Reflect.deleteProperty(globalThis, 'HTMLElement');
+  }
+});

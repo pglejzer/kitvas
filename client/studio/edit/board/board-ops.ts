@@ -86,6 +86,7 @@ export const addThingOp = (thing: Thing): EditOp => ({
   card: thing.card,
   ...(thing.home === undefined ? {} : { home: thing.home }),
   ...(thing.variant === undefined ? {} : { variant: thing.variant }),
+  ...(thing.fit === undefined ? {} : { fit: thing.fit }),
 });
 
 /** What goes into a new thing: first in its empty root. */

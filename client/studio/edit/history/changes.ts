@@ -9,6 +9,7 @@ import type { EditOp } from '../../../../src/edit/index.ts';
 import { pascal } from '../../../../src/shared/values/names.ts';
 import type { OffKit } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import { getOffKit } from '../api.ts';
+import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import { mismatchedIds } from '../live/items.ts';
 import type { ChangeEntry } from '../store.ts';
@@ -268,7 +269,8 @@ export function mountChanges(ctx: EditorContext): void {
       return;
     }
     draw();
-    void refresh();
+    // A thing placed on the board is a change of no code: the off-kit list stays as it is.
+    if (codeChanged(state.etags, previous.etags)) void refresh();
   });
   draw();
   offKit.replaceChildren(renderOffKit(ctx, items));

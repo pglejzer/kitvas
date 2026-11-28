@@ -50,13 +50,18 @@ test('no card is made from an address without a channel, or with a bad channel',
   assert.equal(cardAddress(FRAME, 'short', ''), undefined);
 });
 
-test("thingAddress adds thing and box and keeps the channel's hash", () => {
+test("thingAddress adds thing, box and fit and keeps the channel's hash", () => {
+  const card = { name: 'PriceCard', box: 320 };
   assert.equal(
-    thingAddress(FRAME, CHANNEL, 'PriceCard', 320),
+    thingAddress(FRAME, CHANNEL, card),
     `${PAGE}?state=filled&live=2&thing=PriceCard&box=320#kitvas=${CHANNEL}&studio=5173`,
   );
-  assert.equal(thingAddress(PAGE, CHANNEL, 'PriceCard', 320), undefined, 'no frame hash');
-  assert.equal(thingAddress(FRAME, 'short', 'PriceCard', 320), undefined, 'a bad channel');
+  assert.equal(
+    thingAddress(FRAME, CHANNEL, { ...card, fit: true }),
+    `${PAGE}?state=filled&live=2&thing=PriceCard&box=320&fit=1#kitvas=${CHANNEL}&studio=5173`,
+  );
+  assert.equal(thingAddress(PAGE, CHANNEL, card), undefined, 'no frame hash');
+  assert.equal(thingAddress(FRAME, 'short', card), undefined, 'a bad channel');
 });
 
 test('the card under a point is the first whose rectangle holds it', () => {

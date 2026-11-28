@@ -105,6 +105,20 @@ function summary(t: Translate): Html {
 }
 
 /**
+ * Side by side, Overlay and Swipe, and the opacity slider; `client/studio/canvas/overlay-controls.ts`
+ * works them. Compare shows them; the editor's "Compare with the element" has them hidden until
+ * then (a version with a board).
+ */
+function overlayControls(t: Translate, hidden: boolean): Html {
+  const mode = (name: 'side' | 'overlay' | 'swipe'): Html =>
+    html`<button type="button" class="k-btn" data-overlay-mode="${name}" aria-pressed="false">${t(`studio.compare.${name}`)}</button>`;
+  const opacity = t('studio.compare.opacity');
+  const position = t('studio.compare.position');
+  const away = hidden ? html` hidden` : '';
+  return html`<div class="k-pop k-pill cmp-controls" data-overlay-controls role="group" aria-label="${t('studio.compare.overlay')}"${away}>${mode('side')}${mode('overlay')}${mode('swipe')}<input class="cmp-opacity" type="range" min="0" max="100" value="50" data-overlay-amount data-label-overlay="${opacity}" data-label-swipe="${position}" aria-label="${opacity}" title="${opacity}" hidden></div>`;
+}
+
+/**
  * One card: its label above (the name, then the width it shows) and the frame. The name is the
  * draft's alone; beside another card, the version's, so the two are told apart.
  */
@@ -168,7 +182,7 @@ export function stage(input: StageInput): Html {
     const box = frameBox({ ...base, src: input.src, title: named, role: 'current' });
     const extra = extraWidths(input.cards ?? 1, width).map((one) => widthCard(input, one));
     const board = input.board ? boardHost(t, input.board) : '';
-    return canvas([card(t, 'current', input.name, width, box), ...extra], board);
+    return html`${canvas([card(t, 'current', input.name, width, box), ...extra], board)}${input.board ? overlayControls(t, true) : ''}`;
   }
   const before = compare.built
     ? frameBox({ ...base, src: compare.src, title: titleOf(compare.version), role: 'before' })
@@ -183,7 +197,7 @@ export function stage(input: StageInput): Html {
     card(t, 'before', caption(compare.version), width, before),
     card(t, 'current', caption(input.version), width, current),
   ];
-  return html`${canvas(cards)}${compare.built ? summary(t) : ''}`;
+  return html`${canvas(cards)}${compare.built ? html`${overlayControls(t, false)}${summary(t)}` : ''}`;
 }
 
 /** What the canvas's pills show (plan 15, C3): the width, the cards, the state and the zoom. */

@@ -727,3 +727,23 @@ test('a joined step kept across a reload is still redone by its parts', async ()
     [[unchange, uncopy], copy, change],
   );
 });
+
+test('a step that wrote only the board file notes nothing applied: no code to check or read again', async () => {
+  const board = { etags: { 'board/things.json': '"placed"' } };
+  const { store, history, flashed } = setup([
+    applied(),
+    applied(false, board),
+    applied(false, board),
+  ]);
+  await history.apply(gesture(gap('13px', '8px')));
+  const note = store.get().applied;
+  assert.ok(note !== null);
+  const place: EditOp = { op: 'placeThing', name: 'Quote', x: 40, y: 0 };
+  await history.apply(gesture(place, 'Move Quote'));
+  assert.equal(store.get().applied, note, 'the note of the code edit stays');
+  assert.equal(store.get().busy, false);
+  assert.equal(store.get().etags['board/things.json'], '"placed"');
+  await history.undo();
+  assert.equal(store.get().applied, note);
+  assert.deepEqual(flashed, []);
+});

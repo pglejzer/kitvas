@@ -11,7 +11,8 @@ import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { icon } from '../../ui/icon.ts';
 import { namesOf } from '../ai/names.ts';
 import { focusAsk } from '../ask/focus.ts';
-import { allThingRoots } from '../board/board-ops.ts';
+import { boardEditing } from '../board/board-edit.ts';
+import { allThingRoots, thingOfRoot } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import { el } from '../props/controls/controls.ts';
 import type { EditorState } from '../store.ts';
@@ -139,7 +140,11 @@ function setAction(button: HTMLButtonElement, action: BarAction): void {
 
 export type ActionBar = {
   element: HTMLElement;
-  render(model: BarModel): void;
+  /**
+   * `use`: the selection is one of Claude's variant things, so Use shows, off with its reason (a
+   * `reason` of `null`: it works); `null` shows no Use.
+   */
+  render(model: BarModel, use?: { reason: string | null } | null): void;
   /** The More button, which the menu gives the focus back to. */
   more: HTMLButtonElement;
 };
@@ -172,8 +177,11 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
   const sep = el('span', 'k-sep');
   sep.setAttribute('role', 'separator');
   sep.setAttribute('aria-orientation', 'vertical');
-  element.append(who, sep, ask, duplicate, lock, more);
-  const buttons = [ask, duplicate, lock, more];
+  const use = el('button', 'k-btn k-btn-primary sel-use', text('board.variant.use'));
+  use.type = 'button';
+  use.hidden = true;
+  element.append(who, sep, use, ask, duplicate, lock, more);
+  const buttons = [use, ask, duplicate, lock, more];
   for (const button of buttons) button.tabIndex = button === ask ? 0 : -1;
   roveButtons(element, () => buttons);
 
@@ -182,6 +190,13 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
 
   ask.addEventListener('click', () => {
     focusAsk();
+  });
+  use.addEventListener('click', () => {
+    const [id] = ctx.store.get().selection;
+    const name = id === undefined ? null : thingOfRoot(id);
+    if (name !== null && use.getAttribute('aria-disabled') !== 'true') {
+      void boardEditing(ctx).use(name);
+    }
   });
   duplicate.addEventListener('click', () => {
     void runAction(ctx, 'duplicate');
@@ -198,8 +213,11 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
   return {
     element,
     more,
-    render(model) {
+    render(model, variant = null) {
       shown = model;
+      use.hidden = variant === null;
+      use.setAttribute('aria-disabled', String(variant !== null && variant.reason !== null));
+      use.title = variant?.reason ?? '';
       name.textContent = model.name;
       who.title = model.name;
       const kind = model.component ? 'component' : 'box';

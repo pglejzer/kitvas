@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   copyIdOf,
   layOutOps,
+  rowAt,
   variantOnCopy,
 } from '../../../../../client/studio/edit/ai/lay-out.ts';
 import type { Variant } from '../../../../../src/studio/api/requests/request-schemas.ts';
@@ -15,6 +16,11 @@ test('copyIdOf: the root to the root, a descendant by the rest of its path, else
   assert.equal(copyIdOf(ORIG, COPY, `${ORIG}/h2`), `${COPY}/h2`);
   assert.equal(copyIdOf(ORIG, COPY, 'sections/Plans:section/div/Card.3/h2'), null);
   assert.equal(copyIdOf(ORIG, COPY, `${ORIG}x/h2`), null);
+});
+
+test('rowAt puts the row at the element top, or keeps the start when it is not located', () => {
+  assert.deepEqual(rowAt({ x: 1500, y: 0 }, 240), { x: 1500, y: 240 });
+  assert.deepEqual(rowAt({ x: 1500, y: 0 }, null), { x: 1500, y: 0 });
 });
 
 const variant = (ids: string[]): Variant => ({

@@ -4,13 +4,16 @@
 // outside the frame centres the view there and is a jump (Back returns to where it was); a press on
 // the frame carries it, and either drag moves the view, one scroll a frame, with the area held as
 // it was at the press. It is drawn again when the canvas was drawn, and its frame moves on scroll,
-// both in `requestAnimationFrame`; it hides while the view holds every card and thing. The rules
-// (`mapOf`, `onMap`, `fromMap`, `holds`) are pure.
+// both in `requestAnimationFrame`. It shows while the view moves (a pan, a scroll, a zoom, its own
+// drag) and goes `MAP_AWAKE_MS` after the last move, unless the pointer is on it, as a scroll
+// bar does. The rules (`mapOf`, `onMap`, `fromMap`) are pure.
 
 import { text } from '../edit/texts.ts';
 import type { Box, Point } from './zoom.ts';
 
 export const MAP_SIZE = { width: 200, height: 140 } as const;
+/** How long the map stays after the view's last move. */
+export const MAP_AWAKE_MS = 1_500;
 
 /** How the area fits the map: its scale and the map's size in pixels. */
 export type MapFit = { scale: number; width: number; height: number };
@@ -37,16 +40,6 @@ export const fromMap = (point: Point, area: Box, scale: number): Point => ({
   x: area.x + point.x / scale,
   y: area.y + point.y / scale,
 });
-
-/** `view` holds every one of `boxes`: nothing is out of sight. */
-export const holds = (view: Box, boxes: readonly Box[]): boolean =>
-  boxes.every(
-    (box) =>
-      box.x >= view.x &&
-      box.y >= view.y &&
-      box.x + box.width <= view.x + view.width &&
-      box.y + box.height <= view.y + view.height,
-  );
 
 const inside = (point: Point, box: Box): boolean =>
   point.x >= box.x &&
@@ -114,11 +107,23 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
   deps.region.append(map);
 
   let fit: { area: Box; scale: number } = { area: { x: 0, y: 0, width: 0, height: 0 }, scale: 0 };
-  let content: Box[] = [];
   let pending = 0;
   let whole = false;
   let drag: Drag | null = null;
   let moving = 0;
+  /** The view moved in the last `MAP_AWAKE_MS`, or the pointer is on the map. */
+  let awake = false;
+  let over = false;
+  let sleep: ReturnType<typeof setTimeout> | undefined;
+
+  function wake(): void {
+    awake = true;
+    clearTimeout(sleep);
+    sleep = setTimeout(() => {
+      awake = false;
+      schedule(false);
+    }, MAP_AWAKE_MS);
+  }
 
   function drawWhole(): void {
     const area = deps.area();
@@ -128,7 +133,6 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
     map.style.height = `${height}px`;
     const cards = cardBoxes(deps.world);
     const things = deps.things();
-    content = [...cards, ...things];
     const drawn = (className: string) => (box: Box) => {
       const node = part(`minimap-mark ${className}`);
       place(node, onMap(box, area, scale));
@@ -140,8 +144,8 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
 
   function drawView(): void {
     const view = deps.view();
-    // Kept through a drag on it, even once the view holds everything.
-    map.hidden = drag === null && (!deps.shown() || fit.scale === 0 || holds(view, content));
+    // Kept through a drag on it.
+    map.hidden = drag === null && (!deps.shown() || fit.scale === 0 || !(awake || over));
     if (!map.hidden) place(frame, onMap(view, fit.area, fit.scale));
   }
 
@@ -156,7 +160,21 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
     });
   }
 
-  deps.scroll.addEventListener('scroll', () => schedule(false), { passive: true });
+  deps.scroll.addEventListener(
+    'scroll',
+    () => {
+      wake();
+      schedule(false);
+    },
+    { passive: true },
+  );
+  map.addEventListener('pointerenter', () => {
+    over = true;
+  });
+  map.addEventListener('pointerleave', () => {
+    over = false;
+    wake();
+  });
 
   /** The world point under the pointer, by the map as it was at the press. */
   function pointAt(now: Drag, event: PointerEvent): Point {

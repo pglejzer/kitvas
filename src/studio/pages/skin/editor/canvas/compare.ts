@@ -18,6 +18,43 @@ export const SKIN_EDITOR_COMPARE = `
   font-size: var(--st-font-size-sm);
 }
 .cmp-summary:empty { display: none; }
+/* Side by side, Overlay and Swipe, above the sentence and clear of the bottom row's pills. Compare
+   shows them; the editor's "Compare with the element" shows them while a thing lies over it. */
+.cmp-controls {
+  position: absolute;
+  bottom: calc(var(--st-space-12) + 2 * var(--st-size-control));
+  left: 50%;
+  z-index: 3;
+  align-items: center;
+  translate: -50% 0;
+}
+.cmp-controls[hidden], .cmp-opacity[hidden] { display: none; }
+.cmp-opacity { width: 96px; accent-color: var(--st-color-accent); }
+/* The figure laid over a card (the script sets its transform, opacity and clip): above the cards,
+   its label hidden, since the card's own label stands where it would. */
+[data-over] { z-index: 2; }
+[data-over] > figcaption { visibility: hidden; }
+/* The swipe line, in the world: it keeps its width on the screen at any zoom, with a wider grip. */
+.cmp-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: calc(var(--st-space-12) / var(--canvas-zoom, 1));
+  margin-left: calc(var(--st-space-12) / -2 / var(--canvas-zoom, 1));
+  cursor: ew-resize;
+  touch-action: none;
+}
+.cmp-line::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: calc(2px / var(--canvas-zoom, 1));
+  margin-left: calc(-1px / var(--canvas-zoom, 1));
+  background: var(--st-color-accent);
+}
 /* The original's picture stands where a frame would, with the same shadow. */
 .cmp-shot {
   display: block;

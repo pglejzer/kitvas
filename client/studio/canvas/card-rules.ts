@@ -3,6 +3,7 @@
 // width shown, and the address of a new card's frame. The card counts and the widths beside are
 // the server's own (`CARD_COUNTS` and `extraWidths` of `src/studio/views/widths.ts`, ADR 0080).
 
+import type { Thing } from '../../../src/shared/values/board.ts';
 import { CARD_COUNTS, type CardCount } from '../../../src/studio/views/widths.ts';
 
 export { type CardCount, extraWidths } from '../../../src/studio/views/widths.ts';
@@ -55,19 +56,20 @@ export function cardAddress(
 
 /**
  * The frame address of a thing of the board (plan 30, C5): the card's address on the thing's own
- * channel, asking for that one thing and the width of its box. `undefined` as for `cardAddress`.
+ * channel, asking for that one thing, the width of its box and whether the box hugs what it holds.
+ * `undefined` as for `cardAddress`.
  */
 export function thingAddress(
   from: string,
   channel: string,
-  thing: string,
-  box: number,
+  { name, box, fit }: Pick<Thing, 'name' | 'box' | 'fit'>,
 ): string | undefined {
   const card = cardAddress(from, channel, undefined);
   if (card === undefined) return undefined;
   const url = new URL(card);
-  url.searchParams.set('thing', thing);
+  url.searchParams.set('thing', name);
   url.searchParams.set('box', String(box));
+  if (fit) url.searchParams.set('fit', '1');
   return url.href;
 }
 

@@ -19,6 +19,8 @@ test('there is no control until the Claude tab sets one, and none again once it 
     variantsFor: () => [],
     show: () => {},
     apply: async () => false,
+    refOf: () => null,
+    layOut: async () => false,
     onChange: () => () => {},
   };
   setAiControl(control);

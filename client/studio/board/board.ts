@@ -11,7 +11,9 @@
 // Plan 31: a label moves every selected thing with it, snapping with guides (`guides.ts`); the
 // gaps of a selected row have handles (`gap-handles.ts`); Shift and a drag on the empty board
 // picks things by a rectangle (`marquee.ts`). A gesture reads no layout after its press, and the
-// board hears its places once, at its end (`onPlaced`).
+// board hears its places once, at its end (`onPlaced`). A drag carried past a card's edge moves a
+// thing's figure or the spare frame's picture the same way (`carry/`); a figure whose element went
+// into a card stays over it until that card shows its new build.
 //
 // The board is the editor's: in Preview the figures are hidden and their frames kept, so coming
 // back to Edit loads nothing, and the scrolled area holds the cards alone. The area is measured
@@ -25,6 +27,7 @@ import { channelOf, thingAddress } from '../canvas/card-rules.ts';
 import type { Box, Point, Size } from '../canvas/zoom.ts';
 import { type Frame, frameMessage } from '../frames.ts';
 import type { SpacingToken } from './arrange/snap.ts';
+import { type BoardCarry, type CarryPart, carryPart } from './carry/carry.ts';
 import { mountGapHandles } from './gap-handles.ts';
 import { type Carry, mountGuides, moveThings } from './guides.ts';
 import { mountMarquee } from './marquee.ts';
@@ -44,7 +47,9 @@ export type BoardView = {
   /** Makes the figure and the frame of `thing`; the one there already for a name the board has. */
   add(thing: Thing): ThingView;
   remove(name: string): void;
-  /** Puts a thing at another place (an undo, a redo): its figure moves, nothing loads. */
+  /** Keeps `thing`, whose marks (`home`, `variant`) changed, and shows them on its label. */
+  update(thing: Thing): void;
+  /** Puts a thing at another place (an undo, a redo): its figure moves there, held or not. */
   place(name: string, x: number, y: number): void;
   byFrame(frame: Frame): ThingView | undefined;
   frameOf(name: string): Frame | undefined;
@@ -61,6 +66,13 @@ export type BoardView = {
   placeDrawn(places: ReadonlyMap<string, Point>): Map<string, Point>;
   /** Hears the things one gesture (a label's drag, a gap handle) placed elsewhere, at its end. */
   onPlaced(listener: (places: ReadonlyMap<string, Point>) => void): void;
+  /** A drag carried onto the board moves `part` with the pointer from now on (plan 31). */
+  carry(part: CarryPart): BoardCarry;
+  /**
+   * Keeps the figure of `name` where it is drawn (over a card its element went into); the answer
+   * lets it go: to its place, or away when its thing went meanwhile.
+   */
+  hold(name: string): () => void;
 };
 
 export type BoardDeps = {
@@ -99,12 +111,14 @@ type Entry = {
   release: () => void;
   /** Stops the label's drag, for a thing that goes. */
   stop: () => void;
+  /** Kept where a carry left it (over the card its element went into), not at its place. */
+  held: boolean;
 };
 
 const nothing = (): void => undefined;
 
-/** A channel for a new thing: it only tells the frames of this page apart, nothing secret. */
-function newChannel(): string {
+/** A channel for a new frame: it only tells the frames of this page apart, nothing secret. */
+export function newChannel(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
   return channelOf(bytes);
@@ -176,6 +190,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   const across = (thing: Thing): number => origin.x + drawnX(thing.x, thing.card, span);
 
   function position(entry: Entry): void {
+    if (entry.held) return;
     const { thing } = entry.figure.view;
     entry.figure.at(across(thing), origin.y + thing.y);
     retool();
@@ -344,7 +359,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   };
 
   function make(thing: Thing, channel: string, waited: boolean): Entry {
-    const src = thingAddress(lead.element.src, channel, thing.name, thing.box);
+    const src = thingAddress(lead.element.src, channel, thing);
     const figure = createThingFigure({ thing, channel, src, texts });
     const { view } = figure;
     const stop = mountMove(figure.label, {
@@ -362,6 +377,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       }, NO_BOX_MS),
       release: waited ? deps.hold() : nothing,
       stop,
+      held: false,
     };
     view.figure.hidden = !editing();
     entries.set(thing.name, entry);
@@ -436,17 +452,36 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       clearTimeout(entry.timer);
       entry.release();
       entry.stop();
-      entry.figure.view.figure.remove();
+      // A held figure stays drawn until it is let go (`hold`).
+      if (!entry.held) entry.figure.view.figure.remove();
       list.remove(entry.figure.view.frame);
       measure();
       retool();
     },
+    update(thing) {
+      const entry = entries.get(thing.name);
+      if (!entry) return;
+      entry.figure.view.thing = thing;
+      entry.figure.marked(thing);
+    },
     place(name, x, y) {
       const entry = entries.get(name);
       if (!entry) return;
+      entry.held = false;
       entry.figure.view.thing = { ...entry.figure.view.thing, ...placeOf(x, y) };
       position(entry);
       measure();
+    },
+    carry: (part) => carryPart(part, { ...moves, origin: () => origin }),
+    hold(name) {
+      const entry = entries.get(name);
+      if (entry) entry.held = true;
+      return () => {
+        if (!entry?.held) return;
+        entry.held = false;
+        if (entries.get(name) === entry) position(entry);
+        else entry.figure.view.figure.remove();
+      };
     },
     byFrame: (frame) => views().find((view) => view.frame === frame),
     frameOf: (name) => entries.get(name)?.figure.view.frame,

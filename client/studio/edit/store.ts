@@ -193,6 +193,14 @@ export type EditorState = {
 };
 
 /** The element an op is about, for the change list and "Ask Claude"; `null` for section and file ops. */
+/** The ETags after an applied answer's: a file it removed (`''`) has none any more. */
+export function withEtags(
+  etags: Record<string, string>,
+  written: Record<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries({ ...etags, ...written }).filter(([, etag]) => etag));
+}
+
 export function elementOf(op: EditOp): string | null {
   if ('id' in op) return op.id;
   if ('first' in op) return op.first;

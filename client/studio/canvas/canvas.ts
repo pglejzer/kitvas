@@ -7,10 +7,9 @@
 // (`[data-canvas="scroll"]`) is the only thing that scrolls. The rules are in `zoom.ts`; this
 // file applies them.
 //
-// Plans 30 and 31: in Edit, where the page has a board, the scrolled area holds the cards, every
-// thing and the view, with one room past them (`../board/arrange/area.ts`): the board has no edge.
-// It is measured when a gesture ends and the cards keep their place on the screen; Preview and Fit
-// keep to the cards. Back, the minimap, sections and scrolling together are files beside this one.
+// Plans 30 and 31: in Edit, with a board, the scrolled area holds the cards, every thing and the
+// view, with room past them (`../board/arrange/area.ts`), measured when a gesture ends; Preview and
+// Fit keep to the cards. Back, the minimap, sections and scrolling together are files beside this.
 
 import type { CanvasFrameMessage, FrameBox } from '../../channel/canvas-protocol.ts';
 import { boardArea } from '../board/arrange/area.ts';
@@ -18,7 +17,7 @@ import { spread } from '../board/place.ts';
 import type { Frame } from '../frames.ts';
 import { emitShellKey, onShellKey } from '../shell/bus.ts';
 import type { CardSource } from './card-list.ts';
-import { contentCorner, sendLocate, sendScrollTo, sendZoom } from './frame-link.ts';
+import { contentCorner, createLocates, sendLocate, sendScrollTo, sendZoom } from './frame-link.ts';
 import { mountMinimap } from './minimap.ts';
 import { mountPan } from './pan.ts';
 import { createSectionAsk } from './sections.ts';
@@ -66,6 +65,8 @@ export type Canvas = {
   measure(): void;
   /** A box of a frame's viewport in the world's own pixels: a layout read (plan 31). */
   worldBox(frame: Frame, box: FrameBox): Box;
+  /** Where an element is in `frame` now, in world pixels, with no scrolling; `null`: not there. */
+  locate(frame: Frame, id: string): Promise<Box | null>;
   /** The section roots `frame` shows now, in world pixels, cut to the card; none in 300 ms: `[]`. */
   sections(frame: Frame): Promise<readonly Box[]>;
   /** The view: its centre in world pixels, and the zoom. */
@@ -110,7 +111,6 @@ export function mountCanvas(
   /** Every frame on the canvas, each once. */
   const all = (): Frame[] => [...new Set([...frames, ...(cards?.frames() ?? [])])];
   let gathering: Gathering | null = null;
-  // Plain consts, so the functions below keep them non-null.
   const { scroll, sizer, world } = parts;
   const region = main.querySelector<HTMLElement>('[data-shell="canvas"]') ?? scroll;
 
@@ -231,6 +231,7 @@ export function mountCanvas(
   });
   const together = mountTogether(main, cards);
   const sections = createSectionAsk();
+  const locates = createLocates();
 
   function tell(changed: boolean): void {
     strip.show(zoom, fitted);
@@ -384,8 +385,7 @@ export function mountCanvas(
     go({ x: inWorld.x + inWorld.width / 2, y: inWorld.y + inWorld.height / 2, zoom: next });
   }
 
-  // A pinch arrives as a wheel with `ctrlKey`; the browser's own zoom must not take it. A plain
-  // wheel is left alone: it scrolls the canvas.
+  // A pinch arrives as a wheel with `ctrlKey`, which the browser's zoom must not take.
   region.addEventListener(
     'wheel',
     (event) => {
@@ -396,8 +396,7 @@ export function mountCanvas(
     },
     { passive: false },
   );
-  // A scroll by the wheel, a trackpad or a scrollbar ended: the area holds the view again. A pan
-  // (`data-panning`, also on the minimap) measures once it ends.
+  // A scroll ended: the area holds the view again; a pan (`data-panning`) measures once it ends.
   scroll.addEventListener('scrollend', () => {
     if (boarded() && !scroll.hasAttribute('data-panning')) measure();
   });
@@ -447,6 +446,7 @@ export function mountCanvas(
           emitShellKey(message.key);
           break;
         case 'located':
+          if (locates.heard(frame, message.request, message.box)) break;
           if (message.request !== locating) break;
           if (gathering?.request === locating) gathered(frame, message.box);
           // The element is in view in its frame: zoom so that it fills most of the canvas.
@@ -490,6 +490,7 @@ export function mountCanvas(
     },
     measure,
     worldBox,
+    locate: (frame, id) => locates.ask(frame, id).then((box) => box && worldBox(frame, box)),
     sections: async (frame) => (await sections.ask(frame)).map((box) => worldBox(frame, box)),
     view,
     go,

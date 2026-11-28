@@ -15,6 +15,7 @@ import { MAX_PREVIEW, type PreviewChange } from '../../../../channel/edit-protoc
 import { choiceStoreOf } from '../../../options/choice.ts';
 import { inspect as readInspect } from '../../api.ts';
 import { boardEditing } from '../../board/board-edit.ts';
+import { codeChanged } from '../../board/board-sync.ts';
 import type { EditorContext } from '../../context.ts';
 import { uploadControl } from '../../insert/image-upload.ts';
 import { type EditorState, elementOf } from '../../store.ts';
@@ -430,7 +431,7 @@ export function mountProps(ctx: EditorContext): void {
 
   store.subscribe((state, previous) => {
     if (state.selection !== previous.selection) onSelection(state, previous);
-    if (state.selection[0] && state.etags !== previous.etags) refresh(state);
+    if (state.selection[0] && codeChanged(state.etags, previous.etags)) refresh(state);
     else if (scope === 'item' && state.selection[0]) {
       const next = itemReread(state, previous);
       scope = next.scope;

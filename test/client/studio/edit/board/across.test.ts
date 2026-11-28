@@ -5,6 +5,7 @@ import {
   inOps,
   outOps,
   putBackOps,
+  sourcesOf,
 } from '../../../../../client/studio/edit/board/across.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
 import type { Thing } from '../../../../../src/shared/values/board.ts';
@@ -90,23 +91,28 @@ test('outOps: a move adds the thing with its home and moves the element in, a co
 test('inOps: a move takes the thing away when the element was the only child of its root', () => {
   const slot = { anchor: `${ROOT}/h1`, place: 'after' } as const;
   const only = 'board/Button1:div/p';
-  assert.deepEqual(inOps(thing, only, slot, false, structure), [
+  assert.deepEqual(inOps(thing, only, slot, structure), [
     { op: 'moveElement', id: only, ...slot },
     { op: 'removeThing', name: 'Button1' },
   ]);
   // An element deeper in the thing, and one of two children, leave the thing on the board.
-  assert.deepEqual(inOps(thing, 'board/Button1:div/p/span', slot, false, structure), [
+  assert.deepEqual(inOps(thing, 'board/Button1:div/p/span', slot, structure), [
     { op: 'moveElement', id: 'board/Button1:div/p/span', ...slot },
   ]);
   const pair = { ...thing, name: 'Pair' };
-  assert.deepEqual(inOps(pair, 'board/Pair:div/p', slot, false, structure), [
+  assert.deepEqual(inOps(pair, 'board/Pair:div/p', slot, structure), [
     { op: 'moveElement', id: 'board/Pair:div/p', ...slot },
   ]);
-  const source = { source: '<p/>', file: 'src/tsx/board/Button1.tsx' };
-  assert.deepEqual(inOps(thing, only, slot, true, structure, source), [
-    { op: 'insertElement', ...slot, source: '<p/>', from: 'src/tsx/board/Button1.tsx' },
+});
+
+test('sourcesOf keeps the code and the file of each element the server answered', () => {
+  const file = 'src/tsx/sections/Hero.tsx';
+  const body = { id: `${ROOT}/p`, file, hash: 'a'.repeat(16), source: '<p/>' };
+  const sources = sourcesOf([
+    { ok: true, status: 200, body },
+    { ok: false, status: 404, code: 'EDIT_NOT_FOUND' },
   ]);
-  assert.deepEqual(inOps(thing, only, slot, true, structure), []);
+  assert.deepEqual([...sources], [[`${ROOT}/p`, { source: '<p/>', file }]]);
 });
 
 test('putBackOps is null with no home and when the anchor is gone', () => {

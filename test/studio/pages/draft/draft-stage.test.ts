@@ -154,10 +154,34 @@ test('compare has the summary the script fills, floating outside the scroller', 
   }
 });
 
+test('compare has the overlay and swipe controls with the compare words, shown', () => {
+  const other = SRC.replace('v3', 'v1');
+  const text = stage(input({ compare: { version: 1, built: true, src: other } })).text;
+  const controls = /<div class="k-pop k-pill cmp-controls"[^>]*>/.exec(text)?.[0] ?? '';
+  assert.ok(controls.includes('data-overlay-controls'));
+  assert.ok(!controls.includes('hidden'));
+  for (const mode of ['side', 'overlay', 'swipe']) {
+    const words = escapeHtml(t(`studio.compare.${mode}`));
+    assert.ok(text.includes(`data-overlay-mode="${mode}" aria-pressed="false">${words}</button>`));
+  }
+  const slider = /<input class="cmp-opacity"[^>]*>/.exec(text)?.[0] ?? '';
+  assert.ok(slider.includes('data-overlay-amount') && slider.includes('value="50"'));
+  assert.ok(slider.includes(`aria-label="${escapeHtml(t('studio.compare.opacity'))}"`));
+  assert.ok(!text.includes('style='));
+});
+
+test('the editor with a board has the same controls hidden; without a board, none', () => {
+  const withBoard = stage(input({ board: [] })).text;
+  assert.match(withBoard, /<div class="k-pop k-pill cmp-controls"[^>]* hidden>/);
+  assert.equal(count(withBoard, 'data-overlay-mode='), 3);
+  assert.ok(!stage(input()).text.includes('data-overlay-controls'));
+});
+
 test('a compared version that is not built says so in its card, with the command to build it', () => {
   const text = stage(input({ compare: { version: 1, built: false, src: SRC } })).text;
   assert.equal(count(text, '<iframe '), 1);
   assert.equal(count(text, '<figure class="card-box"'), 2);
+  assert.ok(!text.includes('data-overlay-controls'));
   assert.ok(text.includes('<div class="k-empty cmp-empty">'));
   assert.ok(text.includes(escapeHtml(t('studio.draft.notBuilt', { version: 1 }))));
   assert.ok(text.includes('<div class="k-cmd"><code>kitvas build shop</code>'));

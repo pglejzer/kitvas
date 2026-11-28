@@ -14,7 +14,8 @@ import { isMac } from '../../shell/shortcuts.ts';
 import { aiControl } from '../ai/control.ts';
 import { variantKey } from '../ai/requests.ts';
 import { boardView } from '../board/board-access.ts';
-import { thingOfId } from '../board/board-ops.ts';
+import { boardEditing } from '../board/board-edit.ts';
+import { thingOfId, thingOfRoot } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
 import { toPageBox } from '../structure/menu-place.ts';
@@ -160,6 +161,9 @@ export function mountSelTools(ctx: EditorContext): void {
     step: (by) => void step(by),
     discard,
     apply: () => void applyShown(),
+    layOut: () => {
+      if (pillView !== null) void aiControl()?.layOut(pillView.ref.request);
+    },
   });
   bar.element.hidden = true;
   pill.element.hidden = true;
@@ -202,6 +206,13 @@ export function mountSelTools(ctx: EditorContext): void {
     delete element.dataset.away;
   }
 
+  /** The selection is one of Claude's variant things: Use, and why it is off. */
+  function barUseOf(state: EditorState): { reason: string | null } | null {
+    const [id] = state.selection;
+    const name = state.selection.length === 1 && id !== undefined ? thingOfRoot(id) : null;
+    return name === null ? null : boardEditing(ctx).variantUse(name);
+  }
+
   function once(): void {
     // The Claude tab sets its control when it mounts; it may come after this.
     const control = aiControl();
@@ -216,8 +227,10 @@ export function mountSelTools(ctx: EditorContext): void {
     const visible = open && state.menu === null;
     const showPill = visible && pillView !== null;
     const showBar = visible && !showPill;
-    if (showBar && (barDirty || bar.element.hidden)) {
-      bar.render(barModel(state, mac));
+    // A variant thing's Use may turn on or off with its request, so that bar is drawn each time.
+    const use = showBar ? barUseOf(state) : null;
+    if (showBar && (barDirty || bar.element.hidden || use !== null)) {
+      bar.render(barModel(state, mac), use);
       barDirty = false;
     }
     if (showPill && pillView) pill.render(pillView, state.busy || applying);

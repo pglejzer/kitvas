@@ -185,6 +185,11 @@ export function mountPan(scroll: HTMLElement, shield: HTMLElement | null, ended:
     if (event.button === 1) event.preventDefault();
   });
   scroll.addEventListener('pointerdown', (event) => {
+    // A press on the empty board takes the keys from a panel's control (a palette tile just
+    // dragged): the arrows and the board's shortcuts reach the board. The pan's own press keeps
+    // the browser from doing it.
+    const focused = scroll.ownerDocument?.activeElement;
+    if (focused && isGround(event.target) && focused instanceof HTMLElement) focused.blur();
     // The shield's press comes here too, already a pan.
     if (drag) return;
     if (event.button === 1) {

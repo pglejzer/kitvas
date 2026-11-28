@@ -18,16 +18,13 @@ import { isCanvasFrame } from '../../channel/canvas-protocol.ts';
 import { isEditFrameMessage } from '../../channel/edit-protocol.ts';
 import { isLiveFrame } from '../../channel/live-protocol.ts';
 import type { ElementSnapshot } from '../../channel/protocol.ts';
-import { mountBoard } from '../board/board.ts';
 import { type Canvas, mountCanvas } from '../canvas/canvas.ts';
 import { createCardList, frameWidth } from '../canvas/card-list.ts';
 import { type Cards, mountCards } from '../canvas/cards.ts';
 import { mountFit } from '../canvas/fit/mount.ts';
+import { mountCompare } from '../canvas/overlay.ts';
 import { mountWidth, type WidthControl } from '../canvas/width-control.ts';
 import { isPlainClick } from '../clicks.ts';
-import { provideBoard } from '../edit/board/board-access.ts';
-import { spacingTokens } from '../edit/board/board-edit.ts';
-import { rootOf, thingOfRoot } from '../edit/board/board-ops.ts';
 import { CHECKS_SWAPPED_EVENT } from '../edit/live/check.ts';
 import { type Editor, startEditor } from '../edit/start.ts';
 import {
@@ -43,7 +40,8 @@ import {
 import { type LensPage, mountLens } from '../lens/mount.ts';
 import { reloadWhenJobsEnd } from '../live/live.ts';
 import { mountOptions } from '../options/row.ts';
-import { diffElements, type ElementDiff } from './diff.ts';
+import { mountDraftBoard } from './board-mount.ts';
+import { diffElements, type ElementDiff, removedMarks } from './diff.ts';
 import { markStateOption, sameOriginHref, stateLinkOf, swapSections, writeSummary } from './dom.ts';
 import { pageMarks } from './marks.ts';
 import type { Opening } from './opening.ts';
@@ -111,8 +109,10 @@ const findingsHidden = (page: Page): boolean =>
 function refreshMarks(page: Page): void {
   page.lensChanged();
   const frame = currentFrame(page);
-  if (!frame?.ready) return;
-  sendMarks(frame, pageMarks(page.diff));
+  if (frame?.ready) sendMarks(frame, pageMarks(page.diff));
+  // What only the compared side has is marked there, in the second tone (plan 31).
+  const before = page.frames.find((item) => item.role === 'before');
+  if (before?.ready) sendMarks(before, removedMarks(page.diff));
 }
 
 /** The cards the lenses draw on: the width shown and the cards beside it, never a compared one. */
@@ -283,19 +283,6 @@ function onClick(page: Page, event: MouseEvent): void {
   switchState(page, state, href);
 }
 
-/** A click on a thing's label picks its root, as a click in the thing's frame picks an element. */
-function pickRoot(editor: Editor, frame: Frame, name: string, add: boolean): void {
-  const id = rootOf(name);
-  editor.receive({ kitvas: 1, channel: frame.channel, type: 'pick', id, add, double: false });
-}
-
-/** The things the board's rectangle touched join the selection by their roots (plan 31). */
-function pickThings(editor: Editor, names: readonly string[]): void {
-  const { selection, copies } = editor.store.get();
-  const added = names.map(rootOf).filter((id) => !selection.includes(id));
-  if (added.length > 0) editor.store.set({ selection: [...selection, ...added], copies });
-}
-
 /** The editor's zoom is the canvas zoom, and "zoom to selection" reads the editor's selection. */
 function joinEditor(canvas: Canvas, editor: Editor): void {
   const { store } = editor;
@@ -374,27 +361,15 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   const editor = current && !page.compare ? startEditor(main, current) : undefined;
   if (canvas && editor) joinEditor(canvas, editor);
   if (editor) options?.joinEditor(editor.store);
-  // Plan 30: the board beside the cards, where the server wrote one; the editor reaches it there.
-  const board =
+  // Plans 30 and 31: the board beside the cards, where the server wrote one, and its carry.
+  const onBoard =
     current && list && canvas && editor
-      ? mountBoard({
-          main,
-          lead: current,
-          list,
-          canvas,
-          hold: () => opening.hold(),
-          pick: (frame, name, add) => pickRoot(editor, frame, name, add),
-          pickMany: (names) => pickThings(editor, names),
-          selected: () => editor.store.get().selection.flatMap((id) => thingOfRoot(id) ?? []),
-          onSelect: (listener) => {
-            editor.store.subscribe((state, previous) => {
-              if (state.selection !== previous.selection) listener();
-            });
-          },
-          tokens: () => spacingTokens(editor.store.get().edit?.tokens ?? []),
-        })
+      ? mountDraftBoard(main, current, list, canvas, editor, opening)
       : undefined;
-  if (board) provideBoard(board);
+  const board = onBoard?.board;
+  const carry = onBoard?.carry;
+  // Compare lays one side over the other (plan 31, `../canvas/overlay.ts`).
+  if (page.compare) mountCompare(main);
   if (editor?.store.get().on === true) {
     // The page opens in Edit: the screen waits for the tree the Layers pane draws.
     const listed = opening.hold();
@@ -446,8 +421,10 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
       return;
     }
     if (isEditFrameMessage(message)) {
-      // Every width card is the version shown; the bridge tells them apart by channel.
-      if (frame.role === 'current') editor?.receive(message);
+      // Every width card is the version shown; the bridge tells them apart by channel. A drag
+      // past a card's edge is the page's (`../board/carry/`), from whichever card it left.
+      if (message.type === 'carry') carry?.hear(frame, message);
+      else if (frame.role === 'current') editor?.receive(message);
       return;
     }
     if (isLiveFrame(message)) {

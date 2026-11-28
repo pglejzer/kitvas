@@ -129,7 +129,7 @@ test('a thing keeps the place it came from and the variant it shows; a mark that
   const home = { anchor: 'sections/Hero:section/h1', place: 'after' };
   const variant = { request: 'r1', index: 2 };
   const thing = { name: 'PriceCard', x: 0, y: 0, box: 320, card: 1280, channel: CHANNEL };
-  assert.deepEqual(boardData(JSON.stringify([{ ...thing, home, variant }]))[0]?.thing, {
+  assert.deepEqual(boardData(JSON.stringify([{ ...thing, home, variant, fit: true }]))[0]?.thing, {
     name: 'PriceCard',
     x: 0,
     y: 0,
@@ -137,8 +137,14 @@ test('a thing keeps the place it came from and the variant it shows; a mark that
     card: 1280,
     home,
     variant,
+    fit: true,
   });
-  const odd = { ...thing, home: { anchor: 'x', place: 'inside' }, variant: { request: 'r1' } };
+  const odd = {
+    ...thing,
+    home: { anchor: 'x', place: 'inside' },
+    variant: { request: 'r1' },
+    fit: 'yes',
+  };
   assert.deepEqual(boardData(JSON.stringify([odd]))[0]?.thing, {
     name: 'PriceCard',
     x: 0,

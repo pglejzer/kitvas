@@ -4,6 +4,7 @@ import type { EditStudioBody } from '../../../../../client/channel/edit-protocol
 import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
 import {
   cardUnder,
+  dragTo,
   forwardDrag,
   toFramePoint,
 } from '../../../../../client/studio/edit/select/forward.ts';
@@ -105,4 +106,21 @@ test('a drag into another card ends in the card it leaves and starts again in th
   );
   assert.deepEqual(tablet.posted[0]?.source, source, 'the new card gets what is carried');
   assert.equal(tablet.posted[0]?.channel, tablet.frame.channel);
+});
+
+test('dragTo sends one drag to the card named: the edit card through the bridge', () => {
+  const phone = cardAtLeft('p', 0);
+  const tablet = cardAtLeft('t', 300);
+  const sent: EditStudioBody[] = [];
+  const bridge = { frame: phone.frame, send: (body: EditStudioBody) => sent.push(body) };
+  const ctx = { bridge } as unknown as EditorContext;
+  const source = { kind: 'move' as const, ids: ['sections/Hero:Stack/Text'] };
+  dragTo(ctx, tablet.frame, 'start', { x: 5, y: 6 }, source);
+  dragTo(ctx, phone.frame, 'cancel', { x: 7, y: 8 }, null);
+  assert.deepEqual(
+    tablet.posted.map(({ phase, x, source: carried }) => [phase, x, carried]),
+    [['start', 5, source]],
+  );
+  assert.deepEqual(sent, [{ type: 'drag', phase: 'cancel', source: null, x: 7, y: 8 }]);
+  assert.deepEqual(phone.posted, []);
 });

@@ -2,6 +2,8 @@
 // the ask bar sends through it, the variant pill shows and applies through it. The tab fills it
 // when it mounts (`setAiControl`); a tool that finds none (the tab is not on the page) is off.
 
+import type { EditOp } from '../../../../src/edit/index.ts';
+
 /** One variant of an answered request, as the pill names it. */
 export type VariantRef = {
   /** `variantKey(request, index)` of `requests.ts`. */
@@ -24,8 +26,18 @@ export type AiControl = {
   variantsFor(selection: readonly string[]): VariantRef[];
   /** Holds a variant on the canvas until `show(null)`, an apply, or a change of the selection. */
   show(key: string | null): void;
-  /** Applies a variant as one gesture. False when it was not applied. */
-  apply(key: string): Promise<boolean>;
+  /**
+   * Applies a variant as one gesture; `also` goes in the same request after its edits (Use on the
+   * board takes the request's things away with it). False when it was not applied.
+   */
+  apply(key: string, also?: readonly EditOp[]): Promise<boolean>;
+  /** A variant by its key as the tab has it now; `null` when the tab holds no card of it. */
+  refOf(key: string): VariantRef | null;
+  /**
+   * Lays out every variant of an answered request as things on the board, one undo step (plan 31,
+   * CC3). False when nothing was laid out.
+   */
+  layOut(request: string): Promise<boolean>;
   /** Hears every change of what `variantsFor` answers and of what the canvas shows. */
   onChange(listener: () => void): () => void;
 };

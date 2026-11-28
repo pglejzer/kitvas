@@ -9,8 +9,27 @@
 import type { Thing } from '../../../src/shared/values/board.ts';
 import type { Reach } from '../../channel/protocol.ts';
 import { frameHeight } from '../canvas/width.ts';
+import { text } from '../edit/texts.ts';
 import type { Frame } from '../frames.ts';
 import { type Cut, cutOf } from './place.ts';
+
+/** What a press on a button of the label tells (bubbling from the figure, detail `{ name, act }`). */
+export const THING_ACT = 'kitvas:thing-act';
+
+export type ThingAct = 'put-back' | 'use' | 'discard' | 'compare';
+
+const WORDS: Record<ThingAct, string> = {
+  'put-back': 'board.putBack',
+  use: 'board.variant.use',
+  discard: 'board.variant.discard',
+  compare: 'board.variant.compare',
+};
+
+/** What a label offers: Use, Discard and Compare for a variant of Claude's, Put back for a thing with a home. */
+export function actsOf(thing: Thing): ThingAct[] {
+  if (thing.variant !== undefined) return ['use', 'discard', 'compare'];
+  return thing.home === undefined ? [] : ['put-back'];
+}
 
 /** A thing on the board as the editor sees it: where it lies, its frame and its figure. */
 export type ThingView = { thing: Thing; frame: Frame; figure: HTMLElement };
@@ -29,7 +48,28 @@ export type ThingFigure = {
   told(width: number, height: number, reach: Reach): void;
   /** The thing cannot be drawn: the label says so, and what was shown stays. */
   cannot(on: boolean): void;
+  /** The thing's marks changed: the label shows the buttons that go with them. */
+  marked(thing: Thing): void;
 };
+
+/** A button of the label off with its reason as its title, or on (`null`). A press on an off one does nothing. */
+export function showAct(figure: HTMLElement, act: ThingAct, reason: string | null): void {
+  const one = figure.querySelector<HTMLElement>(`[data-act="${act}"]`);
+  if (!one) return;
+  one.setAttribute('aria-disabled', String(reason !== null));
+  one.title = reason ?? '';
+}
+
+/** A variant thing's label from its request: the variant's name, and why Use is off. */
+export function showVariant(
+  figure: HTMLElement,
+  label: string | null,
+  reason: string | null,
+): void {
+  const lead = figure.querySelector('.board-variant');
+  if (lead && label !== null) lead.textContent = text('board.variant.label', { label });
+  showAct(figure, 'use', reason);
+}
 
 const NO_REACH: Reach = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -57,7 +97,8 @@ export function createThingFigure(input: {
   label.tabIndex = -1;
   const said = span('board-said', texts.cannot);
   said.hidden = true;
-  label.append(span('board-name', thing.name), said);
+  const marks = span('board-marks', '');
+  label.append(span('board-name', thing.name), said, marks);
   const box = document.createElement('div');
   box.className = 'board-cut';
   const element = document.createElement('iframe');
@@ -92,6 +133,37 @@ export function createThingFigure(input: {
   // Until the frame tells its box: the box's width, nothing of its height, the label alone.
   told(thing.box, 0, NO_REACH);
 
+  function button(act: ThingAct): HTMLButtonElement {
+    const one = document.createElement('button');
+    one.type = 'button';
+    one.className = 'k-btn board-act';
+    one.dataset.act = act;
+    one.textContent = text(WORDS[act]);
+    // The label is the thing's move handle: a press on a button is none of its moves.
+    one.addEventListener('pointerdown', (event) => event.stopPropagation());
+    one.addEventListener('click', () => {
+      if (one.getAttribute('aria-disabled') === 'true') return;
+      const detail = { name: thing.name, act };
+      figure.dispatchEvent(new CustomEvent(THING_ACT, { bubbles: true, detail }));
+    });
+    return one;
+  }
+
+  function marked(next: Thing): void {
+    // Until the request is read: the variant's place; `showVariant` puts its name.
+    const lead =
+      next.variant === undefined
+        ? []
+        : [
+            span(
+              'board-variant',
+              text('board.variant.label', { label: `${next.variant.index + 1}` }),
+            ),
+          ];
+    marks.replaceChildren(...lead, ...actsOf(next).map(button));
+  }
+  marked(thing);
+
   return {
     view: { thing, frame: { role: 'current', channel, element, ready: false }, figure },
     label,
@@ -104,5 +176,6 @@ export function createThingFigure(input: {
       said.hidden = !on;
       figure.toggleAttribute('data-cannot', on);
     },
+    marked,
   };
 }

@@ -15,6 +15,7 @@ import { frameMessage } from '../../frames.ts';
 import { sourceOf } from '../../live/job-events.ts';
 import { onStudioEvent } from '../../live/live.ts';
 import { type Answer, getStructure } from '../api.ts';
+import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import { afterOtherChange } from '../sync/match.ts';
 import { text } from '../texts.ts';
@@ -115,7 +116,7 @@ export function createStructureSync(
       pump();
     }
     // New ETags: an applied edit, a file someone else wrote, or the edit state read again.
-    if (state.etags !== previous.etags) changed();
+    if (codeChanged(state.etags, previous.etags)) changed();
   });
 
   pump();

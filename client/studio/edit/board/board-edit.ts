@@ -7,21 +7,30 @@
 
 import type { EditOp, TokenOption } from '../../../../src/edit/index.ts';
 import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
+import type { EditOutcome } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import { aligned, distributed, tidied } from '../../board/arrange/align.ts';
 import type { SpacingToken } from '../../board/arrange/snap.ts';
 import type { BoardView } from '../../board/board.ts';
+import { standIn } from '../../board/carry/carry.ts';
 import { worldPoint } from '../../board/place.ts';
+import { showAct, showVariant, THING_ACT, type ThingAct } from '../../board/thing-view.ts';
+import { compareWithElement } from '../../canvas/overlay.ts';
 import type { Point } from '../../canvas/zoom.ts';
-import { getSubtree } from '../api.ts';
+import { aiControl } from '../ai/control.ts';
+import { variantKey } from '../ai/requests.ts';
+import { getPalette, getSubtree } from '../api.ts';
 import type { EditorContext } from '../context.ts';
+import { previewOf } from '../insert/previews.ts';
 import type { Item } from '../insert/rules.ts';
 import { pxOf, tokensFor } from '../props/values/steps.ts';
 import { text } from '../texts.ts';
+import { putBackOps } from './across.ts';
 import { boardView } from './board-access.ts';
 import {
   type ArrangeHow,
   allThingRoots,
   boardKey,
+  COPY_GAP,
   copyOps,
   dropOnStage,
   newThing,
@@ -35,6 +44,8 @@ import {
 import { diffBoard, thingsAfter } from './board-sync.ts';
 import { createNudge } from './nudge.ts';
 
+type Mark = NonNullable<Thing['variant']>;
+
 export type BoardEditing = {
   /** A palette item released at `point` (page pixels); `true` when the empty stage took it. */
   dropItem(item: Item, point: { x: number; y: number }): boolean;
@@ -44,6 +55,18 @@ export type BoardEditing = {
   arrange(how: ArrangeHow): boolean;
   /** Moves the selected things `dx`, `dy` world pixels; `false` with anything else selected. */
   nudge(dx: number, dy: number): boolean;
+  /** The element of a thing with a `home` to its place in the page; `false` when it was not put back. */
+  putBack(name: string): Promise<boolean>;
+  /** A variant of Claude's on the page in place of its element, its request's things gone, one request. */
+  use(name: string): Promise<boolean>;
+  /** A variant thing taken off the board. */
+  discard(name: string): Promise<boolean>;
+  /** Why Use is off for `name` (`null`: it is on); `null` as a whole when `name` is no variant thing. */
+  variantUse(name: string): { reason: string | null } | null;
+  /** Where Claude's row of variants starts (right of the cards), their card width, the names in use. */
+  rowStart(): { at: Point; card: number; taken: string[] } | null;
+  /** Things written in one request, the figures following; `null` without a board or an answer. */
+  lay(ops: EditOp[], label: string): Promise<EditOutcome | null>;
 };
 
 /**
@@ -74,46 +97,98 @@ export function boardEditing(ctx: EditorContext): BoardEditing {
 function createBoardEditing(ctx: EditorContext): BoardEditing {
   const { store, bridge, history } = ctx;
   let attached: BoardView | null = null;
-  /** The things as the editor last wrote or heard them, and the board file's ETag that goes with them. */
-  let current: Thing[] = [];
+  /** The board file's ETag the editor last wrote or heard, and the things that go with each one it knows. */
   let tag = store.get().etags[BOARD_FILE] ?? '';
   const known = new Map<string, Thing[]>();
   // A run of arrow presses is written once, as a gesture's places are.
   const nudges = createNudge({ view: () => attach(), commit: (places) => place(places) });
 
-  /** Makes the figures match `next`: moves, adds and removes, never a load of a page card. */
+  /** The things as the figures show them now. */
+  const shown = (view: BoardView): Thing[] => view.things().map((one) => one.thing);
+
+  /** Makes the figures match `next`: moves, adds, removes and marks, never a load of a page card. */
   function follow(view: BoardView, next: Thing[]): void {
-    const change = diffBoard(current, next);
-    current = next;
+    const change = diffBoard(shown(view), next);
     for (const name of change.remove) view.remove(name);
     for (const thing of change.place) view.place(thing.name, thing.x, thing.y);
     for (const thing of change.add) view.add(thing);
+    for (const thing of change.mark) view.update(thing);
+    refresh(view);
   }
 
   function attach(): BoardView | null {
     const view = boardView();
     if (view === null || view === attached) return view;
     attached = view;
-    current = view.things().map((one) => one.thing);
     tag = store.get().etags[BOARD_FILE] ?? '';
-    known.set(tag, current);
+    known.set(tag, shown(view));
     view.onPlaced(place);
+    refresh(view);
     return view;
   }
 
-  /** Writes `ops` after a run of nudges still to be written; the figures follow once applied. */
-  async function commit(ops: EditOp[], label: string, select: boolean): Promise<boolean> {
-    const view = attach();
-    if (view === null) return false;
-    nudges.flush();
-    const outcome = await history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
-    if (outcome?.outcome !== 'applied') return false;
-    // Read after the answer: a request that waited behind another builds on what that one made.
-    const expected = thingsAfter(current, ops);
-    tag = store.get().etags[BOARD_FILE] ?? tag;
+  /** The figures follow `ops` once written: read after the answer, on what the board shows. */
+  function settle(view: BoardView, ops: EditOp[]): void {
+    const expected = thingsAfter(shown(view), ops);
+    tag = store.get().etags[BOARD_FILE] ?? '';
     known.set(tag, expected);
     follow(view, expected);
-    return true;
+  }
+
+  /** Writes `ops` after a run of nudges still to be written; the figures follow once applied. */
+  async function commit(
+    ops: EditOp[],
+    label: string,
+    select: boolean,
+  ): Promise<EditOutcome | null> {
+    const view = attach();
+    if (view === null) return null;
+    nudges.flush();
+    const outcome = await history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
+    if (outcome?.outcome === 'applied') settle(view, ops);
+    return outcome;
+  }
+
+  const applied = async (written: Promise<EditOutcome | null>): Promise<boolean> =>
+    (await written)?.outcome === 'applied';
+
+  /** Why Put back cannot put `thing` back now: its place is gone, or no element of it is read. */
+  function goneReason(thing: Thing): string | null {
+    const { structure } = store.get();
+    const element = structure?.elements.find((entry) => entry.parent === rootOf(thing.name));
+    if (structure === null || element === undefined) return text('board.putBack.gone');
+    return putBackOps(thing, element.id, structure) === null ? text('board.putBack.gone') : null;
+  }
+
+  /** Why Use is off for a variant: its request is out of date, applied, gone or not ready. */
+  function stateOfUse(mark: Mark): { label: string | null; reason: string | null } {
+    const ref = aiControl()?.refOf(variantKey(mark.request, mark.index)) ?? null;
+    if (ref?.ready) return { label: ref.label, reason: null };
+    return { label: ref?.label ?? null, reason: ref?.reason ?? text('board.variant.stale') };
+  }
+
+  /** The labels' buttons say whether they work now (a place gone, a request out of date). */
+  function refresh(view: BoardView): void {
+    for (const { thing, figure } of view.things()) {
+      if (thing.variant !== undefined) {
+        const { label, reason } = stateOfUse(thing.variant);
+        showVariant(figure, label, reason);
+      } else if (thing.home !== undefined) {
+        showAct(figure, 'put-back', goneReason(thing));
+      }
+    }
+  }
+
+  let hearing = false;
+  /** The Claude tab tells when a variant can no longer be used. */
+  function hear(): void {
+    const control = aiControl();
+    if (hearing || control === null) return;
+    hearing = true;
+    control.onChange(() => {
+      const view = attach();
+      if (view !== null) refresh(view);
+    });
   }
 
   /** Things one gesture placed, in one request. */
@@ -123,17 +198,27 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
   }
 
   // An undo or a redo brings the board file back to an ETag it had before: the figures go with it.
-  store.subscribe((state) => {
+  store.subscribe((state, previous) => {
     const view = attach();
+    hear();
+    if (view === null) return;
+    if (
+      state.structure !== previous.structure ||
+      state.requests !== previous.requests ||
+      state.edit !== previous.edit
+    ) {
+      refresh(view);
+    }
     const now = state.etags[BOARD_FILE] ?? '';
-    if (view === null || now === tag) return;
+    if (now === tag) return;
     // The first ETag heard (the edit state, read after the board was joined) is the file the page
     // drew the things from.
     const first = tag === '';
     tag = now;
-    const things = known.get(now);
+    // No board file is no thing.
+    const things = now === '' ? [] : known.get(now);
     if (things !== undefined) follow(view, things);
-    else if (first) known.set(now, current);
+    else if (first) known.set(now, shown(view));
   });
 
   /** What a drop may land in: the page's cards and the things' figures (a thing's frame is wider than its cut). */
@@ -145,6 +230,10 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     );
   }
 
+  /** The width of the card the person edits in: the box a new thing takes. */
+  const cardWidth = (): number =>
+    bridge.cards?.widthOf(bridge.frame) ?? (Number(bridge.frame.element.width) || 0);
+
   function dropItem(item: Item, point: { x: number; y: number }): boolean {
     const view = attach();
     const made = stageSource(item);
@@ -154,13 +243,21 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (!overEmptyStage(cardRects(view), point)) return false;
     // The box takes the width of the card the person edits in; the place is read back from where
     // the board draws it, from the top left of the lead card.
-    const card = bridge.cards?.widthOf(bridge.frame) ?? (Number(bridge.frame.element.width) || 0);
+    const card = cardWidth();
     const drawn = worldPoint(point, view.lead.element.getBoundingClientRect(), store.get().zoom);
     const at = view.placeAt(drawn, card);
     const taken = view.things().map((one) => one.thing.name);
-    const thing = newThing(made.base, taken, at, card);
+    // A component from the palette has no width of its own in a page: its box hugs it.
+    const thing: Thing = { ...newThing(made.base, taken, at, card), fit: true };
     const label = text('palette.insert', { name: made.base });
-    void commit(dropOnStage(thing, made.source), label, true);
+    // The component's catalog picture stands at the place until the new thing's frame draws.
+    const component = item.kind === 'component' ? item.component.name : null;
+    const palette = component === null ? null : getPalette(ctx.slug);
+    void commit(dropOnStage(thing, made.source), label, true).then(async (outcome) => {
+      const answer = outcome?.outcome === 'applied' ? await palette : null;
+      const src = answer?.ok && component ? previewOf(answer.body.previews, component) : null;
+      if (src !== null) standIn(view, thing.name, src);
+    });
     return true;
   }
 
@@ -243,5 +340,99 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     return true;
   }
 
-  return { dropItem, key, arrange, nudge };
+  const thingNamed = (view: BoardView, name: string) =>
+    view.things().find((one) => one.thing.name === name);
+
+  async function putBack(name: string): Promise<boolean> {
+    const view = attach();
+    const found = view === null ? undefined : thingNamed(view, name);
+    const { structure } = store.get();
+    const element = structure?.elements.find((entry) => entry.parent === rootOf(name));
+    if (found === undefined || structure === null || element === undefined) return false;
+    const ops = putBackOps(found.thing, element.id, structure);
+    return ops !== null && applied(commit(ops, text('board.putBack'), false));
+  }
+
+  async function use(name: string): Promise<boolean> {
+    const view = attach();
+    const mark = view === null ? undefined : thingNamed(view, name)?.thing.variant;
+    const control = aiControl();
+    if (view === null || mark === undefined || control === null) return false;
+    // Every variant of the request goes with the one used: the answer is taken.
+    const ops: EditOp[] = view
+      .things()
+      .filter((one) => one.thing.variant?.request === mark.request)
+      .map((one): EditOp => ({ op: 'removeThing', name: one.thing.name }));
+    const done = await control.apply(variantKey(mark.request, mark.index), ops);
+    if (done) settle(view, ops);
+    return done;
+  }
+
+  function discard(name: string): Promise<boolean> {
+    return applied(commit([{ op: 'removeThing', name }], text('board.variant.discard'), false));
+  }
+
+  /** The element a variant thing's request is about, laid over by Compare. */
+  function compare(name: string): void {
+    const view = attach();
+    const found = view === null ? undefined : thingNamed(view, name);
+    const request = found?.thing.variant?.request;
+    const element = store.get().requests.find((one) => one.id === request)?.elements[0];
+    if (found !== undefined && element !== undefined) compareWithElement(found, element);
+  }
+
+  const ACTS: Record<ThingAct, (name: string) => unknown> = {
+    'put-back': putBack,
+    use,
+    discard,
+    compare,
+  };
+  // The buttons of a label tell, from its figure, what was pressed on which thing.
+  if (typeof document !== 'undefined') {
+    document.addEventListener(THING_ACT, (event) => {
+      const detail: unknown = event instanceof CustomEvent ? event.detail : null;
+      if (typeof detail !== 'object' || detail === null) return;
+      const { name, act } = detail as { name?: unknown; act?: unknown };
+      if (typeof name === 'string' && typeof act === 'string' && Object.hasOwn(ACTS, act)) {
+        void ACTS[act as ThingAct](name);
+      }
+    });
+  }
+
+  function variantUse(name: string): { reason: string | null } | null {
+    const view = attach();
+    const mark = view === null ? undefined : thingNamed(view, name)?.thing.variant;
+    return mark === undefined ? null : { reason: stateOfUse(mark).reason };
+  }
+
+  function rowStart(): { at: Point; card: number; taken: string[] } | null {
+    const view = attach();
+    if (view === null) return null;
+    const lead = view.lead.element.getBoundingClientRect();
+    const pages = bridge.frames().filter((frame) => view.byFrame(frame) === undefined);
+    const right = Math.max(
+      lead.right,
+      ...pages.map((frame) => frame.element.getBoundingClientRect().right),
+    );
+    const drawn = worldPoint({ x: right, y: lead.top }, lead, store.get().zoom);
+    const card = cardWidth();
+    return {
+      at: view.placeAt({ x: drawn.x + COPY_GAP, y: drawn.y }, card),
+      card,
+      taken: view.things().map((one) => one.thing.name),
+    };
+  }
+
+  return {
+    dropItem,
+    key,
+    arrange,
+    nudge,
+    putBack,
+    use,
+    discard,
+    variantUse,
+    rowStart,
+    lay: (ops, label) => commit(ops, label, false),
+  };
 }

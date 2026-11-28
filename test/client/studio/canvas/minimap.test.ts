@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, mock, test } from 'node:test';
 import {
   fromMap,
-  holds,
+  MAP_AWAKE_MS,
   MAP_SIZE,
   mapOf,
   mountMinimap,
@@ -30,13 +30,6 @@ test('a box goes onto the map and a point of the map back into the world', () =>
   const area = box(-1000, -500, 4000, 2800);
   assert.deepEqual(onMap(box(0, 0, 1000, 700), area, 0.05), box(50, 25, 50, 35));
   assert.deepEqual(fromMap({ x: 50, y: 25 }, area, 0.05), { x: 0, y: 0 });
-});
-
-test('the map hides while the view holds every card and thing', () => {
-  const view = box(0, 0, 1000, 800);
-  assert.ok(holds(view, [box(10, 10, 390, 700), box(500, 20, 100, 100)]));
-  assert.ok(!holds(view, [box(10, 10, 390, 700), box(900, 20, 200, 100)]));
-  assert.ok(holds(view, []));
 });
 
 test('the map keeps clear of the zoom pill and under the bottom row', () => {
@@ -113,7 +106,7 @@ beforeEach(() => {
     world: { querySelectorAll: () => [] } as unknown as HTMLElement,
     shown: () => true,
     area: () => AREA,
-    things: () => [box(2000, 0, 100, 100)],
+    things: () => [box(-500, 0, 100, 100), box(2000, 0, 100, 100)],
     view: () => view,
     jump: () => {
       jumps += 1;
@@ -126,9 +119,19 @@ beforeEach(() => {
   map = region.kids[0] ?? new Part();
   minimap.draw();
   for (const run of frames.splice(0)) run();
+  assert.equal(map.hidden, true, 'nothing moved yet');
+  mock.timers.enable({ apis: ['setTimeout'] });
+  moveView();
 });
 
+/** The view moves (a pan, a scroll, a zoom): the map follows in the next frame. */
+function moveView(): void {
+  scroll.dispatchEvent(new Event('scroll'));
+  for (const run of frames.splice(0)) run();
+}
+
 afterEach(() => {
+  mock.timers.reset();
   for (const name of GLOBALS) {
     const had = saved.get(name);
     if (had) Object.defineProperty(globalThis, name, had);
@@ -147,7 +150,7 @@ test('the map draws the area, the things outlined and the view framed', () => {
   assert.equal(map.hidden, false);
   assert.deepEqual(map.style, { width: '200px', height: '140px' });
   const [marks, frame] = map.kids;
-  assert.equal(marks?.kids.length, 1);
+  assert.equal(marks?.kids.length, 2);
   assert.equal(marks?.kids[0]?.className, 'minimap-mark minimap-thing');
   assert.equal(frame?.style.transform, 'translate(50px, 25px)');
 });
@@ -176,9 +179,23 @@ test('a press on the frame carries it from where it was taken, and is no jump', 
   assert.deepEqual(centred, [{ x: 700, y: 350 }]);
 });
 
-test('the map hides while the view holds everything', () => {
-  view = box(-1000, -500, 4000, 2800);
-  scroll.dispatchEvent(new Event('scroll'));
+test('the map shows while the view moves and goes a while after, unless the pointer is on it', () => {
+  assert.equal(map.hidden, false);
+  mock.timers.tick(MAP_AWAKE_MS - 100);
+  moveView();
+  mock.timers.tick(MAP_AWAKE_MS - 100);
+  for (const run of frames.splice(0)) run();
+  assert.equal(map.hidden, false, 'each move keeps it a while longer');
+  mock.timers.tick(100);
+  for (const run of frames.splice(0)) run();
+  assert.equal(map.hidden, true);
+  moveView();
+  map.dispatchEvent(new Event('pointerenter'));
+  mock.timers.tick(MAP_AWAKE_MS * 2);
+  for (const run of frames.splice(0)) run();
+  assert.equal(map.hidden, false, 'the pointer on it keeps it');
+  map.dispatchEvent(new Event('pointerleave'));
+  mock.timers.tick(MAP_AWAKE_MS);
   for (const run of frames.splice(0)) run();
   assert.equal(map.hidden, true);
 });

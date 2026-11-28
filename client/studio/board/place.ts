@@ -106,9 +106,17 @@ const isWidth = (value: unknown): value is number =>
 
 const PLACES = ['before', 'after', 'first', 'last'] as const;
 
-/** The marks a thing carries (plan 31): where it came from in the page, the variant it shows. */
-function marksOf(home: unknown, variant: unknown): Pick<Thing, 'home' | 'variant'> {
-  const marks: Pick<Thing, 'home' | 'variant'> = {};
+/**
+ * The marks a thing carries (plan 31): where it came from in the page, the variant it shows, and
+ * that its box hugs what it holds.
+ */
+function marksOf(
+  home: unknown,
+  variant: unknown,
+  fit: unknown,
+): Pick<Thing, 'home' | 'variant' | 'fit'> {
+  const marks: Pick<Thing, 'home' | 'variant' | 'fit'> = {};
+  if (fit === true) marks.fit = true;
   if (isRecord(home) && typeof home.anchor === 'string') {
     const place = PLACES.find((one) => one === home.place);
     if (place) marks.home = { anchor: home.anchor, place };
@@ -132,12 +140,12 @@ export function boardData(text: string | undefined): Placed[] {
   const placed: Placed[] = [];
   for (const one of read) {
     if (!isRecord(one)) continue;
-    const { name, x, y, box, card, channel, home, variant } = one;
+    const { name, x, y, box, card, channel, home, variant, fit } = one;
     if (typeof name !== 'string' || !THING_NAME.test(name) || seen.has(name)) continue;
     if (!isPlace(x) || !isPlace(y) || !isWidth(box) || !isWidth(card)) continue;
     if (typeof channel !== 'string' || !CHANNEL.test(channel)) continue;
     seen.add(name);
-    placed.push({ thing: { name, x, y, box, card, ...marksOf(home, variant) }, channel });
+    placed.push({ thing: { name, x, y, box, card, ...marksOf(home, variant, fit) }, channel });
   }
   return placed;
 }

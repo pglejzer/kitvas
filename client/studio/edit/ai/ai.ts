@@ -11,6 +11,7 @@
 // under the canvas sends through the tab's control (`control.ts`, sending in `send.ts`), and the
 // variant pill on the selection shows, holds and applies the variants through it.
 
+import type { EditOp } from '../../../../src/edit/index.ts';
 import type {
   NewRequest,
   RequestView,
@@ -30,6 +31,7 @@ import { dropRequest, getRequests, postRequest } from './api.ts';
 import { type AiControl, setAiControl } from './control.ts';
 import { isEarlier } from './earlier.ts';
 import { chosenOf, createFoot } from './foot.ts';
+import { layOutRequest, refOfCard } from './lay-out-run.ts';
 import { mountMarks } from './marks.ts';
 import { blockedOf, missing, namesOf, presenceOf } from './names.ts';
 import {
@@ -338,7 +340,7 @@ export function mountAi(ctx: EditorContext): void {
     preview.refresh();
   }
 
-  async function apply(key: string): Promise<boolean> {
+  async function apply(key: string, also: readonly EditOp[] = []): Promise<boolean> {
     const drawn = cards.get(key);
     if (!drawn || applying !== null || store.get().busy) return false;
     const { model, request, index } = drawn;
@@ -348,7 +350,8 @@ export function mountAi(ctx: EditorContext): void {
     // The history shows the same edits while it sends them; the build then replaces them.
     preview.handOver(key);
     const label = text('ai.variant.label', { label: model.label });
-    const outcome = await history.apply({ ops: model.built.ops, label, flash: true });
+    const ops = [...model.built.ops, ...also];
+    const outcome = await history.apply({ ops, label, flash: true });
     applying = null;
     const done = outcome?.outcome === 'applied';
     if (done) {
@@ -405,6 +408,8 @@ export function mountAi(ctx: EditorContext): void {
       }),
     show: (key) => preview.hold(key),
     apply,
+    refOf: (key) => refOfCard(key, cards.get(key), previewableOf(key) !== null),
+    layOut: (id) => layOutRequest(ctx, id),
     onChange(listener) {
       listeners.add(listener);
       return () => {

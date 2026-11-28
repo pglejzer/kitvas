@@ -21,6 +21,7 @@
 // undo is one request, and its redo sends the parts again one request each, as fresh edits.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
+import { BOARD_FILE } from '../../../../src/shared/values/board.ts';
 import type {
   EditOutcome,
   EditRequest,
@@ -28,10 +29,11 @@ import type {
 } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { CopyRef } from '../../../channel/edit-protocol.ts';
 import { type Answer, getEditState, postEdits } from '../api.ts';
+import { boardView } from '../board/board-access.ts';
 import { thingOfId } from '../board/board-ops.ts';
 import type { History, HistoryDeps } from '../context.ts';
 import { copiesAfter } from '../select/copies.ts';
-import { elementOf, type Gesture } from '../store.ts';
+import { elementOf, type Gesture, withEtags } from '../store.ts';
 import { previewOf } from '../style/preview-of.ts';
 import {
   invertRenames,
@@ -78,6 +80,42 @@ function firstElement(ops: readonly EditOp[]): string | null {
  */
 const wantsCreated = (gesture: Gesture): boolean =>
   'selectCreated' in gesture && gesture.selectCreated === true;
+
+/**
+ * A person's own edit of an element inside one of Claude's variant things makes it theirs (plan 31,
+ * CC4): the same request carries the `unmarkThing`, so the mark is gone after a reload too. Laying
+ * out (`join`) writes the variants' changes on the copies and keeps the marks.
+ */
+export function withUnmarks(gesture: Gesture, marked: ReadonlySet<string>): Gesture {
+  if (gesture.join) return gesture;
+  const done = new Set(
+    gesture.ops.flatMap((op) =>
+      op.op === 'removeThing' || op.op === 'unmarkThing' ? [op.name] : [],
+    ),
+  );
+  const names = new Set<string>();
+  for (const op of gesture.ops) {
+    const id = elementOf(op);
+    const name = id === null ? null : thingOfId(id);
+    if (name !== null && marked.has(name) && !done.has(name)) names.add(name);
+  }
+  if (names.size === 0) return gesture;
+  const unmarks = [...names].map((name): EditOp => ({ op: 'unmarkThing', name }));
+  return { ...gesture, ops: [...gesture.ops, ...unmarks] };
+}
+
+/** The figures of the things a request unmarked show no variant any more. */
+function showUnmarked(ops: readonly EditOp[]): void {
+  const view = boardView();
+  for (const op of ops) {
+    if (view === null || op.op !== 'unmarkThing') continue;
+    const found = view.things().find((one) => one.thing.name === op.name);
+    if (found === undefined) continue;
+    const plain = { ...found.thing };
+    delete plain.variant;
+    view.update(plain);
+  }
+}
 
 const withoutStep = (stack: Gesture[], step: Gesture): Gesture[] =>
   stack.filter((item) => !sameStep(item, step));
@@ -185,7 +223,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
 
   function finish(kind: Kind, sent: Gesture, original: Gesture, outcome: Applied): void {
     const state = store.get();
-    const etags = { ...state.etags, ...outcome.etags };
+    const etags = withEtags(state.etags, outcome.etags);
     const edit = state.edit
       ? {
           ...state.edit,
@@ -319,11 +357,19 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     if (outcome.outcome === 'applied') {
       pending = null;
       finish(kind, sent, original, outcome);
-      const note = appliedNote(store.get().applied, sent.ops, outcome);
-      store.set({ busy: false, applied: note, failed: null });
-      // An undo, a redo or a change a button made: the ring shows where it landed. An edit by
-      // the person's own hand on the element needs none.
-      if (kind !== 'apply' || original.flash) bridge.flash?.(note.ids);
+      // A redo writes the unmark again, an ETag the board has never drawn: it is shown here.
+      if (kind !== 'undo') showUnmarked(sent.ops);
+      if (Object.keys(outcome.etags).every((file) => file === BOARD_FILE)) {
+        // Only the board file (a thing placed): no code changed, so nothing is checked, read
+        // again or ringed.
+        store.set({ busy: false, failed: null });
+      } else {
+        const note = appliedNote(store.get().applied, sent.ops, outcome);
+        store.set({ busy: false, applied: note, failed: null });
+        // An undo, a redo or a change a button made: the ring shows where it landed. An edit by
+        // the person's own hand on the element needs none.
+        if (kind !== 'apply' || original.flash) bridge.flash?.(note.ids);
+      }
       if (outcome.started) void learnSession(outcome.version);
     } else if (outcome.outcome === 'conflict') {
       notTaken();
@@ -372,7 +418,15 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
   }
 
   return {
-    apply: (gesture) => enqueue(() => submit('apply', gesture, gesture, false)),
+    apply(gesture) {
+      // The things are read when the request is sent, not when it was asked for.
+      return enqueue(() => {
+        const things = boardView()?.things() ?? [];
+        const marked = things.flatMap((one) => (one.thing.variant ? [one.thing.name] : []));
+        const sent = withUnmarks(gesture, new Set(marked));
+        return submit('apply', sent, sent, false);
+      });
+    },
     undo: () => back('undo'),
     redo: () => back('redo'),
     keepMine: () =>

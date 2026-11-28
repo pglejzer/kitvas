@@ -1,7 +1,7 @@
-// The editor's text keys of the board's navigation and arranging (plan 31, part A): the arranging
-// row and the guides' labels, the minimap, the saved views, the cards that scroll together and the
-// shortcuts that go with them. Listed apart so `edit-texts.ts` stays under the size limit; see that
-// file for how the keys reach the script.
+// The editor's text keys of the board (plan 31): navigation and arranging (part A), across the edge
+// and Put back (part B), Claude's variants on the board (part C), and the shortcuts that go with
+// them. Listed apart so `edit-texts.ts` stays under the size limit; see that file for how the keys
+// reach the script.
 
 export const BOARD_TEXT_KEYS = [
   'board.arrange.left',
@@ -39,4 +39,19 @@ export const BOARD_TEXT_KEYS = [
   'shortcuts.distribute-down',
   'shortcuts.tidy',
   'shortcuts.view-back',
+  // Parts B and C: across the edge, Put back, and Claude's variants on the board.
+  'board.out.label',
+  'board.in.label',
+  'board.copy.label',
+  'board.putBack',
+  'board.putBack.gone',
+  'board.variant.label',
+  'board.variant.use',
+  'board.variant.discard',
+  'board.variant.compare',
+  'board.variant.stale',
+  'board.variant.cannot',
+  'ai.layOut',
+  'ai.layOut.label',
+  'shortcuts.board-copy',
 ] as const;
