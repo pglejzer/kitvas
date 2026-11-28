@@ -65,7 +65,7 @@ function unmark(board: Board, { name }: OpOf<'unmarkThing'>): SectionResult {
 }
 
 function add(board: Board, op: OpOf<'addThing'>, texts: CurrentText): SectionResult {
-  const { name, x, y, box, card, home, variant } = op;
+  const { name, x, y, box, card, home, variant, fit } = op;
   const { tsx, scss } = thingFiles(name);
   // A section with the same component name would import the name twice.
   const layout = texts(LAYOUT);
@@ -80,6 +80,7 @@ function add(board: Board, op: OpOf<'addThing'>, texts: CurrentText): SectionRes
     card,
     ...(home === undefined ? {} : { home }),
     ...(variant === undefined ? {} : { variant }),
+    ...(fit === undefined ? {} : { fit }),
   });
   if (typeof added === 'string') return { refused: added };
   return {

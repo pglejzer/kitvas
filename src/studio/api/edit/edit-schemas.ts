@@ -340,8 +340,8 @@ export const EditOutcomeSchema = z.discriminatedUnion('outcome', [
     version: Version,
     /** This request started `version` (the first edit of a session). */
     started: z.boolean(),
-    /** New ETags of the files it wrote. */
-    etags: EtagsSchema,
+    /** New ETags of the files it wrote; `''` for a file it removed, which the editor forgets. */
+    etags: z.record(EditPath, z.union([Etag, z.literal('')])),
     /** A file had changed since `etags`; the ops were placed again by their element ids. */
     merged: z.boolean(),
     /**

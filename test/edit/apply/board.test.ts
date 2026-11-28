@@ -137,6 +137,9 @@ test('placeThing changes only board/things.json, and removeThing and its inverse
   assert.equal(moved[TSX], start[TSX]);
   const removed = await send([{ op: 'removeThing', name: 'Quote' }]);
   assert.ok(removed.outcome === 'applied', JSON.stringify(removed));
+  // A removed file is answered with no ETag, so the editor forgets the one it had.
+  assert.equal(removed.etags[TSX], '');
+  assert.equal(removed.etags[SCSS], '');
   assert.equal(files()[TSX], undefined);
   assert.equal(files()[SCSS], undefined);
   assert.deepEqual(parseBoard(files()[BOARD] ?? '').things, []);

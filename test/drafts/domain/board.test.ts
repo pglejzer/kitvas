@@ -74,11 +74,12 @@ test('addThing adds one, refuses a taken name and the 31st', () => {
   assert.equal(addThing(boardOf(MAX_THINGS), QUOTE), 'board-full');
 });
 
-test('home and variant read back, are kept by add and place, and a bad one is unreadable', () => {
+test('home, variant and fit read back, are kept by add and place, and a bad one is unreadable', () => {
   const marked: Thing = {
     ...QUOTE,
     home: { anchor: 'sections/Hero:section/h1', place: 'after' },
     variant: { request: 'r1', index: 2 },
+    fit: true,
   };
   const board: Board = { schemaVersion: 1, things: [marked] };
   assert.deepEqual(readBoard(board), board);
@@ -86,6 +87,10 @@ test('home and variant read back, are kept by add and place, and a bad one is un
   assert.deepEqual(placeThing(board, 'Quote', 5, 6)?.things, [{ ...marked, x: 5, y: 6 }]);
   const bad = { ...marked, home: { anchor: 'a', place: 'beside' } };
   assert.deepEqual(readBoard({ schemaVersion: 1, things: [bad] }), EMPTY_BOARD);
+  assert.deepEqual(
+    readBoard({ schemaVersion: 1, things: [{ ...QUOTE, fit: false }] }),
+    EMPTY_BOARD,
+  );
 });
 
 test('unmarkThing drops only the variant mark and is null for a name the board lacks', () => {

@@ -256,6 +256,8 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     home: z.strictObject(place).optional(),
     /** The Claude variant it shows. */
     variant: VariantMarkSchema.optional(),
+    /** Its box hugs what it holds (a component from the palette). */
+    fit: z.literal(true).optional(),
   }),
   /** Where a thing lies; the board file only. */
   z.strictObject({

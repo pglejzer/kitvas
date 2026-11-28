@@ -36,6 +36,7 @@ export const ThingSchema = z.strictObject({
       index: z.number().int().min(0).max(99),
     })
     .optional(),
+  fit: z.literal(true).optional(),
 });
 
 // Two names that differ only in case would share a file on a case-insensitive disk.
@@ -43,10 +44,11 @@ const lowerNames = (things: readonly { name: string }[]): Set<string> =>
   new Set(things.map((thing) => thing.name.toLowerCase()));
 
 // A mark the file leaves out stays out of the thing, so it is never written back as `undefined`.
-const toThing = ({ home, variant, ...thing }: Zod.infer<typeof ThingSchema>): Thing => ({
+const toThing = ({ home, variant, fit, ...thing }: Zod.infer<typeof ThingSchema>): Thing => ({
   ...thing,
   ...(home === undefined ? {} : { home }),
   ...(variant === undefined ? {} : { variant }),
+  ...(fit === undefined ? {} : { fit }),
 });
 
 const BoardSchema = z.strictObject({

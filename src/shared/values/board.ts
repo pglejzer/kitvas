@@ -24,6 +24,8 @@ export const MAX_BOX = 2560;
  * width of the window its frame draws in, the width of the card it was made at. `home`: where its
  * element stood in the page when it was taken out (the id of a neighbour and the side of it), so
  * "Put back" knows the place. `variant`: the request and the index of the Claude variant it shows.
+ * `fit`: its box hugs what it holds, at most `box` wide (a component from the palette); without it
+ * the box is `box` wide, as the element was in the card it was taken from.
  */
 export type Thing = {
   name: string;
@@ -33,6 +35,7 @@ export type Thing = {
   card: number;
   home?: { anchor: string; place: 'before' | 'after' | 'first' | 'last' };
   variant?: { request: string; index: number };
+  fit?: true;
 };
 
 export type Board = { schemaVersion: 1; things: Thing[] };

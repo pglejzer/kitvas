@@ -105,18 +105,18 @@ test('placeThing changes only board/things.json', () => {
   assert.deepEqual(apply({ op: 'removeThing', name: 'Other' }), { refused: 'not-found' });
 });
 
-test('addThing keeps home and variant; unmarkThing drops the mark and writes only the board file', () => {
+test('addThing keeps home, variant and fit; unmarkThing drops the mark and writes only the board file', () => {
   const { store, apply, write } = setup();
   const home = { anchor: 'sections/Hero:section/h1', place: 'after' } as const;
   const variant = { request: 'r1', index: 1 };
-  write(apply({ ...add('Quote'), home, variant }));
+  write(apply({ ...add('Quote'), home, variant, fit: true }));
   assert.deepEqual(parseBoard(store.readText('shop', `v1/${BOARD}`)).things, [
-    { name: 'Quote', x: 10, y: 20, box: 320, card: 1280, home, variant },
+    { name: 'Quote', x: 10, y: 20, box: 320, card: 1280, home, variant, fit: true },
   ]);
   const unmarked = apply({ op: 'unmarkThing', name: 'Quote' });
   assert.deepEqual(Object.keys(filesOf(unmarked)), [BOARD]);
   assert.deepEqual(parseBoard(filesOf(unmarked)[BOARD] ?? '').things, [
-    { name: 'Quote', x: 10, y: 20, box: 320, card: 1280, home },
+    { name: 'Quote', x: 10, y: 20, box: 320, card: 1280, home, fit: true },
   ]);
   assert.deepEqual(apply({ op: 'unmarkThing', name: 'Other' }), { refused: 'not-found' });
 });

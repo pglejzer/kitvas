@@ -453,10 +453,12 @@ function write(deps: ApplyEditsDeps, { slug, anyway }: EditInput, made: Plan): E
   // The new version is a copy of the one the texts were made from, so they fit it byte for byte.
   const version = started ? startEditSession(deps.drafts, slug, deps.now(), anyway) : made.version;
   const folder = versionFolder(version);
+  // A removed file has no ETag: the empty one says so, and the editor forgets the one it had.
   const etags = Object.fromEntries(
-    changed.flatMap(([file, { text }]): [string, string][] =>
-      text === null ? [] : [[file, deps.etag(text)]],
-    ),
+    changed.map(([file, { text }]): [string, string] => [
+      file,
+      text === null ? '' : deps.etag(text),
+    ]),
   );
   deps.beforeWrite?.(slug, version, etags);
   deps.drafts.replaceAll(
