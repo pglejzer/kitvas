@@ -19,6 +19,8 @@ export interface HandoffFiles {
   readBytes(path: string): Uint8Array | undefined;
   /** The text of a file, `undefined` when it is missing. */
   readText(path: string): string | undefined;
+  /** What is at `path` (an absolute path): a file, a folder, or `undefined` when nothing is there. */
+  kindOf(path: string): 'file' | 'folder' | undefined;
   /** Makes `dir` hold exactly these files: what was there before is removed. */
   replaceFolder(dir: string, files: readonly PackageFile[]): void;
 }

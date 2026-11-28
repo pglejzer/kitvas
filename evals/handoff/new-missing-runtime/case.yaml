@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: handoff-new-missing-runtime
+context:
+  scaffold_script: scaffold.sh

@@ -3,7 +3,7 @@
 // keeps it, for a send to Figma (plan 21) and for a send into the project's code (plan 22).
 
 import { type DraftStore, loadDraft, versionFolder } from '../../drafts/index.ts';
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, z } from '../../shared/index.ts';
 import {
   emptyRecord,
   HANDOFF_RECORD_FILE,
@@ -12,6 +12,12 @@ import {
   readSend,
   withSend,
 } from '../domain/record.ts';
+
+/** What of a brief the record keeps. */
+const BriefFacts = z.object({
+  root: z.string().optional(),
+  project: z.object({ fresh: z.boolean(), stack: z.string() }).optional(),
+});
 
 export type RecordDeps = {
   drafts: DraftStore;
@@ -41,9 +47,20 @@ export function recordSend(deps: RecordDeps, slug: string, raw: unknown): Handof
   loadDraft(deps.drafts, slug);
   const read = readSend(raw, deps.now().toISOString());
   if (!read.ok) throw read.error;
-  const send = read.value;
-  if (send.target === 'code' && !deps.drafts.exists(slug, codeBriefFile(send.version))) {
-    throw new KitvasError('HANDOFF_NO_BRIEF', { slug, version: send.version });
+  let send = read.value;
+  if (send.target === 'code') {
+    const file = codeBriefFile(send.version);
+    if (!deps.drafts.exists(slug, file)) {
+      throw new KitvasError('HANDOFF_NO_BRIEF', { slug, version: send.version });
+    }
+    // A hand-off into another folder or a new project says so in the record, from the brief.
+    const brief = BriefFacts.safeParse(deps.drafts.readJson(slug, file));
+    const facts = brief.success ? brief.data : undefined;
+    send = {
+      ...send,
+      ...(facts?.root === undefined ? {} : { root: facts.root }),
+      ...(facts?.project?.fresh === true ? { created: { stack: facts.project.stack } } : {}),
+    };
   }
   const record = withSend(readRecord(deps.drafts, slug), send);
   deps.drafts.writeText(slug, HANDOFF_RECORD_FILE, `${JSON.stringify(record, null, 2)}\n`);

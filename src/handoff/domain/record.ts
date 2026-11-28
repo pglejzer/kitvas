@@ -75,7 +75,19 @@ const CodeResultSchema = z.strictObject({
 });
 
 export const FigmaSendSchema = FigmaResultSchema.extend({ at: time });
-export const CodeSendSchema = CodeResultSchema.extend({ at: time });
+/**
+ * A code send. `root` and `created` are kitvas's, put in from the version's brief by `handoff sent`
+ * (ADR 0097): the result file the skill writes may not carry them.
+ */
+export const CodeSendSchema = CodeResultSchema.extend({
+  at: time,
+  root: z
+    .string()
+    .max(500)
+    .regex(/^(?:\/|[A-Za-z]:[\\/])/)
+    .optional(),
+  created: z.strictObject({ stack: oneLine(80) }).optional(),
+});
 export const HandoffSendSchema = z.discriminatedUnion('target', [FigmaSendSchema, CodeSendSchema]);
 export const HandoffRecordSchema = z.strictObject({
   schemaVersion: z.literal(1),

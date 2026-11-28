@@ -28,8 +28,10 @@ Evals for seven skills of the plugin, in the format of `claude plugin eval`:
   React project, a draft with a shared value into the same project, a draft into a Flask project with two
   files the person named, a crafted icon into the React project, the folder taken from the project's
   decisions, Figma without a Figma MCP, a draft from a kit written from the project's code, which must
-  come back as the project's own components). Tagged `smoke` and `handoff`, so
-  `bash evals/run.sh --tag handoff` runs these nine alone.
+  come back as the project's own components; and three into a new project: Astro and plain TypeScript,
+  which stop honestly where the case's shell has no network, and Phoenix, whose runtime is missing and
+  which must run nothing). Tagged `handoff`, so `bash evals/run.sh --tag handoff` runs these twelve
+  alone; all but the two new ones that install are `smoke`, those two are `slow`.
 
 `/kitvas:edit` has no evals: it answers requests through the running studio, and a case cannot keep a
 server alive between two commands.

@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, release } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createBrowserInstaller } from './checks/adapters/browser/browser-installer.ts';
 import { createPlaywrightBrowser } from './checks/adapters/browser/playwright-browser.ts';
@@ -52,6 +52,7 @@ import { createFsDraftStore } from './drafts/adapters/fs-draft-store.ts';
 import { createEsbuildCompiler } from './edit/adapters/esbuild-compiler.ts';
 import { createImageFiles, createImageStore } from './edit/adapters/image-files.ts';
 import { createNodeHandoffFiles } from './handoff/adapters/node-handoff-files.ts';
+import { createNodeProbes } from './handoff/adapters/node-probes.ts';
 import { compareHandoff, writeBrief } from './handoff/index.ts';
 import { createFolderKitStore } from './kit/adapters/folder-store.ts';
 import { createFolderKitWriter } from './kit/adapters/folder-writer.ts';
@@ -406,13 +407,18 @@ export function main(argv: string[]): Promise<number> {
       newSendId: () => randomBytes(5).toString('hex'),
       now: () => new Date(),
       projectFiles: createProjectFiles,
+      // ADR 0097: the programs on the PATH, asked for their versions.
+      probes: createNodeProbes(),
+      host: { platform: process.platform, release: release(), env: process.env },
       // Plan 22: the brief reads the draft, its kit and the project; the comparison opens one page.
+      // The project is at `--root` when given; the draft, kits and decisions stay where kitvas runs.
       brief: (project, store, input) =>
         writeBrief(
           {
             drafts: store,
             kits: kitsAt(project),
-            files: createProjectFiles(project),
+            files: createProjectFiles(input.root?.path ?? project),
+            here: createProjectFiles(project),
             decisions: () => readDecisionsText(project),
             rules: join(PLUGIN_ROOT, 'reference', 'handoff-code.md'),
           },

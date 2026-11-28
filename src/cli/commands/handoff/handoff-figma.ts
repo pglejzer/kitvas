@@ -125,7 +125,9 @@ export function runList(deps: FigmaCommandDeps, ctx: CommandContext): FigmaView 
 }
 
 function sendWhere(send: HandoffSend): string {
-  return send.target === 'figma' ? send.file.url : `${send.to || '.'} (${send.scope})`;
+  if (send.target === 'figma') return send.file.url;
+  const inside = `${send.to || '.'} (${send.scope})`;
+  return send.root === undefined ? inside : `${send.root}: ${inside}`;
 }
 
 export function renderFigma(data: FigmaView, t: Translate): string {
@@ -141,7 +143,7 @@ export function renderFigma(data: FigmaView, t: Translate): string {
   if (data.view === 'list') {
     if (data.sends.length === 0) return t('handoff.list.none', { slug: data.slug });
     return data.sends
-      .map((send) =>
+      .flatMap((send) => [
         t('handoff.list.row', {
           at: send.at,
           target: send.target,
@@ -149,7 +151,15 @@ export function renderFigma(data: FigmaView, t: Translate): string {
           state: send.state,
           where: sendWhere(send),
         }),
-      )
+        ...(send.target === 'code' && send.created !== undefined
+          ? [
+              `  ${t('handoff.list.created', {
+                stack: send.created.stack,
+                root: send.root ?? '.',
+              })}`,
+            ]
+          : []),
+      ])
       .join('\n');
   }
   const { counts } = data;

@@ -65,6 +65,7 @@ In your project folder, in Claude Code:
 ### Hand off
 
 - `/kitvas:handoff code` puts a finished draft into your project in its own technology, only where you say.
+  With no project yet it can make a new one in any stack you name, with that stack's own generator, after your yes.
 - `/kitvas:handoff figma` sends editable layers to your Figma file. It needs your own Figma MCP.
 
 ## How it works

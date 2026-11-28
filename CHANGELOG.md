@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - `kitvas draft new <slug> --kit <id>` makes one draft in another kit than the project's, as `rework new` and `craft new` already could.
+- `/kitvas:handoff code` can put a draft into a new project when there is none: you name any stack and any folder, Claude reads that stack's own way to create a project in its documentation, runs its generator after your yes, and goes on as with any project. kitvas names no stack: `kitvas handoff env` says which programs are installed, `--root <path>` takes a project at any path, `handoff target --new` checks that the folder is new or empty, and `handoff brief --fresh` tells the fitter to replace the generator's demo instead of copying it (ADR 0097).
 
 ### Changed
 

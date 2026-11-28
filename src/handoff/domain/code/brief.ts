@@ -93,4 +93,43 @@ export type CodeBrief = {
   report: string;
   /** The lines under `## Handoff` in `.kitvas/decisions.md`. */
   decisions: string[];
+  /**
+   * The project's folder, absolute, when `--root` named one (ADR 0097): every path above that names
+   * the draft is then absolute too, because the draft stays in the folder kitvas runs in.
+   */
+  root?: string;
+  /** A project the hand-off makes (`--fresh`), with the stack as the person said it. */
+  project?: { fresh: true; stack: string };
 };
+
+/** The brief with every path of the draft made absolute from `here`, the folder kitvas runs in. */
+export function absoluteBrief(brief: CodeBrief, here: string): CodeBrief {
+  const abs = (path: string): string => `${here}/${path}`;
+  const orNull = (path: string | null): string | null => (path === null ? null : abs(path));
+  return {
+    ...brief,
+    draft: {
+      layout: orNull(brief.draft.layout),
+      sections: brief.draft.sections.map((section) => ({
+        ...section,
+        tsx: abs(section.tsx),
+        scss: orNull(section.scss),
+        why: orNull(section.why),
+      })),
+      data: brief.draft.data.map(abs),
+      images: brief.draft.images.map(abs),
+      shots: brief.draft.shots.map((shot) => ({ ...shot, path: abs(shot.path) })),
+    },
+    ...(brief.shared === undefined
+      ? {}
+      : {
+          shared: brief.shared.map((one) => ({
+            ...one,
+            setIn: one.setIn.map(abs),
+            readIn: one.readIn.map(abs),
+          })),
+        }),
+    target: abs(brief.target),
+    report: abs(brief.report),
+  };
+}

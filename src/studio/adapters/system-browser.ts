@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { release } from 'node:os';
 import { win32 } from 'node:path';
+import { isWsl } from '../../shared/index.ts';
 
 /** What `launcherFor` needs to know about the machine. */
 export type BrowserHost = {
@@ -25,10 +26,6 @@ const DARWIN_WITH_LOCALHOST = 25;
 
 /** Windows' own handler for an address: it starts the default browser and ends. */
 const HANDLER = 'url.dll,FileProtocolHandler';
-
-/** WSL 1 and 2 name Microsoft in the kernel's version; the distro's name is set in its shells. */
-const isWsl = (host: BrowserHost): boolean =>
-  /microsoft/i.test(host.release) || host.env.WSL_DISTRO_NAME !== undefined;
 
 /**
  * The program that opens the link, or `undefined` where nothing should be opened: a Linux machine

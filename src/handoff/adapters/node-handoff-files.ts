@@ -42,6 +42,14 @@ export function createNodeHandoffFiles(): HandoffFiles {
         return undefined;
       }
     },
+    kindOf(path) {
+      try {
+        const stat = statSync(path);
+        return stat.isDirectory() ? 'folder' : stat.isFile() ? 'file' : undefined;
+      } catch {
+        return undefined;
+      }
+    },
     replaceFolder(dir: string, files: readonly PackageFile[]) {
       const target = resolve(dir);
       const targets = files.map((file) => {

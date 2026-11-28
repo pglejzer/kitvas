@@ -2,6 +2,7 @@
 
 export * from './deps/deps.ts';
 export * from './deps/zod.ts';
+export * from './env/host.ts';
 export * from './env/node-version.ts';
 export * from './env/packages.ts';
 export * from './env/paths.ts';
