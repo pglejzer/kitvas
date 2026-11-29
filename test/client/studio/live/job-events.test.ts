@@ -81,6 +81,10 @@ test('a source event is read with its files and who wrote them, anything malform
   assert.deepEqual(sourceOf(source(good)), good);
   const mine = { ...good, files: {}, by: 'editor' };
   assert.deepEqual(sourceOf(source(mine)), mine);
+  // The board file's ETag and the tab of the request come along; one that is no text is left out.
+  const placed = { ...mine, board: '"b1"', tab: 'tab-12345678' };
+  assert.deepEqual(sourceOf(source(placed)), placed);
+  assert.deepEqual(sourceOf(source({ ...mine, board: 7, tab: 7 })), mine);
   for (const bad of [
     { ...good, by: 'claude' },
     { ...good, version: 0 },

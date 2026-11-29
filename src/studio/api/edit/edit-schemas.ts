@@ -42,6 +42,8 @@ const Etag = z.string().regex(ETAG);
 /** ETags of a version's source files, by path. */
 export const EtagsSchema = z.record(EditPath, Etag);
 const Version = z.number().int().min(1);
+/** The id a draft page makes for itself when it loads: one tab of the browser. */
+const Tab = z.string().regex(/^[A-Za-z0-9-]{8,40}$/);
 
 const PropValue = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('string'), value: z.string() }),
@@ -100,6 +102,8 @@ export const EditStateSchema = z.strictObject({
   etags: EtagsSchema,
   /** The kit's tokens, for the pickers and the steppers. */
   tokens: z.array(TokenOptionSchema),
+  /** The board's things, under `etags['board/things.json']`; `[]` with no board file. */
+  things: z.array(ThingSchema).max(MAX_THINGS),
 });
 
 /** A copy's place in each `.map` around an element, outer first (ADR 0060). */
@@ -332,6 +336,8 @@ export const EditRequestSchema = z.strictObject({
   force: z.boolean().optional(),
   /** "Edit anyway": start a session on a version a skill is still writing (`DRAFT_WRITING`). */
   anyway: z.boolean().optional(),
+  /** The tab that asks: the `source` event of this write names it. */
+  tab: Tab.optional(),
 });
 
 export const EditOutcomeSchema = z.discriminatedUnion('outcome', [
@@ -402,9 +408,17 @@ export const OffKitSchema = z.strictObject({
 export const SourceEventSchema = z.strictObject({
   slug: z.string(),
   version: Version,
+  /** May be empty when `board` is set. */
   files: EtagsSchema,
-  /** `editor`: every file matches a write of the edit API; `other`: Claude, or anyone. */
+  /**
+   * `editor`: every file, and the board when it changed, matches a write of the edit API; `other`:
+   * Claude, or anyone.
+   */
   by: z.enum(['editor', 'other']),
+  /** The board file's new ETag when it changed, `''` when it is gone. It asks for no build. */
+  board: z.union([Etag, z.literal('')]).optional(),
+  /** With `editor`: the tab whose request wrote it; left out when no one tab wrote all of it. */
+  tab: Tab.optional(),
 });
 
 /** Event `build`: the studio's own build of a draft ended (task E). */

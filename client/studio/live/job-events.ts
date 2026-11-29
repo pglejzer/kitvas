@@ -34,7 +34,7 @@ const isVersion = (value: unknown): value is number =>
 export function sourceOf(event: StreamEvent): SourceEvent | undefined {
   const data = dataOf(event, 'source');
   if (!data) return undefined;
-  const { slug, version, files, by } = data;
+  const { slug, version, files, by, board, tab } = data;
   if (typeof slug !== 'string' || !isVersion(version)) return undefined;
   if (by !== 'editor' && by !== 'other') return undefined;
   if (typeof files !== 'object' || files === null || Array.isArray(files)) return undefined;
@@ -43,7 +43,15 @@ export function sourceOf(event: StreamEvent): SourceEvent | undefined {
     if (typeof etag !== 'string') return undefined;
     etags[path] = etag;
   }
-  return { slug, version, files: etags, by };
+  // The board file's new ETag and the tab that wrote, when told; one that is no text is left out.
+  return {
+    slug,
+    version,
+    files: etags,
+    by,
+    ...(typeof board === 'string' ? { board } : {}),
+    ...(typeof tab === 'string' ? { tab } : {}),
+  };
 }
 
 /** A `build` event: the studio's own build of a draft ended; `undefined` for anything else. */

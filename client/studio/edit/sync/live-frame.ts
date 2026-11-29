@@ -1,12 +1,14 @@
 // The live loop on the draft page (plan 13, task E). `source` events keep the editor's ETags and
-// change list current and notice when Claude started a new version; a finished build is shown in
-// every width card, so the editor carries on (selection, history, panels) while the page itself
-// never reloads. A card whose frame already shows that version takes the build in place (`swap`,
-// ADR 0058): its document, scroll and overlays stay. Any other card, and one that cannot take it,
-// loads its frame again at that version. Each card is on its own channel, and `builds` goes up
-// once, when all of them show the build. The decisions are in `createLiveFrame`, over injected
-// ports, so they are tested without a browser; `watchSources` wires them to the page.
+// change list current and notice when Claude started a new version or someone else changed the
+// board, which the edit state is read again for; a finished build is shown in every width card,
+// so the editor carries on (selection, history, panels) while the page itself never reloads. A
+// card whose frame already shows that version takes the build in place (`swap`, ADR 0058): its
+// document, scroll and overlays stay. Any other card, and one that cannot take it, loads its
+// frame again at that version. Each card is on its own channel, and `builds` goes up once, when
+// all of them show the build. The decisions are in `createLiveFrame`, over injected ports, so
+// they are tested without a browser; `watchSources` wires them to the page.
 
+import { thingOf as asThing, BOARD_FILE } from '../../../../src/shared/values/board.ts';
 import type {
   BuildEvent,
   EditState,
@@ -25,6 +27,7 @@ import type { ChangeEntry, EditorState } from '../store.ts';
 import { text } from '../texts.ts';
 import { frameAddress, pageAddress, samePage, withHashOf, withScrollAt } from './frame-address.ts';
 import { frameOrder, takesNow } from './frame-order.ts';
+import { ownWrite } from './tab.ts';
 
 /** A build that ended while another change was on its way waits this long for the next build. */
 export const WAIT_FOR_NEXT_MS = 3_000;
@@ -89,9 +92,13 @@ export type LiveFrame = {
 /** A swap a card was asked for: the build, and where its frame goes when it cannot take it. */
 type Asked = { live: number; version: number; address: string; script: string | undefined };
 
+/** Whether a file a build reads has another ETag now than then: the board file is none. */
+const codeDiffers = (now: Record<string, string>, then: Record<string, string>): boolean =>
+  Object.keys({ ...then, ...now }).some((file) => file !== BOARD_FILE && now[file] !== then[file]);
+
 export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame {
   const { slug, store, bridge, main } = deps;
-  /** This draft's `source` events since its last `build` event: each one asked for a build. */
+  /** The `source` events that named a file since the last `build` event: each asked for a build. */
   let sources = 0;
   /** A finished build that waits for the next one, so the frame loads once, not twice. */
   let waiting: { version: number; cancel: () => void } | null = null;
@@ -107,6 +114,10 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   let heard = 0;
   /** A newer version was heard while an edit was on its way. */
   let recheck = false;
+  /** The board ETag an event named while an edit was on its way: its answer may bring it. */
+  let boardHeard: string | undefined;
+  /** The ETags when the edit on its way began. */
+  let began: Record<string, string> = {};
   /** The files that changed since the last load: the frames that draw them take the next build. */
   const changed = new Set<string>();
   let reads = 0;
@@ -117,10 +128,13 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     const mine = ++reads;
     const answer = await io.getEditState(slug);
     if (mine !== reads || !answer.ok) return;
-    const before = store.get().edit?.version ?? answer.body.version;
+    const { version, etags, things } = answer.body;
+    const before = store.get().edit?.version ?? version;
     // A session that ended takes its undo steps along, as "Save version" does.
-    const ended = answer.body.version > before ? { undo: [], redo: [] } : {};
-    store.set({ edit: answer.body, etags: answer.body.etags, ...ended });
+    const ended = version > before ? { undo: [], redo: [] } : {};
+    // The board as the state says it, under its ETag: the figures follow it (`board-edit.ts`).
+    const board = { etag: etags[BOARD_FILE] ?? '', things: things.map(asThing) };
+    store.set({ edit: answer.body, etags, board, ...ended });
   }
 
   /** A version newer than the editor's: Claude started one, which ends the session. */
@@ -135,9 +149,17 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   }
 
   store.subscribe((state, previous) => {
-    if (!recheck || state.busy || !previous.busy) return;
+    if (state.busy && !previous.busy) began = state.etags;
+    if (state.busy || !previous.busy) return;
+    // The edit wrote no code (refused, a conflict, nothing to change, the board alone): no build of
+    // it is to come, so the build held behind it shows now. One that wrote keeps it waiting.
+    if (waiting && !codeDiffers(state.etags, began)) load(waiting.version);
+    // What was heard meanwhile may have come with the answer: a newer version, the board.
+    const behind = recheck && (state.edit?.version ?? 0) < heard;
+    const board = boardHeard !== undefined && (state.etags[BOARD_FILE] ?? '') !== boardHeard;
     recheck = false;
-    if ((state.edit?.version ?? 0) < heard) void readState();
+    boardHeard = undefined;
+    if (behind || board) void readState();
   });
 
   const claudeChange = (files: string[]): ChangeEntry => ({
@@ -150,11 +172,12 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   });
 
   function onSource(source: SourceEvent): void {
-    sources += 1;
+    const names = Object.keys(source.files);
+    // The board file alone asks for no build.
+    if (names.length > 0) sources += 1;
     const state = store.get();
     const shown = state.edit?.version;
     if (shown === undefined || source.version < shown) return;
-    const names = Object.keys(source.files);
     for (const name of names) changed.add(name);
     const patch: Partial<EditorState> = {};
     // ETags of another version are not the ones the editor's requests name.
@@ -164,11 +187,20 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     ) {
       patch.etags = { ...state.etags, ...source.files };
     }
-    if (source.by === 'other' && names.length > 0) {
+    // Another tab's write is another writer's here: this page gets no answer for it.
+    if (!ownWrite(source) && names.length > 0) {
       patch.changes = [...state.changes, claudeChange(names)];
     }
     if (Object.keys(patch).length > 0) store.set(patch);
-    if (source.version > shown) newer(source.version);
+    if (source.version > shown) {
+      newer(source.version);
+    } else if (source.board !== undefined && source.board !== (state.etags[BOARD_FILE] ?? '')) {
+      // A board the page does not hold (`''`: no board file): its things are in the state. The
+      // answer of an edit on its way may bring it (the person's own write, heard first), so it is
+      // read after that.
+      if (state.busy) boardHeard = source.board;
+      else void readState();
+    }
   }
 
   function stopWaiting(): void {

@@ -1,11 +1,12 @@
 // What the editor reads before the first edit (plan 13, task D2): the version it edits, the open
-// session, whether styles can be written, the files' ETags and the kit's tokens.
+// session, whether styles can be written, the files' ETags, the kit's tokens and the board's things.
 
 import {
   type DraftStore,
   editSession,
   latestVersion,
   loadDraft,
+  parseBoard,
   versionFolder,
 } from '../../drafts/index.ts';
 import {
@@ -21,6 +22,7 @@ import {
   KitvasError,
   readTailwindFile,
   type TailwindTheme,
+  type Thing,
 } from '../../shared/index.ts';
 import { TOKEN_VAR } from '../domain/ops.ts';
 import { themeKeyOf } from '../domain/style/theme-keys.ts';
@@ -42,6 +44,7 @@ export type EditStateView = {
   format: 'scss' | 'tailwind';
   etags: Record<string, string>;
   tokens: TokenOption[];
+  things: Thing[];
 };
 
 /**
@@ -137,11 +140,14 @@ export function editState(deps: EditStateDeps, slug: string): EditStateView {
   const format = styleFormat(kit);
   const base = versionFolder(version);
   const etags: Record<string, string> = {};
-  // The board file too (plan 30): the board knows an undo that brings it back by its ETag.
-  for (const file of [...sourceFiles(deps.drafts, slug, version), BOARD_FILE]) {
+  for (const file of sourceFiles(deps.drafts, slug, version)) {
     const text = deps.drafts.readText(slug, `${base}/${file}`);
     if (text !== undefined) etags[file] = deps.etag(text);
   }
+  // The board file too (plan 30): its things, under the ETag of the text they were read from, so
+  // a page follows a board another writer changed and knows an undo that brings the file back.
+  const board = deps.drafts.readText(slug, `${base}/${BOARD_FILE}`);
+  if (board !== undefined) etags[BOARD_FILE] = deps.etag(board);
   // The tokens' classes are those of the project's Tailwind, as the inspect answer reads them.
   const tailwind = format === 'tailwind' ? versionTailwind(deps.drafts, slug, version) : null;
   return {
@@ -151,5 +157,6 @@ export function editState(deps: EditStateDeps, slug: string): EditStateView {
     format,
     etags,
     tokens: tokenOptions(kit, tailwind),
+    things: parseBoard(board).things,
   };
 }

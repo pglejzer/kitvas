@@ -6,12 +6,15 @@ const THINGS = ['Quote', 'PriceCard'];
 
 test('the frames that take a build are those whose files changed', () => {
   const table: { files: string[]; page: boolean; quote: boolean; price: boolean }[] = [
-    { files: ['src/tsx/Hero.tsx'], page: true, quote: false, price: false },
-    { files: ['src/scss/hero.scss'], page: true, quote: false, price: false },
+    { files: ['src/tsx/Hero.tsx'], page: true, quote: true, price: true },
+    { files: ['src/scss/hero.scss'], page: true, quote: true, price: true },
+    { files: ['src/tsx/sections/Hero.tsx'], page: true, quote: false, price: false },
+    { files: ['src/scss/sections/hero.scss'], page: true, quote: false, price: false },
+    { files: ['src/tsx/sketches/A.tsx'], page: true, quote: false, price: false },
     { files: ['src/tsx/board/Quote.tsx'], page: false, quote: true, price: false },
     { files: ['src/scss/board/price-card.scss'], page: false, quote: false, price: true },
     {
-      files: ['src/tsx/board/Quote.tsx', 'src/scss/board/quote.scss', 'src/tsx/Hero.tsx'],
+      files: ['src/tsx/board/Quote.tsx', 'src/scss/board/quote.scss', 'src/tsx/sections/Hero.tsx'],
       page: true,
       quote: true,
       price: false,

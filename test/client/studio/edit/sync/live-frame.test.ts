@@ -17,11 +17,13 @@ import {
   SWAP_ANSWER_MS,
   WAIT_FOR_NEXT_MS,
 } from '../../../../../client/studio/edit/sync/live-frame.ts';
+import { TAB } from '../../../../../client/studio/edit/sync/tab.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
 import type { EditState } from '../../../../../src/studio/api/edit/edit-schemas.ts';
 import { fakeClock } from '../../../../helpers/studio/fake-clock.ts';
 
 const HERO = 'src/tsx/sections/Hero.tsx';
+const BOARD = 'board/things.json';
 const CHANNEL = 'c'.repeat(20);
 const HASH = `#kitvas=${CHANNEL}&studio=5173`;
 const DRAFT = 'http://kitvas.localhost:5174/f/key123/shop';
@@ -41,6 +43,7 @@ const editState = (version: number, etags: Record<string, string> = {}): EditSta
   format: 'scss',
   etags,
   tokens: [],
+  things: [],
 });
 
 const source = (fields: Record<string, unknown>) => ({
@@ -225,11 +228,26 @@ test('a change by Claude updates the ETags and adds a line to the change list', 
 test("the editor's own write adds no line, and ETags it already has change nothing", () => {
   const { store, live } = setup();
   const before = store.get();
-  live.hear(source({ files: { [HERO]: '"old"' }, by: 'editor' }));
+  live.hear(source({ files: { [HERO]: '"old"' }, by: 'editor', tab: TAB }));
   assert.equal(store.get(), before, 'the store was not set, so no panel reads again');
-  live.hear(source({ files: { [HERO]: '"mine"' }, by: 'editor' }));
+  live.hear(source({ files: { [HERO]: '"mine"' }, by: 'editor', tab: TAB }));
   assert.deepEqual(store.get().etags, { [HERO]: '"mine"' });
   assert.deepEqual(store.get().changes, []);
+});
+
+test("a write of another tab adds a line, as another writer's does", () => {
+  const { store, live } = setup();
+  live.hear(source({ files: { [HERO]: '"theirs"' }, by: 'editor', tab: 'another-tab-1' }));
+  // An editor's write that no one tab is behind.
+  live.hear(source({ files: { [HERO]: '"both"' }, by: 'editor' }));
+  assert.deepEqual(store.get().etags, { [HERO]: '"both"' });
+  assert.deepEqual(
+    store.get().changes.map((change) => [change.by, change.label, change.files]),
+    [
+      ['claude', 'Edited the code', [HERO]],
+      ['claude', 'Edited the code', [HERO]],
+    ],
+  );
 });
 
 test('another draft or an older version leaves the editor as it is', () => {
@@ -256,7 +274,7 @@ test('a newer version by Claude ends the session: the state is read again, undo 
 test('while an edit is on its way, a newer version waits for its answer', async () => {
   const { store, reads, live } = setup();
   store.set({ busy: true });
-  live.hear(source({ version: 3, files: { [HERO]: '"v3"' }, by: 'editor' }));
+  live.hear(source({ version: 3, files: { [HERO]: '"v3"' }, by: 'editor', tab: TAB }));
   await settled();
   assert.deepEqual(reads, []);
   // The answer of the first edit of a session moved the editor to version 3: nothing to read.
@@ -275,7 +293,7 @@ test('a build of the version a card shows is taken in place: its frame keeps its
   const { clock, store, element, frame, sent, pages, swaps, live } = setup();
   store.set({ selection: ['sections/Hero:section'] });
   const builds = store.get().builds;
-  live.hear(source({ files: { [HERO]: '"new"' }, by: 'editor' }));
+  live.hear(source({ files: { [HERO]: '"new"' }, by: 'editor', tab: TAB }));
   live.hear(build(2));
   assert.deepEqual(swaps, [[frame, 1]]);
   assert.equal(element.src, FRAME, 'nothing is loaded');
@@ -300,7 +318,7 @@ test('a build of another version loads the frame again at that version, and the 
   const { store, element, frame, sent, main, pages, swaps, live } = setup();
   // The first edit of a session started version 3; the history moved the editor there.
   store.set({ edit: editState(3), selection: ['sections/Hero:section'] });
-  live.hear(source({ version: 3, files: { [HERO]: '"new"' }, by: 'editor' }));
+  live.hear(source({ version: 3, files: { [HERO]: '"new"' }, by: 'editor', tab: TAB }));
   live.hear(build(3));
   assert.deepEqual(swaps, [], 'the page in the frame is the one of version 2');
   assert.equal(element.src, loaded(FRAME, 1, 3));
@@ -391,8 +409,11 @@ test('when the gesture made a change of its own, the card waits for the build of
   store.set({ busy: true });
   live.swapped(frame, 1, 'free');
   assert.deepEqual(swaps, [[frame, 1]], 'the older build is not asked for again');
+  // Its answer names the file it wrote: the build of that change is to come.
+  store.set({ etags: { [HERO]: '"dropped"' } });
   store.set({ busy: false });
-  live.hear(source({ files: { [HERO]: '"dropped"' }, by: 'editor' }));
+  assert.equal(swaps.length, 1);
+  live.hear(source({ files: { [HERO]: '"dropped"' }, by: 'editor', tab: TAB }));
   live.hear(build(2));
   assert.deepEqual(swaps, [
     [frame, 1],
@@ -405,7 +426,7 @@ test('a card set free waits no longer than 3 s for the build of a change', () =>
   const { clock, frame, swaps, live } = setup();
   live.hear(build(2));
   live.swapped(frame, 1, 'held');
-  live.hear(source({ files: { [HERO]: '"dropped"' }, by: 'editor' }));
+  live.hear(source({ files: { [HERO]: '"dropped"' }, by: 'editor', tab: TAB }));
   live.swapped(frame, 1, 'free');
   clock.advance(WAIT_FOR_NEXT_MS - 1);
   assert.equal(swaps.length, 1);
@@ -465,6 +486,54 @@ test('an edit on its way also makes a finished build wait', () => {
   live.hear(build(2));
   assert.equal(element.src, FRAME);
   assert.deepEqual(swaps, []);
+});
+
+test('a source that names no file makes no build wait', () => {
+  const { store, frame, swaps, live } = setup();
+  // A thing was placed: the board file alone, which asks for no build.
+  store.set({ etags: { ...store.get().etags, [BOARD]: '"b1"' } });
+  live.hear(source({ board: '"b1"', by: 'editor', tab: TAB }));
+  live.hear(source({ files: { [HERO]: '"a"' } }));
+  live.hear(build(2));
+  assert.deepEqual(swaps, [[frame, 1]], 'one change asked for this build: it shows at once');
+});
+
+test('a build held behind an edit that ends refused shows at once', () => {
+  const { clock, store, frame, swaps, live } = setup();
+  live.hear(source({ files: { [HERO]: '"a"' } }));
+  store.set({ busy: true });
+  live.hear(build(2));
+  assert.deepEqual(swaps, [], 'the build waits for the edit');
+  // Refused, a conflict or not saved: the ETags are the ones the edit began with.
+  store.set({ busy: false });
+  assert.deepEqual(swaps, [[frame, 1]], 'no build of that edit is to come');
+  assert.equal(clock.pending(), 1, 'only the answer of the card is waited for');
+});
+
+test('a build held behind an edit that wrote no code shows at once too', () => {
+  // An applied edit that left every file as it was, and one that moved a thing: the board file
+  // alone, which no build reads. The answer of each sets the ETags anew.
+  for (const written of [{}, { [BOARD]: '"b1"' }]) {
+    const { store, frame, swaps, live } = setup();
+    live.hear(source({ files: { [HERO]: '"a"' } }));
+    store.set({ busy: true });
+    live.hear(build(2));
+    store.set({ etags: { ...store.get().etags, ...written } });
+    store.set({ busy: false });
+    assert.deepEqual(swaps, [[frame, 1]], JSON.stringify(written));
+  }
+});
+
+test('a build held behind an edit that wrote code waits for the build of that edit', () => {
+  const { clock, store, frame, swaps, live } = setup();
+  live.hear(source({ files: { [HERO]: '"a"' } }));
+  store.set({ busy: true });
+  live.hear(build(2));
+  store.set({ etags: { [HERO]: '"mine"' } });
+  store.set({ busy: false });
+  assert.deepEqual(swaps, [], 'the build of the edit shows both');
+  clock.advance(WAIT_FOR_NEXT_MS);
+  assert.deepEqual(swaps, [[frame, 1]], 'or the held one, after 3 s');
 });
 
 test('a build that waits shows after 3 s, or as soon as the next build fails', () => {

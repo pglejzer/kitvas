@@ -7,7 +7,7 @@ import { kebab } from '../../../../src/shared/values/board.ts';
 
 const THING_TSX = /^src\/tsx\/board\/([A-Z][A-Za-z0-9]*)\.tsx$/;
 const THING_SCSS = /^src\/scss\/board\/([a-z][a-z0-9-]*)\.scss$/;
-const PAGE_FILE = /^src\/(tsx|scss)\//;
+const PAGE_FILE = /^src\/(?:(?:tsx|scss)\/sections|tsx\/sketches)\//;
 
 /** Whether a frame takes the build; `thing` is the thing it draws, `null` for a page card. */
 export type Takes = (thing: string | null) => boolean;

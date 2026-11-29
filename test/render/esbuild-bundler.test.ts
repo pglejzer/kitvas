@@ -493,13 +493,13 @@ test('a draft part run again is refreshed in place: state stays until the hooks 
     // A text edit: the counter calls the same hooks, so it keeps its count.
     writeFile(project, 'work/src/Count.tsx', countTsx('Clicks'));
     runInNewContext((await draftPart()).js, page);
-    refreshRender(container, page);
+    refreshRender(container, undefined, page);
     shows('Clicks 1');
 
     // One hook more: React starts the counter again.
     writeFile(project, 'work/src/Count.tsx', countTsx('Taps', '  useState(false);'));
     runInNewContext((await draftPart()).js, page);
-    refreshRender(container, page);
+    refreshRender(container, undefined, page);
     shows('Taps 0');
   } finally {
     await close();

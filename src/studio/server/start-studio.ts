@@ -192,9 +192,9 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
     deps.edit && live
       ? {
           ...deps.edit,
-          beforeWrite: (slug, version, etags) => {
-            deps.edit?.beforeWrite?.(slug, version, etags);
-            live.expect(slug, version, etags);
+          beforeWrite: (slug, version, etags, tab) => {
+            deps.edit?.beforeWrite?.(slug, version, etags, tab);
+            live.expect(slug, version, etags, tab);
           },
         }
       : deps.edit;

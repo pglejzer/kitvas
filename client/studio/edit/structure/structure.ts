@@ -18,6 +18,7 @@ import { type Answer, getStructure } from '../api.ts';
 import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import { afterOtherChange } from '../sync/match.ts';
+import { ownWrite } from '../sync/tab.ts';
 import { text } from '../texts.ts';
 import { hideNote, showNote } from './refusal-note.ts';
 
@@ -75,22 +76,24 @@ export function createStructureSync(
     // that follows matches it.
     const from = seen === others ? matchFrom : undefined;
     if (from !== undefined) matchFrom = undefined;
+    // Another writer's change: what the page holds follows its elements to their new ids first,
+    // while the selection still names them.
+    const held = store.get();
+    const other = from ? afterOtherChange(held, from.elements, next.elements) : undefined;
+    const { selection, hovered, copies } = { ...held, ...other?.patch };
     // An element the editor's own edit removed (a delete, the undo of an insert) leaves the
     // selection here, so the panels never ask the server about it.
     const ids = new Set(next.elements.map((entry) => entry.id));
-    const { selection, hovered, copies } = store.get();
     const kept = selection.filter((id) => ids.has(id));
     store.set({
+      ...other?.patch,
       structure: next,
       // What stays selected stays on its copies.
       ...(kept.length === selection.length ? {} : { selection: kept, copies }),
       ...(hovered !== null && !ids.has(hovered) ? { hovered: null } : {}),
     });
     send(next);
-    if (!from) return;
-    const { patch, lost } = afterOtherChange(store.get(), from.elements, next.elements);
-    if (Object.keys(patch).length > 0) store.set(patch);
-    if (lost) io.lost();
+    if (other?.lost) io.lost();
   }
 
   function pump(): void {
@@ -123,7 +126,10 @@ export function createStructureSync(
 
   return {
     heard(source) {
-      if (source.slug !== slug || source.by !== 'other') return;
+      // This page's own write renames what it holds by its answer; another tab's is matched.
+      if (source.slug !== slug || ownWrite(source)) return;
+      // The board file alone changed no element.
+      if (Object.keys(source.files).length === 0) return;
       if (source.version < (store.get().edit?.version ?? 0)) return;
       others += 1;
       if (matchFrom === undefined) matchFrom = store.get().structure;

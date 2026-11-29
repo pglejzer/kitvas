@@ -223,7 +223,7 @@ export function startFrame(input: FrameInput): void {
       preview.clear();
       structure.giveBack();
       sheet.use();
-      refreshRender(document.getElementById('root'));
+      refreshRender(document.getElementById('root'), document.documentElement.dataset.thing);
       redraw(true);
     },
     // Only the styles changed (ADR 0102): the render stays, and the preview gives way to the sheet.

@@ -54,8 +54,11 @@ type Etags = Record<string, string>;
 export type EditDeps = {
   /** esbuild's `jsxDev` compile: finds an element in the current text and checks a result. */
   compiler: EditCompiler;
-  /** Right before an edit's files are written, with their new ETags: the watcher's `expect`. */
-  beforeWrite?: (slug: string, version: number, etags: Etags) => void;
+  /**
+   * Right before an edit's files are written, with their new ETags and the tab that asked, when
+   * the request named one: the watcher's `expect`.
+   */
+  beforeWrite?: (slug: string, version: number, etags: Etags, tab?: string) => void;
   /** Right after an edit's files are written, with the same ETags. */
   afterWrite?: (slug: string, version: number, etags: Etags) => void;
   /** Stops the compiler; the studio calls it when it closes. */
@@ -130,10 +133,10 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
    * its own files: a file Claude changed a moment ago is never taken for the editor's.
    */
   const expectWrite =
-    (hook: NonNullable<EditDeps['beforeWrite']>, asked: number) =>
+    (hook: NonNullable<EditDeps['beforeWrite']>, asked: number, tab: string | undefined) =>
     (slug: string, version: number, etags: Etags): void => {
       const copied = version === asked ? {} : versionEtags(slug, version);
-      hook(slug, version, { ...copied, ...etags });
+      hook(slug, version, { ...copied, ...etags }, tab);
     };
 
   /** Where the elements of a written TSX file are now, compiled as the build compiles it. */
@@ -312,7 +315,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
             etag: etagOf,
             sectionScss: sectionScssOf,
             ...(edit.beforeWrite
-              ? { beforeWrite: expectWrite(edit.beforeWrite, body.version) }
+              ? { beforeWrite: expectWrite(edit.beforeWrite, body.version, body.tab) }
               : {}),
           },
           {

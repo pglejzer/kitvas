@@ -9,12 +9,21 @@ type Scope = { __KITVAS_VENDOR__?: { refresh?: { performReactRefresh?: () => unk
 type Root = { readonly firstChild: object | null };
 
 /**
- * Draws the render in `root` again with the draft code that ran last. It throws when the vendor
- * part has no React Refresh, when the script registered nothing, or when the new code left a root
- * that showed something empty (a render that threw, which React took out): the frame then takes the
- * bundle whole.
+ * Draws the render in `root` again with the draft code that ran last. `thing` is the page's mark
+ * on `<html>` (`data-thing`), none on a card's page. It throws when a thing's page does not show
+ * its thing (the entry looked it up once, when its script ran, and only a mount writes the mark),
+ * when the vendor part has no React Refresh, when the script registered nothing, or when the new
+ * code left a root that showed something empty (a render that threw, which React took out): the
+ * frame then takes the bundle whole.
  */
-export function refreshRender(root: Root | null, scope: object = globalThis): void {
+export function refreshRender(
+  root: Root | null,
+  thing: string | undefined,
+  scope: object = globalThis,
+): void {
+  if (thing !== undefined && thing !== 'shown') {
+    throw new Error('kitvas: the page does not show its thing');
+  }
   const perform = (scope as Scope).__KITVAS_VENDOR__?.refresh?.performReactRefresh;
   if (typeof perform !== 'function') {
     throw new Error('kitvas: the vendor part has no React Refresh');
