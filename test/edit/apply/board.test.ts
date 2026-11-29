@@ -274,6 +274,64 @@ test('a subtree that names a variable takes its declaration along, and back give
   assert.deepEqual(files(), { ...outside });
 });
 
+const quoteWith = (...children: string[]): string =>
+  [
+    'export function Quote() {',
+    '  return (',
+    '    <div className="quote">',
+    ...children.map((child) => `      ${child}`),
+    '    </div>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+
+test('a thing is one box: unwrap of its root is refused thing-root when it holds more than one element', async () => {
+  const { store, send, files } = setup(true);
+  writeVersionFiles(store, 'shop', 1, {
+    [TSX]: quoteWith('<p>One</p>', '<p>Two</p>'),
+    [HERO]: [
+      'export function Hero() {',
+      '  return (',
+      '    <section className="hero">',
+      '      <h1>Shop</h1>',
+      '      <p>Open</p>',
+      '    </section>',
+      '  );',
+      '}',
+      '',
+    ].join('\n'),
+    [HERO_SCSS]: '.hero {\n}\n',
+  });
+  const before = files();
+  const refused = await send([{ op: 'unwrapElement', id: ROOT }]);
+  assert.ok(refused.outcome === 'refused', JSON.stringify(refused));
+  assert.equal(refused.refusals[0]?.reason, 'thing-root');
+  assert.deepEqual(files(), { ...before });
+  // An element inside the thing that holds two is no root: it unwraps as anywhere.
+  writeVersionFiles(store, 'shop', 1, {
+    [TSX]: quoteWith('<section>', '  <p>One</p>', '  <p>Two</p>', '</section>'),
+  });
+  const inner = await send([{ op: 'unwrapElement', id: 'board/Quote:div/section' }]);
+  assert.ok(inner.outcome === 'applied', JSON.stringify(inner));
+  assert.equal(files()[TSX], quoteWith('<p>One</p>', '<p>Two</p>'));
+  // A section's root with two children still gives a fragment.
+  const section = await send([{ op: 'unwrapElement', id: 'sections/Hero:section' }]);
+  assert.ok(section.outcome === 'applied', JSON.stringify(section));
+  assert.ok(files()[HERO]?.includes('<>\n      <h1>Shop</h1>'));
+});
+
+test("unwrap of a thing's root that holds one element applies: that element is the root now", async () => {
+  const { store, send, files } = setup(true);
+  writeVersionFiles(store, 'shop', 1, { [TSX]: quoteWith('<p>One</p>') });
+  const applied = await send([{ op: 'unwrapElement', id: ROOT }]);
+  assert.ok(applied.outcome === 'applied', JSON.stringify(applied));
+  const text = files()[TSX] ?? '';
+  assert.ok(text.includes('<p>One</p>'));
+  assert.ok(!text.includes('<div'));
+  assert.ok(!text.includes('<>'));
+});
+
 test('the 31st thing is refused with board-full through applyEdits', async () => {
   const { store, send } = setup(true);
   const things = Array.from({ length: 30 }, (_, at) => ({

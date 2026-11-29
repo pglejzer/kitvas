@@ -10,6 +10,7 @@ import {
   anchorOf,
   boxOf,
   isField,
+  isSectionRoot,
   pressedBySpace,
   revealBlock,
   type SectionRect,
@@ -250,4 +251,14 @@ test('an element brought into view lands in the middle, a tall one at its start,
   // Taller than the view: its start.
   assert.equal(revealBlock(900, 2400, 800), 'start');
   assert.equal(revealBlock(-100, 1200, 800), 'start');
+});
+
+test('a section root is a drawn top element of a section, whatever its tag or number', () => {
+  assert.equal(isSectionRoot('sections/Insights:section.3', null), true);
+  assert.equal(isSectionRoot('sections/Hero:Stack', null), true);
+  assert.equal(isSectionRoot('sections/Kpis:svg', 'sections/Kpis:section'), false);
+  assert.equal(isSectionRoot('board/Menu1:div', null), false);
+  // What a kit component draws elsewhere (a dialog's content in a portal) has nothing marked
+  // around it and is still no root: its id is not a top element of its file.
+  assert.equal(isSectionRoot('sections/Hero:Dialog/div', null), false);
 });

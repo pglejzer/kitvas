@@ -155,8 +155,13 @@ export function scrollTopOf(ratio: number, height: number, view: number): number
   return Math.round(Math.min(1, Math.max(0, ratio)) * Math.max(0, height - view));
 }
 
-/** A section's root (plan 31, CA3): the section's file, then the root's own name. */
-const SECTION_ROOT = /^sections\/[A-Z][A-Za-z0-9]*:[a-z][a-z0-9-]*$/;
+/**
+ * A section's root as the page draws it (ADR 0104): a top element of a section's file with no
+ * marked element around it (`around` is the id of the nearest one, `null` for none). Its tag and
+ * its number say nothing: a root may be a kit component, and the third one a state returns.
+ */
+export const isSectionRoot = (id: string, around: string | null): boolean =>
+  around === null && id.startsWith('sections/') && !id.includes('/', id.indexOf(':'));
 
 /** A section root and its box in the view, as `getBoundingClientRect` gives it. */
 export type SectionRect = { id: string; rect: RectLike };
@@ -234,7 +239,10 @@ function sectionRects(): SectionRect[] {
   const found: SectionRect[] = [];
   for (const element of document.querySelectorAll('[data-ks]')) {
     const id = element.getAttribute('data-ks') ?? '';
-    if (SECTION_ROOT.test(id)) found.push({ id, rect: element.getBoundingClientRect() });
+    // By its id alone first: only a file's top element pays for the walk to what is around it.
+    if (!isSectionRoot(id, null)) continue;
+    const around = element.parentElement?.closest('[data-ks]')?.getAttribute('data-ks') ?? null;
+    if (isSectionRoot(id, around)) found.push({ id, rect: element.getBoundingClientRect() });
   }
   return found;
 }

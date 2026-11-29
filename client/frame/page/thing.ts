@@ -3,7 +3,8 @@
 // marks `<html data-thing="shown|missing|threw">`). Here the body is the thing's box wide (with
 // `fit`, as wide as what it holds and at most the box: a component from the palette) and keeps
 // `MAX_REACH` of room on every side, so the box's top left is at that room's corner and nothing a
-// shadow draws runs off the frame. The frame tells the studio the box's size and how far its
+// shadow draws runs off the frame; a margin that moves the box from the corner is taken back by
+// the body's own (`cornerShift`). The frame tells the studio the box's size and how far its
 // shadows and outlines reach past it: after the first render, after every render and build taken
 // in place, and whenever the box changes size. The page cuts the frame down to that
 // (`client/studio/board/`). A thing the page cannot draw tells a box of no width. With the box go
@@ -103,6 +104,18 @@ export const sizeOf = (rect: { width: number; height: number } | undefined) => (
   height: rect === undefined ? 0 : Math.ceil(rect.height),
 });
 
+/** The body's margin across and down, which holds the root at the room's corner. */
+export type Shift = { x: number; y: number };
+
+/**
+ * The body's margin that puts the root's box back at the room's corner. A margin of the root, or
+ * one of the element it holds first that goes through it, moves the box from there, and the page
+ * would cut the frame beside it. `rect` is the root as it stands with the margin `was` on the body.
+ */
+export function cornerShift(rect: Pick<Edges, 'top' | 'left'>, was: Shift): Shift {
+  return { x: was.x - (rect.left - MAX_REACH), y: was.y - (rect.top - MAX_REACH) };
+}
+
 /** The root and every element in it that has a box, each with its rectangle and its own paint. */
 function* drawnOf(root: Element): Generator<{ rect: Edges; out: Edges }> {
   for (const element of [root, ...root.querySelectorAll('*')]) {
@@ -127,13 +140,12 @@ export type ThingFrame = {
 export type ThingDeps = {
   channel: string;
   post(message: FrameMessage): void;
-  name: string;
   box: number;
   /** The box hugs what it holds, at most `box` wide (a component from the palette). */
   fit: boolean;
 };
 
-export function createThing({ channel, post, name, box, fit }: ThingDeps): ThingFrame {
+export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame {
   const root = document.documentElement;
   // Inline, so the kit's own rules for the body do not move the box from the room's corner. The
   // page never scrolls: what it would scroll to is cut off by the studio all the same.
@@ -146,6 +158,7 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
   if (fit) body.setProperty('width', 'fit-content');
 
   let watched: HTMLElement | null = null;
+  let shift: Shift = { x: 0, y: 0 };
   let frame = 0;
   const sizes =
     typeof ResizeObserver === 'function'
@@ -161,11 +174,8 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
 
   function measure(): void {
     const thing = shownOf(root.dataset.thing);
-    // The thing's root element (C2: `board/<Name>:div`), while the page draws it.
-    const found =
-      thing === 'shown'
-        ? document.querySelector<HTMLElement>(`[data-ks="board/${name}:div"]`)
-        : null;
+    // The thing's root as the page draws it (ADR 0104): the first marked element of its document.
+    const found = thing === 'shown' ? document.querySelector<HTMLElement>('[data-ks]') : null;
     // A new render has a new root: the observer watches the one shown.
     if (found !== watched) {
       if (watched) sizes?.unobserve(watched);
@@ -177,6 +187,8 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
       post({ kitvas: 1, channel, type: 'box', ...none, reach: NONE, thing, held: none });
       return;
     }
+    shift = cornerShift(found.getBoundingClientRect(), shift);
+    body.setProperty('margin', `${shift.y}px 0 0 ${shift.x}px`);
     const rect = found.getBoundingClientRect();
     post({
       kitvas: 1,

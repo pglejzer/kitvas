@@ -104,7 +104,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
 | [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted |
 | [0097](0097-handoff-into-a-new-project.md) | A hand-off into a new project: the stack's own generator, found at run time | 2026-11-28 | accepted |
-| [0098](0098-the-board-around-the-page.md) | The board around the page: each thing a frame of its own | 2026-11-28 | accepted |
+| [0098](0098-the-board-around-the-page.md) | The board around the page: each thing a frame of its own | 2026-11-28 | accepted, changed in part by ADR 0104 |
 | [0099](0099-moving-around-and-arranging-the-board.md) | Moving around and arranging the board | 2026-11-28 | accepted |
 | [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0103 |
 | [0103](0103-fast-refresh-of-a-draft-s-own-code-in-the-frame.md) | Fast Refresh of a draft's own code in the frame | 2026-11-29 | accepted |
+| [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |

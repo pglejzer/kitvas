@@ -57,6 +57,11 @@ export const StructureEntrySchema = z.strictObject({
   interactive: z.boolean(),
   /** `section`: the element a section returns; `slot`: the JSX of a prop. */
   root: z.enum(['section', 'slot']).nullable(),
+  /**
+   * One of the file's components returns it (ADR 0104): the root of a section, of a thing or of a
+   * sketch. A section may return one a state. Left out means `false`.
+   */
+  returned: z.boolean().optional(),
 });
 
 /** `GET /api/v1/drafts/{slug}/structure`. */

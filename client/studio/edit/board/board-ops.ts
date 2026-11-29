@@ -4,6 +4,10 @@
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { MAX_BOX, type Thing } from '../../../../src/shared/values/board.ts';
+import type {
+  Structure,
+  StructureEntry,
+} from '../../../../src/studio/api/edit/structure-schemas.ts';
 import type { Align } from '../../board/arrange/align.ts';
 import { placeOf } from '../../board/place.ts';
 import { codeOf, type Item, iconCode } from '../insert/rules.ts';
@@ -14,28 +18,55 @@ export const PALETTE_BOX = 320;
 /** The gap between a thing and its copy, in world pixels. */
 export const COPY_GAP = 24;
 
-/** The id of a thing's root element (C2): `board/<Name>:div`. */
-export const rootOf = (name: string): string => `board/${name}:div`;
+/**
+ * The root of a thing the same request adds: its template's (`thingTsx`), which the server keeps
+ * by place. Any other root is read from the structure (`thingRoot`), never spelled (ADR 0104).
+ */
+export const freshRoot = (name: string): string => `board/${name}:div`;
 
-const ROOT = /^board\/([A-Z][A-Za-z0-9]*):div$/;
 const INSIDE = /^board\/([A-Z][A-Za-z0-9]*):/;
 
-/** The thing whose root `id` is; `null` for any other element. */
-export function thingOfRoot(id: string): string | null {
-  return ROOT.exec(id)?.[1] ?? null;
+/** The thing `id` belongs to (its root or an element inside it); `null` for an element of the page. */
+export function thingOfId(id: string): string | null {
+  return INSIDE.exec(id)?.[1] ?? null;
+}
+
+/**
+ * The element the thing's component returns, as the structure reads it: the id the thing is
+ * picked by. `null` before the structure is read, and when none of its file's elements is
+ * returned. A thing whose file lists no element at all (it does not compile) is picked by its
+ * template's root, so it can still be taken off the board.
+ */
+export function thingRoot(structure: Structure | null, name: string): string | null {
+  if (structure === null) return null;
+  const prefix = `board/${name}:`;
+  const own = structure.elements.filter((entry) => entry.id.startsWith(prefix));
+  if (own.length === 0) return freshRoot(name);
+  return own.find((entry) => entry.returned)?.id ?? null;
+}
+
+/**
+ * The elements a thing holds: the children of its returned root. None while no root is read,
+ * never the elements that have no parent.
+ */
+export function thingChildren(structure: Structure | null, name: string): StructureEntry[] {
+  const root = thingRoot(structure, name);
+  if (structure === null || root === null) return [];
+  return structure.elements.filter((entry) => entry.parent === root);
+}
+
+/** The thing whose returned root `id` is; `null` for any other element. */
+export function thingOfRoot(structure: Structure | null, id: string): string | null {
+  const name = thingOfId(id);
+  return name !== null && thingRoot(structure, name) === id ? name : null;
 }
 
 /** How things are arranged: aligned, spread out along an axis, or tidied up (plan 31). */
 export type ArrangeHow = Align | 'across' | 'down' | 'tidy';
 
 /** Whether `ids` are some things' roots and nothing else (the selection the board's keys and tools act on). */
-export const allThingRoots = (ids: readonly string[]): boolean =>
-  ids.length > 0 && ids.every((id) => thingOfRoot(id) !== null);
-
-/** The thing `id` belongs to (its root or an element inside it); `null` for an element of the page. */
-export function thingOfId(id: string): string | null {
-  return INSIDE.exec(id)?.[1] ?? null;
-}
+export const allThingRoots = (structure: Structure | null, ids: readonly string[]): boolean =>
+  ids.length > 0 && ids.every((id) => thingOfRoot(structure, id) !== null);
 
 /** The one thing every id of `ids` belongs to; `null` for none, for the page's elements or for two things. */
 export function oneThingOf(ids: readonly string[]): string | null {
@@ -99,7 +130,7 @@ export const addThingOp = (thing: Thing): EditOp => ({
 /** What goes into a new thing: first in its empty root. */
 const fillOp = (name: string, source: string): EditOp => ({
   op: 'insertElement',
-  anchor: rootOf(name),
+  anchor: freshRoot(name),
   place: 'first',
   source,
 });
@@ -145,18 +176,15 @@ export type KeyHit =
  * What Delete or Ctrl+D does in the board. Delete: a thing's root is `removeThing`, an element
  * inside a thing `removeElement` (none of its own when its thing goes too). Ctrl+D: a copy of each
  * thing whose root is selected; an element inside a thing is duplicated as any element is. A
- * selection with nothing of the board is none of the board's. `hashes` are the structure's hashes,
- * which `removeElement` carries.
+ * selection with nothing of the board is none of the board's. The structure says which id is a
+ * thing's root, and gives the hash `removeElement` carries.
  */
 export function boardKey(
   key: 'delete' | 'duplicate',
   selection: readonly string[],
-  hashes: ReadonlyMap<string, string> = new Map(),
+  structure: Structure | null,
 ): KeyHit {
-  const roots = selection.flatMap((id) => {
-    const name = thingOfRoot(id);
-    return name === null ? [] : [name];
-  });
+  const roots = selection.flatMap((id) => thingOfRoot(structure, id) ?? []);
   if (key === 'duplicate') {
     return roots.length > 0 ? { kind: 'copy', names: roots } : { kind: 'none' };
   }
@@ -164,10 +192,10 @@ export function boardKey(
   for (const id of selection) {
     const thing = thingOfId(id);
     if (thing === null) continue;
-    if (thingOfRoot(id) !== null) ops.push({ op: 'removeThing', name: thing });
+    if (thingOfRoot(structure, id) !== null) ops.push({ op: 'removeThing', name: thing });
     // An element inside a thing that goes with it needs no second removal.
     else if (!roots.includes(thing)) {
-      const hash = hashes.get(id);
+      const hash = structure?.elements.find((entry) => entry.id === id)?.hash;
       ops.push({ op: 'removeElement', id, ...(hash === undefined ? {} : { hash }) });
     }
   }

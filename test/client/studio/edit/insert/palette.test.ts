@@ -47,7 +47,7 @@ const structure: Structure = {
   folder: '/d/hero/v1',
   etags: {},
   elements: [
-    entry(ROOT, { tag: 'section', root: 'section' }),
+    entry(ROOT, { tag: 'section', root: 'section', returned: true }),
     entry(STACK, { parent: ROOT, tag: 'Stack', component: 'Stack' }),
     entry(CARD, { parent: STACK, tag: 'Card', component: 'Card' }),
     entry(HEADER, { parent: CARD, tag: 'Card.Header' }),
@@ -55,6 +55,7 @@ const structure: Structure = {
       file: 'src/tsx/sections/OrderSummary.tsx',
       tag: 'section',
       root: 'section',
+      returned: true,
     }),
   ],
   sections: [
@@ -152,6 +153,47 @@ test('a click on a section root inserts last inside it, never after it', () => {
 
 test('with nothing selected a click inserts last in the first section root', () => {
   assert.deepEqual(clickTarget(structure, [], null), { anchor: ROOT, place: 'last' });
+});
+
+test('with nothing selected the insert goes into a root the page returns, never a statement’s element', () => {
+  // The first file holds a div in a statement above its return (`const cells = ITEMS.map(…)`).
+  const CELL = 'sections/Grid:div';
+  const GRID = 'sections/Grid:section';
+  const root = { tag: 'section', root: 'section', returned: true } as const;
+  const page: Structure = {
+    ...structure,
+    elements: [entry(CELL, { root: 'section' }), entry(GRID, root), entry(OTHER_ROOT, root)],
+  };
+  assert.deepEqual(clickTarget(page, [], null), { anchor: GRID, place: 'last' });
+  // A returned root that takes no children is passed over.
+  const closed: Structure = {
+    ...page,
+    elements: [
+      entry(CELL, { root: 'section' }),
+      entry(GRID, { ...root, accepts: false }),
+      entry(OTHER_ROOT, root),
+    ],
+  };
+  assert.deepEqual(clickTarget(closed, [], null), { anchor: OTHER_ROOT, place: 'last' });
+  // None returned: no target, though the statement's element takes children.
+  const none: Structure = { ...page, elements: [entry(CELL, { root: 'section' })] };
+  assert.equal(clickTarget(none, [], null), 'noTarget');
+});
+
+test('with nothing selected a section that returns a root a state takes the insert in the drawn one', () => {
+  const STATES = ['section', 'section.2', 'section.3'].map((tag) => `sections/Insights:${tag}`);
+  const page: Structure = {
+    ...structure,
+    elements: STATES.map((id) => entry(id, { tag: 'section', root: 'section', returned: true })),
+  };
+  const drawn = [{ id: STATES[2] ?? '', parent: null, name: 'Insights', count: 1 }];
+  assert.deepEqual(clickTarget(page, [], null, 'after', drawn), {
+    anchor: STATES[2],
+    place: 'last',
+  });
+  const item: Item = { kind: 'component', component: component('Button', { accepts: false }) };
+  const op = opFor(item, page, null, [], 'after', drawn);
+  assert.equal(typeof op === 'object' && op.op === 'insertElement' ? op.anchor : null, STATES[2]);
 });
 
 test('a click after an element inside an expression has no target', () => {

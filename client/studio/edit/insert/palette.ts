@@ -177,7 +177,7 @@ export function mountPalette(ctx: EditorContext): void {
     if (drag.takeSuppressed()) return;
     const state = store.get();
     if (!state.structure) return;
-    const op = opFor(item, state.structure, null, state.selection, where);
+    const op = opFor(item, state.structure, null, state.selection, where, state.tree);
     if (op === 'needsProps' && item.kind === 'component') {
       say(text('palette.needsProps', { props: item.component.required.join(', ') }));
     } else if (op === 'partOnly') {

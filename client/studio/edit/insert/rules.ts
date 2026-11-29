@@ -4,7 +4,9 @@
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import type { Palette, Structure } from '../../../../src/studio/api/edit/structure-schemas.ts';
+import type { TreeNode } from '../../../channel/edit-protocol.ts';
 import type { Place } from '../../../channel/structure-protocol.ts';
+import { drawnRoots } from '../structure/roots.ts';
 
 /** Where a click puts the new thing, relative to the selected element. */
 export type Where = 'before' | 'after' | 'inside';
@@ -84,7 +86,8 @@ const byId = (structure: Structure): Map<string, Entry> =>
 
 /**
  * Where a click inserts: after the selected element, or inside it when it is a root (an element
- * after a root would be a second root); with nothing selected, last in the first section's root.
+ * after a root would be a second root); with nothing selected, last in the first root the page
+ * returns and the frame draws (`drawnRoots`; `tree` is the frame's, empty until it tells one).
  * A part goes last inside the nearest selected ancestor that is its root component, nowhere else.
  * `where` is the person's choice in the pane: "after" is the rule above, "before" puts it in front
  * of the selected element (a root has no sibling), "inside" puts it last inside one that takes children.
@@ -94,6 +97,7 @@ export function clickTarget(
   selection: readonly string[],
   parent: string | null,
   where: Where = 'after',
+  tree: readonly TreeNode[] = [],
 ): Target | Refusal {
   const entries = byId(structure);
   const first = selection[0];
@@ -117,7 +121,7 @@ export function clickTarget(
     if (selected.movable === 'in-expression') return 'noTarget';
     return { anchor: selected.id, place: where === 'before' ? 'before' : 'after' };
   }
-  const root = structure.elements.find((entry) => entry.root === 'section' && entry.accepts);
+  const root = drawnRoots({ structure, tree }).find((entry) => entry.accepts);
   return root ? { anchor: root.id, place: 'last' } : 'noTarget';
 }
 
@@ -171,6 +175,7 @@ export function opFor(
   slot: Target | null,
   selection: readonly string[],
   where: Where = 'after',
+  tree: readonly TreeNode[] = [],
 ): EditOp | Refusal | 'needsProps' {
   if (item.kind === 'section') {
     const first = selection[0];
@@ -184,7 +189,7 @@ export function opFor(
   const code = item.kind === 'icon' ? iconCode(item.component, item.name) : codeOf(item.component);
   if (code === null) return 'needsProps';
   const parent = item.kind === 'component' ? item.component.parent : null;
-  const target = slot ?? clickTarget(structure, selection, parent, where);
+  const target = slot ?? clickTarget(structure, selection, parent, where, tree);
   if (typeof target === 'string') return target;
   return { op: 'insertElement', anchor: target.anchor, place: target.place, source: code };
 }

@@ -37,7 +37,7 @@ function bring(source: string, element: string, target: string) {
   const needs = readNeeds({ text: source, span, path: undefined, kitNames: KIT });
   if ('refused' in needs) assert.fail(`refused: ${needs.refused}`);
   const at = spanOf(target, element).start;
-  return bringInto({ text: target, at, needs, from: TOPBAR_FILE, to: THING_FILE, thing: true });
+  return bringInto({ text: target, at, needs, from: TOPBAR_FILE, to: THING_FILE });
 }
 
 /** The text `bring` writes; it fails on a refusal. */
@@ -92,12 +92,13 @@ test("a hook's statement goes before the thing's return, the hook's import above
   );
 });
 
-test("helpers that draw elements go after the thing's function, in their order; its type and data above", () => {
-  // The thing's root stays its file's first element, so its id stays `board/Stack1:div`.
+test("helpers that draw elements stand above the thing's function, in the order written", () => {
+  // Nothing goes under the function to keep the root first in its file: a root is read as what
+  // the component returns (ADR 0104), so `Delta`'s `div` may come before it.
   const target = thingWith('Stack1', STATS_GRID);
   assert.equal(
     brought(STATS, STATS_GRID, target),
-    `${CHANGE_TYPE}\n\n${CARDS}\n\n${target.trimEnd()}\n\n${TREND}\n\n${DELTA}\n`,
+    `${CHANGE_TYPE}\n\n${CARDS}\n\n${TREND}\n\n${DELTA}\n\n${target}`,
   );
 });
 

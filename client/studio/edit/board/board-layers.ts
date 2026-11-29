@@ -2,20 +2,28 @@
 // named as the thing is, and a click selects the thing's root. Markup by `createElement` and
 // `textContent` only. The rows are pure (`boardRows`), the group's markup is the one function.
 
-import { rootOf } from './board-ops.ts';
+import type { Structure } from '../../../../src/studio/api/edit/structure-schemas.ts';
+import { thingRoot } from './board-ops.ts';
 
 export type BoardRow = { id: string; name: string; selected: boolean };
 
-/** One row a thing, in the order of the board; the search keeps the names that hold its words. */
+/**
+ * One row a thing, in the order of the board, picked by the root the structure names: a thing
+ * with no root to pick has no row. The search keeps the names that hold its words.
+ */
 export function boardRows(
   names: readonly string[],
   selection: readonly string[],
+  structure: Structure | null,
   query = '',
 ): BoardRow[] {
   const words = query.trim().toLowerCase();
   return names
     .filter((name) => words === '' || name.toLowerCase().includes(words))
-    .map((name) => ({ id: rootOf(name), name, selected: selection.includes(rootOf(name)) }));
+    .flatMap((name) => {
+      const id = thingRoot(structure, name);
+      return id === null ? [] : [{ id, name, selected: selection.includes(id) }];
+    });
 }
 
 export type BoardGroupEnv = {

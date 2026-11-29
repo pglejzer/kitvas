@@ -486,6 +486,121 @@ test('each section names its root element, in layout order, never one of index.t
   assert.equal(broken.sections[1]?.element, null);
 });
 
+const GRID_FILE = 'src/tsx/sections/Grid.tsx';
+const G = 'sections/Grid';
+
+/** The `shop` draft with the one section `grid`, whose file is `tsx`. */
+function gridShop(tsx: string): DraftStore {
+  const layout = '# Layout: Shop\n\n## grid\nPurpose: Show the cells.\nComponents: Stack\n';
+  return shop({
+    'md/layout.md': layout,
+    [GRID_FILE]: tsx,
+    [PRICING_FILE]: null,
+    [HERO_FILE]: null,
+    [SCSS_FILE]: null,
+    'src/tsx/index.tsx': null,
+  });
+}
+
+const returnedIds = (structure: StructureView): string[] =>
+  structure.elements.filter((each) => each.returned).map((each) => each.id);
+
+test("a statement's JSX above the return is a root with no section", async () => {
+  const structure = await structureOf(
+    gridShop(
+      [
+        "const ITEMS = ['a', 'b'];",
+        '',
+        'export function Grid(_props: { state: string }) {',
+        '  const cells = ITEMS.map((item) => <div key={item}>{item}</div>);',
+        '  const icon = <svg />;',
+        '  return (',
+        '    <section>',
+        '      {icon}',
+        '      <ul>{cells}</ul>',
+        '    </section>',
+        '  );',
+        '}',
+        '',
+      ].join('\n'),
+    ),
+  );
+  // The statement's element keeps its standing: the top of a JSX tree, with no siblings.
+  const held = entry(structure, `${G}:div`);
+  assert.deepEqual([held.root, held.movable, held.returned], ['section', 'section-root', false]);
+  assert.equal(entry(structure, `${G}:svg`).returned, false);
+  assert.deepEqual(returnedIds(structure), [`${G}:section`]);
+  assert.equal(entry(structure, `${G}:section`).root, 'section');
+  assert.deepEqual(structure.sections, [
+    { id: 'grid', element: `${G}:section`, purpose: 'Show the cells.' },
+  ]);
+});
+
+test('a section with a return a state marks each, and names the first', async () => {
+  const structure = await structureOf(
+    gridShop(
+      [
+        'export function Grid({ state }: { state: string }) {',
+        '  if (state === \'loading\') return <section aria-busy="true" />;',
+        "  if (state === 'empty') {",
+        '    return (',
+        '      <section>',
+        '        <p>None</p>',
+        '      </section>',
+        '    );',
+        '  }',
+        '  return <section />;',
+        '}',
+        '',
+      ].join('\n'),
+    ),
+  );
+  assert.deepEqual(returnedIds(structure), [`${G}:section`, `${G}:section.2`, `${G}:section.3`]);
+  assert.equal(structure.sections[0]?.element, `${G}:section`);
+});
+
+test('a component the reader cannot find returns nothing', async () => {
+  const structure = await structureOf(
+    gridShop("import { memo } from 'react';\n\nexport const Grid = memo(() => <section />);\n"),
+  );
+  assert.equal(entry(structure, `${G}:section`).root, 'section');
+  assert.deepEqual(returnedIds(structure), []);
+  assert.equal(structure.sections[0]?.element, null);
+});
+
+test("a sketch's roots are what its two components return", async () => {
+  const { store } = tempDrafts();
+  createDraft(store, {
+    slug: 'shop',
+    title: 'Chip',
+    kit: BASE,
+    now: NOW,
+    kind: 'craft',
+    craft: { subject: 'component', name: 'Chip', description: 'A chip.' },
+  });
+  store.writeText(
+    'shop',
+    'v1/src/tsx/sketches/A.tsx',
+    [
+      'export function ChipA({ label }: { label: string }) {',
+      '  const dot = <i />;',
+      '  return <span>{dot}{label}</span>;',
+      '}',
+      '',
+      'export function ChipAExample() {',
+      '  return <ChipA label="Example" />;',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  const structure = await structureOf(store);
+  assert.deepEqual(
+    returnedIds(structure).filter((id) => id.startsWith('sketches/A:')),
+    ['sketches/A:span', 'sketches/A:ChipA'],
+  );
+  assert.equal(entry(structure, 'sketches/A:i').root, 'section');
+});
+
 test('a file that does not compile lists no elements but keeps its ETag', async () => {
   // A closing tag that does not match: esbuild refuses the file.
   const broken = HERO_TSX.replace('</h1>', '</h2>');

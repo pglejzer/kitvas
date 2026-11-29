@@ -101,6 +101,7 @@ test('the structure route answers every element of the latest version', async ()
     );
     assert.equal(byId.get(SECTION)?.root, 'section');
     assert.equal(byId.get(SECTION)?.movable, 'section-root');
+    assert.equal(byId.get(SECTION)?.returned, true);
     assert.equal(byId.get(`${SECTION}/Stack`)?.accepts, true);
     assert.equal(byId.get(`${SECTION}/Stack`)?.movable, null);
     assert.equal(byId.get(CARD)?.movable, 'in-expression');

@@ -6,7 +6,7 @@
 import type { EditOp } from '../../../../src/edit/index.ts';
 import type { Variant } from '../../../../src/studio/api/requests/request-schemas.ts';
 import type { Point } from '../../canvas/zoom.ts';
-import { addThingOp, COPY_GAP, newThing, rootOf } from '../board/board-ops.ts';
+import { addThingOp, COPY_GAP, freshRoot, newThing } from '../board/board-ops.ts';
 
 /**
  * The id on the copy of `id`, an element of the original: the root to the root, a descendant by the
@@ -59,7 +59,7 @@ export function layOutOps(
       addThingOp({ ...thing, variant: { request, index } }),
       {
         op: 'insertElement',
-        anchor: rootOf(thing.name),
+        anchor: freshRoot(thing.name),
         place: 'first',
         source: element.source,
         from: element.file,

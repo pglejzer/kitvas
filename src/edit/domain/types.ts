@@ -92,6 +92,8 @@ export const REFUSALS = [
   'item-key',
   /** The board holds `MAX_THINGS` things already (plan 30). */
   'board-full',
+  /** Unwrap: the root of a thing that holds more than one element; a thing is one box (ADR 0104). */
+  'thing-root',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 

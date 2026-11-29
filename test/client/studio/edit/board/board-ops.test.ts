@@ -6,22 +6,89 @@ import {
   copyOps,
   dropOnStage,
   freeName,
+  freshRoot,
   newThing,
   oneThingOf,
   overEmptyStage,
   placeOp,
-  rootOf,
   stageSource,
+  thingChildren,
   thingOfId,
   thingOfRoot,
+  thingRoot,
 } from '../../../../../client/studio/edit/board/board-ops.ts';
 import type { Item } from '../../../../../client/studio/edit/insert/rules.ts';
+import type { Structure } from '../../../../../src/studio/api/edit/structure-schemas.ts';
+
+/** A structure of the elements `ids` name; a `!` before an id marks what its component returns. */
+function structureOf(...ids: string[]): Structure {
+  const elements = ids.map((marked) => {
+    const id = marked.replace(/^!/, '');
+    const slash = id.lastIndexOf('/');
+    const parent = slash > id.indexOf(':') ? id.slice(0, slash) : null;
+    return { id, parent, hash: `h-${id}`, returned: marked !== id };
+  });
+  return { version: 2, folder: '/d', etags: {}, elements, sections: [] } as unknown as Structure;
+}
+
+const QUOTE = structureOf('!board/Quote:div', 'board/Quote:div/button');
+
+test("a thing's root is what the structure says its component returns", () => {
+  // A carry brought a statement that holds a div above the return: the root is the second.
+  const structure = structureOf(
+    'board/Grid1:div',
+    '!board/Grid1:div.2',
+    '!board/Menu1:Stack',
+    'board/Menu1:Stack/div',
+    'board/Odd1:span',
+  );
+  assert.equal(thingRoot(structure, 'Grid1'), 'board/Grid1:div.2');
+  assert.equal(thingOfRoot(structure, 'board/Grid1:div'), null);
+  assert.equal(thingOfRoot(structure, 'board/Grid1:div.2'), 'Grid1');
+  // Wrapped in the editor: the root is the wrapper, whatever its tag.
+  assert.equal(thingRoot(structure, 'Menu1'), 'board/Menu1:Stack');
+  assert.equal(thingOfRoot(structure, 'board/Menu1:Stack/div'), null);
+  // Elements, and none of them returned: no root to name.
+  assert.equal(thingRoot(structure, 'Odd1'), null);
+  assert.equal(thingRoot(null, 'Menu1'), null);
+  assert.equal(thingOfRoot(null, 'board/Menu1:Stack'), null);
+});
+
+test('a thing holds the children of its returned root, and none while no root is read', () => {
+  const structure = structureOf(
+    'board/Grid1:div',
+    '!board/Grid1:div.2',
+    'board/Grid1:div.2/ul',
+    'board/Grid1:div.2/ul/li',
+    'board/Grid1:div.2/p',
+    'board/Odd1:span',
+    '!sections/Hero:section',
+  );
+  const ids = (name: string): string[] => thingChildren(structure, name).map((one) => one.id);
+  assert.deepEqual(ids('Grid1'), ['board/Grid1:div.2/ul', 'board/Grid1:div.2/p']);
+  // No root is no child: never every element that has no parent.
+  assert.deepEqual(ids('Odd1'), []);
+  assert.deepEqual(ids('Broken1'), []);
+  assert.deepEqual(thingChildren(null, 'Grid1'), []);
+});
+
+test("a thing whose file lists no element is picked by its template's root", () => {
+  // The file does not compile: the thing can still be selected and taken off the board.
+  assert.equal(thingRoot(QUOTE, 'Broken1'), freshRoot('Broken1'));
+  assert.equal(thingOfRoot(QUOTE, 'board/Broken1:div'), 'Broken1');
+  assert.deepEqual(boardKey('delete', ['board/Broken1:div'], QUOTE), {
+    kind: 'remove',
+    ops: [{ op: 'removeThing', name: 'Broken1' }],
+  });
+});
 
 test('only roots of things are a selection the board arranges', () => {
-  assert.equal(allThingRoots(['board/A1:div', 'board/B1:div']), true);
-  assert.equal(allThingRoots([]), false);
-  assert.equal(allThingRoots(['board/A1:div', 'board/A1:div/Button']), false);
-  assert.equal(allThingRoots(['board/A1:div', 'sections/Hero:section']), false);
+  const structure = structureOf('!board/A1:div', 'board/A1:div/Button', '!board/B1:div.2');
+  assert.equal(allThingRoots(structure, ['board/A1:div', 'board/B1:div.2']), true);
+  assert.equal(allThingRoots(structure, []), false);
+  assert.equal(allThingRoots(structure, ['board/A1:div', 'board/A1:div/Button']), false);
+  assert.equal(allThingRoots(structure, ['board/A1:div', 'sections/Hero:section']), false);
+  assert.equal(allThingRoots(structure, ['board/A1:div', 'board/B1:div']), false);
 });
 
 test('a free name counts up from the component name and is never the name itself', () => {
@@ -70,26 +137,28 @@ test('a drop over a card gives what it gave before', () => {
 });
 
 test("Delete on a thing's root gives removeThing, on an element inside it removeElement", () => {
-  assert.deepEqual(boardKey('delete', [rootOf('Quote')]), {
+  assert.deepEqual(boardKey('delete', ['board/Quote:div'], QUOTE), {
     kind: 'remove',
     ops: [{ op: 'removeThing', name: 'Quote' }],
   });
-  const hashes = new Map([['board/Quote:div/button', 'h1']]);
-  assert.deepEqual(boardKey('delete', ['board/Quote:div/button'], hashes), {
+  assert.deepEqual(boardKey('delete', ['board/Quote:div/button'], QUOTE), {
     kind: 'remove',
-    ops: [{ op: 'removeElement', id: 'board/Quote:div/button', hash: 'h1' }],
+    ops: [{ op: 'removeElement', id: 'board/Quote:div/button', hash: 'h-board/Quote:div/button' }],
   });
-  assert.deepEqual(boardKey('delete', ['hero:div/button']), { kind: 'none' });
+  assert.deepEqual(boardKey('delete', ['hero:div/button'], QUOTE), { kind: 'none' });
 });
 
 test('a thing and its own element selected together give one removal', () => {
-  const hit = boardKey('delete', [rootOf('Quote'), 'board/Quote:div/button']);
+  const hit = boardKey('delete', ['board/Quote:div', 'board/Quote:div/button'], QUOTE);
   assert.deepEqual(hit, { kind: 'remove', ops: [{ op: 'removeThing', name: 'Quote' }] });
 });
 
 test("Ctrl+D on a thing's root gives addThing beside it and the copy of its element", () => {
-  assert.deepEqual(boardKey('duplicate', [rootOf('Quote')]), { kind: 'copy', names: ['Quote'] });
-  assert.deepEqual(boardKey('duplicate', ['board/Quote:div/button']), { kind: 'none' });
+  assert.deepEqual(boardKey('duplicate', ['board/Quote:div'], QUOTE), {
+    kind: 'copy',
+    names: ['Quote'],
+  });
+  assert.deepEqual(boardKey('duplicate', ['board/Quote:div/button'], QUOTE), { kind: 'none' });
   const ops = copyOps(
     { name: 'Quote', x: 100, y: 40, box: 320, card: 1280 },
     ['Quote'],
@@ -108,8 +177,8 @@ test("Ctrl+D on a thing's root gives addThing beside it and the copy of its elem
 });
 
 test('the names of the board are read from element ids', () => {
-  assert.equal(thingOfRoot('board/Quote:div'), 'Quote');
-  assert.equal(thingOfRoot('board/Quote:div/p'), null);
+  assert.equal(thingOfRoot(QUOTE, 'board/Quote:div'), 'Quote');
+  assert.equal(thingOfRoot(QUOTE, 'board/Quote:div/button'), null);
   assert.equal(thingOfId('board/Quote:div/p'), 'Quote');
   assert.equal(thingOfId('hero:div'), null);
 });

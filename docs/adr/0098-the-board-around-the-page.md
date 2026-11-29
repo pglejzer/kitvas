@@ -1,6 +1,6 @@
 # 0098. The board around the page: each thing a frame of its own
 
-Date: 2026-11-28. Status: accepted. Plan 30, part A, stage 1.
+Date: 2026-11-28. Status: accepted, changed in part by ADR 0104. Plan 30, part A, stage 1.
 
 ## Context
 

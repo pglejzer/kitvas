@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_REACH } from '../../../../client/channel/protocol.ts';
 import {
+  cornerShift,
   paintOut,
   reachOf,
   shownOf,
@@ -42,6 +43,21 @@ test('a box is told in whole pixels, rounded up, and an element not there has no
   assert.deepEqual(sizeOf({ width: 180.2, height: 17.5 }), { width: 181, height: 18 });
   assert.deepEqual(sizeOf({ width: 320, height: 0 }), { width: 320, height: 0 });
   assert.deepEqual(sizeOf(undefined), { width: 0, height: 0 });
+});
+
+test("the body takes back what a margin moved the root from the room's corner", () => {
+  const none = { x: 0, y: 0 };
+  const corner = { left: MAX_REACH, top: MAX_REACH };
+  assert.deepEqual(cornerShift(corner, none), none);
+  // A paragraph's 13px margin went through the root that holds it: the root stands 13px lower.
+  assert.deepEqual(cornerShift({ left: MAX_REACH, top: MAX_REACH + 13 }, none), { x: 0, y: -13 });
+  // Measured again with that on the body, the root is at the corner and the body keeps it.
+  assert.deepEqual(cornerShift(corner, { x: 0, y: -13 }), { x: 0, y: -13 });
+  // The margin grew by 7px and one of 8px came on the left: each difference is added.
+  const moved = { left: MAX_REACH + 8, top: MAX_REACH + 7 };
+  assert.deepEqual(cornerShift(moved, { x: 0, y: -13 }), { x: -8, y: -20 });
+  // A margin that went: the root stands higher than the corner, and the body gives it back.
+  assert.deepEqual(cornerShift({ left: MAX_REACH, top: MAX_REACH - 13 }, { x: 0, y: -13 }), none);
 });
 
 test('an outer shadow and an outline paint past the box; an inset shadow does not', () => {

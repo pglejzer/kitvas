@@ -5,9 +5,8 @@
 // imports after the target's own, module statements before the statement of the function that
 // holds the subtree (after what the target declares before it, which they may read), body
 // statements before the statement of its body that holds the subtree, fields into its parameter.
-// In a thing's file the module statements from the first that holds JSX on go after that function
-// instead, in the same order, so the thing's root stays the file's first element (C2): a function
-// declaration is hoisted and a module const is set before any render.
+// They stand in the order they were written, in a thing's file too: a statement that holds JSX may
+// come before the element the component returns, which is read as its root (ADR 0104).
 // Pure: text in, text out, in the target's line endings.
 
 import { aroundOf } from '../list/nest.ts';
@@ -23,7 +22,6 @@ import {
 } from '../tsx/format.ts';
 import { type ImportName, importNames, withImports } from '../tsx/import-edit.ts';
 import { importStatements } from '../tsx/kit-imports.ts';
-import { openingTags } from '../tsx/tsx-reader.ts';
 import type { OffsetMap, Refusal, Span } from '../types.ts';
 import type { Needs, Piece, PropsNeed } from './reads.ts';
 import {
@@ -238,14 +236,9 @@ function writeProps(
 
 /**
  * The module statements with a blank line between them, before the statement that holds the
- * subtree, or right after it (`after`).
+ * subtree.
  */
-function writeModule(
-  target: Target,
-  edit: Brought,
-  pieces: readonly Piece[],
-  after: boolean,
-): Brought | null {
+function writeModule(target: Target, edit: Brought, pieces: readonly Piece[]): Brought | null {
   if (pieces.length === 0) return edit;
   const holder = statementAt(target.module, target.at);
   if (holder === undefined) return null;
@@ -254,16 +247,13 @@ function writeModule(
   const written = pieces
     .map((piece) => withNewline(reindent(piece.text, piece.indent, ''), eol))
     .join(eol + eol);
-  return after
-    ? insertAt(edit, holder.span.end, `${eol}${eol}${written}`)
-    : insertAt(edit, lineStartOf(text, holder.span.start), `${written}${eol}${eol}`);
+  return insertAt(edit, lineStartOf(text, holder.span.start), `${written}${eol}${eol}`);
 }
 
 /**
  * The target `text`, whose subtree starts at `at`, with what `needs` names and it lacks; `from`
- * and `to` are the two files, for a relative import; `thing`: `to` is a thing's file. `scope` when
- * it binds one of those names to something else, or has no place for what must come (a body to a
- * function without a block).
+ * and `to` are the two files, for a relative import. `scope` when it binds one of those names to
+ * something else, or has no place for what must come (a body to a function without a block).
  */
 export function bringInto(input: {
   text: string;
@@ -271,9 +261,8 @@ export function bringInto(input: {
   needs: Needs;
   from: string;
   to: string;
-  thing: boolean;
 }): Brought | { refused: Refusal } {
-  const { text, at, needs, from, to, thing } = input;
+  const { text, at, needs, from, to } = input;
   const target = readTarget(text, at);
   if (target === null) return { refused: 'not-found' };
   const scope = { refused: 'scope' } as const;
@@ -294,16 +283,11 @@ export function bringInto(input: {
   const body = missing(target, needs.body, true);
   const props = needs.props === null ? [] : missingProps(target, needs.props);
   if (module === null || body === null || props === null) return scope;
-  // A thing's root is its file's first element (C2): what draws an element goes after it.
-  const jsx = thing ? module.findIndex((piece) => openingTags(piece.text).length > 0) : -1;
-  const above = jsx < 0 ? module : module.slice(0, jsx);
-  const below = jsx < 0 ? [] : module.slice(jsx);
   // From the bottom up, so each place read in the text as it came is still where it was.
   const start: Brought = { text, moved: (old) => old };
-  const withAfter = writeModule(target, start, below, true);
-  const withBody = withAfter === null ? null : writeBody(target, withAfter, body);
+  const withBody = writeBody(target, start, body);
   const withProps = withBody === null ? null : writeProps(target, withBody, needs.props, props);
-  const withModule = withProps === null ? null : writeModule(target, withProps, above, false);
+  const withModule = withProps === null ? null : writeModule(target, withProps, module);
   if (withModule === null) return scope;
   if (imports.length === 0) return withModule;
   const statements = importStatements(withModule.text);

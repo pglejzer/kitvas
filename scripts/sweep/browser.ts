@@ -1,6 +1,7 @@
 // The browser half of the carry sweep (`scripts/carry-sweep.ts`): a built draft's page and one
-// thing of its board opened from disk in a headless browser, as the checks open a page, and read:
-// the tags and text of what they draw, the text of each element by its id, and the errors.
+// thing of its board opened from disk in a headless browser, in one state of the draft, as the
+// checks open a page, and read: the tags and text of what they draw, the text of each element by
+// its id, and the errors.
 
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -131,24 +132,26 @@ async function visit<T>(
   }
 }
 
-/** The built page (`BuildReport.path`) as the draft draws it. */
-export async function readPage(browser: Browser, html: string): Promise<Drawn> {
+/** The built page (`BuildReport.path`) as the draft draws it in `state`. */
+export async function readPage(browser: Browser, html: string, state: string): Promise<Drawn> {
   const errors: string[] = [];
-  const read = await visit(browser, pathToFileURL(html).href, errors, (page) =>
-    page.evaluate(readRoot),
-  );
+  const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(state)}`;
+  const read = await visit(browser, address, errors, (page) => page.evaluate(readRoot));
   return { tags: [], text: '', texts: {}, counts: {}, ...read, errors };
 }
 
-/** One thing of the board alone, `box` wide, its root shot into `shot`. */
+/**
+ * One thing of the board alone in `state`, `box` wide, the root its component returns (`root`, an
+ * element id read from the structure) shot into `shot`.
+ */
 export async function readThing(
   browser: Browser,
   html: string,
-  input: { name: string; box: number; shot: string },
+  input: { name: string; box: number; root: string; state: string; shot: string },
 ): Promise<DrawnThing> {
-  const { name, box, shot } = input;
-  const root = `board/${name}:div`;
-  const address = `${pathToFileURL(html).href}?thing=${encodeURIComponent(name)}&box=${box}`;
+  const { name, box, root, state, shot } = input;
+  const asked = `thing=${encodeURIComponent(name)}&box=${box}&state=${encodeURIComponent(state)}`;
+  const address = `${pathToFileURL(html).href}?${asked}`;
   const errors: string[] = [];
   const read = await visit(browser, address, errors, async (page) => {
     await page.evaluate(styleBody, { box, reach: MAX_REACH });

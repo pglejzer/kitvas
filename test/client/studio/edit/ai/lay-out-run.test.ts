@@ -103,6 +103,43 @@ test('three variants are two requests: the things, then their changes on the cop
   );
 });
 
+test("the answer lists each new file's top elements beside the copies: each variant is written on the copy inside its thing", async () => {
+  // As the server answers: the inserted copies, then every top element of each new file. The
+  // second copy reads a statement with JSX, so that thing's root is `div.2`.
+  const created = [
+    'board/Variant1:div/Button',
+    'board/Variant2:div.2/Button',
+    'board/Variant3:div/Button',
+    'board/Variant1:div',
+    'board/Variant2:div',
+    'board/Variant2:div.2',
+    'board/Variant3:div',
+  ];
+  const { ports, calls } = fixture(applied(created));
+  assert.equal(await layOutVariants(request(), ports), true);
+  assert.deepEqual(
+    calls[1]?.ops.map((op) => (op.op === 'setText' ? [op.id, op.value] : [])),
+    [
+      ['board/Variant1:div/Button', 'Bolder'],
+      ['board/Variant2:div.2/Button', 'Quieter'],
+      ['board/Variant3:div/Button', 'Roomier'],
+    ],
+  );
+});
+
+test('a thing whose copy the answer does not name gets no change; the others get theirs', async () => {
+  const created = ['board/Variant1:div/Button', 'board/Variant3:div/Button', 'board/Variant2:div'];
+  const { ports, calls } = fixture(applied(created));
+  assert.equal(await layOutVariants(request(), ports), true);
+  assert.deepEqual(
+    calls[1]?.ops.map((op) => (op.op === 'setText' ? [op.id, op.value] : [])),
+    [
+      ['board/Variant1:div/Button', 'Bolder'],
+      ['board/Variant3:div/Button', 'Roomier'],
+    ],
+  );
+});
+
 test('an element whose code names a variable is refused: nothing is laid out, the person is told', async () => {
   const refused = {
     outcome: 'refused',

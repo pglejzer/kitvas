@@ -9,6 +9,7 @@ import type { RequestView } from '../../../../src/studio/api/requests/request-sc
 import type { Point } from '../../canvas/zoom.ts';
 import { getSubtree, inspect } from '../api.ts';
 import { boardEditing } from '../board/board-edit.ts';
+import { thingOfId } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import { text } from '../texts.ts';
 import { toast } from '../toast.ts';
@@ -38,6 +39,14 @@ export type LayOutPorts = {
 };
 
 let locateTop: ((id: string) => Promise<number | null>) | null = null;
+
+/**
+ * The copy the first request put into the thing `name`: the created id inside it that is no top
+ * element of its file. The answer lists those too (the thing's root, and the element of a
+ * statement the copy brought), so a copy is never taken by its place in the list (ADR 0104).
+ */
+const copyIn = (created: readonly string[], name: string): string | undefined =>
+  created.find((id) => thingOfId(id) === name && id.includes('/', id.indexOf(':')));
 
 /** The page's way to read an element's top as a place y (it holds the canvas, the editor does not). */
 export function provideTop(read: (id: string) => Promise<number | null>): void {
@@ -71,10 +80,11 @@ export async function layOutVariants(request: RequestView, ports: LayOutPorts): 
     }
     return false;
   }
-  if (first?.outcome !== 'applied' || first.created.length !== variants.length) return false;
+  if (first?.outcome !== 'applied') return false;
+  const names = laid.flatMap((op) => (op.op === 'addThing' ? [op.name] : []));
   const ops: EditOp[] = [];
   for (const [index, variant] of variants.entries()) {
-    const copy = first.created[index];
+    const copy = copyIn(first.created, names[index] ?? '');
     const moved = copy === undefined ? null : variantOnCopy(variant, id, copy);
     if (moved === null) continue;
     const views = new Map(

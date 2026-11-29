@@ -12,6 +12,7 @@ import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { StructureEntry } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import { getSubtree, inspect as readInspect } from '../api.ts';
 import { boardEditing } from '../board/board-edit.ts';
+import { thingOfRoot } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import { opsForProp, opsForStyle } from '../props/panel/panel.ts';
 import { PROPERTIES, styleValueOf } from '../props/values/steps.ts';
@@ -23,6 +24,7 @@ import { copyElements, copyLocation, pasteClip } from './clipboard.ts';
 import { type PartChange, partDone, partOf } from './list-parts.ts';
 import { listReason, runListAction } from './lists.ts';
 import { sayDone, sayReason } from './refusal-note.ts';
+import { drawnRoots } from './roots.ts';
 
 export const ACTIONS = [
   'delete',
@@ -250,8 +252,11 @@ function reasonOf(state: EditorState, id: ActionId, running: boolean): ActionRea
       return expression() ?? siblingsReason(ids, entries);
     case 'unwrap': {
       if (!single) return 'one-only';
-      const hasElements = entries.list.some((entry) => entry.parent === ids[0]);
-      return expression() ?? (hasElements ? null : 'no-element-children');
+      const children = entries.list.filter((entry) => entry.parent === ids[0]);
+      // A thing is one box (ADR 0104): its root is lifted off one element only.
+      const thing = thingOfRoot(state.structure, ids[0] ?? '') !== null;
+      if (thing && children.length > 1) return 'thing-root';
+      return expression() ?? (children.length > 0 ? null : 'no-element-children');
     }
     case 'replace':
       return single ? expression() : 'one-only';
@@ -271,15 +276,20 @@ export function actionsFor(state: EditorState): ActionState[] {
   });
 }
 
-/** Where new elements go: after the last selected one, inside a root, or last in the first section. */
+/**
+ * Where new elements go: after the last selected one, inside a root, or with nothing selected last
+ * in the first root the page returns and the frame draws that takes children (`drawnRoots`).
+ */
 function landing(
-  entries: Entries,
+  state: EditorState,
   ids: readonly string[],
 ): { anchor: string; place: 'after' | 'last' } | null {
   const last = ids.at(-1);
-  if (last) return { anchor: last, place: entries.byId.get(last)?.root ? 'last' : 'after' };
-  const section = entries.list.find((entry) => entry.root === 'section');
-  return section ? { anchor: section.id, place: 'last' } : null;
+  if (last) {
+    return { anchor: last, place: entriesOf(state).byId.get(last)?.root ? 'last' : 'after' };
+  }
+  const root = drawnRoots(state).find((entry) => entry.accepts);
+  return root ? { anchor: root.id, place: 'last' } : null;
 }
 
 const label = (id: string, params: Record<string, string | number> = {}): string =>
@@ -317,7 +327,7 @@ async function duplicate(
 async function paste(ctx: EditorContext, ids: readonly string[]): Promise<void> {
   const state = ctx.store.get();
   const clip = await pasteClip(ctx);
-  const at = clip ? landing(entriesOf(state), ids) : null;
+  const at = clip ? landing(state, ids) : null;
   if (!clip || !at) return;
   // After one anchor each insert lands next to it, so the last item goes first to keep the order.
   const items = at.place === 'after' ? [...clip.items].reverse() : clip.items;

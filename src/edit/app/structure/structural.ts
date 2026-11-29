@@ -5,7 +5,8 @@
 
 import type { Place, StructuralOp } from '../../domain/ops.ts';
 import type { TreeOp } from '../../domain/structure/apply-structure.ts';
-import { elementSpan, parentOf } from '../../domain/structure/subtree.ts';
+import { returnedAt } from '../../domain/structure/returned.ts';
+import { childrenOf, elementSpan, parentOf } from '../../domain/structure/subtree.ts';
 import { readTag } from '../../domain/tsx/apply-tsx.ts';
 import { indentAt, reindent, sourceIndent } from '../../domain/tsx/format.ts';
 import { catalogComponent } from '../edit-state.ts';
@@ -35,6 +36,7 @@ import { applyListOp } from './list-ops.ts';
 import { replaceNeeds } from './replace-scope.ts';
 import { replaceTagOpen } from './replace-tag.ts';
 import { resolveReset } from './reset.ts';
+import { thingOfFile } from './section-files.ts';
 import { applySectionOp } from './sections.ts';
 
 /** The element ops and the section ops; `patch` and `file` are the pipeline's own. */
@@ -144,10 +146,22 @@ async function insertElement(
   return 'done';
 }
 
+/**
+ * A thing is one box (ADR 0104): whether `target` is the root a thing's component returns and
+ * holds more than one element, so that without it the thing would return a fragment.
+ */
+function holdsMany(target: Found): boolean {
+  const thing = thingOfFile(target.file);
+  if (thing === null || !returnedAt(target.text, target.at, thing)) return false;
+  const children = childrenOf(target.text, target.at) ?? [];
+  return children.filter((child) => child.kind === 'element').length > 1;
+}
+
 /** An op on one element that needs nothing but the engine: remove, unwrap. */
 async function treeOp(work: Work, index: number, id: string, op: TreeOp): Promise<OpResult> {
   const target = await locate(work, id);
   if (!('at' in target)) return target;
+  if (op.op === 'unwrapElement' && holdsMany(target)) return { refused: 'thing-root' };
   const applied = engine(target.file, target.text, { target: target.at }, op, work);
   if (!('moved' in applied)) return applied;
   keep(work, target.file, index, applied, false);
@@ -295,6 +309,8 @@ async function boardOp(
   for (const { file, text } of result.files) {
     if (file.endsWith('.tsx')) await startOf(work, file);
     if (stateOf(work, file).text !== text) commit(work, file, index, text, () => null);
+    // `addThing` refuses a file that is there, so this text is the template (`thingTsx`): its one
+    // element is the root it returns. Any other root is read (`returnedAt`), never taken by place.
     const root = text === null ? -1 : text.indexOf('<div');
     if (op.op === 'addThing' && file.endsWith('.tsx') && root >= 0) {
       work.track.set(`board/${op.name}:div`, { file, at: root, tag: 'div', own: false });

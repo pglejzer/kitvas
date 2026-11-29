@@ -19,6 +19,7 @@ import { KitvasError, MAX_LIST_DEPTH } from '../../../shared/index.ts';
 import { rowAt } from '../../domain/carry/reads.ts';
 import { aroundOf, innerArrayAt } from '../../domain/list/nest.ts';
 import { ELEMENT_ID, fileOfId, hashOf } from '../../domain/ops.ts';
+import { returnedAt } from '../../domain/structure/returned.ts';
 import { contextOf, elementSpan, isMixed, parentOf } from '../../domain/structure/subtree.ts';
 import { offsetOf, openAt, plainText } from '../../domain/tsx/tsx-reader.ts';
 import type { Refusal } from '../../domain/types.ts';
@@ -56,6 +57,8 @@ export type StructureEntryView = {
   mixed: boolean;
   interactive: boolean;
   root: 'section' | 'slot' | null;
+  /** One of the file's components returns it (ADR 0104): the root of a section, a thing, a sketch. */
+  returned: boolean;
 };
 
 /** The same shape as the studio's `StructureSchema`. */
@@ -102,6 +105,8 @@ type FileContext = {
   text: string;
   file: string;
   kit: LoadedKit | null;
+  /** The components whose returns are the file's roots (`componentsOf`). */
+  components: readonly string[];
   /** Whether the element at an offset is inside a `{…}` child, kept for the whole file. */
   memo: Map<number, boolean>;
   /** The id of the element whose `<` is at an offset: how a list's root is named. */
@@ -225,6 +230,16 @@ function listedAt(context: FileContext, at: number): Listed {
   return { lists, item: typeof first !== 'string', row };
 }
 
+/**
+ * The components whose returns are a file's roots: the one named as the file (a section, a thing),
+ * or a sketch's two, which carry the name of what is crafted (`sketchTemplate`).
+ */
+function componentsOf(file: string, craft: string | undefined): string[] {
+  const stem = (file.split('/').at(-1) ?? '').replace(/\.tsx$/, '');
+  if (craft === undefined || !file.startsWith('src/tsx/sketches/')) return [stem];
+  return [`${craft}${stem}`, `${craft}${stem}Example`];
+}
+
 /** The build's ids of a file's elements and their `<`; none when the file does not compile. */
 async function sitesOf(compiler: EditCompiler, text: string, file: string): Promise<Site[]> {
   const code = await compiler.jsxDev(text, file);
@@ -255,6 +270,7 @@ async function fileEntries(
   place: string,
   file: string,
   text: string,
+  components: readonly string[],
 ): Promise<StructureEntryView[]> {
   const known = kept.get(place);
   if (known?.text === text && known.kit === kit?.hash) return known.entries;
@@ -263,6 +279,7 @@ async function fileEntries(
     text,
     file,
     kit,
+    components,
     memo: new Map<number, boolean>(),
     ids: new Map(sites.map((site) => [site.at, site.id])),
   };
@@ -273,7 +290,7 @@ async function fileEntries(
 
 /** One element as the structure lists it; `null` when the reader finds no element there. */
 function entryOf(context: FileContext, site: Site): StructureEntryView | null {
-  const { text, file, kit } = context;
+  const { text, file, kit, components } = context;
   const span = elementSpan(text, site.at);
   const open = openAt(text, site.at);
   if (span === null || open === null || !validId(site.id)) return null;
@@ -300,6 +317,8 @@ function entryOf(context: FileContext, site: Site): StructureEntryView | null {
     mixed: isMixed(text, site.at),
     interactive: isInteractive(site.tag, component),
     root,
+    // Only the top of a JSX tree can be what a function returns.
+    returned: root === 'section' && components.some((name) => returnedAt(text, site.at, name)),
   };
 }
 
@@ -315,10 +334,11 @@ function layoutSections(drafts: DraftStore, slug: string, base: string): LayoutE
 }
 
 /**
- * Each section with its root element, what its function returns: the row the layers tree shows
- * for it and the place an insert with nothing selected goes into. Never an element of the
- * generated `index.tsx`, which no edit may change. `null` when the section's file is missing or
- * does not compile, or returns a fragment (its children are each a root of their own).
+ * Each section with its root element, the first its function returns (a section may return one a
+ * state): the row the layers tree shows for it. Never an element of the generated `index.tsx`,
+ * which no edit may change. `null` when the section's file is missing or does not compile, when
+ * the reader finds no component named as the file, or when it returns a fragment (its children
+ * are each a root of their own).
  */
 function sectionElements(
   sections: LayoutEntry[],
@@ -326,7 +346,7 @@ function sectionElements(
 ): StructureView['sections'] {
   return sections.map(({ id, purpose }) => {
     const prefix = `sections/${pascalCase(id)}:`;
-    const root = elements.find((entry) => entry.root === 'section' && entry.id.startsWith(prefix));
+    const root = elements.find((entry) => entry.returned && entry.id.startsWith(prefix));
     return { id, element: root?.id ?? null, purpose };
   });
 }
@@ -359,7 +379,10 @@ export async function readStructure(deps: StructureDeps, slug: string): Promise<
     sections.map((section) => section.id),
   )) {
     const text = texts.get(file) ?? '';
-    elements.push(...(await fileEntries(deps.compiler, kit, `${dir}\0${file}`, file, text)));
+    const components = componentsOf(file, draft.craft?.name);
+    elements.push(
+      ...(await fileEntries(deps.compiler, kit, `${dir}\0${file}`, file, text, components)),
+    );
   }
   return {
     version,

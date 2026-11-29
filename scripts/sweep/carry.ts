@@ -12,6 +12,7 @@ import {
   putBackOps,
   thingsOut,
 } from '../../client/studio/edit/board/across.ts';
+import { thingChildren, thingRoot } from '../../client/studio/edit/board/board-ops.ts';
 import {
   type DraftStore,
   latestVersion,
@@ -78,6 +79,8 @@ export type AfterOut = (out: {
   entry: StructureEntryView;
   how: Carried;
   thing: Thing;
+  /** The element the thing's component returns, as the structure reads it after the carry. */
+  root: string;
   /** The structure before the carry. */
   structure: StructureView;
 }) => Promise<Failure[]>;
@@ -210,7 +213,8 @@ const ruleOf = (name: string): RegExp =>
   new RegExp(`(?:^|[{};])\\s*\\.${escaped(name)}\\s*\\{`, 'm');
 
 /**
- * Step 3: the thing's root is its file's first element and holds the element alone; the element
+ * Step 3: the thing's file has one returned root, which holds the element alone (what came along
+ * may draw elements above it, so it is read, never taken by its place or its name); the element
  * left its section (a move or a row) or not (a copy); the thing's sheet has a rule of every class
  * its file writes (the element's and those of what came along) whose rule the section's sheet had.
  */
@@ -221,17 +225,17 @@ function thingProblems(
   thing: Thing,
   now: StructureView,
 ): string[] {
-  const root = `board/${thing.name}:div`;
   const { tsx, scss } = thingFiles(thing.name);
   const problems: string[] = [];
-  const first = now.elements.find((one) => one.file === tsx);
-  if (first === undefined || first.id !== root || first.parent !== null) {
-    problems.push(`${tsx}: its first element is ${first?.id ?? 'none'}, not the root ${root}`);
+  const roots = now.elements.filter((one) => one.file === tsx && one.returned);
+  if (roots.length !== 1) {
+    const ids = roots.map((one) => one.id).join(', ') || 'none';
+    problems.push(`${tsx}: the thing's file has ${roots.length} returned roots (${ids}), not one`);
   }
-  const held = now.elements.filter((one) => one.parent === root);
+  const held = thingChildren(now, thing.name);
   if (held.length !== 1 || held[0]?.tag !== entry.tag) {
     const ids = held.map((one) => one.id).join(', ') || 'nothing';
-    problems.push(`${root} holds ${ids}, not one ${entry.tag}`);
+    problems.push(`the thing's returned root holds ${ids}, not one ${entry.tag}`);
   }
   const left = textOf(sweep, entry.file) !== sweep.start[entry.file];
   if (how === 'copy' && left) problems.push(`${entry.file} changed: a copy leaves it`);
@@ -291,12 +295,13 @@ export async function sweepElement(
     return outcome;
   }
   if (out.outcome !== 'applied') return fail('out', answered(out));
-  // 3. The thing holds the element under its own root, with the rules it needs.
-  for (const detail of thingProblems(sweep, entry, how, thing, await structureOf(sweep))) {
-    fail('thing', detail);
-  }
-  if (afterOut !== undefined) {
-    outcome.failures.push(...(await afterOut({ entry, how, thing, structure })));
+  // 3. The thing holds the element under the root it returns, with the rules it needs.
+  const now = await structureOf(sweep);
+  for (const detail of thingProblems(sweep, entry, how, thing, now)) fail('thing', detail);
+  // A thing without a returned root has nothing to be drawn by: step 3 said so.
+  const root = thingRoot(now, thing.name);
+  if (afterOut !== undefined && root !== null) {
+    outcome.failures.push(...(await afterOut({ entry, how, thing, root, structure })));
   }
   // 4. Undo gives every file back.
   const undo = await send(sweep, out.inverse);
@@ -309,7 +314,8 @@ export async function sweepElement(
   if (again.outcome !== 'applied') return fail('out again', answered(again));
   const kept = parseBoard(textOf(sweep, BOARD_FILE)).things.find((one) => one.name === thing.name);
   const later = await structureOf(sweep);
-  const element = later.elements.find((one) => one.parent === `board/${thing.name}:div`);
+  // The one element under the thing's returned root, as the page's Put back takes it.
+  const [element] = thingChildren(later, thing.name);
   const back =
     kept === undefined || element === undefined ? null : putBackOps(kept, element.id, later);
   const where = JSON.stringify(kept?.home ?? null);
