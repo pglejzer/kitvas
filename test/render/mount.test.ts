@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mountSource } from '../../src/render/domain/mount.ts';
-import { pageHtml } from '../../src/render/domain/page.ts';
+import { DRAFT_SCRIPTS, pageHtml } from '../../src/render/domain/page.ts';
 import { buildFiles } from '../../src/render/domain/report.ts';
 
 test('the entry hands the frame runtime the states, its stamp and a way to mount the draft', () => {
@@ -206,18 +206,24 @@ test('a provider bound to a theme export gets it as a prop, its import after the
   );
 });
 
-test('the page links the sheet and the script and escapes the title', () => {
-  const html = pageHtml({ title: 'Bikes & <more>' });
+test('the page links the sheet and its scripts in their order, and escapes the title', () => {
+  const html = pageHtml({ title: 'Bikes & <more>', scripts: DRAFT_SCRIPTS });
   assert.match(html, /^<!doctype html>\n<html lang="en">\n/);
   assert.ok(html.includes('<title>Bikes &amp; &lt;more&gt;</title>'));
   assert.ok(html.includes('<link rel="stylesheet" href="../css/index.css">'));
-  assert.ok(html.includes('<div id="root"></div>\n<script src="../js/index.js"></script>'));
+  const at = (file: string): number => html.indexOf(`<script src="../js/${file}"></script>`);
+  assert.ok(html.indexOf('<div id="root"></div>') < at('vendor.js'));
+  assert.ok(at('vendor.js') < at('index.js'), 'the vendor part runs first');
+  const one = pageHtml({ title: 'Tiny examples', scripts: ['index.js'] });
+  assert.ok(one.includes('</div>\n<script src="../js/index.js"></script>\n</body>'));
+  assert.ok(!one.includes('vendor.js'));
 });
 
 test('output paths sit in folders by file type', () => {
   assert.deepEqual(buildFiles('v2'), {
     html: 'v2/build/html/index.html',
     js: 'v2/build/js/index.js',
+    vendor: 'v2/build/js/vendor.js',
     css: 'v2/build/css/index.css',
     ids: 'v2/build/json/ids.json',
   });
@@ -315,13 +321,19 @@ test('a bundle asked for ?thing= of a name it has imports Board; one with no thi
   assert.ok(without.includes('root.render(<Draft state={shown} />)'));
 });
 
-test('a thing is drawn in the providers, and shared values go through Held', () => {
+test('a thing is drawn in the providers with the props a section gets, the shared values held by Held', () => {
   const source = mountSource({
     ...THINGS,
     providers: [{ from: '@kit', name: 'Provider', isDefault: false, props: {} }],
     shared: [{ id: 'q', label: 'Q', default: '', values: null }],
     things: true,
   });
-  assert.ok(source.includes('<Provider0><Page state={shown} /></Provider0>'));
-  assert.ok(source.includes('<Held {...props} />'));
+  assert.ok(source.includes('<Provider0><Held state={shown} /></Provider0>'));
+  assert.ok(
+    source.includes(
+      '<Page {...props} shared={now} setShared={(change) => setNow(shared.set(change))} />',
+    ),
+  );
+  assert.ok(source.includes('function Page(props: Parameters<typeof Draft>[0]) {'));
+  assert.ok(source.includes('return Thing === null ? null : <Thing {...props} />;'));
 });

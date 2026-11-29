@@ -205,7 +205,6 @@ test('an example that does not parse is reported in the bundler words and kept o
         source: 'function KitvasCheck() {\n  return (<>\n<Button BROKEN\n</>);\n}',
       },
       alias: {},
-      ids: {},
     },
   ]);
   assert.equal(text.includes('BROKEN'), false);

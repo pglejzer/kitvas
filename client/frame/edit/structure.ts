@@ -81,6 +81,8 @@ export type FrameStructure = {
   scale(value: number): void;
   /** A build was taken in place (`page/swap.ts`). */
   swapped(): void;
+  /** A build is about to be drawn in place with Fast Refresh: the drag gives the page back. */
+  giveBack(): void;
 };
 
 const MARKED = '[data-ks]';
@@ -293,6 +295,11 @@ export function createStructure(deps: StructureDeps): FrameStructure {
 
     swapped() {
       drag.swapped();
+    },
+
+    giveBack() {
+      // What a drop the studio did not take gives back is what a refresh needs back.
+      drag.dropBack();
     },
   };
 }

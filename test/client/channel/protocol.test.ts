@@ -387,6 +387,25 @@ test('a frame takes swap from its channel: a whole build number and nothing else
   }
 });
 
+test("a swap names the build's draft script; a name that is not one is left out", () => {
+  const script = '0123456789abcdef';
+  assert.deepEqual(parseStudioMessage(sent({ type: 'swap', live: 3, script }), CHANNEL), {
+    kitvas: 1,
+    channel: CHANNEL,
+    type: 'swap',
+    live: 3,
+    script,
+  });
+  for (const other of ['0123456789ABCDEF', 'abc', `${script}0`, 12]) {
+    assert.deepEqual(parseStudioMessage(sent({ type: 'swap', live: 3, script: other }), CHANNEL), {
+      kitvas: 1,
+      channel: CHANNEL,
+      type: 'swap',
+      live: 3,
+    });
+  }
+});
+
 test('a frame takes marks of every tone, and only their known fields', () => {
   const list = [
     mark(),

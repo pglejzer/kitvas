@@ -293,6 +293,8 @@ function tailwindShop() {
 const bundler: Bundler = {
   transform: async () => undefined,
   bundle: async () => ({ js: '', css: '', errors: [] }),
+  draftPart: async () => ({ js: '', css: '', errors: [], outside: [], setup: '', read: [] }),
+  vendorPart: async () => ({ js: '', css: '', errors: [] }),
   exportNames: async () => ({ names: [], errors: [] }),
   dispose: async () => {},
 };

@@ -18,7 +18,6 @@ export async function bundleFigmaBuilder(deps: { bundler: Bundler }): Promise<st
     workingDir: FIGMA_CLIENT_DIR,
     entry: { name: 'figma-entry.ts', source: "export * from './builder.ts';\n" },
     alias: {},
-    ids: {},
     script: { globalName: FIGMA_BUILDER_GLOBAL },
   });
   const first = output.errors[0];

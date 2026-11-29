@@ -153,6 +153,12 @@ export function fakeBundler(
       bundles.push(input);
       return { js: '', css: '', errors: typeof errors === 'function' ? errors(input) : errors };
     },
+    async draftPart() {
+      return { js: '', css: '', errors: [], outside: [], setup: '', read: [] };
+    },
+    async vendorPart() {
+      return { js: '', css: '', errors: [] };
+    },
     async exportNames() {
       return { names: [], errors: [] };
     },

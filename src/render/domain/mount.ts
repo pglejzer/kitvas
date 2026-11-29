@@ -39,7 +39,8 @@ export type MountInput = {
    * The version has things on its board (plan 30, C4). With some, the entry imports `Board` from
    * the draft and a frame asked for `?thing=<Name>` draws that one thing, in the providers, in
    * place of the draft: `<html data-thing="shown">`, or `"missing"` for a name `Board` lacks.
-   * With none the entry has no trace of them.
+   * A thing gets the props a section gets (plan 31): the state, the options, and the shared
+   * values `Held` holds for the page. With none the entry has no trace of them.
    */
   things: boolean;
   /** Changes whenever a file of the frame runtime does. */
@@ -59,8 +60,9 @@ export function mountSource({
   const { imports, open, close } = providerSource(providers);
   const withOptions = options.length > 0;
   const withShared = shared.length > 0;
-  const page = withShared ? 'Held' : 'Draft';
-  const drawn = things ? 'Page' : page;
+  // `Held` holds the shared values for what it draws: the draft, or the page that draws a thing.
+  const page = things ? 'Page' : 'Draft';
+  const drawn = withShared ? 'Held' : page;
   const switched = options.some((option) => option.id === THEME_OPTION)
     ? themes.filter((theme) => Object.keys(theme.attributes).length > 0)
     : [];
@@ -91,7 +93,7 @@ export function mountSource({
           'const shared = holdShared(SHARED);',
           `function Held(props: { state: string${withOptions ? '; options: Record<string, string>' : ''} }) {`,
           '  const [now, setNow] = useState(shared.get());',
-          '  return <Draft {...props} shared={now} setShared={(change) => setNow(shared.set(change))} />;',
+          `  return <${page} {...props} shared={now} setShared={(change) => setNow(shared.set(change))} />;`,
           '}',
         ]
       : []),
@@ -99,9 +101,9 @@ export function mountSource({
       ? [
           "const THING = new URLSearchParams(window.location.search).get('thing');",
           'const Thing = THING !== null && Object.hasOwn(Board, THING) ? Board[THING as keyof typeof Board] : null;',
-          `function Page(props: { state: string${withOptions ? '; options: Record<string, string>' : ''} }) {`,
-          `  if (THING === null) return <${page} {...props} />;`,
-          '  return Thing === null ? null : <Thing />;',
+          'function Page(props: Parameters<typeof Draft>[0]) {',
+          '  if (THING === null) return <Draft {...props} />;',
+          '  return Thing === null ? null : <Thing {...props} />;',
           '}',
         ]
       : []),

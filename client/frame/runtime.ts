@@ -7,7 +7,9 @@
 // One runtime runs a document. After an edit the studio asks for the new build with `swap`
 // (ADR 0058): that build's bundle runs as one more script of the same document, finds this
 // runtime and only hands itself over (`page/swap.ts`), and its render takes the place of the one
-// shown. The listeners, the overlays and the page's scroll stay as they are.
+// shown, or, when only the draft's own code changed, React Refresh draws the render shown again in
+// place, with its state (ADR 0103, `refresh/refresh.ts`). The listeners, the overlays and the
+// page's scroll stay as they are.
 //
 // The lens pins (plan 19, `lens/pins.ts`) have a reader of their own (`lens-protocol.ts`), asked
 // before the others; their overlay is made first, so its listeners on the window run first.
@@ -47,6 +49,7 @@ import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
 import { createThemeBody } from './page/theme-body.ts';
 import { createThing, thingOf } from './page/thing.ts';
+import { refreshRender } from './refresh/refresh.ts';
 import { setTones } from './tones/tones.ts';
 
 /** The entry of a draft with shared values holds them with this. */
@@ -177,6 +180,19 @@ export function startFrame(input: FrameInput): void {
     post({ kitvas: 1, channel, type: 'elements', request, items: measureElements() });
   };
 
+  /** After a new sheet, with or without a new render: what the frame draws from them, again. */
+  const redraw = (rendered: boolean): void => {
+    // The twins were made from the sheet that left, and the attribute sat on elements that did.
+    force.clear();
+    if (forced) force.set(forced.ids, forced.state);
+    // A press that has not become a drag yet does not hold the page: its log hears of the build.
+    // A new sheet alone keeps the render, and with it a drop that waits for its own build.
+    if (rendered) structure.swapped();
+    // The pins find their elements in the new render.
+    lensPins.swapped();
+    thing?.measure();
+  };
+
   const swap = createSwap({
     page: pagePorts(),
     runtime,
@@ -198,14 +214,23 @@ export function startFrame(input: FrameInput): void {
       mounted.render(shown.current(), choices.swap(bundle.options));
       // The page was empty for a moment, which took its scroll.
       window.scrollTo({ left, top, behavior: 'instant' });
-      // The twins were made from the sheet that left, and the attribute sat on elements that did.
-      force.clear();
-      if (forced) force.set(forced.ids, forced.state);
-      // A press that has not become a drag yet does not hold the page: its log hears of the build.
-      structure.swapped();
-      // The pins find their elements in the new render.
-      lensPins.swapped();
-      thing?.measure();
+      redraw(true);
+    },
+    // Only the draft's own code changed (ADR 0103): React draws it in place, the root and its state
+    // stay, and so do the states, the options and the themes, which come with the entry. The nodes a
+    // drop changed by hand go back first, in the same step, so nothing paints in between.
+    refresh(sheet) {
+      preview.clear();
+      structure.giveBack();
+      sheet.use();
+      refreshRender(document.getElementById('root'));
+      redraw(true);
+    },
+    // Only the styles changed (ADR 0102): the render stays, and the preview gives way to the sheet.
+    restyle(sheet) {
+      preview.clear();
+      sheet.use();
+      redraw(false);
     },
     scroll: () => ({ x: window.scrollX, y: window.scrollY }),
     answer(build, step, scroll) {
@@ -250,10 +275,10 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'marks') shownMarks.set(message.marks);
     else if (message.type === 'tones') setTones({ theme: message.theme, accent: message.accent });
     else if (message.type === 'flash') flash.show(message.ids);
-    else if (message.type === 'swap') swap.ask(message.live);
+    else if (message.type === 'swap') swap.ask(message.live, message.script);
     else if (message.type === 'only') {
-      const { request, ids } = message;
-      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(ids) });
+      const { request, ids, item } = message;
+      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(ids, item) });
     } else if (isLiveStudio(message)) {
       if (message.type === 'force') {
         const { ids, state } = message;

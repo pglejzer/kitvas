@@ -244,6 +244,12 @@ test('a build taken in place reaches the drag, for its log', () => {
   assert.deepEqual(calls.log, ['drag.swapped']);
 });
 
+test('a build drawn in place with Fast Refresh has the drag give the page back first', () => {
+  const calls = setup();
+  calls.structure.giveBack();
+  assert.deepEqual(calls.log, ['drag.dropBack']);
+});
+
 test('a drop the studio did not take reaches the drag, while editing only', () => {
   const calls = setup();
   send(calls, { ...head, type: 'drop-back' });

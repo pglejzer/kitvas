@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createNodeBuildFs } from '../../src/render/adapters/node-build-fs.ts';
-import { tempDir } from '../helpers/tmp.ts';
+import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
+import { tempDir } from '../../helpers/tmp.ts';
 
 test('a digest follows the file: the same text gives the same one, a new text a new one', () => {
   const dir = tempDir();

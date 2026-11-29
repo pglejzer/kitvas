@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { KitvasError } from '../../../src/shared/index.ts';
-import type { BuildEvent } from '../../../src/studio/api/edit/edit-schemas.ts';
+import { type BuildEvent, BuildEventSchema } from '../../../src/studio/api/edit/edit-schemas.ts';
 import { type BuiltDraft, createWarmBuilder } from '../../../src/studio/live/builder.ts';
 
 /** Lets every promise that can settle now settle. */
@@ -45,6 +45,22 @@ test('a build starts at once, and its event says how it went and how long it too
   calls[0]?.done({ ok: true, version: 2 });
   await settled();
   assert.deepEqual(events, [{ slug: 'shop', version: 2, state: 'succeeded', ms: 340 }]);
+});
+
+test('a build that succeeded names its draft script in the event; a failed one does not', async () => {
+  const { builder, calls, events } = setup();
+  const script = '0123456789abcdef';
+  builder.request('shop', 2);
+  calls[0]?.done({ ok: true, version: 2, script });
+  await settled();
+  builder.request('shop', 2);
+  calls[1]?.done({ ok: false, version: 2, script });
+  await settled();
+  assert.deepEqual(events, [
+    { slug: 'shop', version: 2, state: 'succeeded', ms: 0, script },
+    { slug: 'shop', version: 2, state: 'failed', ms: 0 },
+  ]);
+  for (const event of events) assert.ok(BuildEventSchema.safeParse(event).success);
 });
 
 test('one build at a time per draft: requests meanwhile make one more run after it', async () => {

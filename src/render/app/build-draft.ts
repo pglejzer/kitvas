@@ -1,5 +1,9 @@
-// Use case: build the latest version of a draft into a page.
+// Use case: build the latest version of a draft into a page. Its script comes in two parts (ADR
+// 0102): the draft's own modules in `index.js`, bundled again only when a file they read changed
+// (ADR 0103), and in `vendor.js` everything they import from outside the version's `src/` folder,
+// built again only when its key changes.
 
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   checkLayout,
@@ -21,13 +25,15 @@ import {
 } from '../../kit/index.ts';
 import { type Issue, KitvasError, PLUGIN_ROOT } from '../../shared/index.ts';
 import { mountSource } from '../domain/mount.ts';
-import { pageHtml } from '../domain/page.ts';
+import { DRAFT_SCRIPTS, pageHtml } from '../domain/page.ts';
+import { draftBanner } from '../domain/parts.ts';
 import { type BuildReport, buildFiles } from '../domain/report.ts';
 import { type ElementId, elementIds, idsFile, readSites, siteMap } from '../domain/sites.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
-import type { Bundler } from '../ports/bundler.ts';
+import type { Bundler, DraftPartOutput } from '../ports/bundler.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
 import type { UtilityCss } from '../ports/utility-css.ts';
+import { draftPart, type PartStamp, readPartStamp } from './draft-part.ts';
 import {
   joinSheets,
   mountProviders,
@@ -38,6 +44,7 @@ import {
   writeTailwindFile,
 } from './project-kit.ts';
 import { sourceHash } from './source-hash.ts';
+import { type VendorPart, vendorPart, writeVendorPart } from './vendor-part.ts';
 
 export type RenderDeps = {
   drafts: DraftStore;
@@ -58,29 +65,66 @@ export type RenderDeps = {
   kitGate?: ((kit: LoadedKit) => void) | undefined;
 };
 
-/** Bump when the shape of the build output changes, so old outputs are rebuilt (5: Tailwind file 2). */
-const OUTPUT_FORMAT = 5;
+/**
+ * Bump when the shape of the build output changes, so old outputs are rebuilt (6: two parts; 7:
+ * Fast Refresh, ADR 0103).
+ */
+const OUTPUT_FORMAT = 7;
 
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
 
-/** `utility`: the files the last utility build read; their contents are part of the key. */
-type Stamp = { key: string; elements: number; utility: string[] };
+/** The first module of the vendor part: React Refresh, before react-dom starts (ADR 0103). */
+const REFRESH_PROLOGUE = join(PLUGIN_ROOT, 'client', 'frame', 'refresh', 'prologue.ts');
+
+/**
+ * `utility`: the files the last utility build read; their contents are part of the key. `script`:
+ * the name of the `index.js` the build left. `part`: what that draft part read, and its output.
+ */
+type Stamp = {
+  key: string;
+  elements: number;
+  utility: string[];
+  script: string;
+  part: PartStamp | undefined;
+};
 
 function readStamp(text: string | undefined): Stamp | undefined {
   if (text === undefined) return undefined;
   try {
-    const raw = JSON.parse(text) as { key?: unknown; elements?: unknown; utility?: unknown };
+    const raw = JSON.parse(text) as {
+      key?: unknown;
+      elements?: unknown;
+      utility?: unknown;
+      script?: unknown;
+      part?: unknown;
+    };
     if (typeof raw.key !== 'string' || typeof raw.elements !== 'number') return undefined;
+    if (typeof raw.script !== 'string') return undefined;
     const utility =
       Array.isArray(raw.utility) && raw.utility.every((file) => typeof file === 'string')
         ? (raw.utility as string[])
         : [];
-    return { key: raw.key, elements: raw.elements, utility };
+    const part = readPartStamp(raw.part);
+    return { key: raw.key, elements: raw.elements, utility, script: raw.script, part };
   } catch {
     return undefined;
   }
 }
+
+/** The vendor part's key: what it is made of, the bundler's setup and the files it holds. */
+const vendorKey = (made: string, part: DraftPartOutput): string =>
+  createHash('sha256')
+    .update(JSON.stringify([made, part.setup, part.outside]))
+    .digest('hex');
+
+/** A name for the draft part's text: the vendor key it runs on, its element ids and its code. */
+const scriptName = (key: string, ids: Record<string, string>, js: string): string =>
+  createHash('sha256')
+    .update(`${key}\0${JSON.stringify(ids)}\0`)
+    .update(js)
+    .digest('hex')
+    .slice(0, 16);
 
 export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildReport> {
   const { drafts, kits, bundler, styles, fs } = deps;
@@ -98,6 +142,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   const tsxDir = join(sourceDir, 'tsx');
   const out = join(versionDir, 'build');
   const page = join(out, 'html', 'index.html');
+  const ownFile = join(out, 'js', 'index.js');
   const stampFile = join(out, 'json', 'build.json');
   const report: BuildReport = {
     slug,
@@ -111,121 +156,180 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
     path: page,
   };
 
-  // The draft's sources, the kit, the project's component folder, kitvas's runtime and the files
-  // the last utility build read.
+  // The kit, the project's component folder and kitvas's runtime: the vendor part's inputs.
   const fromProject = projectInputs(kit);
-  const keyOf = (utilityFiles: string[]): string =>
+  const kitInputs = (): string =>
     sourceHash(fs, {
       format: OUTPUT_FORMAT,
       kitHash: kit.hash,
-      dirs: [sourceDir, kit.dir, ...fromProject.dirs],
-      files: [...deps.runtimeFiles, ...fromProject.files, ...utilityFiles],
+      dirs: [kit.dir, ...fromProject.dirs],
+      files: [...deps.runtimeFiles, ...fromProject.files],
     });
+  // The build's key: those, the draft's sources and the files the last utility build read.
+  const keyOf = (made: string, utilityFiles: string[]): string =>
+    sourceHash(fs, {
+      format: OUTPUT_FORMAT,
+      kitHash: made,
+      dirs: [sourceDir],
+      files: utilityFiles,
+    });
+  const inputs = kitInputs();
   const previous = readStamp(fs.readText(stampFile));
-  const before = keyOf(previous?.utility ?? []);
+  const before = keyOf(inputs, previous?.utility ?? []);
   if (previous?.key === before && fs.exists(page)) {
-    return { ...report, cached: true, elements: previous.elements };
-  }
-
-  const ids: ElementId[] = [];
-  const warnings: Issue[] = [];
-  const tsxFiles = fs.listFiles(tsxDir).filter((name) => /\.tsx?$/.test(name));
-  for (const relPath of tsxFiles.filter((name) => name.endsWith('.tsx'))) {
-    const file = `src/tsx/${relPath}`;
-    const code = await bundler.transform(fs.readText(join(tsxDir, relPath)) ?? '', file);
-    // A file that does not parse gets no ids here; the bundle below reports its error.
-    if (code === undefined) continue;
-    const sites = readSites(code);
-    if (sites) ids.push(...elementIds(file, sites));
-    else warnings.push({ path: file, key: 'renderIssue.idsUnreadable', params: { file } });
+    return { ...report, cached: true, elements: previous.elements, script: previous.script };
   }
 
   const parsed = StatesSchema.safeParse(drafts.readJson(slug, `${base}/src/json/states.json`));
   const states = parsed.success ? parsed.data : DEFAULT_STATES;
-  const { runtime } = kit.kit;
-  const bundle = await bundler.bundle({
+  const common = {
     workingDir: versionDir,
-    entry: {
-      name: 'kitvas-mount.tsx',
-      source: mountSource({
-        providers: mountProviders(fs, kit),
-        states: states.states.map((state) => state.id),
-        defaultState: states.default,
-        options: readOptions(drafts, slug, base),
-        shared: readSharedValues(drafts, slug, base),
-        things: drawnThings(drafts, slug, base).length > 0,
-        themes: kit.themes.list,
-        // A page takes a later build in place only from the runtime that runs it (ADR 0058).
-        runtime: sourceHash(fs, {
-          format: OUTPUT_FORMAT,
-          kitHash: '',
-          dirs: [],
-          files: deps.runtimeFiles,
-        }).slice(0, 16),
-      }),
-    },
     alias: {
       // The kit's entry, or the one kitvas writes for a built-in kit with additions.
       '@kit': kit.entry,
       '@draft': join(tsxDir, 'index.tsx'),
       'kitvas-frame': FRAME_RUNTIME,
     },
-    ids: siteMap(ids),
     project: kit.project,
     resolve: kit.kit.resolve,
-  });
-  const utility = await utilityBuild(
-    deps.utility,
-    fs,
-    kit,
-    tsxFiles.map((relPath) => join(tsxDir, relPath)),
-    probeNames(kit),
-  );
-  const kitSheets = await styles.compile(
-    runtime.styles.files.map((file) => join(kit.dir, file)),
-    versionDir,
-  );
-  const draftSheets = await styles.compile([join(sourceDir, 'scss', 'index.scss')], versionDir);
+  };
+  const entry = {
+    name: 'kitvas-mount.tsx',
+    source: mountSource({
+      providers: mountProviders(fs, kit),
+      states: states.states.map((state) => state.id),
+      defaultState: states.default,
+      options: readOptions(drafts, slug, base),
+      shared: readSharedValues(drafts, slug, base),
+      things: drawnThings(drafts, slug, base).length > 0,
+      themes: kit.themes.list,
+      // A page takes a later build in place only from the runtime that runs it (ADR 0058).
+      runtime: sourceHash(fs, {
+        format: OUTPUT_FORMAT,
+        kitHash: '',
+        dirs: [],
+        files: deps.runtimeFiles,
+      }).slice(0, 16),
+    }),
+  };
+  // Besides the files it reads, the draft part depends on the kit and the runtime, its entry, the
+  // way its imports are found and the files there are to be found.
+  const made = {
+    format: OUTPUT_FORMAT,
+    kitHash: inputs,
+    dirs: [],
+    settings: [entry.source, common, fs.listFiles(sourceDir)],
+  };
+  /**
+   * The draft's own part (the last one when nothing it read changed), then the vendor part for the
+   * files it imports from outside `src/`.
+   */
+  const parts = async (): Promise<{
+    part: DraftPartOutput;
+    stamp: PartStamp;
+    vendor?: VendorPart;
+  }> => {
+    const input = { ...common, entry, own: sourceDir };
+    const { part, stamp } = await draftPart({ bundler, fs }, input, made, previous?.part, ownFile);
+    if (part.errors.length > 0) return { part, stamp };
+    const vendor = await vendorPart({ bundler, styles, fs }, kit, {
+      ...common,
+      modules: part.outside,
+      key: vendorKey(inputs, part),
+      prologue: REFRESH_PROLOGUE,
+    });
+    return { part, stamp, vendor };
+  };
+
+  /** One TSX file compiled alone, for the element ids read from its dev JSX calls. */
+  const compile = async (relPath: string) => {
+    const file = `src/tsx/${relPath}`;
+    const code = await bundler.transform(fs.readText(join(tsxDir, relPath)) ?? '', file);
+    return { file, code };
+  };
+
+  const tsxFiles = fs.listFiles(tsxDir).filter((name) => /\.tsx?$/.test(name));
+  const [compiled, { part, stamp, vendor }, utility, draftSheets] = await Promise.all([
+    Promise.all(tsxFiles.filter((name) => name.endsWith('.tsx')).map(compile)),
+    parts(),
+    utilityBuild(
+      deps.utility,
+      fs,
+      kit,
+      tsxFiles.map((relPath) => join(tsxDir, relPath)),
+      probeNames(kit),
+    ),
+    styles.compile([join(sourceDir, 'scss', 'index.scss')], versionDir),
+  ]);
+
+  const ids: ElementId[] = [];
+  const warnings: Issue[] = [];
+  for (const { file, code } of compiled) {
+    // A file that does not parse gets no ids here; the bundle reports its error.
+    if (code === undefined) continue;
+    const sites = readSites(code);
+    if (sites) ids.push(...elementIds(file, sites));
+    else warnings.push({ path: file, key: 'renderIssue.idsUnreadable', params: { file } });
+  }
 
   const errors = [
-    ...bundle.errors,
+    ...part.errors,
+    ...(vendor?.errors ?? []),
     ...(utility?.errors ?? []),
-    ...kitSheets.errors,
     ...draftSheets.errors,
   ];
-  if (errors.length > 0) {
+  if (vendor === undefined || errors.length > 0) {
     // The old page stays, but it no longer counts as up to date.
     fs.remove(stampFile);
     return { ...report, built: false, errors, warnings };
   }
 
-  // Tokens and themes, utility CSS, the kit's style files, what the bundled modules imported, the
-  // draft.
+  // Tokens and themes, utility CSS, the kit's style files with what the vendor part's modules
+  // imported, what the draft's own modules imported, the draft.
   const css = joinSheets([
     tokenSheet(kit),
     utility?.css ?? '',
-    kitSheets.css,
-    bundle.css,
+    vendor.css,
+    part.css,
     draftSheets.css,
   ]);
-  fs.writeText(join(out, 'js', 'index.js'), bundle.js);
+  const map = siteMap(ids);
+  const script = scriptName(vendor.key, map, part.js);
+  // A frame refreshes a script into its render only when it was built on the entry it runs.
+  const started = createHash('sha256').update(entry.source).digest('hex').slice(0, 16);
+  const banner = draftBanner({ key: vendor.key, script, entry: started, ids: map });
+  const js = `${banner}\n${part.js}`;
+  writeVendorPart(fs, versionDir, vendor);
+  // A build that changed only the sheets leaves the script as it was: a page takes the new sheet
+  // alone, and a file the disk's scanner has seen is not written again.
+  if (fs.readText(ownFile) !== js) fs.writeText(ownFile, js);
   fs.writeText(join(out, 'css', 'index.css'), `${css}\n`);
-  fs.writeText(page, pageHtml({ title: draft.title }));
+  fs.writeText(page, pageHtml({ title: draft.title, scripts: DRAFT_SCRIPTS }));
   fs.writeText(join(out, 'json', 'ids.json'), serializeJson(idsFile(ids)));
   writeTailwindFile(fs, versionDir, utility);
   fs.remove(join(out, 'img'));
   fs.copyDir(join(sourceDir, 'img'), join(out, 'img'));
   const utilityFiles = utility?.files ?? [];
-  const key = sameFiles(utilityFiles, previous?.utility ?? []) ? before : keyOf(utilityFiles);
+  const key = sameFiles(utilityFiles, previous?.utility ?? [])
+    ? before
+    : keyOf(inputs, utilityFiles);
+  const built = { ...report, warnings, elements: ids.length, script };
   // A source saved while this build ran (an edit) is not in its output, though a key made now
   // would say so: no stamp, and the next build runs again.
-  if (keyOf(previous?.utility ?? []) !== before) {
+  if (keyOf(kitInputs(), previous?.utility ?? []) !== before) {
     fs.remove(stampFile);
-    return { ...report, warnings, elements: ids.length };
+    return built;
   }
   fs.writeText(
     stampFile,
-    serializeJson({ schemaVersion: 1, key, elements: ids.length, utility: utilityFiles }),
+    serializeJson({
+      schemaVersion: 1,
+      key,
+      elements: ids.length,
+      utility: utilityFiles,
+      script,
+      part: stamp,
+    }),
   );
-  return { ...report, warnings, elements: ids.length };
+  return built;
 }

@@ -121,6 +121,15 @@ test('a build event is read with its state and time, anything malformed as nothi
   }
 });
 
+test('a build names its draft script; a name that is not one is left out', () => {
+  const good = { slug: 'shop', version: 2, state: 'succeeded', ms: 300 };
+  const script = '0123456789abcdef';
+  assert.deepEqual(buildOf(build({ ...good, script })), { ...good, script });
+  for (const other of ['0123456789ABCDEF', 'abc', `${script}0`, 12, null]) {
+    assert.deepEqual(buildOf(build({ ...good, script: other })), good, String(other));
+  }
+});
+
 test('a page while the person edits never reloads itself, whatever the event', () => {
   const shop = (slug: string) => slug === 'shop';
   const events = [

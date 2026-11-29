@@ -187,6 +187,8 @@ export function main(argv: string[]): Promise<number> {
           'frame/page/swap.ts',
           'frame/page/theme-body.ts',
           'frame/page/thing.ts',
+          'frame/refresh/prologue.ts',
+          'frame/refresh/refresh.ts',
           'frame/edit/structure.ts',
           'frame/edit/tree.ts',
         ].map((file) => join(PLUGIN_ROOT, 'client', file)),
@@ -371,7 +373,12 @@ export function main(argv: string[]): Promise<number> {
               { drafts: projectDrafts, kits: projectKits, ...warm },
               slug,
             );
-            return { ok: report.built, version: report.version, cached: report.cached };
+            return {
+              ok: report.built,
+              version: report.version,
+              cached: report.cached,
+              script: report.script,
+            };
           },
           dispose: () => disposeRenderTools(warm),
         },

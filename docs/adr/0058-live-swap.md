@@ -1,6 +1,6 @@
 # 0058. A build is taken into the frame in place
 
-Date: 2026-11-24. Status: accepted. Replaces the part of ADR 0049 that says the editor reloads its frame after every build. Builds on ADRs 0049, 0053 and 0055.
+Date: 2026-11-24. Status: accepted, changed in part by ADR 0103. ADR 0102 changed it in part before. Replaces the part of ADR 0049 that says the editor reloads its frame after every build. Builds on ADRs 0049, 0053 and 0055.
 
 ## Context
 

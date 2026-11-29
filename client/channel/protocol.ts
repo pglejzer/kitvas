@@ -43,6 +43,8 @@ const HASH =
   /^#kitvas=([A-Za-z0-9_-]{16,64})&studio=([1-9][0-9]{0,4})(?:&scroll=([0-9]{1,7}),([0-9]{1,7}))?$/;
 const ELEMENT_ID = /^[A-Za-z0-9_.:/-]{1,200}$/;
 const STATE_ID = /^[a-z][a-z0-9-]{0,62}$/;
+/** The name of a build's draft script (ADR 0102). */
+export const SCRIPT_NAME = /^[0-9a-f]{16}$/;
 /** A computed colour as `getComputedStyle` writes it: `rgb(…)`, `oklch(…)`, `color(srgb …)`. */
 const GROUND = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([0-9a-z.,%/ +-]{1,80}\)$/;
 
@@ -143,9 +145,10 @@ export type StudioMessage =
   | { kitvas: 1; channel: string; type: 'marks'; marks: Mark[] }
   /**
    * Take the build on disk into the page as it is, without loading the page again (ADR 0058).
-   * `live` numbers the build; the frame answers `ready` with it, or `swap` with a step.
+   * `live` numbers the build; the frame answers `ready` with it, or `swap` with a step. `script`
+   * names the build's draft script (ADR 0102): a page whose render came from it takes the sheet.
    */
-  | { kitvas: 1; channel: string; type: 'swap'; live: number }
+  | { kitvas: 1; channel: string; type: 'swap'; live: number; script?: string }
   | EditStudioMessage
   | CanvasStudioMessage
   | LiveStudioMessage;
@@ -335,9 +338,12 @@ export function parseStudioMessage(data: unknown, channel: string): StudioMessag
     return theme && accent ? { kitvas: 1, channel, type: 'tones', theme, accent } : undefined;
   }
   if (message.type === 'swap') {
-    return isCount(message.live)
-      ? { kitvas: 1, channel, type: 'swap', live: message.live }
-      : undefined;
+    const { live, script } = message;
+    if (!isCount(live)) return undefined;
+    // A name that is not one is left out: the build is then taken whole.
+    return typeof script === 'string' && SCRIPT_NAME.test(script)
+      ? { kitvas: 1, channel, type: 'swap', live, script }
+      : { kitvas: 1, channel, type: 'swap', live };
   }
   if (message.type === 'flash') {
     const { ids } = message;

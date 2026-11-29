@@ -13,6 +13,9 @@ import { GOOD_LAYOUT } from './drafts.ts';
 
 export const JSX_RUNTIME = join(PLUGIN_ROOT, 'client', 'jsx', 'jsx-dev-runtime.ts');
 
+/** The first module of a draft's vendor part: React Refresh (ADR 0103). */
+export const REFRESH_PROLOGUE = join(PLUGIN_ROOT, 'client', 'frame', 'refresh', 'prologue.ts');
+
 /**
  * The real bundler, style pipeline and Tailwind worker, with packages from the repository's
  * node_modules (Tailwind always from the project a build names).

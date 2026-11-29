@@ -27,8 +27,22 @@ function fakeFrame(): { frame: Frame; posted: [unknown, string][] } {
 
 test('a swap goes to the frame on its own channel with the number of the build', () => {
   const { frame, posted } = fakeFrame();
-  sendSwap(frame, 7);
+  sendSwap(frame, 7, undefined);
   const message = { kitvas: 1, channel: CHANNEL, type: 'swap', live: 7 };
+  assert.deepEqual(posted, [[message, '*']]);
+  assert.deepEqual(parseStudioMessage(posted[0]?.[0], CHANNEL), message, 'a frame takes it');
+});
+
+test("a swap names the build's draft script when the build named one", () => {
+  const { frame, posted } = fakeFrame();
+  sendSwap(frame, 8, '0123456789abcdef');
+  const message = {
+    kitvas: 1,
+    channel: CHANNEL,
+    type: 'swap',
+    live: 8,
+    script: '0123456789abcdef',
+  };
   assert.deepEqual(posted, [[message, '*']]);
   assert.deepEqual(parseStudioMessage(posted[0]?.[0], CHANNEL), message, 'a frame takes it');
 });
