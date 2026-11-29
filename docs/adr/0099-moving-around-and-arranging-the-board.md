@@ -4,7 +4,7 @@ Date: 2026-11-28. Status: accepted. Plan 31, part A. Builds on ADR 0098.
 
 ## Context
 
-Stage 1 of the board (ADR 0098) let a person drop a thing beside the page and move it by its label, one at a time, on a stage whose scrolled area ended a fixed room past the things. Tried in the lab it felt like a mock: the empty board could not be dragged, the area ran out, and there was nothing to line things up with. Design tools pan by the background or by Space, select several things with a rectangle, and snap them to each other with guides and distances. None of them snaps or measures in the design system's own spacing tokens (`docs/research/board-canvas/`).
+Stage 1 of the board (ADR 0098) let a person drop a thing beside the page and move it by its label, one at a time, on a stage whose scrolled area ended a fixed room past the things. Tried in the lab it felt like a mock: the empty board could not be dragged, the area ran out, and there was nothing to line things up with. Design tools pan by the background or by Space, select several things with a rectangle, and snap them to each other with guides and distances. None of them snaps or measures in the design system's own spacing tokens.
 
 ## Decision
 

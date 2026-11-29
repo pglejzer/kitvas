@@ -28,7 +28,7 @@ Switch to Edit in the bar to change the draft.
 
 - Drag the edge of a panel to resize it. The arrow keys step 16 px and a double click resets it.
 - Zoom runs from 10 % to 400 % with Ctrl and the wheel (also over the prototype), the buttons or a typed percent.
-- Hold Space and drag with the left or the right button, or drag with the middle button, to pan. This works in Preview too; there Space still presses a button you reached with the Tab key.
+- Drag the empty canvas around the cards, hold Space and drag with the left or the right button, or drag with the middle button, to pan. This works in Preview too; there Space still presses a button you reached with the Tab key.
 - The width has the presets 390, 768 and 1280, where the checks' marks show, and any width from 320 to 2560 px. Zooming never changes the prototype's real width.
 - Press `?` for every shortcut, searchable.
 
@@ -39,7 +39,8 @@ Switch to Edit in the bar to change the draft.
 | `Shift+1` | Fit the prototype to the room; it stays fitted when panels move |
 | `Shift+2` | Zoom to the selection |
 | `Ctrl+0` | Zoom to 100 % |
-| `Space` and drag | Pan |
+| A drag on the empty canvas, `Space` and drag, or the middle button | Pan |
+| `Alt+←` | Back to the view before the last jump |
 | `Esc` | Clear the selection, or cancel a drag |
 | Arrow keys | Select the parent or the first child |
 | `Ctrl+Z` | Undo |
@@ -47,6 +48,16 @@ Switch to Edit in the bar to change the draft.
 | `Ctrl+Enter` (`Cmd+Enter`) | Save a note |
 | `Ctrl+K` (`Cmd+K`) | Put the cursor in the ask bar |
 | `←` and `→` | Flip Claude's variants while the variant pill shows |
+| `Shift` and a drag on the empty board | Select things on the board with a rectangle |
+| `Ctrl` (`Cmd`) while moving things | Move them without snapping |
+| `Shift` while moving things | Keep them on one axis |
+| `Alt` while dragging an element out of a card | Take a copy |
+| Arrow keys, with things selected | Nudge them 1 px (`Shift`: 10 px) |
+| `Alt+A`, `Alt+H`, `Alt+D` | Align things left, by their centres, right |
+| `Alt+W`, `Alt+V`, `Alt+S` | Align things at the top, by their middles, at the bottom |
+| `Alt+Shift+H`, `Alt+Shift+V` | Distribute things across, down |
+| `Ctrl+Alt+T` (`Cmd+Alt+T`) | Tidy up things |
+| `Ctrl+D` (`Cmd+D`), `Delete`, with things selected | Copy each beside it, remove them |
 
 The sizes of the panels are kept.
 
@@ -62,7 +73,7 @@ The sizes of the panels are kept.
 - **Lenses.** The pill over the canvas switches what the pins on the prototype say. Design shows none. Kit shows a container's spacing token, the values off the kit (one pin an element, only where the kit has a scale for them, never on a visually hidden helper) with the nearest token, and the kit component a plain element could be. Checks shows one pin per finding, with the count on the pill. Why shows the first reason of each section. Changes shows who changed each element in this session. Kit and Changes need Edit. A click on a pin selects its element and opens the pane it is about. A lens never reloads the prototype; the canvas shows 200 pins at most.
 - **The action bar** sits above the selection: Ask Claude, the element's quick actions and More. It leaves while you drag, resize, pan or zoom, and comes back when you stop. The arrow keys move between its buttons.
 - **The ask bar** under the canvas takes a sentence about the selection and sends it to Claude. Type `/` for the commands (Improve first, then Duplicate and the rest); an action that is off says why. Without a listening session it says so and keeps your words.
-- **The variant pill** shows when the selected element has Claude's answer: `←` and `→` flip the variants on the canvas, Apply writes the one shown as one undo step, and Discard closes the pill.
+- **The variant pill** shows when the selected element has Claude's answer: `←` and `→` flip the variants on the canvas, Apply writes the one shown as one undo step, "Lay out on the board" puts every variant beside the page as a thing ([The board](board.md#claudes-variants-on-the-board)), and Discard closes the pill.
 
 ## What you can change
 
@@ -71,9 +82,18 @@ The sizes of the panels are kept.
 - A value of your own: "Custom…" at the foot of a token list. A colour opens a picker (square, hue, opacity, an eyedropper where the browser has one, a typed value) that shows on the canvas while you drag and writes once when you let go. Any other value opens a number field with its unit. The editor names the nearest token, with "Use <token>". Escape closes it and writes nothing.
 - The text, by a double click.
 
-Each row says where its value lives: a kit prop, the section's SCSS, or the kit's default. kitvas writes the change into the draft's TSX or SCSS itself, touching only the lines it changes. The studio takes each finished build into the prototype in place, with no reload: the page keeps its scroll and the editor's overlays, and the change shows within about a second. A value outside the kit is allowed. It is marked in the code and in the session's change list, and it can be mapped to the nearest token.
+Each row says where its value lives: a kit prop, the section's SCSS, or the kit's default. kitvas writes the change into the draft's TSX or SCSS itself, touching only the lines it changes. A value outside the kit is allowed. It is marked in the code and in the session's change list, and it can be mapped to the nearest token.
 
 Drafts that use Tailwind can edit props, text and styles. A style is written as a utility class of the element's own `className` string.
+
+### How an edit shows
+
+The studio builds the draft after each edit and takes the build into the prototype in place, with no reload: the page keeps its scroll and the editor's overlays.
+
+- Only the draft's own code is built again; React and the kit stay in the page from its first load. The card you work in and the cards in view take the build first, the others after them.
+- A change of styles alone swaps only the style sheet.
+- A change of code is drawn in place with React Fast Refresh: what you typed into a field, a menu you opened or a tab you picked stays, as long as the component's hooks stay the same. A change of its hooks starts that component again, not the whole page.
+- A change of what the page is made of, such as a thing added to the board, draws the whole page again, and a change of the kit loads the card again.
 
 ### Text
 
@@ -89,6 +109,10 @@ A double click edits an element's text in place. It works for a plain text, for 
 - Sections can be reordered, deleted and inserted.
 - Handles on the selected element resize it and change its padding and gap. They keep their size on the screen at any zoom, and they follow the pointer pixel by pixel. They snap to a step of the kit's scale only when the pointer is within 6 px of it. Shift switches the snap off and writes a raw value, marked off the kit. A property that a kit prop covers takes steps only. A handle that cannot write is not drawn.
 - Every step is one undo.
+
+## The board
+
+In Edit, the canvas around the cards is a board. Drop a component from the palette there to try it, drag any element across a card's edge to keep it aside (with `Alt`, a copy), and lay Claude's variants of an element beside the page. Each thing on the board is real code in the version, drawn by its build in a frame of its own, and it never reaches the checks, the hand-off or Figma. Put back, or a drag into a card, returns an element to the page, and undo gives every file back. Everything about it is in [The board](board.md).
 
 ## Widths and states
 
@@ -125,6 +149,8 @@ An image file (PNG, JPEG, WebP, AVIF or GIF, up to 5 MB; never SVG) can be uploa
 ## Versions and saving
 
 The first edit starts a new version, and later edits go into it. "Save version" ends the session; the next edit starts another version. Claude can edit the same files while you work: you see its changes live, and when you both changed the same place you choose between yours and theirs.
+
+Compare shows two versions side by side. Overlay lays the older card over the newer one at the opacity you set, and Swipe cuts it with a line you drag across; Esc or Side by side goes back.
 
 Undo and redo work with Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y. The change list holds what differs from the last saved version: an undone step leaves it and a redo puts it back, so the counts in the bar, on the Changes tab and on the Changes lens say how many changes are in effect. The undo history and the change list are kept in the browser per draft, so a reload of the page does not empty them. Save version ends the session and clears them; Undo save brings them back. A change that cannot be saved leaves the history as it was and the bar says so: "The change could not be saved. Try again."
 

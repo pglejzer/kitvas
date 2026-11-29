@@ -8,7 +8,7 @@
 <p align="center"><strong>Build with your design system. Validate automatically. Edit visually.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.1.0-b4571a" alt="Version 1.1.0">
+  <img src="https://img.shields.io/badge/version-1.2.0-b4571a" alt="Version 1.2.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.22.3%2B%20%7C%2026.13.1%2B-b4571a" alt="Node 24.22.3 or later, or 26.13.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -82,6 +82,15 @@ In your project folder, in Claude Code:
 - The studio opens on 127.0.0.1, where you look at the draft, edit it or ask Claude from the editor.
 - Feedback in chat starts a new version and runs the same path again. When the draft is right, a hand-off puts it into your code or your Figma file.
 
+While you work, the parts talk like this:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/how-it-talks-dark.svg">
+    <img src="docs/readme/how-it-talks.svg" alt="How the parts of kitvas talk. In Claude Code the skills run kitvas commands and the agents write the draft's files. The studio page in your browser sends ops to the studio server on 127.0.0.1, which writes the TSX and SCSS, builds the draft into build/ and serves each build to the frames of the width cards and of the things on the board; events, the structure map and the findings of the checks go back to the page. Requests from the editor wait on the server until a listening /kitvas:edit session answers. A finished draft goes to your code or to Figma." width="900">
+  </picture>
+</p>
+
 More in [How it works](docs/how-it-works.md).
 
 ## The studio and the editor
@@ -141,17 +150,18 @@ There is no global `kitvas` command. In these docs `kitvas <command>` means `nod
 
 ## Documentation
 
-- [How it works](docs/how-it-works.md): the path of one screen, where files live, and what each agent writes.
+- [How it works](docs/how-it-works.md): the path of one screen, how the parts talk, where files live, and what each agent writes.
 - [Your design system](docs/kits.md): how to learn a kit from a package, a folder, code in any technology, Figma, a website or screenshots.
 - [Checks](docs/checks.md): what `kitvas check` covers and how findings are waived.
 - [The studio editor](docs/editor.md): the studio, every key and rule of the editor, and what works offline.
+- [The board](docs/board.md): trying components beside the page, taking elements out and putting them back, Claude's variants as things, and moving around the board.
 - [Commands](docs/commands.md): every command, and how to run one by hand.
 - [Security](docs/security.md): what leaves your machine, the threat model and the controls. Report a vulnerability through [SECURITY.md](SECURITY.md).
 - [When something does not work](docs/troubleshooting.md): `kitvas doctor`, how to open an issue, and the limits.
 
 ## Status
 
-1.1.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
+1.2.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
 
 ## Develop
 
