@@ -7,13 +7,12 @@
 // once, when all of them show the build. The decisions are in `createLiveFrame`, over injected
 // ports, so they are tested without a browser; `watchSources` wires them to the page.
 
-import { OPTION_PARAM } from '../../../../src/shared/values/options.ts';
 import type {
   BuildEvent,
   EditState,
   SourceEvent,
 } from '../../../../src/studio/api/edit/edit-schemas.ts';
-import { type Scroll, type SwapStep, withScroll } from '../../../channel/protocol.ts';
+import type { Scroll, SwapStep } from '../../../channel/protocol.ts';
 import { type Frame, frameMessage, sendSwap } from '../../frames.ts';
 import { buildOf, sourceOf } from '../../live/job-events.ts';
 import { onStudioEvent } from '../../live/live.ts';
@@ -24,6 +23,8 @@ import { takesBuild } from '../board/builds.ts';
 import type { EditorContext } from '../context.ts';
 import type { ChangeEntry, EditorState } from '../store.ts';
 import { text } from '../texts.ts';
+import { frameAddress, pageAddress, samePage, withHashOf, withScrollAt } from './frame-address.ts';
+import { frameOrder, takesNow } from './frame-order.ts';
 
 /** A build that ended while another change was on its way waits this long for the next build. */
 export const WAIT_FOR_NEXT_MS = 3_000;
@@ -33,91 +34,6 @@ export const WAIT_FOR_NEXT_MS = 3_000;
  * again: a frame runtime older than the swap never answers.
  */
 export const SWAP_ANSWER_MS = 5_000;
-
-/** `/f/<key>/<slug>/v<n>/html/index.html`: the address of a draft's frame (src/studio/frame). */
-const FRAME_PATH = /^(\/f\/[^/]+\/[^/]+\/)v[1-9][0-9]{0,5}(\/.*)$/;
-
-/**
- * The frame's address for `version`, from the address it has now: the same origin, key and
- * channel, the state the page shows, and a fresh `live` number so that the same version loads
- * again. With `page` (the studio page's address) it also names the option values that page shows
- * (`opt-<id>`), in place of the ones the frame was first loaded with, so the new document opens in
- * the chosen theme at once. `undefined` for an address that is no draft frame's.
- */
-export function frameAddress(
-  current: string,
-  next: { version: number; state: string | undefined; live: number; page?: string },
-): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(current);
-  } catch {
-    return undefined;
-  }
-  const match = FRAME_PATH.exec(url.pathname);
-  if (!match) return undefined;
-  url.pathname = `${match[1] ?? ''}v${next.version}${match[2] ?? ''}`;
-  if (next.state) url.searchParams.set('state', next.state);
-  if (next.page !== undefined) {
-    const option = (name: string): boolean => name.startsWith(OPTION_PARAM);
-    for (const name of [...url.searchParams.keys()].filter(option)) url.searchParams.delete(name);
-    for (const [name, value] of new URL(next.page).searchParams) {
-      if (option(name)) url.searchParams.set(name, value);
-    }
-  }
-  url.searchParams.set('live', String(next.live));
-  return url.href;
-}
-
-/**
- * Whether the frame at `current` already shows the page `next` names: the same origin, key, draft
- * and version, whatever their queries and channels say. Only then can it take a build in place.
- */
-export function samePage(current: string, next: string): boolean {
-  try {
-    const from = new URL(current);
-    const to = new URL(next);
-    return from.origin === to.origin && from.pathname === to.pathname;
-  } catch {
-    return false;
-  }
-}
-
-/** The page's address with `version` in it; the same when it names none (it shows the latest). */
-export function pageAddress(current: string, version: number): string {
-  const url = new URL(current);
-  if (!url.searchParams.has('version')) return current;
-  url.searchParams.set('version', String(version));
-  return url.href;
-}
-
-/**
- * The frame address the studio serves now, with the channel the page and the frame already talk
- * on (the end of `current`). `undefined` when either is no address.
- */
-export function withHashOf(served: string, current: string): string | undefined {
-  try {
-    const url = new URL(served);
-    url.hash = new URL(current).hash;
-    return url.href;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * `address` with the frame hash's scroll set to `scroll`, so a page loaded again opens there. The
- * same address when its hash is no frame hash.
- */
-export function withScrollAt(address: string, scroll: Scroll): string {
-  try {
-    const url = new URL(address);
-    url.hash = withScroll(url.hash, scroll);
-    return url.href;
-  } catch {
-    return address;
-  }
-}
 
 /** The page's side of the loop, replaceable in tests. */
 export type LiveFrameIo = {
@@ -133,14 +49,19 @@ export type LiveFrameIo = {
   servedFrame(): Promise<string | undefined>;
   /** The change list's text for a change Claude made. */
   claudeLabel(): string;
-  /** Asks a card's frame to take build `live` into the page it shows (`sendSwap`). */
-  swap(frame: Frame, live: number): void;
+  /**
+   * Asks a card's frame to take build `live` into the page it shows (`sendSwap`). `script` names
+   * the build's draft script (ADR 0102); none when the files on disk hold one no event named.
+   */
+  swap(frame: Frame, live: number, script: string | undefined): void;
   /**
    * The thing a card's frame draws, `null` for a page card. With it (and `things`) a build of the
    * same version reaches only the frames whose own files changed (plan 30, `board/builds.ts`);
    * without it every card takes every build.
    */
   thingOf?(frame: Frame): string | null;
+  /** The part of a card's frame showing on the canvas, in pixels squared; none: all on screen. */
+  visible?(frame: Frame): number;
   /** The names of the things on the board. */
   things?(): string[];
 };
@@ -166,7 +87,7 @@ export type LiveFrame = {
 };
 
 /** A swap a card was asked for: the build, and where its frame goes when it cannot take it. */
-type Asked = { live: number; version: number; address: string };
+type Asked = { live: number; version: number; address: string; script: string | undefined };
 
 export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame {
   const { slug, store, bridge, main } = deps;
@@ -179,6 +100,9 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   let loading = new Set<Frame>();
   /** The cards asked to take the build in place, each with the way to stop waiting for it. */
   const swapping = new Map<Frame, Asked & { cancel: () => void }>();
+  /** The cards off screen that wait for their turn, and the cards asked that have not answered. */
+  let queue: (Asked & { frame: Frame })[] = [];
+  const active = new Set<Frame>();
   /** The newest version an event named. */
   let heard = 0;
   /** A newer version was heard while an edit was on its way. */
@@ -186,6 +110,8 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   /** The files that changed since the last load: the frames that draw them take the next build. */
   const changed = new Set<string>();
   let reads = 0;
+  /** The draft script of the newest build that succeeded: the one on disk (ADR 0102). */
+  let script: string | undefined;
 
   async function readState(): Promise<void> {
     const mine = ++reads;
@@ -287,9 +213,32 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     const cancel = io.after(SWAP_ANSWER_MS, () => {
       swapping.delete(frame);
       plainly(frame, asked);
+      release(frame);
     });
     swapping.set(frame, { ...asked, cancel });
-    io.swap(frame, asked.live);
+    io.swap(frame, asked.live, asked.script);
+  }
+
+  /** A card takes its build: in place when it can, else it loads the address. */
+  function launch(item: Asked & { frame: Frame }): void {
+    const { frame, ...asked } = item;
+    active.add(frame);
+    if (frame.ready && samePage(frame.element.src, asked.address)) {
+      ask(frame, asked);
+      return;
+    }
+    navigate(frame, asked.address);
+    // A page that never says `ready` holds the cards off screen no longer than a swap would.
+    io.after(SWAP_ANSWER_MS, () => {
+      if (asked.live === loads) release(frame);
+    });
+  }
+
+  /** A card answered (or failed to): when no asked card is left, the next one off screen goes. */
+  function release(frame: Frame): void {
+    if (!active.delete(frame) || active.size > 0) return;
+    const next = queue.shift();
+    if (next) launch(next);
   }
 
   /**
@@ -325,11 +274,24 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     // An answer to an older build is no longer waited for.
     for (const frame of [...swapping.keys()]) forget(frame);
     loading = new Set(moves.map(([frame]) => frame));
-    for (const [frame, address] of moves) {
-      const inPlace = frame.ready && samePage(frame.element.src, address);
-      if (inPlace) ask(frame, { live, version, address });
-      else navigate(frame, address);
-    }
+    // The card looked at and the visible ones take the build now; the others one after another,
+    // so their work never runs while those take theirs. A newer build drops the queue.
+    active.clear();
+    const items = moves.map(([frame, address]) => ({
+      frame,
+      address,
+      live,
+      version,
+      script,
+      selected: frame === bridge.frame,
+      area: io.visible?.(frame) ?? 1,
+    }));
+    const ordered = frameOrder(items);
+    queue = ordered.filter((item) => !takesNow(item));
+    for (const item of ordered.filter(takesNow)) launch(item);
+    // Every card off screen and none the selection's: the first of them goes at once.
+    const first = active.size === 0 ? queue.shift() : undefined;
+    if (first) launch(first);
   }
 
   function onBuild(build: BuildEvent): void {
@@ -348,6 +310,7 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
       if (waiting) load(waiting.version);
       return;
     }
+    script = build.script;
     if (more) waitForNext(build.version);
     else load(build.version);
   }
@@ -355,6 +318,8 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   /** Events were missed, or the studio started again (then the frame's key is new). */
   async function onReset(): Promise<void> {
     sources = 0;
+    // A build may have ended unheard: its script is not the one known.
+    script = undefined;
     if (!store.get().on) return;
     await readState();
     const version = store.get().edit?.version;
@@ -392,8 +357,11 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
       for (const one of [...loading]) {
         if (cards.includes(one)) continue;
         loading.delete(one);
+        active.delete(one);
         forget(one);
       }
+      queue = queue.filter((item) => cards.includes(item.frame));
+      release(frame);
       if (loading.size > 0) return;
       store.set({ builds: store.get().builds + 1 });
       const { on, selection } = store.get();
@@ -410,9 +378,11 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
       if (step === 'held') {
         // A gesture runs in the card. It says `free` when that ends, however long it takes.
         asked.cancel();
+        release(frame);
         return;
       }
       forget(frame);
+      release(frame);
       if (step === 'failed') {
         plainly(frame, asked, scroll);
         return;
@@ -455,6 +425,14 @@ const pageIo: LiveFrameIo = {
   servedFrame,
   claudeLabel: () => text('live.changed'),
   swap: sendSwap,
+  visible: (frame) => {
+    const canvas = document.querySelector('[data-canvas="scroll"]')?.getBoundingClientRect();
+    if (!canvas) return 1;
+    const box = frame.element.getBoundingClientRect();
+    const width = Math.min(canvas.right, box.right) - Math.max(canvas.left, box.left);
+    const height = Math.min(canvas.bottom, box.bottom) - Math.max(canvas.top, box.top);
+    return width > 0 && height > 0 ? width * height : 0;
+  },
   // The board is mounted by the draft page; a page without one draws page cards only.
   thingOf: (frame) => boardView()?.byFrame(frame)?.thing.name ?? null,
   things: () =>

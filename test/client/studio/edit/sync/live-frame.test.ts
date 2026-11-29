@@ -5,15 +5,17 @@ import { SWAP_TIMEOUT_MS } from '../../../../../client/frame/page/swap.ts';
 import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
 import { createStore } from '../../../../../client/studio/edit/store.ts';
 import {
-  createLiveFrame,
   frameAddress,
-  type LiveFrameIo,
   pageAddress,
-  SWAP_ANSWER_MS,
   samePage,
-  WAIT_FOR_NEXT_MS,
   withHashOf,
   withScrollAt,
+} from '../../../../../client/studio/edit/sync/frame-address.ts';
+import {
+  createLiveFrame,
+  type LiveFrameIo,
+  SWAP_ANSWER_MS,
+  WAIT_FOR_NEXT_MS,
 } from '../../../../../client/studio/edit/sync/live-frame.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
 import type { EditState } from '../../../../../src/studio/api/edit/edit-schemas.ts';
@@ -45,9 +47,9 @@ const source = (fields: Record<string, unknown>) => ({
   event: 'source',
   data: JSON.stringify({ slug: 'shop', version: 2, files: {}, by: 'other', ...fields }),
 });
-const build = (version: number, state = 'succeeded') => ({
+const build = (version: number, state = 'succeeded', script?: string) => ({
   event: 'build',
-  data: JSON.stringify({ slug: 'shop', version, state, ms: 300 }),
+  data: JSON.stringify({ slug: 'shop', version, state, ms: 300, script }),
 });
 
 /** Where a card's frame goes when it loads build `live` of `version`. */
@@ -91,8 +93,13 @@ function setup() {
   const reads: string[] = [];
   /** The cards asked to take a build in place, each with the build's number. */
   const swaps: [Frame, number][] = [];
+  /** The draft script each of those swaps named. */
+  const named: (string | undefined)[] = [];
   const answers = { state: editState(2), served: undefined as string | undefined };
+  /** The visible area of a card; a card not named here is wholly on screen. */
+  const areas = new Map<Frame, number>();
   const io: LiveFrameIo = {
+    visible: (card) => areas.get(card) ?? 1,
     getEditState: async (slug) => {
       reads.push(slug);
       return { ok: true, status: 200, body: answers.state };
@@ -105,12 +112,28 @@ function setup() {
     },
     servedFrame: async () => answers.served,
     claudeLabel: () => 'Edited the code',
-    swap: (card, live) => {
+    swap: (card, live, script) => {
       swaps.push([card, live]);
+      named.push(script);
     },
   };
   const live = createLiveFrame({ slug: 'shop', store, bridge, main }, io);
-  return { clock, store, element, frame, cards, sent, main, pages, reads, swaps, answers, live };
+  return {
+    clock,
+    store,
+    element,
+    frame,
+    cards,
+    sent,
+    main,
+    pages,
+    reads,
+    swaps,
+    named,
+    answers,
+    areas,
+    live,
+  };
 }
 
 const WIDE_HASH = `#kitvas=${'w'.repeat(20)}&studio=5173`;
@@ -496,6 +519,19 @@ test('after a reset that left the address as it was, the cards take the build in
   assert.equal(element.src, FRAME);
 });
 
+test("a swap names the build's draft script; after a reset it names none", async () => {
+  const { frame, swaps, named, answers, live } = setup();
+  const script = '0123456789abcdef';
+  live.hear(build(2, 'succeeded', script));
+  assert.deepEqual(swaps, [[frame, 1]]);
+  assert.deepEqual(named, [script], 'the frame takes the sheet alone when it shows that script');
+  // A build may have ended while events were missed: the script on disk is not known.
+  answers.served = `${DRAFT}/v2/html/index.html?state=default${OTHER_HASH}`;
+  live.hear({ event: 'reset', data: '{}' });
+  await settled();
+  assert.deepEqual(named, [script, undefined]);
+});
+
 test('every width card takes a build on its own; the editor carries on once all show it', () => {
   const { store, element, frame, cards, sent, swaps, live } = setup();
   const wide = wideCard();
@@ -578,4 +614,80 @@ test('a load for another reason leaves the scroll out of the address', () => {
   silent.clock.advance(SWAP_ANSWER_MS);
   assert.equal(silent.element.src, loaded(FRAME, 1), 'no answer in time');
   assert.ok(!silent.element.src.includes('scroll='));
+});
+
+/** Adds `count` width cards to the editor, each with the visible area given. */
+function addCards(env: ReturnType<typeof setup>, ...areas: number[]): Frame[] {
+  return areas.map((area) => {
+    const { card } = wideCard();
+    env.cards.push(card);
+    env.areas.set(card, area);
+    return card;
+  });
+}
+
+test('a build reaches the edit card and the visible ones at once, an off-screen one after their answers', () => {
+  const env = setup();
+  const [near, far] = addCards(env, 400, 0) as [Frame, Frame];
+  const builds = env.store.get().builds;
+  env.live.hear(build(2));
+  assert.deepEqual(env.swaps, [
+    [env.frame, 1],
+    [near, 1],
+  ]);
+  env.live.ready(env.frame, 1);
+  assert.equal(env.swaps.length, 2, 'a visible card still takes its build');
+  env.live.ready(near, 1);
+  assert.deepEqual(env.swaps.at(-1), [far, 1]);
+  assert.equal(env.store.get().builds, builds, 'the build shows when every card shows it');
+  env.live.ready(far, 1);
+  assert.equal(env.store.get().builds, builds + 1);
+});
+
+test('off-screen cards take the build one at a time', () => {
+  const env = setup();
+  const [one, two] = addCards(env, 0, 0) as [Frame, Frame];
+  env.live.hear(build(2));
+  assert.deepEqual(env.swaps, [[env.frame, 1]]);
+  env.live.ready(env.frame, 1);
+  assert.deepEqual(env.swaps.at(-1), [one, 1]);
+  assert.equal(env.swaps.length, 2);
+  env.live.ready(one, 1);
+  assert.deepEqual(env.swaps.at(-1), [two, 1]);
+});
+
+test('a newer build drops the queued older one', () => {
+  const env = setup();
+  const [one] = addCards(env, 0) as [Frame];
+  env.live.hear(build(2));
+  env.live.hear(build(2));
+  assert.deepEqual(env.swaps, [
+    [env.frame, 1],
+    [env.frame, 2],
+  ]);
+  env.live.ready(env.frame, 1);
+  assert.equal(env.swaps.length, 2, 'the answer to the older build moves nothing');
+  env.live.ready(env.frame, 2);
+  assert.deepEqual(env.swaps.at(-1), [one, 2], 'the queued card takes the newer build');
+});
+
+test('a card that loads its page and never says ready holds the queue no longer than a swap', () => {
+  const env = setup();
+  const [near, far] = addCards(env, 400, 0) as [Frame, Frame];
+  near.ready = false;
+  env.live.hear(build(2));
+  env.live.ready(env.frame, 1);
+  assert.notEqual(env.swaps.at(-1)?.[0], far, 'the loading card is still waited for');
+  env.clock.advance(SWAP_ANSWER_MS);
+  assert.deepEqual(env.swaps.at(-1), [far, 1], 'a card that never says ready is given up on');
+});
+
+test('a failed answer or none at all does not block the queue', () => {
+  const env = setup();
+  const [one, two] = addCards(env, 0, 0) as [Frame, Frame];
+  env.live.hear(build(2));
+  env.live.swapped(env.frame, 1, 'failed');
+  assert.deepEqual(env.swaps.at(-1), [one, 1]);
+  env.clock.advance(SWAP_ANSWER_MS);
+  assert.deepEqual(env.swaps.at(-1), [two, 1], 'a card that never answers is given up on');
 });

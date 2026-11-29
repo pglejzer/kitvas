@@ -15,7 +15,7 @@ import { iconButton } from '../../ui/icon.ts';
 import type { EditorContext } from '../context.ts';
 import { showDiff } from '../diff/diff-dialog.ts';
 import { modePatch } from '../select/mode.ts';
-import { frameAddress } from '../sync/live-frame.ts';
+import { frameAddress } from '../sync/frame-address.ts';
 import { text } from '../texts.ts';
 import { toast } from '../toast.ts';
 import { getHistory, getVersionFacts, getVersions, isBuilt, postAsk, postRestore } from './api.ts';
