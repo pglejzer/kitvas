@@ -3,7 +3,7 @@
 // element's top-left corner, never past the page's width (so it adds no horizontal scroll bar), and
 // never on a pin placed before it: the pins of one element stack downward.
 
-import type { Point, Rect } from '../drag/place.ts';
+import type { Point, Rect } from '../page/place.ts';
 
 export type Size = { width: number; height: number };
 

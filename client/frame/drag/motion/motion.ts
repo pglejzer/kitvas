@@ -1,6 +1,7 @@
 // A state switch with motion. Elements that kept their id glide from where they were seen to
-// where they are laid out now (FLIP), new ones fade in. With less motion asked for, or too many
-// changes, the prototype's root only fades. The arithmetic is in `flip.ts`.
+// where they are laid out now (FLIP), new ones fade in. With less motion asked for, too many
+// changes, or more marked elements than a switch measures (`MAX_MEASURED`), the prototype's root
+// only fades. The arithmetic is in `flip.ts`.
 
 import { boxOf } from '../../page/rect.ts';
 import {
@@ -35,11 +36,25 @@ export type Motion = {
   change(render: () => void): Promise<void>;
 };
 
-/** The `[data-ks]` elements with a key that tells elements of one id apart: `<id>#<n>`. */
-function keyed(): { element: Element; key: string }[] {
+/**
+ * More marked elements than this are not measured, and the root fades: measuring is what a switch
+ * may spend 100 ms on before its first frame. It took up to 60 ms at 3,248 marked elements
+ * (plan 32, headless Edge), which is about 92 ms at 5,000.
+ */
+export const MAX_MEASURED = 5000;
+
+type Keyed = { element: Element; key: string };
+
+/**
+ * The `[data-ks]` elements with a key that tells elements of one id apart: `<id>#<n>`.
+ * `undefined` for more of them than `MAX_MEASURED`: they are counted before one is measured.
+ */
+function keyed(): Keyed[] | undefined {
+  const marked = document.querySelectorAll('[data-ks]');
+  if (marked.length > MAX_MEASURED) return undefined;
   const seen = new Map<string, number>();
-  const list: { element: Element; key: string }[] = [];
-  for (const element of document.querySelectorAll('[data-ks]')) {
+  const list: Keyed[] = [];
+  for (const element of marked) {
     const id = element.getAttribute('data-ks') ?? '';
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);
@@ -90,9 +105,8 @@ const lessMotion = (): boolean =>
 const transformable = (element: Element): boolean =>
   element instanceof HTMLElement || (element instanceof SVGSVGElement && !element.ownerSVGElement);
 
-/** The entries `planMotion` needs, read from the page after the new state rendered. */
-function entriesAfter(before: Map<string, Box>) {
-  const list = keyed();
+/** The entries `planMotion` needs, read from the page (`list`) after the new state rendered. */
+function entriesAfter(list: Keyed[], before: Map<string, Box>) {
   const elements = list.map((item) => item.element);
   const styles = elements.map((element) => getComputedStyle(element));
   const pinned = pinnedBy(elements, styles);
@@ -143,16 +157,20 @@ export function createMotion(): Motion {
 
   return {
     change(render) {
-      if (lessMotion()) {
+      const seen = lessMotion() ? undefined : keyed();
+      if (!seen) {
         stop();
         render();
         return fadeRoot();
       }
       // Seen boxes, taken while an earlier motion still runs, so a new one starts from there.
-      const before = new Map(keyed().map(({ element, key }) => [key, boxOf(element)]));
+      const before = new Map(seen.map(({ element, key }) => [key, boxOf(element)]));
       stop();
       render();
-      const { elements, styles, entries } = entriesAfter(before);
+      // The new state may hold more elements than a switch measures.
+      const shown = keyed();
+      if (!shown) return fadeRoot();
+      const { elements, styles, entries } = entriesAfter(shown, before);
       const plan = planMotion(entries);
       if (plan.crowded) return fadeRoot();
       const timing = { duration: MOTION_MS, easing: EASING };

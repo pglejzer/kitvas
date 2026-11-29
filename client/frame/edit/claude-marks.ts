@@ -18,8 +18,8 @@
 import { PART_D, PART_TURN } from '../../../src/studio/pages/brand/part.ts';
 import { LOGO_SWAY_MS } from '../../../src/studio/pages/skin/logo.ts';
 import type { ClaudeMark } from '../../channel/edit-protocol.ts';
-import { type Point, placeRing, type Rect } from '../drag/place.ts';
 import { overlayHostStyle } from '../page/overlay-host.ts';
+import { type Point, placeRing, type Rect } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';
 
@@ -148,6 +148,8 @@ export function createClaudeMarks(): ClaudeMarks {
   let wanted: readonly ClaudeMark[] = [];
   let word = '';
   let drawn: Drawn[] = [];
+  /** A tag's size: every tag holds the same word, so one is measured, when they are built. */
+  let tagSize = { width: 0, height: 0 };
   let frame = 0;
   let observed = new WeakSet<Element>();
   const resizes =
@@ -160,16 +162,23 @@ export function createClaudeMarks(): ClaudeMarks {
     if (!layer) return;
     drawn = Array.from({ length: count }, () => draw(word));
     layer.root.replaceChildren(...drawn.flatMap((one) => [one.ring, one.tag]));
+    const tag = drawn[0]?.tag;
+    if (tag) tagSize = { width: tag.offsetWidth, height: tag.offsetHeight };
   }
 
   /** Puts every ring and tag where its element is now. */
   function update(): void {
     if (!layer) return;
-    const targets = resolve(wanted);
-    if (targets.length !== drawn.length) build(targets.length);
     const at = pageRect(layer.host);
     const width = document.documentElement.clientWidth;
     const height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    // Every box is read here, before the first write below (a build is one): a read after a
+    // write makes the browser lay the page out again.
+    const targets = resolve(wanted).map((target) => ({
+      ...target,
+      box: placeRing(pageRect(target.element), { left: 0, top: 0 }, width),
+    }));
+    if (targets.length !== drawn.length) build(targets.length);
     for (const [index, target] of targets.entries()) {
       const one = drawn[index];
       if (!one) continue;
@@ -177,7 +186,7 @@ export function createClaudeMarks(): ClaudeMarks {
         observed.add(target.element);
         resizes.observe(target.element);
       }
-      const box = placeRing(pageRect(target.element), { left: 0, top: 0 }, width);
+      const { box } = target;
       for (const part of [one.ring, one.tag]) part.classList.toggle('off', box === undefined);
       one.ring.toggleAttribute('data-motion', target.motion);
       one.tag.toggleAttribute('data-motion', target.motion);
@@ -192,11 +201,7 @@ export function createClaudeMarks(): ClaudeMarks {
       one.rect.setAttribute('y', String(STROKE / 2));
       one.rect.setAttribute('width', String(box.width + 2 * out - STROKE));
       one.rect.setAttribute('height', String(box.height + 2 * out - STROKE));
-      const place = placeTag(
-        box,
-        { width: one.tag.offsetWidth, height: one.tag.offsetHeight },
-        { width, height },
-      );
+      const place = placeTag(box, tagSize, { width, height });
       one.tag.style.left = `${place.left - at.left}px`;
       one.tag.style.top = `${place.top - at.top}px`;
     }

@@ -15,8 +15,8 @@ import {
   type EditStudioMessage,
   type PreviewChange,
 } from '../../channel/edit-protocol.ts';
-import { placeRing } from '../drag/place.ts';
 import { overlayHostStyle } from '../page/overlay-host.ts';
+import { placeRing } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';
 import { createClaudeMarks } from './claude-marks.ts';
@@ -30,17 +30,9 @@ import {
   locateCopy,
   textElement,
 } from './items.ts';
-import { type KeyLike, keyOf } from './keys.ts';
+import { keyOf } from './keys.ts';
 import { drawLabels, LABEL_SHEET } from './label.ts';
-import {
-  idOf,
-  leavesPointer,
-  MARKED,
-  type Picked,
-  POINTER_EVENTS,
-  pickOf,
-  type TargetLike,
-} from './pick.ts';
+import { idOf, leavesPointer, MARKED, POINTER_EVENTS, pickOf } from './pick.ts';
 import { type Listed, PLAIN, type Press, pressedElement } from './row-pick.ts';
 import { elementsWith, inspectStyles, readTree } from './tree.ts';
 
@@ -62,9 +54,6 @@ const SHEET = `
 ${LABEL_SHEET}`;
 
 const HOST_STYLE = overlayHostStyle(2147483646);
-
-// Kept importable from here for the code and tests that already do.
-export { idOf, type KeyLike, keyOf, leavesPointer, type Picked, pickOf, type TargetLike };
 
 export type EditDeps = {
   channel: string;
@@ -148,14 +137,16 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
 
   function targets(): { element: Element; kind: 'hover' | 'select' }[] {
     if (hushed) return [];
+    const picked = chosenElements(selected, chosen);
     const hovered = new Set<Element>();
     if (overElement?.isConnected) hovered.add(overElement);
     const shown = shownId === null ? [] : elementsWith(new Set([shownId]));
     for (const element of shown) hovered.add(element);
+    // A selected element is listed once, as selected: its outline covers the hover one.
+    for (const element of picked) hovered.delete(element);
     const list: { element: Element; kind: 'hover' | 'select' }[] = [];
     for (const element of hovered) list.push({ element, kind: 'hover' });
-    // Selected last, so its outline is drawn over a hover outline on the same element.
-    for (const element of chosenElements(selected, chosen)) {
+    for (const element of picked) {
       list.push({ element, kind: 'select' });
       if (resizes && !observed.has(element)) {
         observed.add(element);
@@ -171,7 +162,9 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
     const hostRect = pageRect(layer.host);
     const host = { left: hostRect.left, top: hostRect.top };
     const pageWidth = document.documentElement.clientWidth;
-    const list = targets();
+    // Every box is read here, once, before the first write below: a read after a write makes
+    // the browser lay the page out again.
+    const list = targets().map((target) => ({ ...target, rect: pageRect(target.element) }));
     while (layer.boxes.length < list.length) {
       const box = document.createElement('div');
       box.className = 'box';
@@ -180,7 +173,7 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
     }
     for (const [index, box] of layer.boxes.entries()) {
       const target = list[index];
-      const ring = target ? placeRing(pageRect(target.element), host, pageWidth) : undefined;
+      const ring = target ? placeRing(target.rect, host, pageWidth) : undefined;
       box.classList.toggle('off', !target || !ring);
       if (!target || !ring) continue;
       box.dataset.kind = target.kind;
@@ -190,10 +183,9 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
       box.style.height = `${ring.height}px`;
     }
     const items = list.map((target) => ({
-      element: target.element,
       id: target.element.getAttribute('data-ks'),
       kind: target.kind,
-      box: placeRing(pageRect(target.element), { left: 0, top: 0 }, pageWidth),
+      box: placeRing(target.rect, { left: 0, top: 0 }, pageWidth),
     }));
     drawLabels(layer, items, { host, pageWidth, scale: labelScale });
   }

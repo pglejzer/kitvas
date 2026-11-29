@@ -6,8 +6,8 @@
 // pins; nothing of a note is ever in a build or a draft file.
 
 import type { NotePin } from '../../channel/live-protocol.ts';
-import type { Point, Rect } from '../drag/place.ts';
 import { firstById, overlayHostStyle } from '../page/overlay-host.ts';
+import type { Point, Rect } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';
 

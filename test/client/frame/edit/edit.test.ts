@@ -5,15 +5,16 @@ import {
   EDIT_KEYS,
   parseEditFrame,
 } from '../../../../client/channel/edit-protocol.ts';
+import { createEdit, type Edit } from '../../../../client/frame/edit/edit.ts';
+import { type KeyLike, keyOf } from '../../../../client/frame/edit/keys.ts';
 import {
   idOf,
-  type KeyLike,
-  keyOf,
   leavesPointer,
   pickOf,
   type TargetLike,
-} from '../../../../client/frame/edit/edit.ts';
+} from '../../../../client/frame/edit/pick.ts';
 import { isLensHost, LENS_HOST } from '../../../../client/frame/lens/pins.ts';
+import { Marked, type Part, type Step, withPage } from '../fake-page.ts';
 
 const press = (key: string, held: Partial<KeyLike> = {}): KeyLike => ({
   key,
@@ -160,4 +161,104 @@ test('every pick is a message the studio accepts', () => {
     const message = { type: 'pick', ...pickOf(target, true, true) };
     assert.ok(parseEditFrame(message, 'probe'));
   }
+});
+
+// The outlines, drawn over a stand-in page (`../fake-page.ts`).
+
+const HEAD = { kitvas: 1 as const, channel: 'probe' };
+
+/** A copy of the list row `x:Row`: 100 by 20 at the page's left edge. */
+const row = (top: number, log: Step[]): Marked =>
+  new Marked('x:Row', { left: 0, top, width: 100, height: 20 }, log);
+
+/** Edit mode, turned on over the page that stands. */
+function editing(): Edit {
+  const edit = createEdit({
+    channel: HEAD.channel,
+    post: () => undefined,
+    preview: { apply: () => undefined, clear: () => undefined },
+  });
+  edit.handle({ ...HEAD, type: 'edit', on: true });
+  return edit;
+}
+
+/** The overlay's nodes of one class that show. */
+const showing = (parts: readonly Part[], name: string): Part[] =>
+  parts.filter((part) => part.classes.has(name) && !part.classes.has('off'));
+
+/** Where an outline or a name was put. */
+const placed = ({ style }: Part): (string | undefined)[] =>
+  ['left', 'top', 'width', 'height'].map((side) => style[side]);
+
+test('a draw reads the box of each target once, all of them before its first write', () => {
+  const log: Step[] = [];
+  const title = new Marked('x:Title', { left: 10, top: 20, width: 100, height: 30 }, log);
+  const rows = [row(60, log), row(80, log)];
+  withPage(log, [title, ...rows], (page) => {
+    const edit = editing();
+    edit.handle({ ...HEAD, type: 'hover', id: 'x:Title' });
+    log.length = 0;
+    title.reads = 0;
+    // This draw makes two more outlines and draws the name of the pointed element again.
+    edit.handle({ ...HEAD, type: 'select', ids: ['x:Row'] });
+    assert.deepEqual(
+      [title, ...rows].map((element) => element.reads),
+      [1, 1, 1],
+    );
+    assert.ok(log.lastIndexOf('box') < log.indexOf('write'), 'every box before the first write');
+    // What is drawn is what was: an outline on each box, the hover one under the selected ones.
+    const outlines = showing(page.parts, 'box');
+    assert.deepEqual(
+      outlines.map((part) => part.dataset.kind),
+      ['hover', 'select', 'select'],
+    );
+    assert.deepEqual(outlines.map(placed), [
+      ['10px', '20px', '100px', '30px'],
+      ['0px', '60px', '100px', '20px'],
+      ['0px', '80px', '100px', '20px'],
+    ]);
+    // Two selected elements get no name; the pointed one keeps its own, above its box.
+    const names = showing(page.parts, 'label');
+    assert.deepEqual(
+      names.map((part) => [part.text, part.dataset.kind, part.style.left, part.style.top]),
+      [['Title', 'hover', '10px', '4px']],
+    );
+  });
+});
+
+test('a selected element the pointer is on is listed once, as selected', () => {
+  const log: Step[] = [];
+  const rows = Array.from({ length: 300 }, (_, index) => row(index * 20, log));
+  withPage(log, rows, (page) => {
+    const edit = editing();
+    edit.handle({ ...HEAD, type: 'select', ids: ['x:Row'] });
+    // The pointer rests on the Layers row of the selected id: the studio points at every copy.
+    edit.handle({ ...HEAD, type: 'hover', id: 'x:Row' });
+    const outlines = showing(page.parts, 'box');
+    assert.equal(outlines.length, 300, 'no copy twice, none cut');
+    assert.ok(outlines.every((part) => part.dataset.kind === 'select'));
+    assert.equal(showing(page.parts, 'label').length, 0, 'no copy is named as hovered');
+  });
+});
+
+test('a copy of the pointed id that is not selected keeps its hover outline and its name', () => {
+  const log: Step[] = [];
+  const rows = [row(40, log), row(60, log), row(80, log)];
+  withPage(log, rows, (page) => {
+    const edit = editing();
+    edit.handle({ ...HEAD, type: 'select', ids: ['x:Row'], copies: [{ id: 'x:Row', item: 1 }] });
+    edit.handle({ ...HEAD, type: 'hover', id: 'x:Row' });
+    assert.deepEqual(
+      showing(page.parts, 'box').map((part) => [part.dataset.kind, part.style.top]),
+      [
+        ['hover', '40px'],
+        ['hover', '80px'],
+        ['select', '60px'],
+      ],
+    );
+    assert.deepEqual(
+      showing(page.parts, 'label').map((part) => part.text),
+      ['Row', 'Row', 'Row · 100 × 20'],
+    );
+  });
 });

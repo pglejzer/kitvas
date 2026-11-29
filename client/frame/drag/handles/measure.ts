@@ -3,6 +3,7 @@
 // viewport pixels: `spots.ts` decides where the handles go and `handles.ts` draws them.
 
 import { boxOf } from '../../page/rect.ts';
+import type { Box } from '../slots/slots.ts';
 import { MAX_GAPS, type Side, type Spot, spotsFor } from './spots.ts';
 
 /** A computed length in pixels; 0 for a value that is no number. */
@@ -32,9 +33,19 @@ export function readSpots(element: Element, scale: number): Spot[] {
     bottom: side('bottom'),
     left: side('left'),
   };
-  const children = [...element.children]
-    .map(boxOf)
-    .filter((box) => box.width > 0 || box.height > 0)
-    .slice(0, MAX_GAPS + 1);
-  return spotsFor({ box: boxOf(element), padding, display: style.display, children, scale });
+  const gap = {
+    column: px(style.getPropertyValue('column-gap')),
+    row: px(style.getPropertyValue('row-gap')),
+  };
+  // Only a child in the flow is a neighbour of a gap, and the cap counts the ones kept: a child
+  // placed out of the flow takes no place among them.
+  const children: Box[] = [];
+  for (const child of element.children) {
+    if (children.length > MAX_GAPS) break;
+    const { position } = getComputedStyle(child);
+    if (position === 'absolute' || position === 'fixed') continue;
+    const box = boxOf(child);
+    if (box.width > 0 || box.height > 0) children.push(box);
+  }
+  return spotsFor({ box: boxOf(element), padding, gap, display: style.display, children, scale });
 }

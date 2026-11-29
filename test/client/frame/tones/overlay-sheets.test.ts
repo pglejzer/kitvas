@@ -14,7 +14,7 @@ const SHEETS = [
   'drag/motion/preview.ts',
   'drag/gesture/rect-layer.ts',
   'edit/edit.ts',
-  'edit/indicator.ts',
+  'drag/slots/indicator.ts',
   'edit/label.ts',
   'live/pins.ts',
   'lens/pins.ts',

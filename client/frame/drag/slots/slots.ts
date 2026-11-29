@@ -401,4 +401,4 @@ export function samePlace(
   return slot.place === 'first' ? from === 0 : to === row.length - 1;
 }
 
-export { createIndicator, type Indicator, placeIndicator } from '../../edit/indicator.ts';
+export { createIndicator, type Indicator, placeIndicator } from './indicator.ts';

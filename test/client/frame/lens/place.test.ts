@@ -3,7 +3,6 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Rect } from '../../../../client/frame/drag/place.ts';
 import {
   CARD_WIDTH,
   PIN_GAP,
@@ -11,6 +10,7 @@ import {
   pinAt,
   placeLensPin,
 } from '../../../../client/frame/lens/place.ts';
+import type { Rect } from '../../../../client/frame/page/place.ts';
 
 const PAGE = 1280;
 const SIZE = { width: 90, height: PIN_HEIGHT };

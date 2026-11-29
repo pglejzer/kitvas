@@ -2,7 +2,7 @@
 // selected element its size. Pure parts first (name, text, place); the DOM part only sets what
 // they answer. Names and numbers are code, so the frame needs no locale text.
 
-import type { Point, Rect } from '../drag/place.ts';
+import type { Point, Rect } from '../page/place.ts';
 
 /** The JSX tag of an element id: `sections/Hero:section/Stack/Button.2` is `Button`. */
 export function labelName(id: string): string {
@@ -63,7 +63,6 @@ export const LABEL_SHEET = `
 
 /** A drawn element: its id, its box in page coordinates (cut to the page as the outline is). */
 export type LabelItem = {
-  element: unknown;
   id: string | null;
   kind: LabelKind;
   box: Rect | undefined;
@@ -78,17 +77,15 @@ export type LabelView = {
 };
 
 /**
- * The items that get a label: an element hovered and selected keeps the select one only, and a
- * selection is labelled only while it is one element (ADR 0066): a name and a size on each of
- * several outlines would cover the page.
+ * The items that get a label: a selection is labelled only while it is one element (ADR 0066): a
+ * name and a size on each of several outlines would cover the page. An element is drawn once
+ * (`targets` of `edit.ts`), so the selected items are as many elements.
  */
 export function labelled(items: readonly LabelItem[]): (LabelItem & { id: string; box: Rect })[] {
-  const selected = items.filter((item) => item.kind === 'select');
-  const picked = new Set(selected.map((item) => item.element));
+  const selected = items.filter((item) => item.kind === 'select').length;
   const shown: (LabelItem & { id: string; box: Rect })[] = [];
   for (const item of items) {
-    if (item.kind === 'hover' && picked.has(item.element)) continue;
-    if (item.kind === 'select' && picked.size !== 1) continue;
+    if (item.kind === 'select' && selected !== 1) continue;
     if (item.id !== null && item.box) shown.push({ ...item, id: item.id, box: item.box });
   }
   return shown;
@@ -96,16 +93,17 @@ export function labelled(items: readonly LabelItem[]): (LabelItem & { id: string
 
 /**
  * Writes one label per drawn item into `layer.labels`, making elements as needed, and hides the
- * rest. The scale grows a label from its top-left corner, which is where `labelPlace` puts it,
- * using the scaled size; the natural size is read with no transform.
+ * rest. Every name is written before the first is measured, and every one measured before the
+ * first is placed: the browser lays the names out once, not once a name. The scale grows a label
+ * from its top-left corner, which is where `labelPlace` puts it, using the scaled size; the
+ * natural size is read with no transform.
  */
 export function drawLabels(
   layer: { root: HTMLElement; labels: HTMLElement[] },
   items: readonly LabelItem[],
   view: LabelView,
 ): void {
-  const shown = labelled(items);
-  for (const [index, item] of shown.entries()) {
+  const named = labelled(items).map((item, index) => {
     let label = layer.labels[index];
     if (!label) {
       label = document.createElement('div');
@@ -117,12 +115,19 @@ export function drawLabels(
     label.textContent = labelText(item.id, item.kind, item.box);
     label.dataset.kind = item.kind;
     label.style.transform = '';
-    const width = label.offsetWidth * view.scale;
-    const height = label.offsetHeight * view.scale;
+    return { item, label };
+  });
+  const sized = named.map(({ item, label }) => ({
+    item,
+    label,
+    width: label.offsetWidth * view.scale,
+    height: label.offsetHeight * view.scale,
+  }));
+  for (const { item, label, width, height } of sized) {
     const place = labelPlace(item.box, view.pageWidth, width, height);
     label.style.left = `${place.left - view.host.left}px`;
     label.style.top = `${place.top - view.host.top}px`;
     if (view.scale !== 1) label.style.transform = `scale(${view.scale})`;
   }
-  for (const label of layer.labels.slice(shown.length)) label.classList.add('off');
+  for (const label of layer.labels.slice(named.length)) label.classList.add('off');
 }

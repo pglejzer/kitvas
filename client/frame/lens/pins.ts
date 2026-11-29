@@ -15,8 +15,8 @@
 // hears it, in Preview as in Edit.
 
 import type { LensPin } from '../../channel/lens-protocol.ts';
-import { placeRing, type Rect } from '../drag/place.ts';
 import { firstById, overlayHostStyle, setPlace } from '../page/overlay-host.ts';
+import { placeRing, type Rect } from '../page/place.ts';
 import { pageRect } from '../page/rect.ts';
 import { toned } from '../tones/tones.ts';
 import { CARD_WIDTH, PIN_HEIGHT, pinAt, placeLensPin, type Size } from './place.ts';

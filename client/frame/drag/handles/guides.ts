@@ -6,7 +6,6 @@
 // pointer events. Where the handles go on an element is in `spots.ts`.
 
 import type { ScaleStep } from '../../../channel/structure-protocol.ts';
-import { elementsWith } from '../../edit/tree.ts';
 import { boxOf } from '../../page/rect.ts';
 import { toned } from '../../tones/tones.ts';
 import type { Box, Point } from '../slots/slots.ts';
@@ -175,11 +174,11 @@ const MAX_MEASURES = 4;
 
 export type Guides = {
   /**
-   * Shows the distances between the first element with `id` and the element under `point`
-   * (frame pixels), labelled with the nearest step of `space`. Nothing under the pointer, or
-   * only the element itself: the guides go.
+   * Shows the distances between `selected` (the copy the handles sit on) and the element under
+   * `point` (frame pixels), labelled with the nearest step of `space`. Nothing under the
+   * pointer, or only the element itself: the guides go.
    */
-  measure(id: string, point: Point, space: readonly ScaleStep[]): void;
+  measure(selected: Element, point: Point, space: readonly ScaleStep[]): void;
   hide(): void;
   /**
    * Frame pixels per pixel on the screen (the inverse of the canvas zoom): the lines and the
@@ -201,7 +200,7 @@ function otherAt(point: Point, selected: Element): Element | undefined {
 
 type Part = { line: HTMLElement; label: HTMLElement };
 
-/** The guides of a frame. A move drag and Alt+hover call `measure` on every pointer move. */
+/** The guides of a frame. Alt+hover and a handle drag call `measure` on every pointer move. */
 export function createGuides(): Guides {
   let overlay: Overlay | undefined;
   let parts: Part[] = [];
@@ -252,10 +251,9 @@ export function createGuides(): Guides {
   }
 
   return {
-    measure(id, point, space) {
-      const selected = elementsWith(new Set([id]))[0];
-      const other = selected ? otherAt(point, selected) : undefined;
-      if (!selected || !other) {
+    measure(selected, point, space) {
+      const other = otherAt(point, selected);
+      if (!other) {
         hide();
         return;
       }

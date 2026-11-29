@@ -7,6 +7,7 @@
 // `item` goes to that copy only (the copy `copyAt` of `items.ts` names).
 
 import type { PreviewChange } from '../../channel/edit-protocol.ts';
+import { elementsWith } from './tree.ts';
 
 const TEXT_NODE = 3;
 
@@ -109,9 +110,11 @@ export function createPreviewOver(find: (id: string) => Iterable<PreviewElement>
   };
 }
 
-/** Every element of the page with the id. */
+/** Every element of the page with the id (compared as text, so no id is written into a selector). */
 function byId(id: string): Iterable<PreviewElement> {
-  return document.querySelectorAll<HTMLElement | SVGElement>(`[data-ks="${CSS.escape(id)}"]`);
+  return elementsWith(new Set([id])).filter(
+    (element) => element instanceof HTMLElement || element instanceof SVGElement,
+  );
 }
 
 export function createPreview(): { apply(changes: PreviewChange[]): void; clear(): void } {
