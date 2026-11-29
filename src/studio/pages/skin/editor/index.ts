@@ -24,6 +24,7 @@ import { SKIN_EDITOR_SKETCHES } from './right/sketches.ts';
 import { SKIN_EDITOR_BAR } from './shell/bar.ts';
 import { SKIN_EDITOR_BODY } from './shell/body.ts';
 import { SKIN_EDITOR_OVERLAYS } from './shell/overlays.ts';
+import { SKIN_EDITOR_PHONE } from './shell/phone.ts';
 
 /** Each area's rules under its file's name; the tests check every one. */
 export const EDITOR_PARTS = {
@@ -51,6 +52,8 @@ export const EDITOR_PARTS = {
   claude: SKIN_EDITOR_CLAUDE,
   sketches: SKIN_EDITOR_SKETCHES,
   overlays: SKIN_EDITOR_OVERLAYS,
+  // Last, so the phone's rules come after every rule they change.
+  phone: SKIN_EDITOR_PHONE,
 };
 
 export const EDITOR_RULES = Object.values(EDITOR_PARTS).join('');

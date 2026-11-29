@@ -12,13 +12,14 @@ import { type EditFrameMessage, textEditOf } from '../../../channel/edit-protoco
 import { endOverlay } from '../../canvas/overlay.ts';
 import type { Frame } from '../../frames.ts';
 import { choiceStoreOf } from '../../options/choice.ts';
-import type { Mode } from '../../shell/layout.ts';
+import { type Mode, PHONE_QUERY } from '../../shell/layout.ts';
 import { inspect } from '../api.ts';
 import { thingOfId } from '../board/board-ops.ts';
 import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
 import { text } from '../texts.ts';
+import { toast } from '../toast.ts';
 import { chosenCopy, pickSelection, sameChosen, selectBody } from './copies.ts';
 import { modeStorage, writeMode } from './mode-memory.ts';
 import { firstChildOf, keptSelection, mergeTree, parentOf } from './selection.ts';
@@ -46,6 +47,11 @@ export function modePatch(on: boolean, pressed: Mode): Partial<EditorState> | nu
   if (pressed === 'edit') return on ? null : { on: true };
   if (!on) return null;
   return { on: false, selection: [], hovered: null, inspected: null, computed: null };
+}
+
+/** What a phone width asks of the store: Edit is left as Preview leaves it; `null` otherwise. */
+export function phonePatch(on: boolean, phone: boolean): Partial<EditorState> | null {
+  return phone ? modePatch(on, 'preview') : null;
 }
 
 export function mountMode(ctx: EditorContext): void {
@@ -173,6 +179,17 @@ export function mountMode(ctx: EditorContext): void {
       store.set(patch);
     });
   }
+
+  // A window that narrows into phone width leaves Edit; the mode memory stays, so a wide window
+  // opens in Edit again (plan 33).
+  const phone = typeof window.matchMedia === 'function' ? window.matchMedia(PHONE_QUERY) : null;
+  phone?.addEventListener('change', (event) => {
+    const patch = phonePatch(store.get().on, event.matches);
+    if (patch === null) return;
+    pendingDouble = null;
+    store.set(patch);
+    toast(main, text('shell.phoneEdit'));
+  });
 
   function onKey(key: Extract<EditFrameMessage, { type: 'key' }>['key']): void {
     const { selection, tree } = store.get();

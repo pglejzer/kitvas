@@ -189,7 +189,8 @@ export const SKIN_EDITOR_STAGE = `
    (\`client/studio/canvas/fit/\`, \`data-fit\` on the canvas) narrows the bars' own content in steps
    until the two groups are 12px apart. 1: the Options pill loses its word (its own skin file).
    2: the width pill shows the width in use and More, whose rows then hold the presets. 3: the lens
-   pill shows the lens in use and a menu (\`lens.ts\`), and the state's name is cut shorter. */
+   pill shows the lens in use and a menu (\`lens.ts\`), and the state's name is cut shorter.
+   4: the row goes on a line of its own under the Lens pill. */
 .pill-row {
   position: absolute;
   top: var(--st-space-12);
@@ -201,11 +202,22 @@ export const SKIN_EDITOR_STAGE = `
   gap: var(--st-space-6);
   max-width: calc(100% - 2 * var(--st-space-12));
 }
-.stage-canvas:is([data-fit="2"], [data-fit="3"]) .pill-group > .pill-opt:not([aria-current]),
-.stage-canvas:is([data-fit="2"], [data-fit="3"]) .pill-more .pill-word { display: none; }
-.stage-canvas[data-fit="3"] .pill-state > summary { max-width: 96px; }
+.stage-canvas:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill-group > .pill-opt:not([aria-current]),
+.stage-canvas:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill-more .pill-word { display: none; }
+.stage-canvas:is([data-fit="3"], [data-fit="4"]) .pill-state > summary { max-width: 96px; }
+/* 4: nothing more fits on the Lens pill's line, so the row stands under it, from the left, and
+   wraps if it must. The canvas's room starts under it (\`--fit-line\`, \`options.ts\`). */
+.stage-canvas[data-fit="4"] [data-shell="dock"] {
+  top: calc(var(--st-space-12) + var(--opt-h) + var(--st-space-6));
+  right: auto;
+  left: var(--st-space-12);
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+/* The state pill comes first there, at the left, so its menu opens from its left edge. */
+.stage-canvas[data-fit="4"] .pill-state > .pill-sizes { right: auto; left: 0; }
 .pill-more .pill-size.pill-preset { display: none; }
-.stage-canvas:is([data-fit="2"], [data-fit="3"]) .pill-more .pill-size.pill-preset { display: flex; }
+.stage-canvas:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill-more .pill-size.pill-preset { display: flex; }
 .pill-row > .k-pill { min-width: 0; }
 .pill-state { min-width: 0; }
 .pill-state > summary { max-width: 160px; }

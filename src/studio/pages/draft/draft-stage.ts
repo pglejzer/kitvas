@@ -235,7 +235,7 @@ const SIZE_GROUPS: readonly SizeGroup[] = ['phone', 'tablet', 'desktop'];
  * One row of the sizes in More: its name, then the width, with a tick after it where the kit has a
  * breakpoint. A row links a view; the script sets it in place (`data-dock-size`). The three presets
  * are buttons of the pill itself too: their rows show only while the pill is narrowed to the width
- * in use (`data-fit` 2 and 3 on the canvas; the skin).
+ * in use (`data-fit` 2 to 4 on the canvas; the skin).
  */
 function sizeRow({ t, choice, link, breakpoints }: PillsInput, size: (typeof SIZES)[number]): Html {
   const preset = WIDTHS.find((width) => width === size.width);

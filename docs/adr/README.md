@@ -60,7 +60,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0051](0051-structural-edits.md) | Structural edits | 2026-11-23 | accepted |
 | [0052](0052-element-identity.md) | Element identity | 2026-11-23 | accepted |
 | [0053](0053-canvas-tools.md) | Canvas tools | 2026-11-23 | accepted, changed in part by ADR 0059 |
-| [0054](0054-editor-screen.md) | The editor screen | 2026-11-24 | accepted |
+| [0054](0054-editor-screen.md) | The editor screen | 2026-11-24 | accepted, changed in part by ADR 0105 |
 | [0055](0055-editor-widths-states-live.md) | The editor at every width and state, live checks, waivers, lists and uploads | 2026-11-24 | accepted, changed in part by ADR 0082 |
 | [0056](0056-editor-claude-notes-locks-time.md) | The editor with Claude: requests, variants, notes, locks, time, suggestions and reasons | 2026-11-24 | accepted |
 | [0057](0057-studio-theme.md) | The studio's own theme | 2026-11-24 | accepted, changed in part by ADR 0068 |
@@ -109,3 +109,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0103 |
 | [0103](0103-fast-refresh-of-a-draft-s-own-code-in-the-frame.md) | Fast Refresh of a draft's own code in the frame | 2026-11-29 | accepted |
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
+| [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |

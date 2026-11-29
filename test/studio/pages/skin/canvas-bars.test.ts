@@ -5,6 +5,8 @@ import { SKIN_EDITOR_OPTIONS } from '../../../../src/studio/pages/skin/editor/ca
 import { SKIN_EDITOR_STAGE } from '../../../../src/studio/pages/skin/editor/canvas/stage.ts';
 import { SKIN_EDITOR_BODY } from '../../../../src/studio/pages/skin/editor/shell/body.ts';
 
+const SKIN = SKIN_EDITOR_STAGE + SKIN_EDITOR_LENS + SKIN_EDITOR_OPTIONS;
+
 /** The layer (`z-index`) a skin gives a bar of the canvas in the bar's own rule. */
 const layerOf = (skin: string, selector: string): number => {
   const start = skin.indexOf(`\n${selector} {`);
@@ -19,6 +21,23 @@ test('a screen that carries the opening mark is unseen, every part of it, so a r
   // steps on every load. Opacity: the open options row sets its own visibility, and would show.
   assert.ok(SKIN_EDITOR_BODY.includes('\n.side-screen[data-opening] > * { opacity: 0; }'));
   assert.ok(!SKIN_EDITOR_STAGE.includes('data-wait'));
+});
+
+test('at step 4 the pill row stands under the Lens pill and the canvas starts under it', () => {
+  assert.match(
+    SKIN,
+    /\.stage-canvas\[data-fit="4"\] \[data-shell="dock"\] \{[^}]*left: var\(--st-space-12\);/,
+  );
+  assert.match(SKIN, /\.stage-canvas\[data-fit="4"\][^{]*\.stage-scroll \{[^}]*top:/);
+  // The state pill stands at the left there: its menu opens from its left edge, inside the window.
+  assert.match(
+    SKIN,
+    /\.stage-canvas\[data-fit="4"\] \.pill-state > \.pill-sizes \{ right: auto; left: 0; \}/,
+  );
+});
+
+test('step 4 keeps every narrowing of step 3', () => {
+  assert.doesNotMatch(SKIN, /\[data-fit="3"\](?![^{]*\[data-fit="4"\])[^{]*\{/);
 });
 
 test('the options row lies under the pills, so a menu that a pill opens is never drawn under it', () => {

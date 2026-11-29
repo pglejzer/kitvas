@@ -22,6 +22,7 @@ import {
   NARROW_QUERY,
   nextTab,
   openingSide,
+  overlayAfterOpen,
   railClick,
   railPressed,
   readSettings,
@@ -246,8 +247,9 @@ export function mountPanels(main: HTMLElement): Panels {
 
   /** Shows `pane` in its panel, opening the panel (C8: `[data-open-pane]`). */
   function openPane(side: Side, pane: string): void {
+    const next = overlayAfterOpen(side, pane, overlay, view[side].tab);
     pick(side, pane);
-    if (narrow()) setOverlay(side, false);
+    if (narrow()) setOverlay(next, false);
     else if (view[side].folded) setFolds([side], false);
     else render();
   }

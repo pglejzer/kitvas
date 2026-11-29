@@ -805,6 +805,7 @@
   "studio.edit.shell.comparingOriginal": "Comparing with the original",
   "studio.edit.shell.compareNone": "There is no other version to compare with yet.",
   "studio.edit.shell.mode": "Mode",
+  "studio.edit.shell.phoneEdit": "Editing needs a window at least 768 px wide.",
   "studio.edit.shell.preview": "Preview",
   "studio.edit.shell.edit": "Edit",
   "studio.edit.shell.reason.compare": "Stop comparing to edit.",

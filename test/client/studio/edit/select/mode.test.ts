@@ -12,6 +12,7 @@ import {
   modeOf,
   modePatch,
   mountMode,
+  phonePatch,
 } from '../../../../../client/studio/edit/select/mode.ts';
 import { createStore } from '../../../../../client/studio/edit/store.ts';
 
@@ -32,6 +33,12 @@ test('Preview turns the editor off and drops the selection, the hover and the el
     inspected: null,
     computed: null,
   });
+});
+
+test('a phone width leaves Edit as Preview does, and leaves Preview alone', () => {
+  assert.deepEqual(phonePatch(true, true), modePatch(true, 'preview'));
+  assert.equal(phonePatch(false, true), null);
+  assert.equal(phonePatch(true, false), null);
 });
 
 test('the screen reads edit while the editor is on, else preview', () => {

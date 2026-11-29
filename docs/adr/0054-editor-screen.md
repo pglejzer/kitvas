@@ -1,6 +1,6 @@
 # 0054. The editor screen
 
-Date: 2026-11-24. Status: accepted. Spec: `docs/specs/2026-11-24-kitvas-editor-screen-design.md`. Builds on ADRs 0048 to 0053. Changes the zoom range of ADR 0053 (25 % to 200 % becomes 10 % to 400 %) and the zoom keys of stage 4b.
+Date: 2026-11-24. Status: accepted, changed in part by ADR 0105. Spec: `docs/specs/2026-11-24-kitvas-editor-screen-design.md`. Builds on ADRs 0048 to 0053. Changes the zoom range of ADR 0053 (25 % to 200 % becomes 10 % to 400 %) and the zoom keys of stage 4b.
 
 ## Context
 

@@ -7,17 +7,19 @@
 // The menus are `<details>` of plain links, so they work without the script; the list a menu opens
 // is a `.k-pop.k-menu`, which rises in each time the menu opens.
 //
-// From 1024 px up nothing in the bar overlaps or leaves it (spec 6.4, fix 4), in Preview and in
-// Edit, by rules on the bar's width (a container query, no script). The two side columns are
-// equal, so Preview | Edit sits in the middle on every version and in both modes; the title is cut
-// with an ellipsis before anything meets it; that switch and Save version never shrink. As the
-// bar narrows, what gives way, in order: the session line, Claude's status words (the dot stays),
-// then the words of View, More and Compare (their icons stay). Each mode holds other things at the
-// end, so each has its own widths. What gives way is hidden for the eye only: it still names its
-// control, and a screen reader still reads the status.
+// From 768 px up nothing in the bar overlaps or leaves it (spec 6.4, fix 4; plan 33), in Preview
+// and in Edit, by rules on the bar's width (a container query, no script). The two side columns
+// are equal, so Preview | Edit sits in the middle on every version and in both modes; the title is
+// cut with an ellipsis before anything meets it; that switch and Save version never shrink. As
+// the bar narrows, what gives way, in order: the session line, Claude's status words (the dot
+// stays), then the words of View, More and Compare (their icons stay), then the findings' words
+// (their dot stays). Each mode holds other things at the end, so each has its own widths. What
+// gives way is hidden for the eye only: it still names its control, and a screen reader still
+// reads the status. Below 768 px the bar splits around the body (`phone.ts`), where it is no
+// container and none of these rules apply.
 
 /** What gives way: out of the layout and out of sight, still in the page for assistive technology. */
-const AWAY = `position: absolute;
+export const AWAY = `position: absolute;
     width: 1px;
     height: 1px;
     padding: 0;
@@ -113,5 +115,10 @@ export const SKIN_EDITOR_BAR = `
     ${AWAY}
   }
   .bar-editor .k-btn:has(> .k-bar-word) { padding: 0 var(--st-space-6); }
+}
+@container editor-bar (max-width: 959px) {
+  .bar-editor [data-bar-findings] > .k-dot + span {
+    ${AWAY}
+  }
 }
 `;

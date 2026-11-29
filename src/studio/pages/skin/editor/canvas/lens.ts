@@ -30,11 +30,11 @@ export const SKIN_EDITOR_LENS = `
   font-weight: var(--st-font-weight-bold);
 }
 .pill-lens-opt > .pill-num:empty { display: none; }
-/* The narrowed form (step 3 of the fit, \`client/studio/canvas/fit/\`): the lens in use stays, the
+/* The narrowed form (steps 3 and 4 of the fit, \`client/studio/canvas/fit/\`): the lens in use stays, the
    others go into the menu. The menu opens from the pill's left edge. */
 .pill-lens > .pill-lens-more { display: none; }
-.stage-canvas[data-fit="3"] .pill-lens > .pill-lens-more { display: flex; }
-.stage-canvas[data-fit="3"] .pill-lens > .pill-lens-opt:not([aria-pressed="true"]) { display: none; }
+.stage-canvas:is([data-fit="3"], [data-fit="4"]) .pill-lens > .pill-lens-more { display: flex; }
+.stage-canvas:is([data-fit="3"], [data-fit="4"]) .pill-lens > .pill-lens-opt:not([aria-pressed="true"]) { display: none; }
 .pill-lens-more > summary { padding: 0 var(--st-space-4); }
 .pill-lens-more > .pill-sizes { right: auto; left: 0; }
 .pill-lens-list > [aria-current] { font-weight: var(--st-font-weight-bold); }`;

@@ -111,6 +111,7 @@ body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hi
   flex: none;
   align-items: stretch;
   border-bottom: 1px solid var(--st-color-line);
+  container: side-head / inline-size;
 }
 /* The tabs stay on one line. In a panel too narrow for them the row scrolls sideways, without
    a bar; the script brings the tab picked into view. */
@@ -128,10 +129,16 @@ body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hi
 }
 .side-tabs::-webkit-scrollbar { display: none; }
 /* Four tabs with their counts and the fold button fit the panel's 312 px: the tabs a little
-   tighter than the shared ones, the fold button at the 24 px a pointer target needs. */
+   tighter than the shared ones, the fold button at the 24 px a pointer target needs, and the
+   tabs' icons given way in a head under 400 px (with them the four tabs need about 370 px). The
+   icons go first, as the label names its tab (mock v10 has none) and the counts carry what the
+   checks found. A craft draft's fifth tab, or a narrower panel, scrolls the row. */
 .side-tabs > .k-tab { flex: none; padding: 0 var(--st-space-6); }
 /* A tab's icon: the set's small size, in the tab's own text colour. */
 .side-tabs > .k-tab > .k-icon { width: 14px; height: 14px; color: inherit; }
+@container side-head (max-width: 399px) {
+  .side-tabs > .k-tab > .k-icon { display: none; }
+}
 /* The row clips what is under it, so the line of the tab picked sits on its edge, not below. */
 .side-tabs > .k-tab[aria-selected="true"]::after { right: var(--st-space-6); bottom: 0; left: var(--st-space-6); }
 .side-fold { align-self: center; width: 24px; height: 24px; margin: 0 var(--st-space-2); }
@@ -233,7 +240,8 @@ body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hi
 .side-grip:focus-visible { outline: none; }
 
 /* A narrow window: the rail stays, the right panel is its rail, and one panel opens over the
-   canvas. The columns keep their sizes, so the canvas never moves when an overlay opens. */
+   canvas (below 768 px a sheet at the bottom, phone.ts). The columns keep their sizes, so the
+   canvas never moves when an overlay opens. */
 @media (max-width: 1099.98px) {
   .side-body { grid-template-columns: var(--st-size-rail) 0 minmax(0, 1fr) var(--st-size-rail); }
   .side-grip[data-grip] { display: none; }
@@ -242,7 +250,11 @@ body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hi
   .side-panel[data-side="right"]:not([data-overlay]) { width: var(--st-size-rail); }
   .side-panel[data-side="right"]:not([data-overlay]) > :not(.side-rail) { visibility: hidden; }
   .side-panel[data-side="right"]:not([data-overlay]) > .side-rail { display: flex; }
+  /* An absolutely placed grid item with a set column takes that column as its containing block:
+     without its place in the grid the overlay is placed against the body's padding box, so its
+     left, right and widths mean what they say. */
   .side-panel[data-overlay][data-side] {
+    grid-area: auto;
     position: absolute;
     top: var(--side-gap);
     bottom: var(--side-gap);
