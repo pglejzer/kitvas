@@ -923,6 +923,8 @@
   "studio.edit.board.out.label": "Take {count} out",
   "studio.edit.board.in.label": "Put {name} in",
   "studio.edit.board.copy.label": "Copy {count}",
+  "studio.edit.board.bound.table": "A part of a table draws only inside its table: carry out the whole table.",
+  "studio.edit.board.bound.drawing": "A part of a drawing draws only inside its svg: carry out the whole drawing.",
   "studio.edit.board.putBack": "Put back",
   "studio.edit.board.putBack.gone": "Its place is gone. Drag it into the page.",
   "studio.edit.board.variant.label": "Claude · {label}",

@@ -202,6 +202,24 @@ test('a list item: kept with its reorder, not kept on its own place or on none',
   ]);
 });
 
+test('a list item past the view is a drag of its copy there, and an item again back in it', () => {
+  const b = bench();
+  b.set.itemSlot = FIRST;
+  b.session.press(ITEM, at(0, 0), false);
+  b.session.move(at(0, 20));
+  // Past the view's left edge, then back in it.
+  b.session.move(at(-5, 20));
+  b.session.move(at(0, 30));
+  b.session.release(at(0, 30));
+  assert.deepEqual(b.heard, [
+    'step pressed',
+    'step item',
+    'step drag',
+    'step item',
+    'end released kept',
+  ]);
+});
+
 test('a rectangle that is let go is kept, whatever it took', () => {
   const b = bench();
   drag(b, RECT);

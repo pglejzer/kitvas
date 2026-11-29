@@ -2,8 +2,8 @@
 // `structure-routes.ts` (task B6); the rules are in the edit module.
 
 import { BACKDROP } from '../../../checks/index.ts';
-import { ElementIdSchema, HASH, MAX_LIST_DEPTH, REFUSALS } from '../../../edit/index.ts';
-import { type Zod, z } from '../../../shared/index.ts';
+import { ElementIdSchema, HASH, REFUSALS } from '../../../edit/index.ts';
+import { MAX_LIST_DEPTH, type Zod, z } from '../../../shared/index.ts';
 import { EtagsSchema } from './edit-schemas.ts';
 
 const Version = z.number().int().min(1);
@@ -44,6 +44,11 @@ export const StructureEntrySchema = z.strictObject({
    * 0065). Left out means `false`.
    */
   item: z.boolean().optional(),
+  /**
+   * Carried out of the page as the copy of its list, it leaves as a row: the copy's entry leaves
+   * its array (`rowAt`). Only an element with lists has it. Left out means `false`.
+   */
+  row: z.boolean().optional(),
   /** It takes an element dropped inside: `children: node` in the catalog, or a non-void element. */
   accepts: z.boolean(),
   /** Its children mix text and elements: no drop slots between them (decision 6). */

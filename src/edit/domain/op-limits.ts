@@ -51,8 +51,6 @@ export type StyleState = (typeof STYLE_STATES)[number];
 export const MAX_BREAKPOINT = 10_000;
 /** One utility class of a Tailwind draft with its prefixes: `p-4`, `md:hover:bg-ink`, `w-[13px]`. */
 export const UTILITY = /^[A-Za-z0-9:_\-[\]/.#%(),]{1,120}$/;
-/** The most `.map` lists around one element that a text's path names (ADR 0060). */
-export const MAX_LIST_DEPTH = 8;
 
 /** Where a moved or inserted element goes: beside the anchor, or inside it as first or last child. */
 export const PLACES = ['before', 'after', 'first', 'last'] as const;

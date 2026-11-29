@@ -6,7 +6,6 @@
 // elements it created.
 
 import {
-  appendRenames,
   type DraftStore,
   editSession,
   latestVersion,
@@ -49,6 +48,7 @@ import {
   tailwindOf,
   type Work,
 } from './request-state.ts';
+import { followHomes, logRenames } from './structure/renamed.ts';
 import { applyStructural } from './structure/structural.ts';
 import { contextRefusal } from './style/context-checks.ts';
 import { applyItemClass } from './style/item-class-apply.ts';
@@ -344,9 +344,10 @@ function madeOf(work: Work, ops: readonly EditOp[], sites: Map<string, Site[]>):
   if (simple.length === ops.length && undoableByOps(work, simple)) {
     return { ...nothingMade, inverse: inverseAll(simple) };
   }
+  const renames = followHomes(work, renamesOf(work, sites));
   return {
     inverse: serverInverse(work.files),
-    renames: renamesOf(work, sites),
+    renames,
     created: createdOf(work, sites),
     dropped: [...work.dropped],
   };
@@ -417,21 +418,6 @@ function stillMoving(deps: ApplyEditsDeps, slug: string, made: Plan, moved: Move
 }
 
 /**
- * The request's renames and created ids go into the version's log (decision 7), which reset and
- * the timeline read. The files are written by then, so the answer must still reach the editor,
- * which undoes by the inverse: a failed append only leaves the log a step short.
- */
-function logRenames(deps: ApplyEditsDeps, slug: string, version: number, made: Made): void {
-  const { renames, created } = made;
-  if (Object.keys(renames).length === 0 && created.length === 0) return;
-  try {
-    appendRenames(deps.drafts, slug, version, { at: deps.now().toISOString(), renames, created });
-  } catch {
-    // Nothing to undo: the log is not part of the draft's sources.
-  }
-}
-
-/**
  * Writes a plan with no await in between: the session's version first when none is open, then
  * every changed file at once (a `null` text removes the file). If that write fails, its files are
  * as they were and the new version stays open as a copy of the one before.
@@ -453,19 +439,17 @@ function write(deps: ApplyEditsDeps, { slug, anyway }: EditInput, made: Plan): E
   // The new version is a copy of the one the texts were made from, so they fit it byte for byte.
   const version = started ? startEditSession(deps.drafts, slug, deps.now(), anyway) : made.version;
   const folder = versionFolder(version);
-  // A removed file has no ETag: the empty one says so, and the editor forgets the one it had.
+  // A removed file has the empty ETag, so the editor forgets the one it had.
+  const etagOf = (text: string | null): string => (text === null ? '' : deps.etag(text));
   const etags = Object.fromEntries(
-    changed.map(([file, { text }]): [string, string] => [
-      file,
-      text === null ? '' : deps.etag(text),
-    ]),
+    changed.map(([file, { text }]): [string, string] => [file, etagOf(text)]),
   );
   deps.beforeWrite?.(slug, version, etags);
   deps.drafts.replaceAll(
     slug,
     changed.map(([file, state]) => ({ relPath: `${folder}/${file}`, text: state.text })),
   );
-  logRenames(deps, slug, version, made.made);
+  logRenames(deps, { slug, version }, made.made);
   return { outcome: 'applied', version, started, etags, merged: made.merged, ...made.made };
 }
 

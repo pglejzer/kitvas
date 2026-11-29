@@ -7,6 +7,7 @@
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { isRecord as isObject } from '../../../../src/shared/values/guards.ts';
 import { OPTION_ID, OPTION_VALUE } from '../../../../src/shared/values/options.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../../src/shared/values/paths.ts';
 import type { Gesture } from '../store.ts';
 import type { ChangeChip, StepEntry } from './chips.ts';
 
@@ -65,7 +66,10 @@ const place = oneOf('before', 'after', 'first', 'last');
  * A copy's place in each list around it: at most `MAX_LIST_DEPTH` of the edit ops (ADR 0060 for
  * a text, ADR 0065 for an item).
  */
-const path: Check = (value) => Array.isArray(value) && value.length <= 8 && value.every(index);
+const path: Check = (value) =>
+  Array.isArray(value) &&
+  value.length <= MAX_LIST_DEPTH &&
+  value.every((place) => index(place) && Number(place) <= MAX_LIST_PLACE);
 const hunks: Check = (value) =>
   Array.isArray(value) && value.length > 0 && value.every(shaped({ find: text, replace: text }));
 const seen = { hash: optional(text) };
@@ -94,8 +98,8 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   setUtility: { id, value: orNull(text), before: orNull(text) },
   addClass: { id, className: text },
   removeClass: { id, className: text },
-  moveElement: { id, anchor: id, place, ...seen },
-  insertElement: { anchor: id, place, source: text, from: optional(text) },
+  moveElement: { id, anchor: id, place, ...seen, path: optional(path) },
+  insertElement: { anchor: id, place, source: text, from: optional(text), path: optional(path) },
   removeElement: { id, ...seen },
   wrapElements: { first: id, last: id, open: text, ...seen },
   unwrapElement: { id, ...seen },
@@ -111,7 +115,7 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
     y: whole,
     box: width,
     card: width,
-    home: optional(shaped({ anchor: id, place })),
+    home: optional(shaped({ anchor: id, place, path: optional(path) })),
     variant: optional(shaped({ request: text, index })),
   },
   placeThing: { name: text, x: whole, y: whole },

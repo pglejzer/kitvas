@@ -11,7 +11,7 @@ import type { EditOutcome } from '../../../../src/studio/api/edit/edit-schemas.t
 import { aligned, distributed, tidied } from '../../board/arrange/align.ts';
 import type { SpacingToken } from '../../board/arrange/snap.ts';
 import type { BoardView } from '../../board/board.ts';
-import { standIn } from '../../board/carry/carry.ts';
+import { standIn } from '../../board/carry/drawn.ts';
 import { worldPoint } from '../../board/place.ts';
 import { showAct, showVariant, THING_ACT, type ThingAct } from '../../board/thing-view.ts';
 import { compareWithElement } from '../../canvas/overlay.ts';

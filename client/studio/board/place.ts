@@ -7,6 +7,7 @@
 import { MAX_BOX, MAX_PLACE, THING_NAME, type Thing } from '../../../src/shared/values/board.ts';
 import { isRecord } from '../../../src/shared/values/guards.ts';
 import { MAX_REACH, type Reach } from '../../channel/protocol.ts';
+import { isPath } from '../../channel/structure-protocol.ts';
 import { type Box, PAD, type Pad, type Placement, type Point } from '../canvas/zoom.ts';
 
 /** Whole world pixels within the range of a place; a bad number is 0. */
@@ -107,8 +108,8 @@ const isWidth = (value: unknown): value is number =>
 const PLACES = ['before', 'after', 'first', 'last'] as const;
 
 /**
- * The marks a thing carries (plan 31): where it came from in the page, the variant it shows, and
- * that its box hugs what it holds.
+ * The marks a thing carries (plan 31): where it came from in the page (with the copy of its lists
+ * it was, FX4), the variant it shows, and that its box hugs what it holds.
  */
 function marksOf(
   home: unknown,
@@ -119,7 +120,9 @@ function marksOf(
   if (fit === true) marks.fit = true;
   if (isRecord(home) && typeof home.anchor === 'string') {
     const place = PLACES.find((one) => one === home.place);
-    if (place) marks.home = { anchor: home.anchor, place };
+    // A path that does not read leaves no home: Put back would go beside the template, not a copy.
+    const path = home.path === undefined ? {} : isPath(home.path) ? { path: home.path } : null;
+    if (place && path) marks.home = { anchor: home.anchor, place, ...path };
   }
   if (isRecord(variant) && typeof variant.request === 'string' && isPlace(variant.index)) {
     marks.variant = { request: variant.request, index: variant.index };

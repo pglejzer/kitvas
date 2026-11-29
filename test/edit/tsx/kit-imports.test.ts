@@ -224,6 +224,26 @@ describe('syncKitImports', () => {
     );
   });
 
+  test("adds one with the packages, before the project's own files, where a carry took it from", () => {
+    const text = lines(
+      "import type { ChangeEvent } from 'react';",
+      "import type { Options } from '../options.ts';",
+      '',
+      'export const A = (_: { options: Options; e: ChangeEvent }) => <Button>Hi</Button>;',
+    );
+    assert.equal(
+      synced(text),
+      text.replace("from 'react';\n", "from 'react';\nimport { Button } from '@kit';\n"),
+    );
+    // No package imported: the first of the project's files has it above.
+    const files = lines(
+      "import type { Options } from '../options.ts';",
+      '',
+      'export const B = (_: Options) => <Badge />;',
+    );
+    assert.equal(synced(files), `import { Badge } from '@kit';\n${files}`);
+  });
+
   test('adds one at the top of a file without imports', () => {
     const text = lines('export function A() {', '  return <Badge>New</Badge>;', '}', '');
     assert.equal(synced(text), `import { Badge } from '@kit';\n\n${text}`);

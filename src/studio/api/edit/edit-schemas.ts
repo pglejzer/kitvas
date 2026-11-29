@@ -12,7 +12,6 @@ import {
   HASH,
   IMAGE_FILE,
   MAX_IMAGES,
-  MAX_LIST_DEPTH,
   MAX_OPS,
   MAX_TEXT,
   REFUSALS,
@@ -21,7 +20,7 @@ import {
   StyleContextSchema,
   TOKEN_VAR,
 } from '../../../edit/index.ts';
-import { type Zod, z } from '../../../shared/index.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE, type Zod, z } from '../../../shared/index.ts';
 import { LiveCodeFindingSchema } from './live-schemas.ts';
 
 /** A path inside the version: `src/tsx/sections/Hero.tsx`, `src/scss/sections/hero.scss`. */
@@ -103,7 +102,7 @@ export const EditStateSchema = z.strictObject({
 });
 
 /** A copy's place in each `.map` around an element, outer first (ADR 0060). */
-const PathSchema = z.array(z.number().int().min(0).max(10_000)).max(MAX_LIST_DEPTH);
+const PathSchema = z.array(z.number().int().min(0).max(MAX_LIST_PLACE)).max(MAX_LIST_DEPTH);
 
 /**
  * The query of `GET /api/v1/drafts/{slug}/inspect?id=<element id>&path=0,2`. `path` (ADR 0065):
@@ -411,6 +410,11 @@ export const BuildEventSchema = z.strictObject({
   version: Version,
   state: z.enum(['succeeded', 'failed']),
   ms: z.number().int().min(0),
+  /**
+   * A build that succeeded: the name of its draft script (ADR 0102). A frame whose render came
+   * from that script takes only the new sheet: the build changed nothing but styles.
+   */
+  script: z.string().regex(HASH).optional(),
 });
 
 export type EditState = Zod.infer<typeof EditStateSchema>;

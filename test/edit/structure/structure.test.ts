@@ -116,6 +116,34 @@ const CARD_SOURCE = PRICING_TSX.slice(
   PRICING_TSX.indexOf('</Card>') + '</Card>'.length,
 );
 
+test('a read again works only on the files whose text or kit changed', async () => {
+  const drafts = shop();
+  const compiled: string[] = [];
+  const counting = {
+    ...compiler,
+    jsxDev: (text: string, file: string) => {
+      compiled.push(file);
+      return compiler.jsxDev(text, file);
+    },
+  };
+  const read = (kits = builtinKits()) =>
+    readStructure({ drafts, kits, compiler: counting, etag: etagOf }, 'shop');
+  const first = await read();
+  assert.ok(compiled.length > 0);
+  compiled.length = 0;
+  assert.deepEqual(await read(), first);
+  assert.deepEqual(compiled, [], 'no file is read again');
+  drafts.writeText('shop', `v1/${HERO_FILE}`, HERO_TSX.replace('<h1>Hello</h1>', '<h2>Hello</h2>'));
+  const edited = await read();
+  assert.deepEqual(compiled, [HERO_FILE], 'only the edited file');
+  assert.deepEqual(entry(edited, 'sections/Hero:h2').text, 'Hello');
+  compiled.length = 0;
+  // The kit is gone: no file names a kit component any more.
+  const gone = await read({ ...builtinKits(), read: () => undefined });
+  assert.equal(compiled.length > 0, true, 'every file again for another kit');
+  assert.equal(entry(gone, `${P}/Stack/Card`).component, null);
+});
+
 test('every element of the latest version is listed in page order with its parent', async () => {
   const structure = await structureOf(shop());
   assert.equal(structure.version, 1);
@@ -279,6 +307,72 @@ test('an element mapped over a list the editor cannot change is no list item', a
   const card = entry(structure, `${P}/Stack/Card`);
   assert.equal(card.movable, 'in-expression');
   assert.equal(card.item, false);
+});
+
+/** Lists whose rows differ in what the row holds and in what the list maps over. */
+const ROWS_TSX = [
+  "const LINKS = [{ id: 'a', icon: 'x' }];",
+  '',
+  'export function Pricing({ rows }: { state: string; rows: { id: string }[] }) {',
+  '  return (',
+  '    <section className="pricing">',
+  '      <ul>',
+  '        {LINKS.map((item) => (',
+  '          <li key={item.id}>',
+  '            <a href="/a">Go</a>',
+  '          </li>',
+  '        ))}',
+  '      </ul>',
+  '      <ol>',
+  '        {LINKS.map((item) => (',
+  '          <li key={item.id}>',
+  '            {item.icon}',
+  '            <a href="/b">Go</a>',
+  '          </li>',
+  '        ))}',
+  '      </ol>',
+  '      <menu>',
+  '        {LINKS.map((item) => (',
+  '          <li key={item.id}>',
+  '            Text <a href="/c">Go</a>',
+  '          </li>',
+  '        ))}',
+  '      </menu>',
+  '      <dl>',
+  '        {rows.map((item) => (',
+  '          <li key={item.id}>',
+  '            <a href="/d">Go</a>',
+  '          </li>',
+  '        ))}',
+  '      </dl>',
+  '      <nav>',
+  '        {LINKS.map(() => (',
+  '          <li key="x">',
+  '            <a href="/e">Go</a>',
+  '          </li>',
+  '        ))}',
+  '      </nav>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+test('an element leaves its list as a row when its entry would, as the carry reads it', async () => {
+  const structure = await structureOf(shop({ [PRICING_FILE]: ROWS_TSX }));
+  const row = (id: string) => entry(structure, id).row;
+  // The row's root, and a link in an `li` that holds only it.
+  assert.equal(row(`${P}/ul/li`), true);
+  assert.equal(row(`${P}/ul/li/a`), true);
+  // A link beside `{item.icon}`, or beside text, stays in its copy.
+  assert.equal(row(`${P}/ol/li/a`), false);
+  assert.equal(row(`${P}/menu/li/a`), false);
+  // A list over an array that is no literal of the file, and a callback with no parameter.
+  assert.equal(row(`${P}/dl/li`), false);
+  assert.equal(row(`${P}/dl/li/a`), false);
+  assert.equal(row(`${P}/nav/li`), false);
+  // An element in no list is no row.
+  assert.equal(row(`${P}/ul`), false);
 });
 
 test('a section root moves only as a section; a slot root never leaves its prop', async () => {

@@ -4,7 +4,8 @@
 // the box around them to the view's top left and tells that box, and the studio cuts the frame
 // down to it. Hidden by `visibility`, from one style element of the frame's own, so nothing moves
 // in the layout and the elements keep the size, the look and the places they have in the page.
-// `null` shows the whole page again, scrolled where it was.
+// `null` shows the whole page again, scrolled where it was. One copy of a list's element (FX4) is
+// the box of that copy: the copies beside it show too, outside the cut.
 
 import type { FrameBox } from '../../channel/canvas-protocol.ts';
 import { boxOf } from './canvas.ts';
@@ -33,9 +34,9 @@ function around(elements: readonly Element[]): FrameBox | null {
 export type Only = {
   /**
    * Shows the first element that carries each of `ids` alone and answers the box around them;
-   * `null` with none of them, and for `null`.
+   * `null` with none of them, and for `null`. `item`, with one id: copy `item` of it instead.
    */
-  show(ids: readonly string[] | null): FrameBox | null;
+  show(ids: readonly string[] | null, item?: number): FrameBox | null;
 };
 
 export function createOnly(doc: Document): Only {
@@ -52,8 +53,12 @@ export function createOnly(doc: Document): Only {
   }
 
   return {
-    show(ids) {
-      const elements = (ids ?? []).flatMap((id) => doc.querySelector(`[data-ks="${id}"]`) ?? []);
+    show(ids, item) {
+      const at = (id: string): Element | null | undefined =>
+        item === undefined
+          ? doc.querySelector(`[data-ks="${id}"]`)
+          : doc.querySelectorAll(`[data-ks="${id}"]`)[item];
+      const elements = (ids ?? []).flatMap((id) => at(id) ?? []);
       if (ids === null || elements.length === 0) {
         whole();
         return null;

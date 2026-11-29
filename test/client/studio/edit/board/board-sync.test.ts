@@ -33,6 +33,18 @@ test('addThing keeps home and variant, and unmarkThing drops only the variant', 
   assert.equal(writesBoard(unmark), true);
 });
 
+test('a home that names a copy of a list keeps its path, and one with no path has no such key', () => {
+  const anchor = 'sections/Nav:nav/ul/li/Link';
+  const ops: EditOp[] = [
+    { op: 'addThing', ...quote, home: { anchor, place: 'after', path: [2] } },
+    { op: 'addThing', ...button, home: { anchor, place: 'after', path: undefined } },
+  ];
+  const [link, beside] = thingsAfter([], ops);
+  assert.deepEqual(link?.home, { anchor, place: 'after', path: [2] });
+  // Strict: a `path: undefined` key would not be equal.
+  assert.deepEqual(beside?.home, { anchor, place: 'after' });
+});
+
 test('an undo or a redo changes the figures by what differs between two boards', () => {
   assert.deepEqual(diffBoard([quote], [quote, button]), {
     add: [button],

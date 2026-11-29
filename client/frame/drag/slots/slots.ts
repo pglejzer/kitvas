@@ -5,8 +5,8 @@
 //
 // Every box, point, line and slot here is in the frame's viewport pixels: what
 // `getBoundingClientRect` answers and what a pointer event's `clientX`, `clientY` are.
-// `flowOf`, `slotFrom`, `chooseSlot` and `heldSearches` decide and touch no DOM; `slotAt`
-// (`slot-read.ts`) only reads the page for them, and `createIndicator` only draws.
+// `flowOf`, `slotFrom`, `chooseSlot`, `heldSearches` and `samePlace` decide and touch no DOM;
+// `slotAt` (`slot-read.ts`) only reads the page for them, and `createIndicator` only draws.
 
 import type { FrameEntry, Place } from '../../../channel/structure-protocol.ts';
 
@@ -16,13 +16,15 @@ export type Point = { x: number; y: number };
 /**
  * A drop place and what the indicator draws: a line between two siblings (`before`, `after`) or
  * at an end of the parent (`first`, `last`), and the box of the element that takes the drop. A
- * drop into an empty parent has no line.
+ * drop into an empty parent has no line. `path`: a place in the list a thing's element goes home
+ * to (FX4, the `slot` of `drag.ts`): the path its copy has there, the list's root as `anchor`.
  */
 export type Slot = {
   anchor: string;
   place: Place;
   line: { x: number; y: number; length: number; axis: 'x' | 'y' } | null;
   box: Box | null;
+  path?: number[];
 };
 
 type Line = NonNullable<Slot['line']>;
@@ -374,6 +376,29 @@ export function heldSearches<T>(chain: readonly T[], hold: Hold<T>): Search<T>[]
     if (at >= 0) searches.push({ chain, depth: at + 1 });
   }
   return searches;
+}
+
+/**
+ * The slot is where the dragged run of siblings (`ids`, in order) already stands: before the
+ * element after it, after the one before it, or first or last in its parent while it is that.
+ * `parent` and `row`: the element's parent's id (`null` at the top) and that parent's children.
+ */
+export function samePlace(
+  ids: readonly string[],
+  slot: Pick<Slot, 'anchor' | 'place'>,
+  { parent, row }: { parent: string | null; row: readonly string[] },
+): boolean {
+  const first = ids[0];
+  const last = ids.at(-1);
+  if (first === undefined || last === undefined) return false;
+  const from = row.indexOf(first);
+  const to = row.indexOf(last);
+  // Anything but one run of neighbours has no single place to compare with.
+  if (from < 0 || to - from + 1 !== ids.length) return false;
+  if (slot.place === 'before') return row[to + 1] === slot.anchor;
+  if (slot.place === 'after') return from > 0 && row[from - 1] === slot.anchor;
+  if (parent !== slot.anchor) return false;
+  return slot.place === 'first' ? from === 0 : to === row.length - 1;
 }
 
 export { createIndicator, type Indicator, placeIndicator } from '../../edit/indicator.ts';

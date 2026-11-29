@@ -9,9 +9,12 @@
 //
 // Past the frame's edge the page owns a drag of the frame's (plan 31): the frame tells it where the
 // pointer is (`carry`) and the page tells the frame how it ended (`carried`). A spare frame shows
-// the carried elements alone for the board (`only`, answered by `only-box`).
+// the carried elements alone for the board (`only`, answered by `only-box`). One element of a
+// `.map` row is carried by its copy (`item`, `path`), and a thing's element going home is offered
+// the places of its list (`list`, a `drop` with `path`).
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import type { FrameBox } from './canvas-protocol.ts';
 import type { CopyRef } from './edit-protocol.ts';
 import { isCount, isId, itemUpTo } from './guards.ts';
@@ -23,15 +26,11 @@ export const MAX_ENTRIES = 2000;
 export const MAX_IDS = 200;
 /** The most copies a `rect` names: `MAX_COPIES` of `edit-protocol.ts`. */
 export const MAX_PICKS = 200;
-/** The most lists around one element: `MAX_LIST_DEPTH` of `edit-protocol.ts`. */
-export const MAX_LISTS = 8;
 export const MAX_SCALE = 100;
 export const MAX_LABEL = 80;
 export const MAX_RAW = 200;
 /** Frame coordinates and token sizes stay inside this, in CSS pixels. */
 export const MAX_PX = 100_000;
-/** A list item's place: the same bound as the edit ops' `item`. */
-export const MAX_ITEM = 10_000;
 /** The most properties a `handles` message names in one of its lists. */
 export const MAX_HANDLE_PROPERTIES = 16;
 /** `PointerEvent.buttons` of a mouse's five buttons. */
@@ -82,10 +81,13 @@ export type ScaleStep = { name: string; var: string; px: number };
 
 /**
  * What a drag carries. `copy`: Alt is held over the card a carry went into (plan 31): the card's
- * drop gives it back, and the elements stay where they are while a copy lands at the slot.
+ * drop gives it back, and the elements stay where they are while a copy lands at the slot. `item`
+ * and `path`: the one element moved stands in `.map` lists, and this is the copy grabbed, as a
+ * `CopyRef` names it; a carry out takes that copy. `list`: a thing's element whose home is in a
+ * list (Put back), over a card: the root of that list, whose places the card offers.
  */
 export type DragSource =
-  | { kind: 'move'; ids: string[]; copy?: true }
+  | { kind: 'move'; ids: string[]; copy?: true; item?: number; path?: number[]; list?: string }
   | { kind: 'insert'; label: string };
 export type DragPhase = 'start' | 'move' | 'end' | 'cancel';
 export type HandleValue = { token: string } | { raw: string };
@@ -133,15 +135,19 @@ export type StructureStudioMessage = Head &
     /**
      * Show the first element that carries each of `ids` alone, as they stand to each other, with
      * the box around them at the view's top left, and answer `only-box`; `null` shows the whole
-     * page again.
+     * page again. `item`, with one id: that copy of it, as a `CopyRef` names one.
      */
-    | { type: 'only'; request: number; ids: string[] | null }
+    | { type: 'only'; request: number; ids: string[] | null; item?: number }
   );
 
 export type StructureFrameMessage = Head &
-  /** A drag ended on a slot. A drag that ends on no slot sends nothing. */
+  /**
+   * A drag ended on a slot. A drag that ends on no slot sends nothing. `path`: a source with a
+   * `list` let go on a place of that list, the path its entry takes there; `anchor` is the list's
+   * root then.
+   */
   (
-    | { type: 'drop'; source: DragSource; anchor: string; place: Place }
+    | { type: 'drop'; source: DragSource; anchor: string; place: Place; path?: number[] }
     /**
      * A list item was dropped (ADR 0065): `from` is the path of the dragged copy of `id` (its
      * place in each `.map` list around it, outer first) and `to` the path it has after the drop,
@@ -217,13 +223,13 @@ const isPx = (value: unknown): value is number =>
 const isPlace = (value: unknown): value is Place => PLACES.some((place) => place === value);
 const isRoot = (value: unknown): value is FrameEntry['root'] =>
   value === null || value === 'section' || value === 'slot';
-const isItem = itemUpTo(MAX_ITEM);
+const isItem = itemUpTo(MAX_LIST_PLACE);
 const isButtons = itemUpTo(MAX_BUTTONS);
 /** A copy's place in each list around an element (ADR 0060): list item places, outer first. */
-const isPath = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.length <= MAX_LISTS && value.every(isItem);
+export const isPath = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length <= MAX_LIST_DEPTH && value.every(isItem);
 const isLists = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.length <= MAX_LISTS && value.every(isId);
+  Array.isArray(value) && value.length <= MAX_LIST_DEPTH && value.every(isId);
 const isProperties = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.length <= MAX_HANDLE_PROPERTIES &&
@@ -280,8 +286,21 @@ function scale(value: unknown): ScaleStep[] | undefined {
 function source(value: unknown): DragSource | undefined {
   if (!isObject(value)) return undefined;
   if (value.kind === 'move' && isIds(value.ids) && value.ids.length > 0) {
-    const copy = value.copy === true ? { copy: true as const } : {};
-    return { kind: 'move', ids: [...value.ids], ...copy };
+    const { item, path, list } = value;
+    if (!(item === undefined || isItem(item)) || !(path === undefined || isPath(path))) {
+      return undefined;
+    }
+    // A copy is of one element.
+    if ((item !== undefined || path !== undefined) && value.ids.length !== 1) return undefined;
+    if (!(list === undefined || isId(list))) return undefined;
+    return {
+      kind: 'move',
+      ids: [...value.ids],
+      ...(value.copy === true ? { copy: true as const } : {}),
+      ...(item === undefined ? {} : { item }),
+      ...(path === undefined ? {} : { path: [...path] }),
+      ...(list === undefined ? {} : { list }),
+    };
   }
   if (value.kind === 'insert' && typeof value.label === 'string') {
     return value.label.length > 0 && value.label.length <= MAX_LABEL
@@ -312,9 +331,13 @@ export function parseStructureFrame(
   switch (message.type) {
     case 'drop': {
       const from = source(message.source);
-      const { anchor, place } = message;
+      const { anchor, place, path } = message;
       if (!from || !isId(anchor) || !isPlace(place)) return undefined;
-      return { ...head, type: 'drop', source: from, anchor, place };
+      if (path === undefined) return { ...head, type: 'drop', source: from, anchor, place };
+      // A place in a list only for a thing's element going home to it.
+      const home = from.kind === 'move' && from.list !== undefined;
+      if (!home || !isPath(path) || path.length === 0) return undefined;
+      return { ...head, type: 'drop', source: from, anchor, place, path: [...path] };
     }
     case 'reorder': {
       const { id, from, to } = message;
@@ -429,11 +452,14 @@ export function parseStructureStudio(
       return how ? { ...head, type: 'carried', how } : undefined;
     }
     case 'only': {
-      const { request, ids } = message;
+      const { request, ids, item } = message;
       if (!isCount(request)) return undefined;
       if (ids === null) return { ...head, type: 'only', request, ids };
-      return isIds(ids) && ids.length > 0
-        ? { ...head, type: 'only', request, ids: [...ids] }
+      if (!isIds(ids) || ids.length === 0) return undefined;
+      if (item === undefined) return { ...head, type: 'only', request, ids: [...ids] };
+      // A copy is of one element.
+      return isItem(item) && ids.length === 1
+        ? { ...head, type: 'only', request, ids: [...ids], item }
         : undefined;
     }
     default:

@@ -13,11 +13,15 @@ import {
   type Press,
   passed,
   type Session,
-  samePlace,
   THRESHOLD,
 } from '../../../client/frame/drag/session.ts';
 import type { ListSlot } from '../../../client/frame/drag/slots/item-slots.ts';
-import type { Box, Point, Slot } from '../../../client/frame/drag/slots/slots.ts';
+import {
+  type Box,
+  type Point,
+  type Slot,
+  samePlace,
+} from '../../../client/frame/drag/slots/slots.ts';
 import { samePath } from '../../../src/shared/values/paths.ts';
 
 const at = (x: number, y: number): Point => ({ x, y });

@@ -7,6 +7,8 @@ import { createOnly, onlyCss } from '../../../../client/frame/page/only.ts';
 
 const CARD = 'sections/Plans:section/div/Card';
 const NEXT = 'sections/Plans:section/div/Card.2';
+/** The copies of one link of a `.map`: Customers, Plans and Reports (FX4). */
+const LINK = 'sections/Nav:nav/ul/li/Link';
 
 type Sheet = { textContent: string; removed: boolean; remove(): void };
 type Scroll = { left: number; top: number };
@@ -15,7 +17,8 @@ type Page = { doc: Document; sheets: Sheet[]; scroll: Scroll };
 
 /**
  * A page scrolled 300 px down, with the card at 40, 900 of it, 320 by 180, and the next card
- * beside it at 380, 880, 300 by 240.
+ * beside it at 380, 880, 300 by 240; the three copies of the link in a row at 40, 20, 100 px
+ * apart, each 90 by 24.
  */
 function page(): Page {
   const scroll: Scroll = { left: 0, top: 300 };
@@ -28,10 +31,13 @@ function page(): Page {
       height,
     }),
   });
+  const links = [at(40, 20, 90, 24), at(140, 20, 90, 24), at(240, 20, 90, 24)];
   const elements = new Map([
     [`[data-ks="${CARD}"]`, at(40, 900, 320, 180)],
     [`[data-ks="${NEXT}"]`, at(380, 880, 300, 240)],
+    [`[data-ks="${LINK}"]`, links[0]],
   ]);
+  const copies = new Map([[`[data-ks="${LINK}"]`, links]]);
   const root = {
     get scrollLeft(): number {
       return scroll.left;
@@ -66,6 +72,7 @@ function page(): Page {
       return sheet;
     },
     querySelector: (selector: string) => elements.get(selector) ?? null,
+    querySelectorAll: (selector: string) => copies.get(selector) ?? [],
   } as unknown as Document;
   return { doc, sheets, scroll };
 }
@@ -104,6 +111,18 @@ test('several elements show as they stand, the box around them all at the top le
   // One the page does not have is left out of the box.
   const gone = 'sections/Plans:section/div/Gone';
   assert.deepEqual(only.show([gone, NEXT]), { x: 0, y: 0, width: 300, height: 240 });
+});
+
+test('`only` with one copy of a list element answers the box of that copy alone', () => {
+  const p = page();
+  const only = createOnly(p.doc);
+  // Reports, the third copy: the copies beside it show too, outside the box the page cuts.
+  assert.deepEqual(only.show([LINK], 2), { x: 0, y: 0, width: 90, height: 24 });
+  assert.deepEqual(p.scroll, { left: 240, top: 20 });
+  assert.equal(p.sheets[0]?.textContent, onlyCss([LINK]));
+  // Without one, the first copy; a copy the page does not have, none.
+  assert.deepEqual(createOnly(page().doc).show([LINK]), { x: 0, y: 0, width: 90, height: 24 });
+  assert.equal(createOnly(page().doc).show([LINK], 3), null);
 });
 
 test('`only null` shows the page again where it was', () => {

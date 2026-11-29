@@ -6,10 +6,13 @@ import {
   type Board,
   kebab,
   MAX_BOX,
+  MAX_LIST_DEPTH,
+  MAX_LIST_PLACE,
   MAX_PLACE,
   MAX_THINGS,
   THING_NAME,
   type Thing,
+  thingHome,
   type Zod,
   z,
 } from '../../shared/index.ts';
@@ -28,6 +31,8 @@ export const ThingSchema = z.strictObject({
     .strictObject({
       anchor: z.string().min(1).max(200),
       place: z.enum(['before', 'after', 'first', 'last']),
+      // As an edit op's `path` (ADR 0060): a place in each list.
+      path: z.array(z.number().int().min(0).max(MAX_LIST_PLACE)).max(MAX_LIST_DEPTH).optional(),
     })
     .optional(),
   variant: z
@@ -46,7 +51,7 @@ const lowerNames = (things: readonly { name: string }[]): Set<string> =>
 // A mark the file leaves out stays out of the thing, so it is never written back as `undefined`.
 const toThing = ({ home, variant, fit, ...thing }: Zod.infer<typeof ThingSchema>): Thing => ({
   ...thing,
-  ...(home === undefined ? {} : { home }),
+  ...(home === undefined ? {} : { home: thingHome(home) }),
   ...(variant === undefined ? {} : { variant }),
   ...(fit === undefined ? {} : { fit }),
 });
@@ -127,6 +132,22 @@ export function unmarkThing(board: Board, name: string): Board | null {
       return unmarked;
     }),
   };
+}
+
+/**
+ * The board with each thing's home naming its anchor as an edit renamed it (`renames`: old id to
+ * new, ADR 0052): an element that leaves its parent changes the ids of the siblings after it.
+ * `null` when no home names a renamed element.
+ */
+export function renameHomes(board: Board, renames: Readonly<Record<string, string>>): Board | null {
+  let renamed = false;
+  const things = board.things.map((thing) => {
+    const { home } = thing;
+    if (home === undefined || !Object.hasOwn(renames, home.anchor)) return thing;
+    renamed = true;
+    return { ...thing, home: { ...home, anchor: renames[home.anchor] ?? home.anchor } };
+  });
+  return renamed ? { schemaVersion: 1, things } : null;
 }
 
 /** `null` for a name the board lacks. */

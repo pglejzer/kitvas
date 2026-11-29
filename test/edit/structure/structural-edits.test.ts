@@ -290,8 +290,12 @@ test('a removed section comes back with its files and its layout block from the 
   assert.equal(store.readText('shop', `v2/${FOOTER_SCSS}`), undefined);
   assert.ok(!read(store, 2, LAYOUT).includes('## footer'), read(store, 2, LAYOUT));
   assert.equal(read(store, 2, HERO), HERO_TSX);
-  // A removed file has no ETag; its inverse writes it back whole.
-  assert.deepEqual(Object.keys(removed.etags), [LAYOUT]);
+  // A removed file's ETag is empty, so the editor forgets it; its inverse writes it back whole.
+  assert.deepEqual(removed.etags, {
+    [LAYOUT]: etagOf(read(store, 2, LAYOUT)),
+    [FOOTER]: '',
+    [FOOTER_SCSS]: '',
+  });
   const kinds = removed.inverse.map((each) => `${each.op} ${'file' in each ? each.file : ''}`);
   assert.deepEqual(kinds.sort(), [`file ${FOOTER_SCSS}`, `file ${FOOTER}`, `patch ${LAYOUT}`]);
 

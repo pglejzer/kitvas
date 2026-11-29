@@ -273,6 +273,20 @@ test('a kept "This item" step keeps its copy, and a copy that is no place drops 
   assert.equal(readGesture({ ops: [own], label: 'Edit', item: '1' }), null);
 });
 
+test('a kept carry of one copy keeps its path on the move, the insert and the home (FX4)', () => {
+  const home = { anchor: ID, place: 'after', path: [2] };
+  const out = [
+    { op: 'addThing', name: 'Link1', x: 0, y: 0, box: 96, card: 1280, home },
+    { op: 'moveElement', id: ID, anchor: 'board/Link1:div', place: 'first', path: [2] },
+  ];
+  assert.deepEqual(readGesture({ ops: out, label: 'Take 1 out' })?.ops, out);
+  const copy = { op: 'insertElement', anchor: ID, place: 'first', source: '<a />', path: [0, 1] };
+  assert.equal(isOp(copy), true);
+  assert.equal(isOp({ ...copy, path: [-1] }), false);
+  assert.equal(isOp({ ...out[1], path: '2' }), false);
+  assert.equal(isOp({ ...out[0], home: { ...home, path: [1.5] } }), false);
+});
+
 test('a kept redo step keeps the line it took out of the change list', () => {
   const line = { by: 'person', id: ID, label: 'Set gap', files: [], offKit: true, at: 1_000 };
   const step = {

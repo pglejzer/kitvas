@@ -131,6 +131,18 @@ test('a ready spare is told `only` the elements, at the card width, and is cut t
   );
 });
 
+test('one copy of a list element is asked for by its place among the copies (FX4)', async () => {
+  const { spare, frame } = setup();
+  spare.load();
+  ready(frame);
+  const shown = spare.show(390, [ID], 2);
+  assert.deepEqual(frame.posted, [
+    { kitvas: 1, channel: channelOf(frame), type: 'only', request: 1, ids: [ID], item: 2 },
+  ]);
+  tell(frame, { type: 'only-box', request: 1, box: { x: 0, y: 0, width: 90, height: 24 } });
+  assert.deepEqual(await shown, { width: 90, height: 24 });
+});
+
 test('a new width is laid out before the frame is asked: it measures at the card width', () => {
   const { spare, frame } = setup();
   spare.load();

@@ -19,7 +19,7 @@ import {
   thingTsx,
   unmarkThing,
 } from '../../../drafts/index.ts';
-import { BOARD_FILE, type Board, KitvasError } from '../../../shared/index.ts';
+import { BOARD_FILE, type Board, KitvasError, thingHome } from '../../../shared/index.ts';
 import type { EditOp } from '../../domain/ops.ts';
 import type { CurrentText, SectionResult } from './sections.ts';
 
@@ -78,7 +78,7 @@ function add(board: Board, op: OpOf<'addThing'>, texts: CurrentText): SectionRes
     y,
     box,
     card,
-    ...(home === undefined ? {} : { home }),
+    ...(home === undefined ? {} : { home: thingHome(home) }),
     ...(variant === undefined ? {} : { variant }),
     ...(fit === undefined ? {} : { fit }),
   });

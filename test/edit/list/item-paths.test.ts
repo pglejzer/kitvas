@@ -7,7 +7,8 @@ import { test } from 'node:test';
 import { applyListEdit, type ListOp, type ListResult } from '../../../src/edit/domain/list/edit.ts';
 import { aroundOf, copyPlace, innerArrayAt } from '../../../src/edit/domain/list/nest.ts';
 import { listView } from '../../../src/edit/domain/list/view.ts';
-import { EditOpSchema, MAX_LIST_DEPTH } from '../../../src/edit/domain/ops.ts';
+import { EditOpSchema } from '../../../src/edit/domain/ops.ts';
+import { MAX_LIST_DEPTH } from '../../../src/shared/values/paths.ts';
 
 const ROW = 'sections/Plans:section/Card/ul/li';
 

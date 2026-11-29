@@ -1,13 +1,15 @@
 // What a subtree takes with it when it leaves its place (spec 4b, decisions 6 and 9; plan 14,
-// task B4): the SCSS rules of the classes it writes, and the check that every name it reads still
-// names the same thing where it lands. Nothing here reads a file: the request pipeline hands in
-// the texts and writes what comes back with the rest of the request, all or nothing.
+// task B4; plan 31): the SCSS rules of the classes it writes, and what the names it reads need
+// where it lands (`../../domain/carry/`: their imports and declarations come along). Nothing here
+// reads a file: the request pipeline hands in the texts and writes what comes back with the rest
+// of the request, all or nothing.
 //
 // The sections' SCSS files end up in one stylesheet, so a rule styles its class wherever the class
 // is written. Carrying the rule keeps a section's styles in its own file (a section copied into
 // another draft takes them along); it never changes the page's look by itself. That is also why a
 // rule that cannot be carried (a target without SCSS) simply stays where it is.
 
+import { type Needs, readNeeds } from '../../domain/carry/reads.ts';
 import {
   elementSpan,
   freeIdentifiers,
@@ -26,15 +28,9 @@ export type CarryInput = {
   sourceText: string;
   /** The source section's SCSS; `null` when it has none (a sketch). */
   sourceScss: string | null;
-  /** The TSX the subtree goes into. */
-  targetText: string;
   targetScss: string | null;
   /** The moved element in `sourceText`: its `<` to the end of its closing tag. */
   subtree: Span;
-  /** The `<` of the anchor in `targetText`. */
-  targetAt: number;
-  /** The kit's component names: when given, the scope rule (`checkScope`) is checked first. */
-  kitNames?: ReadonlySet<string> | undefined;
 };
 
 /** The new SCSS texts; each is the input itself when nothing changed there (`null` stays `null`). */
@@ -202,11 +198,7 @@ function copyRules(
  * writes the class and no other selector of the source names it.
  */
 export function carryAcross(input: CarryInput): Carried | { refused: Refusal } {
-  const { sourceText, sourceScss, targetText, targetScss, subtree, targetAt, kitNames } = input;
-  if (kitNames !== undefined) {
-    const scope = checkScope(sourceText, subtree, targetText, targetAt, kitNames);
-    if (scope !== null) return { refused: scope };
-  }
+  const { sourceText, sourceScss, targetScss, subtree } = input;
   const copied = copyRules(writtenClasses(sourceText, subtree), sourceScss, targetScss);
   if ('refused' in copied) return copied;
   const left = sourceText.slice(0, subtree.start) + sourceText.slice(subtree.end);
@@ -278,45 +270,76 @@ function portable(
 }
 
 /**
- * Whether the subtree `subtree` of `text` may go to `targetAt` in `targetText` (decision 6). In
- * its own function body (`functionBodyOf`) anything goes: every name it reads is there. Into
- * another function or another file it may name only kit components, HTML tags and literals:
- * another name is `scope`, a capitalised tag that is not the kit's is `unknown-component`.
+ * What the subtree `subtree` of `text` needs where it lands (decision 6, plan 31). `here`: the
+ * anchor's `<` when it stays in its file, `null` for another file. In its own function body
+ * (`functionBodyOf`) it needs nothing: `null`, as every name it reads is there. Anywhere else
+ * what it reads comes along (`readNeeds`); only a move into another file passes the copy's `path`
+ * of a `.map` around it.
  */
-export function checkScope(
-  text: string,
-  subtree: Span,
-  targetText: string,
-  targetAt: number,
-  kitNames: ReadonlySet<string>,
-): Refusal | null {
-  const sameFile = text === targetText;
-  if (sameFile && sameSpan(functionBodyOf(text, subtree.start), functionBodyOf(text, targetAt))) {
-    return null;
+export function moveNeeds(input: {
+  text: string;
+  subtree: Span;
+  here: number | null;
+  path: readonly number[] | undefined;
+  kitNames: ReadonlySet<string>;
+}): Needs | { refused: Refusal } | null {
+  const { text, subtree, here, kitNames } = input;
+  const body = functionBodyOf(text, subtree.start);
+  if (here !== null && sameSpan(body, functionBodyOf(text, here))) return null;
+  const path = here === null ? input.path : undefined;
+  return readNeeds({ text, span: subtree, path, kitNames });
+}
+
+/** Each place `element` is written whole in `text` as an element. */
+function writtenAt(text: string, element: string): Span[] {
+  const spans: Span[] = [];
+  for (let at = text.indexOf(element); at >= 0; at = text.indexOf(element, at + 1)) {
+    const span = elementSpan(text, at);
+    if (span?.end === at + element.length) spans.push(span);
   }
-  return portable(text, subtree, kitNames, usedKitComponents(text, kitNames), targetText);
+  return spans;
+}
+
+/**
+ * What a pasted copy (`insertElement`'s `source`) needs where it lands (plan 31), read where the
+ * file it came from (`fromText`) writes it when it writes it once, with the copy's `path` there;
+ * else (it was cut, or is written several times) as if it stood after that file's last statement,
+ * outside every function, so only what the module holds can come along.
+ */
+export function copyNeeds(input: {
+  fromText: string;
+  source: string;
+  path: readonly number[] | undefined;
+  kitNames: ReadonlySet<string>;
+}): Needs | { refused: Refusal } {
+  const { fromText, source, path, kitNames } = input;
+  const whole = wholeElement(source);
+  if (whole === null) return { refused: 'invalid' };
+  const element = source.slice(whole.start, whole.end);
+  const [only, ...more] = writtenAt(fromText, element);
+  if (only !== undefined && more.length === 0) {
+    return readNeeds({ text: fromText, span: only, path, kitNames });
+  }
+  const text = `${fromText}\n;${element}`;
+  const span = { start: text.length - element.length, end: text.length };
+  return readNeeds({ text, span, path: undefined, kitNames });
 }
 
 /** The target holds the pasted element itself in the function body of `at`: a copy from there. */
 function copiedHere(element: string, target: { text: string; at: number }): boolean {
   const body = functionBodyOf(target.text, target.at);
-  let at = target.text.indexOf(element);
-  while (at >= 0) {
-    const span = elementSpan(target.text, at);
-    if (span?.end === at + element.length && sameSpan(functionBodyOf(target.text, at), body)) {
-      return true;
-    }
-    at = target.text.indexOf(element, at + 1);
-  }
-  return false;
+  return writtenAt(target.text, element).some((span) =>
+    sameSpan(functionBodyOf(target.text, span.start), body),
+  );
 }
 
 /**
- * Whether pasted JSX (`insertElement`'s `source`) may go in (decision 6): it must read as one
- * element or one fragment (else `invalid`), and it names only kit components, HTML tags and
- * literals, as a move into another file. With `target` (its text and the anchor's `<`), a copy
- * of an element the same function body still holds may read that body's names, and a kit name
- * the target binds itself is refused. Compiling the result is the pipeline's own check.
+ * Whether pasted JSX (`insertElement`'s `source`) may go in as it is (decision 6): it must read as
+ * one element or one fragment (else `invalid`), and it names only kit components, HTML tags and
+ * literals. With `target` (its text and the anchor's `<`), a copy of an element the same function
+ * body still holds may read that body's names, and a kit name the target binds itself is refused.
+ * A copy that names more brings it from its file (`copyNeeds`). Compiling the result is the
+ * pipeline's own check.
  */
 export function checkPaste(
   source: string,

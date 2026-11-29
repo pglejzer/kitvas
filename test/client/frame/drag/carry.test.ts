@@ -1,12 +1,14 @@
 // A drag of the frame's own pointer past the frame's view (plan 31, CB2): from there the page owns
 // it, so the frame tells the page where the pointer is, and the page tells the frame how it ended.
-// The rest of the session's rules are in `test/client/frame/drag.test.ts`.
+// A list item goes past the view as a move of its copy (FX4), and a thing's element going home
+// drops on a place of its list. The rest of the session's rules are in `drag.test.ts`.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type EditFrameMessage, parseEditFrame } from '../../../../client/channel/edit-protocol.ts';
 import type { GestureLog } from '../../../../client/frame/drag/gesture/gesture-log.ts';
 import { createSession, type Press, type Session } from '../../../../client/frame/drag/session.ts';
+import type { ListSlot } from '../../../../client/frame/drag/slots/item-slots.ts';
 import type { Box, Point, Slot } from '../../../../client/frame/drag/slots/slots.ts';
 
 const at = (x: number, y: number): Point => ({ x, y });
@@ -21,6 +23,30 @@ const LINE: Slot = {
 const MOVE: Press = { kind: 'move', ids: ['A:main/Card'], pick: null };
 const SOURCE = { kind: 'move', ids: ['A:main/Card'] };
 const head = { kitvas: 1, channel: 'c1' };
+/** The copies of one list item share this id. */
+const PLAN = 'A:main/Stack/Card';
+/** A press on the second copy of the list item. */
+const ITEM: Press = {
+  kind: 'item',
+  id: PLAN,
+  item: 1,
+  from: [1],
+  pick: { id: PLAN, item: 1, path: [1] },
+};
+/** That copy as a move: what goes past the view. */
+const COPY = { kind: 'move', ids: [PLAN], item: 1, path: [1] };
+/** Before the first copy: the dragged second item becomes the first. */
+const FIRST: ListSlot = {
+  to: 0,
+  anchor: 0,
+  place: 'before',
+  line: { x: 4, y: 0, length: 120, axis: 'y' },
+  list: 0,
+  path: [0],
+  box: VIEW,
+};
+/** What the indicator draws for that place. */
+const AT_FIRST: Slot = { anchor: PLAN, place: 'before', line: FIRST.line, box: VIEW };
 
 type Down = { buttons: number; alt: boolean };
 /** The main button down, no Alt. */
@@ -49,7 +75,7 @@ type Bench = {
   shown: (Slot | null)[];
   /** What the gesture log heard of each end: `end <why> kept|lost`. */
   heard: string[];
-  set: { slot: Slot | null; down: Down };
+  set: { slot: Slot | null; itemSlot: ListSlot | null; down: Down };
   /** Runs what waits for the next frame. */
   paint(): void;
 };
@@ -60,7 +86,7 @@ function bench(): Bench {
   const shown: (Slot | null)[] = [];
   const heard: string[] = [];
   const waiting: (() => void)[] = [];
-  const set: Bench['set'] = { slot: LINE, down: HELD };
+  const set: Bench['set'] = { slot: LINE, itemSlot: null, down: HELD };
   const gestures: GestureLog = {
     step: () => undefined,
     end: (why, kept) => {
@@ -75,7 +101,7 @@ function bench(): Bench {
     },
     scale: () => 1,
     slot: () => set.slot,
-    itemSlot: () => ({ slot: null, lists: [] }),
+    itemSlot: () => ({ slot: set.itemSlot, lists: [] }),
     indicate: (slot) => {
       shown.push(slot);
     },
@@ -92,7 +118,9 @@ function bench(): Bench {
     preview: () => {
       log.push('preview');
     },
-    previewItem: () => undefined,
+    previewItem: () => {
+      log.push('previewItem');
+    },
     view: () => VIEW,
     down: () => set.down,
     frame: (step) => {
@@ -319,24 +347,87 @@ test('an answer with no carry running changes nothing', () => {
   assert.deepEqual(b.posted, []);
 });
 
-test('a drag the page forwards, a list item and a rectangle never leave the view', () => {
+test('a drag the page forwards and a rectangle never leave the view', () => {
   const b = bench();
   b.session.begin({ kind: 'insert', label: 'Card' }, at(10, 10));
   b.session.move(at(-50, 10));
   assert.equal(b.session.out(), false);
-  const item: Press = {
-    kind: 'item',
-    id: 'A:main/Stack/Card',
-    item: 1,
-    from: [1],
-    pick: { id: 'A:main/Stack/Card', item: 1, path: [1] },
-  };
-  b.session.press(item, at(100, 100), false);
-  b.session.move(at(-50, 100));
   b.session.press({ kind: 'rect' }, at(100, 100), false);
   b.session.move(at(-50, 100));
   assert.equal(b.session.out(), false);
   assert.ok(!b.posted.some((message) => message.type === 'carry'));
+});
+
+test('a list item past the view goes as a move of its copy, and back in it is the item', () => {
+  const b = bench();
+  b.session.press(ITEM, at(100, 100), false);
+  b.session.move(at(100, 120));
+  b.session.move(at(-20, 120));
+  // The pick of the pressed copy comes first, as for any item; then the carry of that copy.
+  assert.deepEqual(b.posted.slice(1), [{ ...carry('out', -20, 120), source: COPY }]);
+  assert.equal(b.session.out(), true);
+  // Back in the view it drags among its lists: let go there, it is reordered.
+  b.set.itemSlot = FIRST;
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: COPY });
+  assert.equal(b.session.out(), false);
+  assert.deepEqual(b.shown.at(-1), AT_FIRST);
+  b.session.release(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...head, type: 'reorder', id: PLAN, from: [1], to: [0] });
+  assert.deepEqual(b.log, ['started', 'ended', 'previewItem']);
+  for (const message of b.posted) assert.deepEqual(parseEditFrame(message, 'c1'), message);
+});
+
+test('a carried item the page took out hides; back over its card it is the item again', () => {
+  const taken = bench();
+  taken.session.press(ITEM, at(100, 100), false);
+  taken.session.move(at(-20, 120));
+  assert.equal(taken.session.carried('taken'), true);
+  assert.equal(taken.session.active(), false);
+  assert.deepEqual(taken.log, ['started', 'ended']);
+  // The page says the pointer is back: the item shows its place among its lists again.
+  const back = bench();
+  back.set.itemSlot = FIRST;
+  back.session.press(ITEM, at(100, 100), false);
+  back.session.move(at(-20, 120));
+  assert.equal(back.session.carried('back'), false);
+  assert.equal(back.session.out(), false);
+  assert.deepEqual(back.shown.at(-1), AT_FIRST);
+  back.session.release(at(50, 60));
+  assert.equal(back.posted.at(-1)?.type, 'reorder');
+});
+
+test('a move of one copy carries that copy; one of an element in no list names none', () => {
+  const b = bench();
+  const copy: Press = { kind: 'move', ids: [PLAN], pick: { id: PLAN, item: 1, path: [1] } };
+  b.session.press(copy, at(100, 100), false);
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted.at(-1), { ...carry('out', -20, 120), source: COPY });
+  // In the card it drops as any move: the page writes the move of the template from its ids.
+  b.session.move(at(50, 60));
+  b.session.release(at(50, 60));
+  const drop = { ...head, type: 'drop', source: COPY, anchor: LINE.anchor, place: 'before' };
+  assert.deepEqual(b.posted.at(-1), drop);
+  assert.deepEqual(parseEditFrame(drop, 'c1'), drop);
+  const plain = bench();
+  const alone: Press = { kind: 'move', ids: ['A:main/Card'], pick: { id: 'A:main/Card' } };
+  plain.session.press(alone, at(100, 100), false);
+  plain.session.move(at(-20, 120));
+  assert.deepEqual(plain.posted.at(-1), carry('out', -20, 120));
+});
+
+test("a thing's element going home drops on a place of its list, with no preview", () => {
+  const b = bench();
+  const source = { kind: 'move' as const, ids: ['board/Link1:div/Link'], list: PLAN };
+  b.set.slot = { ...LINE, anchor: PLAN, place: 'after', path: [2] };
+  b.session.begin(source, at(50, 60));
+  b.session.release(at(50, 60));
+  const drop = { ...head, type: 'drop', source, anchor: PLAN, place: 'after', path: [2] };
+  assert.deepEqual(b.posted, [drop]);
+  assert.deepEqual(parseEditFrame(drop, 'c1'), drop);
+  // The template renders the entry once it is back: the build shows it, no preview does.
+  assert.deepEqual(b.log, ['started', 'ended']);
+  assert.deepEqual(b.heard, ['end released kept']);
 });
 
 test('every carry the frame posts is one the studio accepts', () => {

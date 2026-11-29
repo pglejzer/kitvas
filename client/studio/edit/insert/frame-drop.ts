@@ -8,14 +8,15 @@
 // element out of its thing (into the page or into another thing) is `inOps`, which takes the thing
 // off the board when the element was all it held; the thing's figure stays over the card until the
 // card shows the new build (`../../board/carry/`), and goes back to its place when nothing is written.
-// A carry with Alt held (`copy` on its source) copies instead: the elements stay where they are and
-// their code lands at the slot, in one request.
+// Let go on a place of the list its home is in (the drop's `path`, FX4), it is Put back there, into
+// the copy that place is. A carry with Alt held (`copy` on its source) copies instead: the elements
+// stay where they are and their code lands at the slot, in one request.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import type { Structure } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import type { Place } from '../../../channel/structure-protocol.ts';
 import { getSubtree } from '../api.ts';
-import { inOps, type Source, sourcesOf } from '../board/across.ts';
+import { inOps, putBackOps, type Source, sourcesOf } from '../board/across.ts';
 import { boardView } from '../board/board-access.ts';
 import { boardEditing } from '../board/board-edit.ts';
 import { thingOfId } from '../board/board-ops.ts';
@@ -119,8 +120,13 @@ export function mountFrameDrop(ctx: EditorContext): void {
     const thing = view?.things().find((one) => one.thing.name === name)?.thing;
     const [element] = message.source.ids;
     if (view && thing && element !== undefined) {
-      const label = text('board.in.label', { name: thing.name });
-      const written = boardEditing(ctx).lay(inOps(thing, element, slot, structure), label);
+      // On a place of the list its home is in: Put back, into the copy that place is (FX4).
+      const home = message.path && thing.home && { ...thing.home, path: [...message.path] };
+      const ops = home
+        ? putBackOps({ ...thing, home }, element, structure)
+        : inOps(thing, element, slot, structure);
+      const label = home ? text('board.putBack') : text('board.in.label', { name: thing.name });
+      const written = ops ? boardEditing(ctx).lay(ops, label) : Promise.resolve(null);
       // Nothing written: the figure held over the card goes back to its place.
       void written.then((outcome) => {
         if (outcome?.outcome !== 'applied') view.place(thing.name, thing.x, thing.y);

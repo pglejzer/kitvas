@@ -4,8 +4,10 @@ import {
   carryAcross,
   carryCopy,
   checkPaste,
-  checkScope,
+  copyNeeds,
+  moveNeeds,
 } from '../../../src/edit/app/structure/carry.ts';
+import type { Needs } from '../../../src/edit/domain/carry/reads.ts';
 import type { Span } from '../../../src/edit/index.ts';
 
 const KIT: ReadonlySet<string> = new Set(['Badge', 'Button', 'Card', 'Icon', 'Stack', 'Text']);
@@ -43,22 +45,18 @@ const BADGE = '<Badge className="tag">New</Badge>';
 const TARGET = section('Faq', ['<Text>Questions</Text>']);
 const TARGET_AT = TARGET.indexOf('<Stack>');
 
-/** `element` of `source` moved into the `Faq` section. */
+/** `element` of `source` moved into another section. */
 function move(
   source: string,
   element: string,
   sourceScss: string | null,
   targetScss: string | null,
-  kitNames?: ReadonlySet<string>,
 ) {
   return carryAcross({
     sourceText: source,
     sourceScss,
-    targetText: TARGET,
     targetScss,
     subtree: spanOf(source, element),
-    targetAt: TARGET_AT,
-    kitNames,
   });
 }
 
@@ -133,14 +131,6 @@ test('a target without SCSS leaves the rule where it is: the stylesheet is one',
   });
 });
 
-test('with the kit names a move is checked for scope first', () => {
-  const reads = '<Text className="tag">{plan.name}</Text>';
-  const source = section('Pricing', [reads]);
-  assert.deepEqual(move(source, reads, scss(TAG_RULE), scss(FAQ_RULE), KIT), {
-    refused: 'scope',
-  });
-});
-
 test('a copy takes the rules of its classes and leaves the SCSS it came from alone', () => {
   const copied = carryCopy({
     source: BADGE,
@@ -150,27 +140,30 @@ test('a copy takes the rules of its classes and leaves the SCSS it came from alo
   assert.deepEqual(copied, { targetScss: scss(FAQ_RULE, TAG_RULE) });
 });
 
-// ---- Scope ---------------------------------------------------------------------------------------
+// ---- What a subtree needs -----------------------------------------------------------------------
 
-test('a subtree of kit components and literals may go to another file', () => {
-  const source = section('Pricing', [BADGE]);
-  assert.equal(checkScope(source, spanOf(source, BADGE), TARGET, TARGET_AT, KIT), null);
-});
+/** What `element` of `text` needs moved to `here` (`null`: into another file); not refused. */
+function needsOf(
+  text: string,
+  element: string,
+  here: number | null,
+  path?: number[],
+): Needs | null {
+  const needs = moveNeeds({ text, subtree: spanOf(text, element), here, path, kitNames: KIT });
+  if (needs !== null && 'refused' in needs) assert.fail(`refused: ${needs.refused}`);
+  return needs;
+}
 
-test('a subtree that reads a variable may not go to another file', () => {
-  const reads = '<Text>{plan.name}</Text>';
-  const source = section('Pricing', [reads]);
-  assert.equal(checkScope(source, spanOf(source, reads), TARGET, TARGET_AT, KIT), 'scope');
-});
-
-test('a subtree that reads a variable may move within its own function body', () => {
+test('in its own function body a subtree needs nothing; elsewhere its kit names follow it', () => {
   const reads = '<Text>{plan.name}</Text>';
   const source = section('Pricing', [BADGE, reads]);
-  const at = source.indexOf(BADGE);
-  assert.equal(checkScope(source, spanOf(source, reads), source, at, KIT), null);
+  assert.equal(needsOf(source, reads, source.indexOf(BADGE)), null);
+  const needs = needsOf(source, BADGE, null);
+  assert.deepEqual(needs?.kit, ['Badge']);
+  assert.deepEqual([needs?.imports, needs?.module, needs?.body, needs?.props], [[], [], [], null]);
 });
 
-test('a subtree that reads a variable may not move into another function of its file', () => {
+test('into another function of its file a subtree takes the prop it reads, with its type', () => {
   const reads = '<Text>{plan.name}</Text>';
   const text = [
     "import { Stack, Text } from '@kit';",
@@ -188,64 +181,61 @@ test('a subtree that reads a variable may not move into another function of its 
     '}',
     '',
   ].join('\n');
-  const at = text.indexOf('<Stack className="aside" />');
-  assert.equal(checkScope(text, spanOf(text, reads), text, at, KIT), 'scope');
+  const needs = needsOf(text, reads, text.indexOf('<Stack className="aside" />'));
+  assert.deepEqual(needs?.props, {
+    kind: 'fields',
+    entries: [{ name: 'plan', text: 'plan' }],
+    type: '{ plan: { name: string } }',
+  });
 });
 
-test('a component of the file itself is unknown anywhere else', () => {
+test("the item of a list's copy comes only into another file, with the copy's path", () => {
+  const row = '<Text key={plan.name}>{plan.name}</Text>';
   const text = [
-    "import { Stack } from '@kit';",
+    "import { Stack, Text } from '@kit';",
     '',
-    'function PriceTag() {',
-    '  return <span>9 EUR</span>;',
-    '}',
+    "const PLANS = [{ name: 'Starter' }, { name: 'Pro' }];",
     '',
-    'export function Pricing() {',
+    'export function Plans() {',
     '  return (',
     '    <Stack>',
-    '      <PriceTag />',
+    '      {PLANS.map((plan) => (',
+    `        ${row}`,
+    '      ))}',
+    '      <Text>Pick one</Text>',
     '    </Stack>',
     '  );',
     '}',
     '',
   ].join('\n');
-  const span = spanOf(text, '<PriceTag />');
-  assert.equal(checkScope(text, span, TARGET, TARGET_AT, KIT), 'unknown-component');
+  const here = text.indexOf('<Text>Pick one</Text>');
+  const subtree = spanOf(text, row);
+  assert.deepEqual(moveNeeds({ text, subtree, here, path: [1], kitNames: KIT }), {
+    refused: 'scope',
+  });
+  const needs = needsOf(text, row, null, [1]);
+  assert.equal(needs?.mode, 'row');
+  assert.deepEqual(
+    needs?.body.map((piece) => piece.text),
+    ["const plan = { name: 'Pro' };"],
+  );
 });
 
-test('a kit name the source binds itself is not the kit component', () => {
-  const text = [
-    "import { Stack } from '@kit';",
-    '',
-    'const Badge = () => <span />;',
-    '',
-    'export function Pricing() {',
-    '  return (',
-    '    <Stack>',
-    '      <Badge />',
-    '    </Stack>',
-    '  );',
-    '}',
-    '',
-  ].join('\n');
-  const span = spanOf(text, '<Badge />');
-  assert.equal(checkScope(text, span, TARGET, TARGET_AT, KIT), 'unknown-component');
-});
-
-test('a kit component may not go where the file binds its name to something else', () => {
-  const source = section('Pricing', [BADGE]);
-  const target = [
-    "import { Stack } from '@kit';",
-    '',
-    'const Badge = () => <span />;',
-    '',
-    'export function Faq() {',
-    '  return <Stack />;',
-    '}',
-    '',
-  ].join('\n');
-  const at = target.indexOf('<Stack />');
-  assert.equal(checkScope(source, spanOf(source, BADGE), target, at, KIT), 'scope');
+test('a pasted copy brings what it reads where its file writes it; a cut one what the module has', () => {
+  const tone = '<Badge tone={TONE}>New</Badge>';
+  const from = section('Pricing', [tone]).replace(
+    'export function',
+    "const TONE = 'good';\n\nexport function",
+  );
+  const module = (fromText: string, source: string): string[] | string => {
+    const needs = copyNeeds({ fromText, source, path: undefined, kitNames: KIT });
+    return 'refused' in needs ? needs.refused : needs.module.map((piece) => piece.text);
+  };
+  assert.deepEqual(module(from, tone), ["const TONE = 'good';"]);
+  const cut = from.replace(`      ${tone}\n`, '');
+  assert.deepEqual(module(cut, tone), ["const TONE = 'good';"]);
+  // Read after the module, a cut copy finds no prop of the function it was cut from.
+  assert.equal(module(cut, '<Text>{plan.name}</Text>'), 'scope');
 });
 
 // ---- Paste ---------------------------------------------------------------------------------------

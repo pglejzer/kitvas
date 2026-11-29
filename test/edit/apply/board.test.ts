@@ -239,13 +239,39 @@ test('an element goes from a section into a new thing and back: every file byte 
   assert.deepEqual(files(), { ...start });
 });
 
-test('a subtree that names a variable is refused with scope and nothing is written', async () => {
+test('a subtree that names a variable takes its declaration along, and back gives every file back', async () => {
   const { send, files } = withHero("  const label = 'Hi';");
   const start = files();
-  const result = await send([ADD, OUT]);
-  assert.ok(result.outcome === 'refused', JSON.stringify(result));
-  assert.equal(result.refusals[0]?.reason, 'scope');
+  const out = await send([ADD, OUT]);
+  assert.ok(out.outcome === 'applied', JSON.stringify(out));
+  const outside = files();
+  assert.equal(
+    outside[TSX],
+    [
+      'export function Quote() {',
+      "  const label = 'Hi';",
+      '  return <div className="quote"><p>{label}</p></div>;',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  // The section keeps its own declaration: what stays there may read it.
+  assert.ok(outside[HERO]?.includes("  const label = 'Hi';"));
+  // Back home the section has it alike: nothing but the paragraph comes back.
+  const back = await send([
+    {
+      op: 'moveElement',
+      id: 'board/Quote:div/p',
+      anchor: 'sections/Hero:section/Button',
+      place: 'after',
+    },
+    { op: 'removeThing', name: 'Quote' },
+  ]);
+  assert.ok(back.outcome === 'applied', JSON.stringify(back));
   assert.deepEqual(files(), { ...start });
+  const undone = await send(back.inverse);
+  assert.ok(undone.outcome === 'applied', JSON.stringify(undone));
+  assert.deepEqual(files(), { ...outside });
 });
 
 test('the 31st thing is refused with board-full through applyEdits', async () => {

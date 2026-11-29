@@ -25,7 +25,7 @@ import { carried, copyOfPick } from '../edit/items.ts';
 import { labelName } from '../edit/label.ts';
 import { elementsWith } from '../edit/tree.ts';
 import { hold } from '../page/busy.ts';
-import { boxOf, takenBy } from '../page/rect.ts';
+import { takenBy } from '../page/rect.ts';
 import { createAutoScroll } from './gesture/autoscroll.ts';
 import { createCursor } from './gesture/cursor.ts';
 import type { GestureEnd, GestureLog } from './gesture/gesture-log.ts';
@@ -46,8 +46,9 @@ import {
   type RectRead,
   readLists,
   readRect,
+  viewOf,
 } from './page-read.ts';
-import { createSession, pressOf } from './session.ts';
+import { createSession, type ItemOffer, pressOf } from './session.ts';
 import { ITEM_REACH, type ItemList, type ListSlot, listSlot } from './slots/item-slots.ts';
 import type { slotAt } from './slots/slot-read.ts';
 import { type Box, HOME_REACH, type Indicator, type Point, type Slot } from './slots/slots.ts';
@@ -106,16 +107,6 @@ const isOverlay = (target: Element): boolean => target.localName.startsWith('kit
 /** An inline text edit keeps its pointer: a drag there selects text. */
 const isTyping = (target: Element): boolean =>
   target instanceof HTMLElement && target.isContentEditable;
-
-/**
- * What shows of the frame: its window, or in a thing's frame (plan 30), which the page cuts down
- * to the thing, the thing's box: its first marked element.
- */
-function viewOf(): Box {
-  const shown = document.documentElement.dataset.thing === 'shown';
-  const thing = shown ? document.querySelector('[data-ks]') : null;
-  return thing ? boxOf(thing) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
-}
 
 export function createDrag(deps: DragDeps): Drag {
   let on = false;
@@ -204,26 +195,32 @@ export function createDrag(deps: DragDeps): Drag {
     showDrop([row], anchor, slot.place);
   }
 
+  /** The places among the lists of the item `id` for its copy `item` (`-1`: from outside). */
+  function listOffer(point: Point, id: string, item: number): ItemOffer {
+    lists ??= readLists(id, item, deps.entries().get(id)?.lists);
+    rows ??= measureLists(lists);
+    const slot = listSlot(point, rows, lists.own, ITEM_REACH * zoom);
+    // A path the protocol does not carry is no place to drop on.
+    const sent = slot && carried(slot.path) ? slot : null;
+    return { slot: sent, lists: rows.map((row) => row.parent) };
+  }
+
   const session = createSession({
     channel: deps.channel,
     post: deps.post,
     scale: () => zoom,
-    slot: (point, source) =>
-      deps.slots(
-        document,
-        point,
-        source,
-        deps.entries(),
-        held && { ...held, reach: HOME_REACH * zoom },
-      ),
-    itemSlot(point, source) {
-      lists ??= readLists(source.id, source.item, deps.entries().get(source.id)?.lists);
-      rows ??= measureLists(lists);
-      const slot = listSlot(point, rows, lists.own, ITEM_REACH * zoom);
-      // A path the protocol does not carry is no place to drop on.
-      const sent = slot && carried(slot.path) ? slot : null;
-      return { slot: sent, lists: rows.map((row) => row.parent) };
+    slot(point, source) {
+      // A thing's element going home (Put back by a drag, FX4): a place of its list comes first.
+      const list = source.kind === 'move' ? source.list : undefined;
+      const back = list === undefined ? null : listOffer(point, list, -1).slot;
+      if (list !== undefined && back) {
+        const { place, line, box, path } = back;
+        return { anchor: list, place, line, box, path };
+      }
+      const near = held && { ...held, reach: HOME_REACH * zoom };
+      return deps.slots(document, point, source, deps.entries(), near);
     },
+    itemSlot: (point, source) => listOffer(point, source.id, source.item),
     indicate(slot, around) {
       deps.indicator.show(slot, around);
       // Past the edge it is the page's to drop: still held, never refused.
@@ -268,8 +265,10 @@ export function createDrag(deps: DragDeps): Drag {
         undim = dim(moved);
       }
       if (source.kind === 'item') {
+        // A carry out of the page takes this copy: what `carried` hides (FX4).
         const copy = elementsWith(new Set([source.id]))[source.item];
-        if (copy) undim = dim([copy]);
+        moved = copy ? [copy] : [];
+        undim = dim(moved);
       }
     },
     ended() {
@@ -479,7 +478,7 @@ export function createDrag(deps: DragDeps): Drag {
     },
 
     swapped() {
-      // The build replaced the elements the record names.
+      // The build replaced the elements the record names, or drew on them once they were given back.
       dropped.forget();
       placeholder = undefined;
       session.note('swapped');

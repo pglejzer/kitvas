@@ -7,8 +7,10 @@
 // (a click, a key, a finished inline text) and draws what the page tells it (outlines, previews).
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import { isCount, isId, isText, itemUpTo } from './guards.ts';
 import {
+  isPath,
   parseStructureFrame,
   parseStructureStudio,
   STRUCTURE_FRAME_TYPES,
@@ -22,8 +24,6 @@ const PROPERTY = /^[a-z][a-z-]{0,47}$/;
 const CLASS = /^[a-z][a-z0-9_-]{0,63}$/;
 
 export const MAX_SELECTED = 200;
-/** The most lists around one element a `locate-copy` names (`MAX_LIST_DEPTH` of the edit ops). */
-export const MAX_LIST_DEPTH = 8;
 /**
  * One rendered copy of an element. `item`: its place among the elements that carry `id`, in
  * document order, from 0; left out when one element carries the id. `path`: its place in each
@@ -232,10 +232,7 @@ type Loose = Record<string, unknown>;
 
 const isIdOrNull = (value: unknown): value is string | null => value === null || isId(value);
 /** A list item's place (spec 4c): the same bound as the edit ops' `item`. */
-const isItem = itemUpTo(10_000);
-/** A copy's place in each list around an element (ADR 0060): list item places, outer first. */
-const isPath = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.length <= MAX_LIST_DEPTH && value.every(isItem);
+const isItem = itemUpTo(MAX_LIST_PLACE);
 
 /** One chosen copy of a `select`: the id and the copy's place among the elements carrying it. */
 function chosenCopy(value: unknown): { id: string; item: number } | undefined {

@@ -7,6 +7,7 @@
 // cards scroll to the same place. `protocol.ts` hands these types to its parsers.
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
+import { MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import { isCount, isId, itemUpTo } from './guards.ts';
 
 /** The screen's keys, the same in the page and in a frame (`shellKeyOf`). */
@@ -148,8 +149,7 @@ const isSize = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_CANVAS_PX;
 const isRequest = isCount;
 /** Which copy of a list item: a list is never longer than this on a page worth drawing. */
-const MAX_ITEM = 10_000;
-const isItem = itemUpTo(MAX_ITEM);
+const isItem = itemUpTo(MAX_LIST_PLACE);
 const isRatio = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 const isShellKey = (value: unknown): value is ShellKey =>

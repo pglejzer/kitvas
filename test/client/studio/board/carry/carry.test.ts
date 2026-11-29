@@ -9,11 +9,11 @@ import {
   type CarryPart,
   carryPart,
   mountCarry,
-  standIn,
 } from '../../../../../client/studio/board/carry/carry.ts';
+import { standIn } from '../../../../../client/studio/board/carry/drawn.ts';
 import type { Spare } from '../../../../../client/studio/board/carry/spare.ts';
 import type { Box, Point } from '../../../../../client/studio/canvas/zoom.ts';
-import { thingsOut } from '../../../../../client/studio/edit/board/across.ts';
+import { type Home, thingsOut } from '../../../../../client/studio/edit/board/across.ts';
 import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
@@ -164,6 +164,23 @@ const structure: Structure = {
 };
 /** After the element before it: where A and B each stood, as if the other had gone already. */
 const home = { anchor: `${P}/Text`, place: 'after' };
+// The owner's nav (FX4): Customers, Plans and Reports are the rows of a `.map` whose `li` holds
+// only the link; a plan's card holds its heading beside the list of its features.
+const ROW = 'sections/Nav:nav/ul/li';
+const LINK = `${ROW}/Link`;
+const PLAN = `${P}/Card`;
+const HEADING = `${PLAN}/Heading`;
+const rows: Structure = {
+  ...structure,
+  elements: [
+    // `row` as the structure map says it (`rowAt`): the row and its only child leave as an entry.
+    { ...entry(ROW), parent: 'sections/Nav:nav/ul', lists: [ROW], item: true, row: true },
+    { ...entry(LINK), parent: ROW, lists: [ROW], component: 'Link', row: true },
+    { ...entry(PLAN), lists: [PLAN], item: true, row: true },
+    { ...entry(HEADING), parent: PLAN, lists: [PLAN], component: 'Heading' },
+    { ...entry(`${PLAN}/ul`), parent: PLAN, lists: [PLAN] },
+  ],
+};
 
 test('elements carried out become a thing each, set down as they stood, each keeping its home', () => {
   const things = thingsOut({
@@ -175,12 +192,14 @@ test('elements carried out become a thing each, set down as they stood, each kee
     at: { x: 500, y: 300 },
     card: 390,
     copy: false,
+    path: undefined,
     structure,
     taken: ['Text1'],
     placeAt: (at) => at,
   });
   assert.deepEqual(things, [
-    { name: 'Text2', x: 500, y: 300, box: 100, card: 390, home },
+    // Up to the whole pixel, so the text keeps its lines.
+    { name: 'Text2', x: 500, y: 300, box: 101, card: 390, home },
     { name: 'Text3', x: 520, y: 350, box: 2560, card: 390, home },
   ]);
 });
@@ -195,6 +214,7 @@ test('several are set down from the top left of the box around them all, as the 
     at: { x: 500, y: 300 },
     card: 390,
     copy: true,
+    path: undefined,
     structure,
     taken: [],
     placeAt: (at) => at,
@@ -215,6 +235,7 @@ test('a copy has no home, and an element not found takes the palette box at the 
     at: { x: 5, y: 6 },
     card: 390,
     copy: true,
+    path: undefined,
     structure,
     taken: [],
     placeAt: (at) => at,
@@ -273,15 +294,16 @@ const said = (from: Frame, data: Posted): Event =>
 
 /**
  * The page: card a (the edit card and the lead) at 0, card b at 600, the frame of the thing Card1
- * below them, whose figure is 100 px wide at (450, 900). The board's requests answer `outcome`.
+ * below them, whose figure is 100 px wide at (450, 900), with its `home`. The board's requests
+ * answer `outcome`.
  */
-function page(state: Partial<EditorState> = {}, outcome = 'applied') {
+function page(state: Partial<EditorState> = {}, outcome = 'applied', home?: Home) {
   const a = card('a', 0);
   const b = card('b', 600);
   const t = card('t', 450, 880);
   const heard: Heard[] = [];
   const lays: [EditOp[], string][] = [];
-  const spare = { shown: [] as [number, string[]][], loads: 0, hides: 0 };
+  const spare = { shown: [] as [number, string[], number | undefined][], loads: 0, hides: 0 };
   let now = { on: true, zoom: 1, builds: 0, structure, ...state } as unknown as EditorState;
   const listeners = new Set<(next: EditorState, previous: EditorState) => void>();
   const store = {
@@ -304,7 +326,7 @@ function page(state: Partial<EditorState> = {}, outcome = 'applied') {
   };
   const ctx = { slug: 'hero', store, bridge } as unknown as EditorContext;
   const thing = {
-    thing: { name: 'Card1', x: 450, y: 900, box: 100, card: 390 },
+    thing: { name: 'Card1', x: 450, y: 900, box: 100, card: 390, ...(home ? { home } : {}) },
     frame: t.frame,
     figure: {
       getBoundingClientRect: () => ({ left: 450, top: 900, right: 550, bottom: 950, width: 100 }),
@@ -338,8 +360,8 @@ function page(state: Partial<EditorState> = {}, outcome = 'applied') {
     load: () => {
       spare.loads += 1;
     },
-    show: (width, ids) => {
-      spare.shown.push([width, [...ids]]);
+    show: (width, ids, item) => {
+      spare.shown.push([width, [...ids], item]);
       return Promise.resolve({ width: 120, height: 40 });
     },
     hide: () => {
@@ -373,6 +395,12 @@ const carryOf = (from: Frame, phase: CarryPhase, x: number, y: number): CarryMes
   alt: false,
 });
 
+/** The frame's `out` of one copy of a list element (FX4): copy `item` of a one-level list. */
+const copyOut = (from: Frame, id: string, item: number): CarryMessage => ({
+  ...carryOf(from, 'out', 410, 100),
+  source: { kind: 'move', ids: [id], item, path: [item] },
+});
+
 function pointer(type: string, x: number, y: number, buttons = 1, altKey = false): Event {
   return Object.assign(new Event(type, { cancelable: true }), {
     buttons,
@@ -388,7 +416,7 @@ function pointer(type: string, x: number, y: number, buttons = 1, altKey = false
 test('let go over the board, the element comes out as a thing in one request', async () => {
   const p = page();
   p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
-  assert.deepEqual(p.spare.shown, [[400, [A]]], 'the spare shows it at the card width');
+  assert.deepEqual(p.spare.shown, [[400, [A], undefined]], 'the spare shows it at the card width');
   assert.ok(p.a.marks.has('data-carried'), 'its frame keeps the pointer');
   await settled();
   window.dispatchEvent(pointer('pointermove', 500, 300));
@@ -414,6 +442,23 @@ test('let go over the board, the element comes out as a thing in one request', a
   assert.equal(p.heard.length, 4);
 });
 
+test("a table's row let go over the board writes nothing and shows again in its frame", async () => {
+  const table: Structure = {
+    ...structure,
+    elements: structure.elements.map((one) => (one.id === A ? { ...one, tag: 'tr' } : one)),
+  };
+  const p = page({ structure: table });
+  p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  assert.deepEqual(p.lays, []);
+  assert.deepEqual(
+    p.a.posted.map((one) => one.type),
+    ['carried', 'drop-back'],
+  );
+});
+
 test('a move on the board that is not written shows again in its frame: `drop-back`', async () => {
   const p = page({}, 'refused');
   p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
@@ -429,6 +474,35 @@ test('a move on the board that is not written shows again in its frame: `drop-ba
     ],
   );
   assert.equal(p.spare.hides, 1);
+});
+
+test('one copy of a list comes out by its path: the spare shows that copy, its frame hides it', async () => {
+  const p = page({ structure: rows });
+  // Reports, the third row of the nav: its entry leaves the array, and the thing keeps it as home.
+  p.carry.hear(p.a.frame, copyOut(p.a.frame, LINK, 2));
+  assert.deepEqual(p.spare.shown, [[400, [LINK], 2]]);
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  assert.deepEqual(kinds(p.a.posted), [['carried', 'taken']]);
+  const home = { anchor: LINK, place: 'after', path: [2] };
+  const anchor = 'board/Link1:div';
+  const thing = { op: 'addThing', name: 'Link1', x: 500, y: 300, box: 120, card: 400, home };
+  const move = { op: 'moveElement', id: LINK, anchor, place: 'first', path: [2] };
+  assert.deepEqual(p.lays, [[[thing, move], 'board.out.label']], 'as wide as its picture');
+});
+
+test('a part of a richer row stays in its page: nothing hides, nothing is given back', async () => {
+  const p = page({ structure: rows }, 'refused');
+  p.carry.hear(p.a.frame, copyOut(p.a.frame, HEADING, 1));
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  assert.deepEqual(kinds(p.a.posted), [['carried', 'dropped']]);
+  const anchor = 'board/Heading1:div';
+  const thing = { op: 'addThing', name: 'Heading1', x: 500, y: 300, box: 120, card: 400 };
+  const move = { op: 'moveElement', id: HEADING, anchor, place: 'first', path: [1] };
+  assert.deepEqual(p.lays, [[[thing, move], 'board.out.label']], 'its thing has no home');
 });
 
 test('a copy let go on the board leaves its frame as it is: no hiding, nothing to give back', async () => {
@@ -557,6 +631,20 @@ test("a thing's own element moves its thing: its frame lets go at once", () => {
     ['drop', 30, 30],
   ]);
   assert.deepEqual(p.lays, [], 'the board writes its place (`onPlaced`)');
+});
+
+test('a thing whose home is a copy of a list tells a card that list: Put back by a drag', () => {
+  const p = page({ structure: rows }, 'applied', { anchor: LINK, place: 'after', path: [2] });
+  p.carry.hear(p.t.frame, carryOf(p.t.frame, 'out', 120, 30));
+  window.dispatchEvent(pointer('pointermove', 700, 100));
+  nextFrame();
+  // With Alt it is a copy, which goes in as any element does.
+  window.dispatchEvent(pointer('pointermove', 710, 120, 1, true));
+  nextFrame();
+  assert.deepEqual(
+    p.b.posted.map((one) => one.source),
+    [{ kind: 'move', ids: [A], list: ROW }, { kind: 'move', ids: [A], copy: true }, null],
+  );
 });
 
 test("a thing's element let go in a card: its figure is held there until the card is ready", async () => {

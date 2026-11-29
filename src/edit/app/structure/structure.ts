@@ -15,9 +15,10 @@ import {
 } from '../../../drafts/index.ts';
 import type { KitComponent, KitStore, LoadedKit } from '../../../kit/index.ts';
 import { elementIds, readSites } from '../../../render/index.ts';
-import { KitvasError } from '../../../shared/index.ts';
+import { KitvasError, MAX_LIST_DEPTH } from '../../../shared/index.ts';
+import { rowAt } from '../../domain/carry/reads.ts';
 import { aroundOf, innerArrayAt } from '../../domain/list/nest.ts';
-import { ELEMENT_ID, fileOfId, hashOf, MAX_LIST_DEPTH } from '../../domain/ops.ts';
+import { ELEMENT_ID, fileOfId, hashOf } from '../../domain/ops.ts';
 import { contextOf, elementSpan, isMixed, parentOf } from '../../domain/structure/subtree.ts';
 import { offsetOf, openAt, plainText } from '../../domain/tsx/tsx-reader.ts';
 import type { Refusal } from '../../domain/types.ts';
@@ -49,6 +50,8 @@ export type StructureEntryView = {
   movable: Refusal | null;
   lists: string[] | null;
   item: boolean;
+  /** Carried out as a copy of its list, it leaves as a row (`rowAt`). */
+  row: boolean;
   accepts: boolean;
   mixed: boolean;
   interactive: boolean;
@@ -105,7 +108,7 @@ type FileContext = {
   ids: ReadonlyMap<number, string>;
 };
 type Standing = { movable: Refusal | null; root: 'section' | 'slot' | null };
-type Listed = { lists: string[] | null; item: boolean };
+type Listed = { lists: string[] | null; item: boolean; row: boolean };
 
 const validId = (id: string): boolean => id.length <= MAX_ID && ELEMENT_ID.test(id);
 
@@ -193,23 +196,33 @@ export const movableAt = (text: string, at: number): Refusal | null => standingO
  */
 function listedAt(context: FileContext, at: number): Listed {
   const { text, memo, ids } = context;
-  if (!inExpression(text, at, memo)) return { lists: [], item: false };
+  if (!inExpression(text, at, memo)) return { lists: [], item: false, row: false };
   const levels = aroundOf(text, at)?.levels;
-  if (levels === undefined) return { lists: [], item: false };
-  if (levels === null || levels.length > MAX_LIST_DEPTH) return { lists: null, item: false };
+  if (levels === undefined) return { lists: [], item: false, row: false };
+  if (levels === null || levels.length > MAX_LIST_DEPTH) {
+    return { lists: null, item: false, row: false };
+  }
   const lists: string[] = [];
   for (const level of levels) {
     const id = ids.get(level.root);
-    if (id === undefined || !validId(id)) return { lists: null, item: false };
+    if (id === undefined || !validId(id)) return { lists: null, item: false, row: false };
     lists.push(id);
   }
+  const row =
+    lists.length > 0 &&
+    rowAt(
+      text,
+      levels,
+      at,
+      levels.map(() => 0),
+    );
   const inner = levels[levels.length - 1];
-  if (inner === undefined || inner.root !== at) return { lists, item: false };
+  if (inner === undefined || inner.root !== at) return { lists, item: false, row };
   const first = innerArrayAt(
     levels,
     levels.slice(1).map(() => 0),
   );
-  return { lists, item: typeof first !== 'string' };
+  return { lists, item: typeof first !== 'string', row };
 }
 
 /** The build's ids of a file's elements and their `<`; none when the file does not compile. */
@@ -226,6 +239,38 @@ async function sitesOf(compiler: EditCompiler, text: string, file: string): Prom
   });
 }
 
+/**
+ * Each file's entries as last read, by the draft's folder and the file: the same text on the same
+ * kit gives the same entries, so a read after an edit works only on the files it changed.
+ */
+const kept = new Map<
+  string,
+  { text: string; kit: string | undefined; entries: StructureEntryView[] }
+>();
+
+/** Every element of one file, in the build's order; none when the file does not compile. */
+async function fileEntries(
+  compiler: EditCompiler,
+  kit: LoadedKit | null,
+  place: string,
+  file: string,
+  text: string,
+): Promise<StructureEntryView[]> {
+  const known = kept.get(place);
+  if (known?.text === text && known.kit === kit?.hash) return known.entries;
+  const sites = await sitesOf(compiler, text, file);
+  const context: FileContext = {
+    text,
+    file,
+    kit,
+    memo: new Map<number, boolean>(),
+    ids: new Map(sites.map((site) => [site.at, site.id])),
+  };
+  const entries = sites.flatMap((site) => entryOf(context, site) ?? []);
+  kept.set(place, { text, kit: kit?.hash, entries });
+  return entries;
+}
+
 /** One element as the structure lists it; `null` when the reader finds no element there. */
 function entryOf(context: FileContext, site: Site): StructureEntryView | null {
   const { text, file, kit } = context;
@@ -234,7 +279,7 @@ function entryOf(context: FileContext, site: Site): StructureEntryView | null {
   if (span === null || open === null || !validId(site.id)) return null;
   const component = catalogComponent(kit, site.tag);
   const { movable, root } = standingOf(text, site.at);
-  const { lists, item } = listedAt(context, site.at);
+  const { lists, item, row } = listedAt(context, site.at);
   return {
     id: site.id,
     file,
@@ -250,6 +295,7 @@ function entryOf(context: FileContext, site: Site): StructureEntryView | null {
     movable,
     lists,
     item,
+    row,
     accepts: acceptsChildren(site.tag, component),
     mixed: isMixed(text, site.at),
     interactive: isInteractive(site.tag, component),
@@ -307,28 +353,18 @@ export async function readStructure(deps: StructureDeps, slug: string): Promise<
   }
 
   const elements: StructureEntryView[] = [];
+  const dir = deps.drafts.dir(slug);
   for (const file of inPageOrder(
     [...texts.keys()],
     sections.map((section) => section.id),
   )) {
     const text = texts.get(file) ?? '';
-    const sites = await sitesOf(deps.compiler, text, file);
-    const context: FileContext = {
-      text,
-      file,
-      kit,
-      memo: new Map<number, boolean>(),
-      ids: new Map(sites.map((site) => [site.at, site.id])),
-    };
-    for (const site of sites) {
-      const entry = entryOf(context, site);
-      if (entry !== null) elements.push(entry);
-    }
+    elements.push(...(await fileEntries(deps.compiler, kit, `${dir}\0${file}`, file, text)));
   }
   return {
     version,
     // Forward slashes on every system, so the path pastes into an editor or a terminal.
-    folder: `${deps.drafts.dir(slug).replaceAll('\\', '/')}/${base}`,
+    folder: `${dir.replaceAll('\\', '/')}/${base}`,
     etags,
     elements,
     sections: sectionElements(sections, elements),

@@ -5,7 +5,8 @@
 // A drag of the frame's own pointer that goes past the frame's view is carried (plan 31, CB2):
 // the page owns it from there. The frame tells the page where the pointer is (`carry`), shows no
 // slot until the pointer is back, and drops nothing itself; the page ends it (`carried`), and when
-// it took a move out of the page (`taken`), the frame hides what it dragged until its build.
+// it took a move out of the page (`taken`), the frame hides what it dragged until its build. A
+// move carries its pressed copy, and a list item past the view goes as a move of its copy (FX4).
 
 import { samePath } from '../../../src/shared/values/paths.ts';
 import type { CopyRef, EditFrameMessage } from '../../channel/edit-protocol.ts';
@@ -13,7 +14,7 @@ import type { Carried, CarryPhase, DragSource } from '../../channel/structure-pr
 import { rectOf } from '../page/rect.ts';
 import type { GestureEnd, GestureLog } from './gesture/gesture-log.ts';
 import type { ListSlot } from './slots/item-slots.ts';
-import { type Box, distance, type Point, type Slot } from './slots/slots.ts';
+import { type Box, distance, type Point, type Slot, samePlace } from './slots/slots.ts';
 
 /** A press becomes a drag or a rectangle once the pointer is more than this far, on the screen. */
 export const THRESHOLD = 4;
@@ -59,10 +60,6 @@ export type PressInput = {
   copy(id: string): Copy;
 };
 
-function pickOf(input: PressInput, id: string): Picked {
-  return { id, ...input.copy(id) };
-}
-
 /** `null` for an item the page cannot count in its lists: it has no path to name. */
 function itemPress(input: PressInput, id: string): Press | null {
   const copy = input.copy(id);
@@ -107,14 +104,14 @@ export function pressOf(input: PressInput): Press {
   if (grabbed !== undefined && movable(grabbed)) {
     const ids = runOf(input, grabbed, chosen);
     const copy = input.copy(grabbed);
-    // One of several copies: the pressed one may be another than the chosen one, so it is picked.
-    const again = ids.length === 1 && copy.item !== undefined;
+    // A copy of several or in a list: the pressed one, which a carry takes, is picked (plan 31).
+    const again = ids.length === 1 && (copy.item !== undefined || copy.path !== undefined);
     return { kind: 'move', ids, pick: again ? { id: grabbed, ...copy } : null };
   }
   for (const id of path) {
     const press = item(id) ? itemPress(input, id) : null;
     if (press) return press;
-    if (movable(id)) return { kind: 'move', ids: [id], pick: pickOf(input, id) };
+    if (movable(id)) return { kind: 'move', ids: [id], pick: { id, ...input.copy(id) } };
     if (input.section(id)) break;
   }
   return { kind: 'rect' };
@@ -122,28 +119,6 @@ export function pressOf(input: PressInput): Press {
 
 /** Where an element stands: its parent's id (`null` at the top) and that parent's children. */
 export type Family = { parent: string | null; row: readonly string[] };
-
-/**
- * The slot is where the dragged run of siblings (`ids`, in order) already stands: before the
- * element after it, after the one before it, or first or last in its parent while it is that.
- */
-export function samePlace(
-  ids: readonly string[],
-  slot: Pick<Slot, 'anchor' | 'place'>,
-  { parent, row }: Family,
-): boolean {
-  const first = ids[0];
-  const last = ids.at(-1);
-  if (first === undefined || last === undefined) return false;
-  const from = row.indexOf(first);
-  const to = row.indexOf(last);
-  // Anything but one run of neighbours has no single place to compare with.
-  if (from < 0 || to - from + 1 !== ids.length) return false;
-  if (slot.place === 'before') return row[to + 1] === slot.anchor;
-  if (slot.place === 'after') return from > 0 && row[from - 1] === slot.anchor;
-  if (parent !== slot.anchor) return false;
-  return slot.place === 'first' ? from === 0 : to === row.length - 1;
-}
 
 /**
  * One copy of a list item on its way to another place: copy `item` of the elements that carry
@@ -223,9 +198,16 @@ export type Session = {
 
 /**
  * A drag. `own`: of the frame's own pointer (a forwarded one is the page's). `out`: that pointer
- * is past the frame's view, where it was last; `null` while it is in.
+ * is past the frame's view, where it was last; `null` while it is in. `item`: the list item a
+ * carried copy began as (FX4), which it is again once the pointer is back in the view.
  */
-type DragState = { kind: 'drag'; source: DragSource; own: boolean; out: Point | null };
+type DragState = {
+  kind: 'drag';
+  source: DragSource;
+  own: boolean;
+  out: Point | null;
+  item?: ItemSource;
+};
 
 type State =
   | { kind: 'idle' }
@@ -337,21 +319,39 @@ export function createSession(env: SessionEnv): Session {
     // First, so the panels follow the element before it goes anywhere.
     if (press.pick) env.post({ ...head, type: 'pick', ...press.pick, add: false, double: false });
     if (press.kind === 'move') {
-      const source: DragSource = { kind: 'move', ids: [...press.ids] };
+      // The pressed copy of one element goes along: a carry out of the page takes that one.
+      const { item, path }: Copy = press.pick ?? {};
+      const source: DragSource = {
+        kind: 'move',
+        ids: [...press.ids],
+        ...(item === undefined ? {} : { item }),
+        ...(path === undefined ? {} : { path: [...path] }),
+      };
       state = { kind: 'drag', source, own: true, out: null };
       env.log?.step('drag');
       env.started(source);
       return;
     }
-    const source: ItemSource = {
-      kind: 'item',
-      id: press.id,
-      item: press.item,
-      from: [...press.from],
-    };
+    const { id, item, from } = press;
+    const source: ItemSource = { kind: 'item', id, item, from: [...from] };
     state = { kind: 'item', source };
     env.log?.step('item');
     env.started(source);
+  }
+
+  /** The pointer of a carried drag is in the view again: the list item it began as, or the drag. */
+  function inView(drag: DragState): State {
+    if (drag.item === undefined) return { ...drag, out: null };
+    env.log?.step('item');
+    return { kind: 'item', source: drag.item };
+  }
+
+  function show(point: Point): void {
+    if (state.kind === 'drag') env.indicate(slotFor(state.source, point));
+    if (state.kind === 'item') {
+      const offer = env.itemSlot(point, state.source);
+      env.indicate(lineOf(state.source, offer.slot), offer.lists);
+    }
   }
 
   function move(point: Point): void {
@@ -359,19 +359,23 @@ export function createSession(env: SessionEnv): Session {
       if (!passed(state.start, point, env.scale())) return;
       start(state.press, state.origin, state.add);
     }
-    if (state.kind === 'drag' && state.own && distance(point, env.view()) > 0) {
+    const outside = distance(point, env.view()) > 0;
+    // A list item past the view goes on as a move of its copy, which the page may take out (FX4).
+    if (state.kind === 'item' && outside) {
+      const { id, item, from } = state.source;
+      const source: DragSource = { kind: 'move', ids: [id], item, path: [...from] };
+      state = { kind: 'drag', source, own: true, out: null, item: state.source };
+      env.log?.step('drag');
+    }
+    if (state.kind === 'drag' && state.own && outside) {
       moveOut(state, point);
       return;
     }
     if (state.kind === 'drag' && state.out) {
-      state = { ...state, out: null };
       carry('in', state.source, point);
+      state = inView(state);
     }
-    if (state.kind === 'drag') env.indicate(slotFor(state.source, point));
-    if (state.kind === 'item') {
-      const offer = env.itemSlot(point, state.source);
-      env.indicate(lineOf(state.source, offer.slot), offer.lists);
-    }
+    show(point);
     if (state.kind === 'rect') {
       const rect = rectTo(state.origin, point);
       env.outline(rect, env.taken(rect).boxes);
@@ -390,8 +394,10 @@ export function createSession(env: SessionEnv): Session {
       return;
     }
     // Posted first: the write must not depend on the preview going well.
-    env.post({ ...head, type: 'drop', source, anchor: slot.anchor, place: slot.place });
-    env.preview(source, slot);
+    const at = slot.path === undefined ? {} : { path: [...slot.path] };
+    env.post({ ...head, type: 'drop', source, anchor: slot.anchor, place: slot.place, ...at });
+    // A place in the list a thing's element goes home to shows with the build (FX4).
+    if (slot.path === undefined) env.preview(source, slot);
     env.log?.end('released', true);
   }
 
@@ -441,8 +447,7 @@ export function createSession(env: SessionEnv): Session {
         tell(ending.source, point, 'released');
         return;
       }
-      // Read before the gesture is put away, which removes the indicator, the outlines and the
-      // dimming.
+      // Read before the gesture is put away, which takes the indicator, outlines and dimming.
       const slot = ending.kind === 'drag' ? slotFor(ending.source, point) : null;
       const place = ending.kind === 'item' ? env.itemSlot(point, ending.source).slot : null;
       const picks = ending.kind === 'rect' ? env.taken(rectTo(ending.origin, point)).picks() : [];
@@ -479,8 +484,8 @@ export function createSession(env: SessionEnv): Session {
       if (state.kind !== 'drag' || !state.out) return false;
       if (how === 'back') {
         const at = state.out;
-        state = { ...state, out: null };
-        env.indicate(slotFor(state.source, at));
+        state = inView(state);
+        show(at);
         return false;
       }
       putAway();

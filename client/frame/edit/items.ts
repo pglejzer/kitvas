@@ -4,11 +4,9 @@
 // the copies it outlines, and the inline text edit takes one of them. The rules are pure over
 // plain values; the readers of the page come last.
 
-import { MAX_INLINE_TEXT, MAX_LIST_DEPTH } from '../../channel/edit-protocol.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths.ts';
+import { MAX_INLINE_TEXT } from '../../channel/edit-protocol.ts';
 import { elementsWith } from './tree.ts';
-
-/** The largest place the protocol carries (its `isItem`). */
-const MAX_PLACE = 10_000;
 
 /** The copies the page chose (`select`'s `copies`): for each id, the places of its chosen ones. */
 export type Chosen = ReadonlyMap<string, readonly number[]>;
@@ -123,7 +121,7 @@ export function copyPath<T>(
 
 /** A path the protocol carries: no deeper than its lists go, every place within its bound. */
 export const carried = (path: readonly number[]): boolean =>
-  path.length <= MAX_LIST_DEPTH && path.every((place) => place <= MAX_PLACE);
+  path.length <= MAX_LIST_DEPTH && path.every((place) => place <= MAX_LIST_PLACE);
 
 /**
  * What a message says of the copy `element`, one of `copies` (the elements that carry its id):
@@ -140,7 +138,7 @@ export function copyOf<T>(
   const item = placeAmong(element, copies);
   const path = lists && lists.length > 0 ? copyPath(element, lists, read) : null;
   return {
-    ...(item === undefined || item > MAX_PLACE ? {} : { item }),
+    ...(item === undefined || item > MAX_LIST_PLACE ? {} : { item }),
     ...(path !== null && carried(path) ? { path } : {}),
   };
 }

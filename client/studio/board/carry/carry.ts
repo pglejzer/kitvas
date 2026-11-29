@@ -6,16 +6,16 @@
 // time Alt changes). Over the board the elements show from the spare frame (`spare.ts`) at the
 // pointer and snap as a moved thing does; let go there, the elements come out of the page, a thing
 // each, set down as they stood (Alt: a copy), and the picture stays until the first new thing's
-// frame draws it; a move's frame hides them at once (`taken`). A thing's own element moves its thing over the board, and over a card it goes
-// into the page, where the thing's figure stays until that card shows the new build (a copy: the
-// figure goes back to its place). Everything is read at the start; then one transform a frame.
+// frame draws it; a move's frame hides them at once (`taken`), one copy of a list only when its
+// entry leaves the array (FX4, `carriedAs`). A thing's own element moves its thing over the board,
+// and over a card it goes into the page, where the thing's figure stays until that card shows the
+// new build (a copy: the figure goes back to its place); one whose home is in a list is offered
+// that list's places there. Everything is read at the start; then one transform a frame.
 //
 // `carryPart` is the board's side (`board.ts` wires it): a label's move (`../guides.ts`) on a
-// thing's figure or on the spare's picture. `standIn` shows a palette component's catalog preview
-// on its new thing until the thing's frame draws it.
+// thing's figure or on the spare's picture. Waiting for a frame to draw is `drawn.ts`.
 
 import type { EditFrameMessage } from '../../../channel/edit-protocol.ts';
-import type { FrameMessage } from '../../../channel/protocol.ts';
 import type { Carried, DragSource } from '../../../channel/structure-protocol.ts';
 import type { Canvas } from '../../canvas/canvas.ts';
 import { frameWidth } from '../../canvas/card-list.ts';
@@ -23,21 +23,27 @@ import { cardAt, type PageRect } from '../../canvas/card-rules.ts';
 import { contentCorner } from '../../canvas/frame-link.ts';
 import type { Box, Point } from '../../canvas/zoom.ts';
 import { getSubtree } from '../../edit/api.ts';
-import { outOps, sourcesOf, thingsOut } from '../../edit/board/across.ts';
+import {
+  boundOf,
+  carriedAs,
+  homeList,
+  outOps,
+  sourcesOf,
+  thingsOut,
+} from '../../edit/board/across.ts';
 import type { BoardEditing } from '../../edit/board/board-edit.ts';
 import type { EditorContext } from '../../edit/context.ts';
 import { dragTo, toFramePoint } from '../../edit/select/forward.ts';
 import { text } from '../../edit/texts.ts';
-import { type Frame, frameMessage, sendEdit } from '../../frames.ts';
+import { toast } from '../../edit/toast.ts';
+import { type Frame, sendEdit } from '../../frames.ts';
 import type { BoardView } from '../board.ts';
 import { moveThings, type ThingMoveDeps } from '../guides.ts';
 import { keysOf, type MoveKeys } from '../move.ts';
 import { worldPoint } from '../place.ts';
+import { drawnBy, waitFor } from './drawn.ts';
 import { type CarryEvent, type CarryState, carryStep, type Effect, type Over } from './rules.ts';
 import type { Spare } from './spare.ts';
-
-/** A figure held over a card, or a picture, waits at most this long for the frame that draws. */
-export const HOLD_MS = 5_000;
 
 // The board's side.
 
@@ -130,47 +136,6 @@ export type CarryDeps = {
   editing: Pick<BoardEditing, 'lay'>;
 };
 
-/** Settles at the first message of `frame` that `hears` takes, or after `HOLD_MS`. */
-function waitFor(frame: Frame, hears: (message: FrameMessage) => boolean): Promise<void> {
-  return new Promise((done) => {
-    const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), HOLD_MS);
-    stop.signal.addEventListener('abort', () => {
-      clearTimeout(timer);
-      done();
-    });
-    window.addEventListener(
-      'message',
-      (event) => {
-        const heard = frameMessage([frame], event);
-        if (heard && hears(heard.message)) stop.abort();
-      },
-      { signal: stop.signal },
-    );
-  });
-}
-
-/** The thing's frame drew it (a box of some width), or the time is up. */
-const drawnBy = (frame: Frame | undefined): Promise<void> =>
-  frame
-    ? waitFor(frame, (message) => message.type === 'box' && message.width > 0)
-    : Promise.resolve();
-
-/**
- * A palette component dropped on the board: its catalog preview (`src`) stands in the figure of the
- * new thing `name` until the thing's frame draws it.
- */
-export function standIn(view: BoardView, name: string, src: string): void {
-  const figure = view.things().find((one) => one.thing.name === name)?.figure;
-  if (!figure) return;
-  const picture = document.createElement('img');
-  picture.className = 'board-stand';
-  picture.alt = '';
-  picture.src = src;
-  figure.append(picture);
-  void drawnBy(view.frameOf(name)).then(() => picture.remove());
-}
-
 /** A frame a carry can go into, its box on the page and its own corner, read at the start. */
 type Target = { frame: Frame; rect: PageRect; corner: { left: number; top: number } };
 
@@ -182,6 +147,10 @@ type Run = {
   ids: readonly string[];
   /** The thing whose element it is: its figure goes with the pointer. */
   thing: string | null;
+  /** That element's home is in a list: the list's root, whose places a card offers (FX4). */
+  list: string | undefined;
+  /** A part of a list that stays in the page while a copy of it goes (`carriedAs`, FX4). */
+  stays: boolean;
   zoom: number;
   /** The source frame's corner on the page: its points are in its own pixels. */
   corner: { left: number; top: number };
@@ -205,8 +174,12 @@ type Run = {
 const isMove = (event: CarryEvent): boolean =>
   event.kind === 'frame-move' || event.kind === 'page-move';
 
-/** What a card is told the carry brings: with Alt held a copy, which that card's drop says. */
-const sourceOf = (now: Run): DragSource => (now.copy ? { ...now.drag, copy: true } : now.drag);
+/**
+ * What a card is told the carry brings: with Alt held a copy, which that card's drop says; a
+ * thing's element whose home is in a list, that list (Put back by a drag, FX4).
+ */
+const sourceOf = ({ copy, drag, list }: Run): DragSource =>
+  copy ? { ...drag, copy: true } : list === undefined ? drag : { ...drag, list };
 
 export function mountCarry(deps: CarryDeps): Carry {
   const { ctx, view, spare } = deps;
@@ -262,13 +235,17 @@ export function mountCarry(deps: CarryDeps): Carry {
   async function takeOut(now: Run, at: Point): Promise<void> {
     const { structure } = ctx.store.get();
     let applied = false;
-    if (structure !== null) {
+    // A part of a table or of a drawing draws only inside it: nothing is written, the note says why.
+    const bound = structure && boundOf(now.ids, structure);
+    if (bound) toast(ctx.main, text(`board.bound.${bound}`));
+    if (structure !== null && !bound) {
       const things = thingsOut({
         ids: now.ids,
         boxes: await now.boxes,
         at,
         card: widthOf(now.source),
         copy: now.copy,
+        path: now.drag.path,
         structure,
         taken: view.things().map((one) => one.thing.name),
         placeAt: (point, card) => view.placeAt(point, card),
@@ -277,7 +254,7 @@ export function mountCarry(deps: CarryDeps): Carry {
       const answers = now.copy
         ? await Promise.all(now.ids.map((id) => getSubtree(ctx.slug, id)))
         : [];
-      const ops = outOps(now.ids, things, now.copy, sourcesOf(answers));
+      const ops = outOps(now.ids, things, now.copy, sourcesOf(answers), now.drag.path);
       const count = now.ids.length;
       const label = text(now.copy ? 'board.copy.label' : 'board.out.label', { count });
       const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
@@ -285,7 +262,7 @@ export function mountCarry(deps: CarryDeps): Carry {
       const [first] = things;
       if (applied && first) await drawnBy(view.frameOf(first.name));
     }
-    if (!applied && !now.copy) sendEdit(now.source, { type: 'drop-back' });
+    if (!applied && !now.copy && !now.stays) sendEdit(now.source, { type: 'drop-back' });
     if (now.turn === turns) spare.hide();
   }
 
@@ -302,7 +279,7 @@ export function mountCarry(deps: CarryDeps): Carry {
       const at = board ? board.drop(dx, dy, now.keys) : { x: now.lead.x + dx, y: now.lead.y + dy };
       if (thing !== null) return;
       // A move leaves the page at once: its frame hides the elements until the build.
-      send(source, now.copy ? 'dropped' : 'taken');
+      send(source, now.copy || now.stays ? 'dropped' : 'taken');
       void takeOut(now, at);
       return;
     }
@@ -406,11 +383,12 @@ export function mountCarry(deps: CarryDeps): Carry {
     const { source: drag } = message;
     const [first] = drag.kind === 'move' ? drag.ids : [];
     if (drag.kind !== 'move' || first === undefined) return;
-    const { zoom: read } = ctx.store.get();
+    const { zoom: read, structure } = ctx.store.get();
     const zoom = read > 0 ? read : 1;
     const corner = contentCorner(frame, zoom);
     const at = { x: corner.left + message.x * zoom, y: corner.top + message.y * zoom };
-    const thing = view.byFrame(frame)?.thing.name ?? null;
+    const placed = view.byFrame(frame);
+    const thing = placed?.thing.name ?? null;
     turns += 1;
     const now: Run = {
       state: { phase: 'carrying', source: drag, from: frame.channel, over: { kind: 'source' }, at },
@@ -418,6 +396,8 @@ export function mountCarry(deps: CarryDeps): Carry {
       drag,
       ids: drag.ids,
       thing,
+      list: placed && structure ? homeList(placed.thing, structure) : undefined,
+      stays: structure !== null && carriedAs(first, drag.path, structure) === 'copy',
       zoom,
       corner,
       start: at,
@@ -442,8 +422,13 @@ export function mountCarry(deps: CarryDeps): Carry {
     } else {
       // Its frame may still hold the pointer: it keeps taking it while the other frames do not.
       frame.element.toggleAttribute('data-carried', true);
-      now.boxes = Promise.all(drag.ids.map((id) => deps.canvas.locate(frame, id)));
-      void spare.show(widthOf(frame), drag.ids).then((size) => {
+      const shown = spare.show(widthOf(frame), drag.ids, drag.item);
+      // `locate` finds the first copy of an id: one copy of a list is as big as its picture.
+      now.boxes =
+        drag.item === undefined
+          ? Promise.all(drag.ids.map((id) => deps.canvas.locate(frame, id)))
+          : shown.then((size) => [size && { x: 0, y: 0, ...size }]);
+      void shown.then((size) => {
         if (run !== now) return;
         const box = { ...now.lead, width: size?.width ?? 0, height: size?.height ?? 0 };
         now.board = view.carry({ box, picture: spare.picture });

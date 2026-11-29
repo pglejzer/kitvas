@@ -87,6 +87,11 @@ test('home, variant and fit read back, are kept by add and place, and a bad one 
   assert.deepEqual(placeThing(board, 'Quote', 5, 6)?.things, [{ ...marked, x: 5, y: 6 }]);
   const bad = { ...marked, home: { anchor: 'a', place: 'beside' } };
   assert.deepEqual(readBoard({ schemaVersion: 1, things: [bad] }), EMPTY_BOARD);
+  // The copy of the lists its element stood in (plan 31): a place in each, read back as it is.
+  const listed: Thing = { ...QUOTE, home: { anchor: 'a', place: 'first', path: [2, 0] } };
+  assert.deepEqual(readBoard({ schemaVersion: 1, things: [listed] }).things, [listed]);
+  const negative = { ...QUOTE, home: { anchor: 'a', place: 'first', path: [-1] } };
+  assert.deepEqual(readBoard({ schemaVersion: 1, things: [negative] }), EMPTY_BOARD);
   assert.deepEqual(
     readBoard({ schemaVersion: 1, things: [{ ...QUOTE, fit: false }] }),
     EMPTY_BOARD,

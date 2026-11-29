@@ -8,32 +8,22 @@
 // string, a comment, a regular expression or JSX text.
 
 import type { OffsetMap } from '../types.ts';
+import {
+  compareNames,
+  editStatement,
+  newImport,
+  type Spec,
+  type Splice,
+  type Statement,
+  spliced,
+} from './import-edit.ts';
 import { isSpace, openAt, openingTags, skipRegex, skipString } from './tsx-reader.ts';
 
 /** A name written as code, and where. */
 type Word = { name: string; at: number; end: number };
 type Scanner = { text: string; tags: ReadonlySet<number>; words: Word[] };
-/** One name of `import { … }`: `Card`, `Card as Box`, `type CardProps`. */
-type Spec = { start: number; end: number; imported: string; local: string; type: boolean };
-type Statement = {
-  /** From `import` to the end of its `;`, or of the quote without one. */
-  start: number;
-  end: number;
-  source: string;
-  quote: string;
-  semicolon: boolean;
-  typeOnly: boolean;
-  /** `import { … } from` with no default or namespace name beside the braces. */
-  bracesOnly: boolean;
-  /** The braces (offsets of `{` and `}`) and their names; `null` without braces. */
-  named: { open: number; close: number; specs: Spec[] } | null;
-  /** The braces hold something this file does not read (a comment): never edited. */
-  unreadable: boolean;
-  /** Every name the statement binds in the file. */
-  locals: string[];
-};
-type Facts = { statements: Statement[]; uses: Set<string>; declared: Set<string> };
-type Splice = { start: number; end: number; text: string };
+/** `reads`: each name `uses` holds, where it is written (a tag root just after its `<`). */
+type Facts = { statements: Statement[]; uses: Set<string>; declared: Set<string>; reads: Word[] };
 
 const WORD = /[\w$\u0080-￿]+/y;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
@@ -206,12 +196,20 @@ function readImport(text: string, at: number): Statement | null {
     bracesOnly: clause.startsWith('{'),
     named: null,
     unreadable: false,
+    defaultName: null,
+    namespace: null,
     locals: [],
   };
   const first = /^[A-Za-z_$][\w$]*/.exec(clause)?.[0];
-  if (first !== undefined) statement.locals.push(first);
+  if (first !== undefined) {
+    statement.defaultName = first;
+    statement.locals.push(first);
+  }
   const namespace = /\*\s*as\s+([A-Za-z_$][\w$]*)/.exec(clause)?.[1];
-  if (namespace !== undefined) statement.locals.push(namespace);
+  if (namespace !== undefined) {
+    statement.namespace = namespace;
+    statement.locals.push(namespace);
+  }
   const open = clause.indexOf('{');
   if (open >= 0) {
     const close = clauseAt + clause.indexOf('}');
@@ -264,21 +262,35 @@ function factsOf(text: string): Facts {
   const inImport = (at: number): boolean =>
     statements.some((statement) => at >= statement.start && at < statement.end);
   const uses = new Set<string>();
+  const reads: Word[] = [];
   for (const at of tags) {
     const root = tagRoot(openAt(text, at)?.name ?? '');
-    if (root !== null) uses.add(root);
+    if (root === null) continue;
+    uses.add(root);
+    reads.push({ name: root, at: at + 1, end: at + 1 + root.length });
   }
   const declared = new Set<string>();
   scan.words.forEach((word, index) => {
     if (inImport(word.at) || isProperty(text, word) || isKey(text, word)) return;
     uses.add(word.name);
+    reads.push(word);
     const next = scan.words[index + 1];
     if (DECLARES.has(word.name) && next !== undefined) {
       if (/^[\s*]*$/.test(text.slice(word.end, next.at))) declared.add(next.name);
     }
   });
-  return { statements, uses, declared };
+  return { statements, uses, declared, reads };
 }
+
+/** The file's import statements, as `import-edit.ts` reads and changes them. */
+export const importStatements = (text: string): Statement[] => factsOf(text).statements;
+
+/**
+ * Every name the file writes as code, each time and where: the words `usedKitComponents` counts
+ * (outside strings, comments, JSX text and imports; never a property or a key) and the JSX tag
+ * roots. Names in types count too.
+ */
+export const codeNames = (text: string): readonly Word[] => factsOf(text).reads;
 
 /** Names the file defines itself: declarations, and imports from anywhere but the kit entry. */
 function boundNames(facts: Facts, entry: string): Set<string> {
@@ -300,134 +312,10 @@ export function usedKitComponents(text: string, kitNames: ReadonlySet<string>): 
   return new Set([...facts.uses].filter((name) => kitNames.has(name) && !bound.has(name)));
 }
 
-/** Case-blind first, so `Badge` comes before `button` and `ICON` beside `Icon`. */
-function compareNames(a: string, b: string): number {
-  const [x, y] = [a.toLowerCase(), b.toLowerCase()];
-  return x === y ? Number(a > b) - Number(a < b) : Number(x > y) - Number(x < y);
-}
-
-/** What stands between two names: the file's own, else `, ` (`,` and the indent if multi-line). */
-function separatorOf(text: string, named: NonNullable<Statement['named']>): string {
-  const [first, second] = named.specs;
-  if (first !== undefined && second !== undefined) return text.slice(first.end, second.start);
-  const lead = text.slice(named.open + 1, first?.start ?? named.close);
-  return lead.includes('\n') ? `,${lead}` : ', ';
-}
-
-/** The statement with its line, when it stands alone on the line; else the statement only. */
-function lineRemoval(text: string, statement: Statement): Splice {
-  const indent = /[ \t]*$/.exec(text.slice(0, statement.start))?.[0].length ?? 0;
-  const start = statement.start - indent;
-  const rest = /^[ \t]*(?:\r?\n|$)/.exec(text.slice(statement.end))?.[0].length;
-  const alone = (start === 0 || text.charAt(start - 1) === '\n') && rest !== undefined;
-  return alone
-    ? { start, end: statement.end + (rest ?? 0), text: '' }
-    : { start: statement.start, end: statement.end, text: '' };
-}
-
-/**
- * The splices of one `import { … } from '<entry>'`: unused kit names out with one separator each,
- * `additions` in before the first kept name that sorts after them (or after the last).
- */
-function editStatement(
-  text: string,
-  statement: Statement,
-  named: NonNullable<Statement['named']>,
-  drop: (spec: Spec) => boolean,
-  additions: readonly string[],
-): Splice[] {
-  const { specs } = named;
-  const kept = specs.map((spec) => !drop(spec));
-  const last = kept.lastIndexOf(true);
-  const sep = separatorOf(text, named);
-  if (last < 0) {
-    if (additions.length === 0) return [lineRemoval(text, statement)];
-    const [first, final] = [specs[0], specs.at(-1)];
-    return first === undefined || final === undefined
-      ? [{ start: named.open + 1, end: named.close, text: ` ${additions.join(', ')} ` }]
-      : [{ start: first.start, end: final.end, text: additions.join(sep) }];
-  }
-  const splices: Splice[] = [];
-  specs.forEach((spec, i) => {
-    if (kept[i] === true) return;
-    // A name before a kept one goes with the separator after it; one after the last kept name
-    // with the separator before it, so the list keeps its trailing comma or its lack of one.
-    const following = specs[i + 1];
-    const preceding = specs[i - 1];
-    if (i < last && following !== undefined) {
-      splices.push({ start: spec.start, end: following.start, text: '' });
-    } else if (preceding !== undefined) {
-      splices.push({ start: preceding.end, end: spec.end, text: '' });
-    }
-  });
-  const before = new Map<number, string[]>();
-  const tail: string[] = [];
-  for (const name of additions) {
-    const index = specs.findIndex((spec, i) => kept[i] && compareNames(spec.imported, name) > 0);
-    if (index < 0) tail.push(name);
-    else before.set(index, [...(before.get(index) ?? []), name]);
-  }
-  for (const [index, names] of before) {
-    const at = specs[index]?.start ?? named.close;
-    splices.push({ start: at, end: at, text: names.map((name) => name + sep).join('') });
-  }
-  const end = specs[last]?.end ?? named.close;
-  if (tail.length > 0) splices.push({ start: end, end, text: tail.map((n) => sep + n).join('') });
-  return splices;
-}
-
-/** A new `import { … } from '<entry>';` after the last import, or at the top without one. */
-function newImport(
-  text: string,
-  statements: readonly Statement[],
-  names: readonly string[],
-  entry: string,
-): Splice {
-  const newline = text.includes('\r\n') ? '\r\n' : '\n';
-  let last: Statement | null = null;
-  for (const statement of statements) {
-    if (last === null || statement.end > last.end) last = statement;
-  }
-  const quote = last?.quote ?? "'";
-  const semicolon = last === null || last.semicolon ? ';' : '';
-  const line = `import { ${names.join(', ')} } from ${quote}${entry}${quote}${semicolon}`;
-  if (last === null) {
-    const blank = text === '' || text.startsWith('\n') || text.startsWith('\r\n');
-    return { start: 0, end: 0, text: line + newline + (blank ? '' : newline) };
-  }
-  const lineEnd = text.indexOf('\n', last.end);
-  let at = lineEnd < 0 ? text.length : lineEnd;
-  if (lineEnd > 0 && text.charAt(lineEnd - 1) === '\r') at = lineEnd - 1;
-  return { start: at, end: at, text: newline + line };
-}
-
-function spliced(text: string, splices: readonly Splice[]): { text: string; moved: OffsetMap } {
-  // An insert sorts before a removal that starts at the same offset.
-  const sorted = [...splices].sort((x, y) => x.start - y.start || x.end - y.end);
-  let out = '';
-  let cursor = 0;
-  for (const splice of sorted) {
-    out += text.slice(cursor, splice.start) + splice.text;
-    cursor = splice.end;
-  }
-  out += text.slice(cursor);
-  const moved: OffsetMap = (old) => {
-    if (old < 0 || old > text.length) return null;
-    let shift = 0;
-    for (const splice of sorted) {
-      if (old < splice.start) break;
-      if (old < splice.end) return null;
-      shift += splice.text.length - (splice.end - splice.start);
-    }
-    return old + shift;
-  };
-  return { text: out, moved };
-}
-
 /**
  * The text with its `import { … } from '<entry>'` naming exactly the used kit components: missing
  * ones added in sorted place, unused ones removed (an aliased name is kept while its alias is used),
- * the line removed when it names nothing and added after the last import when there was none.
+ * the line removed when it names nothing and added with the packages when there was none (`newImport`).
  * Names that are not kit components (`type CardProps`, constants) stay as written. A kit import
  * this file cannot read (a comment between the names) leaves the text unchanged.
  */
@@ -453,6 +341,9 @@ export function syncKitImports(
     splices.push(...editStatement(text, statement, statement.named, drop, additions));
     additions = [];
   }
-  if (additions.length > 0) splices.push(newImport(text, facts.statements, additions, entry));
+  if (additions.length > 0) {
+    const clause = `{ ${additions.join(', ')} }`;
+    splices.push(...newImport(text, facts.statements, [{ clause, entry }]));
+  }
   return spliced(text, splices);
 }

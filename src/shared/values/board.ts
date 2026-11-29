@@ -23,9 +23,11 @@ export const MAX_BOX = 2560;
  * width shown, each within `MAX_PLACE`; `box` is the width of the thing's own box; `card` is the
  * width of the window its frame draws in, the width of the card it was made at. `home`: where its
  * element stood in the page when it was taken out (the id of a neighbour and the side of it), so
- * "Put back" knows the place. `variant`: the request and the index of the Claude variant it shows.
- * `fit`: its box hugs what it holds, at most `box` wide (a component from the palette); without it
- * the box is `box` wide, as the element was in the card it was taken from.
+ * "Put back" knows the place, and `path`, the copy it was of each `.map` around it there (ADR
+ * 0060), where its entry goes back into its list. `variant`: the request and the index of the
+ * Claude variant it shows. `fit`: its box hugs what it holds, at most `box` wide (a component
+ * from the palette); without it the box is `box` wide, as the element was in the card it was
+ * taken from.
  */
 export type Thing = {
   name: string;
@@ -33,10 +35,20 @@ export type Thing = {
   y: number;
   box: number;
   card: number;
-  home?: { anchor: string; place: 'before' | 'after' | 'first' | 'last' };
+  home?: { anchor: string; place: 'before' | 'after' | 'first' | 'last'; path?: number[] };
   variant?: { request: string; index: number };
   fit?: true;
 };
+
+/** A home as a schema or an op names it, with no `path` key when it has none. */
+export function thingHome(home: {
+  anchor: string;
+  place: NonNullable<Thing['home']>['place'];
+  path?: number[] | undefined;
+}): NonNullable<Thing['home']> {
+  const { path, ...rest } = home;
+  return path === undefined ? rest : { ...rest, path };
+}
 
 export type Board = { schemaVersion: 1; things: Thing[] };
 

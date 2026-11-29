@@ -3,7 +3,7 @@
 // removes figures without a load. `board-edit.ts` wires them to the board's view.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
-import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
+import { BOARD_FILE, type Thing, thingHome } from '../../../../src/shared/values/board.ts';
 
 /** The things after `ops`, the way the server's operations write the board file. */
 export function thingsAfter(things: readonly Thing[], ops: readonly EditOp[]): Thing[] {
@@ -19,7 +19,7 @@ export function thingsAfter(things: readonly Thing[], ops: readonly EditOp[]): T
           y,
           box,
           card,
-          ...(home === undefined ? {} : { home }),
+          ...(home === undefined ? {} : { home: thingHome(home) }),
           ...(variant === undefined ? {} : { variant }),
           ...(fit === undefined ? {} : { fit }),
         },

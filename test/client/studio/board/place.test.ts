@@ -153,3 +153,13 @@ test('a thing keeps the place it came from and the variant it shows; a mark that
     card: 1280,
   });
 });
+
+test('a home keeps the copy of its lists it was; one whose path does not read is no home', () => {
+  const thing = { name: 'Link1', x: 0, y: 0, box: 96, card: 1280, channel: CHANNEL };
+  const home = { anchor: 'sections/Nav:nav/ul/li/Link', place: 'after', path: [2] };
+  assert.deepEqual(boardData(JSON.stringify([{ ...thing, home }]))[0]?.thing.home, home);
+  for (const path of [[-1], [1.5], ['2'], 2, Array.from({ length: 9 }, () => 0)]) {
+    const read = boardData(JSON.stringify([{ ...thing, home: { ...home, path } }]))[0];
+    assert.equal(read?.thing.home, undefined, JSON.stringify(path));
+  }
+});

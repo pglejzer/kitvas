@@ -20,8 +20,11 @@ export type Spare = {
   picture: HTMLElement;
   /** Loads the build the lead frame shows; again after each build. */
   load(): void;
-  /** Shows the elements `ids` of a card `width` wide: their size, `null` when the frame cannot. */
-  show(width: number, ids: readonly string[]): Promise<Size | null>;
+  /**
+   * Shows the elements `ids` of a card `width` wide: their size, `null` when the frame cannot.
+   * `item`, with one id: that copy of it (one copy of a list, FX4).
+   */
+  show(width: number, ids: readonly string[], item?: number): Promise<Size | null>;
   hide(): void;
 };
 
@@ -90,7 +93,7 @@ export function createSpare(main: HTMLElement, lead: Frame): Spare {
       frame.ready = false;
       element.src = src;
     },
-    show(width, ids) {
+    show(width, ids, item) {
       answer(null);
       if (!frame.ready) return Promise.resolve(null);
       request += 1;
@@ -98,10 +101,11 @@ export function createSpare(main: HTMLElement, lead: Frame): Spare {
       const shown = new Promise<Size | null>((done) => {
         waiting = done;
       });
+      const copy = item === undefined ? {} : { item };
       // Not asked once a newer show or the end of the carry took its place.
       const ask = (): void => {
         if (asked !== request || !waiting) return;
-        sendEdit(frame, { type: 'only', request, ids: [...ids] });
+        sendEdit(frame, { type: 'only', request, ids: [...ids], ...copy });
       };
       // The first frame lays the new width out; the second begins after it.
       if (widen(width)) requestAnimationFrame(() => requestAnimationFrame(ask));
