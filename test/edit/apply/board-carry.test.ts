@@ -34,7 +34,7 @@ import {
 const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
 after(() => compiler.dispose());
 
-const BASE = { id: 'kitvas-ui', version: '1.1.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.2.0', hash: 'b'.repeat(64) };
 const LATER = new Date('2026-11-28T09:00:00.000Z');
 const BOARD = 'board/things.json';
 
@@ -57,6 +57,18 @@ const LAYOUT = [
   'Purpose: Say two things.',
   'Components: none',
   '',
+  '## spaced',
+  'Purpose: Say three things.',
+  'Components: none',
+  '',
+  '## pair',
+  'Purpose: Say two things apart.',
+  'Components: none',
+  '',
+  '## terms',
+  'Purpose: Point to the terms.',
+  'Components: Text, Link',
+  '',
 ].join('\n');
 
 const NOTES_FILE = 'src/tsx/sections/Notes.tsx';
@@ -73,6 +85,58 @@ const NOTES = [
   '',
 ].join('\n');
 
+const SPACED_FILE = 'src/tsx/sections/Spaced.tsx';
+/** Three siblings a blank line apart, as makers often write them. */
+const SPACED = [
+  'export function Spaced() {',
+  '  return (',
+  '    <section className="spaced">',
+  '      <p>First</p>',
+  '',
+  '      <p>Second</p>',
+  '',
+  '      <p>Third</p>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+const PAIR_FILE = 'src/tsx/sections/Pair.tsx';
+/** Two siblings a blank line apart: neither one's neighbours show the separator it had. */
+const PAIR = [
+  'export function Pair() {',
+  '  return (',
+  '    <section className="pair">',
+  '      <p>First</p>',
+  '',
+  '      <p>Second</p>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+const TERMS_FILE = 'src/tsx/sections/Terms.tsx';
+/** A link after text, and one between two texts: the editor sees only the links. */
+const TERMS = [
+  "import { Link, Text } from '@kit';",
+  '',
+  'export function Terms() {',
+  '  return (',
+  '    <section className="terms">',
+  '      <Text tone="muted">',
+  '        Totals include tax. <Link href="/invoices">See all invoices</Link>',
+  '      </Text>',
+  '      <Text>',
+  '        Read <Link href="/terms">the terms</Link> first.',
+  '      </Text>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 const SECTIONS: Record<string, string> = {
   'md/layout.md': LAYOUT,
   [TOPBAR_FILE]: TOPBAR,
@@ -83,10 +147,16 @@ const SECTIONS: Record<string, string> = {
   'src/scss/sections/pricing.scss': '.pricing {\n  display: grid;\n}\n',
   [NOTES_FILE]: NOTES,
   'src/scss/sections/notes.scss': '.notes {\n  display: grid;\n}\n',
+  [SPACED_FILE]: SPACED,
+  'src/scss/sections/spaced.scss': '.spaced {\n  display: grid;\n}\n',
+  [PAIR_FILE]: PAIR,
+  'src/scss/sections/pair.scss': '.pair {\n  display: grid;\n}\n',
+  [TERMS_FILE]: TERMS,
+  'src/scss/sections/terms.scss': '.terms {\n  display: grid;\n}\n',
   [BOARD]: `${JSON.stringify({ schemaVersion: 1, things: [] }, null, 2)}\n`,
 };
 
-/** The draft at v1 with its three sections and an empty board; `thing` names the thing to come. */
+/** The draft at v1 with its sections and an empty board; `thing` names the thing to come. */
 function setup(thing: string) {
   const { store } = tempDrafts();
   createDraft(store, { slug: 'accounts', title: 'Accounts', kit: BASE, now: NOW });
@@ -185,9 +255,10 @@ test("a thing's home follows the ids the carry renamed: Put back finds the sibli
     add('P1', { anchor: 'sections/Notes:section/p.2', place: 'before' }),
     into(first, 'P1'),
   ]);
-  // The second paragraph is the section's only one now: its id is `p`, and the home says so.
+  // The second paragraph is the section's only one now: its id is `p`, and the home says so,
+  // with the line break and the indent the first took along (plan 31).
   const home = parseBoard(read()[BOARD]).things[0]?.home;
-  assert.deepEqual(home, { anchor: first, place: 'before' });
+  assert.deepEqual(home, { anchor: first, place: 'before', gap: { after: '\n      ' } });
   assert.equal(out.renames['sections/Notes:section/p.2'], first);
   const outside = read();
   if (home === undefined) return;
@@ -199,6 +270,116 @@ test("a thing's home follows the ids the carry renamed: Put back finds the sibli
   // Undo of Put back gives the board its home as the carry wrote it.
   await send(back.inverse);
   assert.deepEqual(read(), outside);
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+});
+
+/** Each paragraph of the spaced section with the home the editor gives it (`homeOf`). */
+const SPACED_HOMES: [string, NonNullable<Thing['home']>][] = [
+  ['p', { anchor: 'sections/Spaced:section/p.2', place: 'before' }],
+  ['p.2', { anchor: 'sections/Spaced:section/p', place: 'after' }],
+  ['p.3', { anchor: 'sections/Spaced:section/p.2', place: 'after' }],
+];
+
+for (const [id, home] of SPACED_HOMES) {
+  test(`a blank line apart: ${id} goes into a thing and back, byte for byte`, async () => {
+    const { send, read } = setup('P1');
+    const start = read();
+    const out = await send([add('P1', home), into(`sections/Spaced:section/${id}`, 'P1')]);
+    const outside = read();
+    // It took one separator along: no two blank lines are left where it stood.
+    assert.doesNotMatch(outside[SPACED_FILE] ?? '', /\n\n\n/);
+    const kept = parseBoard(outside[BOARD]).things[0]?.home;
+    assert.ok(kept !== undefined);
+    const back = await send([
+      { op: 'moveElement', id: 'board/P1:div/p', ...kept },
+      { op: 'removeThing', name: 'P1' },
+    ]);
+    assert.deepEqual(read(), start);
+    await send(back.inverse);
+    assert.deepEqual(read(), outside);
+    await send(out.inverse);
+    assert.deepEqual(read(), start);
+  });
+}
+
+type Home = NonNullable<Thing['home']>;
+
+/** Each paragraph of the pair with the home the editor gives it, and the one the board keeps. */
+const PAIR_HOMES: [string, Home, Home][] = [
+  [
+    'p',
+    { anchor: 'sections/Pair:section/p.2', place: 'before' },
+    { anchor: 'sections/Pair:section/p', place: 'before', gap: { after: '\n\n      ' } },
+  ],
+  [
+    'p.2',
+    { anchor: 'sections/Pair:section/p', place: 'after' },
+    { anchor: 'sections/Pair:section/p', place: 'after', gap: { before: '\n\n      ' } },
+  ],
+];
+
+for (const [id, home, kept] of PAIR_HOMES) {
+  test(`two a blank line apart: ${id} keeps the gap it left with, and Put back gives it back`, async () => {
+    const { send, read } = setup('P1');
+    const start = read();
+    const out = await send([add('P1', home), into(`sections/Pair:section/${id}`, 'P1')]);
+    const outside = read();
+    assert.deepEqual(parseBoard(outside[BOARD]).things[0]?.home, kept);
+    // The answer carries the board as written, home and gap with it: the editor knows them at once.
+    assert.ok(out.outcome === 'applied');
+    assert.deepEqual(out.things, parseBoard(outside[BOARD]).things);
+    const back = await send([
+      { op: 'moveElement', id: 'board/P1:div/p', ...kept },
+      { op: 'removeThing', name: 'P1' },
+    ]);
+    assert.ok(back.outcome === 'applied');
+    assert.deepEqual(back.things, []);
+    assert.deepEqual(read(), start);
+    await send(back.inverse);
+    assert.deepEqual(read(), outside);
+    await send(out.inverse);
+    assert.deepEqual(read(), start);
+  });
+}
+
+test('a link after text is last in its parent, as the board keeps it, and goes back into its line', async () => {
+  const { send, read } = setup('Link1');
+  const start = read();
+  const text = 'sections/Terms:section/Text';
+  // The editor sees no text: to it the link is its parent's first child.
+  const out = await send([
+    add('Link1', { anchor: text, place: 'first' }),
+    into(`${text}/Link`, 'Link1'),
+  ]);
+  const outside = read();
+  assert.ok(outside[TERMS_FILE]?.includes('        Totals include tax.\n      </Text>'));
+  const home = parseBoard(outside[BOARD]).things[0]?.home;
+  assert.deepEqual(home, { anchor: text, place: 'last', gap: { before: ' ' } });
+  if (home === undefined) return;
+  const back = await send([
+    { op: 'moveElement', id: 'board/Link1:div/Link', ...home },
+    { op: 'removeThing', name: 'Link1' },
+  ]);
+  assert.deepEqual(read(), start);
+  await send(back.inverse);
+  assert.deepEqual(read(), outside);
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+});
+
+test('a link between two texts stood where no op can name: its thing keeps no home', async () => {
+  const { send, read } = setup('Link1');
+  const start = read();
+  const text = 'sections/Terms:section/Text.2';
+  const out = await send([
+    add('Link1', { anchor: text, place: 'first' }),
+    into(`${text}/Link`, 'Link1'),
+  ]);
+  assert.ok(read()[TERMS_FILE]?.includes('        Read first.\n'));
+  const [thing] = parseBoard(read()[BOARD]).things;
+  assert.equal(thing?.name, 'Link1');
+  assert.equal(thing?.home, undefined);
   await send(out.inverse);
   assert.deepEqual(read(), start);
 });
@@ -321,5 +502,170 @@ test('a copy of the menu pasted into a thing brings its const; the section keeps
   assert.equal(read()[TOPBAR_FILE], TOPBAR);
   assert.ok(read()[tsx]?.startsWith(`import { Menu } from '@kit';\n\n${ACCOUNT_ITEMS}\n\n`));
   await send(done.inverse);
+  assert.deepEqual(read(), start);
+});
+
+// ---- Stats whose cards draw helpers of their file, styled by rules nested in the root rule ----
+
+const STATS_FILE = 'src/tsx/sections/Stats.tsx';
+const STATS_SCSS = 'src/scss/sections/stats.scss';
+
+/** A grid of cards that each draw a trend (an `svg` root) and a delta (a `div` root). */
+const STATS = [
+  "import { Badge, Card, Grid, Text } from '@kit';",
+  '',
+  'type Change = { word: string; text: string };',
+  '',
+  'const CARDS = [',
+  "  { label: 'Visits', change: { word: 'Up', text: '4%' }, points: '0,8 5,4 10,6' },",
+  "  { label: 'Orders', change: { word: 'Down', text: '2%' }, points: '0,2 5,6 10,3' },",
+  '];',
+  '',
+  'function Trend({ points }: { points: string }) {',
+  '  return (',
+  '    <svg className="stats__trend" viewBox="0 0 10 10">',
+  '      <polygon className="stats__area" points={points} />',
+  '      <polyline className="stats__line" points={points} />',
+  '    </svg>',
+  '  );',
+  '}',
+  '',
+  'function Delta({ change }: { change: Change }) {',
+  '  return (',
+  '    <div className="stats__delta">',
+  '      <Badge>{change.text}</Badge>',
+  '      <span className="stats__sr">{change.word}</span>',
+  '    </div>',
+  '  );',
+  '}',
+  '',
+  'export function Stats() {',
+  '  return (',
+  '    <section className="stats">',
+  '      <p className="stats__sr">Key numbers</p>',
+  '      <Grid className="stats__grid">',
+  '        {CARDS.map((card) => (',
+  '          <Card key={card.label} className="stats__card">',
+  '            <Text>{card.label}</Text>',
+  '            <Delta change={card.change} />',
+  '            <Trend points={card.points} />',
+  '          </Card>',
+  '        ))}',
+  '      </Grid>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+/** The rules of the grid and its helpers, nested in `.stats` as its sheet indents them. */
+const STATS_RULES = [
+  '  .stats__grid {',
+  '    grid-template-columns: repeat(2, minmax(0, 1fr));',
+  '  }',
+  '',
+  '  .stats__card {',
+  '    padding: var(--kit-space-12);',
+  '  }',
+  '',
+  '  .stats__trend {',
+  '    width: 100%;',
+  '    height: 40px;',
+  '  }',
+  '',
+  '  .stats__area {',
+  '    fill: var(--kit-color-accent-soft);',
+  '  }',
+  '',
+  '  .stats__line {',
+  '    fill: none;',
+  '  }',
+  '',
+  '  .stats__delta {',
+  '    display: flex;',
+  '  }',
+  '',
+  '  .stats__sr {',
+  '    position: absolute;',
+  '    clip-path: inset(50%);',
+  '  }',
+].join('\n');
+
+const STATS_DRAFT: Record<string, string> = {
+  'md/layout.md': '# Layout: Stats\n\n## stats\nPurpose: Show numbers.\nComponents: Grid\n',
+  [STATS_FILE]: STATS,
+  [STATS_SCSS]: `.stats {\n  display: grid;\n\n${STATS_RULES}\n}\n`,
+  [BOARD]: `${JSON.stringify({ schemaVersion: 1, things: [] }, null, 2)}\n`,
+};
+
+/** A draft with the stats alone, its board empty, and the thing `Grid1` to come. */
+function statsDraft() {
+  const { store } = tempDrafts();
+  createDraft(store, { slug: 'stats', title: 'Stats', kit: BASE, now: NOW });
+  writeVersionFiles(store, 'stats', 1, STATS_DRAFT);
+  const { tsx, scss } = thingFiles('Grid1');
+  const files = [...Object.keys(STATS_DRAFT), tsx, scss];
+  const deps: ApplyEditsDeps = {
+    drafts: store,
+    compiler,
+    kits: builtinKits(),
+    now: () => LATER,
+    etag: etagOf,
+    sectionScss: (slug, version, file) => sectionScss(store, slug, version, file),
+  };
+  let version = 1;
+  /** One request at the version the editor shows; it must apply. */
+  async function send(ops: EditOp[]) {
+    const etags = Object.fromEntries(
+      files.flatMap((file): [string, string][] => {
+        const text = store.readText('stats', `v${version}/${file}`);
+        return text === undefined ? [] : [[file, etagOf(text)]];
+      }),
+    );
+    const result = await applyEdits(deps, { slug: 'stats', version, ops, etags });
+    assert.ok(result.outcome === 'applied', JSON.stringify(result));
+    version = result.version;
+    return result;
+  }
+  const read = () => readVersionFiles(store, 'stats', version, files);
+  return { send, read, tsx, scss };
+}
+
+test("a stats grid goes into a thing with its helpers after the thing's function and its nested rules, and back", async () => {
+  const { send, read, tsx, scss } = statsDraft();
+  const start = read();
+  const out = await send([add('Grid1'), into('sections/Stats:section/Grid', 'Grid1')]);
+  const outside = read();
+  // The thing's root stays its file's first element, so it is still `board/Grid1:div`.
+  assert.equal(out.renames['sections/Stats:section/Grid'], 'board/Grid1:div/Grid');
+  const text = outside[tsx] ?? '';
+  const order = [
+    'type Change',
+    'const CARDS',
+    'export function Grid1',
+    'function Trend',
+    'function Delta',
+  ];
+  const places = order.map((piece) => text.indexOf(piece));
+  assert.ok(
+    places.every((place, i) => place > (places[i - 1] ?? -1)),
+    text,
+  );
+  // The rules match only inside `.stats`: they come into the thing's root rule, and stay there.
+  assert.equal(outside[scss], `.grid1 {\n${STATS_RULES}\n}\n`);
+  assert.equal(outside[STATS_SCSS], STATS_DRAFT[STATS_SCSS]);
+  const back = await send([
+    {
+      op: 'moveElement',
+      id: 'board/Grid1:div/Grid',
+      anchor: 'sections/Stats:section/p',
+      place: 'after',
+    },
+    { op: 'removeThing', name: 'Grid1' },
+  ]);
+  assert.deepEqual(read(), start);
+  await send(back.inverse);
+  assert.deepEqual(read(), outside);
+  await send(out.inverse);
   assert.deepEqual(read(), start);
 });

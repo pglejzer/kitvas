@@ -16,8 +16,11 @@ import {
 const SECTION_TSX = /^src\/tsx\/sections\/([A-Za-z0-9]+)\.tsx$/;
 const BOARD_TSX = /^src\/tsx\/board\/([A-Za-z0-9]+)\.tsx$/;
 
+/** The name of the thing of the board (plan 30) whose TSX file `file` is; `null` for another. */
+export const thingOfFile = (file: string): string | null => BOARD_TSX.exec(file)?.[1] ?? null;
+
 /** The TSX file of a thing of the board (plan 30). */
-export const isThingFile = (file: string): boolean => BOARD_TSX.test(file);
+export const isThingFile = (file: string): boolean => thingOfFile(file) !== null;
 
 /** The section ids of the version's layout; an id that could name another path is left out. */
 function sectionIds(drafts: DraftStore, slug: string, version: number): string[] {
@@ -46,8 +49,8 @@ export function sectionScss(
 ): string | null {
   const base = versionFolder(version);
   // A thing of the board (plan 30) has one sheet, named from the component.
-  const thing = BOARD_TSX.exec(tsxFile)?.[1];
-  if (thing !== undefined) {
+  const thing = thingOfFile(tsxFile);
+  if (thing !== null) {
     const { scss } = thingFiles(thing);
     return drafts.exists(slug, `${base}/${scss}`) ? scss : null;
   }

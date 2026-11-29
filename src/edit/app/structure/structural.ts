@@ -95,7 +95,7 @@ async function moveElement(work: Work, index: number, op: OpOf<'moveElement'>): 
   }
   const from = ready.moved(target.at);
   if (from === null) return { refused: 'not-found' };
-  const tree: TreeOp = { op: 'moveElement', place: op.place, hash: op.hash };
+  const tree: TreeOp = { op: 'moveElement', place: op.place, hash: op.hash, gap: op.gap };
   const moved = engine(target.file, ready.text, { target: from, anchor: anchor.at }, tree, work);
   if (!('moved' in moved)) return moved;
   // Into another function of its file: the element's new place is where its names go.
@@ -137,7 +137,7 @@ async function insertElement(
   if (!('moved' in inserted)) return inserted;
   // A copy from another section brings its class rules. Its own section keeps them: the copied
   // element may still use them there, and after a cut an unused rule harms nothing.
-  const rules = from === anchor.file ? [] : copyRules(work, from, anchor.file, op.source);
+  const rules = from === anchor.file ? [] : copyRules(work, from, anchor.file, op.source, needs);
   if (!Array.isArray(rules)) return rules;
   keep(work, anchor.file, index, inserted, true, ready.moved);
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);

@@ -4,6 +4,7 @@
 
 import {
   type Board,
+  HOME_GAP,
   kebab,
   MAX_BOX,
   MAX_LIST_DEPTH,
@@ -20,6 +21,7 @@ import { serializeJson } from './draft.ts';
 
 const place = z.number().int().min(-MAX_PLACE).max(MAX_PLACE);
 const width = z.number().int().min(1).max(MAX_BOX);
+const gap = z.string().regex(HOME_GAP);
 
 export const ThingSchema = z.strictObject({
   name: z.string().regex(THING_NAME),
@@ -33,6 +35,8 @@ export const ThingSchema = z.strictObject({
       place: z.enum(['before', 'after', 'first', 'last']),
       // As an edit op's `path` (ADR 0060): a place in each list.
       path: z.array(z.number().int().min(0).max(MAX_LIST_PLACE)).max(MAX_LIST_DEPTH).optional(),
+      // The whitespace the element left with, on its side of the element (plan 31).
+      gap: z.union([z.strictObject({ before: gap }), z.strictObject({ after: gap })]).optional(),
     })
     .optional(),
   variant: z
@@ -148,6 +152,28 @@ export function renameHomes(board: Board, renames: Readonly<Record<string, strin
     return { ...thing, home: { ...home, anchor: renames[home.anchor] ?? home.anchor } };
   });
   return renamed ? { schemaVersion: 1, things } : null;
+}
+
+/**
+ * The thing `name` with `home` in place of its own, or with none (`null`); `null` for a name the
+ * board lacks.
+ */
+export function rehome(
+  board: Board,
+  name: string,
+  home: NonNullable<Thing['home']> | null,
+): Board | null {
+  if (!board.things.some((thing) => thing.name === name)) return null;
+  return {
+    schemaVersion: 1,
+    things: board.things.map((thing) => {
+      if (thing.name !== name) return thing;
+      const next = { ...thing };
+      if (home === null) delete next.home;
+      else next.home = home;
+      return next;
+    }),
+  };
 }
 
 /** `null` for a name the board lacks. */

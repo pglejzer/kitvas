@@ -28,7 +28,14 @@ function carriedOut(section: string, element: string, path: number[], name: stri
   const left = removeItemText(section, needs.row.array, needs.row.item).text;
   const target = thingWith(name, element);
   const at = spanOf(target, element).start;
-  const thing = bringInto({ text: target, at, needs, from: NAV_FILE, to: 'src/tsx/board/T.tsx' });
+  const thing = bringInto({
+    text: target,
+    at,
+    needs,
+    from: NAV_FILE,
+    to: 'src/tsx/board/T.tsx',
+    thing: true,
+  });
   if ('refused' in thing) assert.fail(`refused: ${thing.refused}`);
   return { left, thing: thing.text };
 }

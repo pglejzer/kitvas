@@ -8,6 +8,9 @@ import { readNeeds } from '../../../src/edit/domain/carry/reads.ts';
 import {
   ACCOUNT_ITEMS,
   BILLING,
+  CARDS,
+  CHANGE_TYPE,
+  DELTA,
   KIT,
   MENU,
   OPEN_BUTTON,
@@ -16,10 +19,13 @@ import {
   PANEL,
   PROPS_TYPE,
   SEARCH,
+  STATS,
+  STATS_GRID,
   spanOf,
   TONES,
   TOPBAR,
   TOPBAR_FILE,
+  TREND,
   thingWith,
 } from './sections.ts';
 
@@ -31,7 +37,7 @@ function bring(source: string, element: string, target: string) {
   const needs = readNeeds({ text: source, span, path: undefined, kitNames: KIT });
   if ('refused' in needs) assert.fail(`refused: ${needs.refused}`);
   const at = spanOf(target, element).start;
-  return bringInto({ text: target, at, needs, from: TOPBAR_FILE, to: THING_FILE });
+  return bringInto({ text: target, at, needs, from: TOPBAR_FILE, to: THING_FILE, thing: true });
 }
 
 /** The text `bring` writes; it fails on a refusal. */
@@ -83,6 +89,15 @@ test("a hook's statement goes before the thing's return, the hook's import above
       '}',
       '',
     ].join('\n'),
+  );
+});
+
+test("helpers that draw elements go after the thing's function, in their order; its type and data above", () => {
+  // The thing's root stays its file's first element, so its id stays `board/Stack1:div`.
+  const target = thingWith('Stack1', STATS_GRID);
+  assert.equal(
+    brought(STATS, STATS_GRID, target),
+    `${CHANGE_TYPE}\n\n${CARDS}\n\n${target.trimEnd()}\n\n${TREND}\n\n${DELTA}\n`,
   );
 });
 

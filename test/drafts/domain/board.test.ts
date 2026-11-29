@@ -7,13 +7,14 @@ import {
   parseBoard,
   placeThing,
   readBoard,
+  rehome,
   removeThing,
   thingFiles,
   thingScss,
   thingTsx,
   unmarkThing,
 } from '../../../src/drafts/domain/board.ts';
-import { type Board, MAX_THINGS, type Thing } from '../../../src/shared/index.ts';
+import { type Board, type HomeGap, MAX_THINGS, type Thing } from '../../../src/shared/index.ts';
 
 const QUOTE: Thing = { name: 'Quote', x: 10, y: -20, box: 320, card: 1280 };
 
@@ -96,6 +97,29 @@ test('home, variant and fit read back, are kept by add and place, and a bad one 
     readBoard({ schemaVersion: 1, things: [{ ...QUOTE, fit: false }] }),
     EMPTY_BOARD,
   );
+});
+
+test('a home keeps the whitespace its element left with, on one side, and only whitespace', () => {
+  const home = { anchor: 'a', place: 'after' } as const;
+  const gaps: HomeGap[] = [{ before: '\r\n\r\n\t\t' }, { after: ' ' }];
+  for (const gap of gaps) {
+    const spaced: Thing = { ...QUOTE, home: { ...home, gap } };
+    assert.deepEqual(readBoard({ schemaVersion: 1, things: [spaced] }).things, [spaced]);
+  }
+  for (const gap of [{ before: '' }, { after: ' x ' }, { before: ' ', after: ' ' }, {}, ' ']) {
+    const bad = { ...QUOTE, home: { ...home, gap } };
+    const where = JSON.stringify(gap);
+    assert.deepEqual(readBoard({ schemaVersion: 1, things: [bad] }), EMPTY_BOARD, where);
+  }
+});
+
+test('rehome gives a thing another home or none, and is null for a name the board lacks', () => {
+  const homed = { ...QUOTE, home: { anchor: 'a', place: 'first' } } as const;
+  const board: Board = { schemaVersion: 1, things: [homed] };
+  const kept = { anchor: 'a', place: 'last', gap: { before: ' ' } } as const;
+  assert.deepEqual(rehome(board, 'Quote', kept)?.things, [{ ...QUOTE, home: kept }]);
+  assert.deepEqual(rehome(board, 'Quote', null)?.things, [QUOTE]);
+  assert.equal(rehome(board, 'Other', null), null);
 });
 
 test('unmarkThing drops only the variant mark and is null for a name the board lacks', () => {

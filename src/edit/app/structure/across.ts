@@ -4,14 +4,16 @@
 // (`../../domain/carry/`): imports, module and body statements, its component's props, the item
 // of a `.map` copy. A move out of one copy of a list takes that copy's entry out of its array in
 // place of the element (or leaves everything when one copy cannot leave alone), and a move home
-// into the list puts the entry back.
+// into the list puts the entry back. A move into a thing the request made writes into its home
+// where the element stood and the whitespace it left with (`keepHome`), which Put back writes.
 
+import { thingFiles } from '../../../drafts/index.ts';
 import { bringInto } from '../../domain/carry/bring.ts';
 import { dropUnread, type PutBack, putBack } from '../../domain/carry/put-back.ts';
 import type { Needs } from '../../domain/carry/reads.ts';
 import { removeItemText } from '../../domain/list/items.ts';
 import { hashOf, type StructuralOp } from '../../domain/ops.ts';
-import type { TreeOp } from '../../domain/structure/apply-structure.ts';
+import type { Stood, TreeOp } from '../../domain/structure/apply-structure.ts';
 import { contextOf, elementSpan } from '../../domain/structure/subtree.ts';
 import { openingTags } from '../../domain/tsx/apply-tsx.ts';
 import type { OffsetMap, Span } from '../../domain/types.ts';
@@ -28,16 +30,33 @@ import {
 } from '../request-state.ts';
 import { carryAcross, carryCopy } from './carry.ts';
 import { type Applied, engine, type Ready } from './engine.ts';
+import { keepHome } from './renamed.ts';
 import { isThingFile } from './section-files.ts';
 
 type MoveOp = Extract<StructuralOp, { op: 'moveElement' }>;
 type Change = { file: string; text: string };
 
-/** The SCSS file of a section's TSX file and its text now; `null` when it has none. */
+/**
+ * The SCSS file of a section's or a thing's TSX file and its text now; `null` when it has none. A
+ * thing's sheet is read in the request too: one the request added is not written yet.
+ */
 function scssOf(work: Work, tsx: string): Change | null {
-  const file = work.deps.sectionScss(work.slug, work.version, tsx);
+  const name = tsx.slice(tsx.lastIndexOf('/') + 1, -'.tsx'.length);
+  const file = isThingFile(tsx)
+    ? thingFiles(name).scss
+    : work.deps.sectionScss(work.slug, work.version, tsx);
   const text = file === null ? null : stateOf(work, file).text;
   return file === null || text === null ? null : { file, text };
+}
+
+/**
+ * Into a thing (plan 31): the declarations the carry brings along (`needs`), whose classes' rules
+ * come too (`CarryInput`'s `thing`); nothing into a section.
+ */
+function intoThing(to: string, needs: Needs | null): { thing?: readonly string[] } {
+  if (!isThingFile(to)) return {};
+  const pieces = needs === null ? [] : [...needs.module, ...needs.body];
+  return { thing: pieces.map((piece) => piece.text) };
 }
 
 /**
@@ -54,11 +73,21 @@ function scssChanges(carried: { scss: Change | null; next: string | null }[]): C
   return changes;
 }
 
-/** A copy from another section brings the rules of its classes; that section keeps its own. */
-export function copyRules(work: Work, from: string, to: string, source: string): Change[] | Stop {
+/**
+ * A copy from another section brings the rules of its classes (into a thing, those of what it
+ * brings along, `needs`, too); that section keeps its own.
+ */
+export function copyRules(
+  work: Work,
+  from: string,
+  to: string,
+  source: string,
+  needs: Needs | null,
+): Change[] | Stop {
   const target = scssOf(work, to);
   const fromScss = scssOf(work, from)?.text ?? null;
-  const copied = carryCopy({ source, fromScss, targetScss: target?.text ?? null });
+  const targetScss = target?.text ?? null;
+  const copied = carryCopy({ source, fromScss, targetScss, ...intoThing(to, needs) });
   return 'refused' in copied ? copied : scssChanges([{ scss: target, next: copied.targetScss }]);
 }
 
@@ -74,7 +103,7 @@ export function withNeeds(
 ): Applied | Stop {
   const at = applied.created[0];
   if (at === undefined) return { refused: 'not-found' };
-  const brought = bringInto({ text: applied.text, at, needs, from, to });
+  const brought = bringInto({ text: applied.text, at, needs, from, to, thing: isThingFile(to) });
   if ('refused' in brought) return brought;
   const created = applied.created.flatMap((made) => {
     const now = brought.moved(made);
@@ -116,7 +145,7 @@ function leftBehind(
   target: Found,
   span: Span,
   needs: Needs,
-): { text: string; moved: OffsetMap } | Stop {
+): { text: string; moved: OffsetMap; stood?: Stood } | Stop {
   if (needs.mode === 'move') {
     const taken: TreeOp = { op: 'removeElement', hash: op.hash };
     return engine(target.file, target.text, { target: target.at }, taken, work);
@@ -129,7 +158,11 @@ function leftBehind(
 }
 
 /** The class rules of a move: they leave the source when nothing there uses them any more. */
-function movedRules(work: Work, target: Found, anchor: Found, span: Span): Change[] | Stop {
+function movedRules(
+  work: Work,
+  at: { target: Found; anchor: Found; span: Span; needs: Needs },
+): Change[] | Stop {
+  const { target, anchor, span, needs } = at;
   const from = scssOf(work, target.file);
   const to = scssOf(work, anchor.file);
   const carried = carryAcross({
@@ -137,6 +170,7 @@ function movedRules(work: Work, target: Found, anchor: Found, span: Span): Chang
     sourceScss: from?.text ?? null,
     targetScss: to?.text ?? null,
     subtree: span,
+    ...intoThing(anchor.file, needs),
   });
   if ('refused' in carried) return carried;
   return scssChanges([
@@ -198,7 +232,7 @@ export function moveAcross(
   const left = leftBehind(work, op, target, span, needs);
   if (!('moved' in left)) return left;
   const source = target.text.slice(span.start, span.end);
-  const put: TreeOp = { op: 'insertElement', place: op.place, source };
+  const put: TreeOp = { op: 'insertElement', place: op.place, source, gap: op.gap };
   const inserted = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
   if (!('moved' in inserted)) return inserted;
   const brought = withNeeds(inserted, needs, target.file, anchor.file);
@@ -206,8 +240,8 @@ export function moveAcross(
   // The class rules go along; a copy out of a list leaves its template the rules it uses.
   const moving = needs.mode === 'move';
   const rules = moving
-    ? movedRules(work, target, anchor, span)
-    : copyRules(work, target.file, anchor.file, source);
+    ? movedRules(work, { target, anchor, span, needs })
+    : copyRules(work, target.file, anchor.file, source, needs);
   if (!Array.isArray(rules)) return rules;
 
   commit(work, anchor.file, index, brought.text, compose(ready.moved, brought.moved));
@@ -228,5 +262,7 @@ export function moveAcross(
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);
   syncImports(work, target.file, index);
   syncImports(work, anchor.file, index);
+  // Into a thing this request made: its home keeps where the element stood (plan 31).
+  if (left.stood !== undefined) keepHome(work, index, anchor.file, left.stood);
   return 'done';
 }

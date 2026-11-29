@@ -3,6 +3,8 @@
 // the server, the studio's page and the frame all import this file. The file a version keeps them
 // in is read by the drafts module (`src/drafts/domain/board.ts`).
 
+import { isRecord } from './guards.ts';
+
 /** Where a version says where each thing lies: beside `src/`, so placing a thing builds nothing. */
 export const BOARD_FILE = 'board/things.json';
 
@@ -19,15 +21,25 @@ export const MAX_PLACE = 20_000;
 export const MAX_BOX = 2560;
 
 /**
+ * The whitespace an element left its page with when it was carried out (plan 31), on the side of
+ * it where it stood: `before` it (between what stood in front of it and the element) or `after` it.
+ * Put back writes it there again, so the page comes back byte for byte.
+ */
+export type HomeGap = { before: string } | { after: string };
+
+/** A gap's whitespace: spaces, tabs and line breaks, one at least. */
+export const HOME_GAP = /^[ \t\r\n]+$/;
+
+/**
  * One thing on the board. `x` and `y` are whole world pixels from the top left of the card of the
  * width shown, each within `MAX_PLACE`; `box` is the width of the thing's own box; `card` is the
  * width of the window its frame draws in, the width of the card it was made at. `home`: where its
  * element stood in the page when it was taken out (the id of a neighbour and the side of it), so
- * "Put back" knows the place, and `path`, the copy it was of each `.map` around it there (ADR
- * 0060), where its entry goes back into its list. `variant`: the request and the index of the
- * Claude variant it shows. `fit`: its box hugs what it holds, at most `box` wide (a component
- * from the palette); without it the box is `box` wide, as the element was in the card it was
- * taken from.
+ * "Put back" knows the place, `path`, the copy it was of each `.map` around it there (ADR 0060),
+ * where its entry goes back into its list, and `gap`, the whitespace it left with. `variant`: the
+ * request and the index of the Claude variant it shows. `fit`: its box hugs what it holds, at most
+ * `box` wide (a component from the palette); without it the box is `box` wide, as the element was
+ * in the card it was taken from.
  */
 export type Thing = {
   name: string;
@@ -35,19 +47,38 @@ export type Thing = {
   y: number;
   box: number;
   card: number;
-  home?: { anchor: string; place: 'before' | 'after' | 'first' | 'last'; path?: number[] };
+  home?: {
+    anchor: string;
+    place: 'before' | 'after' | 'first' | 'last';
+    path?: number[];
+    gap?: HomeGap;
+  };
   variant?: { request: string; index: number };
   fit?: true;
 };
 
-/** A home as a schema or an op names it, with no `path` key when it has none. */
+/** A gap as data holds it (a page's board, a kept history); `undefined` for anything else. */
+export function gapOf(value: unknown): HomeGap | undefined {
+  if (!isRecord(value)) return undefined;
+  const { before, after } = value;
+  if (typeof before === 'string' && after === undefined && HOME_GAP.test(before)) return { before };
+  if (typeof after === 'string' && before === undefined && HOME_GAP.test(after)) return { after };
+  return undefined;
+}
+
+/** A home as a schema or an op names it, with no `path` or `gap` key when it has none. */
 export function thingHome(home: {
   anchor: string;
   place: NonNullable<Thing['home']>['place'];
   path?: number[] | undefined;
+  gap?: HomeGap | undefined;
 }): NonNullable<Thing['home']> {
-  const { path, ...rest } = home;
-  return path === undefined ? rest : { ...rest, path };
+  const { path, gap, ...rest } = home;
+  return {
+    ...rest,
+    ...(path === undefined ? {} : { path }),
+    ...(gap === undefined ? {} : { gap }),
+  };
 }
 
 export type Board = { schemaVersion: 1; things: Thing[] };

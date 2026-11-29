@@ -1,7 +1,7 @@
 // The sections the carry tests take elements out of (plan 31, FX4): the owner's top bar, whose
 // search and menu read its props, its types and its data; his nav, whose links are the rows of a
 // list; the plans of `test/edit/list/list-paths.test.ts`, a list inside a list; a hook's state
-// and a const that reads a const.
+// and a const that reads a const; stats whose cards draw two helper components of their file.
 
 import assert from 'node:assert/strict';
 import type { Span } from '../../../src/edit/index.ts';
@@ -158,6 +158,74 @@ export const BILLING = [
   '    <Stack>',
   `      ${PAID_BADGE}`,
   '    </Stack>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+export const CHANGE_TYPE = 'type Change = { word: string; text: string };';
+
+export const CARDS = [
+  'const CARDS = [',
+  "  { label: 'Visits', change: { word: 'Up', text: '4%' }, points: '0,8 5,4 10,6' },",
+  "  { label: 'Orders', change: { word: 'Down', text: '2%' }, points: '0,2 5,6 10,3' },",
+  '];',
+].join('\n');
+
+/** A helper whose root is an `svg`. */
+export const TREND = [
+  'function Trend({ points }: { points: string }) {',
+  '  return (',
+  '    <svg className="stats__trend" viewBox="0 0 10 10">',
+  '      <polyline className="stats__line" points={points} />',
+  '    </svg>',
+  '  );',
+  '}',
+].join('\n');
+
+/** A helper whose root is a `div`, as a thing's root is. */
+export const DELTA = [
+  'function Delta({ change }: { change: Change }) {',
+  '  return (',
+  '    <div className="stats__delta">',
+  '      <Badge>{change.text}</Badge>',
+  '      <span className="stats__sr">{change.word}</span>',
+  '    </div>',
+  '  );',
+  '}',
+].join('\n');
+
+/** The grid of the stats, from its `<` to its `</Stack>`: each card draws both helpers. */
+export const STATS_GRID = [
+  '<Stack className="stats__grid">',
+  '        {CARDS.map((card) => (',
+  '          <Card key={card.label} className="stats__card">',
+  '            <Text>{card.label}</Text>',
+  '            <Delta change={card.change} />',
+  '            <Trend points={card.points} />',
+  '          </Card>',
+  '        ))}',
+  '      </Stack>',
+].join('\n');
+
+/** Stats whose cards draw the two helpers. */
+export const STATS = [
+  "import { Badge, Card, Stack, Text } from '@kit';",
+  '',
+  CHANGE_TYPE,
+  '',
+  CARDS,
+  '',
+  TREND,
+  '',
+  DELTA,
+  '',
+  'export function Stats() {',
+  '  return (',
+  '    <section className="stats">',
+  '      <p className="stats__sr">Key numbers</p>',
+  `      ${STATS_GRID}`,
+  '    </section>',
   '  );',
   '}',
   '',

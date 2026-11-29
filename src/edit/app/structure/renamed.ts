@@ -2,17 +2,36 @@
 // the board's things (plan 31). A home names the sibling a carried element stood beside, and that
 // sibling's id changes when an element before it leaves its parent, so the request rewrites the
 // board in its own write: Put back goes by the id the sibling has now, and the inverse, made
-// after, undoes it with the rest.
+// after, undoes it with the rest. The carry's request also writes into the home where the element
+// stood as the removal read it (`keepHome`), in the same write.
 
 import {
   appendRenames,
   boardText,
   type DraftStore,
   parseBoard,
+  rehome,
   renameHomes,
 } from '../../../drafts/index.ts';
-import { BOARD_FILE } from '../../../shared/index.ts';
-import { stateOf, type Work } from '../request-state.ts';
+import { BOARD_FILE, type Thing } from '../../../shared/index.ts';
+import type { Stood } from '../../domain/structure/apply-structure.ts';
+import { commit, same, stateOf, type Work } from '../request-state.ts';
+import { thingOfFile } from './section-files.ts';
+
+type Home = NonNullable<Thing['home']>;
+
+/**
+ * The things of the board as the request writes it, for the answer: the editor takes the homes,
+ * gaps and renamed anchors the server wrote instead of working them out again. `undefined` when
+ * the request leaves the board alone; none when it removes the file.
+ */
+export function writtenThings(
+  changed: readonly (readonly [string, { text: string | null }])[],
+): Thing[] | undefined {
+  const board = changed.find(([file]) => file === BOARD_FILE)?.[1];
+  if (board === undefined) return undefined;
+  return board.text === null ? [] : parseBoard(board.text).things;
+}
 
 /** Renames the homes on the request's board by `renames` (old id to new), and answers `renames`. */
 export function followHomes(work: Work, renames: Record<string, string>): Record<string, string> {
@@ -21,6 +40,34 @@ export function followHomes(work: Work, renames: Record<string, string>): Record
   const renamed = state.text === null ? null : renameHomes(parseBoard(state.text), renames);
   if (renamed !== null) state.text = boardText(renamed);
   return renames;
+}
+
+/**
+ * A home as the removal read where its element stood (plan 31). The editor sees elements only, so
+ * in a parent that holds text or `{…}` too, a place `first` or `last` of the parent is the one the
+ * removal read (`Stood.edge`), and between two of its parts no op can name the place, so there is
+ * no home (`null`). The whitespace the cut took is its `gap`.
+ */
+function homeAfterCut(home: Home, { edge, gap }: Stood): Home | null {
+  const onEdge = home.place === 'first' || home.place === 'last';
+  const place = onEdge && edge !== undefined ? edge : home.place;
+  if (place === null) return null;
+  return { ...home, place, ...(gap === undefined ? {} : { gap }) };
+}
+
+/**
+ * The element of a move went into the thing whose file is `file`: when this request made that
+ * thing (its file was not there before), its home becomes `homeAfterCut`, in the request's board.
+ */
+export function keepHome(work: Work, index: number, file: string, stood: Stood): void {
+  const name = thingOfFile(file);
+  if (name === null || stateOf(work, file).read !== null) return;
+  const state = stateOf(work, BOARD_FILE);
+  const board = state.text === null ? null : parseBoard(state.text);
+  const home = board?.things.find((thing) => thing.name === name)?.home;
+  if (board === null || home === undefined) return;
+  const kept = rehome(board, name, homeAfterCut(home, stood));
+  if (kept !== null) commit(work, BOARD_FILE, index, boardText(kept), same);
 }
 
 /**

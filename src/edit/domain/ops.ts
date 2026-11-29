@@ -7,6 +7,7 @@
 // both, so the rest of `src/` imports the ops from here alone.
 
 import {
+  HOME_GAP,
   MAX_BOX,
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
@@ -104,6 +105,11 @@ const ThingNameSchema = z.string().regex(THING_NAME);
 /** A whole world pixel of the board, and a width in pixels (`src/shared/values/board.ts`). */
 const WorldSchema = z.number().int().min(-MAX_PLACE).max(MAX_PLACE);
 const WidthSchema = z.number().int().min(1).max(MAX_BOX);
+/** The whitespace a carried element left its page with, on its side of it (`Thing.home.gap`). */
+const GapSchema = z.union([
+  z.strictObject({ before: z.string().regex(HOME_GAP) }),
+  z.strictObject({ after: z.string().regex(HOME_GAP) }),
+]);
 const VariantMarkSchema = z.strictObject({
   request: z.string().min(1).max(100),
   index: z.number().int().min(0).max(99),
@@ -201,7 +207,8 @@ export const EditOpSchema = z.discriminatedUnion('op', [
    * what it reads (plan 31). `path` (ADR 0060), into another file: the copy grabbed of each
    * `.map` around the element, outer first. That copy alone leaves (its array's entry goes, or
    * nothing when it cannot leave alone) and its item comes along; or, put back into the `.map`
-   * that renders it, its entry comes back at that place.
+   * that renders it, its entry comes back at that place. `gap` (Put back, plan 31): the
+   * whitespace the element left with, written again on its side of the element at the place.
    */
   z.strictObject({
     op: z.literal('moveElement'),
@@ -209,6 +216,7 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     ...place,
     ...seen,
     path: PathSchema.optional(),
+    gap: GapSchema.optional(),
   }),
   /** `source`: one element or one fragment, as JSX; it may name kit components and literals. */
   z.strictObject({
@@ -269,8 +277,13 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     y: WorldSchema,
     box: WidthSchema,
     card: WidthSchema,
-    /** Where its element stood in the page (Put back), and the copy of its lists (`path`). */
-    home: z.strictObject({ ...place, path: PathSchema.optional() }).optional(),
+    /**
+     * Where its element stood in the page (Put back), the copy of its lists (`path`), and the
+     * whitespace it left with (`gap`, which the server writes in the request that carries it).
+     */
+    home: z
+      .strictObject({ ...place, path: PathSchema.optional(), gap: GapSchema.optional() })
+      .optional(),
     /** The Claude variant it shows. */
     variant: VariantMarkSchema.optional(),
     /** Its box hugs what it holds (a component from the palette). */

@@ -38,9 +38,11 @@ export type MountInput = {
   /**
    * The version has things on its board (plan 30, C4). With some, the entry imports `Board` from
    * the draft and a frame asked for `?thing=<Name>` draws that one thing, in the providers, in
-   * place of the draft: `<html data-thing="shown">`, or `"missing"` for a name `Board` lacks.
-   * A thing gets the props a section gets (plan 31): the state, the options, and the shared
-   * values `Held` holds for the page. With none the entry has no trace of them.
+   * place of the draft: `<html data-thing="shown">`, `"missing"` for a name `Board` lacks, or
+   * `"threw"` once its render threw (the root's `onUncaughtError`, which reports the error as
+   * React would): a part that draws only inside its parent (plan 31). A thing gets the props a
+   * section gets (plan 31): the state, the options, and the shared values `Held` holds for the
+   * page. With none the entry has no trace of them.
    */
   things: boolean;
   /** Changes whenever a file of the frame runtime does. */
@@ -105,6 +107,10 @@ export function mountSource({
           '  if (THING === null) return <Draft {...props} />;',
           '  return Thing === null ? null : <Thing {...props} />;',
           '}',
+          'function threw(error: unknown): void {',
+          "  if (THING !== null) document.documentElement.dataset.thing = 'threw';",
+          '  reportError(error);',
+          '}',
         ]
       : []),
     ...(themed ? [`const THEMES = ${JSON.stringify(bodies)};`] : []),
@@ -114,7 +120,9 @@ export function mountSource({
     "const element = document.getElementById('root');",
     'if (element) {',
     '  const mount = () => {',
-    '    const root = createRoot(element);',
+    things
+      ? '    const root = createRoot(element, { onUncaughtError: threw });'
+      : '    const root = createRoot(element);',
     '    return {',
     withOptions
       ? '      render(shown: string, choice: Record<string, string>): void {'

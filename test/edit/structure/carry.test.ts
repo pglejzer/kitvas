@@ -9,6 +9,7 @@ import {
 } from '../../../src/edit/app/structure/carry.ts';
 import type { Needs } from '../../../src/edit/domain/carry/reads.ts';
 import type { Span } from '../../../src/edit/index.ts';
+import { thingWith } from '../carry/sections.ts';
 
 const KIT: ReadonlySet<string> = new Set(['Badge', 'Button', 'Card', 'Icon', 'Stack', 'Text']);
 
@@ -138,6 +139,106 @@ test('a copy takes the rules of its classes and leaves the SCSS it came from alo
     targetScss: scss(FAQ_RULE),
   });
   assert.deepEqual(copied, { targetScss: scss(FAQ_RULE, TAG_RULE) });
+});
+
+// ---- Into a thing (plan 31) ----------------------------------------------------------------------
+
+/** A helper of the section's file, which a card carried out brings along. */
+const DELTA = ['function Delta() {', '  return <div className="stats__delta">Up</div>;', '}'].join(
+  '\n',
+);
+const CARD = '<Card className="stats__card"><Delta /></Card>';
+const STATS = [
+  "import { Card } from '@kit';",
+  '',
+  DELTA,
+  '',
+  'export function Stats() {',
+  '  return (',
+  '    <section className="stats">',
+  `      ${CARD}`,
+  '      <p className="stats__note">Monthly</p>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+// The section's rules, nested in its root rule: they style their classes only inside `.stats`.
+const NESTED_CARD = '  .stats__card {\n    padding: var(--kit-space-12);\n  }';
+const NESTED_NOTE = '  .stats__note {\n    margin: 0;\n  }';
+const NESTED_DELTA = '  .stats__delta {\n    display: flex;\n  }';
+const STATS_RULES = `${NESTED_CARD}\n\n${NESTED_NOTE}\n\n${NESTED_DELTA}`;
+const STATS_SCSS = `.stats {\n  display: grid;\n\n${STATS_RULES}\n}\n`;
+const THING_SCSS = '.card1 {\n}\n';
+const THING_OUT = `.card1 {\n${NESTED_CARD}\n\n${NESTED_DELTA}\n}\n`;
+
+/** `CARD` carried out of the stats into a thing, which brings `DELTA` along. */
+function intoThing(sourceScss: string, targetScss: string) {
+  return carryAcross({
+    sourceText: STATS,
+    sourceScss,
+    targetScss,
+    subtree: spanOf(STATS, CARD),
+    thing: [DELTA],
+  });
+}
+
+test("rules nested in the section's root rule come into the thing's, the helper's too, and back byte for byte", () => {
+  assert.deepEqual(intoThing(STATS_SCSS, THING_SCSS), {
+    targetScss: THING_OUT,
+    sourceScss: STATS_SCSS,
+  });
+  // Between two sections they stay where they are, as before.
+  assert.deepEqual(move(STATS, CARD, STATS_SCSS, scss(FAQ_RULE)), {
+    targetScss: scss(FAQ_RULE),
+    sourceScss: STATS_SCSS,
+  });
+  // Put back: the section has them alike, so nothing is written; the thing's copy goes with it.
+  const thing = `${thingWith('Card1', CARD)}\n${DELTA}\n`;
+  const back = carryAcross({
+    sourceText: thing,
+    sourceScss: THING_OUT,
+    targetScss: STATS_SCSS,
+    subtree: spanOf(thing, CARD),
+  });
+  assert.deepEqual(back, { targetScss: STATS_SCSS, sourceScss: THING_OUT });
+});
+
+test('into a thing top-level rules are copied and the section keeps them: Put back writes none', () => {
+  const root = rule('stats', 'display: grid;');
+  const card = rule('stats__card', 'padding: 0;');
+  const delta = rule('stats__delta', 'display: flex;');
+  const section = scss(root, card, delta);
+  const thingScss = scss('.card1 {\n}', card, delta);
+  assert.deepEqual(intoThing(section, THING_SCSS), { targetScss: thingScss, sourceScss: section });
+  // Cut from the middle of the section, a rule would come back at its end: not byte for byte.
+  const thing = `${thingWith('Card1', CARD)}\n${DELTA}\n`;
+  const back = carryAcross({
+    sourceText: thing,
+    sourceScss: thingScss,
+    targetScss: section,
+    subtree: spanOf(thing, CARD),
+  });
+  assert.ok(!('refused' in back));
+  assert.equal(back.targetScss, section);
+});
+
+test('a copy into a thing takes the rules of what it brings along, the nested ones into its root rule', () => {
+  const copied = carryCopy({
+    source: CARD,
+    fromScss: STATS_SCSS,
+    targetScss: THING_SCSS,
+    thing: [DELTA],
+  });
+  assert.deepEqual(copied, { targetScss: THING_OUT });
+});
+
+test('a nested rule the thing writes otherwise is a class clash; two of one class are ambiguous', () => {
+  const other = '.card1 {\n  .stats__card {\n    padding: 0;\n  }\n}\n';
+  assert.deepEqual(intoThing(STATS_SCSS, other), { refused: 'class-clash' });
+  const twice = STATS_SCSS.replace('\n}\n', `\n\n${NESTED_CARD}\n}\n`);
+  assert.deepEqual(intoThing(twice, THING_SCSS), { refused: 'ambiguous' });
 });
 
 // ---- What a subtree needs -----------------------------------------------------------------------

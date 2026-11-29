@@ -14,7 +14,7 @@ import {
   versionFolder,
 } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, type Thing } from '../../shared/index.ts';
 import {
   type EditOp,
   ELEMENT_ID,
@@ -48,7 +48,7 @@ import {
   tailwindOf,
   type Work,
 } from './request-state.ts';
-import { followHomes, logRenames } from './structure/renamed.ts';
+import { followHomes, logRenames, writtenThings } from './structure/renamed.ts';
 import { applyStructural } from './structure/structural.ts';
 import { contextRefusal } from './style/context-checks.ts';
 import { applyItemClass } from './style/item-class-apply.ts';
@@ -102,6 +102,8 @@ export type EditResult =
       renames: Record<string, string>;
       created: string[];
       dropped: string[];
+      /** The board's things as written, when the request wrote the board. */
+      things?: Thing[];
     }
   | {
       outcome: 'conflict';
@@ -450,7 +452,9 @@ function write(deps: ApplyEditsDeps, { slug, anyway }: EditInput, made: Plan): E
     changed.map(([file, state]) => ({ relPath: `${folder}/${file}`, text: state.text })),
   );
   logRenames(deps, { slug, version }, made.made);
-  return { outcome: 'applied', version, started, etags, merged: made.merged, ...made.made };
+  const things = writtenThings(changed);
+  const board = things === undefined ? {} : { things };
+  return { outcome: 'applied', version, started, etags, merged: made.merged, ...made.made, ...board };
 }
 
 async function settle(deps: ApplyEditsDeps, input: EditInput): Promise<EditResult> {

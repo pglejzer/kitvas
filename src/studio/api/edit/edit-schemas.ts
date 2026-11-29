@@ -20,7 +20,8 @@ import {
   StyleContextSchema,
   TOKEN_VAR,
 } from '../../../edit/index.ts';
-import { MAX_LIST_DEPTH, MAX_LIST_PLACE, type Zod, z } from '../../../shared/index.ts';
+import { ThingSchema } from '../../../drafts/index.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE, MAX_THINGS, type Zod, z } from '../../../shared/index.ts';
 import { LiveCodeFindingSchema } from './live-schemas.ts';
 
 /** A path inside the version: `src/tsx/sections/Hero.tsx`, `src/scss/sections/hero.scss`. */
@@ -356,6 +357,8 @@ export const EditOutcomeSchema = z.discriminatedUnion('outcome', [
     dropped: z.array(z.string()),
     /** Spec 4c, goal 5: the code findings of the files this request changed. */
     live: z.array(LiveCodeFindingSchema).optional(),
+    /** The board's things as written, when the request wrote the board (plan 31): homes and gaps. */
+    things: z.array(ThingSchema).max(MAX_THINGS).optional(),
   }),
   z.strictObject({
     outcome: z.literal('conflict'),

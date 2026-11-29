@@ -315,10 +315,28 @@ test('a bundle asked for ?thing= of a name it has imports Board; one with no thi
   assert.ok(source.includes('root.render(<Page state={shown} />)'));
   assert.ok(source.includes('if (THING === null) return <Draft {...props} />;'));
   const without = mountSource({ ...THINGS, things: false });
-  for (const word of ['Board', 'THING', 'Page', 'data-thing', 'dataset.thing']) {
+  for (const word of ['Board', 'THING', 'Page', 'data-thing', 'dataset.thing', 'threw']) {
     assert.ok(!without.includes(word), word);
   }
   assert.ok(without.includes('root.render(<Draft state={shown} />)'));
+});
+
+test("a thing's render that throws marks the page `threw` and is reported as React would (plan 31)", () => {
+  const source = mountSource({ ...THINGS, things: true });
+  assert.ok(source.includes('const root = createRoot(element, { onUncaughtError: threw });'));
+  assert.ok(
+    source.includes(
+      [
+        'function threw(error: unknown): void {',
+        "  if (THING !== null) document.documentElement.dataset.thing = 'threw';",
+        '  reportError(error);',
+        '}',
+      ].join('\n'),
+    ),
+  );
+  // Still one root, made only by `mount`.
+  const body = source.slice(source.indexOf('if (element) {'));
+  assert.equal(body.match(/createRoot\(/g)?.length, 1);
 });
 
 test('a thing is drawn in the providers with the props a section gets, the shared values held by Held', () => {

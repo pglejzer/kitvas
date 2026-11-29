@@ -5,12 +5,14 @@
 import {
   applyStructure,
   type Located,
+  type Stood,
   type TreeOp,
 } from '../../domain/structure/apply-structure.ts';
 import type { OffsetMap } from '../../domain/types.ts';
 import { commit, compose, type Stop, same, syncImports, type Work } from '../request-state.ts';
 
-export type Applied = { text: string; moved: OffsetMap; created: number[] };
+/** `stood`: where a removal's element stood (plan 31). */
+export type Applied = { text: string; moved: OffsetMap; created: number[]; stood?: Stood };
 /** The anchor's text made ready for a child, and where its offsets went on the way. */
 export type Ready = { text: string; moved: OffsetMap };
 
