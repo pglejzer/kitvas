@@ -4,7 +4,9 @@ import { editBlock } from '../../../src/studio/pages/editor/editor-bar.ts';
 import { html } from '../../../src/studio/pages/html.ts';
 import { pausedView } from '../../../src/studio/pages/paused.ts';
 import { page } from '../../../src/studio/pages/shell.ts';
+import { SKIN_EDITOR_BAR } from '../../../src/studio/pages/skin/editor/shell/bar.ts';
 import { SKIN_EDITOR_BODY } from '../../../src/studio/pages/skin/editor/shell/body.ts';
+import { SKIN_EDITOR_PHONE } from '../../../src/studio/pages/skin/editor/shell/phone.ts';
 import { t } from '../../helpers/translate.ts';
 
 // The screen's own rules; what an area's rules may hold at all is in skin/area-rules.test.ts.
@@ -75,4 +77,59 @@ test('a panel moves only while the script marks the screen, so a drag and a resi
   assert.match(SKIN, /\.side-screen\[data-moving\] \.side-panel \{\s*transition:/);
   const still = SKIN.replaceAll(/\.side-screen\[data-moving\][^{]*\{[^}]*\}/g, '');
   assert.doesNotMatch(still, /\.side-panel[^{]*\{[^}]*transition/);
+});
+
+test('an overlay is placed against the body, not against the column it had', () => {
+  const narrow = SKIN.split('@media (max-width: 1099.98px)')[1] ?? '';
+  assert.match(narrow, /\.side-panel\[data-overlay\]\[data-side\] \{[^}]*grid-area: auto;/);
+});
+
+test('below 768 px the bar splits around the body and the switch is not drawn', () => {
+  const phone = SKIN_EDITOR_PHONE.split('@media (max-width: 767.98px)')[1] ?? '';
+  assert.ok(phone.length > 0);
+  assert.match(phone, /\.bar-editor \{[^}]*display: contents;/);
+  assert.match(phone, /\.side-screen \{[^}]*grid-template-areas: "top" "body" "foot";/);
+  assert.match(phone, /\.k-bar-mid \{[^}]*display: none;/);
+  // `.bar-in-edit` is the session line (`.bar-session`) and the undo and redo group.
+  for (const gone of [
+    '.bar-crumb',
+    '.bar-slash',
+    '.bar-in-edit',
+    '.bar-save',
+    '[data-edit-unsave]',
+    '[data-shell="compare"]',
+  ]) {
+    assert.ok(phone.includes(gone), gone);
+  }
+});
+
+test('below 768 px the rails go, a panel over the canvas is a sheet at the bottom, and the toast stands above the bar', () => {
+  const phone = SKIN_EDITOR_PHONE.split('@media (max-width: 767.98px)')[1] ?? '';
+  // The left rail, and the right panel while it is its rail.
+  assert.match(
+    phone,
+    /\.rail-nav, \.side-panel\[data-side="right"\]:not\(\[data-overlay\]\) \{[^}]*display: none;/,
+  );
+  assert.match(
+    phone,
+    /\.side-panel\[data-overlay\]\[data-side\] \{[^}]*bottom: 0;[^}]*max-height: 70%;/,
+  );
+  assert.ok(phone.includes('[data-bar-notes][hidden]'));
+  // Every toast of the screen: the editor's note and the trash's message.
+  assert.match(phone, /\.screen \.k-toast \{[^}]*bottom: calc\(var\(--st-size-bar\)/);
+});
+
+test('every phone rule is inside the phone query, so the desktop editor reads none of them', () => {
+  const outside = SKIN_EDITOR_PHONE.replace(/@media \(max-width: 767\.98px\) \{[\s\S]*\}\s*$/, '');
+  assert.doesNotMatch(outside, /\{/);
+});
+
+test('the bar has a width step for a window of 768 to 979 px', () => {
+  const steps = [...SKIN_EDITOR_BAR.matchAll(/@container editor-bar \(max-width: (\d+)px\)/g)].map(
+    (m) => Number(m[1]),
+  );
+  assert.ok(
+    steps.some((px) => px >= 768 && px < 979),
+    steps.join(', '),
+  );
 });

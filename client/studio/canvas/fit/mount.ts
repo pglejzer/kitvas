@@ -1,7 +1,7 @@
 // The fit of the canvas's top bars (plan 25, contract C5): the Lens pill at the left and the pill
 // row at the right must keep a gap between them. This measures the real gap at each step, from
-// the fullest form up, and sets `data-fit` (0 to 3) on the canvas; the skin hides and shows the
-// bars' parts by it (`steps.ts` says what each step is). It measures again when the canvas or
+// the fullest form up, and sets `data-fit` (0 to 4) on the canvas; the skin hides and shows the
+// bars' parts by it (`steps.ts` says what each step is; at 4 the gap no longer matters). It measures again when the canvas or
 // either group changes size, as counts, labels and the window do.
 //
 // It settles: every pass starts at step 0 and compares what it measured there (the sizes the bars

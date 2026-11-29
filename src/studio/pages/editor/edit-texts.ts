@@ -182,6 +182,7 @@ const PANEL_TEXT_KEYS = [
   'menu.reason.at-edge',
   'shell.shortcuts',
   'shell.open',
+  'shell.phoneEdit',
   'shortcuts.search',
   'shortcuts.none',
   'shortcuts.close',

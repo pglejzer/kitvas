@@ -18,6 +18,7 @@ import {
   nextTab,
   noSettings,
   openingSide,
+  overlayAfterOpen,
   RAIL,
   type RailView,
   railClick,
@@ -264,6 +265,13 @@ test('a rail click opens its pane, and a click on the pane shown folds the panel
   });
   // Folded on this pane: it opens again.
   assert.deepEqual(railClick('notes', { tab: 'notes', open: false }), { tab: 'notes', open: true });
+});
+
+test('the button that opened a pane over the canvas closes it when pressed again', () => {
+  assert.equal(overlayAfterOpen('right', 'checks', 'right', 'checks'), null);
+  assert.equal(overlayAfterOpen('right', 'checks', 'right', 'properties'), 'right');
+  assert.equal(overlayAfterOpen('right', 'checks', null, 'checks'), 'right');
+  assert.equal(overlayAfterOpen('left', 'notes', 'right', 'notes'), 'left');
 });
 
 test('a [data-open-pane] button finds the side that holds its pane', () => {

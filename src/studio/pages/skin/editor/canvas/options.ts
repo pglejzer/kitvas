@@ -13,9 +13,12 @@
 export const SKIN_EDITOR_OPTIONS = `
 .stage-canvas {
   --opt-h: calc(var(--st-size-control) + 2 * var(--st-space-2));
-  --opt-top: calc(var(--st-space-12) + var(--opt-h) + var(--st-space-6));
+  --fit-line: 0px;
+  --opt-top: calc(var(--st-space-12) + var(--fit-line) + var(--opt-h) + var(--st-space-6));
   --opt-room: calc(var(--opt-top) + var(--opt-h) + var(--st-space-12));
 }
+/* Step 4 of the fit puts the pill row on a second line: the row and the canvas's room start under it. */
+.stage-canvas[data-fit="4"] { --fit-line: calc(var(--opt-h) + var(--st-space-6)); }
 
 /* The pill: an icon, the word, the count, a dot off the defaults, a chevron that turns over. */
 .pill-options > .k-btn { gap: var(--st-space-6); }
@@ -36,7 +39,7 @@ export const SKIN_EDITOR_OPTIONS = `
   background: var(--st-color-accent);
 }
 .pill-off[hidden], .opt-row [hidden] { display: none; }
-.stage-canvas:is([data-fit="1"], [data-fit="2"], [data-fit="3"]) .pill-options .pill-word {
+.stage-canvas:is([data-fit="1"], [data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill-options .pill-word {
   display: none;
 }
 
@@ -70,6 +73,7 @@ export const SKIN_EDITOR_OPTIONS = `
 .stage-canvas[data-options-live] .stage-scroll {
   transition: top var(--st-motion-fast) var(--st-ease-out);
 }
+.stage-canvas[data-fit="4"] .stage-scroll { top: var(--opt-top); }
 .stage-canvas[data-options="open"] .stage-scroll { top: var(--opt-room); }
 
 /* The options and their values scroll sideways; a soft edge says there is more. */

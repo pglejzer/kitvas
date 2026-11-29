@@ -4,7 +4,8 @@
 // the canvas jumped on every load and every version switch. This inline script runs before the
 // first paint and applies what `panels.ts` would apply at mount, from the same storage keys and
 // the same rules as `client/studio/shell/layout.ts` and `client/studio/edit/select/mode-memory.ts`:
-// the remembered mode (only where `main` carries `data-edit-panel`, a version that can be edited),
+// the remembered mode (only where `main` carries `data-edit-panel`, a version that can be edited,
+// and never at phone width, where the page opens in Preview and the memory stays),
 // each panel's fold and open width (`--side-left`, `--side-right`, `data-folded`, the grip, the
 // rail's `aria-expanded` and `aria-pressed`), a narrow window as the panels treat it.
 //
@@ -32,8 +33,9 @@ export const MODE_KEY_START = 'kitvas.edit.mode:';
 export const OPENING_WAIT_MS = 2000;
 
 const CODE = `(function(){try{var D=document,M=D.querySelector('main[data-mode]');if(!M)return;
-var mode='preview';
-try{if(M.hasAttribute('data-edit-panel')&&sessionStorage.getItem('${MODE_KEY_START}'+M.getAttribute('data-draft'))==='edit')mode='edit'}catch(e){}
+var mode='preview',phone=false;
+try{phone=matchMedia('(max-width: 767.98px)').matches}catch(e){}
+try{if(!phone&&M.hasAttribute('data-edit-panel')&&sessionStorage.getItem('${MODE_KEY_START}'+M.getAttribute('data-draft'))==='edit')mode='edit'}catch(e){}
 var S={left:{w:null,f:null},right:{w:null,f:null}};
 try{var P=JSON.parse(localStorage.getItem('${LAYOUT_KEY}'));
 if(P&&typeof P==='object'){['left','right'].forEach(function(k){var o=P[k];if(!o||typeof o!=='object')return;

@@ -26,6 +26,8 @@ export const FOLDED: Readonly<Record<Side, number>> = { left: 0, right: RAIL };
 export const GRIP_STEP = 16;
 /** Below 1100 px the panels open over the canvas; the same line as the skin's media queries. */
 export const NARROW_QUERY = '(max-width: 1099.98px)';
+/** Below 768 px the draft page is for viewing and comments; the same line as the skin's phone query. */
+export const PHONE_QUERY = '(max-width: 767.98px)';
 
 /**
  * A panel's width in a room `room` wide, beside the other panel's `other`: 220 at least; at most
@@ -202,6 +204,19 @@ export function railPressed(pane: string, view: RailView): boolean {
 export function railClick(pane: string, view: RailView): RailView {
   if (railPressed(pane, view)) return { tab: pane, open: false };
   return { tab: pane, open: true };
+}
+
+/**
+ * The panel open over the canvas after a `[data-open-pane]` button for `pane` on `side` was
+ * pressed: none when that button had opened it and `shown` is still its pane, else `side`.
+ */
+export function overlayAfterOpen(
+  side: Side,
+  pane: string,
+  overlay: Side | null,
+  shown: string,
+): Side | null {
+  return overlay === side && shown === pane ? null : side;
 }
 
 /**

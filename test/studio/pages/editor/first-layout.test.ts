@@ -9,6 +9,7 @@ import {
   type Mode,
   NARROW_QUERY,
   openingSide,
+  PHONE_QUERY,
   readSettings,
   SIDES,
   type Side,
@@ -96,8 +97,10 @@ function run(world: World): Page {
     localStorage: storage(world.layout, LAYOUT_KEY),
     sessionStorage: storage(world.mode, modeKey('shop')),
     innerWidth: world.width,
-    // `(max-width: 1099.98px)`
-    matchMedia: () => ({ matches: world.width <= 1099.98 }),
+    // Answers by the query it is asked: the narrow line and the phone line.
+    matchMedia: (query: string) => ({
+      matches: world.width <= Number(/max-width: ([\d.]+)px/.exec(query)?.[1]),
+    }),
   });
   return page;
 }
@@ -109,7 +112,9 @@ function expected(world: World): {
   folded: Record<Side, boolean>;
   open: boolean;
 } {
-  const mode: Mode = (world.editable ?? true) && world.mode === 'edit' ? 'edit' : 'preview';
+  const phone = world.width <= 767.98;
+  const mode: Mode =
+    (world.editable ?? true) && !phone && world.mode === 'edit' ? 'edit' : 'preview';
   const settings = readSettings({
     getItem: () => (world.layout === undefined || world.layout === 'throws' ? null : world.layout),
     setItem: () => undefined,
@@ -143,7 +148,7 @@ const LAYOUTS: (string | undefined)[] = [
   JSON.stringify({ left: { width: 250.6 }, right: null }),
 ];
 const MODES: (string | undefined)[] = [undefined, 'throws', 'preview', 'edit', 'junk'];
-const WIDTHS = [800, 1099, 1100, 1280, 1600, 2560];
+const WIDTHS = [390, 767, 800, 1099, 1100, 1280, 1600, 2560];
 
 test('the script lays the page out as panels.ts does for every stored layout, mode and window width', () => {
   for (const layout of LAYOUTS) {
@@ -185,6 +190,16 @@ test('a remembered Edit opens the editable latest version in Edit with both pane
   assert.equal(page.asides.right.hasAttribute('data-folded'), false);
   assert.equal(page.main.props.get('--side-left'), '248px');
   assert.equal(page.main.props.get('--side-right'), '312px');
+});
+
+test('a remembered Edit opens in Preview at phone width, and in Edit at 768', () => {
+  const phone = run({ width: 390, mode: 'edit' });
+  assert.equal(phone.main.getAttribute('data-mode'), 'preview');
+  assert.deepEqual(
+    phone.modes.map((button) => button.getAttribute('aria-pressed')),
+    ['true', 'false'],
+  );
+  assert.equal(run({ width: 768, mode: 'edit' }).main.getAttribute('data-mode'), 'edit');
 });
 
 test('a version that cannot be edited stays in Preview whatever the tab remembered', () => {
@@ -254,6 +269,7 @@ test('the script reads the same storage keys and media query as the client', () 
   assert.ok(OPENING_CODE.includes(`'${LAYOUT_KEY}'`));
   assert.ok(OPENING_CODE.includes(`'${MODE_KEY_START}'`));
   assert.ok(OPENING_CODE.includes(NARROW_QUERY));
+  assert.ok(OPENING_CODE.includes(PHONE_QUERY));
 });
 
 test('the script is on the response nonce and carries no any', () => {

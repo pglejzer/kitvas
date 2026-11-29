@@ -6,6 +6,7 @@
 import type { EditFrameMessage } from '../../channel/edit-protocol.ts';
 import type { LiveFrameMessage } from '../../channel/live-protocol.ts';
 import type { Frame } from '../frames.ts';
+import { PHONE_QUERY } from '../shell/layout.ts';
 import { mountAi } from './ai/ai.ts';
 import { getEditState } from './api.ts';
 import { mountAskBar } from './ask/bar.ts';
@@ -70,7 +71,9 @@ export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined
   const ctx: EditorContext = { ...deps, history: createHistory(deps) };
   mountMode(ctx);
   // Back on the latest version the editor opens in the mode the person chose before.
-  if (opensInEdit(readMode(modeStorage(), slug), true)) store.set({ on: true });
+  // At phone width it opens in Preview (the memory is kept, plan 33).
+  const phone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
+  if (opensInEdit(readMode(modeStorage(), slug), !phone)) store.set({ on: true });
   mountLayers(ctx);
   mountProps(ctx);
   mountConflict(ctx);
