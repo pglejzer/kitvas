@@ -4,7 +4,10 @@ import { addsToSelection, type TreeNode } from '../../../../../client/channel/ed
 import {
   filterTree,
   firstChildOf,
+  keptSelection,
+  mergeTree,
   nextSelection,
+  pageNodes,
   parentOf,
   tagOfId,
 } from '../../../../../client/studio/edit/select/selection.ts';
@@ -102,4 +105,59 @@ test('filterTree returns nothing when no node matches', () => {
 
 test('filterTree does not match the file stem of an id', () => {
   assert.deepEqual(filterTree([node('sections/Hero:div', null, 'x')], 'hero'), []);
+});
+
+const hero = node('sections/Hero:section', null, 'Hero');
+const title = node('sections/Hero:section/h1', hero.id, 'Welcome');
+const price = node('board/PriceCard:div', null, 'div');
+const amount = node('board/PriceCard:div/p', price.id, '12');
+const note = node('board/Note:div', null, 'div');
+
+test("a frame tells the tree of what it draws: a thing's nodes stand after the page's", () => {
+  // The thing's frame is the edit card and answers: the page's nodes stay.
+  assert.deepEqual(mergeTree([hero, title], [price, amount], 'PriceCard', 'PriceCard'), [
+    hero,
+    title,
+    price,
+    amount,
+  ]);
+  // The page's card answers beside it: the thing's nodes stay.
+  assert.deepEqual(mergeTree([hero, title, price, amount], [hero], null, 'PriceCard'), [
+    hero,
+    price,
+    amount,
+  ]);
+  // The thing drawn again without one element: its own nodes are replaced, never doubled.
+  assert.deepEqual(mergeTree([hero, price, amount], [price], 'PriceCard', 'PriceCard'), [
+    hero,
+    price,
+  ]);
+});
+
+test('the tree holds one thing at most: the one whose frame is the edit card', () => {
+  // Another thing's frame became the edit card.
+  assert.deepEqual(mergeTree([hero, price, amount], [note], 'Note', 'Note'), [hero, note]);
+  // The edit card shows the page again: the page's answer is the whole tree.
+  assert.deepEqual(mergeTree([hero, price, amount], [hero, title], null, null), [hero, title]);
+});
+
+test('the Layers pane lists the nodes of the page, none of a thing', () => {
+  assert.deepEqual(pageNodes([hero, title, price, amount]), [hero, title]);
+  assert.deepEqual(pageNodes([price]), []);
+});
+
+test('a frame drops from the selection only the elements it would draw', () => {
+  const gone = 'sections/Hero:section/h2';
+  // The page's tree after a build: its own element that is gone leaves, a thing's element stays.
+  assert.deepEqual(keptSelection([gone, price.id, title.id], [hero, title], null), [
+    price.id,
+    title.id,
+  ]);
+  // The thing's tree: its element that is gone leaves, the page's and another thing's stay.
+  assert.deepEqual(keptSelection([amount.id, title.id, note.id], [price], 'PriceCard'), [
+    title.id,
+    note.id,
+  ]);
+  // A frame that drew nothing says nothing about what is gone.
+  assert.deepEqual(keptSelection([gone, amount.id], [], null), [gone, amount.id]);
 });

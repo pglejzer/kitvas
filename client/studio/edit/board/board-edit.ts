@@ -8,6 +8,7 @@
 import type { EditOp, TokenOption } from '../../../../src/edit/index.ts';
 import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
 import type { EditOutcome } from '../../../../src/studio/api/edit/edit-schemas.ts';
+import type { Structure } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import { aligned, distributed, tidied } from '../../board/arrange/align.ts';
 import type { SpacingToken } from '../../board/arrange/snap.ts';
 import type { BoardView } from '../../board/board.ts';
@@ -33,12 +34,13 @@ import {
   COPY_GAP,
   copyOps,
   dropOnStage,
+  freshRoot,
   newThing,
   oneThingOf,
   overEmptyStage,
   placeOp,
-  rootOf,
   stageSource,
+  thingChildren,
   thingOfId,
   thingOfRoot,
 } from './board-ops.ts';
@@ -84,7 +86,8 @@ export function spacingTokens(tokens: readonly TokenOption[]): SpacingToken[] {
 }
 
 /** The things whose roots `ids` are. */
-const namesOf = (ids: readonly string[]): string[] => ids.flatMap((id) => thingOfRoot(id) ?? []);
+const namesOf = (structure: Structure | null, ids: readonly string[]): string[] =>
+  ids.flatMap((id) => thingOfRoot(structure, id) ?? []);
 
 const editings = new WeakMap<EditorContext, BoardEditing>();
 
@@ -121,6 +124,8 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
   function attach(): BoardView | null {
     const view = boardView();
     if (view === null || view === attached) return view;
+    // Once a board is there: an undo or a redo writes a run of nudges first, so it takes the run.
+    if (attached === null) history.onBack(nudges.flush);
     attached = view;
     tag = store.get().etags[BOARD_FILE] ?? '';
     view.onPlaced(place);
@@ -128,7 +133,10 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     return view;
   }
 
-  /** Writes `ops` after a run of nudges still to be written; the figures follow its answer. */
+  /**
+   * Writes `ops` after a run of nudges still to be written; the figures follow its answer. With
+   * `select` the things it made are selected.
+   */
   async function commit(
     ops: EditOp[],
     label: string,
@@ -137,16 +145,29 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const view = attach();
     if (view === null) return null;
     nudges.flush();
-    return history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
+    const outcome = await history.apply({ ops, label });
+    // The things a request made are selected as things, by their roots, as a click on a label
+    // selects one: not the elements it put into them as well.
+    if (select && outcome?.outcome === 'applied') {
+      store.set({
+        selection: ops.flatMap((op) => (op.op === 'addThing' ? [freshRoot(op.name)] : [])),
+      });
+    }
+    return outcome;
   }
 
   const applied = async (written: Promise<EditOutcome | null>): Promise<boolean> =>
     (await written)?.outcome === 'applied';
 
-  /** Why Put back cannot put `thing` back now: its place is gone, or no element of it is read. */
+  /**
+   * Why Put back cannot put `thing` back now: it holds more than one element (its home is the
+   * place of one), its place is gone, or no element of it is read.
+   */
   function goneReason(thing: Thing): string | null {
     const { structure } = store.get();
-    const element = structure?.elements.find((entry) => entry.parent === rootOf(thing.name));
+    const children = thingChildren(structure, thing.name);
+    if (children.length > 1) return text('board.putBack.many');
+    const element = children[0];
     if (structure === null || element === undefined) return text('board.putBack.gone');
     return putBackOps(thing, element.id, structure) === null ? text('board.putBack.gone') : null;
   }
@@ -246,13 +267,13 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
 
   /** A copy of each thing in `names` beside it, all in one request. */
   async function copy(view: BoardView, names: readonly string[]): Promise<void> {
-    const elements = store.get().structure?.elements ?? [];
+    const { structure } = store.get();
     const things = names.flatMap(
       (name) => view.things().find((one) => one.thing.name === name)?.thing ?? [],
     );
     const sources = await Promise.all(
       things.map(async (thing) => {
-        const child = elements.find((entry) => entry.parent === rootOf(thing.name))?.id;
+        const child = thingChildren(structure, thing.name)[0]?.id;
         const answer = child === undefined ? null : await getSubtree(ctx.slug, child);
         return answer?.ok ? answer.body.source : null;
       }),
@@ -278,8 +299,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     ) {
       return false;
     }
-    const hashes = new Map((structure?.elements ?? []).map((entry) => [entry.id, entry.hash]));
-    const hit = boardKey(which, selection, hashes);
+    const hit = boardKey(which, selection, structure);
     if (hit.kind === 'remove') {
       void commit(hit.ops, text('actions.label.delete', { count: selection.length }), false);
       return true;
@@ -293,12 +313,14 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
 
   function arrange(how: ArrangeHow): boolean {
     const view = attach();
-    const { selection, edit } = store.get();
-    if (view === null || selection.length < 2 || !allThingRoots(selection)) return false;
+    const { selection, edit, structure } = store.get();
+    if (view === null || selection.length < 2 || !allThingRoots(structure, selection)) {
+      return false;
+    }
     nudges.flush();
     const every = view.boxes();
     const boxes = new Map(
-      namesOf(selection).flatMap((name) => {
+      namesOf(structure, selection).flatMap((name) => {
         const box = every.get(name);
         return box === undefined ? [] : [[name, box] as const];
       }),
@@ -317,9 +339,9 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
   }
 
   function nudge(dx: number, dy: number): boolean {
-    const { selection } = store.get();
-    if (attach() === null || !allThingRoots(selection)) return false;
-    nudges.press(namesOf(selection), dx, dy);
+    const { selection, structure } = store.get();
+    if (attach() === null || !allThingRoots(structure, selection)) return false;
+    nudges.press(namesOf(structure, selection), dx, dy);
     return true;
   }
 
@@ -330,7 +352,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const view = attach();
     const found = view === null ? undefined : thingNamed(view, name);
     const { structure } = store.get();
-    const element = structure?.elements.find((entry) => entry.parent === rootOf(name));
+    const element = thingChildren(structure, name)[0];
     if (found === undefined || structure === null || element === undefined) return false;
     const ops = putBackOps(found.thing, element.id, structure);
     return ops !== null && applied(commit(ops, text('board.putBack'), false));
@@ -353,19 +375,32 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     return applied(commit([{ op: 'removeThing', name }], text('board.variant.discard'), false));
   }
 
+  /** The element a variant's request is about, while the structure has it; else `null`. */
+  function elementOf(mark: Mark): string | null {
+    const { requests, structure } = store.get();
+    const id = requests.find((one) => one.id === mark.request)?.elements[0];
+    return id !== undefined && structure?.elements.some((one) => one.id === id) ? id : null;
+  }
+
   /** The element a variant thing's request is about, laid over by Compare. */
   function compare(name: string): void {
     const view = attach();
     const found = view === null ? undefined : thingNamed(view, name);
-    const request = found?.thing.variant?.request;
-    const element = store.get().requests.find((one) => one.id === request)?.elements[0];
-    if (found !== undefined && element !== undefined) compareWithElement(found, element);
+    const mark = found?.thing.variant;
+    const element = mark === undefined ? null : elementOf(mark);
+    if (found !== undefined && element !== null) compareWithElement(found, element);
   }
 
-  /** Why `act` is off for `thing` now: its place is gone, or its request is out of date. */
+  /**
+   * Why `act` is off for `thing` now: its place is gone, its request is out of date, or the
+   * element to compare with is gone.
+   */
   function reasonOf(thing: Thing, act: ThingAct): string | null {
     if (act === 'put-back') return goneReason(thing);
-    return act === 'use' && thing.variant !== undefined ? stateOfUse(thing.variant).reason : null;
+    const mark = thing.variant;
+    if (mark === undefined || act === 'discard') return null;
+    if (act === 'use') return stateOfUse(mark).reason;
+    return elementOf(mark) === null ? text('board.variant.gone') : null;
   }
 
   function thingActs(selection: readonly string[]): ThingActState[] {

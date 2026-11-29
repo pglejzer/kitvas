@@ -102,14 +102,29 @@ test('an action that is off says why, in the words of the menu', () => {
 });
 
 test("things' roots are section roots to the menu, but the board duplicates them", () => {
-  const roots = ['board/Card1:div', 'board/Card2:div', 'board/Card3:div'];
-  const model = barModel(state(roots), false);
+  // The second thing's file holds a statement's div above its return: its root is the second.
+  const roots = ['board/Card1:div', 'board/Card2:div.2', 'board/Card3:div'];
+  const thing = { parent: null, root: 'section', movable: 'section-root' } as const;
+  const board = [
+    ...roots.map((id) => entry(id, { ...thing, returned: true })),
+    entry('board/Card2:div', thing),
+  ];
+  const withBoard = (selection: string[]): EditorState => {
+    const page = state(selection);
+    const structure = page.structure;
+    if (structure === null) throw new Error('no structure');
+    return { ...page, structure: { ...structure, elements: [...structure.elements, ...board] } };
+  };
+  const model = barModel(withBoard(roots), false);
   assert.equal(model.name, 'seltools.many');
   assert.equal(model.count, 3);
   assert.equal(model.duplicate.enabled, true);
   assert.equal(model.duplicate.reason, null);
   // One element of the page among them: the menu's answer stands.
-  assert.equal(barModel(state([ROOT, roots[0] ?? '']), false).duplicate.enabled, false);
+  assert.equal(barModel(withBoard([ROOT, roots[0] ?? '']), false).duplicate.enabled, false);
+  // The statement's div is no thing's root: the menu's answer stands for it too.
+  const brought = barModel(withBoard(['board/Card1:div', 'board/Card2:div']), false);
+  assert.equal(brought.duplicate.enabled, false);
 });
 
 test("a thing's actions come first in the bar, off with their reasons", () => {

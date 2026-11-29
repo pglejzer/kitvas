@@ -6,8 +6,13 @@ import type { Point } from '../../../../../client/studio/canvas/zoom.ts';
 import { type AiControl, setAiControl } from '../../../../../client/studio/edit/ai/control.ts';
 import { provideBoard } from '../../../../../client/studio/edit/board/board-access.ts';
 import { boardEditing, spacingTokens } from '../../../../../client/studio/edit/board/board-edit.ts';
-import { rootOf } from '../../../../../client/studio/edit/board/board-ops.ts';
+import { freshRoot, placeOp } from '../../../../../client/studio/edit/board/board-ops.ts';
+import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
 import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
+import {
+  createHistory,
+  type HistoryIo,
+} from '../../../../../client/studio/edit/history/history.ts';
 import {
   createStore,
   type Gesture,
@@ -18,6 +23,7 @@ import type { Frame } from '../../../../../client/studio/frames.ts';
 import type { EditOp, TokenOption } from '../../../../../src/edit/index.ts';
 import { BOARD_FILE, type Thing } from '../../../../../src/shared/values/board.ts';
 import type { Structure } from '../../../../../src/studio/api/edit/structure-schemas.ts';
+import type { RequestView } from '../../../../../src/studio/api/requests/request-schemas.ts';
 import { until } from '../../../../helpers/wait.ts';
 
 const thing = (name: string, x: number, y: number): Thing => ({ name, x, y, box: 100, card: 390 });
@@ -96,15 +102,34 @@ function wrote(store: Store, things: Thing[]): void {
   store.set({ etags: { ...store.get().etags, [BOARD_FILE]: etag }, board: { etag, things } });
 }
 
-/** `after`: the board each write answers with; left out, a write answers no board. */
+const HASH = '0'.repeat(16);
+
+type Entry = { id: string; parent: string | null; hash: string; returned?: boolean };
+
+/** A structure that reads each thing's template root as what it returns, with `inside` beside them. */
+function boardStructure(things: readonly Thing[], inside: readonly Entry[] = []): Structure {
+  const roots: Entry[] = things.map((one) => ({
+    id: freshRoot(one.name),
+    parent: null,
+    hash: HASH,
+    returned: true,
+  }));
+  const elements = [...roots, ...inside];
+  return { version: 2, folder: '/d', etags: {}, elements, sections: [] } as unknown as Structure;
+}
+
+/**
+ * `structure`: left out, one that reads every thing's root; `null`, none read yet. `after`: the
+ * board each write answers with; left out, a write answers no board.
+ */
 function fixture(
   selection: string[],
   things: Thing[],
-  structure?: Structure,
+  structure: Structure | null = boardStructure(things),
   after?: Thing[],
 ): Fixture {
   const store = createStore('demo');
-  store.set({ on: true, selection, structure: structure ?? null });
+  store.set({ on: true, selection, structure });
   const gestures: Gesture[] = [];
   const ctx = {
     slug: 'demo',
@@ -115,6 +140,7 @@ function fixture(
         if (after !== undefined) wrote(store, after);
         return { outcome: 'applied' };
       },
+      onBack: () => {},
     },
     bridge: { frames: () => [] },
   } as unknown as EditorContext;
@@ -130,9 +156,8 @@ afterEach(() => {
   setAiControl(null);
 });
 
-const HASH = '0'.repeat(16);
 const THREE = [thing('Card1', 0, 0), thing('Card2', 200, 40), thing('Card3', 400, 80)];
-const ROOTS = THREE.map((one) => rootOf(one.name));
+const ROOTS = THREE.map((one) => freshRoot(one.name));
 
 test('a gesture that placed several things writes their places in one request', () => {
   const f = fixture([], THREE);
@@ -157,13 +182,12 @@ test('a gesture that placed several things writes their places in one request', 
 });
 
 test('Ctrl+D of three things is one request: each copy with its element, each with its own name', async () => {
-  const elements = THREE.map((one) => ({
-    id: `${rootOf(one.name)}/Button`,
-    parent: rootOf(one.name),
+  const inside = THREE.map((one) => ({
+    id: `${freshRoot(one.name)}/Button`,
+    parent: freshRoot(one.name),
     hash: HASH,
   }));
-  const structure = { version: 2, folder: '/d', etags: {}, elements, sections: [] };
-  const f = fixture(ROOTS, THREE, structure as unknown as Structure);
+  const f = fixture(ROOTS, THREE, boardStructure(THREE, inside));
   globalThis.fetch = (async (input: unknown) => {
     const id = new URL(String(input), 'http://studio.test').searchParams.get('id') ?? '';
     return Response.json({ id, file: 'src/tsx/board/X.tsx', hash: HASH, source: '<B />' });
@@ -172,7 +196,6 @@ test('Ctrl+D of three things is one request: each copy with its element, each wi
   const [gesture] = await until(() => f.gestures.length > 0 && f.gestures);
   assert.equal(f.gestures.length, 1);
   assert.equal(gesture?.label, 'actions.label.duplicate');
-  assert.equal(gesture?.selectCreated, true);
   const ops = gesture?.ops ?? [];
   assert.deepEqual(
     ops.map((op) => op.op),
@@ -182,6 +205,11 @@ test('Ctrl+D of three things is one request: each copy with its element, each wi
     ops.flatMap((op) => (op.op === 'addThing' ? [op.name] : [])),
     ['Card4', 'Card5', 'Card6'],
   );
+  // The copies are selected as things, by their roots: not the elements put into them as well.
+  const copies = ['Card4', 'Card5', 'Card6'].map(freshRoot);
+  const selected = await until(() => f.store.get().selection[0] === copies[0] && f.store.get());
+  assert.deepEqual(selected.selection, copies);
+  assert.equal(gesture?.selectCreated, undefined);
 });
 
 test('Delete of three things is one request', () => {
@@ -220,6 +248,53 @@ test('align centres moves all three in one request', () => {
   ]);
 });
 
+test("the board's keys act on the root the structure names, not on the file's first element", async () => {
+  // A carry brought a statement that holds a div above the return: the root is the second.
+  const grid = thing('Grid1', 0, 0);
+  const brought = 'board/Grid1:div';
+  const root = 'board/Grid1:div.2';
+  const elements = [
+    { id: brought, parent: null, hash: HASH },
+    { id: `${brought}/span`, parent: brought, hash: HASH },
+    { id: root, parent: null, hash: HASH, returned: true },
+    { id: `${root}/ul`, parent: root, hash: HASH },
+  ];
+  const structure = {
+    version: 2,
+    folder: '/d',
+    etags: {},
+    elements,
+    sections: [],
+  } as unknown as Structure;
+  // The statement's element is an element inside the thing: Delete removes it, no arrow moves it.
+  const f = fixture([brought], [grid], structure);
+  assert.equal(f.editing.nudge(1, 0), false);
+  assert.equal(f.editing.key('delete'), true);
+  assert.deepEqual(f.gestures[0]?.ops, [{ op: 'removeElement', id: brought, hash: HASH }]);
+  const g = fixture([root], [grid], structure);
+  const asked: string[] = [];
+  globalThis.fetch = (async (input: unknown) => {
+    const id = new URL(String(input), 'http://studio.test').searchParams.get('id') ?? '';
+    asked.push(id);
+    return Response.json({ id, file: 'src/tsx/board/Grid1.tsx', hash: HASH, source: '<ul />' });
+  }) as typeof fetch;
+  // Delete takes the thing whose returned root is selected.
+  assert.equal(g.editing.key('delete'), true);
+  assert.deepEqual(g.gestures.at(-1)?.ops, [{ op: 'removeThing', name: 'Grid1' }]);
+  // A copy takes the element under the returned root.
+  assert.equal(g.editing.key('duplicate'), true);
+  await until(() => g.gestures.length > 1);
+  assert.deepEqual(asked, [`${root}/ul`]);
+});
+
+test('before the structure is read no id is a root: the keys and the tools leave it', () => {
+  const f = fixture(ROOTS, THREE, null);
+  assert.equal(f.editing.arrange('left'), false);
+  assert.equal(f.editing.nudge(1, 0), false);
+  assert.equal(f.editing.key('duplicate'), false);
+  assert.deepEqual(f.gestures, []);
+});
+
 test('arranging needs two or more things and nothing else selected', () => {
   assert.equal(fixture([ROOTS[0] ?? ''], THREE).editing.arrange('left'), false);
   const mixed = fixture([...ROOTS, 'sections/Hero:section'], THREE);
@@ -247,6 +322,84 @@ test('a run of nudges is one request after the last press; a commit writes a run
   );
 });
 
+test('an undo inside the run’s 400 ms takes the run back', async () => {
+  const start = [thing('Card1', 0, 0), thing('Card2', 200, 40)];
+  const store = createStore('demo');
+  store.set({
+    on: true,
+    selection: [freshRoot('Card1')],
+    structure: boardStructure(start),
+    edit: {
+      slug: 'demo',
+      version: 1,
+      session: null,
+      format: 'scss',
+      etags: {},
+      things: [],
+      tokens: [],
+    },
+  });
+  // The server: a request places the things it names, and answers the board and its inverse.
+  let board = start;
+  const io: HistoryIo = {
+    post: async (_slug, request) => {
+      const inverse: EditOp[] = [];
+      for (const op of request.ops) {
+        if (op.op !== 'placeThing') continue;
+        const was = board.find((one) => one.name === op.name);
+        if (was) inverse.push(placeOp(was.name, was.x, was.y));
+        board = board.map((one) => (one.name === op.name ? { ...one, x: op.x, y: op.y } : one));
+      }
+      written += 1;
+      return {
+        ok: true,
+        status: 200,
+        body: {
+          outcome: 'applied',
+          version: 1,
+          started: false,
+          etags: { [BOARD_FILE]: `"w${written}"` },
+          merged: false,
+          inverse,
+          renames: {},
+          created: [],
+          dropped: [],
+          things: board,
+        },
+      };
+    },
+    now: () => 0,
+  };
+  const stub = {} as unknown as HTMLElement;
+  const bridge = { frames: () => [], send: () => {}, flash: () => {} } as unknown as Bridge;
+  const deps = { slug: 'demo', main: stub, panel: stub, store, bridge };
+  const history = createHistory(deps, io);
+  const { view } = fakeBoard(start);
+  provideBoard(view);
+  const editing = boardEditing({ ...deps, history });
+  await history.apply({ ops: [placeOp('Card2', 300, 40)], label: 'Move Card2' });
+  assert.equal(editing.nudge(1, 0), true);
+  assert.equal(editing.nudge(1, 0), true);
+  // Ctrl+Z before the run is written: the run is written first, and it is the step undone.
+  await history.undo();
+  assert.deepEqual(
+    view.things().map(({ thing: one }) => [one.name, one.x, one.y]),
+    [
+      ['Card1', 0, 0],
+      ['Card2', 300, 40],
+    ],
+  );
+  assert.deepEqual(
+    store.get().undo.map((step) => step.label),
+    ['Move Card2'],
+  );
+  // The redo puts the run back.
+  assert.deepEqual(
+    store.get().redo.map((step) => step.undoOps),
+    [[placeOp('Card1', 2, 0)]],
+  );
+});
+
 test('the spacing tokens are the gap scale by size, named without --kit-', () => {
   const token = (name: string, css: string, type: TokenOption['type'] = 'dimension') => ({
     var: `--kit-${name.replace('.', '-')}`,
@@ -271,11 +424,13 @@ const home = { anchor: `${HERO}/h1`, place: 'after' } as const;
 
 /** The page's h1 (the home's anchor, unless `withAnchor` is off) and the one element of Card1. */
 function homeStructure(withAnchor: boolean): Structure {
-  const elements = [
-    ...(withAnchor ? [{ id: `${HERO}/h1`, parent: HERO, hash: HASH }] : []),
-    { id: `${rootOf('Card1')}/Button`, parent: rootOf('Card1'), hash: HASH },
-  ];
-  return { version: 2, folder: '/d', etags: {}, elements, sections: [] } as unknown as Structure;
+  return boardStructure(
+    [thing('Card1', 0, 0)],
+    [
+      ...(withAnchor ? [{ id: `${HERO}/h1`, parent: HERO, hash: HASH }] : []),
+      { id: `${freshRoot('Card1')}/Button`, parent: freshRoot('Card1'), hash: HASH },
+    ],
+  );
 }
 
 test('Put back is one request that moves the element home and takes the empty thing away', async () => {
@@ -305,12 +460,33 @@ test('with its place gone Put back writes nothing and the thing says why', async
   const f = fixture([], [{ ...thing('Card1', 0, 0), home }], homeStructure(false));
   assert.equal(await f.editing.putBack('Card1'), false);
   assert.deepEqual(f.gestures, []);
-  f.store.set({ selection: [`${rootOf('Card1')}/Button`] });
+  f.store.set({ selection: [`${freshRoot('Card1')}/Button`] });
   assert.deepEqual(f.editing.thingActs(f.store.get().selection), [
     { act: 'put-back', reason: 'board.putBack.gone' },
   ]);
   assert.equal(await f.editing.act('put-back'), false);
   assert.deepEqual(f.gestures, []);
+});
+
+test('Put back is off with a reason for a thing that holds two elements', async () => {
+  const root = freshRoot('Card1');
+  const two = boardStructure(
+    [thing('Card1', 0, 0)],
+    [
+      { id: `${HERO}/h1`, parent: HERO, hash: HASH },
+      { id: `${root}/Button`, parent: root, hash: HASH },
+      { id: `${root}/Badge`, parent: root, hash: HASH },
+    ],
+  );
+  const f = fixture([root], [{ ...thing('Card1', 0, 0), home }], two);
+  assert.deepEqual(f.editing.thingActs([root]), [
+    { act: 'put-back', reason: 'board.putBack.many' },
+  ]);
+  assert.equal(await f.editing.act('put-back'), false);
+  assert.deepEqual(f.gestures, []);
+  // One element, and a home that is there: on.
+  const one = fixture([root], [{ ...thing('Card1', 0, 0), home }], homeStructure(true));
+  assert.deepEqual(one.editing.thingActs([root]), [{ act: 'put-back', reason: null }]);
 });
 
 test('the actions of a thing are for a selection inside that one thing, and run from the selection', async () => {
@@ -320,14 +496,14 @@ test('the actions of a thing are for a selection inside that one thing, and run 
     homeStructure(true),
     [],
   );
-  const inside = `${rootOf('Card1')}/Button`;
+  const inside = `${freshRoot('Card1')}/Button`;
   // The root, an element inside it: on, with no reason.
-  assert.deepEqual(f.editing.thingActs([rootOf('Card1')]), [{ act: 'put-back', reason: null }]);
+  assert.deepEqual(f.editing.thingActs([freshRoot('Card1')]), [{ act: 'put-back', reason: null }]);
   assert.deepEqual(f.editing.thingActs([inside]), [{ act: 'put-back', reason: null }]);
   // A thing with no home has none; two things, or a thing and the page, have none.
-  assert.deepEqual(f.editing.thingActs([rootOf('Card2')]), []);
-  assert.deepEqual(f.editing.thingActs([rootOf('Card1'), rootOf('Card2')]), []);
-  assert.deepEqual(f.editing.thingActs([rootOf('Card1'), `${HERO}/h1`]), []);
+  assert.deepEqual(f.editing.thingActs([freshRoot('Card2')]), []);
+  assert.deepEqual(f.editing.thingActs([freshRoot('Card1'), freshRoot('Card2')]), []);
+  assert.deepEqual(f.editing.thingActs([freshRoot('Card1'), `${HERO}/h1`]), []);
   assert.deepEqual(f.editing.thingActs([]), []);
   f.store.set({ selection: [inside] });
   assert.equal(await f.editing.act('put-back'), true);
@@ -403,16 +579,22 @@ test('Discard is a removeThing of that one thing', async () => {
   ]);
 });
 
+/** A request of Claude's about `element`, as the tab keeps it. */
+const request = (id: string, element: string): RequestView =>
+  ({ id, elements: [element] }) as unknown as RequestView;
+const H1 = { id: `${HERO}/h1`, parent: HERO, hash: HASH };
+
 test('a request that is out of date turns Use off with the reason; Discard and Compare stay on', () => {
-  const f = fixture([], VARIANTS);
+  const f = fixture([], VARIANTS, boardStructure(VARIANTS, [H1]));
+  f.store.set({ requests: [request('r1', H1.id)] });
   const use = (): ThingActState | undefined =>
-    f.editing.thingActs([rootOf('Variant1')]).find((one) => one.act === 'use');
+    f.editing.thingActs([freshRoot('Variant1')]).find((one) => one.act === 'use');
   assert.deepEqual(
-    f.editing.thingActs([rootOf('Variant1')]).map((one) => one.act),
+    f.editing.thingActs([freshRoot('Variant1')]).map((one) => one.act),
     ['use', 'discard', 'compare'],
   );
   assert.deepEqual(
-    f.editing.thingActs([rootOf('Variant1')]).filter((one) => one.act !== 'use'),
+    f.editing.thingActs([freshRoot('Variant1')]).filter((one) => one.act !== 'use'),
     [
       { act: 'discard', reason: null },
       { act: 'compare', reason: null },
@@ -435,6 +617,21 @@ test('a request that is out of date turns Use off with the reason; Discard and C
   });
   setAiControl(aiWith({ refOf: () => ref(true, null) }));
   assert.deepEqual(use(), { act: 'use', reason: null });
+});
+
+test('Compare is off with a reason when its request’s element is not in the structure', async () => {
+  const f = fixture([freshRoot('Variant1')], VARIANTS, boardStructure(VARIANTS, [H1]));
+  const compare = (): ThingActState | undefined =>
+    f.editing.thingActs([freshRoot('Variant1')]).find((one) => one.act === 'compare');
+  f.store.set({ requests: [request('r1', H1.id)] });
+  assert.deepEqual(compare(), { act: 'compare', reason: null });
+  // The element was deleted since Claude's answer.
+  f.store.set({ requests: [request('r1', `${HERO}/h2`)] });
+  assert.deepEqual(compare(), { act: 'compare', reason: 'board.variant.gone' });
+  assert.equal(await f.editing.act('compare'), false);
+  // A request this tab does not know is no element either.
+  f.store.set({ requests: [] });
+  assert.deepEqual(compare(), { act: 'compare', reason: 'board.variant.gone' });
 });
 
 test('an undo that takes the board file away takes the figures with it, and a redo brings them back', () => {

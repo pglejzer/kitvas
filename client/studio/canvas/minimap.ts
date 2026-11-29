@@ -3,10 +3,11 @@
 // area at most 200 by 140 px: the cards filled, the things outlined, the view as a frame. A press
 // outside the frame centres the view there and is a jump (Back returns to where it was); a press on
 // the frame carries it, and either drag moves the view, one scroll a frame, with the area held as
-// it was at the press. It is drawn again when the canvas was drawn, and its frame moves on scroll,
-// both in `requestAnimationFrame`. It shows while the view moves (a pan, a scroll, a zoom, its own
-// drag) and goes `MAP_AWAKE_MS` after the last move, unless the pointer is on it, as a scroll
-// bar does. The rules (`mapOf`, `onMap`, `fromMap`) are pure.
+// it was at the press. It is drawn again when the canvas was drawn (while it sleeps, once it
+// wakes), and its frame moves on scroll, both in `requestAnimationFrame`. It shows while the view
+// moves (a pan, a scroll, a zoom, its own drag) and goes `MAP_AWAKE_MS` after the last move,
+// unless the pointer is on it, as a scroll bar does. The rules (`mapOf`, `onMap`, `fromMap`) are
+// pure.
 
 import { text } from '../edit/texts.ts';
 import type { Box, Point } from './zoom.ts';
@@ -142,10 +143,13 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
     marks.replaceChildren(...filled, ...things.map(drawn('minimap-thing')));
   }
 
+  /** Why the map hides, its scale aside: not in Edit with a board, or the view rests unwatched. */
+  const asleep = (): boolean => !deps.shown() || !(awake || over);
+
   function drawView(): void {
     const view = deps.view();
     // Kept through a drag on it.
-    map.hidden = drag === null && (!deps.shown() || fit.scale === 0 || !(awake || over));
+    map.hidden = drag === null && (fit.scale === 0 || asleep());
     if (!map.hidden) place(frame, onMap(view, fit.area, fit.scale));
   }
 
@@ -154,8 +158,12 @@ export function mountMinimap(deps: MinimapDeps): Minimap {
     if (pending !== 0) return;
     pending = requestAnimationFrame(() => {
       pending = 0;
-      if (whole) drawWhole();
-      whole = false;
+      // A map that sleeps reads no card and makes no mark: it is drawn whole when it wakes. The
+      // first draw, which finds the scale, runs.
+      if (whole && (fit.scale === 0 || drag !== null || !asleep())) {
+        drawWhole();
+        whole = false;
+      }
       drawView();
     });
   }

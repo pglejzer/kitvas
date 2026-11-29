@@ -119,17 +119,23 @@ export function targetsOf(
 
 /**
  * Which card a frame message is from, and whether the panels hear it. A gesture moves the edit
- * card there first (`edit` is the new edit card); an answer of another card is dropped.
+ * card there first (`edit` is the new edit card); an answer of another card is dropped. A thing's
+ * frame draws the thing alone, so while it is the edit card the page's tree is heard beside its
+ * own, from the page's card.
  */
 export function heardFrom(
   message: Pick<EditFrameMessage, 'type' | 'channel'>,
-  cards: Pick<CardSource, 'byChannel' | 'edit'>,
+  cards: Pick<CardSource, 'byChannel' | 'edit' | 'page'>,
 ): { from: Frame | undefined; edit: Frame | undefined; heard: boolean } {
   const from = cards.byChannel(message.channel);
   // A message of no known card is the current frame's, as before the cards.
   if (!from) return { from, edit: undefined, heard: true };
   const edit = GESTURES.has(message.type) ? from : undefined;
-  const heard = edit !== undefined || FROM_ANY.has(message.type) || from === cards.edit();
+  const heard =
+    edit !== undefined ||
+    FROM_ANY.has(message.type) ||
+    from === cards.edit() ||
+    (message.type === 'tree' && from === cards.page());
   return { from, edit, heard };
 }
 

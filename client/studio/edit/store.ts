@@ -12,6 +12,7 @@ import type { Listening, RequestView } from '../../../src/studio/api/requests/re
 import type { Waiver } from '../../../src/studio/api/waivers/waiver-schemas.ts';
 import type { CopyRef, TreeNode } from '../../channel/edit-protocol.ts';
 import type { A11yCard } from '../../channel/live-protocol.ts';
+import { thingOfId } from './board/board-ops.ts';
 import type { StateHeld } from './props/context/state-held.ts';
 import { settle } from './select/copies.ts';
 
@@ -120,8 +121,9 @@ export type EditorState = {
   /** ETags as the editor last heard them, by path. */
   etags: Record<string, string>;
   /**
-   * The board as the last answer that wrote it says (its things, under the board file's ETag the
-   * same answer gave): the board's figures follow it, after an edit, an undo or a redo alike.
+   * The board as the last answer that told it says: one that wrote it, or the edit state read
+   * again (its things, under the board file's ETag the same answer gave). The board's figures
+   * follow it, after an edit, an undo, a redo or another writer's change alike.
    */
   board: { etag: string; things: Thing[] } | null;
   selection: string[];
@@ -266,6 +268,16 @@ export function initialState(slug: string): EditorState {
   };
 }
 
+/** `selection` without the elements of a thing that is not among `things`; itself when all stay. */
+function onBoard(selection: string[], things: readonly Thing[]): string[] {
+  const names = new Set(things.map((thing) => thing.name));
+  const kept = selection.filter((id) => {
+    const thing = thingOfId(id);
+    return thing === null || names.has(thing);
+  });
+  return kept.length === selection.length ? selection : kept;
+}
+
 export function createStore(slug: string): Store {
   let state = initialState(slug);
   const listeners = new Set<Listener>();
@@ -274,11 +286,19 @@ export function createStore(slug: string): Store {
     set(patch) {
       const previous = state;
       const next = { ...state, ...patch };
+      // A thing the board no longer has takes every element of it out of the selection in the
+      // same step, whoever took it (an edit, an undo, another tab, Claude): no frame draws them,
+      // and nothing asks the server about an element that is gone.
+      const things = patch.board?.things;
+      const selection = things === undefined ? next.selection : onBoard(next.selection, things);
+      const left = selection !== next.selection;
+      next.selection = selection;
       // The one place that sets a selection with its copies (ADR 0065). A selection set alone
       // names elements, not copies (a row of the layers list, a key), so it keeps none; `item`
-      // follows from the two.
-      if (patch.selection !== undefined || patch.copies !== undefined) {
-        const settled = settle(next.selection, patch.copies ?? [], previous.copies);
+      // follows from the two. What stays selected when a thing left stays on its copies.
+      if (patch.selection !== undefined || patch.copies !== undefined || left) {
+        const copies = patch.copies ?? (patch.selection === undefined ? previous.copies : []);
+        const settled = settle(next.selection, copies, previous.copies);
         next.copies = settled.copies;
         next.item = settled.item;
       }

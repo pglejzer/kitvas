@@ -5,6 +5,7 @@ import type { Canvas } from '../../../../client/studio/canvas/canvas.ts';
 import type { CardSource } from '../../../../client/studio/canvas/card-list.ts';
 import {
   compareWithElement,
+  endOverlay,
   mountCompare,
   provideOverlay,
   shareAt,
@@ -69,10 +70,55 @@ const part = (rect: Rect = { left: 0, top: 0, width: 0, height: 0 }): Part =>
 
 let doc: EventTarget & { createElement(): Part };
 let created: Part[];
-let saved: PropertyDescriptor | undefined;
+/** What the world's `ResizeObserver`s were made to call. */
+let observers: (() => void)[];
+
+/** A `ResizeObserver` that is told by `resize()`. */
+class Sizes {
+  readonly told: () => void;
+  constructor(told: () => void) {
+    this.told = told;
+  }
+  observe(): void {
+    observers.push(this.told);
+  }
+  disconnect(): void {}
+}
+
+/** The world changed size: another width, another card. */
+const resize = (): void => {
+  for (const told of observers) told();
+};
+
+/** What the figure's `MutationObserver`s were made to call. */
+let watchers: (() => void)[];
+
+/** A `MutationObserver` that is told by `placed()`. */
+class Styles {
+  readonly told: () => void;
+  constructor(told: () => void) {
+    this.told = told;
+  }
+  observe(): void {
+    watchers.push(this.told);
+  }
+  disconnect(): void {
+    watchers = watchers.filter((one) => one !== this.told);
+  }
+}
+
+/** Someone wrote a watched figure's style: the board placed it, or the overlay laid it. */
+const placed = (): void => {
+  for (const told of [...watchers]) told();
+};
+
+const GLOBALS = ['document', 'window', 'ResizeObserver', 'MutationObserver'];
+const saved = new Map<string, PropertyDescriptor | undefined>();
 
 beforeEach(() => {
   created = [];
+  observers = [];
+  watchers = [];
   doc = Object.assign(new EventTarget(), {
     createElement: () => {
       const node = new Part();
@@ -80,13 +126,24 @@ beforeEach(() => {
       return node;
     },
   });
-  saved = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', { value: doc, configurable: true });
+  const values: Record<string, unknown> = {
+    document: doc,
+    window: new EventTarget(),
+    ResizeObserver: Sizes,
+    MutationObserver: Styles,
+  };
+  for (const name of GLOBALS) {
+    saved.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { value: values[name], configurable: true });
+  }
 });
 
 afterEach(() => {
-  if (saved) Object.defineProperty(globalThis, 'document', saved);
-  else Reflect.deleteProperty(globalThis, 'document');
+  for (const name of GLOBALS) {
+    const had = saved.get(name);
+    if (had) Object.defineProperty(globalThis, name, had);
+    else Reflect.deleteProperty(globalThis, name);
+  }
 });
 
 /** The page's world, and the controls' host with its three buttons and its slider. */
@@ -230,6 +287,28 @@ test('Esc and "Side by side" give both figures back exactly', () => {
   assert.deepEqual(before.style, rest);
 });
 
+test('a world that changes size lays the figure again from fresh boxes, in the mode and amount shown', () => {
+  const { before, buttons, slider, world, older, newer } = compare();
+  click(buttons[1] as Part);
+  slider.value = '30';
+  slider.dispatchEvent(new Event('input'));
+  // Another width: both cards narrower, the newer one nearer.
+  older.rect = { left: 100, top: 50, width: 384, height: 512 };
+  newer.rect = { left: 520, top: 50, width: 384, height: 512 };
+  resize();
+  // 420 screen pixels apart: 840 in the world.
+  assert.equal(before.style.transform, 'translate(5px, 6px) translate(840px, 0px)');
+  assert.equal(before.style.opacity, '0.3');
+  click(buttons[2] as Part);
+  newer.rect = { left: 520, top: 50, width: 384, height: 600 };
+  resize();
+  const line = world.kids.at(-1) as Part;
+  assert.equal(line.hidden, false);
+  assert.equal(line.style.height, '1200px');
+  // Half of the newer card's 768 world pixels.
+  assert.equal(before.style.clipPath, 'inset(0 0 0 384px)');
+});
+
 test('compare without its controls or its two cards mounts nothing', () => {
   const main = part();
   mountCompare(main as unknown as HTMLElement);
@@ -238,20 +317,29 @@ test('compare without its controls or its two cards mounts nothing', () => {
 
 // "Compare with the element": a variant thing's figure over the element in the edit card.
 
+/** `at.box`: where the element is in the edit card now; `null` once it is gone. */
 function element(to: Box) {
   const { world, host, buttons, slider } = page();
   const main = part();
   main.inside.set('[data-canvas="world"]', world);
   main.inside.set('[data-overlay-controls]', host);
   const asked: string[] = [];
+  const cardsAsked: unknown[] = [];
+  const at: { box: Box | null } = { box: to };
   const canvas = {
-    locate: async (_frame: Frame, id: string) => {
+    locate: async (card: Frame, id: string) => {
       asked.push(id);
-      return id === 'gone' ? null : to;
+      cardsAsked.push(card);
+      return id === 'gone' ? null : at.box;
     },
   };
-  const frame = { role: 'current', channel: 'a', ready: true };
-  const cards = { edit: () => frame };
+  /** The edit card's window, which its messages come from. */
+  const source = {};
+  const iframe = { contentWindow: source, dataset: { frame: 'current' } };
+  const frame = { role: 'current', channel: 'a', element: iframe, ready: true };
+  /** The edit card first, as the card list has it; a thing's frame is in the list too. */
+  const list: unknown[] = [frame];
+  const cards = { edit: () => list[0], frames: () => list };
   provideOverlay(
     main as unknown as HTMLElement,
     canvas as unknown as Canvas,
@@ -260,10 +348,16 @@ function element(to: Box) {
   const figure = part({ left: 20, top: 10, width: 200, height: 100 });
   figure.style.transform = 'translate(40px, 20px)';
   const view = { figure, frame, thing: { name: 'Card1' } } as unknown as ThingView;
-  return { host, buttons, slider, figure, view, asked };
+  return { host, buttons, slider, figure, view, asked, at, source, frame, list, cardsAsked };
 }
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** A new render in the edit card (a load, or a build taken in place): its frame says `ready`. */
+const ready = (source: object): void => {
+  const data = { kitvas: 1, channel: 'a', type: 'ready', state: 'default', live: 2 };
+  window.dispatchEvent(Object.assign(new Event('message'), { origin: 'null', source, data }));
+};
 
 test('the figure lies over the element at once as an overlay, and Esc puts it back', async () => {
   const { host, figure, view, asked } = element(box(300, 400, 200, 100));
@@ -299,4 +393,112 @@ test('an element that is not in the card lays nothing', async () => {
   await settle();
   assert.deepEqual(figure.style, rest);
   assert.equal(host.hidden, true);
+});
+
+test('the element is asked of a width card while the variant’s own frame is the edit card', async () => {
+  const { view, frame, list, cardsAsked, figure } = element(box(300, 400, 200, 100));
+  // A click in the variant made its frame the edit card.
+  const thing = {
+    role: 'current',
+    channel: 'b',
+    element: { contentWindow: {}, dataset: { frame: 'thing' } },
+    ready: true,
+  };
+  list.unshift(thing);
+  compareWithElement(view, 'sections/Hero:section/Card');
+  await settle();
+  assert.deepEqual(cardsAsked, [frame]);
+  assert.equal(figure.style.opacity, '0.5');
+  assert.equal(endOverlay(), true);
+});
+
+test('a figure the board placed meanwhile keeps the board’s place when the overlay ends', async () => {
+  const { figure, view } = element(box(300, 400, 200, 100));
+  compareWithElement(view, 'sections/Hero:section/Card');
+  await settle();
+  // Another width or card: the board writes every figure's place again (`position`).
+  figure.style.transform = 'translate(90px, 20px)';
+  press('Escape');
+  assert.equal(figure.style.transform, 'translate(90px, 20px)');
+  assert.equal(figure.style.opacity, '');
+  assert.equal(figure.style.clipPath, '');
+  assert.ok(!figure.attrs.has('data-over'));
+});
+
+test('a figure the board places while it is laid over is laid over the element again, from its new place', async () => {
+  const { figure, view } = element(box(300, 400, 200, 100));
+  compareWithElement(view, 'sections/Hero:section/Card');
+  await settle();
+  assert.equal(figure.style.transform, 'translate(40px, 20px) translate(260px, 380px)');
+  // An undo or an arrow key: the board writes the figure's place, and no world changes size.
+  figure.style.transform = 'translate(100px, 60px)';
+  figure.rect = { left: 50, top: 30, width: 200, height: 100 };
+  placed();
+  assert.equal(figure.style.transform, 'translate(100px, 60px) translate(200px, 340px)');
+  assert.equal(figure.style.opacity, '0.5');
+  // The overlay's own writes are heard too, and lay nothing again.
+  placed();
+  assert.equal(figure.style.transform, 'translate(100px, 60px) translate(200px, 340px)');
+  press('Escape');
+  assert.equal(figure.style.transform, 'translate(100px, 60px)');
+  assert.equal(figure.style.opacity, '');
+  // A comparison that ended watches the figure no more.
+  assert.equal(watchers.length, 0);
+});
+
+test('a build in the edit card lays the variant over the element’s new box, and so does another width', async () => {
+  const { figure, view, asked, at, source } = element(box(300, 400, 200, 100));
+  const id = 'sections/Hero:section/Card';
+  compareWithElement(view, id);
+  await settle();
+  // The build moved the element down 100.
+  at.box = box(300, 500, 200, 100);
+  ready(source);
+  await settle();
+  assert.deepEqual(asked, [id, id]);
+  assert.equal(figure.style.transform, 'translate(40px, 20px) translate(260px, 480px)');
+  assert.equal(figure.style.opacity, '0.5');
+  at.box = box(100, 500, 200, 100);
+  resize();
+  await settle();
+  assert.equal(figure.style.transform, 'translate(40px, 20px) translate(60px, 480px)');
+  assert.equal(endOverlay(), true);
+});
+
+test('an element gone after a build ends the overlay', async () => {
+  const { host, figure, view, at, source } = element(box(300, 400, 200, 100));
+  const rest = { ...figure.style };
+  compareWithElement(view, 'sections/Hero:section/Card');
+  await settle();
+  at.box = null;
+  ready(source);
+  await settle();
+  assert.deepEqual(figure.style, rest);
+  assert.equal(host.hidden, true);
+  assert.equal(endOverlay(), false);
+});
+
+test('endOverlay ends the comparison that is up, and is false once it ended by itself', async () => {
+  const { host, figure, view } = element(box(300, 400, 200, 100));
+  const rest = { ...figure.style };
+  compareWithElement(view, 'a:main/Card');
+  await settle();
+  assert.equal(endOverlay(), true);
+  assert.deepEqual(figure.style, rest);
+  assert.equal(host.hidden, true);
+  assert.equal(endOverlay(), false);
+  compareWithElement(view, 'a:main/Card');
+  await settle();
+  press('Escape');
+  assert.equal(endOverlay(), false);
+});
+
+test('a comparison that ended asks the element’s box no more', async () => {
+  const { view, asked, source } = element(box(300, 400, 200, 100));
+  compareWithElement(view, 'sections/Hero:section/Card');
+  await settle();
+  press('Escape');
+  ready(source);
+  await settle();
+  assert.deepEqual(asked, ['sections/Hero:section/Card']);
 });

@@ -149,6 +149,8 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
   let pending: Pending | null = null;
   /** The last step an apply (or a part of a redo) made, and when; the one a new step may join. */
   let last: { gesture: Gesture; at: number } | null = null;
+  /** What writes what is not written yet before an undo or a redo (`onBack`). */
+  const backs: (() => void)[] = [];
   /** The renames the step's own answer made; a remapped copy carries those of its first stacking. */
   const renamesOf = (step: Gesture): Renames => step.renames ?? originOf(step).renames ?? {};
 
@@ -238,13 +240,9 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       last = { gesture: step, at: io.now() };
       // The new line names the element as the request found it, so it follows the renames too.
       // An element the request removed leaves the selection at once: the props panel would ask
-      // the server about it before the structure is read again.
-      // A thing taken off the board takes every element of it along.
-      const things = new Set(sent.ops.flatMap((op) => (op.op === 'removeThing' ? [op.name] : [])));
-      const removed = new Set([
-        ...sent.ops.flatMap((op) => (op.op === 'removeElement' ? [op.id] : [])),
-        ...state.selection.filter((one) => things.has(thingOfId(one) ?? '')),
-      ]);
+      // the server about it before the structure is read again. (A thing taken off the board
+      // takes every element of it along in the store, by the board this answer wrote.)
+      const removed = new Set(sent.ops.flatMap((op) => (op.op === 'removeElement' ? [op.id] : [])));
       const selection = state.selection.filter((id) => !removed.has(id));
       const view = remapCurrent({ ...state, changes, selection }, renames, outcome.created);
       const created =
@@ -396,6 +394,8 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
    * top step must have sent, read when the request's turn comes. `true` once applied.
    */
   function back(kind: 'undo' | 'redo', only?: readonly EditOp[]): Promise<boolean> {
+    // A step not written yet is queued first, so the step this takes is the one on top.
+    for (const listener of backs) listener();
     return enqueue(async () => {
       const stack = store.get()[kind];
       const top = stack[stack.length - 1];
@@ -436,6 +436,9 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     },
     undo: (only) => back('undo', only),
     redo: () => back('redo'),
+    onBack(listener) {
+      backs.push(listener);
+    },
     keepMine: () =>
       enqueue(async () => {
         const { conflict, etags } = store.get();

@@ -134,6 +134,18 @@ test('Esc puts a drag back and nothing after it hears the key; the release does 
   assert.deepEqual(later, []);
 });
 
+test('a press whose pointer is already gone still starts and ends', () => {
+  const { label, heard } = mounted();
+  label.setPointerCapture = () => {
+    throw new DOMException('No active pointer with the given id is found.', 'NotFoundError');
+  };
+  label.dispatchEvent(pointer('pointerdown', 10, 10));
+  label.dispatchEvent(pointer('pointermove', 30, 10));
+  frame();
+  label.dispatchEvent(pointer('pointerup', 30, 10, {}, 0));
+  assert.deepEqual(heard, [['begin'], ['step', 10, 0, NONE], ['end', 10, 0, NONE]]);
+});
+
 test('a move with no button down ends the drag where it is, and a stop cancels a drag', () => {
   const { label, heard, stop } = mounted();
   label.dispatchEvent(pointer('pointerdown', 10, 10));

@@ -59,7 +59,15 @@ test('undo, redo and save are off when there is nothing to do or a request is on
   assert.deepEqual(disabledButtons(base), { undo: false, redo: true, save: true });
   const open = {
     ...base,
-    edit: { slug: 's', version: 4, session: OPEN, format: 'scss' as const, etags: {}, tokens: [] },
+    edit: {
+      slug: 's',
+      version: 4,
+      session: OPEN,
+      format: 'scss' as const,
+      etags: {},
+      tokens: [],
+      things: [],
+    },
   };
   assert.deepEqual(disabledButtons(open), { undo: false, redo: true, save: false });
   assert.deepEqual(disabledButtons({ ...open, busy: true }), {

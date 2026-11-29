@@ -4,6 +4,7 @@ import {
   fromMap,
   MAP_AWAKE_MS,
   MAP_SIZE,
+  type Minimap,
   mapOf,
   mountMinimap,
   onMap,
@@ -81,6 +82,9 @@ let jumps = 0;
 let ended = 0;
 let scroll: Part;
 let map: Part;
+let minimap: Minimap;
+/** How often the cards were read (their offsets: a layout read). */
+let reads = 0;
 
 beforeEach(() => {
   frames = [];
@@ -88,6 +92,7 @@ beforeEach(() => {
   centred = [];
   jumps = 0;
   ended = 0;
+  reads = 0;
   const values: Record<string, unknown> = {
     // No texts block on this page: every text is its key.
     document: { createElement: () => new Part(), getElementById: () => null },
@@ -100,10 +105,16 @@ beforeEach(() => {
   }
   const region = new Part();
   scroll = new Part();
-  const minimap = mountMinimap({
+  const world = {
+    querySelectorAll: () => {
+      reads += 1;
+      return [];
+    },
+  };
+  minimap = mountMinimap({
     region: region as unknown as HTMLElement,
     scroll: scroll as unknown as HTMLElement,
-    world: { querySelectorAll: () => [] } as unknown as HTMLElement,
+    world: world as unknown as HTMLElement,
     shown: () => true,
     area: () => AREA,
     things: () => [box(-500, 0, 100, 100), box(2000, 0, 100, 100)],
@@ -198,4 +209,24 @@ test('the map shows while the view moves and goes a while after, unless the poin
   mock.timers.tick(MAP_AWAKE_MS);
   for (const run of frames.splice(0)) run();
   assert.equal(map.hidden, true);
+});
+
+test('a canvas draw while the map is hidden reads no card and makes no mark; it draws whole when it shows', () => {
+  // The first draw found the scale while the map was hidden (`beforeEach`).
+  assert.equal(reads, 1);
+  mock.timers.tick(MAP_AWAKE_MS);
+  for (const run of frames.splice(0)) run();
+  assert.equal(map.hidden, true);
+  const [marks] = map.kids;
+  const drawn = marks?.kids;
+  minimap.draw();
+  for (const run of frames.splice(0)) run();
+  assert.equal(reads, 1, 'no card is read');
+  assert.equal(marks?.kids, drawn, 'no mark is made');
+  // The view moves: the map shows, drawn whole.
+  moveView();
+  assert.equal(map.hidden, false);
+  assert.equal(reads, 2);
+  assert.notEqual(marks?.kids, drawn);
+  assert.equal(marks?.kids.length, 2);
 });

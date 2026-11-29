@@ -149,9 +149,10 @@ export const SKIN_EDITOR_STAGE = `
 /* The name as a card's: the ink, medium. */
 .board-name { color: var(--st-color-ink); font-weight: var(--st-font-weight-medium); }
 .board-said { color: var(--st-color-review); }
-/* The thing edits go to, in Edit: its name and its cut in the accent, as the edit card. */
+/* The thing edits go to, in Edit: its name and its cut in the accent, as the edit card. A thing the
+   board's rectangle touches while it is pulled (\`data-touched\`) has the same cut. */
 [data-mode="edit"] .board-thing[data-editing] .board-name { color: var(--st-color-accent); }
-[data-mode="edit"] .board-thing[data-editing] > .board-cut {
+[data-mode="edit"] .board-thing:is([data-editing], [data-touched]) > .board-cut {
   outline: 1px solid var(--st-color-accent);
   outline-offset: var(--st-space-4);
 }

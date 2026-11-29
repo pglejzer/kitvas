@@ -43,7 +43,15 @@ const applied = (extra: Partial<Omit<Applied, 'outcome'>> = {}): Answer<EditOutc
 function setup(answers: Answer<EditOutcome>[]) {
   const store = createStore('demo');
   store.set({
-    edit: { slug: 'demo', version: 1, session: null, format: 'scss', etags: {}, tokens: [] },
+    edit: {
+      slug: 'demo',
+      version: 1,
+      session: null,
+      format: 'scss',
+      etags: {},
+      tokens: [],
+      things: [],
+    },
     etags: { [TSX]: '"old"' },
   });
   const requests: EditRequest[] = [];

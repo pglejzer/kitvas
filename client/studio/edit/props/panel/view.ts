@@ -186,8 +186,8 @@ export function propsView(env: Env, ui: PanelUi): PropsView {
     head.push(scopeBarView({ ...env.scope, chosen: ui.scope.chosen, pick: ui.scope.pick }));
   }
   // Two or more things of the board: align, distribute, tidy up (plan 31).
-  const { selection } = env.state;
-  if (selection.length >= 2 && allThingRoots(selection)) {
+  const { selection, structure } = env.state;
+  if (selection.length >= 2 && allThingRoots(structure, selection)) {
     head.push(arrangeRowView(selection.length, ui.arrange));
   }
   // Spec 4d, goal 6: a plain element a kit component covers; one element only.

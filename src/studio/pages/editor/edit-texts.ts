@@ -395,6 +395,7 @@ const PANEL_TEXT_KEYS = [
   'menu.reason.not-breakpoint',
   'menu.reason.utility-unknown',
   'menu.reason.board-full',
+  'menu.reason.thing-root',
   'menu.part.move-up',
   'menu.part.move-down',
   'menu.part.duplicate',

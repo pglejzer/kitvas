@@ -90,7 +90,15 @@ const conflictAnswer = (reason: 'changed' | 'gone' = 'changed'): Answer<EditOutc
 function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']) {
   const store = createStore('demo');
   store.set({
-    edit: { slug: 'demo', version: 1, session: null, format: 'scss', etags: {}, tokens: [] },
+    edit: {
+      slug: 'demo',
+      version: 1,
+      session: null,
+      format: 'scss',
+      etags: {},
+      things: [],
+      tokens: [],
+    },
     etags: { [SCSS]: '"old"', [TSX]: '"old-tsx"' },
   });
   const requests: EditRequest[] = [];
@@ -235,7 +243,9 @@ test('a deleted element that no other one replaces leaves the selection too', as
 });
 
 test('a thing taken off the board takes its elements out of the selection', async () => {
-  const { store, history } = setup([applied(false, { inverse: [hunk('x', 'y')] })]);
+  // The answer of a request that wrote the board carries the board as it is now.
+  const left = [{ name: 'Button2', x: 0, y: 0, box: 320, card: 1280 }];
+  const { store, history } = setup([applied(false, { inverse: [hunk('x', 'y')], things: left })]);
   store.set({
     selection: ['board/Button1:div', 'board/Button1:div/Button', 'board/Button2:div', id],
   });
@@ -563,6 +573,7 @@ test("the first edit of a session takes the server's start of it, which names th
       session: { version: 2, startedAt },
       format: 'scss',
       etags: {},
+      things: [],
       tokens: [],
     },
   }));
@@ -767,4 +778,22 @@ test('a step that wrote only the board file notes nothing applied: no code to ch
   await history.undo();
   assert.equal(store.get().applied, note);
   assert.deepEqual(flashed, []);
+});
+
+test('a listener runs before an undo is queued, so the step it applies is the one undone', async () => {
+  const { store, history, requests } = setup([applied(), applied(), applied()]);
+  const late = variant(CARD);
+  await history.apply(gesture(gap('13px', '8px')));
+  // What is not written yet (a run of nudges) is written when the person undoes.
+  history.onBack(() => void history.apply(gesture(late, 'Nudge')));
+  await history.undo();
+  assert.deepEqual(
+    requests.map((request) => request.ops),
+    [[gap('13px', '8px')], [late], [serverInverse(late)]],
+  );
+  const { undo, redo } = store.get();
+  assert.deepEqual(
+    [undo.map((step) => step.label), redo.map((step) => step.label)],
+    [['Set gap'], ['Nudge']],
+  );
 });

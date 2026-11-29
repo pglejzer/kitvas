@@ -630,7 +630,7 @@ const holding: Structure = {
   ...structure,
   elements: [
     ...structure.elements,
-    { ...entry(ROOT), parent: null },
+    { ...entry(ROOT), parent: null, returned: true },
     { ...entry(STACK), parent: ROOT },
     { ...entry(`${STACK}/Text`), parent: STACK },
     { ...entry(NOTE), parent: ROOT },

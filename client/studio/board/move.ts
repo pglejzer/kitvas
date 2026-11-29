@@ -73,7 +73,11 @@ export function mountMove(label: HTMLElement, deps: MoveDeps): () => void {
     // had them, so Esc reaches the page.
     event.preventDefault();
     label.focus({ preventScroll: true });
-    label.setPointerCapture(event.pointerId);
+    try {
+      label.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer that is already gone: the press ends with the next `pointerup`.
+    }
     const zoom = deps.zoom();
     press = {
       pointer: event.pointerId,

@@ -185,13 +185,13 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   let origin = offsetOf(lead.element);
   let span = spanOf(origin);
 
-  /** Where a thing's box lies across, in the world's pixels. */
+  /** Where a thing's box lies across, in the world's pixels; its figure is drawn at a whole one. */
   const across = (thing: Thing): number => origin.x + drawnX(thing.x, thing.card, span);
 
   function position(entry: Entry): void {
     if (entry.held) return;
     const { thing } = entry.figure.view;
-    entry.figure.at(across(thing), origin.y + thing.y);
+    entry.figure.at(Math.round(across(thing)), origin.y + thing.y);
     retool();
   }
 
@@ -383,7 +383,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     position(entry);
     // Appended after the others: no figure already there moves in the DOM.
     host.append(view.figure);
-    list.add(view.frame);
+    list.add(view.frame, thing.name);
     return entry;
   }
 
@@ -423,6 +423,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     mountMarquee({
       scroll,
       layer: guides.layer,
+      boxes,
       figures: () =>
         all().map(({ figure }) => ({ name: figure.view.thing.name, element: figure.view.figure })),
       pick: (names) => deps.pickMany(names),

@@ -19,6 +19,11 @@ export type History = {
    */
   undo(only?: readonly EditOp[]): Promise<boolean>;
   redo(): Promise<boolean>;
+  /**
+   * Runs before an undo or a redo is queued: what is not written yet (a run of nudges) is written
+   * first.
+   */
+  onBack(listener: () => void): void;
   /** The conflict choice "keep mine": the same ops again with `force`. */
   keepMine(): Promise<void>;
   /** The conflict choice "keep theirs": the gesture is dropped, the new ETag kept. */

@@ -115,7 +115,7 @@ export function barModel(
     ...selectionName(state),
     thing: thingBarActions(acts),
     // A thing's root is a section root to the menu, which refuses it; the board copies a thing.
-    duplicate: allThingRoots(state.selection)
+    duplicate: allThingRoots(state.structure, state.selection)
       ? { ...duplicate, enabled: true, reason: null }
       : duplicate,
     lock: unlock ? asAction(unlock, 'unlock') : asAction(find('lock'), 'lock'),

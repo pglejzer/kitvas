@@ -26,8 +26,8 @@ export function togetherOn(storage: Pick<Storage, 'getItem'>): boolean {
   }
 }
 
-/** The width cards: a thing of the board is in the card list too, but no card. */
-const widthCards = (cards: CardSource): Frame[] =>
+/** The width cards, the edit card first; a thing of the board is in the card list, but no card. */
+export const widthCards = (cards: CardSource): Frame[] =>
   cards.frames().filter((frame) => frame.element.dataset.frame !== 'thing');
 
 export type Together = {

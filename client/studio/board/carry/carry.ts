@@ -36,7 +36,7 @@ import {
   thingsOut,
 } from '../../edit/board/across.ts';
 import type { BoardEditing } from '../../edit/board/board-edit.ts';
-import { rootOf } from '../../edit/board/board-ops.ts';
+import { thingChildren } from '../../edit/board/board-ops.ts';
 import type { EditorContext } from '../../edit/context.ts';
 import { dragTo, toFramePoint } from '../../edit/select/forward.ts';
 import { text } from '../../edit/texts.ts';
@@ -401,9 +401,7 @@ export function mountCarry(deps: CarryDeps): Carry {
   function fromLabel(name: string, from: Point): LabelRun | null {
     const { on, structure } = ctx.store.get();
     const frame = view.frameOf(name);
-    const root = rootOf(name);
-    const children = structure?.elements.filter((one) => one.parent === root) ?? [];
-    const ids = children.map((one) => one.id);
+    const ids = thingChildren(structure, name).map((one) => one.id);
     if (!on || frame === undefined || ids.length === 0) return null;
     const zoom = zoomNow();
     // Over another thing it lies on the board as it did: only a card takes it in.

@@ -68,6 +68,7 @@ const REASONS: Record<AskSubject['reason'], string> = {
     "the kit's own style for this state is more specific than a class rule, so a value set there would not show",
   'item-key': "the list's key does not give each item a name a class can use",
   'board-full': 'the board already holds 30 things',
+  'thing-root': 'a thing of the board is one box, and its root holds more than one element',
 };
 
 const tokenName = (token: string): string => token.replace(/^--kit-/, '').replace('-', '.');

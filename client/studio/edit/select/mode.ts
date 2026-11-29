@@ -9,16 +9,19 @@
 
 import { samePath as samePathOf } from '../../../../src/shared/values/paths.ts';
 import { type EditFrameMessage, textEditOf } from '../../../channel/edit-protocol.ts';
+import { endOverlay } from '../../canvas/overlay.ts';
+import type { Frame } from '../../frames.ts';
 import { choiceStoreOf } from '../../options/choice.ts';
 import type { Mode } from '../../shell/layout.ts';
 import { inspect } from '../api.ts';
+import { thingOfId } from '../board/board-ops.ts';
 import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
 import { text } from '../texts.ts';
 import { chosenCopy, pickSelection, sameChosen, selectBody } from './copies.ts';
 import { modeStorage, writeMode } from './mode-memory.ts';
-import { firstChildOf, parentOf } from './selection.ts';
+import { firstChildOf, keptSelection, mergeTree, parentOf } from './selection.ts';
 import { createSourceText, doubleKind } from './source-text.ts';
 
 const sameIds = (a: string[], b: string[]): boolean =>
@@ -56,6 +59,10 @@ export function mountMode(ctx: EditorContext): void {
   let pendingDouble: { id: string; item: number | null } | null = null;
   const source = createSourceText(ctx);
 
+  /** The thing of the board a card's frame draws alone; `null` for a card of the page. */
+  const thingIn = (card: Frame | undefined): string | null =>
+    card === undefined ? null : (bridge.cards?.thing(card) ?? null);
+
   function sendInspectToFrame(id: string): void {
     frameRequest = bridge.nextRequest();
     bridge.send({ type: 'inspect', request: frameRequest, id });
@@ -85,9 +92,24 @@ export function mountMode(ctx: EditorContext): void {
     });
   }
 
+  /**
+   * The edit card draws what is selected. A click in a frame made that frame the edit card; an
+   * element picked outside the frames (a row of the Layers pane, a key) may be drawn by another:
+   * a thing's by its own frame alone, the page's by no thing's frame.
+   */
+  function follow(first: string): void {
+    const cards = bridge.cards;
+    const thing = thingOfId(first);
+    if (cards === undefined || thing === thingIn(bridge.frame)) return;
+    const card =
+      thing === null ? cards.page() : cards.frames().find((one) => cards.thing(one) === thing);
+    if (card !== undefined) cards.setEdit(card);
+  }
+
   function onSelection(state: EditorState): void {
-    bridge.send(selectBody(state));
     const first = state.selection[0];
+    if (first !== undefined) follow(first);
+    bridge.send(selectBody(state));
     if (first === undefined) {
       inspectToken += 1;
       if (state.inspected !== null || state.computed !== null) {
@@ -155,8 +177,10 @@ export function mountMode(ctx: EditorContext): void {
   function onKey(key: Extract<EditFrameMessage, { type: 'key' }>['key']): void {
     const { selection, tree } = store.get();
     const first = selection[0];
-    if (key === 'clear') store.set({ selection: [] });
-    else if (key === 'undo') void history.undo();
+    // Esc in a frame ends a comparison that is up first, as it does on the page.
+    if (key === 'clear') {
+      if (!endOverlay()) store.set({ selection: [] });
+    } else if (key === 'undo') void history.undo();
     else if (key === 'redo') void history.redo();
     else if (first === undefined) return;
     else if (key === 'parent') {
@@ -182,16 +206,15 @@ export function mountMode(ctx: EditorContext): void {
     });
   }
 
-  function onTree(nodes: EditorState['tree']): void {
+  /** A frame told what it draws: the page, or the one thing `thing` (`mergeTree`). */
+  function onTree(nodes: EditorState['tree'], thing: string | null): void {
     const state = store.get();
-    const known = new Set(nodes.map((node) => node.id));
-    // Ids that are gone after a build leave the selection; an empty tree prunes nothing.
-    const kept =
-      nodes.length === 0 ? state.selection : state.selection.filter((id) => known.has(id));
+    // Ids that are gone after a build leave the selection.
+    const kept = keptSelection(state.selection, nodes, thing);
     // What stays selected stays on its copies.
     const pruned =
       kept.length === state.selection.length ? {} : { selection: kept, copies: state.copies };
-    store.set({ tree: nodes, ...pruned });
+    store.set({ tree: mergeTree(state.tree, nodes, thing, thingIn(bridge.frame)), ...pruned });
     // A tree after a build: the computed values of the selection are from the old page.
     const after = store.get();
     const first = after.selection[0];
@@ -228,7 +251,7 @@ export function mountMode(ctx: EditorContext): void {
         onKey(message.key);
         break;
       case 'tree':
-        onTree(message.nodes);
+        onTree(message.nodes, thingIn(bridge.cards?.byChannel(message.channel)));
         break;
       case 'inspected':
         if (message.request === frameRequest && message.id === state.selection[0]) {

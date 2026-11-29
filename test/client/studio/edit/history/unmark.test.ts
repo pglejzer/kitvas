@@ -52,7 +52,15 @@ test('the history sends the unmark in the same request and keeps the board its a
   } as unknown as BoardView);
   const store = createStore('demo');
   store.set({
-    edit: { slug: 'demo', version: 1, session: null, format: 'scss', etags: {}, tokens: [] },
+    edit: {
+      slug: 'demo',
+      version: 1,
+      session: null,
+      format: 'scss',
+      etags: {},
+      tokens: [],
+      things: [],
+    },
   });
   const requests: EditRequest[] = [];
   const io: HistoryIo = {

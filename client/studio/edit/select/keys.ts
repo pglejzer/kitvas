@@ -214,8 +214,8 @@ export function mountKeys(ctx: EditorContext): void {
       return;
     }
     // Things selected by their roots: the arrows and the Alt shortcuts are the board's (plan 31).
-    const { on, selection } = store.get();
-    const board = on && allThingRoots(selection) ? boardShortcutOf(event) : null;
+    const { on, selection, structure } = store.get();
+    const board = on && allThingRoots(structure, selection) ? boardShortcutOf(event) : null;
     if (board !== null) {
       const editing = boardEditing(ctx);
       const took =

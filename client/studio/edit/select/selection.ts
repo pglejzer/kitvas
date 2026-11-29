@@ -1,6 +1,7 @@
 // Selection rules of the editor, pure over plain data (plan 13, task F).
 
 import type { TreeNode } from '../../../channel/edit-protocol.ts';
+import { thingOfId } from '../board/board-ops.ts';
 
 /**
  * A click replaces the selection; with the add modifier (Shift, Ctrl or Cmd: `add`) it adds the
@@ -23,6 +24,42 @@ export function parentOf(tree: TreeNode[], id: string): string | null {
 /** The first child in document order; `null` when the node has none. */
 export function firstChildOf(tree: TreeNode[], id: string): string | null {
   return tree.find((node) => node.parent === id)?.id ?? null;
+}
+
+/** The nodes of the page: those of no thing of the board. The Layers pane lists these. */
+export const pageNodes = (tree: TreeNode[]): TreeNode[] =>
+  tree.filter((node) => thingOfId(node.id) === null);
+
+/**
+ * The tree after a frame told what it draws. A frame draws one document, the page or one thing of
+ * the board alone (`thing`), so its nodes take the place of that document's and the other's stay:
+ * the page's first, then those of the thing whose frame is the edit card (`edited`).
+ */
+export function mergeTree(
+  tree: TreeNode[],
+  nodes: TreeNode[],
+  thing: string | null,
+  edited: string | null,
+): TreeNode[] {
+  if (thing !== null) return [...pageNodes(tree), ...nodes];
+  return edited === null
+    ? nodes
+    : [...nodes, ...tree.filter((node) => thingOfId(node.id) === edited)];
+}
+
+/**
+ * The selection after a frame told its tree. An element of that frame's document the tree does
+ * not hold is gone after a build and leaves; an element of another document is not this frame's
+ * to drop. A frame that drew nothing drops nothing.
+ */
+export function keptSelection(
+  selection: string[],
+  nodes: TreeNode[],
+  thing: string | null,
+): string[] {
+  if (nodes.length === 0) return selection;
+  const known = new Set(nodes.map((node) => node.id));
+  return selection.filter((id) => thingOfId(id) !== thing || known.has(id));
 }
 
 /** The tag part of an id: the last path segment after the file stem (`a/B:section/Stack` → `Stack`). */

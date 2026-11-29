@@ -9,7 +9,7 @@ import { boardView } from '../board/board-access.ts';
 import { boardGroup, boardRows } from '../board/board-layers.ts';
 import type { EditorContext } from '../context.ts';
 import { modeStorage } from '../select/mode-memory.ts';
-import { filterTree, nextSelection } from '../select/selection.ts';
+import { filterTree, nextSelection, pageNodes } from '../select/selection.ts';
 import type { EditorState } from '../store.ts';
 import { type ListKind, listOf } from '../structure/lists.ts';
 import { text } from '../texts.ts';
@@ -202,14 +202,16 @@ export function mountLayers(ctx: EditorContext): void {
 
   function render(): void {
     const state = store.get();
-    const nodes: TreeNode[] = filterTree(state.tree, query);
+    // The page's own nodes: what a thing of the board holds is told by its row in the Board group.
+    const page = pageNodes(state.tree);
+    const nodes: TreeNode[] = filterTree(page, query);
     /** The Board group, after the sections: one row a thing (plan 30). */
     const board = (): void => {
       const names =
         boardView()
           ?.things()
           .map((one) => one.thing.name) ?? [];
-      const group = boardGroup(boardRows(names, state.selection, query), {
+      const group = boardGroup(boardRows(names, state.selection, state.structure, query), {
         label: text('board.label'),
         select: (id) => store.set({ selection: [id] }),
         hover: (id) => bridge.send({ type: 'hover', id }),
@@ -226,11 +228,7 @@ export function mountLayers(ctx: EditorContext): void {
       const empty = document.createElement('li');
       empty.className = 'k-empty layers-empty';
       // The tree is read from the frame while editing; previewing says so instead of looking empty.
-      const key = !state.on
-        ? 'layers.off'
-        : state.tree.length === 0
-          ? 'layers.none'
-          : 'layers.nomatch';
+      const key = !state.on ? 'layers.off' : page.length === 0 ? 'layers.none' : 'layers.nomatch';
       empty.textContent = text(key);
       list.append(empty);
       board();

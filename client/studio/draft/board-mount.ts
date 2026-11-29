@@ -12,21 +12,27 @@ import { provideOverlay } from '../canvas/overlay.ts';
 import { provideTop } from '../edit/ai/lay-out-run.ts';
 import { provideBoard } from '../edit/board/board-access.ts';
 import { boardEditing, spacingTokens } from '../edit/board/board-edit.ts';
-import { rootOf, thingOfRoot } from '../edit/board/board-ops.ts';
+import { thingOfRoot, thingRoot } from '../edit/board/board-ops.ts';
 import type { Editor } from '../edit/start.ts';
 import type { Frame } from '../frames.ts';
 import type { Opening } from './opening.ts';
 
-/** A click on a thing's label picks its root, as a click in the thing's frame picks an element. */
+/**
+ * A click on a thing's label picks its root, as a click in the thing's frame picks an element.
+ * The root is the one the structure names: with none read there is nothing to pick.
+ */
 function pickRoot(editor: Editor, frame: Frame, name: string, add: boolean): void {
-  const id = rootOf(name);
+  const id = thingRoot(editor.store.get().structure, name);
+  if (id === null) return;
   editor.receive({ kitvas: 1, channel: frame.channel, type: 'pick', id, add, double: false });
 }
 
 /** The things the board's rectangle touched join the selection by their roots (plan 31). */
 function pickThings(editor: Editor, names: readonly string[]): void {
-  const { selection, copies } = editor.store.get();
-  const added = names.map(rootOf).filter((id) => !selection.includes(id));
+  const { selection, copies, structure } = editor.store.get();
+  const added = names
+    .flatMap((name) => thingRoot(structure, name) ?? [])
+    .filter((id) => !selection.includes(id));
   if (added.length > 0) editor.store.set({ selection: [...selection, ...added], copies });
 }
 
@@ -47,10 +53,16 @@ export function mountDraftBoard(
     hold: () => opening.hold(),
     pick: (frame, name, add) => pickRoot(editor, frame, name, add),
     pickMany: (names) => pickThings(editor, names),
-    selected: () => editor.store.get().selection.flatMap((id) => thingOfRoot(id) ?? []),
+    selected: () => {
+      const { selection, structure } = editor.store.get();
+      return selection.flatMap((id) => thingOfRoot(structure, id) ?? []);
+    },
     onSelect: (listener) => {
       editor.store.subscribe((state, previous) => {
-        if (state.selection !== previous.selection) listener();
+        // A root is read from the structure: a selection made before its read counts after it.
+        if (state.selection !== previous.selection || state.structure !== previous.structure) {
+          listener();
+        }
       });
     },
     tokens: () => spacingTokens(editor.store.get().edit?.tokens ?? []),

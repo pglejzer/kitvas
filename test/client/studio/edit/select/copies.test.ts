@@ -189,6 +189,29 @@ test('copies set again as they are stay the same array, so nothing hears a chang
   assert.equal(store.get().item, 3);
 });
 
+test('a thing the board no longer has takes its elements out of the selection, in the same step', () => {
+  const card = { name: 'Card1', x: 0, y: 0, box: 100, card: 390 };
+  const note = { name: 'Note1', x: 0, y: 0, box: 100, card: 390 };
+  const item = 'board/Card1:div/ul/li';
+  const store = createStore('demo');
+  store.set({ board: { etag: '"1"', things: [card, note] } });
+  store.set({
+    selection: [item, 'board/Card1:div', 'board/Note1:div', ROW],
+    copies: [{ id: item, item: 2, path: [0, 2] }, row(3, [1, 0])],
+  });
+  // An edit, an undo, another tab or Claude took the thing: every listener hears both at once.
+  const heard: string[][] = [];
+  store.subscribe((state) => heard.push(state.selection));
+  store.set({ board: { etag: '"2"', things: [note] } });
+  assert.deepEqual(heard, [['board/Note1:div', ROW]]);
+  // What stays selected stays on its copies.
+  assert.deepEqual(store.get().copies, [row(3, [1, 0])]);
+  // A board that holds every selected thing changes nothing.
+  const before = store.get().selection;
+  store.set({ board: { etag: '"3"', things: [{ ...note, x: 10 }] } });
+  assert.equal(store.get().selection, before);
+});
+
 test('after an edit the copies follow their elements, and those of a gone element are dropped', () => {
   const other = `${CARD}.2/ul/li`;
   const copies = [row(3, [1, 0]), { id: TITLE, item: 1 }];

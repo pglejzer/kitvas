@@ -32,9 +32,13 @@ type Drawn = {
 };
 
 let mode = 'edit';
+/** The layer's `--canvas-zoom`; none is 1. */
+let zoom = '';
 let picked: string[][] = [];
 let drawn: Drawn[] = [];
 let frames: (() => void)[] = [];
+/** The things whose figures are marked `data-touched` now. */
+let touched = new Set<string>();
 
 /** The parts of the scroller the rectangle touches; it is the ground, in the mode set above. */
 class Scroller extends EventTarget {
@@ -57,17 +61,33 @@ let stop: () => void = () => undefined;
 const saved = new Map<string, PropertyDescriptor | undefined>();
 const GLOBALS = ['document', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'];
 
-/** A thing's figure on the screen. */
-const figure = (name: string, left: number, top: number) => ({
+/** The things' boxes in world pixels, the layer's own; its corner is at 10, 20 on the screen. */
+const BOXES = new Map([
+  ['Card', { x: 90, y: 80, width: 50, height: 50 }],
+  ['Far', { x: 390, y: 380, width: 50, height: 50 }],
+]);
+
+/** A thing's figure: it takes the mark, and nothing measures it. */
+const figure = (name: string) => ({
   name,
-  element: { getBoundingClientRect: () => box(left, top, 50, 50) } as unknown as HTMLElement,
+  element: {
+    toggleAttribute(attribute: string, on: boolean): boolean {
+      assert.equal(attribute, 'data-touched');
+      if (on) touched.add(name);
+      else touched.delete(name);
+      return on;
+    },
+  } as unknown as HTMLElement,
 });
+const FIGURES = [figure('Card'), figure('Far')];
 
 beforeEach(() => {
   mode = 'edit';
+  zoom = '';
   picked = [];
   drawn = [];
   frames = [];
+  touched = new Set();
   scroll = new Scroller();
   const layer = {
     getBoundingClientRect: () => box(10, 20, 0, 0),
@@ -84,7 +104,7 @@ beforeEach(() => {
         },
       }),
     },
-    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    getComputedStyle: () => ({ getPropertyValue: () => zoom }),
     requestAnimationFrame: (run: () => void) => frames.push(run),
     cancelAnimationFrame: () => undefined,
   };
@@ -95,7 +115,8 @@ beforeEach(() => {
   stop = mountMarquee({
     scroll: scroll as unknown as HTMLElement,
     layer: layer as unknown as HTMLElement,
-    figures: () => [figure('Card', 100, 100), figure('Far', 400, 400)],
+    boxes: () => BOXES,
+    figures: () => FIGURES,
     pick: (names) => picked.push([...names]),
   });
 });
@@ -168,3 +189,54 @@ test('no rectangle without Shift, in Preview, off the empty board, or once cance
   assert.equal(drawn[0]?.removed, true);
   assert.deepEqual(picked, []);
 });
+
+/** Where world point `x`, `y` is on the screen at `scale`: the layer's corner is at 10, 20. */
+const onScreen = (x: number, y: number, scale: number): [number, number] => [
+  10 + x * scale,
+  20 + y * scale,
+];
+
+/** Draws the frames asked for so far. */
+const draw = (): void => {
+  for (const run of frames.splice(0)) run();
+};
+
+for (const scale of [1, 0.1, 4]) {
+  test(`at zoom ${scale} the things the rectangle touches are marked while it is pulled, and unmarked when it leaves them or ends`, () => {
+    zoom = String(scale);
+    pointer('pointerdown', ...onScreen(80, 70, scale));
+    pointer('pointermove', ...onScreen(150, 140, scale));
+    draw();
+    assert.deepEqual([...touched], ['Card']);
+    // Pulled back off the card: it is unmarked.
+    pointer('pointermove', ...onScreen(85, 75, scale));
+    draw();
+    assert.deepEqual([...touched], []);
+    pointer('pointermove', ...onScreen(500, 500, scale));
+    draw();
+    assert.deepEqual([...touched], ['Card', 'Far']);
+    pointer('pointerup', ...onScreen(500, 500, scale), { buttons: 0 });
+    assert.deepEqual([...touched], []);
+  });
+
+  test(`at zoom ${scale} the release picks exactly the things marked`, () => {
+    zoom = String(scale);
+    const ends: [number, number][] = [
+      [150, 140],
+      [500, 500],
+      [85, 75],
+    ];
+    const marks: string[][] = [];
+    for (const [x, y] of ends) {
+      pointer('pointerdown', ...onScreen(80, 70, scale));
+      pointer('pointermove', ...onScreen(500, 500, scale));
+      pointer('pointermove', ...onScreen(x, y, scale));
+      draw();
+      marks.push([...touched]);
+      pointer('pointerup', ...onScreen(x, y, scale), { buttons: 0 });
+    }
+    assert.deepEqual(marks, [['Card'], ['Card', 'Far'], []]);
+    // The last rectangle touched nothing, and picked nothing.
+    assert.deepEqual(picked, marks.slice(0, 2));
+  });
+}

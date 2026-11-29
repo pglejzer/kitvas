@@ -444,8 +444,10 @@ export function mountAi(ctx: EditorContext): void {
       read();
       return;
     }
-    // A change of the draft's files may put a request out of date (its `stale`).
-    if (sourceOf(event)?.slug === slug) read();
+    // A change of the draft's files may put a request out of date (its `stale`); the board file
+    // alone, which an event names with no file, changes no element.
+    const source = sourceOf(event);
+    if (source?.slug === slug && Object.keys(source.files).length > 0) read();
   });
 
   store.subscribe((state, previous) => {
