@@ -19,7 +19,7 @@ import {
   thingTsx,
   unmarkThing,
 } from '../../../drafts/index.ts';
-import { BOARD_FILE, type Board, KitvasError, thingHome } from '../../../shared/index.ts';
+import { BOARD_FILE, type Board, KitvasError, thingOf } from '../../../shared/index.ts';
 import type { EditOp } from '../../domain/ops.ts';
 import type { CurrentText, SectionResult } from './sections.ts';
 
@@ -72,16 +72,7 @@ function add(board: Board, op: OpOf<'addThing'>, texts: CurrentText): SectionRes
   const sections = layout === undefined ? [] : parseLayout(layout).sections;
   if (sections.some((section) => pascalCase(section.id) === name)) return { refused: 'invalid' };
   if (texts(tsx) !== undefined || texts(scss) !== undefined) return { refused: 'invalid' };
-  const added = addThing(board, {
-    name,
-    x,
-    y,
-    box,
-    card,
-    ...(home === undefined ? {} : { home: thingHome(home) }),
-    ...(variant === undefined ? {} : { variant }),
-    ...(fit === undefined ? {} : { fit }),
-  });
+  const added = addThing(board, thingOf({ name, x, y, box, card, home, variant, fit }));
   if (typeof added === 'string') return { refused: added };
   return {
     files: [

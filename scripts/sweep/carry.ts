@@ -1,7 +1,7 @@
 // One element of a draft carried out of its page and back, as the editor does it (plan 31): the
 // ops of `client/studio/edit/board/across.ts`, applied by the server's own `applyEdits`, undone,
 // and carried out again to be put back. Each step checks what it must give and says where it did
-// not. The gate test (`test/edit/apply/carry-sweep.test.ts`) runs it on its fixture, and
+// not. The sweep test (`test/edit/apply/carry-sweep.sweep.ts`) runs it on its fixture, and
 // `scripts/carry-sweep.ts` on the fixture or a person's own draft, with a browser.
 
 import { join } from 'node:path';

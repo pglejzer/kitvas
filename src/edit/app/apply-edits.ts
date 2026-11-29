@@ -454,7 +454,15 @@ function write(deps: ApplyEditsDeps, { slug, anyway }: EditInput, made: Plan): E
   logRenames(deps, { slug, version }, made.made);
   const things = writtenThings(changed);
   const board = things === undefined ? {} : { things };
-  return { outcome: 'applied', version, started, etags, merged: made.merged, ...made.made, ...board };
+  return {
+    outcome: 'applied',
+    version,
+    started,
+    etags,
+    merged: made.merged,
+    ...made.made,
+    ...board,
+  };
 }
 
 async function settle(deps: ApplyEditsDeps, input: EditInput): Promise<EditResult> {

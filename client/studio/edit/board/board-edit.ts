@@ -6,7 +6,7 @@
 // and the store. Nothing here reads a layout during a gesture.
 
 import type { EditOp, TokenOption } from '../../../../src/edit/index.ts';
-import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
+import { BOARD_FILE, type Thing, thingOf } from '../../../../src/shared/values/board.ts';
 import type { EditOutcome } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import { aligned, distributed, tidied } from '../../board/arrange/align.ts';
 import type { SpacingToken } from '../../board/arrange/snap.ts';
@@ -148,7 +148,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (view === null) return null;
     nudges.flush();
     const outcome = await history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
-    if (outcome?.outcome === 'applied') settle(view, ops, outcome.things);
+    if (outcome?.outcome === 'applied') settle(view, ops, outcome.things?.map(thingOf));
     return outcome;
   }
 

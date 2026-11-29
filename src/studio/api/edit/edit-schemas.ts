@@ -5,6 +5,7 @@
 // `conflict` (what a 412 would say, with the current text so the panel can offer the choice), or
 // `refused`. Malformed requests, a missing draft or a stale version are errors as elsewhere.
 
+import { ThingSchema } from '../../../drafts/index.ts';
 import {
   CLASS_NAME,
   EditOpSchema,
@@ -20,7 +21,6 @@ import {
   StyleContextSchema,
   TOKEN_VAR,
 } from '../../../edit/index.ts';
-import { ThingSchema } from '../../../drafts/index.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE, MAX_THINGS, type Zod, z } from '../../../shared/index.ts';
 import { LiveCodeFindingSchema } from './live-schemas.ts';
 

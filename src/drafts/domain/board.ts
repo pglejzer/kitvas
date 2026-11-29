@@ -13,8 +13,7 @@ import {
   MAX_THINGS,
   THING_NAME,
   type Thing,
-  thingHome,
-  type Zod,
+  thingOf,
   z,
 } from '../../shared/index.ts';
 import { serializeJson } from './draft.ts';
@@ -52,14 +51,6 @@ export const ThingSchema = z.strictObject({
 const lowerNames = (things: readonly { name: string }[]): Set<string> =>
   new Set(things.map((thing) => thing.name.toLowerCase()));
 
-// A mark the file leaves out stays out of the thing, so it is never written back as `undefined`.
-const toThing = ({ home, variant, fit, ...thing }: Zod.infer<typeof ThingSchema>): Thing => ({
-  ...thing,
-  ...(home === undefined ? {} : { home: thingHome(home) }),
-  ...(variant === undefined ? {} : { variant }),
-  ...(fit === undefined ? {} : { fit }),
-});
-
 const BoardSchema = z.strictObject({
   schemaVersion: z.literal(1),
   things: z
@@ -74,7 +65,7 @@ export const EMPTY_BOARD: Board = { schemaVersion: 1, things: [] };
 export function readBoard(value: unknown): Board {
   const parsed = BoardSchema.safeParse(value);
   return parsed.success
-    ? { schemaVersion: 1, things: parsed.data.things.map(toThing) }
+    ? { schemaVersion: 1, things: parsed.data.things.map(thingOf) }
     : EMPTY_BOARD;
 }
 

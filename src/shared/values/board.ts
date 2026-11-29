@@ -81,6 +81,28 @@ export function thingHome(home: {
   };
 }
 
+/**
+ * A thing as a schema or an op names it: a mark it leaves out stays out of the thing, so it is
+ * never written back as `undefined`.
+ */
+export function thingOf({
+  home,
+  variant,
+  fit,
+  ...thing
+}: Omit<Thing, 'home' | 'variant' | 'fit'> & {
+  home?: Parameters<typeof thingHome>[0] | undefined;
+  variant?: Thing['variant'] | undefined;
+  fit?: true | undefined;
+}): Thing {
+  return {
+    ...thing,
+    ...(home === undefined ? {} : { home: thingHome(home) }),
+    ...(variant === undefined ? {} : { variant }),
+    ...(fit === undefined ? {} : { fit }),
+  };
+}
+
 export type Board = { schemaVersion: 1; things: Thing[] };
 
 /** The name of a thing's style sheet and of its root's class: `PriceCard` gives `price-card`. */

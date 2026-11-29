@@ -11,6 +11,7 @@ npm test                                      # all tests
 node --test test/shared/config.test.ts        # one test file
 npm run format                                # fix formatting
 npm run types                                 # type check only
+npm run sweep [-- <project> <slug>]           # the carry sweep, not in the gate: after a change to the carry, or a gap
 node bin/kitvas.ts status --json              # run the CLI from the repo
 claude plugin validate . --strict             # validate the plugin
 claude plugin eval . --allow-tools Bash Write Edit --tag smoke   # skill evals (evals/README.md)

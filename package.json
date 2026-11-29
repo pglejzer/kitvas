@@ -19,7 +19,7 @@
     "adr": "node scripts/adr-index.ts",
     "kit-schema": "node scripts/kit-schema.ts",
     "kit-ui-tokens": "node scripts/kitvas-ui-tokens.ts",
-    "sweep": "node scripts/carry-sweep.ts",
+    "sweep": "node --test test/edit/apply/carry-sweep.sweep.ts && node scripts/carry-sweep.ts",
     "types": "tsc --noEmit",
     "check": "npm run lint && npm run types && npm run test:coverage && npm audit --audit-level=high"
   },

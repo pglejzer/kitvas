@@ -1,11 +1,11 @@
 // The carry sweep in a browser (plan 31): every element of a draft carried out of its page into a
 // thing as the editor carries it, undone, carried out again and put back (`scripts/sweep/carry.ts`,
-// the steps the gate test `test/edit/apply/carry-sweep.test.ts` runs), and while it is out the
+// the steps `test/edit/apply/carry-sweep.sweep.ts` runs), and while it is out the
 // draft built and drawn: what left the page is the element and what it holds (nothing for a copy),
 // the thing alone draws, as wide and tall as something, with the element's text, and neither page
 // says an error the draft did not say before.
 //
-//   node scripts/carry-sweep.ts                         the gate test's fixture draft
+//   node scripts/carry-sweep.ts                         the sweep test's fixture draft
 //   node scripts/carry-sweep.ts <project> <draft slug>  a draft of a project, on its kits
 //
 // It never writes the person's files: the draft is copied into a temp drafts folder, and the copy

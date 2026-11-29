@@ -1,4 +1,5 @@
-// The carry sweep (plan 31), as a gate: every element of a whole draft written as the makers write
+// The carry sweep (plan 31), kept out of the gate: `npm run sweep` runs it after a change to the
+// editor's carry or when a gap is found. Every element of a whole draft written as the makers write
 // (`test/fixtures/drafts/sweep/`) goes out of its page into a thing as the editor carries it, is
 // undone, goes out again and is put back, each time in a draft of its own, and every file must
 // come back byte for byte. One such sweep found seven kinds of bugs that hand-picked tests had

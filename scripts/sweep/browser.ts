@@ -31,7 +31,7 @@ export type Drawn = {
 
 /** A thing drawn alone, as a frame of the board draws it. */
 export type DrawnThing = Drawn & {
-  /** `<html data-thing>`: `shown`, `missing`, or null when the page never said. */
+  /** `<html data-thing>`: `shown`, `missing`, `threw` once its render threw, or null when the page never said. */
   mark: string | null;
   /** The thing root's box; null when it is not on the page. */
   box: { width: number; height: number } | null;
