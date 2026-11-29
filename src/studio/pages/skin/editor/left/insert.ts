@@ -15,15 +15,34 @@ export const SKIN_EDITOR_INSERT = `
   padding: var(--st-space-2);
   border-radius: var(--st-radius-md);
   background: var(--st-color-raised);
+  /* The tabs stay on one line: in a pane too narrow even for the icons the row scrolls sideways. */
+  overflow-x: auto;
+  scrollbar-width: none;
+  container-type: inline-size;
+}
+.insert-tabs::-webkit-scrollbar { display: none; }
+/* A tab's icon: the set's small size, in the tab's own text colour, as on the right panel's tabs. */
+.insert-tabs > button > .k-icon { flex: none; width: 14px; height: 14px; color: inherit; }
+/* A pane too narrow for four names: the tab shown keeps its name, the others show their icons and
+   are named by their tooltip; the name stays for assistive technology (the \`.k-sr\` rule). */
+@container (max-width: 319px) {
+  .insert-tabs > button:not([aria-selected="true"]) > .insert-tab-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .insert-tabs > button {
-  flex: auto;
+  flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--st-space-4);
-  min-width: 0;
   height: 24px;
+  white-space: nowrap;
   padding: 0 var(--st-space-6);
   border-radius: var(--st-radius-md);
   color: var(--st-color-ink-mid);

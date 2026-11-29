@@ -50,6 +50,8 @@ export const ICONS = {
   text: '<path d="M4 3.5h8M8 3.5v9"/>',
   image:
     '<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="5.8" cy="6.5" r="1"/><path d="M2.5 11.5l3.5-3 2.5 2 2-1.5 3 2.5"/>',
+  // An icon of the kit, as the Insert pane's tab names them.
+  star: '<path d="M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z"/>',
   // What can be done to an element.
   lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>',
   unlock:

@@ -11,6 +11,7 @@ import type { Reach } from '../../channel/protocol.ts';
 import { frameHeight } from '../canvas/width.ts';
 import { text } from '../edit/texts.ts';
 import type { Frame } from '../frames.ts';
+import { icon } from '../ui/icon.ts';
 import { type Cut, cutOf } from './place.ts';
 
 /** What a press on a button of the label tells (bubbling from the figure, detail `{ name, act }`). */
@@ -92,7 +93,8 @@ export function createThingFigure(input: {
   figure.className = 'board-thing';
   figure.dataset.thing = thing.name;
   const label = document.createElement('figcaption');
-  label.className = 'board-label';
+  // A pill on the canvas, as the action bar on a selection is: the name, then the buttons.
+  label.className = 'k-pop k-pill board-label';
   // Focusable by script only: a drag of the label takes the keys, so Esc reaches the page.
   label.tabIndex = -1;
   const said = span('board-said', texts.cannot);
@@ -136,9 +138,11 @@ export function createThingFigure(input: {
   function button(act: ThingAct): HTMLButtonElement {
     const one = document.createElement('button');
     one.type = 'button';
-    one.className = 'k-btn board-act';
+    // Use is the lead action, as on the action bar.
+    one.className = act === 'use' ? 'k-btn k-btn-primary board-act' : 'k-btn board-act';
     one.dataset.act = act;
-    one.textContent = text(WORDS[act]);
+    if (act === 'put-back') one.append(icon('undo'));
+    one.append(text(WORDS[act]));
     // The label is the thing's move handle: a press on a button is none of its moves.
     one.addEventListener('pointerdown', (event) => event.stopPropagation());
     one.addEventListener('click', () => {
@@ -160,7 +164,11 @@ export function createThingFigure(input: {
               text('board.variant.label', { label: `${next.variant.index + 1}` }),
             ),
           ];
-    marks.replaceChildren(...lead, ...actsOf(next).map(button));
+    const parts = [...lead, ...actsOf(next).map(button)];
+    const sep = span('k-sep', '');
+    sep.setAttribute('role', 'separator');
+    sep.setAttribute('aria-orientation', 'vertical');
+    marks.replaceChildren(...(parts.length > 0 ? [sep] : []), ...parts);
   }
   marked(thing);
 

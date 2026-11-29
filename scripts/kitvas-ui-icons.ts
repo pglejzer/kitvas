@@ -65,7 +65,6 @@ export const PRODUCT_ICONS = {
     '<rect x="2" y="5" width="12" height="8.5" rx="1.5"/><path d="M5.8 5V3.5a1 1 0 011-1h2.4a1 1 0 011 1V5M2 9h12"/>',
   // Acts and marks.
   edit: '<path d="M2.5 13.5l.7-3L10.6 3a1.6 1.6 0 012.3 2.3L5.5 12.8zM9.3 4.3l2.3 2.3"/>',
-  star: '<path d="M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z"/>',
   heart:
     '<path d="M8 13.5C4.5 11 2.2 8.9 2.2 6.3A3 3 0 018 4.9a3 3 0 015.8 1.4c0 2.6-2.3 4.7-5.8 7.2z"/>',
   bookmark: '<path d="M4 2.5h8V14l-4-3-4 3z"/>',

@@ -132,22 +132,24 @@ export const SKIN_EDITOR_STAGE = `
   position: absolute;
   left: 0;
   bottom: calc(100% + var(--board-reach, 0px) + var(--st-space-8));
-  display: flex;
-  align-items: center;
-  gap: var(--st-space-8);
-  height: var(--st-space-24);
-  color: var(--st-color-ink-mid);
-  font-size: var(--st-font-size-sm);
-  line-height: var(--st-space-24);
+  font-size: var(--st-font-size-label);
   white-space: nowrap;
   transform: scale(calc(1 / var(--canvas-zoom, 1)));
   transform-origin: 0 100%;
   cursor: grab;
   touch-action: none;
 }
+/* Always there: it does not rise in as a popover does (\`.k-pop:not([hidden])\`), and its scale is
+   its own. */
+.board-thing > .k-pop.board-label { animation: none; }
 .board-label:focus { outline: none; }
-.board-name { color: var(--st-color-ink); font-weight: var(--st-font-weight-medium); }
-.board-said { color: var(--st-color-review); }
+/* The name as the action bar's: the ink, bold. */
+.board-name {
+  padding: 0 var(--st-space-6) 0 var(--st-space-8);
+  color: var(--st-color-ink);
+  font-weight: var(--st-font-weight-bold);
+}
+.board-said { padding-right: var(--st-space-6); color: var(--st-color-review); }
 /* The thing edits go to, in Edit: its name and its cut in the accent, as the edit card. */
 [data-mode="edit"] .board-thing[data-editing] .board-name { color: var(--st-color-accent); }
 [data-mode="edit"] .board-thing[data-editing] > .board-cut {

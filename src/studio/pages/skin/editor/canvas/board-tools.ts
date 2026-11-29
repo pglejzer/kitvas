@@ -86,15 +86,10 @@ export const SKIN_EDITOR_BOARD_TOOLS = `
 
 /* The buttons on a thing's label (Put back; Use, Discard and Compare for Claude's variants): they
    sit in the label's row, which is what moves the thing, and keep the label's size on the screen. */
-.board-marks { display: inline-flex; align-items: center; gap: var(--st-space-4); }
+.board-marks { display: inline-flex; align-items: center; gap: var(--st-space-2); }
 .board-marks:empty { display: none; }
-.board-variant { color: var(--st-color-accent); }
-.board-act {
-  height: var(--st-space-24);
-  padding: 0 var(--st-space-8);
-  font-size: var(--st-font-size-xs);
-  line-height: var(--st-space-24);
-  cursor: pointer;
-}
+.board-marks > .k-sep { margin: 0 var(--st-space-2); }
+.board-variant { padding: 0 var(--st-space-4); color: var(--st-color-accent); font-weight: var(--st-font-weight-bold); }
+.board-act { cursor: pointer; }
 .board-act[aria-disabled="true"] { cursor: default; }
 `;
