@@ -216,3 +216,27 @@ test('a component of the file comes along; a prop of one is scope, as is a name 
   // A global of Node or of a page is no name to bring.
   assert.deepEqual(needsOf(text, '<p>{Math.round(window.innerWidth)}</p>').module, []);
 });
+
+test('a global of the browser is carried; a name no global has is scope', () => {
+  const page = (read: string): string =>
+    [
+      'export function Pricing() {',
+      '  return (',
+      '    <section>',
+      `      <p>{${read}}</p>`,
+      '    </section>',
+      '  );',
+      '}',
+      '',
+    ].join('\n');
+  for (const read of [
+    'requestAnimationFrame',
+    'matchMedia',
+    'IntersectionObserver',
+    'innerWidth',
+  ]) {
+    const element = `<p>{${read}}</p>`;
+    assert.deepEqual(needsOf(page(read), element).module, [], read);
+  }
+  assert.equal(refusalOf(page('frobnicate'), '<p>{frobnicate}</p>'), 'scope');
+});

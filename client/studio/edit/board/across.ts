@@ -13,7 +13,7 @@ import type { Subtree } from '../../../../src/studio/api/edit/structure-schemas.
 import { type Box, type Point, unionBox } from '../../canvas/zoom.ts';
 import type { Answer } from '../api.ts';
 import type { EditorState } from '../store.ts';
-import { addThingOp, newThing, rootOf } from './board-ops.ts';
+import { addThingOp, freshRoot, newThing, thingChildren } from './board-ops.ts';
 
 export type Home = NonNullable<Thing['home']>;
 type Structure = NonNullable<EditorState['structure']>;
@@ -128,7 +128,7 @@ export function outOps(
   return ids.flatMap((id, at): EditOp[] => {
     const thing = things[at];
     if (thing === undefined) return [];
-    const anchor = rootOf(thing.name);
+    const anchor = freshRoot(thing.name);
     if (!copy) {
       return [addThingOp(thing), { op: 'moveElement', id, anchor, place: 'first', ...named }];
     }
@@ -158,8 +158,7 @@ export function inOps(
     const place = before === undefined ? slot : { anchor: before, place: 'after' as const };
     return { op: 'moveElement', id, ...place };
   });
-  const root = rootOf(thing.name);
-  const children = structure.elements.filter((element) => element.parent === root);
+  const children = thingChildren(structure, thing.name);
   if (children.length === ids.length && children.every((child) => ids.includes(child.id))) {
     ops.push({ op: 'removeThing', name: thing.name });
   }
@@ -168,8 +167,8 @@ export function inOps(
 
 /**
  * Put back: the element of a thing to its `home`, the copy of its list there too when the home
- * names one (FX4), with the whitespace it left with (`gap`, which the server wrote into the home)
- * on its side of it. `null` when the thing has none or its anchor is no longer in the structure.
+ * names one (FX4), with the whitespace it left with on its side of it and the names of the kit
+ * import there (`gap` and `imported`, which the server wrote into the home). `null` when the thing has none or its anchor is no longer in the structure.
  */
 export function putBackOps(thing: Thing, elementId: string, structure: Structure): EditOp[] | null {
   const home = thing.home;

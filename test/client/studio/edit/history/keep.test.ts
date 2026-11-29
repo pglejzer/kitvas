@@ -105,6 +105,7 @@ const editState = (session: typeof SESSION | null): EditState => ({
   format: 'scss',
   etags: {},
   tokens: [],
+  things: [],
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

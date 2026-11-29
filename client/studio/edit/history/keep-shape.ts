@@ -5,7 +5,7 @@
 // `test/client/studio/edit/history/keep.test.ts` holds the table to every op kind.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
-import { gapOf } from '../../../../src/shared/values/board.ts';
+import { gapOf, importedOf } from '../../../../src/shared/values/board.ts';
 import { isRecord as isObject } from '../../../../src/shared/values/guards.ts';
 import { OPTION_ID, OPTION_VALUE } from '../../../../src/shared/values/options.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../../src/shared/values/paths.ts';
@@ -75,6 +75,10 @@ const hunks: Check = (value) =>
   Array.isArray(value) && value.length > 0 && value.every(shaped({ find: text, replace: text }));
 /** The whitespace a carried element left with, on its side of it (plan 31). */
 const gap: Check = (value) => gapOf(value) !== undefined;
+/** The names the kit import held where a carried element stood (plan 32). */
+const imported: Check = (value) => importedOf(value) !== undefined;
+/** Where a carried element stood, as a thing's home and a Put back name it. */
+const stood = { path: optional(path), gap: optional(gap), imported: optional(imported) };
 const seen = { hash: optional(text) };
 const style = { id, className: text, property: text };
 
@@ -101,7 +105,7 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   setUtility: { id, value: orNull(text), before: orNull(text) },
   addClass: { id, className: text },
   removeClass: { id, className: text },
-  moveElement: { id, anchor: id, place, ...seen, path: optional(path), gap: optional(gap) },
+  moveElement: { id, anchor: id, place, ...seen, ...stood },
   insertElement: { anchor: id, place, source: text, from: optional(text), path: optional(path) },
   removeElement: { id, ...seen },
   wrapElements: { first: id, last: id, open: text, ...seen },
@@ -118,7 +122,7 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
     y: whole,
     box: width,
     card: width,
-    home: optional(shaped({ anchor: id, place, path: optional(path), gap: optional(gap) })),
+    home: optional(shaped({ anchor: id, place, ...stood })),
     variant: optional(shaped({ request: text, index })),
   },
   placeThing: { name: text, x: whole, y: whole },

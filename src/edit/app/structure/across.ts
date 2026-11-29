@@ -5,7 +5,8 @@
 // of a `.map` copy. A move out of one copy of a list takes that copy's entry out of its array in
 // place of the element (or leaves everything when one copy cannot leave alone), and a move home
 // into the list puts the entry back. A move into a thing the request made writes into its home
-// where the element stood and the whitespace it left with (`keepHome`), which Put back writes.
+// where the element stood, the whitespace it left with and the names its file's kit import held
+// (`keepHome`), which Put back writes.
 
 import { thingFiles } from '../../../drafts/index.ts';
 import { bringInto } from '../../domain/carry/bring.ts';
@@ -103,7 +104,7 @@ export function withNeeds(
 ): Applied | Stop {
   const at = applied.created[0];
   if (at === undefined) return { refused: 'not-found' };
-  const brought = bringInto({ text: applied.text, at, needs, from, to, thing: isThingFile(to) });
+  const brought = bringInto({ text: applied.text, at, needs, from, to });
   if ('refused' in brought) return brought;
   const created = applied.created.flatMap((made) => {
     const now = brought.moved(made);
@@ -260,9 +261,10 @@ export function moveAcross(
   }
   if (left.text !== target.text) commit(work, target.file, index, left.text, left.moved);
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);
-  syncImports(work, target.file, index);
-  syncImports(work, anchor.file, index);
+  const imported = syncImports(work, target.file, index);
+  // Put back: a name the element brings is written where it stood (`Thing.home.imported`).
+  syncImports(work, anchor.file, index, op.imported);
   // Into a thing this request made: its home keeps where the element stood (plan 31).
-  if (left.stood !== undefined) keepHome(work, index, anchor.file, left.stood);
+  if (left.stood !== undefined) keepHome(work, index, anchor.file, left.stood, imported);
   return 'done';
 }

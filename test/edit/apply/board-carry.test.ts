@@ -7,7 +7,12 @@ import { after, test } from 'node:test';
 import { createDraft, parseBoard, thingFiles } from '../../../src/drafts/index.ts';
 import { createEsbuildCompiler } from '../../../src/edit/adapters/esbuild-compiler.ts';
 import { sectionScss } from '../../../src/edit/app/structure/section-files.ts';
-import { type ApplyEditsDeps, applyEdits, type EditOp } from '../../../src/edit/index.ts';
+import {
+  type ApplyEditsDeps,
+  applyEdits,
+  type EditOp,
+  readStructure,
+} from '../../../src/edit/index.ts';
 import { PLUGIN_ROOT, type Thing } from '../../../src/shared/index.ts';
 import { etagOf } from '../../../src/studio/http/etag.ts';
 import {
@@ -68,6 +73,14 @@ const LAYOUT = [
   '## terms',
   'Purpose: Point to the terms.',
   'Components: Text, Link',
+  '',
+  '## grid',
+  'Purpose: Show the cells.',
+  'Components: none',
+  '',
+  '## tools',
+  'Purpose: Pick a range.',
+  'Components: Text, Select, Badge',
   '',
 ].join('\n');
 
@@ -137,6 +150,42 @@ const TERMS = [
   '',
 ].join('\n');
 
+const GRID_FILE = 'src/tsx/sections/Grid.tsx';
+const ITEMS = "const ITEMS = ['One', 'Two'];";
+const CELLS = '  const cells = ITEMS.map((item) => <div key={item}>{item}</div>);';
+/** A statement above the `return` holds JSX: its `div` is the file's first element. */
+const GRID = [
+  ITEMS,
+  '',
+  'export function Grid() {',
+  CELLS,
+  '  return (',
+  '    <section className="grid">',
+  '      <h2>Cells</h2>',
+  '      <ul>{cells}</ul>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+const TOOLS_FILE = 'src/tsx/sections/Tools.tsx';
+/** A kit import in the order its maker wrote it, which is not the sorted one. */
+const TOOLS = [
+  "import { Text, Select, Badge } from '@kit';",
+  '',
+  'export function Tools() {',
+  '  return (',
+  '    <section className="tools">',
+  '      <Text>Range</Text>',
+  '      <Select label="Range" />',
+  '      <Badge>New</Badge>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 const SECTIONS: Record<string, string> = {
   'md/layout.md': LAYOUT,
   [TOPBAR_FILE]: TOPBAR,
@@ -153,6 +202,10 @@ const SECTIONS: Record<string, string> = {
   'src/scss/sections/pair.scss': '.pair {\n  display: grid;\n}\n',
   [TERMS_FILE]: TERMS,
   'src/scss/sections/terms.scss': '.terms {\n  display: grid;\n}\n',
+  [GRID_FILE]: GRID,
+  'src/scss/sections/grid.scss': '.grid {\n  display: grid;\n}\n',
+  [TOOLS_FILE]: TOOLS,
+  'src/scss/sections/tools.scss': '.tools {\n  display: grid;\n}\n',
   [BOARD]: `${JSON.stringify({ schemaVersion: 1, things: [] }, null, 2)}\n`,
 };
 
@@ -186,7 +239,9 @@ function setup(thing: string) {
     return result;
   }
   const read = () => readVersionFiles(store, 'accounts', version, files);
-  return { send, read, tsx };
+  /** The editor's map of the draft as it is now. */
+  const structure = () => readStructure(deps, 'accounts');
+  return { send, read, tsx, structure };
 }
 
 const add = (name: string, home?: Thing['home']): EditOp => ({
@@ -342,6 +397,27 @@ for (const [id, home, kept] of PAIR_HOMES) {
     assert.deepEqual(read(), start);
   });
 }
+
+test('a kit import in an order of its maker: the home keeps the names as they stood, and Put back writes the name there', async () => {
+  const { send, read } = setup('Select1');
+  const start = read();
+  const home: Home = { anchor: 'sections/Tools:section/Text', place: 'after' };
+  const out = await send([add('Select1', home), into('sections/Tools:section/Select', 'Select1')]);
+  const outside = read();
+  assert.ok(outside[TOOLS_FILE]?.startsWith("import { Text, Badge } from '@kit';"));
+  const kept = parseBoard(outside[BOARD]).things[0]?.home;
+  assert.ok(kept !== undefined);
+  assert.deepEqual(kept.imported, ['Text', 'Select', 'Badge']);
+  const back = await send([
+    { op: 'moveElement', id: 'board/Select1:div/Select', ...kept },
+    { op: 'removeThing', name: 'Select1' },
+  ]);
+  assert.deepEqual(read(), start);
+  await send(back.inverse);
+  assert.deepEqual(read(), outside);
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+});
 
 test('a link after text is last in its parent, as the board keeps it, and goes back into its line', async () => {
   const { send, read } = setup('Link1');
@@ -505,6 +581,50 @@ test('a copy of the menu pasted into a thing brings its const; the section keeps
   assert.deepEqual(read(), start);
 });
 
+test("a list that reads a statement with JSX: the statement stands above the thing's return, the root is read as div.2, and Put back gives the section back", async () => {
+  const { send, read, tsx, structure } = setup('Ul1');
+  const start = read();
+  const list = 'sections/Grid:section/ul';
+  const out = await send([
+    add('Ul1', { anchor: 'sections/Grid:section/h2', place: 'after' }),
+    into(list, 'Ul1'),
+  ]);
+  const outside = read();
+  assert.equal(
+    outside[tsx],
+    [
+      ITEMS,
+      '',
+      'export function Ul1() {',
+      CELLS,
+      '  return <div className="ul1"><ul>{cells}</ul></div>;',
+      '}',
+      '',
+    ].join('\n'),
+  );
+  // The statement's `div` is the file's first element: the root the thing returns is the second.
+  const { elements } = await structure();
+  const root = elements.find((one) => one.file === tsx && one.returned)?.id;
+  assert.equal(root, 'board/Ul1:div.2');
+  const held = elements.filter((one) => one.parent === root).map((one) => one.id);
+  assert.deepEqual(held, ['board/Ul1:div.2/ul']);
+  assert.equal(out.renames[list], held[0]);
+  // Put back as the page sends it: the root's one child to the home the board keeps.
+  const home = parseBoard(outside[BOARD]).things[0]?.home;
+  assert.ok(home !== undefined);
+  const back = await send([
+    { op: 'moveElement', id: 'board/Ul1:div.2/ul', ...home },
+    { op: 'removeThing', name: 'Ul1' },
+  ]);
+  // The section kept the statement: its file is as before the carry, and the thing is gone.
+  assert.equal(read()[GRID_FILE], GRID);
+  assert.deepEqual(read(), start);
+  await send(back.inverse);
+  assert.deepEqual(read(), outside);
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+});
+
 // ---- Stats whose cards draw helpers of their file, styled by rules nested in the root rule ----
 
 const STATS_FILE = 'src/tsx/sections/Stats.tsx';
@@ -631,20 +751,20 @@ function statsDraft() {
   return { send, read, tsx, scss };
 }
 
-test("a stats grid goes into a thing with its helpers after the thing's function and its nested rules, and back", async () => {
+test("a stats grid goes into a thing with its helpers above the thing's function and its nested rules, and back", async () => {
   const { send, read, tsx, scss } = statsDraft();
   const start = read();
   const out = await send([add('Grid1'), into('sections/Stats:section/Grid', 'Grid1')]);
   const outside = read();
-  // The thing's root stays its file's first element, so it is still `board/Grid1:div`.
-  assert.equal(out.renames['sections/Stats:section/Grid'], 'board/Grid1:div/Grid');
+  // `Delta`'s `div` stands above the thing's function, so the root the thing returns is `div.2`.
+  assert.equal(out.renames['sections/Stats:section/Grid'], 'board/Grid1:div.2/Grid');
   const text = outside[tsx] ?? '';
   const order = [
     'type Change',
     'const CARDS',
-    'export function Grid1',
     'function Trend',
     'function Delta',
+    'export function Grid1',
   ];
   const places = order.map((piece) => text.indexOf(piece));
   assert.ok(
@@ -657,7 +777,7 @@ test("a stats grid goes into a thing with its helpers after the thing's function
   const back = await send([
     {
       op: 'moveElement',
-      id: 'board/Grid1:div/Grid',
+      id: 'board/Grid1:div.2/Grid',
       anchor: 'sections/Stats:section/p',
       place: 'after',
     },

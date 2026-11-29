@@ -1,4 +1,4 @@
-import { Badge, Button, Heading, SegmentedControl, Stack, Text } from '@kit';
+import { Stack, Heading, SegmentedControl, Text, Button, Badge } from '@kit';
 import { useState } from 'react';
 import type { SetShared, Shared } from '../shared.ts';
 

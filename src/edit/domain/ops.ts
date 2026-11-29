@@ -8,7 +8,9 @@
 
 import {
   HOME_GAP,
+  HOME_NAME,
   MAX_BOX,
+  MAX_HOME_NAMES,
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
@@ -98,6 +100,8 @@ const target = { id: ElementIdSchema };
 const HashSchema = z.string().regex(HASH);
 const SourceSchema = z.string().min(1).max(MAX_SOURCE);
 const place = { anchor: ElementIdSchema, place: z.enum(PLACES) };
+/** The names a carried element's page imported from the kit, as they stood (`Thing.home.imported`). */
+const ImportedSchema = z.array(z.string().regex(HOME_NAME)).min(1).max(MAX_HOME_NAMES);
 /** The subtree as the editor last saw it (`Inspect.hash`); another one there is a conflict. */
 const seen = { hash: HashSchema.optional() };
 const SectionSchema = z.string().max(48).regex(SECTION);
@@ -209,6 +213,7 @@ export const EditOpSchema = z.discriminatedUnion('op', [
    * nothing when it cannot leave alone) and its item comes along; or, put back into the `.map`
    * that renders it, its entry comes back at that place. `gap` (Put back, plan 31): the
    * whitespace the element left with, written again on its side of the element at the place.
+   * `imported` (Put back): the names the kit import held there, where a name comes back.
    */
   z.strictObject({
     op: z.literal('moveElement'),
@@ -217,6 +222,7 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     ...seen,
     path: PathSchema.optional(),
     gap: GapSchema.optional(),
+    imported: ImportedSchema.optional(),
   }),
   /** `source`: one element or one fragment, as JSX; it may name kit components and literals. */
   z.strictObject({
@@ -279,10 +285,16 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     card: WidthSchema,
     /**
      * Where its element stood in the page (Put back), the copy of its lists (`path`), and the
-     * whitespace it left with (`gap`, which the server writes in the request that carries it).
+     * whitespace it left with and the names of the kit import there (`gap` and `imported`,
+     * which the server writes in the request that carries it).
      */
     home: z
-      .strictObject({ ...place, path: PathSchema.optional(), gap: GapSchema.optional() })
+      .strictObject({
+        ...place,
+        path: PathSchema.optional(),
+        gap: GapSchema.optional(),
+        imported: ImportedSchema.optional(),
+      })
       .optional(),
     /** The Claude variant it shows. */
     variant: VariantMarkSchema.optional(),

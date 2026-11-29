@@ -5,8 +5,10 @@
 import {
   type Board,
   HOME_GAP,
+  HOME_NAME,
   kebab,
   MAX_BOX,
+  MAX_HOME_NAMES,
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
@@ -36,6 +38,8 @@ export const ThingSchema = z.strictObject({
       path: z.array(z.number().int().min(0).max(MAX_LIST_PLACE)).max(MAX_LIST_DEPTH).optional(),
       // The whitespace the element left with, on its side of the element (plan 31).
       gap: z.union([z.strictObject({ before: gap }), z.strictObject({ after: gap })]).optional(),
+      // The names its page's kit import held when its leaving took one out (plan 32).
+      imported: z.array(z.string().regex(HOME_NAME)).min(1).max(MAX_HOME_NAMES).optional(),
     })
     .optional(),
   variant: z
@@ -88,7 +92,10 @@ export const thingFiles = (name: string): { tsx: string; scss: string } => ({
   scss: `src/scss/board/${kebab(name)}.scss`,
 });
 
-/** A new thing's component: a root with nothing in it (C2). */
+/**
+ * A new thing's component: it returns a root with nothing in it. Only here is that root the file's
+ * first element: a carry may write a statement with JSX above it, an edit may wrap it (ADR 0104).
+ */
 export const thingTsx = (name: string): string =>
   [`export function ${name}() {`, `  return <div className="${kebab(name)}"></div>;`, '}', ''].join(
     '\n',

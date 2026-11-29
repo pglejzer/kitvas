@@ -318,12 +318,18 @@ export function usedKitComponents(text: string, kitNames: ReadonlySet<string>): 
  * the line removed when it names nothing and added with the packages when there was none (`newImport`).
  * Names that are not kit components (`type CardProps`, constants) stay as written. A kit import
  * this file cannot read (a comment between the names) leaves the text unchanged.
+ *
+ * The answer's `stood`: the names the import held, in their order, when one was taken out. Given
+ * back as `stood` (Put back keeps it in the thing's home), each of those names is added where it
+ * stood among them, not in its sorted place, so an import in an order of its maker comes back as
+ * it was.
  */
 export function syncKitImports(
   text: string,
   kitNames: ReadonlySet<string>,
+  stood: readonly string[] = [],
   entry = '@kit',
-): { text: string; moved: OffsetMap } {
+): { text: string; moved: OffsetMap; stood?: string[] } {
   const facts = factsOf(text);
   const fromEntry = facts.statements.filter((statement) => statement.source === entry);
   if (fromEntry.some((statement) => statement.unreadable)) return spliced(text, []);
@@ -335,15 +341,25 @@ export function syncKitImports(
   const drop = (spec: Spec): boolean =>
     !spec.type && kitNames.has(spec.imported) && !facts.uses.has(spec.local);
   const splices: Splice[] = [];
-  let additions: readonly string[] = missing;
+  // The names that stood, in their order, then the others sorted.
+  let additions: readonly string[] = [
+    ...stood.filter((name) => missing.includes(name)),
+    ...missing.filter((name) => !stood.includes(name)),
+  ];
+  const held: string[] = [];
+  let took = false;
   for (const statement of fromEntry) {
     if (statement.typeOnly || !statement.bracesOnly || statement.named === null) continue;
-    splices.push(...editStatement(text, statement, statement.named, drop, additions));
+    const { specs } = statement.named;
+    held.push(...specs.map((spec) => spec.imported));
+    took ||= specs.some(drop);
+    splices.push(...editStatement(text, statement, statement.named, drop, additions, stood));
     additions = [];
   }
   if (additions.length > 0) {
     const clause = `{ ${additions.join(', ')} }`;
     splices.push(...newImport(text, facts.statements, [{ clause, entry }]));
   }
-  return spliced(text, splices);
+  const synced = spliced(text, splices);
+  return took ? { ...synced, stood: held } : synced;
 }

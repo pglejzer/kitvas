@@ -38,6 +38,15 @@ export function compareNames(a: string, b: string): number {
   return x === y ? Number(a > b) - Number(a < b) : Number(x > y) - Number(x < y);
 }
 
+/**
+ * `spec` comes after `name` in an import's names: where both stood (`stood`, the names in an
+ * order they had), or by `compareNames` for a name that order does not hold.
+ */
+function comesAfter(spec: string, name: string, stood: readonly string[]): boolean {
+  const at = stood.indexOf(name);
+  return at < 0 ? compareNames(spec, name) > 0 : stood.indexOf(spec) > at;
+}
+
 /** What stands between two names: the file's own, else `, ` (`,` and the indent if multi-line). */
 function separatorOf(text: string, named: NonNullable<Statement['named']>): string {
   const [first, second] = named.specs;
@@ -59,7 +68,8 @@ function lineRemoval(text: string, statement: Statement): Splice {
 
 /**
  * The splices of one `import { … } from '<entry>'`: unused kit names out with one separator each,
- * `additions` in before the first kept name that sorts after them (or after the last).
+ * `additions` in before the first kept name that comes after them (`comesAfter`, with the order
+ * `stood`), or after the last.
  */
 export function editStatement(
   text: string,
@@ -67,6 +77,7 @@ export function editStatement(
   named: NonNullable<Statement['named']>,
   drop: (spec: Spec) => boolean,
   additions: readonly string[],
+  stood: readonly string[] = [],
 ): Splice[] {
   const { specs } = named;
   const kept = specs.map((spec) => !drop(spec));
@@ -95,7 +106,7 @@ export function editStatement(
   const before = new Map<number, string[]>();
   const tail: string[] = [];
   for (const name of additions) {
-    const index = specs.findIndex((spec, i) => kept[i] && compareNames(spec.imported, name) > 0);
+    const index = specs.findIndex((spec, i) => kept[i] && comesAfter(spec.imported, name, stood));
     if (index < 0) tail.push(name);
     else before.set(index, [...(before.get(index) ?? []), name]);
   }

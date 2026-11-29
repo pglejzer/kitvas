@@ -113,6 +113,18 @@ test('a home keeps the whitespace its element left with, on one side, and only w
   }
 });
 
+test("a home keeps the names its page's kit import held, and only names", () => {
+  const home = { anchor: 'a', place: 'after' } as const;
+  const named: Thing = { ...QUOTE, home: { ...home, imported: ['Text', 'Select', '$x_1'] } };
+  assert.deepEqual(readBoard({ schemaVersion: 1, things: [named] }).things, [named]);
+  const many = Array.from({ length: 101 }, (_, at) => `N${at}`);
+  for (const imported of [[], ['a b'], ["x'"], [1], 'Text', many]) {
+    const bad = { ...QUOTE, home: { ...home, imported } };
+    const where = JSON.stringify(imported).slice(0, 40);
+    assert.deepEqual(readBoard({ schemaVersion: 1, things: [bad] }), EMPTY_BOARD, where);
+  }
+});
+
 test('rehome gives a thing another home or none, and is null for a name the board lacks', () => {
   const homed = { ...QUOTE, home: { anchor: 'a', place: 'first' } } as const;
   const board: Board = { schemaVersion: 1, things: [homed] };

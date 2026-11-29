@@ -47,10 +47,10 @@ const structure = {
     entry(`${ROOT}/p`, ROOT),
     entry(`${ROOT}/div`, ROOT),
     entry(`${ROOT}/div/a`, `${ROOT}/div`),
-    entry('board/Button1:div', null),
+    entry('board/Button1:div', null, { returned: true }),
     entry('board/Button1:div/p', 'board/Button1:div'),
     entry('board/Button1:div/p/span', 'board/Button1:div/p'),
-    entry('board/Pair:div', null),
+    entry('board/Pair:div', null, { returned: true }),
     entry('board/Pair:div/p', 'board/Pair:div'),
     entry('board/Pair:div/a', 'board/Pair:div'),
   ],
@@ -280,7 +280,10 @@ test('putBackOps is null with no home and when the anchor is gone', () => {
 test('putBackOps sends the copy its home names, with the thing going away', () => {
   const root = 'board/Link1:div';
   const id = `${root}/Link`;
-  const board = { ...lists, elements: [...lists.elements, entry(root, null), entry(id, root)] };
+  const board = {
+    ...lists,
+    elements: [...lists.elements, entry(root, null, { returned: true }), entry(id, root)],
+  };
   const home = { anchor: LINK, place: 'after' as const, path: [2] };
   const back: Thing = { ...thing, name: 'Link1', home };
   assert.deepEqual(putBackOps(back, id, board), [
@@ -299,6 +302,16 @@ test('putBackOps sends the whitespace the element left with, on its side (plan 3
       { op: 'removeThing', name: 'Button1' },
     ]);
   }
+});
+
+test("putBackOps sends the names the page's kit import held, as the home keeps them", () => {
+  const id = 'board/Button1:div/p';
+  const imported = ['Text', 'Select', 'Badge'];
+  const home = { anchor: `${ROOT}/h1`, place: 'after' as const, imported };
+  assert.deepEqual(putBackOps({ ...thing, home }, id, structure), [
+    { op: 'moveElement', id, anchor: `${ROOT}/h1`, place: 'after', imported },
+    { op: 'removeThing', name: 'Button1' },
+  ]);
 });
 
 test('homeList: the root of the list around a home that names a copy', () => {

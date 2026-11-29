@@ -6,6 +6,7 @@
 
 import {
   gapOf,
+  importedOf,
   MAX_BOX,
   MAX_PLACE,
   THING_NAME,
@@ -115,8 +116,8 @@ const PLACES = ['before', 'after', 'first', 'last'] as const;
 
 /**
  * The marks a thing carries (plan 31): where it came from in the page (with the copy of its lists
- * it was, FX4, and the whitespace it left with), the variant it shows, and that its box hugs what
- * it holds.
+ * it was, FX4, the whitespace it left with and the names of the kit import there), the variant it
+ * shows, and that its box hugs what it holds.
  */
 function marksOf(
   home: unknown,
@@ -132,7 +133,10 @@ function marksOf(
     // A gap that does not read is left out: Put back reads the whitespace from the page then.
     const gap = gapOf(home.gap);
     const spaced = gap === undefined ? {} : { gap };
-    if (place && path) marks.home = { anchor: home.anchor, place, ...path, ...spaced };
+    // Names that do not read are left out too: Put back writes a name in its sorted place then.
+    const imported = importedOf(home.imported);
+    const named = imported === undefined ? {} : { imported };
+    if (place && path) marks.home = { anchor: home.anchor, place, ...path, ...spaced, ...named };
   }
   if (isRecord(variant) && typeof variant.request === 'string' && isPlace(variant.index)) {
     marks.variant = { request: variant.request, index: variant.index };

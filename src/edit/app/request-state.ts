@@ -286,12 +286,22 @@ export function inInteractive(kit: LoadedKit | null, text: string, at: number | 
   return false;
 }
 
-/** After an element op the file's kit import names exactly the kit components it uses. */
-export function syncImports(work: Work, file: string, index: number): void {
+/**
+ * After an element op the file's kit import names exactly the kit components it uses. `stood`
+ * (Put back): the names it held in the order they had, where a name that comes back is written.
+ * The answer: the names it held, when this took one out.
+ */
+export function syncImports(
+  work: Work,
+  file: string,
+  index: number,
+  stood?: readonly string[],
+): string[] | undefined {
   const { loaded, names } = kitOf(work);
   const text = stateOf(work, file).text;
   // Without the kit's catalog no name is known to be unused: the import is left alone.
-  if (loaded === null || text === null) return;
-  const synced = syncKitImports(text, names);
+  if (loaded === null || text === null) return undefined;
+  const synced = syncKitImports(text, names, stood);
   if (synced.text !== text) commit(work, file, index, synced.text, synced.moved);
+  return synced.stood;
 }

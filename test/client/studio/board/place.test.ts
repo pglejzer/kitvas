@@ -174,3 +174,14 @@ test('a home keeps the whitespace its element left with; one that is not whitesp
     assert.deepEqual(read?.thing.home, home, JSON.stringify(gap));
   }
 });
+
+test("a home keeps the names its page's kit import held; names that do not read are left off", () => {
+  const thing = { name: 'Select1', x: 0, y: 0, box: 96, card: 1280, channel: CHANNEL };
+  const home = { anchor: 'sections/Tools:section/Text', place: 'after' };
+  const named = { ...home, imported: ['Text', 'Select', 'Badge'] };
+  assert.deepEqual(boardData(JSON.stringify([{ ...thing, home: named }]))[0]?.thing.home, named);
+  for (const imported of [[], ['a b'], [1], 'Text']) {
+    const read = boardData(JSON.stringify([{ ...thing, home: { ...home, imported } }]))[0];
+    assert.deepEqual(read?.thing.home, home, JSON.stringify(imported));
+  }
+});

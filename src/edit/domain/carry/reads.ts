@@ -28,6 +28,7 @@ import { indentAt } from '../tsx/format.ts';
 import { type ImportName, importNames } from '../tsx/import-edit.ts';
 import { codeNames, importStatements } from '../tsx/kit-imports.ts';
 import type { Refusal, Span } from '../types.ts';
+import { BROWSER_GLOBALS } from './browser-globals.ts';
 import {
   boundOf,
   componentOf,
@@ -109,11 +110,6 @@ type Context = {
   taken: Set<string>;
   needs: Needs;
 };
-
-/** Globals of a page that Node, where the editor reads a draft, does not have. */
-const PAGE_GLOBALS = new Set(
-  'window document location history localStorage sessionStorage alert confirm'.split(' '),
-);
 
 const holds = (span: Span, at: number): boolean => span.start <= at && at < span.end;
 
@@ -332,7 +328,7 @@ function resolve(context: Context, name: string, at: number, own: Span): Refusal
     return null;
   }
   // Nothing binds it: a global, or a type of the language. A value the subtree reads must be one.
-  const global = name in globalThis || PAGE_GLOBALS.has(name);
+  const global = name in globalThis || BROWSER_GLOBALS.has(name);
   if (!holds(context.subtree, at) || !context.free.has(name) || global) return null;
   return context.text.charAt(at - 1) === '<' && /^[A-Z]/.test(name) ? 'unknown-component' : 'scope';
 }

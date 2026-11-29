@@ -3,7 +3,8 @@
 // sibling's id changes when an element before it leaves its parent, so the request rewrites the
 // board in its own write: Put back goes by the id the sibling has now, and the inverse, made
 // after, undoes it with the rest. The carry's request also writes into the home where the element
-// stood as the removal read it (`keepHome`), in the same write.
+// stood as the removal read it, and the names the kit import held there (`keepHome`), in the
+// same write.
 
 import {
   appendRenames,
@@ -13,7 +14,7 @@ import {
   rehome,
   renameHomes,
 } from '../../../drafts/index.ts';
-import { BOARD_FILE, type Thing } from '../../../shared/index.ts';
+import { BOARD_FILE, importedOf, type Thing } from '../../../shared/index.ts';
 import type { Stood } from '../../domain/structure/apply-structure.ts';
 import { commit, same, stateOf, type Work } from '../request-state.ts';
 import { thingOfFile } from './section-files.ts';
@@ -46,27 +47,40 @@ export function followHomes(work: Work, renames: Record<string, string>): Record
  * A home as the removal read where its element stood (plan 31). The editor sees elements only, so
  * in a parent that holds text or `{…}` too, a place `first` or `last` of the parent is the one the
  * removal read (`Stood.edge`), and between two of its parts no op can name the place, so there is
- * no home (`null`). The whitespace the cut took is its `gap`.
+ * no home (`null`). The whitespace the cut took is its `gap`; `imported`: the names the kit
+ * import held there when the move took one out, left out when a home cannot hold them.
  */
-function homeAfterCut(home: Home, { edge, gap }: Stood): Home | null {
+function homeAfterCut(home: Home, { edge, gap }: Stood, names: string[] | undefined): Home | null {
   const onEdge = home.place === 'first' || home.place === 'last';
   const place = onEdge && edge !== undefined ? edge : home.place;
   if (place === null) return null;
-  return { ...home, place, ...(gap === undefined ? {} : { gap }) };
+  const imported = importedOf(names);
+  return {
+    ...home,
+    place,
+    ...(gap === undefined ? {} : { gap }),
+    ...(imported === undefined ? {} : { imported }),
+  };
 }
 
 /**
  * The element of a move went into the thing whose file is `file`: when this request made that
  * thing (its file was not there before), its home becomes `homeAfterCut`, in the request's board.
  */
-export function keepHome(work: Work, index: number, file: string, stood: Stood): void {
+export function keepHome(
+  work: Work,
+  index: number,
+  file: string,
+  stood: Stood,
+  imported: string[] | undefined,
+): void {
   const name = thingOfFile(file);
   if (name === null || stateOf(work, file).read !== null) return;
   const state = stateOf(work, BOARD_FILE);
   const board = state.text === null ? null : parseBoard(state.text);
   const home = board?.things.find((thing) => thing.name === name)?.home;
   if (board === null || home === undefined) return;
-  const kept = rehome(board, name, homeAfterCut(home, stood));
+  const kept = rehome(board, name, homeAfterCut(home, stood, imported));
   if (kept !== null) commit(work, BOARD_FILE, index, boardText(kept), same);
 }
 
