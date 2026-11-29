@@ -13,6 +13,7 @@ import {
   sameItems,
   selectionFor,
   stepIndex,
+  thingItems,
   toPageBox,
   toPagePoint,
 } from '../../../../../client/studio/edit/structure/menu.ts';
@@ -55,6 +56,25 @@ test('the menu lists every action with its text key and its group', () => {
     items.map((item) => item.group),
     [0, 0, 1, 1, 3, 4, 6, 6],
   );
+});
+
+test("a thing's actions stand first in their own group, off with their reasons", () => {
+  const items = thingItems([
+    { act: 'put-back', reason: null },
+    { act: 'use', reason: 'board.variant.stale' },
+  ]);
+  assert.deepEqual(
+    items.map((item) => [item.thing, item.label, item.enabled, item.reason, item.action]),
+    [
+      ['put-back', 'board.putBack', true, null, null],
+      ['use', 'board.variant.use', false, 'board.variant.stale', null],
+    ],
+  );
+  const rest = menuItems(ACTIONS, 1);
+  assert.ok(items.every((item) => rest.every((other) => other.group !== item.group)));
+  assert.equal(menuIcon({ action: null, thing: 'put-back' }), 'undo');
+  assert.equal(menuIcon({ action: null, thing: 'use' }), null);
+  assert.deepEqual(thingItems([]), []);
 });
 
 test('an action that is off carries the text of its reason, one that is on none', () => {
