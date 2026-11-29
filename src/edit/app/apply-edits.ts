@@ -6,7 +6,6 @@
 // elements it created.
 
 import {
-  appendRenames,
   type DraftStore,
   editSession,
   latestVersion,
@@ -15,7 +14,7 @@ import {
   versionFolder,
 } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, type Thing } from '../../shared/index.ts';
 import {
   type EditOp,
   ELEMENT_ID,
@@ -49,6 +48,7 @@ import {
   tailwindOf,
   type Work,
 } from './request-state.ts';
+import { followHomes, logRenames, writtenThings } from './structure/renamed.ts';
 import { applyStructural } from './structure/structural.ts';
 import { contextRefusal } from './style/context-checks.ts';
 import { applyItemClass } from './style/item-class-apply.ts';
@@ -86,6 +86,8 @@ export type EditInput = {
   etags: Record<string, string>;
   /** "Keep mine": write even where the place no longer holds `before`. */
   force?: boolean | undefined;
+  /** "Edit anyway": start the session although a skill is still writing the version. */
+  anyway?: boolean | undefined;
 };
 
 /** The answer: the same shape as `EditOutcome` of the studio's API, which returns it as it is. */
@@ -100,6 +102,8 @@ export type EditResult =
       renames: Record<string, string>;
       created: string[];
       dropped: string[];
+      /** The board's things as written, when the request wrote the board. */
+      things?: Thing[];
     }
   | {
       outcome: 'conflict';
@@ -127,10 +131,8 @@ type Plan = {
   made: Made;
 };
 
-type Made = Pick<
-  Extract<EditResult, { outcome: 'applied' }>,
-  'inverse' | 'renames' | 'created' | 'dropped'
->;
+type Applied = Extract<EditResult, { outcome: 'applied' }>;
+type Made = Pick<Applied, 'inverse' | 'renames' | 'created' | 'dropped'>;
 const nothingMade: Made = { inverse: [], renames: {}, created: [], dropped: [] };
 
 /** The sites of the changed TSX files as compiled, and the ops of files that fail the checks. */
@@ -344,9 +346,10 @@ function madeOf(work: Work, ops: readonly EditOp[], sites: Map<string, Site[]>):
   if (simple.length === ops.length && undoableByOps(work, simple)) {
     return { ...nothingMade, inverse: inverseAll(simple) };
   }
+  const renames = followHomes(work, renamesOf(work, sites));
   return {
     inverse: serverInverse(work.files),
-    renames: renamesOf(work, sites),
+    renames,
     created: createdOf(work, sites),
     dropped: [...work.dropped],
   };
@@ -417,27 +420,11 @@ function stillMoving(deps: ApplyEditsDeps, slug: string, made: Plan, moved: Move
 }
 
 /**
- * The request's renames and created ids go into the version's log (decision 7), which reset and
- * the timeline read. The files are written by then, so the answer must still reach the editor,
- * which undoes by the inverse: a failed append only leaves the log a step short.
- */
-function logRenames(deps: ApplyEditsDeps, slug: string, version: number, made: Made): void {
-  const { renames, created } = made;
-  if (Object.keys(renames).length === 0 && created.length === 0) return;
-  try {
-    appendRenames(deps.drafts, slug, version, { at: deps.now().toISOString(), renames, created });
-  } catch {
-    // Nothing to undo: the log is not part of the draft's sources.
-  }
-}
-
-/**
  * Writes a plan with no await in between: the session's version first when none is open, then
  * every changed file at once (a `null` text removes the file). If that write fails, its files are
  * as they were and the new version stays open as a copy of the one before.
  */
-function write(deps: ApplyEditsDeps, slug: string, made: Plan): EditResult {
-  const { merged } = made;
+function write(deps: ApplyEditsDeps, { slug, anyway }: EditInput, made: Plan): EditResult {
   const changed = [...made.files].filter(([, state]) => state.text !== state.read);
   if (changed.length === 0) {
     // Every op left its file as it was: no version is started for nothing.
@@ -446,26 +433,36 @@ function write(deps: ApplyEditsDeps, slug: string, made: Plan): EditResult {
       version: made.version,
       started: false,
       etags: {},
-      merged,
+      merged: made.merged,
       ...nothingMade,
     };
   }
   const started = !made.open;
   // The new version is a copy of the one the texts were made from, so they fit it byte for byte.
-  const version = started ? startEditSession(deps.drafts, slug, deps.now()) : made.version;
+  const version = started ? startEditSession(deps.drafts, slug, deps.now(), anyway) : made.version;
   const folder = versionFolder(version);
+  // A removed file has the empty ETag, so the editor forgets the one it had.
+  const etagOf = (text: string | null): string => (text === null ? '' : deps.etag(text));
   const etags = Object.fromEntries(
-    changed.flatMap(([file, { text }]): [string, string][] =>
-      text === null ? [] : [[file, deps.etag(text)]],
-    ),
+    changed.map(([file, { text }]): [string, string] => [file, etagOf(text)]),
   );
   deps.beforeWrite?.(slug, version, etags);
   deps.drafts.replaceAll(
     slug,
     changed.map(([file, state]) => ({ relPath: `${folder}/${file}`, text: state.text })),
   );
-  logRenames(deps, slug, version, made.made);
-  return { outcome: 'applied', version, started, etags, merged, ...made.made };
+  logRenames(deps, { slug, version }, made.made);
+  const things = writtenThings(changed);
+  const board = things === undefined ? {} : { things };
+  return {
+    outcome: 'applied',
+    version,
+    started,
+    etags,
+    merged: made.merged,
+    ...made.made,
+    ...board,
+  };
 }
 
 async function settle(deps: ApplyEditsDeps, input: EditInput): Promise<EditResult> {
@@ -473,7 +470,7 @@ async function settle(deps: ApplyEditsDeps, input: EditInput): Promise<EditResul
     const made = await plan(deps, input);
     if (!('files' in made)) return made;
     const moved = movedSince(deps, input.slug, made);
-    if (moved === null) return write(deps, input.slug, made);
+    if (moved === null) return write(deps, input, made);
     if (round >= ROUNDS) return stillMoving(deps, input.slug, made, moved);
   }
 }

@@ -101,6 +101,56 @@ test('an action that is off says why, in the words of the menu', () => {
   assert.equal(model.duplicate.reason, 'menu.reason.section-root');
 });
 
+test("things' roots are section roots to the menu, but the board duplicates them", () => {
+  // The second thing's file holds a statement's div above its return: its root is the second.
+  const roots = ['board/Card1:div', 'board/Card2:div.2', 'board/Card3:div'];
+  const thing = { parent: null, root: 'section', movable: 'section-root' } as const;
+  const board = [
+    ...roots.map((id) => entry(id, { ...thing, returned: true })),
+    entry('board/Card2:div', thing),
+  ];
+  const withBoard = (selection: string[]): EditorState => {
+    const page = state(selection);
+    const structure = page.structure;
+    if (structure === null) throw new Error('no structure');
+    return { ...page, structure: { ...structure, elements: [...structure.elements, ...board] } };
+  };
+  const model = barModel(withBoard(roots), false);
+  assert.equal(model.name, 'seltools.many');
+  assert.equal(model.count, 3);
+  assert.equal(model.duplicate.enabled, true);
+  assert.equal(model.duplicate.reason, null);
+  // One element of the page among them: the menu's answer stands.
+  assert.equal(barModel(withBoard([ROOT, roots[0] ?? '']), false).duplicate.enabled, false);
+  // The statement's div is no thing's root: the menu's answer stands for it too.
+  const brought = barModel(withBoard(['board/Card1:div', 'board/Card2:div']), false);
+  assert.equal(brought.duplicate.enabled, false);
+});
+
+test("a thing's actions come first in the bar, off with their reasons", () => {
+  const inside = ['board/Card1:div/Button'];
+  assert.deepEqual(barModel(state(inside), false).thing, []);
+  const model = barModel(state(inside), false, [
+    { act: 'put-back', reason: null },
+    { act: 'use', reason: 'board.variant.stale' },
+    { act: 'discard', reason: null },
+  ]);
+  assert.deepEqual(
+    model.thing.map((one) => [one.act, one.label, one.enabled, one.reason]),
+    [
+      ['put-back', 'board.putBack', true, null],
+      ['use', 'board.variant.use', false, 'board.variant.stale'],
+      ['discard', 'board.variant.discard', true, null],
+    ],
+  );
+});
+
+test("a selection that is not in one thing carries none of a thing's actions", () => {
+  // The model takes what the board says: with a thing and the page, it says nothing.
+  assert.deepEqual(barModel(state([ROOT, 'board/Card1:div']), false, []).thing, []);
+  assert.deepEqual(barModel(state(['board/Card1:div', 'board/Card2:div']), false).thing, []);
+});
+
 test('a title carries the key when there is one', () => {
   assert.equal(titleOf('Duplicate', null), 'Duplicate');
   assert.equal(titleOf('Duplicate', 'Ctrl+D'), 'seltools.withKey');

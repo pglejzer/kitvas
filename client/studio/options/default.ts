@@ -8,7 +8,7 @@
 import { defaultChoice, type OptionChoice } from '../../../src/shared/values/options.ts';
 import type { EditOutcome } from '../../../src/studio/api/edit/edit-schemas.ts';
 import { call, draftPath } from '../api/request.ts';
-import type { ChangeEntry, Gesture, Store } from '../edit/store.ts';
+import { type ChangeEntry, type Gesture, type Store, withEtags } from '../edit/store.ts';
 import { text } from '../edit/texts.ts';
 import { toast } from '../edit/toast.ts';
 import type { ChoiceControl } from './choice.ts';
@@ -101,7 +101,7 @@ export function mountMakeDefault(
       : (now.edit?.session ?? edit.session);
     store.set({
       busy: false,
-      etags: { ...now.etags, ...outcome.etags },
+      etags: withEtags(now.etags, outcome.etags),
       edit: { ...(now.edit ?? edit), version: outcome.version, session },
       undo: [...now.undo, step],
       redo: [],

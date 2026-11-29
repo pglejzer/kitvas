@@ -17,7 +17,7 @@ import { etagOf } from '../../src/studio/http/etag.ts';
 import { NOW, tempDrafts } from '../helpers/draft/drafts.ts';
 import { call, studioOver } from '../helpers/studio/studio.ts';
 
-const BASE = { id: 'kitvas-ui', version: '1.1.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.2.0', hash: 'b'.repeat(64) };
 const TSX_FILE = 'src/tsx/sections/Pricing.tsx';
 const SECTION = 'sections/Pricing:section';
 const CARD = `${SECTION}/Stack/Card`;
@@ -101,6 +101,7 @@ test('the structure route answers every element of the latest version', async ()
     );
     assert.equal(byId.get(SECTION)?.root, 'section');
     assert.equal(byId.get(SECTION)?.movable, 'section-root');
+    assert.equal(byId.get(SECTION)?.returned, true);
     assert.equal(byId.get(`${SECTION}/Stack`)?.accepts, true);
     assert.equal(byId.get(`${SECTION}/Stack`)?.movable, null);
     assert.equal(byId.get(CARD)?.movable, 'in-expression');

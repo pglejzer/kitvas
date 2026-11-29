@@ -5,6 +5,7 @@ import {
   isCanvasStudio,
   MAX_CANVAS_PX,
   MAX_DELTA,
+  MAX_SECTIONS,
   SHELL_KEYS,
   type ShellKeyLike,
   shellKeyOf,
@@ -91,6 +92,57 @@ test('a frame tells how far it scrolled and the page sends the other side there'
   }
 });
 
+test('a scroll may carry the section at the top of the view, and the page sends it on (plan 31)', () => {
+  const anchor = { id: 'sections/Pricing:section', share: -0.25 };
+  const scrolled = sent({ type: 'scrolled', ratio: 0.4, anchor });
+  assert.deepEqual(parseFrameMessage(scrolled, CHANNEL), scrolled);
+  const follow = sent({ type: 'scroll-to', ratio: 0.4, anchor: { ...anchor, share: 1 } });
+  assert.deepEqual(parseStudioMessage(follow, CHANNEL), follow);
+  for (const bad of [
+    null,
+    'sections/Pricing:section',
+    { id: 'sections/Pricing:section' },
+    { id: 'a b', share: 0 },
+    { id: 'sections/Pricing:section', share: 1.01 },
+    { id: 'sections/Pricing:section', share: -1.5 },
+    { id: 'sections/Pricing:section', share: Number.NaN },
+    { id: 'sections/Pricing:section', share: '0' },
+  ]) {
+    const scroll = { ratio: 0.5, anchor: bad };
+    assert.equal(parseFrameMessage(sent({ type: 'scrolled', ...scroll }), CHANNEL), undefined);
+    assert.equal(parseStudioMessage(sent({ type: 'scroll-to', ...scroll }), CHANNEL), undefined);
+  }
+});
+
+test('the page asks where the sections are, and a frame answers every section root it shows', () => {
+  const ask = sent({ type: 'sections', request: 7 });
+  assert.deepEqual(parseStudioMessage(ask, CHANNEL), ask);
+  const boxes = [
+    { id: 'sections/Hero:section', box: { x: 0, y: 0, width: 390, height: 600 } },
+    { id: 'sections/Pricing:section', box: { x: 0, y: 600, width: 390, height: 244 } },
+  ];
+  const answer = sent({ type: 'section-boxes', request: 7, boxes });
+  assert.deepEqual(parseFrameMessage(answer, CHANNEL), answer);
+  const none = sent({ type: 'section-boxes', request: 8, boxes: [] });
+  assert.deepEqual(parseFrameMessage(none, CHANNEL), none);
+  const box = { x: 0, y: 0, width: 1, height: 1 };
+  const many = Array.from({ length: MAX_SECTIONS + 1 }, () => ({ id: 'sections/A:section', box }));
+  for (const fields of [
+    { type: 'section-boxes', request: 1, boxes: many },
+    { type: 'section-boxes', request: 1, boxes: 'all' },
+    { type: 'section-boxes', request: 1 },
+    { type: 'section-boxes', request: -1, boxes: [] },
+    { type: 'section-boxes', request: 1, boxes: [{ id: 'sections/A:section', box: null }] },
+    { type: 'section-boxes', request: 1, boxes: [{ id: '<b>', box }] },
+    { type: 'section-boxes', request: 1, boxes: [{ box }] },
+  ]) {
+    assert.equal(parseFrameMessage(sent(fields), CHANNEL), undefined, JSON.stringify(fields));
+  }
+  for (const request of [-1, 1.5, '1', undefined]) {
+    assert.equal(parseStudioMessage(sent({ type: 'sections', request }), CHANNEL), undefined);
+  }
+});
+
 test('only what the protocol names goes through, whatever else a message carries', () => {
   const wheel = sent({ type: 'zoom-wheel', x: 1, y: 2, deltaY: 3, html: '<b>', extra: 1 });
   assert.deepEqual(parseFrameMessage(wheel, CHANNEL), {
@@ -174,12 +226,14 @@ test('a canvas message on another channel, or going the wrong way, is refused', 
 });
 
 test('canvas messages are told apart from the others by their type', () => {
-  for (const type of ['zoom-wheel', 'space', 'shell-key', 'located']) {
+  for (const type of ['zoom-wheel', 'space', 'shell-key', 'located', 'scrolled', 'section-boxes']) {
     assert.ok(isCanvasFrame({ type }), type);
     assert.ok(!isCanvasStudio({ type }), type);
   }
-  assert.ok(isCanvasStudio({ type: 'locate' }));
-  assert.ok(!isCanvasFrame({ type: 'locate' }));
+  for (const type of ['locate', 'zoom', 'scroll-to', 'sections']) {
+    assert.ok(isCanvasStudio({ type }), type);
+    assert.ok(!isCanvasFrame({ type }), type);
+  }
   for (const type of ['ready', 'shown', 'elements', 'pick', 'key', 'measure', 'edit']) {
     assert.ok(!isCanvasFrame({ type }), type);
     assert.ok(!isCanvasStudio({ type }), type);
@@ -223,12 +277,24 @@ test('[ and ] fold the left and the right panel, and ? opens the shortcuts', () 
   assert.equal(shellKeyOf(press('[', 'BracketLeft', { ctrlKey: true })), null);
 });
 
-test('Alt with any key is never a screen key', () => {
+test('Alt+Left goes back to the view before the last jump, by its code on any layout', () => {
+  assert.equal(shellKeyOf(press('ArrowLeft', 'ArrowLeft', { altKey: true })), 'view-back');
+  // A Mac's Option changes `key`; the code stays.
+  assert.equal(shellKeyOf(press('Unidentified', 'ArrowLeft', { altKey: true })), 'view-back');
+  assert.equal(shellKeyOf(press('ArrowLeft', 'ArrowLeft')), null);
+  for (const held of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+    assert.equal(shellKeyOf(press('ArrowLeft', 'ArrowLeft', { altKey: true, ...held })), null);
+  }
+});
+
+test('Alt with any other key is never a screen key', () => {
   const alt = { altKey: true };
   assert.equal(shellKeyOf(press('!', 'Digit1', { ...alt, shiftKey: true })), null);
   assert.equal(shellKeyOf(press('0', 'Digit0', { ...alt, ctrlKey: true })), null);
   assert.equal(shellKeyOf(press('[', 'BracketLeft', alt)), null);
   assert.equal(shellKeyOf(press('?', 'Slash', { ...alt, shiftKey: true })), null);
+  assert.equal(shellKeyOf(press('ArrowRight', 'ArrowRight', alt)), null);
+  assert.equal(shellKeyOf(press('ArrowUp', 'ArrowUp', alt)), null);
 });
 
 test('every screen key has a key press, and the mapping gives no other', () => {
@@ -240,6 +306,7 @@ test('every screen key has a key press, and the mapping gives no other', () => {
     press(']', 'BracketRight'),
     press('\\', 'Backslash', { ctrlKey: true }),
     press('?', 'Slash', { shiftKey: true }),
+    press('ArrowLeft', 'ArrowLeft', { altKey: true }),
   ];
   const keys = presses.map(shellKeyOf);
   assert.deepEqual([...keys].sort(), [...SHELL_KEYS].sort());

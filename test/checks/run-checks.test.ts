@@ -115,6 +115,29 @@ test('type errors, plain controls and hand-written styles are found and placed',
   }
 });
 
+test('a thing on the board changes none of the findings: the checks read the page', async () => {
+  const shop = checkShop();
+  try {
+    const page = (await shop.check()).findings.map((finding) => [finding.rule, finding.file]);
+    shop.write(
+      'board/things.json',
+      '{"schemaVersion":1,"things":[{"name":"Quote","x":0,"y":0,"box":320,"card":1280}]}\n',
+    );
+    shop.write(
+      'src/tsx/board/Quote.tsx',
+      'export function Quote() {\n  return <div className="quote"><button type="button">Go</button></div>;\n}\n',
+    );
+    shop.write('src/scss/board/quote.scss', '.quote {\n  color: #fff;\n  padding: 7px;\n}\n');
+    const report = await shop.check();
+    assert.deepEqual(
+      report.findings.map((finding) => [finding.rule, finding.file]),
+      page,
+    );
+  } finally {
+    await shop.close();
+  }
+});
+
 test('a build error is a finding; the other file checks still run', async () => {
   const shop = checkShop();
   try {
@@ -270,6 +293,8 @@ function tailwindShop() {
 const bundler: Bundler = {
   transform: async () => undefined,
   bundle: async () => ({ js: '', css: '', errors: [] }),
+  draftPart: async () => ({ js: '', css: '', errors: [], outside: [], setup: '', read: [] }),
+  vendorPart: async () => ({ js: '', css: '', errors: [] }),
   exportNames: async () => ({ names: [], errors: [] }),
   dispose: async () => {},
 };

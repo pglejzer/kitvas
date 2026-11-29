@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ScaleStep } from '../../../../client/channel/structure-protocol.ts';
-import { distances, labelOf, nearestStep } from '../../../../client/frame/drag/handles/guides.ts';
+import {
+  createGuides,
+  distances,
+  labelOf,
+  nearestStep,
+} from '../../../../client/frame/drag/handles/guides.ts';
 import {
   candidatesFor,
   MAGNET,
@@ -250,4 +255,82 @@ test('boxes that cross are measured between their edges on each side', () => {
 test('touching boxes and the same box give no distance', () => {
   assert.deepEqual(distances(box(0, 0, 100, 50), box(100, 0, 50, 50)), []);
   assert.deepEqual(distances(box(0, 0, 100, 50), box(0, 0, 100, 50)), []);
+});
+
+/** The part of an element the guides use: a box, `closest`, and the overlay's own parts. */
+class Fake {
+  classes = new Set<string>();
+  style: Record<string, string> = {};
+  textContent = '';
+  rect: Box;
+  constructor(rect: Box = box(0, 0, 0, 0)) {
+    this.rect = rect;
+  }
+  get className(): string {
+    return [...this.classes].join(' ');
+  }
+  set className(value: string) {
+    this.classes = new Set(value.split(' '));
+  }
+  classList = {
+    toggle: (name: string, force: boolean): void => {
+      if (force) this.classes.add(name);
+      else this.classes.delete(name);
+    },
+  };
+  getBoundingClientRect(): Box {
+    return this.rect;
+  }
+  closest(): Fake {
+    return this;
+  }
+  setAttribute(): void {}
+  attachShadow(): Fake {
+    return this;
+  }
+  append(): void {}
+  remove(): void {}
+}
+
+test('with the third copy of a list selected, the distances are measured from the third copy', () => {
+  const rows = [box(0, 0, 100, 20), box(0, 20, 100, 20), box(0, 40, 100, 20), box(0, 70, 100, 20)];
+  const copies = rows.map((rect) => new Fake(rect));
+  const parts: Fake[] = [];
+  const saved = ['document', 'scrollX', 'scrollY'].map(
+    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
+  );
+  const stand = (name: string, value: unknown): void => {
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+  };
+  stand('document', {
+    createElement: () => {
+      const created = new Fake();
+      parts.push(created);
+      return created;
+    },
+    body: new Fake(),
+    elementsFromPoint: () => [copies[3]],
+  });
+  stand('scrollX', 0);
+  stand('scrollY', 0);
+  try {
+    const guides = createGuides();
+    const third = copies[2];
+    const fourth = { x: 50, y: 80 };
+    if (!third) throw new Error('no third copy');
+    // `Fake` has the parts of an `Element` the guides read, and no more.
+    guides.measure(third as unknown as Element, fourth, []);
+    const shown = parts.filter((part) => part.classes.has('label') && !part.classes.has('off'));
+    // 10 px from the third row to the fourth; the first row is 50 px away.
+    assert.deepEqual(
+      shown.map((part) => part.textContent),
+      ['10px'],
+    );
+    guides.dispose();
+  } finally {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    }
+  }
 });

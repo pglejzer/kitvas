@@ -24,7 +24,7 @@ import { builtinKits } from '../../helpers/kit/kits.ts';
 const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
 after(() => compiler.dispose());
 
-const BASE = { id: 'kitvas-ui', version: '1.1.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.2.0', hash: 'b'.repeat(64) };
 const LAYOUT = 'md/layout.md';
 const HERO = 'src/tsx/sections/Hero.tsx';
 const HERO_SCSS = 'src/scss/sections/hero.scss';
@@ -164,7 +164,7 @@ test("the watch compares the locks after another writer's change only, and tells
   const store = setup();
   const events: LocksEvent[] = [];
   const watch = watchLocks({ drafts: store, compiler, publish: (event) => events.push(event) });
-  const source = { slug: 'shop', version: 1, files: {} };
+  const source = { slug: 'shop', version: 1, files: { [HERO]: 'e' } };
   write(store, HERO_TSX.replace(KEPT, '<Badge className="promo">Sale</Badge>'));
   watch.heard({ ...source, by: 'editor' });
   await watch.close();
@@ -176,4 +176,33 @@ test("the watch compares the locks after another writer's change only, and tells
   again.heard({ ...source, by: 'other' });
   await again.close();
   assert.deepEqual(events, [{ slug: 'shop', changed: [BADGE] }]);
+});
+
+/** The store, counting each read of the locked file. */
+function counting(store: DraftStore): { store: DraftStore; reads: () => number } {
+  let reads = 0;
+  const readText: DraftStore['readText'] = (slug, path) => {
+    if (path.endsWith(HERO)) reads += 1;
+    return store.readText(slug, path);
+  };
+  return { store: { ...store, readText }, reads: () => reads };
+}
+
+test('ten source events while one comparison runs make one more comparison, not ten', async () => {
+  const counted = counting(setup());
+  write(counted.store, HERO_TSX.replace(KEPT, '<Badge className="promo">Sale</Badge>'));
+  const watch = watchLocks({ drafts: counted.store, compiler, publish: () => {} });
+  const event = { slug: 'shop', version: 1, files: { [HERO]: 'e' }, by: 'other' as const };
+  for (let i = 0; i < 10; i += 1) watch.heard(event);
+  await watch.close();
+  assert.equal(counted.reads(), 2);
+});
+
+test('an event that names no file compares nothing', async () => {
+  const counted = counting(setup());
+  write(counted.store, HERO_TSX.replace(KEPT, '<Badge className="promo">Sale</Badge>'));
+  const watch = watchLocks({ drafts: counted.store, compiler, publish: () => {} });
+  watch.heard({ slug: 'shop', version: 1, files: {}, by: 'other' });
+  await watch.close();
+  assert.equal(counted.reads(), 0);
 });

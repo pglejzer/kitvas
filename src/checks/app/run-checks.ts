@@ -143,12 +143,18 @@ function draftStates(
   return { ids, baseline: ids.includes('filled') ? 'filled' : states.default };
 }
 
-/** The draft's files under a folder of `src/`, as paths inside the version with their text. */
+/** The folder of the board's things under `src/tsx/` and `src/scss/`. */
+const BOARD_FOLDER = 'board/';
+
+/**
+ * The draft's files under a folder of `src/`, as paths inside the version with their text. The
+ * things of the board (`board/`) are not the page, so the checks never read them (plan 30).
+ */
 function folderFiles(fs: BuildFs, versionDir: string, folder: string, pattern: RegExp) {
   const dir = join(versionDir, 'src', folder);
   return fs
     .listFiles(dir)
-    .filter((name) => pattern.test(name))
+    .filter((name) => pattern.test(name) && !name.startsWith(BOARD_FOLDER))
     .map((name) => ({
       name,
       file: `src/${folder}/${name}`,
@@ -306,8 +312,13 @@ export async function runChecks(
   const versionDir = join(drafts.dir(slug), base);
   const json = join(versionDir, 'build', 'json');
   const raw: RawFinding[] = build.errors.map(buildFinding);
-  // Ids of a failed build would be stale, so findings then go without an element.
-  const ids = build.built ? idEntries(readJson(fs, join(json, 'ids.json'))) : [];
+  // Ids of a failed build would be stale, so findings then go without an element. The board's
+  // things are not the page: their elements are left out, as their files are.
+  const ids = build.built
+    ? idEntries(readJson(fs, join(json, 'ids.json'))).filter(
+        (entry) => !entry.file.startsWith(`src/tsx/${BOARD_FOLDER}`),
+      )
+    : [];
 
   const messages = await deps.types.check({
     workingDir: versionDir,

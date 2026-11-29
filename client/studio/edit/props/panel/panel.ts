@@ -14,13 +14,17 @@ import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts
 import { MAX_PREVIEW, type PreviewChange } from '../../../../channel/edit-protocol.ts';
 import { choiceStoreOf } from '../../../options/choice.ts';
 import { inspect as readInspect } from '../../api.ts';
+import { boardEditing } from '../../board/board-edit.ts';
+import { codeChanged } from '../../board/board-sync.ts';
 import type { EditorContext } from '../../context.ts';
 import { uploadControl } from '../../insert/image-upload.ts';
 import { type EditorState, elementOf } from '../../store.ts';
+import { isBase } from '../../style/context-ops.ts';
 import { HANDLE_NOTE, readHandleNote } from '../../style/handle-writes.ts';
 import { MAX_OPS, refusalKey } from '../../style/ops.ts';
 import { previewContext, previewOf } from '../../style/preview-of.ts';
 import { text } from '../../texts.ts';
+import { showBase } from '../context/context-bar.ts';
 import {
   itemReread,
   itemTargetOf,
@@ -40,6 +44,7 @@ import {
   fill,
   focusCustom,
   focusOpener,
+  focusRow,
   keptFocus,
   restoreFocus,
   rise,
@@ -92,6 +97,8 @@ export function mountProps(ctx: EditorContext): void {
   let scope: ScopeMode = 'all';
   /** Why "This item" was refused (a `props.reason.*` key), until the selection changes. */
   let scopeNote: string | null = null;
+  /** The row to focus once the rows are drawn at the base ("Edit <prop>" of a covered row). */
+  let wantedRow: string | null = null;
   /** The rows whose typed field "Custom" opened under the kit's control, for this selection. */
   const custom = createCustomMemory(() => render());
   let inflight: Promise<void> = Promise.resolve();
@@ -171,6 +178,7 @@ export function mountProps(ctx: EditorContext): void {
       render();
     },
     finding: (rule) => findingIn(ctx.panel, rule),
+    arrange: (how) => void boardEditing(ctx).arrange(how),
   });
 
   /** The selected elements as read, the first one first; `null` while one is being read. */
@@ -234,6 +242,10 @@ export function mountProps(ctx: EditorContext): void {
     // Escape closed it: the cursor goes back to what opened it.
     const back = custom.takeBack();
     if (back !== null) focusOpener(section, back);
+    if (wantedRow !== null && isBase(state.context)) {
+      focusRow(section, wantedRow);
+      wantedRow = null;
+    }
   }
 
   function viewOf(
@@ -266,6 +278,11 @@ export function mountProps(ctx: EditorContext): void {
       refusal: key && state.refused && own ? { key, reason: state.refused.reason } : null,
       select: (id) => store.set({ selection: [id] }),
       pickState: (next) => store.set({ context: { ...store.get().context, state: next } }),
+      toBase: (row) => {
+        wantedRow = row;
+        showBase(ctx);
+        render();
+      },
       refuse: (gesture, reason) => store.set({ refused: { gesture, index: 0, reason } }),
       upload: (onStored) => uploadControl(ctx, onStored),
       reread: () => refresh(store.get()),
@@ -414,7 +431,7 @@ export function mountProps(ctx: EditorContext): void {
 
   store.subscribe((state, previous) => {
     if (state.selection !== previous.selection) onSelection(state, previous);
-    if (state.selection[0] && state.etags !== previous.etags) refresh(state);
+    if (state.selection[0] && codeChanged(state.etags, previous.etags)) refresh(state);
     else if (scope === 'item' && state.selection[0]) {
       const next = itemReread(state, previous);
       scope = next.scope;

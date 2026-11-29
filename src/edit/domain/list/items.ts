@@ -191,6 +191,21 @@ function arrivalOf(text: string, array: ArrayView, place: number, moved: Piece):
 }
 
 /**
+ * `item`, an item's text, put into `array` at `place` among its items as they are (its length:
+ * last), with a separator like the array's own: what `removeItemText` took from there comes back
+ * as it stood. `null` when the place is not there.
+ */
+export function insertItemText(
+  text: string,
+  array: ArrayView,
+  place: number,
+  item: string,
+): ListEdit | null {
+  const arriving = arrivalOf(text, array, place, { text: item, from: null });
+  return arriving === null ? null : rebuildAll(text, [arriving]);
+}
+
+/**
  * The item at `item` of `from` taken out as `removeItemText` takes it, and put into `to`, another
  * array of the file, at `place` among that array's items as they are (its length: last). One edit
  * of the text, so one inverse puts both arrays back. The item's text is moved as written; the

@@ -10,7 +10,7 @@ import { GENERATED_ENTRY } from '../domain/generated-entry.ts';
 import type { KitIssue } from '../domain/issues.ts';
 import { kitIssues } from '../domain/rules.ts';
 import { isProjectKit, isWrittenKit, sourceIssues } from '../domain/sources.ts';
-import { type KitThemes, layTokens } from '../domain/themes.ts';
+import { type KitThemes, type LaidTokens, layTokens, type TokenLayers } from '../domain/themes.ts';
 import { type FlatToken, flattenTokens } from '../domain/tokens.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 
@@ -64,6 +64,47 @@ function readThemeFile(store: KitStore, id: string, file: string): unknown {
   }
 }
 
+// The stores give the same value object while a file's text is the same (`json-cache.ts`), so what
+// is computed from those objects is kept by their identity: an unchanged kit costs no zod and no
+// token work, a changed file is a new object and gives a new result. Nothing returned is mutated.
+const parsedKits = new WeakMap<object, Kit>();
+const flattened = new WeakMap<object, ReturnType<typeof flattenTokens>>();
+const laidTokens = new WeakMap<Kit, { input: TokenLayers; laid: LaidTokens }>();
+
+function memoOf<T>(cache: WeakMap<object, T>, raw: unknown, make: () => T): T {
+  if (typeof raw !== 'object' || raw === null) return make();
+  let value = cache.get(raw);
+  if (value === undefined) {
+    value = make();
+    cache.set(raw, value);
+  }
+  return value;
+}
+
+const sameValues = (a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>) => {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((key) => a[key] === b[key]);
+};
+
+function layCached(input: TokenLayers): LaidTokens {
+  const cached = laidTokens.get(input.kit);
+  const known = cached?.input;
+  if (
+    cached !== undefined &&
+    known !== undefined &&
+    known.base === input.base &&
+    known.baseTokens === input.baseTokens &&
+    known.additionsAt === input.additionsAt &&
+    sameValues(known.themeFiles, input.themeFiles) &&
+    sameValues(known.additions, input.additions)
+  ) {
+    return cached.laid;
+  }
+  const laid = layTokens(input);
+  laidTokens.set(input.kit, { input, laid });
+  return laid;
+}
+
 /**
  * True when kitvas writes the kit's own `generated/kit.ts` (a kit of the project's `.kitvas/kits/`
  * with a source other than built-in), additions and all. Any other kit keeps its own entry, and
@@ -80,7 +121,7 @@ export const ownsGeneratedEntry = (kit: Kit, project: string | undefined): boole
 export function loadKit(store: KitStore, id: string): LoadedKit {
   const files = store.read(id);
   if (!files) throw new KitvasError('KIT_NOT_FOUND', { id });
-  const own = parseKit(files.kitJson, id);
+  const own = memoOf(parsedKits, files.kitJson, () => parseKit(files.kitJson, id));
   const projectKit = isProjectKit(own);
 
   // The additions first: the kit's rules see them, the source rules only the kit's own imports.
@@ -128,7 +169,7 @@ export function loadKit(store: KitStore, id: string): LoadedKit {
   if (rawTokens === undefined) {
     issues.push(fileMissing('tokens.file', own.tokens.file));
   } else {
-    const flat = flattenTokens(rawTokens);
+    const flat = memoOf(flattened, rawTokens, () => flattenTokens(rawTokens));
     baseTokens = flat.tokens;
     issues.push(...flat.issues);
   }
@@ -168,7 +209,7 @@ export function loadKit(store: KitStore, id: string): LoadedKit {
       theme.file === undefined ? [] : [[theme.id, readThemeFile(store, id, theme.file)]],
     ),
   );
-  const laid = layTokens({
+  const laid = layCached({
     kit: own,
     base: rawTokens,
     baseTokens,

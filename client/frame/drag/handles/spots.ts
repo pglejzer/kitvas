@@ -21,6 +21,8 @@ export type Spot = {
 export type SpotsInput = {
   box: Box;
   padding: Record<Side, number>;
+  /** The container's two computed gaps in pixels (`normal` is 0). */
+  gap: { column: number; row: number };
   display: string;
   /** The boxes of the element's children, in document order. */
   children: readonly Box[];
@@ -126,7 +128,7 @@ const clear = (size: number, scale: number): number =>
  * stands right of the box, on one under `SMALL` high the height handle stands below it, each with
  * its zone starting at the edge, and the corner goes out with either.
  */
-export function spotsFor({ box, padding, display, children, scale = 1 }: SpotsInput): Spot[] {
+export function spotsFor({ box, padding, gap, display, children, scale = 1 }: SpotsInput): Spot[] {
   const [right, bottom] = [box.left + box.width, box.top + box.height];
   const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
   const [thick, long, short] = [THICK * scale, LONG * scale, SHORT * scale];
@@ -160,7 +162,11 @@ export function spotsFor({ box, padding, display, children, scale = 1 }: SpotsIn
     spots.push(spot('padding-left', left, 'x', 1, scale));
     spots.push(spot('padding-right', far, 'x', -1, scale));
   }
-  if (showsGap(display, children.length)) spots.push(...gapSpots(children, scale));
+  // One `gap` value writes both gaps, so where they differ the handle would change the other
+  // one too: the panel sets them there.
+  if (gap.column === gap.row && showsGap(display, children.length)) {
+    spots.push(...gapSpots(children, scale));
+  }
   return spots;
 }
 

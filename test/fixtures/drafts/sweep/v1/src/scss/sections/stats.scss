@@ -1,0 +1,38 @@
+.stats {
+  padding-block: var(--kit-space-16);
+
+  .stats__card {
+    display: grid;
+    gap: var(--kit-space-8);
+  }
+
+  .stats__trend {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-6);
+  }
+
+  .stats__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stats__spark {
+    width: 100%;
+    height: var(--kit-space-24);
+  }
+
+  .stats__area {
+    fill: var(--kit-color-accent-soft);
+  }
+
+  .stats__line {
+    fill: none;
+    stroke: var(--kit-color-accent);
+    stroke-width: 2;
+  }
+}

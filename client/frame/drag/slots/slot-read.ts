@@ -120,6 +120,8 @@ function sourceOf(
     dragged: new Set(source.ids),
     interactive: source.ids.some((id) => entries.get(id)?.interactive === true),
     slot,
+    // An element this page does not list (a thing's, carried in) is in none of its lists.
+    lists: entries.get(source.ids[0] ?? '')?.lists ?? [],
   };
 }
 

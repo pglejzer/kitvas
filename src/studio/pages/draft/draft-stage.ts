@@ -7,12 +7,15 @@
 //
 // The cards sit in one "world" inside a scroller. The page script scales the world for the zoom
 // and sizes the frames in place; a frame is never moved in the DOM, which would reload it.
+// Plan 30: where the editor can edit, the world also holds the board's host, with the version's
+// things as data (`client/studio/board/board.ts` makes a frame for each).
 
 import type { States } from '../../../drafts/index.ts';
 import {
   type DraftOption,
   OPTION_PARAM,
   type OptionChoice,
+  type Thing,
   type Translate,
 } from '../../../shared/index.ts';
 import { newChannel } from '../../security/token.ts';
@@ -89,11 +92,30 @@ export type StageInput = {
   original?: Html | null;
   /** Cards shown side by side (`DraftChoice.cards`); one without it, and always one to compare. */
   cards?: CardCount;
+  /**
+   * The version's things (plan 30), only where the editor can edit; left out: no board. Compare and
+   * a rework's original have none whatever is given.
+   */
+  board?: readonly Thing[];
 };
 
 /** The compare sentence at the canvas's bottom centre; the page script writes it. */
 function summary(t: Translate): Html {
   return html`<p class="k-pop cmp-summary" data-compare-summary role="status" aria-live="polite" data-changed="${t('studio.compare.changed')}" data-added="${t('studio.compare.added')}" data-removed="${t('studio.compare.removed')}" data-same="${t('studio.compare.same')}"></p>`;
+}
+
+/**
+ * Side by side, Overlay and Swipe, and the opacity slider; `client/studio/canvas/overlay-controls.ts`
+ * works them. Compare shows them; the editor's "Compare with the element" has them hidden until
+ * then (a version with a board).
+ */
+function overlayControls(t: Translate, hidden: boolean): Html {
+  const mode = (name: 'side' | 'overlay' | 'swipe'): Html =>
+    html`<button type="button" class="k-btn" data-overlay-mode="${name}" aria-pressed="false">${t(`studio.compare.${name}`)}</button>`;
+  const opacity = t('studio.compare.opacity');
+  const position = t('studio.compare.position');
+  const away = hidden ? html` hidden` : '';
+  return html`<div class="k-pop k-pill cmp-controls" data-overlay-controls role="group" aria-label="${t('studio.compare.overlay')}"${away}>${mode('side')}${mode('overlay')}${mode('swipe')}<input class="cmp-opacity" type="range" min="0" max="100" value="50" data-overlay-amount data-label-overlay="${opacity}" data-label-swipe="${position}" aria-label="${opacity}" title="${opacity}" hidden></div>`;
 }
 
 /**
@@ -124,9 +146,18 @@ function widthCard(input: StageInput, width: Width): Html {
   return html`<figure class="card-box" data-card="width" data-card-width="${width}"><figcaption class="card-caption"><span class="card-name">${input.name}</span><span class="card-size" data-card-size>${cardSize(t, width)}</span></figcaption>${frame}</figure>`;
 }
 
+/**
+ * The board's host (plan 30): the things as data, each with a fresh channel for its frame, and the
+ * words the page script shows. The script makes the figures; the host stays empty without it.
+ */
+function boardHost(t: Translate, things: readonly Thing[]): Html {
+  const data = things.map((thing) => ({ ...thing, channel: newChannel() }));
+  return html`<div class="stage-board" data-board="${JSON.stringify(data)}" data-board-thing="${t('studio.board.thing')}" data-board-cannot="${t('studio.board.cannotDraw')}" role="group" aria-label="${t('studio.board.label')}"></div>`;
+}
+
 /** The scroller, the sizer the script gives the zoomed size, the world and the pan shield. */
-function canvas(cards: Html | Html[]): Html {
-  return html`<div class="stage-scroll" data-canvas="scroll"><div class="stage-sizer" data-canvas="sizer"><div class="stage-world" data-canvas="world">${cards}</div><div class="stage-shield" data-canvas="shield" hidden></div></div></div>`;
+function canvas(cards: Html | Html[], board: Html | '' = ''): Html {
+  return html`<div class="stage-scroll" data-canvas="scroll"><div class="stage-sizer" data-canvas="sizer"><div class="stage-world" data-canvas="world">${board}${cards}</div><div class="stage-shield" data-canvas="shield" hidden></div></div></div>`;
 }
 
 /** A version that is not built: one sentence, and the command that builds it (spec goal 6). */
@@ -150,7 +181,8 @@ export function stage(input: StageInput): Html {
   if (!compare) {
     const box = frameBox({ ...base, src: input.src, title: named, role: 'current' });
     const extra = extraWidths(input.cards ?? 1, width).map((one) => widthCard(input, one));
-    return canvas([card(t, 'current', input.name, width, box), ...extra]);
+    const board = input.board ? boardHost(t, input.board) : '';
+    return html`${canvas([card(t, 'current', input.name, width, box), ...extra], board)}${input.board ? overlayControls(t, true) : ''}`;
   }
   const before = compare.built
     ? frameBox({ ...base, src: compare.src, title: titleOf(compare.version), role: 'before' })
@@ -165,7 +197,7 @@ export function stage(input: StageInput): Html {
     card(t, 'before', caption(compare.version), width, before),
     card(t, 'current', caption(input.version), width, current),
   ];
-  return html`${canvas(cards)}${compare.built ? summary(t) : ''}`;
+  return html`${canvas(cards)}${compare.built ? html`${overlayControls(t, false)}${summary(t)}` : ''}`;
 }
 
 /** What the canvas's pills show (plan 15, C3): the width, the cards, the state and the zoom. */
@@ -236,8 +268,9 @@ function sizeGroups(input: PillsInput): Html {
 }
 
 /**
- * How many cards (spec 4c, goal 4): links that work without the script, and "Every width", which
- * needs it (the script shows it). Off while comparing: compare has a card per version.
+ * How many cards (spec 4c, goal 4): links that work without the script, and "Every width" and
+ * "Cards scroll together" (plan 31), which need it (the script shows them). Off while comparing:
+ * compare has a card per version.
  */
 function cardsBlock({ t, choice, link }: PillsInput): Html {
   const label = t('studio.edit.canvas.cards');
@@ -256,7 +289,8 @@ function cardsBlock({ t, choice, link }: PillsInput): Html {
     return html`<a class="k-btn pill-opt" data-dock-cards="${count}" href="${href}" title="${name}"${mark}>${count}</a>`;
   });
   const every = html`<button type="button" class="k-menu-item" data-dock-every title="${t('studio.edit.canvas.everyTitle')}" hidden>${t('studio.edit.canvas.every')}</button>`;
-  return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}">${head(label)}<div class="pill-count">${links}</div>${every}</div>`;
+  const together = html`<button type="button" class="k-menu-item pill-together" data-dock-together aria-pressed="true" hidden>${icon('check')}<span>${t('studio.edit.canvas.together.on')}</span></button>`;
+  return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}">${head(label)}<div class="pill-count">${links}</div>${every}${together}</div>`;
 }
 
 /** The custom width: a field, in its own section of More. */

@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { labelled, labelName, labelPlace, labelText } from '../../../../client/frame/edit/label.ts';
+import {
+  drawLabels,
+  type LabelItem,
+  labelled,
+  labelName,
+  labelPlace,
+  labelText,
+} from '../../../../client/frame/edit/label.ts';
+import { Part, runs, type Step, withPage } from '../fake-page.ts';
 
 test('the name is the JSX tag of the id', () => {
   assert.equal(labelName('sections/Hero:section/Stack/Button.2'), 'Button');
@@ -44,16 +52,13 @@ test('a label stays inside the page and never goes below zero on the left', () =
   assert.equal(labelPlace(box, 50, 80, 16).left, 0);
 });
 
-test('an element both hovered and selected gets the select label only', () => {
+test('the hovered and the selected element get a label, one with no id or no box none', () => {
   const box = { left: 0, top: 0, width: 10, height: 10 };
-  const a = {};
-  const b = {};
   const shown = labelled([
-    { element: a, id: 'x:A', kind: 'hover', box },
-    { element: b, id: 'x:B', kind: 'hover', box },
-    { element: a, id: 'x:A', kind: 'select', box },
-    { element: {}, id: null, kind: 'hover', box },
-    { element: {}, id: 'x:C', kind: 'hover', box: undefined },
+    { id: 'x:B', kind: 'hover', box },
+    { id: 'x:A', kind: 'select', box },
+    { id: null, kind: 'hover', box },
+    { id: 'x:C', kind: 'hover', box: undefined },
   ]);
   assert.deepEqual(
     shown.map((item) => `${item.id}:${item.kind}`),
@@ -63,13 +68,10 @@ test('an element both hovered and selected gets the select label only', () => {
 
 test('a selection of several elements gets no label; a hovered one outside it keeps its own', () => {
   const box = { left: 0, top: 0, width: 10, height: 10 };
-  const a = {};
-  const b = {};
   const shown = labelled([
-    { element: {}, id: 'x:C', kind: 'hover', box },
-    { element: a, id: 'x:A', kind: 'hover', box },
-    { element: a, id: 'x:A', kind: 'select', box },
-    { element: b, id: 'x:B', kind: 'select', box },
+    { id: 'x:C', kind: 'hover', box },
+    { id: 'x:A', kind: 'select', box },
+    { id: 'x:B', kind: 'select', box },
   ]);
   assert.deepEqual(
     shown.map((item) => `${item.id}:${item.kind}`),
@@ -77,9 +79,44 @@ test('a selection of several elements gets no label; a hovered one outside it ke
   );
   // Copies of one id are several elements too.
   const rows = labelled([
-    { element: {}, id: 'x:Row', kind: 'select', box },
-    { element: {}, id: 'x:Row', kind: 'select', box },
-    { element: {}, id: 'x:Row', kind: 'select', box },
+    { id: 'x:Row', kind: 'select', box },
+    { id: 'x:Row', kind: 'select', box },
+    { id: 'x:Row', kind: 'select', box },
   ]);
   assert.deepEqual(rows, []);
+});
+
+test('the names are written, then measured, then placed', () => {
+  const log: Step[] = [];
+  const labels: Part[] = [];
+  // `Part` has the parts of an element the labels use, and no more.
+  const layer = { root: new Part(log), labels } as unknown as Parameters<typeof drawLabels>[0];
+  const box = { left: 40, top: 100, width: 200, height: 50 };
+  const items: LabelItem[] = [
+    { id: 'x:A', kind: 'hover', box },
+    { id: 'x:B', kind: 'hover', box: { ...box, top: 300 } },
+    { id: 'x:C', kind: 'hover', box: { ...box, left: 990 } },
+  ];
+  const view = { host: { left: 5, top: 10 }, pageWidth: 1000, scale: 2 };
+  withPage(log, [], () => {
+    drawLabels(layer, items, view);
+    // One layout for all the names: no name is measured between two writes.
+    assert.deepEqual(runs(log), ['write', 'size', 'write']);
+    // What is drawn is what was: each name above its box, twice its own 40 by 16, in the page.
+    assert.deepEqual(
+      labels.map(({ text, style }) => [text, style.left, style.top, style.transform]),
+      [
+        ['A', '35px', '58px', 'scale(2)'],
+        ['B', '35px', '258px', 'scale(2)'],
+        ['C', '915px', '58px', 'scale(2)'],
+      ],
+    );
+    log.length = 0;
+    drawLabels(layer, items.slice(0, 1), view);
+    assert.deepEqual(runs(log), ['write', 'size', 'write']);
+    assert.deepEqual(
+      labels.map((label) => label.classes.has('off')),
+      [false, true, true],
+    );
+  });
 });

@@ -91,6 +91,43 @@ test('the browser finds missing alt text, a missing file and catalog misuse', as
   }
 });
 
+const ENTRANCE = [
+  'export function Hero() {',
+  '  return (',
+  '    <section className="hero">',
+  '      <h1>Shop</h1>',
+  '      <p className="hero__lead">Everything for the road, the trail and the shed.</p>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+const ENTRANCE_SCSS = [
+  '.hero__lead {',
+  '  animation: hero-in 20s both;',
+  '}',
+  '@keyframes hero-in {',
+  '  from {',
+  '    opacity: 0.2;',
+  '  }',
+  '}',
+  '',
+].join('\n');
+
+test('a page is read once its entrance has ended, not halfway through it', async () => {
+  const shop = checkShop({ browser });
+  try {
+    shop.write('src/tsx/sections/Hero.tsx', ENTRANCE);
+    shop.write('src/scss/sections/hero.scss', ENTRANCE_SCSS);
+    const report = await shop.check();
+    const faded = report.findings.filter((finding) => finding.rule.includes('contrast'));
+    assert.deepEqual(faded, []);
+  } finally {
+    await shop.close();
+  }
+});
+
 test('the installer runs playwright-core with kitvas folder and reports a failure', async () => {
   const dir = join(tempDir(), 'browsers');
   const calls: { args: string[]; folder: string | undefined }[] = [];

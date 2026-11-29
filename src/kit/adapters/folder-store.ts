@@ -4,12 +4,13 @@ import { type Dirent, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { KitvasError } from '../../shared/index.ts';
 import type { KitStore } from '../ports/kit-store.ts';
+import { parseJsonFile } from './json-cache.ts';
 import { kitDir, kitFile } from './kit-folder.ts';
 
 export function createFolderKitStore(root: string): KitStore {
   const parse = (id: string, file: string, label: string): unknown => {
     try {
-      return JSON.parse(readFileSync(file, 'utf8'));
+      return parseJsonFile(file, readFileSync(file, 'utf8'));
     } catch {
       throw new KitvasError('KIT_INVALID', { id, detail: label });
     }

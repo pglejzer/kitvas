@@ -33,7 +33,7 @@ test('an unknown or missing subcommand is USAGE and names the subcommands', asyn
   assert.match(failure.message, /"nope"/);
   assert.match(failure.message, new RegExp(HANDOFF_SUBCOMMANDS.join(', ')));
   assert.equal(await h.run('handoff'), 2);
-  assert.match(h.err.at(-1) ?? '', /figma, sent, list, target/);
+  assert.match(h.err.at(-1) ?? '', /figma, sent, list, env, target/);
 });
 
 test('figma prepares the package and answers with it, in both shapes', async () => {

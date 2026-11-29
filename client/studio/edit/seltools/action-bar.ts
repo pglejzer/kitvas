@@ -1,16 +1,21 @@
 // The action bar on the selection (redesign spec, goal 12; plan 19, task 4; mock v10 `.seltool`):
 // the element's name with the component icon (the box icon for a plain element), or "3
-// elements"; then Ask Claude (the cursor goes to the ask bar), Duplicate, Lock or Unlock, and More
+// elements"; then, when the selection is in one thing of the board, the thing's actions (Put back;
+// Use, Discard and Compare for a variant of Claude's); then Ask Claude (the cursor goes to the ask
+// bar), Duplicate, Lock or Unlock, and More
 // (the context menu, opened at the button). An action that is off keeps its place, says its
 // reason as its title, as the menu does, and says it over the canvas when pressed. A toolbar with
 // one tab stop: its own arrow keys move between the buttons and go no further, so they never also
 // flip a variant. The words of the moment are `barModel`, pure; `createActionBar` draws them with
 // `textContent` only: a name comes from the edited page.
 
+import { ACT_WORDS, type ThingAct, type ThingActState } from '../../board/thing-view.ts';
 import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { icon } from '../../ui/icon.ts';
 import { namesOf } from '../ai/names.ts';
 import { focusAsk } from '../ask/focus.ts';
+import { boardEditing } from '../board/board-edit.ts';
+import { allThingRoots } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import { el } from '../props/controls/controls.ts';
 import type { EditorState } from '../store.ts';
@@ -18,6 +23,7 @@ import { actionsFor, runAction } from '../structure/actions.ts';
 import { partTarget } from '../structure/list-parts.ts';
 import { itemTarget } from '../structure/lists.ts';
 import { type MenuItem, menuItems, openMenuAt } from '../structure/menu.ts';
+import { showNote } from '../structure/refusal-note.ts';
 import { text } from '../texts.ts';
 import { GAP } from './place.ts';
 
@@ -32,6 +38,15 @@ export type BarAction = {
   hint: string | null;
 };
 
+/** One of the selected thing's actions as drawn: its words, whether it runs, and why not. */
+export type ThingBarAction = {
+  act: ThingAct;
+  label: string;
+  enabled: boolean;
+  /** Why it is off; `null` while it runs. */
+  reason: string | null;
+};
+
 export type BarModel = {
   /** The component's name, the layer's name, or "3 elements". */
   name: string;
@@ -39,6 +54,8 @@ export type BarModel = {
   component: boolean;
   /** How many elements are selected. */
   count: number;
+  /** The actions of the one thing the selection is in, before Ask Claude; none for any other selection. */
+  thing: ThingBarAction[];
   duplicate: BarAction;
   /** Lock while any selected element is free, else Unlock. */
   lock: BarAction;
@@ -68,8 +85,24 @@ const asAction = (item: MenuItem | undefined, id: BarAction['id']): BarAction =>
   hint: item?.hint ?? null,
 });
 
-/** What the bar shows for the editor's state: the menu's own items, so the two never disagree. */
-export function barModel(state: EditorState, mac: boolean): BarModel {
+/** A thing's actions in the bar's words. */
+export const thingBarActions = (acts: readonly ThingActState[]): ThingBarAction[] =>
+  acts.map(({ act, reason }) => ({
+    act,
+    label: text(ACT_WORDS[act]),
+    enabled: reason === null,
+    reason,
+  }));
+
+/**
+ * What the bar shows for the editor's state: the menu's own items, so the two never disagree.
+ * `acts`: the actions of the thing the selection is in, from the board (`thingActs`).
+ */
+export function barModel(
+  state: EditorState,
+  mac: boolean,
+  acts: readonly ThingActState[] = [],
+): BarModel {
   const listItem = itemTarget(state) !== null;
   const part = partTarget(state) !== null;
   const items = menuItems(actionsFor(state), state.hidden.length, mac, listItem, part);
@@ -77,9 +110,14 @@ export function barModel(state: EditorState, mac: boolean): BarModel {
     items.find((item) => item.action === id);
   // The menu lists the one of Lock and Unlock that applies.
   const unlock = find('unlock');
+  const duplicate = asAction(find('duplicate'), 'duplicate');
   return {
     ...selectionName(state),
-    duplicate: asAction(find('duplicate'), 'duplicate'),
+    thing: thingBarActions(acts),
+    // A thing's root is a section root to the menu, which refuses it; the board copies a thing.
+    duplicate: allThingRoots(state.structure, state.selection)
+      ? { ...duplicate, enabled: true, reason: null }
+      : duplicate,
     lock: unlock ? asAction(unlock, 'unlock') : asAction(find('lock'), 'lock'),
   };
 }
@@ -132,6 +170,19 @@ function setAction(button: HTMLButtonElement, action: BarAction): void {
   button.setAttribute('aria-disabled', String(!action.enabled));
 }
 
+/** A thing's action as a button: Use leads, as the bar's primary action; Put back has its icon. */
+function thingButton(action: ThingBarAction): HTMLButtonElement {
+  const button = el('button', action.act === 'use' ? 'k-btn k-btn-primary' : 'k-btn');
+  button.type = 'button';
+  button.dataset.thingAct = action.act;
+  if (action.act === 'put-back') button.append(icon('undo'));
+  button.append(action.label);
+  button.tabIndex = -1;
+  button.title = action.reason ?? action.label;
+  button.setAttribute('aria-disabled', String(!action.enabled));
+  return button;
+}
+
 export type ActionBar = {
   element: HTMLElement;
   render(model: BarModel): void;
@@ -167,16 +218,33 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
   const sep = el('span', 'k-sep');
   sep.setAttribute('role', 'separator');
   sep.setAttribute('aria-orientation', 'vertical');
-  element.append(who, sep, ask, duplicate, lock, more);
-  const buttons = [ask, duplicate, lock, more];
-  for (const button of buttons) button.tabIndex = button === ask ? 0 : -1;
-  roveButtons(element, () => buttons);
+  // The selected thing's actions, before Ask Claude; drawn again only when they change.
+  const acts = el('span', 'sel-acts');
+  element.append(who, sep, acts, ask, duplicate, lock, more);
+  const buttons = (): HTMLButtonElement[] => [
+    ...acts.querySelectorAll<HTMLButtonElement>('button'),
+    ask,
+    duplicate,
+    lock,
+    more,
+  ];
+  for (const button of buttons()) button.tabIndex = button === ask ? 0 : -1;
+  roveButtons(element, buttons);
 
   let shown: BarModel | null = null;
   let lockIcon: string | null = null;
+  let actsKey = '';
 
   ask.addEventListener('click', () => {
     focusAsk();
+  });
+  // A press on an action that is off says why over the canvas, as the other actions do.
+  acts.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('button') : null;
+    const action = shown?.thing.find((one) => one.act === button?.dataset.thingAct);
+    if (action === undefined) return;
+    if (action.reason !== null) showNote(ctx.main, 'refusal', action.reason);
+    else void boardEditing(ctx).act(action.act);
   });
   duplicate.addEventListener('click', () => {
     void runAction(ctx, 'duplicate');
@@ -195,6 +263,11 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
     more,
     render(model) {
       shown = model;
+      const key = JSON.stringify(model.thing);
+      if (key !== actsKey) {
+        actsKey = key;
+        acts.replaceChildren(...model.thing.map(thingButton));
+      }
       name.textContent = model.name;
       who.title = model.name;
       const kind = model.component ? 'component' : 'box';

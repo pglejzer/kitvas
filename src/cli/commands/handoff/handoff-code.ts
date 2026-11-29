@@ -9,6 +9,7 @@ import {
   codeBriefFile,
   draftStates,
   type FitReport,
+  type HandoffFiles,
   isInsideProject,
   isProtectedPath,
   listProject,
@@ -25,7 +26,9 @@ import type { ProjectSetup } from '../../../kit/index.ts';
 import { KitvasError, type Translate, z } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
 import { type DraftDeps, openDrafts, slugAt } from '../draft/draft.ts';
+import { type EnvView, renderEnv } from './handoff-env.ts';
 import { parseWidths } from './handoff-figma.ts';
+import { freshOf, type NewView, renderNew, rootOf, runNewFolder } from './handoff-root.ts';
 
 export type BriefRun = { brief: CodeBrief; dir: string; listed: boolean };
 export type CompareInput = {
@@ -39,11 +42,22 @@ export type CompareInput = {
 
 export type CodeCommandDeps = DraftDeps & {
   projectFiles(project: string): ProjectSetup;
-  /** `writeBrief` of the hand-off module, with the draft store and the kits of `project`. */
+  files: HandoffFiles;
+  /**
+   * `writeBrief` of the hand-off module, with the draft store and the kits of `project`, the folder
+   * kitvas runs in; the project's own files are those of `input.root`'s path when it is given.
+   */
   brief(
     project: string,
     drafts: DraftStore,
-    input: { slug: string; write: WriteSet; base: string; again: boolean },
+    input: {
+      slug: string;
+      write: WriteSet;
+      base: string;
+      again: boolean;
+      root?: { path: string; here: string };
+      fresh?: string;
+    },
   ): BriefRun;
   /** `compareHandoff` of the hand-off module, with the browser and the address lookup. */
   compare(project: string, drafts: DraftStore, input: CompareInput): Promise<Compared>;
@@ -56,6 +70,8 @@ export type FitState =
   | { state: 'refused'; code: string; message: string };
 
 export type CodeView =
+  | EnvView
+  | NewView
   | ({ view: 'target' } & TargetFacts)
   | { view: 'brief'; brief: CodeBrief; dir: string; listed: boolean }
   | ({ view: 'changes'; slug: string; version: number; fit: FitState } & ProjectChanges)
@@ -72,23 +88,29 @@ const invalid = (at: string, reason: string): KitvasError =>
  * A folder of the project from an option: no `./`, no trailing slash, '' for the root. A path that
  * leaves the project, or whose real path does, is HANDOFF_OUTSIDE; `.git/` is never the person's word.
  */
-function folderOf(deps: CodeCommandDeps, ctx: CommandContext, at: string, raw: string): string {
+function folderOf(deps: CodeCommandDeps, project: string, at: string, raw: string): string {
   const folder = normalizeFolder(raw);
   if (folder === '') return '';
   if (!isInsideProject(folder)) throw new KitvasError('HANDOFF_OUTSIDE', { path: raw });
   if (isProtectedPath(`${folder}/x`)) throw invalid(at, 'protected');
-  const files = deps.projectFiles(ctx.cwd);
+  const files = deps.projectFiles(project);
   if (files.exists(folder) && !files.realInside(folder)) {
     throw new KitvasError('HANDOFF_OUTSIDE', { path: raw });
   }
   return folder;
 }
 
-function writeSetOf(deps: CodeCommandDeps, ctx: CommandContext): WriteSet {
+/** `--to`, `--scope` and `--files`; a project this hand-off makes is `open` unless the person says. */
+function writeSetOf(
+  deps: CodeCommandDeps,
+  ctx: CommandContext,
+  project: string,
+  fresh: boolean,
+): WriteSet {
   const rawTo = ctx.flags.to;
   if (rawTo === undefined) throw new KitvasError('USAGE', { detail: ctx.t('handoff.usage.to') });
-  const to = folderOf(deps, ctx, 'to', rawTo);
-  const word = ctx.flags.scope ?? 'new';
+  const to = folderOf(deps, project, 'to', rawTo);
+  const word = ctx.flags.scope ?? (fresh ? 'open' : 'new');
   const scope = WRITE_SCOPES.find((known) => known === word);
   if (scope === undefined) throw invalid('scope', word);
   const named = (ctx.flags.files ?? '')
@@ -104,17 +126,31 @@ function writeSetOf(deps: CodeCommandDeps, ctx: CommandContext): WriteSet {
 }
 
 export function runTarget(deps: CodeCommandDeps, ctx: CommandContext): CodeView {
-  const base = ctx.flags.in === undefined ? '' : folderOf(deps, ctx, 'in', ctx.flags.in);
-  const facts = readTarget({ files: deps.projectFiles(ctx.cwd) }, { base });
+  const root = rootOf(ctx);
+  if (ctx.flags.new) return runNewFolder(deps, ctx, root);
+  const project = root ?? ctx.cwd;
+  const base = ctx.flags.in === undefined ? '' : folderOf(deps, project, 'in', ctx.flags.in);
+  const facts = readTarget({ files: deps.projectFiles(project) }, { base });
   return { view: 'target', ...facts };
 }
 
 export function runBrief(deps: CodeCommandDeps, ctx: CommandContext): CodeView {
   const drafts = openDrafts(deps, ctx);
   const slug = slugAt(ctx, 1);
-  const write = writeSetOf(deps, ctx);
-  const base = ctx.flags.in === undefined ? '' : folderOf(deps, ctx, 'in', ctx.flags.in);
-  const written = deps.brief(ctx.cwd, drafts, { slug, write, base, again: ctx.flags.again });
+  const root = rootOf(ctx);
+  const fresh = freshOf(ctx, root);
+  const project = root ?? ctx.cwd;
+  const write = writeSetOf(deps, ctx, project, fresh !== undefined);
+  const base = ctx.flags.in === undefined ? '' : folderOf(deps, project, 'in', ctx.flags.in);
+  const written = deps.brief(ctx.cwd, drafts, {
+    slug,
+    write,
+    base,
+    again: ctx.flags.again,
+    ...(root === undefined
+      ? {}
+      : { root: { path: root, here: ctx.cwd.replace(/\\/g, '/') }, ...(fresh ? { fresh } : {}) }),
+  });
   return { view: 'brief', ...written };
 }
 
@@ -125,7 +161,7 @@ const BriefDisk = z.object({
     files: z.array(z.string()),
   }),
 });
-const TargetDisk = z.object({ base: z.string() });
+const TargetDisk = z.object({ base: z.string(), projectRoot: z.string().optional() });
 const BeforeDisk = z.object({
   schemaVersion: z.literal(1),
   watched: z.boolean(),
@@ -176,7 +212,7 @@ export function runChanges(deps: CodeCommandDeps, ctx: CommandContext): CodeView
     ? before.data
     : { schemaVersion: 1 as const, watched: false, files: {} };
   const after = listProject(
-    { files: deps.projectFiles(ctx.cwd) },
+    { files: deps.projectFiles(target.success ? (target.data.projectRoot ?? ctx.cwd) : ctx.cwd) },
     { base: target.success ? target.data.base : '' },
   );
   const changes = projectChanges(listing, after, write);
@@ -223,6 +259,10 @@ const where = (base: string, t: Translate): string =>
 
 export function renderCode(data: CodeView, t: Translate): string {
   switch (data.view) {
+    case 'env':
+      return renderEnv(data, t);
+    case 'new':
+      return renderNew(data, t);
     case 'target': {
       const lines = [
         t('handoff.target.head', {

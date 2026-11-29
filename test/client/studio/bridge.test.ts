@@ -102,6 +102,25 @@ test('answers come from the edit card only; hovers and keys from any card', () =
   }
 });
 
+test("while a thing's frame is the edit card, the page's tree is heard from the page's card", () => {
+  const { phone, tablet, list } = setup();
+  const thing = card('x', 320);
+  list.add(thing.frame, 'PriceCard');
+  const heard = (type: EditFrameMessage['type'], frame: Frame): boolean =>
+    heardFrom({ type, channel: frame.channel }, list).heard;
+  list.setEdit(tablet.frame);
+  list.setEdit(thing.frame);
+  // The thing's frame draws the thing alone: it tells its own tree, the tablet tells the page's.
+  assert.equal(heard('tree', thing.frame), true);
+  assert.equal(heard('tree', tablet.frame), true);
+  assert.equal(heard('tree', phone.frame), false, 'one card tells the page');
+  assert.equal(heard('inspected', tablet.frame), false, "any other answer is the edit card's");
+  // Back in a card of the page: a thing's frame is one more card that is not the edit card.
+  list.setEdit(phone.frame);
+  assert.equal(heard('tree', thing.frame), false);
+  assert.equal(heard('tree', tablet.frame), false);
+});
+
 test('a preview goes to the cards from the context width up; taking it back goes to all', () => {
   const { phone, tablet, desk, list } = setup();
   const preview = { type: 'preview' as const, changes: [] };

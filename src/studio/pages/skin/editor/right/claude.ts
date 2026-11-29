@@ -18,18 +18,16 @@ export const SKIN_EDITOR_CLAUDE = `
 }
 .claude-status, .claude-empty { padding: 0 var(--st-space-14); }
 .claude-status { display: grid; gap: var(--st-space-8); }
+/* The dot, then the words; the quiet count on its own row under the words, never beside them. */
 .claude-status-line {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--st-space-8);
+  column-gap: var(--st-space-8);
+  row-gap: var(--st-space-2);
   font-weight: var(--st-font-weight-medium);
 }
-.claude-status-sub { font-weight: var(--st-font-weight-regular); }
-.claude-status-sub::before {
-  content: "\\00B7";
-  content: "\\00B7" / "";
-  margin-right: var(--st-space-6);
-}
+.claude-status-sub { grid-column: 2; font-weight: var(--st-font-weight-regular); }
 .claude-start { display: grid; gap: var(--st-space-4); }
 .claude-empty { margin: 0; }
 .claude-list { display: grid; gap: var(--st-space-12); align-content: start; }

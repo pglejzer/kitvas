@@ -6,12 +6,16 @@
 // hiding and moving the tools never moves anything else. What opens rises in (`.k-pop`); a return
 // after a movement only becomes visible again.
 
+import { BOARD_FILE } from '../../../../src/shared/values/board.ts';
 import type { CanvasStudioMessage, FrameBox } from '../../../channel/canvas-protocol.ts';
 import { type Frame, frameMessage } from '../../frames.ts';
 import { lens } from '../../lens/lens.ts';
 import { isMac } from '../../shell/shortcuts.ts';
 import { aiControl } from '../ai/control.ts';
 import { variantKey } from '../ai/requests.ts';
+import { boardView } from '../board/board-access.ts';
+import { boardEditing } from '../board/board-edit.ts';
+import { thingOfId } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
 import { toPageBox } from '../structure/menu-place.ts';
@@ -39,6 +43,8 @@ const KEEP_OUT = [
   '[data-dock="zoom"]',
   '[data-ask-bar]',
   '[data-ask-bar] .ask-above > *',
+  // A thing's label is what moves it (plan 30): the tools never cover it.
+  '.board-label',
 ];
 
 const HOLDS: readonly HoldReason[] = ['drag', 'handle', 'resize', 'text'];
@@ -99,6 +105,16 @@ export function mountSelTools(ctx: EditorContext): void {
   const stage: HTMLElement = found;
   const mac = isMac(navigator.platform);
 
+  /** The frame an element lives in: a thing's own for an element of the board, else the edit card. */
+  function frameOf(target: AnchorTarget): Frame {
+    const name = thingOfId(target.id);
+    return (name === null ? undefined : boardView()?.frameOf(name)) ?? bridge.frame;
+  }
+
+  /** A frame the anchor asks: the edit card and the things' frames. */
+  const asksFrame = (frame: Frame): boolean =>
+    frame === bridge.frame || boardView()?.byFrame(frame) !== undefined;
+
   const anchor = createAnchor({
     clock: {
       after(ms, run) {
@@ -106,13 +122,13 @@ export function mountSelTools(ctx: EditorContext): void {
         return () => clearTimeout(timer);
       },
     },
-    locate: (target, request) => sendLocate(bridge.frame, target, request),
+    locate: (target, request) => sendLocate(frameOf(target), target, request),
     toStage,
   });
 
-  /** The edit card's box as stage pixels, cut to what shows of the card. */
-  function toStage(box: FrameBox): PageBox | null {
-    const element = bridge.frame.element;
+  /** A box of the frame `target` lives in as stage pixels, cut to what shows of that frame. */
+  function toStage(box: FrameBox, target: AnchorTarget): PageBox | null {
+    const element = frameOf(target).element;
     const rect = element.getBoundingClientRect();
     // The card's scale on the screen, as the zoom put it.
     const scale = element.offsetWidth > 0 ? rect.width / element.offsetWidth : store.get().zoom;
@@ -145,6 +161,9 @@ export function mountSelTools(ctx: EditorContext): void {
     step: (by) => void step(by),
     discard,
     apply: () => void applyShown(),
+    layOut: () => {
+      if (pillView !== null) void aiControl()?.layOut(pillView.ref.request);
+    },
   });
   bar.element.hidden = true;
   pill.element.hidden = true;
@@ -201,8 +220,11 @@ export function mountSelTools(ctx: EditorContext): void {
     const visible = open && state.menu === null;
     const showPill = visible && pillView !== null;
     const showBar = visible && !showPill;
-    if (showBar && (barDirty || bar.element.hidden)) {
-      bar.render(barModel(state, mac));
+    // A thing's Put back and Use turn on or off with the page and the request, so a thing's bar is
+    // drawn each time (the bar redraws its buttons only when they change).
+    const acts = showBar ? boardEditing(ctx).thingActs(state.selection) : [];
+    if (showBar && (barDirty || bar.element.hidden || acts.length > 0)) {
+      bar.render(barModel(state, mac, acts));
       barDirty = false;
     }
     if (showPill && pillView) pill.render(pillView, state.busy || applying);
@@ -283,6 +305,8 @@ export function mountSelTools(ctx: EditorContext): void {
       anchor.hold('text', false);
       anchor.follow(anchorTargets(state));
     }
+    // A place written (a move, a nudge, an arrangement, an undo) moved the things' figures.
+    if (state.etags[BOARD_FILE] !== previous.etags[BOARD_FILE]) anchor.moved();
     if (state.zoom !== previous.zoom) anchor.moved();
     if (state.builds !== previous.builds) anchor.again();
     // Not on every change: the hover alone changes many times a second.
@@ -307,7 +331,7 @@ export function mountSelTools(ctx: EditorContext): void {
   // The edit card's answers, its scrolls and its loads (a build taken in place says `ready`).
   window.addEventListener('message', (event) => {
     const heard = frameMessage(bridge.frames(), event);
-    if (!heard || heard.frame !== bridge.frame) return;
+    if (!heard || !asksFrame(heard.frame)) return;
     const { message } = heard;
     if (message.type === 'located') anchor.located(message.request, message.box);
     else if (message.type === 'scrolled') anchor.moved();

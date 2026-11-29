@@ -24,6 +24,7 @@ import type {
 } from '../../../src/studio/api/images/image-schemas.ts';
 import type { Waiver } from '../../../src/studio/api/waivers/waiver-schemas.ts';
 import { type Answer, call, draftPath } from '../api/request.ts';
+import { TAB } from './sync/tab.ts';
 
 export type { Answer };
 
@@ -60,8 +61,9 @@ export const getTextSource = (
   return call('GET', `${base(slug)}/text-source?${query}&path=${asked.path.join(',')}`);
 };
 
+/** Every edit request names this page's tab: the `source` event of its write says so again. */
 export const postEdits = (slug: string, request: EditRequest): Promise<Answer<EditOutcome>> =>
-  call('POST', `${base(slug)}/edits`, request);
+  call('POST', `${base(slug)}/edits`, { ...request, tab: TAB });
 
 export const endSession = (slug: string): Promise<Answer<EditEnd>> =>
   call('POST', `${base(slug)}/edits/end`, {});

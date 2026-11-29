@@ -1,7 +1,19 @@
-// Panning the canvas (plan 15, task B): Space+drag, with the left or the right button, and the
-// middle button. Space may be held on the page or in a frame, which forwards it (`space`). While
-// it is held a shield lies over the cards and takes the pointer, so a drag that starts over a frame
-// pans instead of reaching the frame. Only the canvas scrolls; the window never does.
+// Panning the canvas (plan 15, task B; plan 31): a plain drag on the empty board, Space and a drag
+// with the left or the right button, and the middle button. A left press on the ground (the
+// scroller, the sizer, the world's gaps, the board's host) pans once it has gone `MOVE_PX`; one let
+// go before is a click, which clears the selection (`edit/select/ground.ts`). A press on a card, a
+// thing, a label, a handle or a tool is theirs, and a press whose default another hand prevented
+// (Shift in Edit: the selection rectangle, `board/marquee.ts`) is left to it. Space may be held on
+// the page or in a frame, which forwards it (`space`). While it is held a shield lies over the
+// cards and takes the pointer, so a drag that starts over a frame pans instead of reaching the
+// frame. Only the canvas scrolls; the window never does.
+//
+// The scroll is written once a frame, in `requestAnimationFrame`, from where the press began, so
+// nothing of the layout is read while a pan runs; the canvas measures its area when one ends. The
+// click a pan ends with is its own: nothing else hears it.
+
+import { MOVE_PX } from '../board/move.ts';
+import type { Point } from './zoom.ts';
 
 /** What the pan knows: Space held on the page, Space held in a frame, a drag going on. */
 export type PanState = { page: boolean; frame: boolean; dragging: boolean };
@@ -27,21 +39,77 @@ export function keepsSpace(target: KeyTarget): boolean {
   return ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A', 'SUMMARY'].includes(tag);
 }
 
+/** The parts of the canvas that are its ground: the scroll box, its sizer, the world's gaps. */
+const GROUND: readonly string[] = ['scroll', 'sizer', 'world'];
+
+/**
+ * A press or a click here is on the empty board: the canvas's ground, or the board's host. A card,
+ * a thing, a label, a handle or a pill has another `data-canvas` or none.
+ */
+export function isGround(target: unknown): boolean {
+  if (typeof target !== 'object' || target === null || !('dataset' in target)) return false;
+  const { dataset } = target;
+  if (typeof dataset !== 'object' || dataset === null) return false;
+  if ('board' in dataset && typeof dataset.board === 'string') return true;
+  if (!('canvas' in dataset) || typeof dataset.canvas !== 'string') return false;
+  return GROUND.includes(dataset.canvas);
+}
+
+/** A press that has gone further than `MOVE_PX` on the screen drags; one let go before clicks. */
+export const drags = (from: Point, to: Point): boolean =>
+  Math.hypot(to.x - from.x, to.y - from.y) > MOVE_PX;
+
+/** The scroll of a pan: where it was at the press, less the way the pointer went since. */
+export function panScroll(start: Point, from: Point, to: Point): Point {
+  return { x: start.x - (to.x - from.x), y: start.y - (to.y - from.y) };
+}
+
+/**
+ * The click a drag on the canvas ends with is the drag's: no one else hears it (a capture
+ * listener on the scroller runs first). A drag let go outside the window brings no click, so the
+ * next press finds none waiting.
+ */
+export function swallowClick(scroll: EventTarget): void {
+  const done = new AbortController();
+  const options = { capture: true, signal: done.signal };
+  scroll.addEventListener(
+    'click',
+    (event) => {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      done.abort();
+    },
+    options,
+  );
+  scroll.addEventListener('pointerdown', () => done.abort(), options);
+}
+
 export type Pan = {
   /** A frame said Space went down or up while it had the keys. */
   frameSpace(down: boolean): void;
 };
 
-export function mountPan(scroll: HTMLElement, shield: HTMLElement | null): Pan {
+/** A press that pans, or may: where it began, the scroll then, the pointer now, the frame asked. */
+type Drag = {
+  pointer: number;
+  from: Point;
+  start: Point;
+  to: Point;
+  /** It pans: from the press (Space, the middle button) or once it went `MOVE_PX` (the ground). */
+  panning: boolean;
+  frame: number;
+};
+
+/** `ended`: a pan ended, so the canvas measures its area again. */
+export function mountPan(scroll: HTMLElement, shield: HTMLElement | null, ended: () => void): Pan {
   const state: PanState = { page: false, frame: false, dragging: false };
-  let last: { x: number; y: number } | null = null;
+  let drag: Drag | null = null;
   /** A drag with the right button just ended: its menu is still to come. */
   let menuDue = false;
 
   function render(): void {
     const view = panView(state);
     if (shield) shield.hidden = !view.shield;
-    scroll.toggleAttribute('data-pan', view.cursor === 'grab');
     scroll.toggleAttribute('data-panning', view.cursor === 'grabbing');
   }
 
@@ -66,27 +134,46 @@ export function mountPan(scroll: HTMLElement, shield: HTMLElement | null): Pan {
     if (state.page) set({ page: false });
   });
 
-  function start(event: PointerEvent): void {
-    event.preventDefault();
-    last = { x: event.clientX, y: event.clientY };
+  /** `now`: it pans from the press; a press on the ground pans once it has gone `MOVE_PX`. */
+  function press(event: PointerEvent, now: boolean): void {
+    const at = { x: event.clientX, y: event.clientY };
+    const start = { x: scroll.scrollLeft, y: scroll.scrollTop };
+    drag = { pointer: event.pointerId, from: at, start, to: at, panning: now, frame: 0 };
     try {
       scroll.setPointerCapture(event.pointerId);
     } catch {
       // A pointer that is already gone: the drag ends with the next `pointerup`.
     }
-    set({ dragging: true });
+    if (now) set({ dragging: true });
+  }
+
+  function write(now: Drag): void {
+    now.frame = 0;
+    const next = panScroll(now.start, now.from, now.to);
+    scroll.scrollTo(next.x, next.y);
   }
 
   function stop(event: PointerEvent): void {
-    if (!last) return;
-    last = null;
+    const done = drag;
+    if (!done || event.pointerId !== done.pointer) return;
+    drag = null;
     menuDue = event.type === 'pointerup' && event.button === 2;
+    // A press that never moved is a click: the ground hears it.
+    if (!done.panning) return;
+    if (done.frame !== 0) {
+      cancelAnimationFrame(done.frame);
+      write(done);
+    }
     set({ dragging: false });
+    swallowClick(scroll);
+    ended();
   }
 
   if (shield) {
     shield.addEventListener('pointerdown', (event) => {
-      if (event.button === 0 || event.button === 2) start(event);
+      if (event.button !== 0 && event.button !== 2) return;
+      event.preventDefault();
+      press(event, true);
     });
     // The right button pans too, so its menu stays away while the shield is up.
     shield.addEventListener('contextmenu', (event) => event.preventDefault());
@@ -98,7 +185,19 @@ export function mountPan(scroll: HTMLElement, shield: HTMLElement | null): Pan {
     if (event.button === 1) event.preventDefault();
   });
   scroll.addEventListener('pointerdown', (event) => {
-    if (event.button === 1) start(event);
+    // A press on the empty board takes the keys from a panel's control (a palette tile just
+    // dragged): the arrows and the board's shortcuts reach the board. The pan's own press keeps
+    // the browser from doing it.
+    const focused = scroll.ownerDocument?.activeElement;
+    if (focused && isGround(event.target) && focused instanceof HTMLElement) focused.blur();
+    // The shield's press comes here too, already a pan.
+    if (drag) return;
+    if (event.button === 1) {
+      event.preventDefault();
+      press(event, true);
+    } else if (event.button === 0 && !event.defaultPrevented && isGround(event.target)) {
+      press(event, false);
+    }
   });
   // The right button's menu comes with its release, when the drag is over; with Space let go
   // first the shield is down by then and the menu would open over the card.
@@ -115,10 +214,20 @@ export function mountPan(scroll: HTMLElement, shield: HTMLElement | null): Pan {
     true,
   );
   scroll.addEventListener('pointermove', (event) => {
-    if (!last) return;
-    scroll.scrollLeft -= event.clientX - last.x;
-    scroll.scrollTop -= event.clientY - last.y;
-    last = { x: event.clientX, y: event.clientY };
+    const now = drag;
+    if (!now || event.pointerId !== now.pointer) return;
+    // The release was missed (it happened outside the window): the pan ends where it is.
+    if (event.buttons === 0) {
+      stop(event);
+      return;
+    }
+    now.to = { x: event.clientX, y: event.clientY };
+    if (!now.panning) {
+      if (!drags(now.from, now.to)) return;
+      now.panning = true;
+      set({ dragging: true });
+    }
+    if (now.frame === 0) now.frame = requestAnimationFrame(() => write(now));
   });
   scroll.addEventListener('pointerup', stop);
   scroll.addEventListener('pointercancel', stop);

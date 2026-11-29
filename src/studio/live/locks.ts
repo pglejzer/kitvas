@@ -166,6 +166,8 @@ export type LockWatch = {
 export function watchLocks(deps: LockWatchDeps): LockWatch {
   const running = new Map<string, Promise<void>>();
   const told = new Map<string, string>();
+  // Drafts with a comparison already queued behind the running one: more events add nothing.
+  const waiting = new Set<string>();
   let closed = false;
 
   const compare = async (slug: string): Promise<void> => {
@@ -180,10 +182,18 @@ export function watchLocks(deps: LockWatchDeps): LockWatch {
 
   return {
     heard(event) {
-      if (closed || event.by !== 'other') return;
-      const before = running.get(event.slug) ?? Promise.resolve();
-      const next = before
-        .then(() => compare(event.slug))
+      // An event with no file (the board file alone) changes nothing a lock could be on.
+      if (closed || event.by !== 'other' || Object.keys(event.files).length === 0) return;
+      const before = running.get(event.slug);
+      if (before !== undefined) {
+        if (waiting.has(event.slug)) return;
+        waiting.add(event.slug);
+      }
+      const next = (before ?? Promise.resolve())
+        .then(() => {
+          waiting.delete(event.slug);
+          return compare(event.slug);
+        })
         .catch((error: unknown) => deps.onError?.(error));
       running.set(event.slug, next);
       void next.then(() => {

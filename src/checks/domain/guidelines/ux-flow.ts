@@ -236,7 +236,20 @@ export const UX_CURRENT_PAGE = {
   basis: 'source',
   thresholds: { minLinks: 2 },
   sources: [{ name: 'NN/g: ten usability heuristics', url: `${NNG}/ten-usability-heuristics/` }],
-  screens: null,
+  // Every kind but a landing: its navigation leads to its own parts and to other pages, so none
+  // of its links is the page the person is on.
+  screens: [
+    'form',
+    'sign-in',
+    'sign-up',
+    'checkout',
+    'dashboard',
+    'list',
+    'detail',
+    'article',
+    'settings',
+    'other',
+  ],
   key: 'uxCurrentPage',
 } as const satisfies Guideline;
 

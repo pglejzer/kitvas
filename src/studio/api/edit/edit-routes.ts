@@ -27,7 +27,7 @@ import {
 } from '../../../edit/index.ts';
 import { cssVarName, type KitStore } from '../../../kit/index.ts';
 import { elementIds, readSites } from '../../../render/index.ts';
-import { KitvasError, type Translate } from '../../../shared/index.ts';
+import { BOARD_FILE, KitvasError, type Translate } from '../../../shared/index.ts';
 import { etagOf } from '../../http/etag.ts';
 import { issueEntries, RequestError } from '../../http/problem.ts';
 import { type ApiRoute, apiRoute } from '../../http/router.ts';
@@ -54,8 +54,11 @@ type Etags = Record<string, string>;
 export type EditDeps = {
   /** esbuild's `jsxDev` compile: finds an element in the current text and checks a result. */
   compiler: EditCompiler;
-  /** Right before an edit's files are written, with their new ETags: the watcher's `expect`. */
-  beforeWrite?: (slug: string, version: number, etags: Etags) => void;
+  /**
+   * Right before an edit's files are written, with their new ETags and the tab that asked, when
+   * the request named one: the watcher's `expect`.
+   */
+  beforeWrite?: (slug: string, version: number, etags: Etags, tab?: string) => void;
   /** Right after an edit's files are written, with the same ETags. */
   afterWrite?: (slug: string, version: number, etags: Etags) => void;
   /** Stops the compiler; the studio calls it when it closes. */
@@ -109,11 +112,14 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
   const sectionScssOf = (slug: string, version: number, tsxFile: string): string | null =>
     sectionScss(deps.drafts, slug, version, tsxFile);
 
-  /** The ETags of every source file of a version, as they are on disk now. */
+  /**
+   * The ETags of every source file of a version, as they are on disk now, and of its board file
+   * (plan 30): the board knows an undo that brings that file back by its ETag.
+   */
   const versionEtags = (slug: string, version: number): Etags => {
     const base = versionFolder(version);
     const etags: Etags = {};
-    for (const file of sourceFiles(deps.drafts, slug, version)) {
+    for (const file of [...sourceFiles(deps.drafts, slug, version), BOARD_FILE]) {
       const text = deps.drafts.readText(slug, `${base}/${file}`);
       if (text !== undefined) etags[file] = etagOf(text);
     }
@@ -127,10 +133,10 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
    * its own files: a file Claude changed a moment ago is never taken for the editor's.
    */
   const expectWrite =
-    (hook: NonNullable<EditDeps['beforeWrite']>, asked: number) =>
+    (hook: NonNullable<EditDeps['beforeWrite']>, asked: number, tab: string | undefined) =>
     (slug: string, version: number, etags: Etags): void => {
       const copied = version === asked ? {} : versionEtags(slug, version);
-      hook(slug, version, { ...copied, ...etags });
+      hook(slug, version, { ...copied, ...etags }, tab);
     };
 
   /** Where the elements of a written TSX file are now, compiled as the build compiles it. */
@@ -309,7 +315,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
             etag: etagOf,
             sectionScss: sectionScssOf,
             ...(edit.beforeWrite
-              ? { beforeWrite: expectWrite(edit.beforeWrite, body.version) }
+              ? { beforeWrite: expectWrite(edit.beforeWrite, body.version, body.tab) }
               : {}),
           },
           {
@@ -318,6 +324,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
             ops: body.ops,
             etags: body.etags,
             ...(body.force === undefined ? {} : { force: body.force }),
+            ...(body.anyway === undefined ? {} : { anyway: body.anyway }),
           },
         );
         if (outcome.outcome !== 'applied') return { status: 200, body: outcome };

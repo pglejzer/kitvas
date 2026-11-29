@@ -61,8 +61,8 @@ const STRUCTURE: Structure = {
   folder: '/d/shop/v2',
   etags: {},
   elements: [
-    entry(HERO, null, { root: 'section' }),
-    entry(PRICING, null, { root: 'section' }),
+    entry(HERO, null, { root: 'section', returned: true }),
+    entry(PRICING, null, { root: 'section', returned: true }),
     entry(TITLE, PRICING),
     entry(GRID, PRICING),
     entry(CARD, GRID, { lists: [CARD], item: true, movable: 'in-expression' }),
@@ -133,17 +133,40 @@ test("with nothing selected, select-all selects the page's sections", () => {
   assert.deepEqual(selectAll(view()), SECTIONS);
   // A selected element the structure does not know is no place to look for siblings.
   assert.deepEqual(selectAll(view({ selection: ['sections/Gone:div'] })), SECTIONS);
-  // A section whose root is not read is left out.
+  // A section whose component the reader cannot find returns no root: it is left out.
   const unread: Structure = {
     ...STRUCTURE,
-    sections: [
-      { id: 'hero', element: null, purpose: '' },
-      { id: 'pricing', element: PRICING, purpose: '' },
-    ],
+    elements: STRUCTURE.elements.map((one) =>
+      one.id === HERO ? { ...one, returned: false } : one,
+    ),
   };
   assert.deepEqual(selectAll(view({ structure: unread })), { selection: [PRICING], copies: [] });
   // A draft without a layout: every root a section's file returns.
   assert.deepEqual(selectAll(view({ structure: { ...STRUCTURE, sections: [] } })), SECTIONS);
+});
+
+test('with nothing selected, the returned roots the frame draws', () => {
+  // Insights holds a div in a statement above its returns, and returns a root a state.
+  const CELL = 'sections/Insights:div';
+  const STATES = ['section', 'section.2', 'section.3'].map((tag) => `sections/Insights:${tag}`);
+  const THING = 'board/Quote1:div';
+  const structure: Structure = {
+    ...STRUCTURE,
+    elements: [
+      entry(CELL, null, { root: 'section' }),
+      ...STATES.map((id) => entry(id, null, { root: 'section', returned: true })),
+      entry(THING, null, { root: 'section', returned: true }),
+    ],
+    // The layout names the first return; the frame draws the third.
+    sections: [{ id: 'insights', element: STATES[0] ?? null, purpose: '' }],
+  };
+  const drawn = [node(STATES[2] ?? '', 1)];
+  assert.deepEqual(selectAll(view({ structure, tree: drawn })), {
+    selection: [STATES[2]],
+    copies: [],
+  });
+  // Before the frame tells its tree: every root the page returns, never a thing's.
+  assert.deepEqual(selectAll(view({ structure, tree: [] })), { selection: STATES, copies: [] });
 });
 
 test('there is nothing to select before the structure is read, or on an empty page', () => {

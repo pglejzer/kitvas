@@ -50,6 +50,11 @@ export function handoffCli(overrides: Partial<HandoffDeps> = {}) {
     newSendId: () => 'k7x2m9qa',
     now: () => new Date('2026-11-25T10:00:00.000Z'),
     projectFiles: createProjectFiles,
+    probes: {
+      find: () => undefined,
+      run: async () => ({ code: null, output: '' }),
+    },
+    host: { platform: 'linux', release: '6.1.0', env: {} },
     brief() {
       throw new Error('brief was not faked');
     },
@@ -64,6 +69,7 @@ export function handoffCli(overrides: Partial<HandoffDeps> = {}) {
     err,
     store,
     cwd: io.cwd,
+    home: io.home,
     calls,
     run: (...argv: string[]) => runCli(argv, [command], io),
     /** The `data` of the last answer printed with `--json`. */

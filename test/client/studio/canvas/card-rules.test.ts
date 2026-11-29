@@ -6,6 +6,7 @@ import {
   cardsAddress,
   channelOf,
   parseCards,
+  thingAddress,
 } from '../../../../client/studio/canvas/card-rules.ts';
 
 const CHANNEL = 'c'.repeat(22);
@@ -47,6 +48,33 @@ test('no card is made from an address without a channel, or with a bad channel',
   assert.equal(cardAddress(PAGE, CHANNEL, ''), undefined);
   assert.equal(cardAddress('not an address', CHANNEL, ''), undefined);
   assert.equal(cardAddress(FRAME, 'short', ''), undefined);
+});
+
+test("thingAddress adds thing, box and fit and keeps the channel's hash", () => {
+  const card = { name: 'PriceCard', box: 320 };
+  assert.equal(
+    thingAddress(FRAME, CHANNEL, card),
+    `${PAGE}?state=filled&live=2&thing=PriceCard&box=320#kitvas=${CHANNEL}&studio=5173`,
+  );
+  assert.equal(
+    thingAddress(FRAME, CHANNEL, { ...card, fit: true }),
+    `${PAGE}?state=filled&live=2&thing=PriceCard&box=320&fit=1#kitvas=${CHANNEL}&studio=5173`,
+  );
+  assert.equal(thingAddress(PAGE, CHANNEL, card), undefined, 'no frame hash');
+  assert.equal(thingAddress(FRAME, 'short', card), undefined, 'a bad channel');
+});
+
+test('a card and a thing are framed from a lead card that was loaded again at a scroll', () => {
+  // A frame the editor loads again keeps its scroll in its hash (`frameHash`).
+  const scrolled = `${FRAME}&scroll=0,240`;
+  assert.equal(
+    cardAddress(scrolled, CHANNEL, undefined),
+    `${PAGE}?state=filled&live=2#kitvas=${CHANNEL}&studio=5173`,
+  );
+  assert.equal(
+    thingAddress(scrolled, CHANNEL, { name: 'PriceCard', box: 320 }),
+    `${PAGE}?state=filled&live=2&thing=PriceCard&box=320#kitvas=${CHANNEL}&studio=5173`,
+  );
 });
 
 test('the card under a point is the first whose rectangle holds it', () => {

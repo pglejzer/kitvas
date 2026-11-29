@@ -29,6 +29,37 @@ type Part = Child & { prop: boolean };
 /** One step from an element down to `at`: the element there (`expr: null`) or a `{…}` around it. */
 type Step = { parent: number; slot: boolean; expr: Part | null };
 type Names = { read: Set<string>; bound: Set<string> };
+type Place = { parent: number | null; context: ElementContext };
+
+/**
+ * What the walks read of the last text: a structure read asks about every element of a file, some
+ * several times, and each walk would otherwise read the file from its start again. Another text
+ * starts afresh, so an answer is always the one for the text it is asked about.
+ */
+const seen = {
+  text: '',
+  tokens: new Map<number, JsToken[]>(),
+  parts: new Map<number, Part[]>(),
+  places: new Map<number, Place>(),
+};
+function seenFor(text: string): typeof seen {
+  if (text !== seen.text) {
+    seen.text = text;
+    seen.tokens.clear();
+    seen.parts.clear();
+    seen.places.clear();
+  }
+  return seen;
+}
+
+/** `jsTokens` of the last text, read once for each place it starts at. */
+function tokensOf(text: string, from: number, toEnd: boolean): JsToken[] {
+  const known = seenFor(text).tokens;
+  const key = from * 2 + (toEnd ? 1 : 0);
+  const tokens = known.get(key) ?? jsTokens(text, from, toEnd);
+  known.set(key, tokens);
+  return tokens;
+}
 
 const BLANK = /^[ \t\r\n]*$/;
 /** Words that name no variable. `as` and `satisfies` are here too: a type follows them. */
@@ -128,12 +159,16 @@ function propParts(text: string, open: Open): Part[] {
 
 /** Everything in the element at `at` that can hold JSX: prop values, spreads, children. */
 function partsOf(text: string, at: number): Part[] {
+  const known = seenFor(text).parts.get(at);
+  if (known !== undefined) return known;
   const open = isFragment(text, at) ? null : openAt(text, at);
   const props = open === null ? [] : propParts(text, open);
   const from = childrenStart(text, at);
   const children = from === null ? [] : readChildren(text, from, text.length);
   const held = children.filter((child) => child.kind !== 'text');
-  return [...props, ...held.map((child) => ({ ...child, prop: false }))];
+  const parts = [...props, ...held.map((child) => ({ ...child, prop: false }))];
+  seen.parts.set(at, parts);
+  return parts;
 }
 
 /** From the element at `from` down to `at`, through elements only, to the first `{…}` or `at`. */
@@ -157,7 +192,7 @@ function descend(text: string, from: number, at: number): Step | null {
 function walkTo(text: string, at: number): { regions: JsToken[][]; steps: Step[]; found: boolean } {
   const regions: JsToken[][] = [];
   const steps: Step[] = [];
-  let tokens = jsTokens(text, 0, true);
+  let tokens = tokensOf(text, 0, true);
   for (;;) {
     regions.push(tokens);
     const root = tokens.find((token) => token.kind === 'jsx' && holds(token, at));
@@ -167,11 +202,19 @@ function walkTo(text: string, at: number): { regions: JsToken[][]; steps: Step[]
     if (step === null) return { regions, steps, found: false };
     steps.push(step);
     if (step.expr === null) return { regions, steps, found: true };
-    tokens = jsTokens(text, step.expr.span.start + 1, false);
+    tokens = tokensOf(text, step.expr.span.start + 1, false);
   }
 }
 
-function placeOf(text: string, at: number): { parent: number | null; context: ElementContext } {
+function placeOf(text: string, at: number): Place {
+  const known = seenFor(text).places.get(at);
+  if (known !== undefined) return known;
+  const place = walkedPlace(text, at);
+  seen.places.set(at, place);
+  return place;
+}
+
+function walkedPlace(text: string, at: number): Place {
   const { steps, found } = walkTo(text, at);
   const last = steps[steps.length - 1];
   if (!found || last === undefined) return { parent: null, context: 'plain' };
@@ -373,7 +416,7 @@ function bindings(text: string, tokens: JsToken[], names: Names): Set<number> {
 
 /** The names the JavaScript from `from` to its closing `}` reads, with the JSX inside it. */
 function readJs(text: string, from: number, names: Names): void {
-  const tokens = jsTokens(text, from, false);
+  const tokens = tokensOf(text, from, false);
   const skip = bindings(text, tokens, names);
   const charAt = (k: number): string => {
     const token = tokens[k];

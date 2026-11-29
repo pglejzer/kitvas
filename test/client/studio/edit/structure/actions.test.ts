@@ -52,7 +52,7 @@ function entry(id: string, own: Partial<StructureEntry> = {}): StructureEntry {
 
 /** A section root with a heading, two cards (the first holds a text) and a mapped item. */
 const ELEMENTS: StructureEntry[] = [
-  entry(ROOT, { root: 'section', movable: 'section-root', hash: HASH(10) }),
+  entry(ROOT, { root: 'section', movable: 'section-root', hash: HASH(10), returned: true }),
   entry(HEAD, { parent: ROOT, hash: HASH(11) }),
   entry(CARD, { parent: ROOT, hash: HASH(12) }),
   entry(INNER, { parent: CARD, hash: HASH(13) }),
@@ -245,6 +245,52 @@ test('paste with nothing selected goes last inside the first section root', asyn
   assert.deepEqual(f.gestures[0]?.ops, [
     { op: 'insertElement', anchor: ROOT, place: 'last', source: '<A />', from: FILE },
   ]);
+});
+
+const pageOf = (elements: StructureEntry[]) => ({
+  version: 2,
+  folder: '/d/shop/v2',
+  etags: {},
+  elements,
+  sections: [],
+});
+
+test('paste with nothing selected goes into a root the page returns, never a statement’s element', async () => {
+  const clipboard = { items: [{ source: '<A />', from: FILE }], text: '<A />', at: 1 };
+  // The first file holds a div in a statement above its return (`const cells = ITEMS.map(…)`).
+  const cell = entry('sections/Grid:div', { root: 'section', movable: 'section-root' });
+  const GRID = 'sections/Grid:section';
+  const NEXT = 'sections/Next:section';
+  const root = { root: 'section', movable: 'section-root', returned: true } as const;
+  const anchorOf = async (elements: StructureEntry[]): Promise<string | null> => {
+    const f = fixture([], { clipboard, structure: pageOf(elements) });
+    await runAction(f.ctx, 'paste');
+    const op = f.gestures[0]?.ops[0];
+    return op?.op === 'insertElement' && op.place === 'last' ? op.anchor : null;
+  };
+  assert.equal(await anchorOf([cell, entry(GRID, root), entry(NEXT, root)]), GRID);
+  // A returned root that takes no children is passed over.
+  const closed = entry(GRID, { ...root, accepts: false });
+  assert.equal(await anchorOf([cell, closed, entry(NEXT, root)]), NEXT);
+  // None returned: nowhere to paste, though the statement's element takes children.
+  assert.equal(await anchorOf([cell]), null);
+});
+
+test("unwrap is off on a thing's root that holds more than one element: a thing is one box", () => {
+  const THING = 'board/Card1:div';
+  const root = entry(THING, { root: 'section', movable: 'section-root', returned: true });
+  const child = (tag: string): StructureEntry => entry(`${THING}/${tag}`, { parent: THING });
+  const reason = (elements: StructureEntry[], id: string): string | null | undefined =>
+    stateOf(fixture([id], { structure: pageOf(elements) }), 'unwrap')?.reason;
+  assert.equal(reason([root, child('p'), child('a')], THING), 'thing-root');
+  assert.equal(reason([root, child('p')], THING), null);
+  // An element inside the thing, and a section's root, unwrap with any number of children.
+  const inner = [root, child('ul'), entry(`${THING}/ul/li`, { parent: `${THING}/ul` })];
+  assert.equal(
+    reason([...inner, entry(`${THING}/ul/li.2`, { parent: `${THING}/ul` })], `${THING}/ul`),
+    null,
+  );
+  assert.equal(stateOf(fixture([ROOT]), 'unwrap')?.reason, null);
 });
 
 test('move-up moves the element before its previous sibling, move-down after the next', async () => {

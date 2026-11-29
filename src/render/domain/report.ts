@@ -12,8 +12,8 @@ export type BuildError = {
   message: string;
 };
 
-/** Paths inside the draft folder. */
-export type BuildFiles = { html: string; js: string; css: string; ids: string };
+/** Paths inside the draft folder. `vendor` and `js` are the two parts of the script (ADR 0102). */
+export type BuildFiles = { html: string; js: string; vendor: string; css: string; ids: string };
 
 export type BuildReport = {
   slug: string;
@@ -29,11 +29,17 @@ export type BuildReport = {
   files: BuildFiles;
   /** Absolute path of the page. */
   path: string;
+  /**
+   * A name for the text of `index.js`, the draft's own part: a build that changed only the sheets
+   * keeps the name, and the file (ADR 0102). Absent when the build had errors.
+   */
+  script?: string;
 };
 
 export const buildFiles = (base: string): BuildFiles => ({
   html: `${base}/build/html/index.html`,
   js: `${base}/build/js/index.js`,
+  vendor: `${base}/build/js/vendor.js`,
   css: `${base}/build/css/index.css`,
   ids: `${base}/build/json/ids.json`,
 });

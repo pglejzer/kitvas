@@ -62,10 +62,13 @@ test('a built-in kit with an addition: the catalog shows it and a draft imports 
     const report = await buildDraft({ drafts: store, ...deps }, 'shop');
     assert.deepEqual(report.errors, []);
     assert.equal(report.built, true);
-    const js = readFileSync(join(draftDir, 'v1', 'build', 'js', 'index.js'), 'utf8');
-    assert.ok(js.includes(STAR_PATH));
+    // The addition is a module of the kit: it is in the vendor part.
+    const vendor = (): string =>
+      readFileSync(join(draftDir, 'v1', 'build', 'js', 'vendor.js'), 'utf8');
+    assert.ok(vendor().includes(STAR_PATH));
+    const before = vendor();
 
-    // A changed addition builds again.
+    // A changed addition builds again, the vendor part too.
     shop.writer.writeAddition(
       'tiny',
       star(),
@@ -73,6 +76,7 @@ test('a built-in kit with an addition: the catalog shows it and a draft imports 
       true,
     );
     assert.equal((await buildDraft({ drafts: store, ...deps }, 'shop')).cached, false);
+    assert.notEqual(vendor(), before);
   } finally {
     await closeRenderTools(tools);
   }

@@ -16,7 +16,7 @@ import { etagOf } from '../../../src/studio/http/etag.ts';
 import { NOW, tempDrafts } from '../../helpers/draft/drafts.ts';
 import { call, studioOver } from '../../helpers/studio/studio.ts';
 
-const BASE = { id: 'kitvas-ui', version: '1.1.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.2.0', hash: 'b'.repeat(64) };
 const TSX_FILE = 'src/tsx/sections/Pricing.tsx';
 const SCSS_FILE = 'src/scss/sections/pricing.scss';
 const STACK = 'sections/Pricing:section/Stack';
@@ -39,7 +39,7 @@ const PRICING_SCSS = '.pricing {\n  margin: 13px; /* off-kit */\n}\n';
 const LAYOUT = '# Layout: Shop\n\n## pricing\nPurpose: Show the plans.\nComponents: Stack, Text\n';
 
 type Problem = { code: string; errors?: { pointer: string; detail: string }[] };
-type Written = { slug: string; version: number; etags: Record<string, string> };
+type Written = { slug: string; version: number; etags: Record<string, string>; tab?: string };
 
 const json = <T>(text: string): T => JSON.parse(text) as T;
 
@@ -63,8 +63,8 @@ async function editStudio(withEditor = true) {
     compiler,
     // The studio stops esbuild when it closes.
     dispose: () => compiler.dispose(),
-    beforeWrite: (slug, version, etags) => {
-      before.push({ slug, version, etags });
+    beforeWrite: (slug, version, etags, tab) => {
+      before.push({ slug, version, etags, ...(tab === undefined ? {} : { tab }) });
     },
     afterWrite: (slug, version, etags) => {
       after.push({ slug, version, etags });
@@ -105,6 +105,7 @@ test("the edit state names the version, the session, the files' ETags and the to
       [SCSS_FILE]: etagOf(PRICING_SCSS),
       [TSX_FILE]: etagOf(PRICING_TSX),
     });
+    assert.deepEqual(state.things, [], 'no board file');
     assert.deepEqual(
       state.tokens.find((token) => token.var === '--kit-space-12'),
       // `added`: the kit's own token, not one the project added (plan 25, C8).
@@ -238,6 +239,80 @@ test('the first edit starts a version, the next goes into it, and saving ends it
     await studio.close();
   }
   assert.deepEqual(errors, []);
+});
+
+test('the tab of a request reaches `beforeWrite`', async () => {
+  const { drafts, studio, errors, before, post } = await editStudio();
+  try {
+    const first = {
+      version: 1,
+      ops: [setGap('16', '12')],
+      etags: { [TSX_FILE]: etagOf(PRICING_TSX) },
+    };
+    // An id that is no tab's is refused before anything is written.
+    for (const tab of ['short', 'tab 12345678', 'x'.repeat(41), 7]) {
+      const bad = await post(EDITS, { ...first, tab });
+      assert.equal(bad.status, 422, String(tab));
+      assert.equal(json<Problem>(bad.text).code, 'BODY_INVALID', String(tab));
+    }
+    assert.equal(drafts.exists('shop', 'v2'), false, 'nothing was written');
+    const mine = await post(EDITS, { ...first, tab: 'tab-12345678' });
+    assert.equal(mine.status, 200, mine.text);
+    assert.equal(json<EditOutcome>(mine.text).outcome, 'applied', mine.text);
+    // A request that names no tab is still the editor's write, with none.
+    const etags = { [TSX_FILE]: etagOf(drafts.readText('shop', `v2/${TSX_FILE}`) ?? '') };
+    const none = await post(EDITS, { version: 2, ops: [setGap('24', '16')], etags });
+    assert.equal(json<EditOutcome>(none.text).outcome, 'applied', none.text);
+    assert.deepEqual(
+      before.map((written) => written.tab),
+      ['tab-12345678', undefined],
+    );
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("a kit component dropped on the board is applied and the board file's ETag comes back", async () => {
+  const { drafts, studio, errors, get, post } = await editStudio();
+  try {
+    const answer = await post(EDITS, {
+      version: 1,
+      ops: [
+        { op: 'addThing', name: 'Button1', x: 600, y: 40, box: 320, card: 390 },
+        {
+          op: 'insertElement',
+          anchor: 'board/Button1:div',
+          place: 'first',
+          source: '<Button>Save</Button>',
+        },
+      ],
+      etags: {},
+    });
+    assert.equal(answer.status, 200, answer.text);
+    const outcome = json<EditOutcome>(answer.text);
+    assert.equal(outcome.outcome, 'applied', answer.text);
+    const board = drafts.readText('shop', 'v2/board/things.json') ?? '';
+    assert.equal(
+      outcome.outcome === 'applied' && outcome.etags['board/things.json'],
+      etagOf(board),
+    );
+    assert.match(
+      drafts.readText('shop', 'v2/src/tsx/board/Button1.tsx') ?? '',
+      /<Button>Save<\/Button>/,
+    );
+    // The edit state names it too, so the board knows an undo that brings the file back, and
+    // answers the things under that ETag, so a page follows a board another writer changed.
+    const state = json<EditState>((await get(EDITS)).text);
+    assert.equal(state.etags['board/things.json'], etagOf(board));
+    assert.deepEqual(
+      state.things.map((thing) => thing.name),
+      ['Button1'],
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await studio.close();
+  }
 });
 
 test('an applied edit answers the worded code findings of the files it wrote', async () => {

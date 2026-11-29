@@ -10,11 +10,21 @@ import { boxOf, type RectItem } from '../page/rect.ts';
 import type { Family } from './session.ts';
 import { type ItemList, listsOf, type OwnPlace } from './slots/item-slots.ts';
 import { flowAt } from './slots/slot-read.ts';
-import { distance, type Point } from './slots/slots.ts';
+import { type Box, distance, type Point } from './slots/slots.ts';
 
 const MARKED = '[data-ks]';
 /** The most copies of a list item a dropped part of its template is moved in before the build. */
 const MAX_DROP_COPIES = 200;
+
+/**
+ * What shows of the frame: its window, or in a thing's frame (plan 30), which the page cuts down
+ * to the thing, the thing's box: its first marked element.
+ */
+export function viewOf(): Box {
+  const shown = document.documentElement.dataset.thing === 'shown';
+  const thing = shown ? document.querySelector(MARKED) : null;
+  return thing ? boxOf(thing) : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+}
 
 /** The nearest marked element around `element`. */
 export const around = (element: Element): Element | null =>

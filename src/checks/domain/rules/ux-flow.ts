@@ -163,6 +163,9 @@ const isCurrent = (node: FactNode): boolean => {
 const currentPage: VisitRule = {
   id: UX_CURRENT_PAGE.id,
   run(input) {
+    // A draft whose layout names no kind is read as before.
+    const { screen } = input;
+    if (screen !== null && !UX_CURRENT_PAGE.screens.some((kind) => kind === screen)) return [];
     const navs = new Map<number, { links: number; current: boolean }>();
     input.facts.nodes.forEach((node, index) => {
       if (node.landmark !== 'navigation' || node.action?.kind !== 'link') return;

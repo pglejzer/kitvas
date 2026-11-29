@@ -1,10 +1,13 @@
 // The live loop's eyes (spec 4a, "code is the canvas"): one recursive watch over `.kitvas/drafts/`.
 // A change to what a version's build reads becomes a `source` event once its draft has been quiet
-// for 100 ms, and a build request. The editor's own writes are told from anyone else's by the
-// ETags the edit API registers right before it writes (`expect`, its `beforeWrite` hook).
+// for 100 ms, and a build request. A change of the board file is told in that event too and asks
+// for no build. The editor's own writes are told from anyone else's by the ETags the edit API
+// registers right before it writes (`expect`, its `beforeWrite` hook), with the tab that asked;
+// once the watch reported each of those files, the draft is looked at without the quiet time.
 
 import { type FSWatcher, watch } from 'node:fs';
 import { isSlug } from '../../drafts/index.ts';
+import { BOARD_FILE } from '../../shared/index.ts';
 import { SOURCE_PATH, type SourceEvent } from '../api/edit/edit-schemas.ts';
 import { type IdleClock, SYSTEM_CLOCK } from '../server/idle-stop.ts';
 
@@ -42,8 +45,9 @@ const GONE = '';
 
 /**
  * What a reported path means: a change a build of its version reads (its `src/` except the two
- * generated entries, its layout, or the version folder itself), or `undefined` for anything else,
- * such as the build's own output, a temporary file or `draft.json`.
+ * generated entries, its layout, or the version folder itself) or its board file, which no build
+ * reads; `undefined` for anything else, such as the build's own output, a temporary file or
+ * `draft.json`.
  */
 export function changeOf(reported: string): Change | undefined {
   const parts = reported.split(/[\\/]+/).filter((part) => part !== '' && part !== '.');
@@ -55,7 +59,9 @@ export function changeOf(reported: string): Change | undefined {
   const path = rest.join('/');
   if (path === '') return { slug, version, path };
   if (path.endsWith(TEMPORARY) || GENERATED.has(path)) return undefined;
-  if (path === LAYOUT || path.startsWith('src/')) return { slug, version, path };
+  if (path === LAYOUT || path === BOARD_FILE || path.startsWith('src/')) {
+    return { slug, version, path };
+  }
   return undefined;
 }
 
@@ -73,13 +79,31 @@ export type SourceWatcherDeps = {
 };
 
 export type SourceWatcher = {
-  /** These files of this version are about to be written with these ETags, by the editor. */
-  expect(slug: string, version: number, etags: Record<string, string>): void;
+  /**
+   * These files of this version are about to be written with these ETags, by the editor: by a
+   * request of `tab`, when it named one.
+   */
+  expect(slug: string, version: number, etags: Record<string, string>, tab?: string): void;
   close(): void;
 };
 
-type Batch = { paths: Map<number, Set<string>>; since: number; cancel: () => void };
-type Expected = { slug: string; version: number; etags: Record<string, string>; at: number };
+/** `ready`: an editor's write it holds is all on disk; what the watch still reports holds it back no more. */
+type Batch = {
+  paths: Map<number, Set<string>>;
+  since: number;
+  cancel: () => void;
+  ready: boolean;
+};
+type Expected = {
+  slug: string;
+  version: number;
+  etags: Record<string, string>;
+  at: number;
+  /** The files of `etags` the watch reports, not yet reported. */
+  waiting: Set<string>;
+  /** The tab whose request it is. */
+  tab: string | undefined;
+};
 type Read = { etag: string } | 'missing' | 'busy';
 
 const codeOf = (error: unknown): string | undefined =>
@@ -105,24 +129,45 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
     expected = expected.filter((item) => now - item.at <= EXPECT_MS);
   };
 
-  const isExpected = (slug: string, version: number, path: string, etag: string): boolean =>
-    expected.some(
+  /** The newest write the editor registered that gives `path` this ETag: the one that wrote it. */
+  function writerOf(
+    slug: string,
+    version: number,
+    path: string,
+    etag: string,
+  ): Expected | undefined {
+    return expected.findLast(
       (item) => item.slug === slug && item.version === version && item.etags[path] === etag,
     );
+  }
 
-  function note(slug: string, version: number, path: string): void {
+  /** The watch reported `path`: true when that completes a write the editor registered. */
+  function written(slug: string, version: number, path: string): boolean {
+    let all = false;
+    for (const item of expected) {
+      if (item.slug !== slug || item.version !== version || !item.waiting.delete(path)) continue;
+      all ||= item.waiting.size === 0;
+    }
+    return all;
+  }
+
+  function note(slug: string, version: number, path: string, now = false): void {
     if (closed) return;
-    const now = clock.now();
+    const at = clock.now();
     const batch: Batch = batches.get(slug) ?? {
       paths: new Map<number, Set<string>>(),
-      since: now,
+      since: at,
       cancel: () => undefined,
+      ready: false,
     };
     batches.set(slug, batch);
     const paths = batch.paths.get(version) ?? new Set<string>();
     batch.paths.set(version, paths.add(path));
     batch.cancel();
-    const wait = Math.max(0, Math.min(QUIET_MS, batch.since + MAX_WAIT_MS - now));
+    // The editor's write is all on disk: its rename is the last step of each file. Windows still
+    // reports a replaced file once more and its folder: they are no reason to wait again.
+    batch.ready ||= now;
+    const wait = batch.ready ? 0 : Math.max(0, Math.min(QUIET_MS, batch.since + MAX_WAIT_MS - at));
     batch.cancel = clock.after(wait, () => flush(slug));
   }
 
@@ -153,9 +198,12 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
     const folder = `${slug}/v${version}`;
     const known = seen.get(folder) ?? new Map<string, string>();
     seen.set(folder, known);
-    const fresh = version > (newest.get(slug) ?? 0);
+    // The board file is read by no build: alone, it starts none, in a version not seen yet too.
+    const built = [...paths].some((path) => path !== BOARD_FILE);
+    const fresh = built && version > (newest.get(slug) ?? 0);
     if (fresh) newest.set(slug, version);
     const files: Record<string, string> = {};
+    let board: string | undefined;
     let changed = false;
     for (const path of paths) {
       if (path === '') continue;
@@ -166,10 +214,12 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
       }
       tries.delete(`${folder}/${path}`);
       if (read === 'missing') {
-        // Kept as gone: the file made again is a change even when it holds the old text.
+        // Kept as gone: the file made again is a change even when it holds the old text. A board
+        // file that is gone is told with the empty ETag, as the edit API names a file it removed.
         if (known.get(path)) {
           known.set(path, GONE);
-          changed = true;
+          if (path === BOARD_FILE) board = GONE;
+          else changed = true;
         }
         continue;
       }
@@ -179,17 +229,33 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
       known.set(path, etag);
       // A new version starts as a copy of the one before: only what differs from it is a change.
       // The editor's own write always counts, even when it puts the old text back (an undo).
-      if (first && version > 1 && !isExpected(slug, version, path, etag)) {
+      if (first && version > 1 && !writerOf(slug, version, path, etag)) {
         const before = readEtag(slug, `v${version - 1}/${path}`);
         if (typeof before === 'object' && before.etag === etag) continue;
+      }
+      if (path === BOARD_FILE) {
+        board = etag;
+        continue;
       }
       changed = true;
       if (SOURCE_PATH.test(path)) files[path] = etag;
     }
-    const names = Object.keys(files);
-    if (names.length > 0) {
-      const ours = names.every((path) => isExpected(slug, version, path, files[path] ?? ''));
-      deps.publish({ slug, version, files, by: ours ? 'editor' : 'other' });
+    const named = Object.entries(files);
+    if (board !== undefined) named.push([BOARD_FILE, board]);
+    if (named.length > 0) {
+      const writers = named.map(([path, etag]) => writerOf(slug, version, path, etag));
+      const ours = writers.every((writer) => writer !== undefined);
+      // The tab is told when the requests of one tab wrote all of it.
+      const tabs = new Set(writers.map((writer) => writer?.tab));
+      const tab = tabs.size === 1 ? writers[0]?.tab : undefined;
+      deps.publish({
+        slug,
+        version,
+        files,
+        by: ours ? 'editor' : 'other',
+        ...(board === undefined ? {} : { board }),
+        ...(tab === undefined ? {} : { tab }),
+      });
     }
     // A new version folder has no build yet, even when nothing in it differs from the one before.
     return changed || fresh;
@@ -214,18 +280,30 @@ export function createSourceWatcher(deps: SourceWatcherDeps): SourceWatcher {
   const handle = deps.watch(
     (reported) => {
       const change = changeOf(reported);
-      if (change) note(change.slug, change.version, change.path);
+      if (change) {
+        const { slug, version, path } = change;
+        note(slug, version, path, written(slug, version, path));
+      }
     },
     (error) => deps.onError?.(error),
   );
 
   return {
-    expect(slug, version, etags) {
+    expect(slug, version, etags, tab) {
       if (closed) return;
       forget();
-      expected.push({ slug, version, etags: { ...etags }, at: clock.now() });
+      // Only what the watch reports is waited for.
+      const read = Object.keys(etags).filter((path) => changeOf(`${slug}/v${version}/${path}`));
+      expected.push({
+        slug,
+        version,
+        etags: { ...etags },
+        at: clock.now(),
+        waiting: new Set(read),
+        tab,
+      });
       // Looked at even when the watch misses them, as it may in a folder that was just made.
-      for (const path of Object.keys(etags)) note(slug, version, path);
+      for (const path of read) note(slug, version, path);
     },
     close() {
       if (closed) return;

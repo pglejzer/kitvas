@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { refreshRender } from '../../client/frame/refresh/refresh.ts';
 import { createEsbuildBundler } from '../../src/render/adapters/esbuild-bundler.ts';
 import { createSassPipeline } from '../../src/render/adapters/sass-pipeline.ts';
 import type { BundleInput } from '../../src/render/index.ts';
 import { PLUGIN_ROOT } from '../../src/shared/index.ts';
-import { JSX_RUNTIME } from '../helpers/draft/render.ts';
+import { JSX_RUNTIME, REFRESH_PROLOGUE } from '../helpers/draft/render.ts';
+import { FakeDocument } from './helpers/fake-dom.ts';
+import { at } from './helpers/json.ts';
 import { tempProject, writeFile } from './helpers/temp-project.ts';
 
 /** A React of the project's own that no real React prints: proof of where the alias points. */
@@ -69,7 +73,6 @@ function input(project: string, source: string, withProject = true): BundleInput
     workingDir,
     entry: { name: 'entry.tsx', source },
     alias: {},
-    ids: {},
     ...(withProject ? { project } : {}),
   };
 }
@@ -335,6 +338,169 @@ test('a project with no tsconfig is described by its kit alone', async () => {
     });
     assert.deepEqual(names, { names: ['Page', 'aliasMarker'], errors: [] });
     assert.deepEqual(readdirSync(join(project, 'work')).sort(), ['build', 'card.scss', 'page.ts']);
+  } finally {
+    await close();
+  }
+});
+
+/** React is CommonJS (kitvas's copy, as the project has none); the others are ES modules. */
+const PARTS_FILES: Record<string, string> = {
+  'node_modules/esm-kit/package.json': '{ "name": "esm-kit", "version": "1.0.0" }\n',
+  'node_modules/esm-kit/index.js':
+    'export default (text) => "<" + text + ">";\nexport const size = 3;\n',
+  'kit/label.ts': [
+    "import { version } from 'react';",
+    "export default 'kit-label';",
+    'export const tone = typeof version;',
+    '',
+  ].join('\n'),
+  'work/src/view.ts': "export const own = 'own-module';\n",
+};
+
+const PARTS_ENTRY = [
+  "import React, { useState } from 'react';",
+  "import badge, { size } from 'esm-kit';",
+  "import label, { tone } from '../kit/label.ts';",
+  "import { own } from './src/view.ts';",
+  'console.log(typeof React.createElement, typeof useState, badge(label), size, tone, own);',
+  '',
+].join('\n');
+
+test('a draft part takes what it imports from outside its folder from the vendor part', async () => {
+  const project = tempProject([], PARTS_FILES);
+  const { bundler, close } = tools();
+  try {
+    const own = join(project, 'work', 'src');
+    const part = await bundler.draftPart({ ...input(project, PARTS_ENTRY), own });
+    assert.deepEqual(part.errors, []);
+    const named = part.outside.map((file) => `${basename(dirname(file))}/${basename(file)}`);
+    assert.deepEqual(named.sort(), ['esm-kit/index.js', 'kit/label.ts', 'react/index.js']);
+    assert.ok(part.js.includes('own-module'));
+    for (const outside of ['kit-label', 'size = 3', 'react.development.js']) {
+      assert.ok(!part.js.includes(outside), outside);
+    }
+
+    const vendor = await bundler.vendorPart({
+      workingDir: join(project, 'work'),
+      alias: {},
+      project,
+      modules: part.outside,
+      key: 'k1',
+      prologue: REFRESH_PROLOGUE,
+    });
+    assert.deepEqual(vendor.errors, []);
+    // One React: the kit file's import and the draft's lead to the same module.
+    assert.ok(vendor.js.includes('require_react_development'));
+    assert.ok(!vendor.js.includes('require_react_development2'));
+
+    // The two scripts of a page, in their order: the CommonJS default and names, the ES default.
+    const logged: unknown[][] = [];
+    const page = { console: { log: (...values: unknown[]) => logged.push(values) } };
+    runInNewContext(vendor.js, page);
+    assert.equal(at(Reflect.get(page, '__KITVAS_VENDOR__'), 'key'), 'k1');
+    runInNewContext(part.js, page);
+    assert.deepEqual(logged, [['function', 'function', '<kit-label>', 3, 'string', 'own-module']]);
+  } finally {
+    await close();
+  }
+});
+
+/** A counter in the draft's own folder, with `extra` as one more line of its body. */
+const countTsx = (label: string, extra?: string): string =>
+  [
+    "import { useState } from 'react';",
+    '',
+    'export function Count() {',
+    '  const [count, setCount] = useState(0);',
+    ...(extra === undefined ? [] : [extra]),
+    '  (globalThis as { bump?: () => void }).bump = () => setCount((value) => value + 1);',
+    `  return <p>${label} {count}</p>;`,
+    '}',
+    '',
+  ].join('\n');
+
+/** Mounts the counter on the container the test hands over; `flush` commits an update at once. */
+const COUNT_ENTRY = [
+  "import { flushSync } from 'react-dom';",
+  "import { createRoot } from 'react-dom/client';",
+  "import { Count } from './src/Count.tsx';",
+  '',
+  'const page = globalThis as {',
+  '  mount?: (container: Element) => void;',
+  '  flush?: (run: () => void) => void;',
+  '};',
+  'page.flush = (run) => flushSync(run);',
+  'page.mount = (container) => {',
+  '  const root = createRoot(container);',
+  '  flushSync(() => root.render(<Count />));',
+  '};',
+  '',
+].join('\n');
+
+test('a draft part run again is refreshed in place: state stays until the hooks change', async () => {
+  const project = tempProject([], { 'work/src/Count.tsx': countTsx('Count') });
+  const { bundler, close } = tools();
+  try {
+    const own = join(project, 'work', 'src');
+    /** The draft part of the counter as the disk has it now. */
+    const draftPart = async () => {
+      const part = await bundler.draftPart({ ...input(project, COUNT_ENTRY), own });
+      assert.deepEqual(part.errors, []);
+      return part;
+    };
+    const first = await draftPart();
+    const vendor = await bundler.vendorPart({
+      workingDir: join(project, 'work'),
+      alias: {},
+      project,
+      modules: first.outside,
+      key: 'k1',
+      prologue: REFRESH_PROLOGUE,
+    });
+    assert.deepEqual(vendor.errors, []);
+
+    // A page with no DOM of its own: React reaches the test's document through the container.
+    const said: string[] = [];
+    const note = (...values: unknown[]): void => {
+      said.push(values.map(String).join(' '));
+    };
+    const page = {
+      console: { error: note, warn: note, info: note, log: note },
+      setTimeout,
+      clearTimeout,
+      queueMicrotask,
+      window: { event: undefined },
+    };
+    const doc = new FakeDocument();
+    const container = doc.body.appendChild(doc.createElement('div'));
+    /** Calls what the draft part left on the page under `name`. */
+    const call = (name: string, ...values: unknown[]): void => {
+      const fn: unknown = Reflect.get(page, name);
+      assert.equal(typeof fn, 'function', name);
+      (fn as (...args: unknown[]) => unknown)(...values);
+    };
+    const shows = (text: string): void => {
+      assert.equal(container.textContent, text, said.join('\n'));
+    };
+
+    runInNewContext(vendor.js, page);
+    runInNewContext(first.js, page);
+    call('mount', container);
+    shows('Count 0');
+    call('flush', () => call('bump'));
+    shows('Count 1');
+
+    // A text edit: the counter calls the same hooks, so it keeps its count.
+    writeFile(project, 'work/src/Count.tsx', countTsx('Clicks'));
+    runInNewContext((await draftPart()).js, page);
+    refreshRender(container, undefined, page);
+    shows('Clicks 1');
+
+    // One hook more: React starts the counter again.
+    writeFile(project, 'work/src/Count.tsx', countTsx('Taps', '  useState(false);'));
+    runInNewContext((await draftPart()).js, page);
+    refreshRender(container, undefined, page);
+    shows('Taps 0');
   } finally {
     await close();
   }

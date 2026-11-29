@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Controls that are used</title>
     <style>
+      html { scroll-behavior: smooth; }
       body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      #far { margin-top: 3000px; }
       main { padding: 16px; }
       button, select, input { font: inherit; margin: 4px; padding: 4px 8px; }
       .row { margin: 12px 0; }
@@ -23,6 +25,7 @@
           <button id="own" type="button" data-ks="sections/Press:main/own">Own label</button>
           <button id="elsewhere" type="button" data-ks="sections/Press:main/elsewhere">Elsewhere</button>
           <button id="alerts" type="button" data-ks="sections/Press:main/alerts">Alerts</button>
+          <button id="jumps" type="button" data-ks="sections/Press:main/jumps">Jumps down</button>
         </div>
 
         <div class="row" id="group-own">
@@ -60,6 +63,7 @@
             <li data-ks="sections/Press:main/item-2">Beta</li>
           </ul>
         </div>
+        <p id="far" data-ks="sections/Press:main/far">Far below</p>
       </main>
     </div>
     <script>
@@ -72,6 +76,9 @@
       });
       byId('alerts').addEventListener('click', () => {
         alert('hello');
+      });
+      byId('jumps').addEventListener('click', () => {
+        byId('far').scrollIntoView({ behavior: 'smooth' });
       });
       const flip = (button) => {
         button.setAttribute('aria-pressed', button.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');

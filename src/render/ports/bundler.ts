@@ -1,4 +1,4 @@
-// Turns TSX into one script for the browser.
+// Turns TSX into scripts for the browser: one bundle, or a draft's two parts (ADR 0102).
 
 import type { DeclaredResolve } from '../../shared/index.ts';
 import type { BuildError } from '../domain/report.ts';
@@ -9,8 +9,6 @@ export type BundleInput = {
   entry: { name: string; source: string };
   /** Import names to absolute files: `@kit`, `@draft`. */
   alias: Record<string, string>;
-  /** `<file>:<line>:<column>` to element id, compiled into the bundle. */
-  ids: Record<string, string>;
   /**
    * The project of a project kit: its `node_modules` supply `react` and `react-dom` when it has
    * them, and scripts and Sass files find their imports as its tsconfig.json says and then in its
@@ -31,6 +29,39 @@ export type BundleOutput = {
   /** CSS the bundled modules imported (plain CSS, CSS Modules, SCSS), in import order. */
   css: string;
   errors: BuildError[];
+};
+
+/** A draft's own part: the entry and the modules inside `own`. */
+export type DraftPartInput = Omit<BundleInput, 'script'> & {
+  /** Absolute folder whose modules the part holds: the version's `src/`. */
+  own: string;
+};
+
+export type DraftPartOutput = BundleOutput & {
+  /** The files the part's imports reach outside `own`, each once, sorted: the vendor part's modules. */
+  outside: string[];
+  /**
+   * What else of the bundler the vendor part's code depends on (React's folders, the project's way
+   * of finding files), as text for the vendor part's key.
+   */
+  setup: string;
+  /**
+   * Every file the part read, its modules and what their styles load, each once, sorted: a build
+   * in which none of them changed keeps the part it has (`app/draft-part.ts`).
+   */
+  read: string[];
+};
+
+/** The vendor part of a draft: the modules a draft part named in `outside`. */
+export type VendorPartInput = Omit<BundleInput, 'entry' | 'script'> & {
+  modules: string[];
+  /** The key the part carries; a draft part runs only on the vendor part with its key. */
+  key: string;
+  /**
+   * The module that runs before all the others: React Refresh, in React's hook before react-dom
+   * starts (ADR 0103). The part hands its exports on as `__KITVAS_VENDOR__.refresh`.
+   */
+  prologue: string;
 };
 
 export type ExportsInput = {
@@ -54,7 +85,19 @@ export type ExportsOutput = {
 export interface Bundler {
   /** One file compiled alone with JSX as dev calls. `undefined` when it does not parse. */
   transform(source: string, file: string): Promise<string | undefined>;
+  /** One script of the entry and everything it imports. */
   bundle(input: BundleInput): Promise<BundleOutput>;
+  /**
+   * A draft's own part (ADR 0102): every import that leads outside `own` is read at run time from
+   * the vendor part (`__KITVAS_VENDOR__`), and its file is named in `outside`. Each module of code
+   * registers its components with React Refresh after its own text (ADR 0103).
+   */
+  draftPart(input: DraftPartInput): Promise<DraftPartOutput>;
+  /**
+   * The vendor part: `prologue`, then `modules`, as one script that sets `__KITVAS_VENDOR__` with
+   * `key`.
+   */
+  vendorPart(input: VendorPartInput): Promise<BundleOutput>;
   /**
    * What modules export (`kit exports`, ADR 0081): each is bundled behind a probe that re-exports
    * it, and the names are read from the bundler's account of the probe. No code of a module runs.

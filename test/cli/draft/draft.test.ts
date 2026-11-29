@@ -73,6 +73,14 @@ test('draft new creates the draft from the project kit', async () => {
   assert.equal(h.data<DraftData>().draft.title, 'about');
 });
 
+test('draft new --kit takes that kit for this draft, not the project kit', async () => {
+  const h = harness();
+  writeFileSync(join(h.io.cwd, '.kitvas', 'decisions.md'), '---\nkit: broken\n---\n');
+  assert.equal(await h.run('draft', 'new', 'shop', '--kit', 'tiny', '--json'), 0);
+  assert.equal(h.data<DraftData>().draft.kit.id, 'tiny');
+  assert.equal(await h.run('draft', 'new', 'other', '--kit', 'nope', '--json'), 6);
+});
+
 test('draft new refuses a duplicate, a bad slug and a missing slug', async () => {
   const h = harness();
   await h.run('draft', 'new', 'shop');

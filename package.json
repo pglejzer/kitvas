@@ -1,6 +1,6 @@
 {
   "name": "kitvas",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Build UI prototypes from any design system, in any project, and check them in a local studio.",
@@ -19,6 +19,8 @@
     "adr": "node scripts/adr-index.ts",
     "kit-schema": "node scripts/kit-schema.ts",
     "kit-ui-tokens": "node scripts/kitvas-ui-tokens.ts",
+    "browser-globals": "node scripts/browser-globals.ts",
+    "sweep": "node --test test/edit/apply/carry-sweep.sweep.ts && node scripts/carry-sweep.ts",
     "types": "tsc --noEmit",
     "check": "npm run lint && npm run types && npm run test:coverage && npm audit --audit-level=high"
   },
@@ -30,6 +32,7 @@
     "playwright-core": "1.65.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-refresh": "0.19.0",
     "sass-embedded": "1.108.1",
     "typescript": "7.0.2",
     "zod": "4.6.7"

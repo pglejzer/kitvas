@@ -1,6 +1,8 @@
 // Messages between a studio page and a prototype frame. Both sides check every message they get.
 // Nothing secret goes through here: the channel id only tells two frames on one page apart.
-// The example frames of the kit page only send `example`; the studio sends them nothing.
+// The example frames of the kit page only send `example`; the studio sends them nothing. A frame
+// that draws one thing of the board (plan 30, `frame/page/thing.ts`) also sends `box`, with what
+// its page shows and the size of what its root holds (plan 31).
 // The editor's messages are in `edit-protocol.ts` and the editor screen's canvas messages in
 // `canvas-protocol.ts`; the two parsers here hand them over.
 
@@ -27,7 +29,7 @@ import {
   parseEditFrame,
   parseEditStudio,
 } from './edit-protocol.ts';
-import { isCount, isText, ours } from './guards.ts';
+import { isCount, isText, itemUpTo, ours } from './guards.ts';
 import {
   LIVE_FRAME_TYPES,
   LIVE_STUDIO_TYPES,
@@ -42,6 +44,10 @@ const HASH =
   /^#kitvas=([A-Za-z0-9_-]{16,64})&studio=([1-9][0-9]{0,4})(?:&scroll=([0-9]{1,7}),([0-9]{1,7}))?$/;
 const ELEMENT_ID = /^[A-Za-z0-9_.:/-]{1,200}$/;
 const STATE_ID = /^[a-z][a-z0-9-]{0,62}$/;
+/** The name of a build's draft script (ADR 0102). */
+export const SCRIPT_NAME = /^[0-9a-f]{16}$/;
+/** A computed colour as `getComputedStyle` writes it: `rgb(…)`, `oklch(…)`, `color(srgb …)`. */
+const GROUND = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([0-9a-z.,%/ +-]{1,80}\)$/;
 
 export const MAX_ITEMS = 2000;
 export const MAX_TEXT = 200;
@@ -74,10 +80,25 @@ export type ElementSnapshot = {
 export const SWAP_STEPS = ['held', 'free', 'failed'] as const;
 export type SwapStep = (typeof SWAP_STEPS)[number];
 
+/**
+ * How far a shadow or an outline goes past a thing's box, each side in whole CSS pixels. A thing's
+ * frame keeps this much room around the box, so nothing of it is cut that the page shows.
+ */
+export const MAX_REACH = 64;
+export type Reach = { top: number; right: number; bottom: number; left: number };
+
+/**
+ * What a thing's page shows (`<html data-thing>`, `src/render/domain/mount.ts`): the thing, nothing
+ * from a build that lacks it (`missing`), or nothing since its render threw (`threw`, plan 31).
+ */
+export const THING_SHOWN = ['shown', 'missing', 'threw'] as const;
+export type ThingShown = (typeof THING_SHOWN)[number];
+
 export type FrameMessage =
   /**
    * `live`: the build a `swap` asked for is in the page now; absent after a load. `choice`: the
-   * values of the version's options the page shows (`{}` for a version with none).
+   * values of the version's options the page shows (`{}` for a version with none). `ground`: the
+   * colour the page paints its canvas with, absent when it paints none (`page/ground.ts`).
    */
   | {
       kitvas: 1;
@@ -86,15 +107,38 @@ export type FrameMessage =
       state: string;
       choice: OptionChoice;
       live?: number;
+      ground?: string;
     }
   | { kitvas: 1; channel: string; type: 'elements'; request: number; items: ElementSnapshot[] }
-  | { kitvas: 1; channel: string; type: 'shown'; state: string; choice: OptionChoice }
+  | {
+      kitvas: 1;
+      channel: string;
+      type: 'shown';
+      state: string;
+      choice: OptionChoice;
+      ground?: string;
+    }
   | { kitvas: 1; channel: string; type: 'example'; shown: boolean; height: number }
   /**
    * The answer to a `swap` that did not end in `ready`. `scroll`: where the page is scrolled, sent
    * with `failed` so the page loaded again opens there.
    */
   | { kitvas: 1; channel: string; type: 'swap'; live: number; step: SwapStep; scroll?: Scroll }
+  /**
+   * A thing's frame: the size of the thing's box and how far it draws past it, what its page shows
+   * (`thing`), and the size of the box around the elements its root holds (`held`, plan 31: the
+   * element carried into it). A thing the page does not draw tells boxes of no width.
+   */
+  | {
+      kitvas: 1;
+      channel: string;
+      type: 'box';
+      width: number;
+      height: number;
+      reach: Reach;
+      thing: ThingShown;
+      held: { width: number; height: number };
+    }
   | EditFrameMessage
   | CanvasFrameMessage
   | LiveFrameMessage;
@@ -119,9 +163,10 @@ export type StudioMessage =
   | { kitvas: 1; channel: string; type: 'marks'; marks: Mark[] }
   /**
    * Take the build on disk into the page as it is, without loading the page again (ADR 0058).
-   * `live` numbers the build; the frame answers `ready` with it, or `swap` with a step.
+   * `live` numbers the build; the frame answers `ready` with it, or `swap` with a step. `script`
+   * names the build's draft script (ADR 0102): a page whose render came from it takes the sheet.
    */
-  | { kitvas: 1; channel: string; type: 'swap'; live: number }
+  | { kitvas: 1; channel: string; type: 'swap'; live: number; script?: string }
   | EditStudioMessage
   | CanvasStudioMessage
   | LiveStudioMessage;
@@ -197,6 +242,16 @@ function snapshot(value: unknown): ElementSnapshot | undefined {
   return { id, width, height, text, style };
 }
 
+const isReach = itemUpTo(MAX_REACH);
+
+/** Four whole numbers from 0 to `MAX_REACH`; `undefined` for anything else. */
+function reachOf(value: unknown): Reach | undefined {
+  if (!isObject(value)) return undefined;
+  const { top, right, bottom, left } = value;
+  if (!isReach(top) || !isReach(right) || !isReach(bottom) || !isReach(left)) return undefined;
+  return { top, right, bottom, left };
+}
+
 function mark(value: unknown): Mark | undefined {
   if (!isObject(value)) return undefined;
   const { id, label, tone } = value;
@@ -219,15 +274,20 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     return parseLiveFrame(message, channel);
   }
   if (message.type === 'ready' || message.type === 'shown') {
-    const { state, live } = message;
+    const { state, live, ground } = message;
     if (typeof state !== 'string' || !STATE_ID.test(state)) return undefined;
     const choice = choiceOf(message.choice);
     if (!choice) return undefined;
+    if (ground !== undefined && (typeof ground !== 'string' || !GROUND.test(ground))) {
+      return undefined;
+    }
+    const painted = ground === undefined ? {} : { ground };
     // Only a `ready` that answers a `swap` names a build.
     if (message.type === 'ready' && live !== undefined) {
-      return isCount(live) ? { kitvas: 1, channel, type: 'ready', state, choice, live } : undefined;
+      if (!isCount(live)) return undefined;
+      return { kitvas: 1, channel, type: 'ready', state, choice, live, ...painted };
     }
-    return { kitvas: 1, channel, type: message.type, state, choice };
+    return { kitvas: 1, channel, type: message.type, state, choice, ...painted };
   }
   if (message.type === 'swap') {
     const { live } = message;
@@ -252,6 +312,16 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     const { shown, height } = message;
     if (typeof shown !== 'boolean' || !isSize(height)) return undefined;
     return { kitvas: 1, channel, type: 'example', shown, height };
+  }
+  if (message.type === 'box') {
+    const { width, height } = message;
+    const reach = reachOf(message.reach);
+    const thing = THING_SHOWN.find((one) => one === message.thing);
+    const held: Record<string, unknown> = isObject(message.held) ? message.held : {};
+    if (!isSize(width) || !isSize(height) || !reach || !thing) return undefined;
+    if (!isSize(held.width) || !isSize(held.height)) return undefined;
+    const inner = { width: held.width, height: held.height };
+    return { kitvas: 1, channel, type: 'box', width, height, reach, thing, held: inner };
   }
   return undefined;
 }
@@ -290,9 +360,12 @@ export function parseStudioMessage(data: unknown, channel: string): StudioMessag
     return theme && accent ? { kitvas: 1, channel, type: 'tones', theme, accent } : undefined;
   }
   if (message.type === 'swap') {
-    return isCount(message.live)
-      ? { kitvas: 1, channel, type: 'swap', live: message.live }
-      : undefined;
+    const { live, script } = message;
+    if (!isCount(live)) return undefined;
+    // A name that is not one is left out: the build is then taken whole.
+    return typeof script === 'string' && SCRIPT_NAME.test(script)
+      ? { kitvas: 1, channel, type: 'swap', live, script }
+      : { kitvas: 1, channel, type: 'swap', live };
   }
   if (message.type === 'flash') {
     const { ids } = message;

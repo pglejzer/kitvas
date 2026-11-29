@@ -34,11 +34,12 @@ export const SECTION = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 export const DRAFT_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /**
  * A file inside a version that a server-made inverse may change: a section's or a sketch's TSX, a
- * section's SCSS, the layout, and the options file ("Make default" and its Undo, plan 25). Never
- * the generated `index.tsx` or `index.scss`.
+ * section's SCSS, the layout, the options file ("Make default" and its Undo, plan 25), and the
+ * files of a thing of the board (plan 30) with the board file. Never the generated `index.tsx` or
+ * `index.scss`.
  */
 export const EDIT_FILE =
-  /^(?:src\/tsx\/sections\/[A-Za-z0-9]+\.tsx|src\/tsx\/sketches\/[A-Za-z0-9]+\.tsx|src\/scss\/sections\/_?[a-z][a-z0-9-]*\.scss|md\/layout\.md|src\/json\/options\.json)$/;
+  /^(?:src\/tsx\/(?:sections|sketches|board)\/[A-Za-z0-9]+\.tsx|src\/scss\/sections\/_?[a-z][a-z0-9-]*\.scss|src\/scss\/board\/[a-z][a-z0-9-]*\.scss|md\/layout\.md|src\/json\/options\.json|board\/things\.json)$/;
 
 /**
  * The states a style may be set for (spec 4c, goal 1): written as `&:hover`, `&:focus-visible`,
@@ -50,8 +51,6 @@ export type StyleState = (typeof STYLE_STATES)[number];
 export const MAX_BREAKPOINT = 10_000;
 /** One utility class of a Tailwind draft with its prefixes: `p-4`, `md:hover:bg-ink`, `w-[13px]`. */
 export const UTILITY = /^[A-Za-z0-9:_\-[\]/.#%(),]{1,120}$/;
-/** The most `.map` lists around one element that a text's path names (ADR 0060). */
-export const MAX_LIST_DEPTH = 8;
 
 /** Where a moved or inserted element goes: beside the anchor, or inside it as first or last child. */
 export const PLACES = ['before', 'after', 'first', 'last'] as const;

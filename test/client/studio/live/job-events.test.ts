@@ -81,6 +81,10 @@ test('a source event is read with its files and who wrote them, anything malform
   assert.deepEqual(sourceOf(source(good)), good);
   const mine = { ...good, files: {}, by: 'editor' };
   assert.deepEqual(sourceOf(source(mine)), mine);
+  // The board file's ETag and the tab of the request come along; one that is no text is left out.
+  const placed = { ...mine, board: '"b1"', tab: 'tab-12345678' };
+  assert.deepEqual(sourceOf(source(placed)), placed);
+  assert.deepEqual(sourceOf(source({ ...mine, board: 7, tab: 7 })), mine);
   for (const bad of [
     { ...good, by: 'claude' },
     { ...good, version: 0 },
@@ -118,6 +122,15 @@ test('a build event is read with its state and time, anything malformed as nothi
   assert.equal(buildOf(job(good)), undefined, 'a job is no studio build');
   for (const data of ['', 'not json', 'null', '[]']) {
     assert.equal(buildOf({ event: 'build', data }), undefined, data);
+  }
+});
+
+test('a build names its draft script; a name that is not one is left out', () => {
+  const good = { slug: 'shop', version: 2, state: 'succeeded', ms: 300 };
+  const script = '0123456789abcdef';
+  assert.deepEqual(buildOf(build({ ...good, script })), { ...good, script });
+  for (const other of ['0123456789ABCDEF', 'abc', `${script}0`, 12, null]) {
+    assert.deepEqual(buildOf(build({ ...good, script: other })), good, String(other));
   }
 });
 

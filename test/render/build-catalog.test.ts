@@ -61,9 +61,11 @@ test('each kit component written in an example gets an element id, a plain eleme
   );
   try {
     assert.equal((await shop.build()).built, true);
-    const ids = [
-      ...shop.read('js', 'index.js').matchAll(/"kitvas-catalog\.tsx:\d+:\d+":\s*"([^"]+)"/g),
-    ].map((match) => match[1]);
+    const js = shop.read('js', 'index.js');
+    // The ids are set before any example renders: the JSX dev runtime reads them at each call.
+    assert.ok(js.startsWith('globalThis.__KITVAS_IDS__ = {"kitvas-catalog.tsx:'));
+    const marks = js.matchAll(/"kitvas-catalog\.tsx:\d+:\d+":\s*"([^"]+)"/g);
+    const ids = [...marks].map((match) => match[1]);
     assert.deepEqual(ids, ['Button.1:Button', 'Button.1:Button', 'Icon.1:Icon']);
   } finally {
     await shop.close();

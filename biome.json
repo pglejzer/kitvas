@@ -87,6 +87,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["test/fixtures/drafts/sweep/v1/src/tsx/sections/Filters.tsx"],
+      "assist": {
+        "actions": {
+          "source": {
+            "organizeImports": "off"
+          }
+        }
+      }
     }
   ]
 }

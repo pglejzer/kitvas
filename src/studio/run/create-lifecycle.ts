@@ -125,6 +125,8 @@ export type ServeInput = {
   outdated?: ServeDeps['outdated'];
   /** The Insert pane's kit previews on disk (ADR 0075). */
   previews?: ServeDeps['previews'];
+  /** The build files the warm builder wrote. */
+  buildMemory?: ServeDeps['buildMemory'];
 };
 
 /** `kitvas studio serve`: errors go to stderr, which is the log file of a detached studio. */
@@ -143,6 +145,7 @@ export function serveProject(input: ServeInput): Promise<StudioState> {
     ...(input.doctor ? { doctor: input.doctor } : {}),
     ...(input.outdated ? { outdated: input.outdated } : {}),
     ...(input.previews ? { previews: input.previews } : {}),
+    ...(input.buildMemory ? { buildMemory: input.buildMemory } : {}),
     // Read on each page: `kit use` may change it while the studio runs. A config that does not
     // read is the doctor's to report; the start page then names the built-in kit.
     projectKit: () => {

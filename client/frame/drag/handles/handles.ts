@@ -1,8 +1,8 @@
 // Handles and distance guides on the selected element (ADR 0059): a size, padding or gap handle
 // follows the pointer pixel by pixel, and a step of the kit's scale takes it over only when the
 // value comes near it (`magnet.ts`); Shift switches that off. A handle previews on the element and
-// posts `handle` while it moves and once with `done` when let go. Alt+hover, a handle drag and a
-// move drag show the distance to the element under the pointer, in px and the nearest step.
+// posts `handle` while it moves and once with `done` when let go. Alt+hover and a handle drag
+// show the distance to the element under the pointer, in px and the nearest step.
 //
 // The handles sit in an overlay of the frame's own (a closed shadow root at the end of `body`),
 // at one size on the screen whatever the canvas zoom is: a small bar that is drawn inside a larger
@@ -132,6 +132,12 @@ export function createHandles(deps: HandlesDeps): Handles {
   let observers: { disconnect(): void }[] = [];
   const current = (): Element | undefined =>
     on && id !== null ? soleElement(id, item) : undefined;
+  /** The distances from the copy the handles sit on; none when it is gone. */
+  function measureFrom(point: Point, space: readonly ScaleStep[]): void {
+    const element = current();
+    if (element) guides.measure(element, point, space);
+    else guides.hide();
+  }
   /** The handles the element shows now: none for a property it cannot take. */
   const spotsOf = (element: Element): Spot[] => allowedSpots(readSpots(element, zoom), blocked);
 
@@ -252,7 +258,7 @@ export function createHandles(deps: HandlesDeps): Handles {
     // Of the overlay's own label, never of a page element: it keeps its size on the screen.
     value.style.transform = `scale(${zoom})`;
     value.classList.remove('off');
-    guides.measure(moving.id, point, moving.space);
+    measureFrom(point, moving.space);
     draw();
   }
 
@@ -353,7 +359,7 @@ export function createHandles(deps: HandlesDeps): Handles {
     hoverAt = pointOf(event);
     if (event.altKey) {
       guiding = true;
-      guides.measure(id, hoverAt, deps.scales().space);
+      measureFrom(hoverAt, deps.scales().space);
     } else if (guiding) {
       guiding = false;
       guides.hide();
@@ -389,7 +395,7 @@ export function createHandles(deps: HandlesDeps): Handles {
     if (!on || id === null || event.key !== 'Alt') return;
     event.preventDefault();
     guiding = event.type === 'keydown' && hoverAt !== undefined;
-    if (guiding && hoverAt) guides.measure(id, hoverAt, deps.scales().space);
+    if (guiding && hoverAt) measureFrom(hoverAt, deps.scales().space);
     else guides.hide();
   }
 

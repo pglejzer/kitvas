@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createDraft, type DraftStore, pickSketch } from '../../../src/drafts/index.ts';
 import {
@@ -417,6 +418,23 @@ test('a kit from a package names the project module and the project variable beh
   assert.deepEqual(byName, { Badge: null, Button: '@acme/ui#Button', Icon: '@acme/ui/Icon' });
   const byVar = Object.fromEntries(brief.tokens.map((item) => [item.var, item.project]));
   assert.deepEqual(byVar, { '--kit-color-ink': '--acme-ink', '--kit-space-sm': null });
+  // Every kit component is the project's own: the kit's code is not handed on.
+  assert.equal(brief.kitCode, undefined);
+});
+
+test('a kit component the project has no module of brings the kit code: entry, styles, every token', () => {
+  const { brief } = writeBrief(depsFor(screen({}), tiny()), {
+    slug: 'shop',
+    write: { to: 'src/app', scope: 'new', files: [] },
+    base: '',
+  });
+  const dir = join(FIXTURE_KITS, 'tiny').replace(/\\/g, '/');
+  assert.equal(brief.kitCode?.entry, `${dir}/tsx/index.ts`);
+  assert.deepEqual(brief.kitCode?.styles, [`${dir}/scss/index.scss`]);
+  // The tokens the draft never names come too: the kit's components use them.
+  const css = Object.fromEntries((brief.kitCode?.tokens ?? []).map((one) => [one.var, one.css]));
+  assert.equal(css['--kit-color-ink'], '#1d2025');
+  assert.equal(css['--kit-font-weight-bold'], '700');
 });
 
 test('a version with options hands off the default of each; one without has no options field', () => {
@@ -683,6 +701,75 @@ test('a Tailwind kit names the version and the prefix of the built version; a ki
   });
   const { brief } = writeBrief(depsFor(store, tailwind), input);
   assert.deepEqual(brief.tailwind, { version: 3, prefix: 'tw-' });
+});
+
+test('brief --root writes root and absolute draft paths, and target.json keeps the root', () => {
+  const store = screen({});
+  const here = 'C:/work/home';
+  const deps = {
+    ...depsFor(store, tiny()),
+    files: fakeProject(['src/app/page.tsx']),
+    here: fakeProject(PROJECT),
+  };
+  const write = { to: 'src/app', scope: 'open', files: [] } as const;
+  const { brief } = writeBrief(deps, {
+    slug: 'shop',
+    write: { ...write, files: [] },
+    base: '',
+    root: { path: 'C:/work/new site', here },
+    fresh: 'Astro landing',
+  });
+  assert.equal(brief.root, 'C:/work/new site');
+  assert.deepEqual(brief.project, { fresh: true, stack: 'Astro landing' });
+  assert.equal(brief.draft.layout, `${here}/${D}/md/layout.md`);
+  assert.equal(brief.draft.sections[0]?.tsx, `${here}/${D}/${HERO_FILE}`);
+  assert.equal(brief.draft.sections[1]?.why, null);
+  assert.equal(brief.draft.images[0], `${here}/${D}/src/img/logo.svg`);
+  assert.equal(brief.target, `${here}/${D}/handoff/code/target.json`);
+  assert.equal(brief.report, `${here}/${D}/handoff/code/fit.json`);
+  const written = JSON.parse(store.readText('shop', 'v1/handoff/code/target.json') ?? '{}');
+  assert.equal((written as { projectRoot?: string }).projectRoot, 'C:/work/new site');
+  assert.ok(Array.isArray((written as { root?: unknown }).root), 'the names at the top stay');
+});
+
+test('without root a brief has no root and no project key, and a decisions line is carried', () => {
+  const store = screen({});
+  const deps = {
+    ...depsFor(store, tiny()),
+    decisions: () =>
+      DECISIONS.replace(
+        '- Scripts: npm run lint',
+        '- Scripts: npm run lint\n- Code hand-offs of shop go to ../site, a new Astro project.',
+      ),
+  };
+  const { brief } = writeBrief(deps, {
+    slug: 'shop',
+    write: { to: 'src/app', scope: 'new', files: [] },
+    base: '',
+  });
+  assert.equal('root' in brief, false);
+  assert.equal('project' in brief, false);
+  assert.equal(brief.draft.layout, `${D}/md/layout.md`);
+  assert.ok(brief.decisions.includes('Code hand-offs of shop go to ../site, a new Astro project.'));
+  const target = JSON.parse(store.readText('shop', 'v1/handoff/code/target.json') ?? '{}');
+  assert.equal((target as { projectRoot?: string }).projectRoot, undefined);
+});
+
+test('the board beside the page stays out of the brief: it hands off the page only', () => {
+  const store = screen({});
+  writeVersionFiles(store, 'shop', 1, {
+    'board/things.json':
+      '{"schemaVersion":1,"things":[{"name":"Quote","x":0,"y":0,"box":320,"card":1280}]}\n',
+    'src/tsx/board/Quote.tsx':
+      'export function Quote() {\n  return <div className="quote" />;\n}\n',
+    'src/scss/board/quote.scss': '.quote {\n  display: block;\n}\n',
+  });
+  const { brief } = writeBrief(depsFor(store, tiny()), {
+    slug: 'shop',
+    write: { to: 'src/app', scope: 'new', files: [] },
+    base: '',
+  });
+  assert.equal(JSON.stringify(brief).includes('board'), false);
 });
 
 test('the decisions are the bullets under Handoff, without their dates', () => {

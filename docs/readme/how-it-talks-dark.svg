@@ -1,0 +1,254 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 692" width="900" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">How the parts of kitvas talk</title>
+  <desc id="d">Four areas and the arrows between them. At the top is Claude Code, where the model works: you ask in chat, the skills (/kitvas:compose, /kitvas:learn, /kitvas:edit, /kitvas:handoff and the others) run the kitvas commands, and the agents only write files, into the draft's folder on your machine. Below it, from left to right, are your browser, the studio server on 127.0.0.1, which runs no model, and the files on your machine: .kitvas/drafts/&lt;slug&gt;/v&lt;N&gt;/ with md/, why/, board/, build/ and src/. In the browser the studio page sends ops to the server's edit API, which writes the TSX and SCSS itself, all files or none, with an exact inverse for undo. A changed file in src/ reaches the watcher and builder, which writes build/: React and the kit are built rarely, the draft's own part on each edit. A second port serves each build in a sandbox to the frames, one for each width card (390, 768 and 1280) and one for each thing on the board, and the frames take it in place. Events tell the page about each change and each build, and the page and its frames talk by messages. The structure map tells the page what can move where, and the checks, run in a headless browser, send their findings to the Checks tab and the marks on the canvas. Requests from the ask bar wait on the server until kitvas inbox takes them to Claude, and Claude's answers come back to the server. The page of a finished draft goes to the hand-off: your code in its own technology, or Figma through your Figma MCP, never the things on the board. The arrows in the accent colour are the path of one edit, with no model: ops, files, changes, build, events and messages.</desc>
+  <style>
+    .canvas { fill: #0f1013; }
+    .island { fill: #1d1f23; }
+    .box { fill: #282b31; }
+    .frame { fill: #32363d; }
+    .pill { fill: #26292f; }
+    .h { font-size: 14px; font-weight: 600; fill: #eef0f3; }
+    .bh { font-size: 12.5px; font-weight: 600; fill: #eef0f3; }
+    .t { font-size: 12px; fill: #a6abb6; }
+    .i { font-size: 12px; fill: #eef0f3; }
+    .m { font-family: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Code', Consolas, monospace; font-size: 11.5px; fill: #eef0f3; }
+    .q { fill: #a6abb6; }
+    .a { fill: #f0a56b; }
+    .c { text-anchor: middle; }
+    .ln { fill: none; stroke: #a6abb6; stroke-width: 1.5; }
+    .la { fill: none; stroke: #f0a56b; stroke-width: 1.5; }
+    .hd { fill: #a6abb6; }
+    .ha { fill: #f0a56b; }
+    .lw { fill: #eef0f3; }
+  </style>
+
+  <rect class="canvas" width="900" height="692" rx="14"/>
+
+  <path class="la" d="M16 20H32"/>
+  <path class="ha" d="M40 20L32 15.5V24.5Z"/>
+  <text class="t" x="48" y="24">The path of one edit, with no model</text>
+  <g transform="translate(795 8.5) scale(0.5)">
+  <g class="ha" transform="translate(2 6)">
+      <path d="M3 0H12V13L22 10V24L12 21V34H3A3 3 0 0 1 0 31V3A3 3 0 0 1 3 0Z"/>
+      <path d="M16 0H31A3 3 0 0 1 34 3V31A3 3 0 0 1 31 34H16V26.4L26 29.4V4.6L16 7.6Z"/>
+    </g>
+    <g transform="translate(47 0)">
+      <g class="lw">
+        <path d="M0 9A3 3 0 0 1 6 9V37A3 3 0 0 1 0 37ZM.88 28.88L10.88 18.88A3 3 0 0 1 15.12 23.12L5.12 33.12ZM9.62 24.88L19.62 34.88A3 3 0 0 1 15.38 39.12L5.38 29.12Z"/>
+        <path d="M24 21A3 3 0 0 1 30 21V37A3 3 0 0 1 24 37Z" transform="translate(1 0)"/>
+        <path d="M35.5 12A3 3 0 0 1 41.5 12V37A3 3 0 0 1 35.5 37ZM35.5 18H42.5A3 3 0 0 1 42.5 24H35.5A3 3 0 0 1 35.5 18Z" transform="translate(2.5 0)"/>
+        <path d="M53.25 19.8L60.25 35.8A3 3 0 0 1 54.75 38.2L47.75 22.2A3 3 0 0 1 53.25 19.8ZM61.75 19.8A3 3 0 0 1 67.25 22.2L60.25 38.2A3 3 0 0 1 54.75 35.8Z" transform="translate(4 0)"/>
+        <path d="M69 29A11 11 0 1 1 91 29A11 11 0 1 1 69 29ZM75 29A5 5 0 1 0 85 29A5 5 0 1 0 75 29ZM85 21A3 3 0 0 1 91 21V37A3 3 0 0 1 85 37Z" transform="translate(6 0)"/>
+        <path d="M101.88 18H109.25A2.5 2.5 0 0 1 109.25 23H101.88A1.75 1.75 0 0 0 101.88 26.5H105.12A6.75 6.75 0 0 1 105.12 40H97.75A2.5 2.5 0 0 1 97.75 35H105.12A1.75 1.75 0 0 0 105.12 31.5H101.88A6.75 6.75 0 0 1 101.88 18Z" transform="translate(6.5 0)"/>
+      </g>
+      <g class="ha">
+        <path d="M-1.5 -3.5H1.5A2 2 0 0 1 3.5 -1.5V1.5A2 2 0 0 1 1.5 3.5H-1.5A2 2 0 0 1 -3.5 1.5V-1.5A2 2 0 0 1 -1.5 -3.5Z" transform="translate(28 10.2) rotate(-15)"/>
+        <path d="M-1.5 -3.5H1.5A2 2 0 0 1 3.5 -1.5V1.5A2 2 0 0 1 1.5 3.5H-1.5A2 2 0 0 1 -3.5 1.5V-1.5A2 2 0 0 1 -1.5 -3.5Z" transform="translate(127.3 36.2) rotate(-15)"/>
+      </g>
+    </g>
+  </g>
+
+  <rect class="island" x="16" y="36" width="868" height="142" rx="14"/>
+  <text class="h" x="30" y="60">Claude Code</text>
+  <text class="t" x="122" y="60">where the model works</text>
+
+  <rect class="box" x="30" y="72" width="110" height="92" rx="10"/>
+  <text class="bh" x="42" y="92">You</text>
+  <text class="t" x="42" y="110">ask in chat,</text>
+  <text class="t" x="42" y="126">edit in the</text>
+  <text class="t" x="42" y="142">studio page</text>
+
+  <rect class="box" x="150" y="72" width="138" height="92" rx="10"/>
+  <text class="bh" x="162" y="92">Skills</text>
+  <text class="m" x="162" y="110">/kitvas:compose</text>
+  <text class="m" x="162" y="125">/kitvas:learn</text>
+  <text class="m" x="162" y="140">/kitvas:edit</text>
+  <text class="m" x="162" y="155">/kitvas:handoff</text>
+
+  <rect class="box" x="298" y="72" width="272" height="92" rx="10"/>
+  <text class="bh" x="310" y="92">kitvas commands</text>
+  <text class="t" x="310" y="110">Claude runs them for the skills</text>
+  <text class="m" x="310" y="127">kitvas build</text>
+  <text class="m" x="310" y="142">kitvas check</text>
+  <text class="m" x="310" y="157">kitvas studio</text>
+  <text class="m" x="440" y="127">kitvas inbox</text>
+  <text class="m" x="440" y="142">kitvas request</text>
+  <text class="m" x="440" y="157">kitvas handoff</text>
+
+  <rect class="box" x="642" y="72" width="228" height="92" rx="10"/>
+  <text class="bh" x="654" y="92">Agents</text>
+  <text class="t" x="654" y="110">maker, patcher, learner, …</text>
+  <text class="t" x="654" y="126">only write files</text>
+
+  <path class="ln" d="M85 164V214"/>
+  <path class="hd" d="M85 222L80.5 214H89.5Z"/>
+  <rect class="pill" x="93" y="191" width="70" height="18" rx="9"/>
+  <text class="t c" x="128" y="204">your edits</text>
+
+  <path class="ln" d="M420 222V172"/>
+  <path class="hd" d="M420 164L415.5 172H424.5Z"/>
+  <rect class="pill" x="428" y="191" width="62" height="18" rx="9"/>
+  <text class="t c" x="459" y="204">requests</text>
+
+  <path class="ln" d="M500 164V214"/>
+  <path class="hd" d="M500 222L495.5 214H504.5Z"/>
+  <rect class="pill" x="508" y="191" width="58" height="18" rx="9"/>
+  <text class="t c" x="537" y="204">answers</text>
+
+  <path class="ln" d="M756 164V214"/>
+  <path class="hd" d="M756 222L751.5 214H760.5Z"/>
+  <rect class="pill" x="764" y="191" width="38" height="18" rx="9"/>
+  <text class="t c" x="783" y="204">files</text>
+
+  <rect class="island" x="16" y="222" width="210" height="454" rx="14"/>
+  <text class="h" x="30" y="246">Your browser</text>
+  <text class="bh" x="30" y="272">Frames, each sandboxed</text>
+  <text class="t" x="30" y="288">take a build in place</text>
+  <rect class="frame" x="30" y="300" width="54" height="28" rx="6"/>
+  <rect class="frame" x="94" y="300" width="54" height="28" rx="6"/>
+  <rect class="frame" x="158" y="300" width="54" height="28" rx="6"/>
+  <text class="i c" x="57" y="318">390</text>
+  <text class="i c" x="121" y="318">768</text>
+  <text class="i c" x="185" y="318">1280</text>
+  <rect class="frame" x="30" y="336" width="86" height="24" rx="6"/>
+  <rect class="frame" x="126" y="336" width="86" height="24" rx="6"/>
+  <text class="i c" x="73" y="352">board thing</text>
+  <text class="i c" x="169" y="352">board thing</text>
+
+  <path class="la" d="M60 374V424"/>
+  <path class="ha" d="M60 366L55.5 374H64.5Z"/>
+  <path class="ha" d="M60 432L55.5 424H64.5Z"/>
+  <text class="t a" x="70" y="403">messages</text>
+
+  <rect class="box" x="30" y="438" width="182" height="224" rx="10"/>
+  <text class="bh" x="42" y="457">Studio page</text>
+  <text class="i" x="42" y="477">edits and undo</text>
+  <text class="t" x="42" y="492">one request a step</text>
+  <text class="i" x="42" y="540">what can move where</text>
+  <text class="t" x="42" y="555">comes from the map</text>
+  <text class="i" x="42" y="588">each build event</text>
+  <text class="t" x="42" y="603">tells the frames</text>
+  <text class="i" x="42" y="636">Checks tab, marks</text>
+  <text class="t" x="42" y="651">show the findings</text>
+
+  <rect class="island" x="298" y="222" width="272" height="454" rx="14"/>
+  <text class="h" x="312" y="246">Studio server</text>
+  <text class="t" x="412" y="246">127.0.0.1, no model</text>
+
+  <rect class="box" x="312" y="256" width="244" height="40" rx="10"/>
+  <text class="bh" x="324" y="273">Requests</text>
+  <text class="t" x="324" y="288">from the ask bar, kept on disk</text>
+
+  <rect class="box" x="312" y="304" width="244" height="40" rx="10"/>
+  <text class="bh" x="324" y="321">Prototypes</text>
+  <text class="t" x="324" y="336">a second port, in a sandbox</text>
+
+  <rect class="box" x="312" y="352" width="244" height="78" rx="10"/>
+  <text class="bh" x="324" y="369">Watcher and builder</text>
+  <text class="t" x="324" y="385">a changed file starts a build</text>
+  <text class="t" x="324" y="400">React and the kit: built rarely</text>
+  <text class="t" x="324" y="415">the draft's own part: each edit</text>
+
+  <rect class="box" x="312" y="438" width="244" height="70" rx="10"/>
+  <text class="bh" x="324" y="455">Edit API</text>
+  <text class="t" x="324" y="470">writes the TSX and SCSS itself,</text>
+  <text class="t" x="324" y="485">all files or none, with an exact</text>
+  <text class="t" x="324" y="500">inverse for undo</text>
+
+  <rect class="box" x="312" y="516" width="244" height="40" rx="10"/>
+  <text class="bh" x="324" y="533">Structure map</text>
+  <text class="t" x="324" y="548">each element's place and lists</text>
+
+  <rect class="box" x="312" y="564" width="244" height="40" rx="10"/>
+  <text class="bh" x="324" y="581">Events</text>
+  <text class="t" x="324" y="596">source and build, to the page</text>
+
+  <rect class="box" x="312" y="612" width="244" height="40" rx="10"/>
+  <text class="bh" x="324" y="629">Checks</text>
+  <text class="t" x="324" y="644">a headless browser, 390 to 1280 px</text>
+
+  <path class="la" d="M312 315H220"/>
+  <path class="ha" d="M212 315L220 310.5V319.5Z"/>
+  <rect class="pill" x="241" y="306" width="42" height="18" rx="9"/>
+  <text class="t c a" x="262" y="319">build</text>
+
+  <path class="la" d="M212 473H304"/>
+  <path class="ha" d="M312 473L304 468.5V477.5Z"/>
+  <rect class="pill" x="245" y="464" width="34" height="18" rx="9"/>
+  <text class="t c a" x="262" y="477">ops</text>
+
+  <path class="ln" d="M312 536H220"/>
+  <path class="hd" d="M212 536L220 531.5V540.5Z"/>
+  <rect class="pill" x="243" y="527" width="38" height="18" rx="9"/>
+  <text class="t c" x="262" y="540">map</text>
+
+  <path class="la" d="M312 584H220"/>
+  <path class="ha" d="M212 584L220 579.5V588.5Z"/>
+  <rect class="pill" x="237" y="575" width="50" height="18" rx="9"/>
+  <text class="t c a" x="262" y="588">events</text>
+
+  <path class="ln" d="M312 632H220"/>
+  <path class="hd" d="M212 632L220 627.5V636.5Z"/>
+  <rect class="pill" x="233" y="623" width="58" height="18" rx="9"/>
+  <text class="t c" x="262" y="636">findings</text>
+
+  <rect class="island" x="642" y="222" width="242" height="310" rx="14"/>
+  <path class="la" d="M556 368H648"/>
+  <path class="ha" d="M656 368L648 363.5V372.5Z"/>
+  <rect class="pill" x="585" y="359" width="42" height="18" rx="9"/>
+  <text class="t c a" x="606" y="372">build</text>
+
+  <path class="la" d="M656 420H564"/>
+  <path class="ha" d="M556 420L564 415.5V424.5Z"/>
+  <rect class="pill" x="576" y="411" width="60" height="18" rx="9"/>
+  <text class="t c a" x="606" y="424">changes</text>
+
+  <path class="la" d="M556 473H648"/>
+  <path class="ha" d="M656 473L648 468.5V477.5Z"/>
+  <rect class="pill" x="587" y="464" width="38" height="18" rx="9"/>
+  <text class="t c a" x="606" y="477">files</text>
+
+  <text class="h" x="656" y="246">Files on your machine</text>
+  <text class="m q" x="656" y="264">.kitvas/drafts/&lt;slug&gt;/v&lt;N&gt;/</text>
+
+  <rect class="box" x="656" y="276" width="214" height="58" rx="10"/>
+  <text class="m" x="668" y="293">md/</text>
+  <text class="t" x="748" y="293">brief, layout</text>
+  <text class="m" x="668" y="309">why/</text>
+  <text class="t" x="748" y="309">reasons</text>
+  <text class="m" x="668" y="325">board/</text>
+  <text class="t" x="748" y="325">where things lie</text>
+
+  <rect class="box" x="656" y="342" width="214" height="60" rx="10"/>
+  <text class="m" x="668" y="359">build/</text>
+  <text class="t" x="748" y="359">the built page</text>
+  <text class="m" x="668" y="375">vendor.js</text>
+  <text class="t" x="748" y="375">React, the kit</text>
+  <text class="m" x="668" y="391">index.js</text>
+  <text class="t" x="748" y="391">the draft's part</text>
+
+  <rect class="box" x="656" y="410" width="214" height="108" rx="10"/>
+  <text class="m" x="668" y="427">src/</text>
+  <text class="t" x="748" y="427">the draft's code</text>
+  <text class="m" x="668" y="443">tsx/</text>
+  <text class="t" x="748" y="443">sections, entry</text>
+  <text class="m" x="668" y="459">tsx/board/</text>
+  <text class="t" x="748" y="459">the things</text>
+  <text class="m" x="668" y="475">scss/</text>
+  <text class="t" x="748" y="475">their sheets</text>
+  <text class="m" x="668" y="491">json/</text>
+  <text class="t" x="748" y="491">options, shared</text>
+  <text class="m" x="668" y="507">img/</text>
+  <text class="t" x="748" y="507">images</text>
+
+  <path class="ln" d="M756 532V554"/>
+  <path class="hd" d="M756 562L751.5 554H760.5Z"/>
+  <rect class="pill" x="764" y="538" width="60" height="18" rx="9"/>
+  <text class="t c" x="794" y="551">the page</text>
+
+  <rect class="island" x="642" y="562" width="242" height="114" rx="14"/>
+  <text class="h" x="656" y="586">Hand-off</text>
+  <text class="i" x="656" y="608">your code, in its own technology</text>
+  <text class="i" x="656" y="626">Figma, through your Figma MCP</text>
+  <text class="t" x="656" y="650">the page only, never the board</text>
+</svg>

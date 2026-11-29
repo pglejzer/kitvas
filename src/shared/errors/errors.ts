@@ -81,6 +81,8 @@ export const ERROR_TABLE = {
   HANDOFF_INVALID: { exit: 69, http: 422 },
   HANDOFF_OUTSIDE: { exit: 70, http: 422 },
   HANDOFF_NO_BRIEF: { exit: 71, http: 409 },
+  HANDOFF_NOT_EMPTY: { exit: 72, http: 409 },
+  DRAFT_WRITING: { exit: 73, http: 409 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

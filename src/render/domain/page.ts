@@ -1,4 +1,4 @@
-// build/html/index.html. A classic script, so the page also opens from disk.
+// build/html/index.html. Classic scripts, so the page also opens from disk.
 
 const escapeHtml = (text: string): string =>
   text
@@ -7,7 +7,16 @@ const escapeHtml = (text: string): string =>
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
 
-export function pageHtml({ title }: { title: string }): string {
+/** A draft's page loads its vendor part, then its own part (ADR 0102). */
+export const DRAFT_SCRIPTS = ['vendor.js', 'index.js'] as const;
+
+type Page = {
+  title: string;
+  /** Files of `build/js`, run in this order. */
+  scripts: readonly string[];
+};
+
+export function pageHtml({ title, scripts }: Page): string {
   return [
     '<!doctype html>',
     '<html lang="en">',
@@ -19,7 +28,7 @@ export function pageHtml({ title }: { title: string }): string {
     '</head>',
     '<body>',
     '<div id="root"></div>',
-    '<script src="../js/index.js"></script>',
+    ...scripts.map((script) => `<script src="../js/${script}"></script>`),
     '</body>',
     '</html>',
     '',

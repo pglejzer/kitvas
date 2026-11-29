@@ -2,10 +2,13 @@
 // They work in Preview and in Edit. A frame takes the pointer and the keys while the person is over
 // it, so it forwards what belongs to the screen: the zoom wheel (Ctrl or Cmd with the wheel, and a
 // pinch, which arrives as one), Space for panning, and the screen's own keys. The page asks where
-// an element is, for "zoom to selection". `protocol.ts` hands these types to its parsers.
+// an element is, for "zoom to selection", and where the sections are, for the board's snapping
+// (plan 31); a frame that scrolls tells the section at the top of its view, so the other width
+// cards scroll to the same place. `protocol.ts` hands these types to its parsers.
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
-import { isCount, itemUpTo } from './guards.ts';
+import { MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
+import { isCount, isId, itemUpTo } from './guards.ts';
 
 /** The screen's keys, the same in the page and in a frame (`shellKeyOf`). */
 export const SHELL_KEYS = [
@@ -16,6 +19,7 @@ export const SHELL_KEYS = [
   'fold-right',
   'fold-both',
   'shortcuts',
+  'view-back',
 ] as const;
 export type ShellKey = (typeof SHELL_KEYS)[number];
 
@@ -35,12 +39,16 @@ export type ShellKeyLike = {
  *   shifted character of the keyboard layout does not matter);
  * - Ctrl/Cmd+0 is 100 %;
  * - `[` and `]` fold the left and the right panel, Ctrl/Cmd+\ folds or opens both;
- * - `?` opens the list of shortcuts.
+ * - `?` opens the list of shortcuts;
+ * - Alt+Left goes back to the view before the last jump (plan 31), by `code`, as Alt changes
+ *   `key` on a Mac. Alt with any other key is no screen key.
  * The caller skips events typed into a field.
  */
 export function shellKeyOf(event: ShellKeyLike): ShellKey | null {
-  if (event.altKey) return null;
   const command = event.ctrlKey || event.metaKey;
+  if (event.altKey) {
+    return !command && !event.shiftKey && event.code === 'ArrowLeft' ? 'view-back' : null;
+  }
   if (command) {
     if (event.shiftKey) return null;
     if (event.key === '0') return 'actual';
@@ -61,6 +69,15 @@ type Head = { kitvas: 1; channel: string };
 /** A box in the frame's viewport, in CSS pixels. */
 export type FrameBox = { x: number; y: number; width: number; height: number };
 
+/**
+ * Where the view's top stands in a section (plan 31): the section's root, and how far the view's
+ * top is below the root's top as a share of its height, −1 to 1.
+ */
+export type SectionAnchor = { id: string; share: number };
+
+/** A frame answers at most this many section roots. */
+export const MAX_SECTIONS = 50;
+
 export type CanvasFrameMessage = Head &
   (
     | /** Ctrl/Cmd+wheel or a pinch over the frame; `x`, `y` in the frame's viewport pixels. */
@@ -79,8 +96,13 @@ export type CanvasFrameMessage = Head &
         key: ShellKey;
       } /** The answer to `locate`: the element scrolled into view, or `null` when it is not there. */
     | { type: 'located'; request: number; box: FrameBox | null }
-    /** The page in the frame scrolled; `ratio` 0 is the top, 1 the bottom (compare scrolls both). */
-    | { type: 'scrolled'; ratio: number }
+    /**
+     * The page in the frame scrolled; `ratio` 0 is the top, 1 the bottom (compare scrolls both),
+     * and `anchor` the section at the top of the view, when the view meets one.
+     */
+    | { type: 'scrolled'; ratio: number; anchor?: SectionAnchor }
+    /** The answer to `sections`: the section roots the view meets, each box cut to the view. */
+    | { type: 'section-boxes'; request: number; boxes: { id: string; box: FrameBox }[] }
   );
 
 export type CanvasStudioMessage = Head &
@@ -92,8 +114,13 @@ export type CanvasStudioMessage = Head &
     | { type: 'locate'; request: number; id: string; item?: number; scroll?: boolean }
     /** The canvas zoom, so the frame keeps its element labels one size on the screen. */
     | { type: 'zoom'; value: number }
-    /** Scroll the page in the frame to `ratio` (0 top, 1 bottom): the other side of a compare. */
-    | { type: 'scroll-to'; ratio: number }
+    /**
+     * Scroll the page in the frame: `anchor`'s section to the same place of the view, or to
+     * `ratio` (0 top, 1 bottom) where the page has no such section, as the other side of a compare.
+     */
+    | { type: 'scroll-to'; ratio: number; anchor?: SectionAnchor }
+    /** Where the section roots of the page are now (`section-boxes` answers). */
+    | { type: 'sections'; request: number }
   );
 
 export const CANVAS_FRAME_TYPES = new Set([
@@ -102,8 +129,9 @@ export const CANVAS_FRAME_TYPES = new Set([
   'shell-key',
   'located',
   'scrolled',
+  'section-boxes',
 ]);
-export const CANVAS_STUDIO_TYPES = new Set(['locate', 'zoom', 'scroll-to']);
+export const CANVAS_STUDIO_TYPES = new Set(['locate', 'zoom', 'scroll-to', 'sections']);
 /** A `zoom` value outside this is refused (the canvas keeps 0.1 to 4). */
 export const MIN_SCALE = 0.05;
 export const MAX_SCALE = 8;
@@ -115,15 +143,13 @@ export const MAX_DELTA = 10_000;
 
 type Loose = Record<string, unknown>;
 
-const ELEMENT_ID = /^[A-Za-z0-9_.:/$-]{1,200}$/;
 const isCoordinate = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= MAX_CANVAS_PX;
 const isSize = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_CANVAS_PX;
 const isRequest = isCount;
 /** Which copy of a list item: a list is never longer than this on a page worth drawing. */
-const MAX_ITEM = 10_000;
-const isItem = itemUpTo(MAX_ITEM);
+const isItem = itemUpTo(MAX_LIST_PLACE);
 const isRatio = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
 const isShellKey = (value: unknown): value is ShellKey =>
@@ -135,6 +161,28 @@ function frameBox(value: unknown): FrameBox | null | undefined {
   const { x, y, width, height } = value;
   if (!isCoordinate(x) || !isCoordinate(y) || !isSize(width) || !isSize(height)) return undefined;
   return { x, y, width, height };
+}
+
+/** A scroll's `anchor`: none is fine; one that is there is a section's id and a share, −1 to 1. */
+function anchorField(value: unknown): { anchor?: SectionAnchor } | undefined {
+  if (value === undefined) return {};
+  if (!isObject(value)) return undefined;
+  const { id, share } = value;
+  if (!isId(id) || typeof share !== 'number' || !Number.isFinite(share)) return undefined;
+  return Math.abs(share) <= 1 ? { anchor: { id, share } } : undefined;
+}
+
+/** The section roots of a `section-boxes`, at most `MAX_SECTIONS`; `undefined` for a bad one. */
+function sectionList(value: unknown): { id: string; box: FrameBox }[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_SECTIONS) return undefined;
+  const list: { id: string; box: FrameBox }[] = [];
+  for (const one of value) {
+    if (!isObject(one) || !isId(one.id)) return undefined;
+    const box = frameBox(one.box);
+    if (!box) return undefined;
+    list.push({ id: one.id, box });
+  }
+  return list;
 }
 
 /** A canvas message from a frame, already known to be on `channel`; `undefined` for a bad one. */
@@ -160,10 +208,17 @@ export function parseCanvasFrame(message: Loose, channel: string): CanvasFrameMe
       if (!isRequest(request) || box === undefined) return undefined;
       return { ...head, type: 'located', request, box };
     }
-    case 'scrolled':
-      return isRatio(message.ratio)
-        ? { ...head, type: 'scrolled', ratio: message.ratio }
-        : undefined;
+    case 'scrolled': {
+      const anchor = anchorField(message.anchor);
+      if (!isRatio(message.ratio) || !anchor) return undefined;
+      return { ...head, type: 'scrolled', ratio: message.ratio, ...anchor };
+    }
+    case 'section-boxes': {
+      const { request } = message;
+      const boxes = sectionList(message.boxes);
+      if (!isRequest(request) || !boxes) return undefined;
+      return { ...head, type: 'section-boxes', request, boxes };
+    }
     default:
       return undefined;
   }
@@ -184,13 +239,17 @@ export function parseCanvasStudio(
     return fine ? { kitvas: 1, channel, type: 'zoom', value } : undefined;
   }
   if (message.type === 'scroll-to') {
-    return isRatio(message.ratio)
-      ? { kitvas: 1, channel, type: 'scroll-to', ratio: message.ratio }
-      : undefined;
+    const anchor = anchorField(message.anchor);
+    if (!isRatio(message.ratio) || !anchor) return undefined;
+    return { kitvas: 1, channel, type: 'scroll-to', ratio: message.ratio, ...anchor };
+  }
+  if (message.type === 'sections') {
+    const { request } = message;
+    return isRequest(request) ? { kitvas: 1, channel, type: 'sections', request } : undefined;
   }
   if (message.type !== 'locate') return undefined;
   const { request, id, item, scroll } = message;
-  if (!isRequest(request) || typeof id !== 'string' || !ELEMENT_ID.test(id)) return undefined;
+  if (!isRequest(request) || !isId(id)) return undefined;
   if (item !== undefined && !isItem(item)) return undefined;
   if (scroll !== undefined && typeof scroll !== 'boolean') return undefined;
   return {

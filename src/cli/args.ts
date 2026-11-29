@@ -84,6 +84,14 @@ export type Flags = {
   selector: string | undefined;
   /** `kit verify --current Button,Card`: components looked at against the project, no change needed. */
   current: string | undefined;
+  /** `handoff target|brief --root <path>`: the folder of the project, anywhere (ADR 0097). */
+  root: string | undefined;
+  /** `handoff target --new`: the folder is for a new project. */
+  new: boolean;
+  /** `handoff brief --fresh <words>`: the project is made by this hand-off; the words name its stack. */
+  fresh: string | undefined;
+  /** `handoff env --only a,b`: the programs to ask for. */
+  only: string | undefined;
 };
 
 export type ParsedArgs = {
@@ -144,6 +152,10 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         again: { type: 'boolean' },
         selector: { type: 'string' },
         current: { type: 'string' },
+        root: { type: 'string' },
+        new: { type: 'boolean' },
+        fresh: { type: 'string' },
+        only: { type: 'string' },
       },
     });
     const [command, ...rest] = positionals;
@@ -194,6 +206,10 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         again: values.again === true,
         selector: values.selector,
         current: values.current,
+        root: values.root,
+        new: values.new === true,
+        fresh: values.fresh,
+        only: values.only,
       },
     };
   } catch (cause) {

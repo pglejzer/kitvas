@@ -2,6 +2,8 @@
 // D7), in the frame's own CSS pixels: the page pointer minus the frame's box, divided by the zoom.
 // Stage 4c: it goes to the card the pointer is over. A drag that moves into another card ends in
 // the card it leaves and starts again in the one it enters, so a drop lands where it is seen.
+// Plan 31: a drag carried past a card's edge (`../../board/carry/carry.ts`) goes into the card or
+// the thing it is over by `dragTo`, never into the thing it came from.
 
 import type { DragPhase, DragSource } from '../../../channel/structure-protocol.ts';
 import { cardAt } from '../../canvas/card-rules.ts';
@@ -36,6 +38,20 @@ export function cardUnder(cards: readonly Frame[], point: Point, fallback: Frame
   return cards.length > 1 ? (cardAt(cards, rectOf, point) ?? fallback) : fallback;
 }
 
+/** One `drag` message to the card `target` at `at`, in its own frame pixels; `source` on `start`. */
+export function dragTo(
+  ctx: EditorContext,
+  target: Frame,
+  phase: DragPhase,
+  at: Point,
+  source: DragSource | null,
+): void {
+  const body = { type: 'drag' as const, phase, source, x: at.x, y: at.y };
+  // The edit card through the bridge; another card straight, as the bridge sends to one card.
+  if (target === ctx.bridge.frame) ctx.bridge.send(body);
+  else sendEdit(target, body);
+}
+
 /** Sends one `drag` message for a page pointer at `point` (client pixels); `source` on `start`. */
 export function forwardDrag(
   ctx: EditorContext,
@@ -49,10 +65,7 @@ export function forwardDrag(
   const zoom = ctx.store.get().zoom;
   const to = (target: Frame, step: DragPhase, carried: DragSource | null): void => {
     const at = toFramePoint(point, target.element.getBoundingClientRect(), zoom);
-    const body = { type: 'drag' as const, phase: step, source: carried, x: at.x, y: at.y };
-    // The edit card through the bridge; another card straight, as the bridge sends to one card.
-    if (target === bridge.frame) bridge.send(body);
-    else sendEdit(target, body);
+    dragTo(ctx, target, step, at, carried);
   };
   if (phase === 'start') {
     drags.set(bridge, { frame, source });

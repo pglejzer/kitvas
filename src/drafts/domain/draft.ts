@@ -40,6 +40,13 @@ export const DraftSchema = z
      * while `version` is the latest; a newer version ends it.
      */
     edit: z.strictObject({ version: z.number().int().min(1), startedAt: text }).optional(),
+    /**
+     * The version a skill is still writing: set by the commands that make a version for a skill
+     * (`draft new`, `draft version`, `rework new`, `craft new`) and taken off when
+     * the skill hands the draft over (`kitvas studio <slug>`). While it is the latest version, no
+     * editing session starts on it unless the person says to edit anyway.
+     */
+    writing: z.number().int().min(1).optional(),
   })
   .superRefine((draft, issues) => {
     // Each kind carries its own block and no other.

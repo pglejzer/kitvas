@@ -216,6 +216,12 @@ test('current-page: two links with none current fires at the navigation', () => 
   assert.deepEqual(found[0]?.message, { key: 'checkRule.uxCurrentPage', params: {} });
 });
 
+test('current-page: silent on a landing, whose navigation holds no link to the page itself', () => {
+  const nav = page([NAV, navLink('Features'), navLink('Pricing')]);
+  assert.deepEqual(run('ux/current-page', visit(nav, { screen: 'landing' })), []);
+  assert.equal(run('ux/current-page', visit(nav, { screen: 'dashboard' })).length, 1);
+});
+
 test('current-page: silent with a current link, one link, aria-current false and an empty page', () => {
   assert.deepEqual(
     run('ux/current-page', visit(page([NAV, navLink('Home', 'page'), navLink('Pricing')]))),

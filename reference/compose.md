@@ -82,7 +82,7 @@ These apply when `options` in the context lists options (ADR 0082).
 - R-COMPOSE-35: A heading sits closer to its own content than to the block above it. Set the gap above a heading larger than the gap below it, with spacing tokens.
 - R-COMPOSE-36: No card inside a card. Separate parts of a card with spacing or a divider (`ui/nested-frame`).
 - R-COMPOSE-37: Long text stays at about 80 characters per line or less: set a `max-width` from a `size` token, such as the kitvas UI kit's `--kit-size-measure` for text and `--kit-size-page` for the whole content (`ui/line-length`).
-- R-COMPOSE-38: Body text is at least 14 px on phones. Use the kit's body size token and never shrink it for density.
+- R-COMPOSE-38: Running text (a paragraph of three lines or more) is at least 14 px on phones, and no text is under 12 px. Take the step of the kit's font size scale that gives it, also when the kit's default step is smaller: a kit made for dense screens has a default for labels and short lines, and a larger step for paragraphs. Never shrink it for density.
 
 ## Rework
 

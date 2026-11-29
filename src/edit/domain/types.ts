@@ -90,6 +90,10 @@ export const REFUSALS = [
    * name a class can use (not a field of the item, a value missing, repeated or no class part).
    */
   'item-key',
+  /** The board holds `MAX_THINGS` things already (plan 30). */
+  'board-full',
+  /** Unwrap: the root of a thing that holds more than one element; a thing is one box (ADR 0104). */
+  'thing-root',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 

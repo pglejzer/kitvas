@@ -31,7 +31,8 @@ export type Binding =
 /** A name a pattern binds: `key` is the property it reads inside a top-level `{…}` pattern. */
 export type Bound = { name: string; key: string | null; param: number; depth: number };
 
-type Declared = { binding: Binding; scope: Span; at: number };
+/** A declaration of a name: what it binds, the span it is visible in, and where it starts. */
+export type Declared = { binding: Binding; scope: Span; at: number };
 type Fn = { span: Span; params: Params };
 
 /**
@@ -241,6 +242,15 @@ function declarations(region: Region, name: string, inJsx: boolean, file: Span):
  * holds `use`, over the regions on the way to the element. `null` when none does (a global).
  */
 export function bindingOf(regions: readonly Region[], name: string, use: number): Binding | null {
+  return declarationOf(regions, name, use)?.binding ?? null;
+}
+
+/** The declaration `bindingOf` reads `name` at `use` through; `null` when none holds it. */
+export function declarationOf(
+  regions: readonly Region[],
+  name: string,
+  use: number,
+): Declared | null {
   const file = regions[0]?.span ?? { start: 0, end: 0 };
   let best: Declared | null = null;
   for (const [index, region] of regions.entries()) {
@@ -253,5 +263,5 @@ export function bindingOf(regions: readonly Region[], name: string, use: number)
       }
     }
   }
-  return best?.binding ?? null;
+  return best;
 }

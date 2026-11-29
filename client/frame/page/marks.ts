@@ -6,9 +6,9 @@
 // out again on scroll, resize and size changes, once per animation frame.
 
 import type { Mark, Tone } from '../../channel/protocol.ts';
-import { DOT, placeDots, placeRing } from '../drag/place.ts';
 import { toned } from '../tones/tones.ts';
 import { firstById, overlayHostStyle, setPlace } from './overlay-host.ts';
+import { DOT, placeDots, placeRing } from './place.ts';
 import { pageRect } from './rect.ts';
 
 // Studio tokens do not exist inside a prototype: the colours are the studio's tones (`toned`, set

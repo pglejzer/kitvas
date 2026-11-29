@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameMoveOps } from '../../../../../client/studio/edit/insert/frame-drop.ts';
+import {
+  frameCopyOps,
+  frameMoveOps,
+  thingLeft,
+} from '../../../../../client/studio/edit/insert/frame-drop.ts';
 import type {
   Structure,
   StructureEntry,
@@ -60,6 +64,51 @@ test('a dropped group keeps its document order: the first to the slot, each next
       [`${S}/Text.2`, `${S}/Text`, 'after'],
     ],
   );
+});
+
+test('a drop with Alt inserts a copy of each element at the slot, in document order', () => {
+  const file = 'src/tsx/sections/Hero.tsx';
+  const sources = new Map([
+    [`${S}/Text`, { source: '<Text>A</Text>', file }],
+    [`${S}/Text.2`, { source: '<Text>B</Text>', file }],
+  ]);
+  const ids = [`${S}/Text.2`, `${S}/Text`];
+  const copied = (anchor: string, place: 'before' | 'after' | 'first' | 'last') =>
+    frameCopyOps(ids, { anchor, place }, structure, sources).map((op) =>
+      op.op === 'insertElement' ? [op.anchor, op.place, op.source, op.from] : [],
+    );
+  assert.deepEqual(copied('sections/Plans:Stack', 'last'), [
+    ['sections/Plans:Stack', 'last', '<Text>A</Text>', file],
+    ['sections/Plans:Stack', 'last', '<Text>B</Text>', file],
+  ]);
+  // Each insert after one anchor, or first in it, lands before the one inserted before it.
+  assert.deepEqual(
+    copied(`${S}/Text.2`, 'after').map((op) => op[2]),
+    ['<Text>B</Text>', '<Text>A</Text>'],
+  );
+  assert.deepEqual(
+    copied('sections/Plans:Stack', 'first').map((op) => op[2]),
+    ['<Text>B</Text>', '<Text>A</Text>'],
+  );
+  // One element's code missing copies none of them.
+  const one = new Map([[`${S}/Text`, { source: '<Text>A</Text>', file }]]);
+  const slot = { anchor: `${S}/Text`, place: 'before' } as const;
+  assert.deepEqual(frameCopyOps(ids, slot, structure, one), []);
+});
+
+test('elements of one thing dropped beside anything not of that thing leave their thing', () => {
+  const button = 'board/Card1:div/Button';
+  assert.equal(thingLeft([button], `${S}/Text`), 'Card1', 'into the page');
+  assert.equal(thingLeft([button], 'board/Card2:div'), 'Card1', 'into another thing');
+  assert.equal(thingLeft([button], 'board/Card1:div/Text'), null, 'within its own thing');
+  assert.equal(thingLeft([`${S}/Text`], 'board/Card1:div'), null, 'an element of the page');
+  assert.equal(
+    thingLeft([button, 'board/Card1:div/Text'], `${S}/Text`),
+    'Card1',
+    'all of one thing',
+  );
+  assert.equal(thingLeft([button, `${S}/Text`], `${S}/Text.2`), null, 'of a thing and the page');
+  assert.equal(thingLeft([button, 'board/Card2:div/Text'], `${S}/Text`), null, 'of two things');
 });
 
 test('an id the structure does not know moves without a hash', () => {

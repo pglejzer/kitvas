@@ -1,6 +1,8 @@
 // The tab row of the Insert pane (mock v10 `.ptabs`): Components | Sections | Icons | Images, one
 // panel shown at a time. Arrow keys move between tabs. Drawing only; `previews.ts` holds the rules.
 
+import type { IconName } from '../../../../src/studio/pages/icons/paths.ts';
+import { icon } from '../../ui/icon.ts';
 import { text } from '../texts.ts';
 import { arrowTab, TABS, type TabCounts, type TabId } from './previews.ts';
 
@@ -9,6 +11,14 @@ const LABEL: Record<TabId, string> = {
   sections: 'palette.sections',
   icons: 'palette.icons',
   images: 'palette.images',
+};
+
+/** Each tab's drawing, as the right panel's tabs have theirs. */
+const ICON: Record<TabId, IconName> = {
+  components: 'component',
+  sections: 'section',
+  icons: 'star',
+  images: 'image',
 };
 
 export type TabRow = {
@@ -35,11 +45,14 @@ export function createTabs(onPick: (tab: TabId) => void): TabRow {
     button.setAttribute('role', 'tab');
     button.setAttribute('aria-controls', panelId(tab));
     const name = document.createElement('span');
+    name.className = 'insert-tab-name';
     name.textContent = text(LABEL[tab]);
+    // The tooltip names a tab whose name a narrow pane leaves out.
+    button.title = name.textContent;
     const count = document.createElement('span');
     count.className = 'insert-tab-count';
     count.hidden = true;
-    button.append(name, count);
+    button.append(icon(ICON[tab]), name, count);
     button.addEventListener('click', () => onPick(tab));
     button.addEventListener('keydown', (event) => {
       const next = arrowTab(tab, event.key);

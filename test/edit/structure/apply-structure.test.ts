@@ -8,7 +8,8 @@ import {
   type TreeOp,
 } from '../../../src/edit/domain/structure/apply-structure.ts';
 import { indentUnitOf, newlineOf, reindent } from '../../../src/edit/domain/tsx/format.ts';
-import type { ApplyOptions, OffsetMap } from '../../../src/edit/domain/types.ts';
+import type { ApplyOptions } from '../../../src/edit/domain/types.ts';
+import type { HomeGap } from '../../../src/shared/index.ts';
 
 const KEEP: ApplyOptions = { force: false };
 const FORCE: ApplyOptions = { force: true };
@@ -30,6 +31,8 @@ const page = (...rows: string[]): string =>
     '}',
     '',
   ].join('\n');
+/** The section of `page` with its rows a blank line apart, as makers often write siblings. */
+const apart = (...rows: string[]): string => page(rows.join('\n\n      '));
 /** A component that returns `jsx` on one line. */
 const line = (jsx: string): string => `export const Row = () => ${jsx};\n`;
 const crlf = (text: string): string => text.replaceAll('\n', '\r\n');
@@ -43,7 +46,7 @@ function at(text: string, needle: string): number {
   return found;
 }
 
-type Applied = { text: string; moved: OffsetMap; created: number[] };
+type Applied = Extract<StructureResult, { text: string }>;
 
 function applied(result: StructureResult): Applied {
   if (!('text' in result)) throw new Error(`not applied: ${JSON.stringify(result)}`);
@@ -58,6 +61,15 @@ const insert = (text: string, anchor: string, place: Place, source: string): Str
   run(text, { anchor: at(text, anchor) }, { op: 'insertElement', place, source });
 const move = (text: string, target: string, anchor: string, place: Place): StructureResult =>
   run(text, { target: at(text, target), anchor: at(text, anchor) }, { op: 'moveElement', place });
+/** An insertion given the whitespace a removal took (plan 31): Put back. */
+const putBack = (
+  text: string,
+  anchor: string,
+  place: Place,
+  source: string,
+  gap: HomeGap | undefined,
+): StructureResult =>
+  run(text, { anchor: at(text, anchor) }, { op: 'insertElement', place, source, gap });
 
 const ALL = page(H, T, B);
 
@@ -297,6 +309,137 @@ describe('moveElement', () => {
     assert.deepEqual(move(text, '<Stack', '<Text>A', 'after'), { refused: 'into-self' });
     assert.deepEqual(move(text, '<Stack', '<Stack', 'last'), { refused: 'into-self' });
     assert.deepEqual(move(text, '<Stack', '<Stack', 'before'), { refused: 'into-self' });
+  });
+});
+
+describe('siblings a blank line apart', () => {
+  const SPACED = apart(H, T, B);
+  /** Each element with a place it leaves: beside a sibling, first or last in its parent. */
+  const HOMES: [string, string, Place][] = [
+    [H, T, 'before'],
+    [H, '<section', 'first'],
+    [T, H, 'after'],
+    [T, B, 'before'],
+    [B, T, 'after'],
+    [B, '<section', 'last'],
+  ];
+
+  test('a removal takes one separator, so the others stay a blank line apart', () => {
+    assert.equal(applied(remove(SPACED, H)).text, apart(T, B));
+    assert.equal(applied(remove(SPACED, T)).text, apart(H, B));
+    assert.equal(applied(remove(SPACED, B)).text, apart(H, T));
+    assert.equal(applied(remove(crlf(SPACED), T)).text, crlf(apart(H, B)));
+  });
+
+  test('a removal maps the separator it takes to null and what follows to its new place', () => {
+    const middle = applied(remove(SPACED, T));
+    assert.equal(middle.moved(at(SPACED, H)), at(middle.text, H));
+    assert.equal(middle.moved(at(SPACED, T) - 1), null);
+    assert.equal(middle.moved(at(SPACED, B)), at(middle.text, B));
+    const first = applied(remove(SPACED, H));
+    assert.equal(first.moved(at(SPACED, H) + H.length), null);
+    assert.equal(first.moved(at(SPACED, T)), at(first.text, T));
+    assert.equal(first.moved(at(SPACED, '</section>')), at(first.text, '</section>'));
+  });
+
+  test('an insertion at every place an element left gives the text back byte for byte', () => {
+    for (const text of [SPACED, crlf(SPACED), tabs(SPACED)]) {
+      for (const [element, anchor, place] of HOMES) {
+        const where = `${JSON.stringify(text)}: ${element} ${place} ${anchor}`;
+        const removed = applied(remove(text, element));
+        const back = applied(insert(removed.text, anchor, place, element));
+        assert.equal(back.text, text, where);
+        assert.deepEqual(back.created, [at(text, element)], where);
+        assert.equal(back.moved(at(removed.text, '</section>')), at(text, '</section>'), where);
+      }
+    }
+  });
+
+  test('a move takes the separator along and finds one beside its new neighbours', () => {
+    assert.equal(applied(move(SPACED, B, H, 'before')).text, apart(B, H, T));
+    assert.equal(applied(move(SPACED, H, B, 'after')).text, apart(T, B, H));
+    assert.equal(applied(move(SPACED, H, '<section', 'last')).text, apart(T, B, H));
+    assert.equal(applied(move(SPACED, B, '<section', 'first')).text, apart(B, H, T));
+    const once = applied(move(SPACED, T, H, 'before'));
+    assert.equal(once.text, apart(T, H, B));
+    assert.equal(once.moved(at(SPACED, T)), at(once.text, T));
+    assert.equal(once.moved(at(SPACED, B)), at(once.text, B));
+    assert.equal(applied(move(once.text, H, T, 'before')).text, SPACED);
+  });
+});
+
+describe('where a removed element stood, and Put back with its gap (plan 31)', () => {
+  const TWO = apart(H, T);
+  /** Each element of `TWO` with the places Put back may name: beside the other, or an edge. */
+  const HOMES: [string, string, Place][] = [
+    [H, T, 'before'],
+    [H, '<section', 'first'],
+    [T, H, 'after'],
+    [T, '<section', 'last'],
+  ];
+  const LINK = '<Link href="/invoices">See all</Link>';
+  /** Out and back by the gap the removal took: `text` comes back byte for byte. */
+  function outAndBack(text: string, element: string, anchor: string, place: Place): Applied {
+    const where = `${JSON.stringify(text)}: ${element} ${place} ${anchor}`;
+    const removed = applied(remove(text, element));
+    const gap = removed.stood?.gap;
+    assert.ok(gap !== undefined, where);
+    assert.equal(applied(putBack(removed.text, anchor, place, element, gap)).text, text, where);
+    return removed;
+  }
+
+  test('two children a blank line apart go out and back byte for byte, in LF, CRLF and tabs', () => {
+    for (const text of [TWO, crlf(TWO), tabs(TWO)]) {
+      for (const [element, anchor, place] of HOMES) {
+        const removed = outAndBack(text, element, anchor, place);
+        // A parent of elements only: the editor sees all it holds, so no edge is read.
+        assert.equal(removed.stood?.edge, undefined);
+      }
+    }
+    assert.deepEqual(applied(remove(TWO, H)).stood, { gap: { after: '\n\n      ' } });
+    assert.deepEqual(applied(remove(TWO, T)).stood, { gap: { before: '\n\n      ' } });
+  });
+
+  test('an element after text is last, and leaves the text with nothing hanging', () => {
+    const text = page('<Text tone="muted">', `  Totals include tax. ${LINK}`, '</Text>');
+    const removed = applied(remove(text, '<Link'));
+    assert.equal(removed.text, page('<Text tone="muted">', '  Totals include tax.', '</Text>'));
+    assert.deepEqual(removed.stood, { edge: 'last', gap: { before: ' ' } });
+    outAndBack(text, LINK, '<Text', 'last');
+    outAndBack(crlf(text), LINK, '<Text', 'last');
+  });
+
+  test('an element before text is first, and takes the space after it', () => {
+    const text = page('<Text tone="muted">', `  ${LINK} to read more.`, '</Text>');
+    const removed = applied(remove(text, '<Link'));
+    assert.equal(removed.text, page('<Text tone="muted">', '  to read more.', '</Text>'));
+    assert.deepEqual(removed.stood, { edge: 'first', gap: { after: ' ' } });
+    outAndBack(text, LINK, '<Text', 'first');
+    outAndBack(tabs(text), LINK, '<Text', 'first');
+  });
+
+  test('an element with text on both sides stood on no edge', () => {
+    const removed = applied(remove(page('<Text>Hello <b>big</b> world</Text>'), '<b>'));
+    assert.deepEqual(removed.stood, { edge: null, gap: { before: ' ' } });
+  });
+
+  test('an expression beside an element counts as text does', () => {
+    const map = ['  {LINKS.map((link) => (', '    <li key={link}>{link}</li>', '  ))}'];
+    const before = page('<ul>', '  <li>Overview</li>', ...map, '</ul>');
+    const first = outAndBack(before, '<li>Overview</li>', '<ul', 'first');
+    assert.deepEqual(first.stood, { edge: 'first', gap: { after: '\n        ' } });
+    assert.equal(first.text, page('<ul>', ...map, '</ul>'));
+    const after = page('<ul>', ...map, '  <li>More</li>', '</ul>');
+    const last = outAndBack(after, '<li>More</li>', '<ul', 'last');
+    assert.deepEqual(last.stood, { edge: 'last', gap: { before: '\n        ' } });
+    const between = page('<ul>', '  {a}', '  <li>More</li>', '  {b}', '</ul>');
+    assert.equal(applied(remove(between, '<li>More')).stood?.edge, null);
+  });
+
+  test('an only child goes back into its emptied parent at the depth it had', () => {
+    const deep = page('<Card>', '    <Badge />', '</Card>');
+    outAndBack(deep, '<Badge />', '<Card', 'first');
+    outAndBack(line('<Card> <Badge /></Card>'), '<Badge />', '<Card', 'last');
   });
 });
 

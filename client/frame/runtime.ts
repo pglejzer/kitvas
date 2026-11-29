@@ -7,10 +7,16 @@
 // One runtime runs a document. After an edit the studio asks for the new build with `swap`
 // (ADR 0058): that build's bundle runs as one more script of the same document, finds this
 // runtime and only hands itself over (`page/swap.ts`), and its render takes the place of the one
-// shown. The listeners, the overlays and the page's scroll stay as they are.
+// shown, or, when only the draft's own code changed, React Refresh draws the render shown again in
+// place, with its state (ADR 0103, `refresh/refresh.ts`). The listeners, the overlays and the
+// page's scroll stay as they are.
 //
 // The lens pins (plan 19, `lens/pins.ts`) have a reader of their own (`lens-protocol.ts`), asked
 // before the others; their overlay is made first, so its listeners on the window run first.
+//
+// A frame asked for one thing of the board (`?thing=`, plan 30) is a card like any other, and also
+// tells the studio its thing's box (`page/thing.ts`) after every render. Any frame told `only`
+// (plan 31) shows one element alone for the board while a drag is carried (`page/only.ts`).
 
 import { choiceFromQuery } from '../../src/shared/values/options.ts';
 import { isCanvasStudio } from '../channel/canvas-protocol.ts';
@@ -32,14 +38,18 @@ import { createForce } from './live/force.ts';
 import { createLive } from './live/live.ts';
 import { createPins } from './live/pins.ts';
 import { createCanvas } from './page/canvas.ts';
+import { groundOf } from './page/ground.ts';
 import { hushed } from './page/hush.ts';
 import { keepPage } from './page/links.ts';
 import { createMarks } from './page/marks.ts';
 import { measureElements, settle } from './page/measure.ts';
+import { createOnly } from './page/only.ts';
 import { createChoices } from './page/options.ts';
 import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
 import { createThemeBody } from './page/theme-body.ts';
+import { createThing, thingOf } from './page/thing.ts';
+import { refreshRender } from './refresh/refresh.ts';
 import { setTones } from './tones/tones.ts';
 
 /** The entry of a draft with shared values holds them with this. */
@@ -98,6 +108,14 @@ export function startFrame(input: FrameInput): void {
   const post = (message: FrameMessage): void => {
     studio.postMessage(message, studioOrigin);
   };
+  /** The page's ground, told with every `ready` and `shown`: a state or a theme may change it. */
+  const painted = (): { ground?: string } => {
+    const ground = groundOf(document);
+    return ground === undefined ? {} : { ground };
+  };
+  // A frame asked for one thing of the board (plan 30) tells its box after each render.
+  const asked = thingOf(location.search);
+  const thing = asked ? createThing({ channel, post, ...asked }) : null;
   // First of all: a press on a lens pin is stopped before the editor and the gestures hear it.
   const lensPins = createLensPins({
     report: (key) => studio.postMessage({ kitvas: 1, channel, type: 'pin', key }, studioOrigin),
@@ -133,6 +151,8 @@ export function startFrame(input: FrameInput): void {
   const force = createForce();
   // The ring on an element a change was just applied to (ADR 0057).
   const flash = createFlash();
+  // The spare picture of a carry (plan 31), in Preview as in Edit.
+  const only = createOnly(document);
   let heard = false;
   /** What the studio forced last, to force it again on the elements of a new render. */
   let forced: { ids: string[]; state: ForceState } | null = null;
@@ -149,13 +169,28 @@ export function startFrame(input: FrameInput): void {
       marks.follow(moved);
       edit.follow(moved);
       lensPins.follow(moved);
+      thing?.measure();
     },
-    answer: (state, choice) => post({ kitvas: 1, channel, type: 'shown', state, choice }),
+    answer: (state, choice) =>
+      post({ kitvas: 1, channel, type: 'shown', state, choice, ...painted() }),
   });
 
   const answer = async (request: number): Promise<void> => {
     await settle();
     post({ kitvas: 1, channel, type: 'elements', request, items: measureElements() });
+  };
+
+  /** After a new sheet, with or without a new render: what the frame draws from them, again. */
+  const redraw = (rendered: boolean): void => {
+    // The twins were made from the sheet that left, and the attribute sat on elements that did.
+    force.clear();
+    if (forced) force.set(forced.ids, forced.state);
+    // A press that has not become a drag yet does not hold the page: its log hears of the build.
+    // A new sheet alone keeps the render, and with it a drop that waits for its own build.
+    if (rendered) structure.swapped();
+    // The pins find their elements in the new render.
+    lensPins.swapped();
+    thing?.measure();
   };
 
   const swap = createSwap({
@@ -179,13 +214,23 @@ export function startFrame(input: FrameInput): void {
       mounted.render(shown.current(), choices.swap(bundle.options));
       // The page was empty for a moment, which took its scroll.
       window.scrollTo({ left, top, behavior: 'instant' });
-      // The twins were made from the sheet that left, and the attribute sat on elements that did.
-      force.clear();
-      if (forced) force.set(forced.ids, forced.state);
-      // A press that has not become a drag yet does not hold the page: its log hears of the build.
-      structure.swapped();
-      // The pins find their elements in the new render.
-      lensPins.swapped();
+      redraw(true);
+    },
+    // Only the draft's own code changed (ADR 0103): React draws it in place, the root and its state
+    // stay, and so do the states, the options and the themes, which come with the entry. The nodes a
+    // drop changed by hand go back first, in the same step, so nothing paints in between.
+    refresh(sheet) {
+      preview.clear();
+      structure.giveBack();
+      sheet.use();
+      refreshRender(document.getElementById('root'), document.documentElement.dataset.thing);
+      redraw(true);
+    },
+    // Only the styles changed (ADR 0102): the render stays, and the preview gives way to the sheet.
+    restyle(sheet) {
+      preview.clear();
+      sheet.use();
+      redraw(false);
     },
     scroll: () => ({ x: window.scrollX, y: window.scrollY }),
     answer(build, step, scroll) {
@@ -205,6 +250,7 @@ export function startFrame(input: FrameInput): void {
           state: shown.current(),
           choice: choices.get(),
           live: build,
+          ...painted(),
         });
       }
     },
@@ -229,8 +275,11 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'marks') shownMarks.set(message.marks);
     else if (message.type === 'tones') setTones({ theme: message.theme, accent: message.accent });
     else if (message.type === 'flash') flash.show(message.ids);
-    else if (message.type === 'swap') swap.ask(message.live);
-    else if (isLiveStudio(message)) {
+    else if (message.type === 'swap') swap.ask(message.live, message.script);
+    else if (message.type === 'only') {
+      const { request, ids, item } = message;
+      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(ids, item) });
+    } else if (isLiveStudio(message)) {
       if (message.type === 'force') {
         const { ids, state } = message;
         forced = state === null || ids.length === 0 ? null : { ids, state };
@@ -276,10 +325,18 @@ export function startFrame(input: FrameInput): void {
 
   const announce = (): void => {
     if (!heard) {
-      post({ kitvas: 1, channel, type: 'ready', state: shown.current(), choice: choices.get() });
+      post({
+        kitvas: 1,
+        channel,
+        type: 'ready',
+        state: shown.current(),
+        choice: choices.get(),
+        ...painted(),
+      });
     }
   };
   // `render` has committed the first state by now.
+  thing?.measure();
   announce();
   for (const delay of READY_AGAIN_MS) setTimeout(announce, delay);
 }

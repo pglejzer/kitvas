@@ -104,6 +104,19 @@ test('a new version copies md and src, not build', () => {
   assert.equal(addVersion(store, 'shop', later).version, 3);
 });
 
+test('a new version copies the board', () => {
+  const { store } = shopDraft();
+  const things = '{"schemaVersion":1,"things":[]}\n';
+  store.writeText('shop', 'v1/board/things.json', things);
+  store.writeText('shop', 'v1/src/tsx/board/Quote.tsx', 'export const Quote = () => null;\n');
+  addVersion(store, 'shop', NOW);
+  assert.equal(store.readText('shop', 'v2/board/things.json'), things);
+  assert.equal(
+    store.readText('shop', 'v2/src/tsx/board/Quote.tsx'),
+    'export const Quote = () => null;\n',
+  );
+});
+
 test('lists drafts, valid or not, and an empty workspace', () => {
   assert.deepEqual(listDrafts(tempDrafts().store), []);
   const { store, root } = shopDraft();

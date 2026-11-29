@@ -10,6 +10,9 @@
 // Plan 19: the lenses (`../lens/mount.ts`) draw over the width shown and the width cards. The
 // findings' numbered dots are the Checks lens's pins now, so `marks` carries compare's outlines
 // alone; the lenses hear every moment the marks were sent at.
+//
+// Plan 30: the board's things (`../board/board.ts`) are frames in the card list too; they get the
+// editor's messages and the zoom, never the state, the findings or a lens.
 
 import { isCanvasFrame } from '../../channel/canvas-protocol.ts';
 import { isEditFrameMessage } from '../../channel/edit-protocol.ts';
@@ -19,6 +22,7 @@ import { type Canvas, mountCanvas } from '../canvas/canvas.ts';
 import { createCardList, frameWidth } from '../canvas/card-list.ts';
 import { type Cards, mountCards } from '../canvas/cards.ts';
 import { mountFit } from '../canvas/fit/mount.ts';
+import { mountCompare } from '../canvas/overlay.ts';
 import { mountWidth, type WidthControl } from '../canvas/width-control.ts';
 import { isPlainClick } from '../clicks.ts';
 import { CHECKS_SWAPPED_EVENT } from '../edit/live/check.ts';
@@ -36,7 +40,8 @@ import {
 import { type LensPage, mountLens } from '../lens/mount.ts';
 import { reloadWhenJobsEnd } from '../live/live.ts';
 import { mountOptions } from '../options/row.ts';
-import { diffElements, type ElementDiff } from './diff.ts';
+import { mountDraftBoard } from './board-mount.ts';
+import { diffElements, type ElementDiff, removedMarks } from './diff.ts';
 import { markStateOption, sameOriginHref, stateLinkOf, swapSections, writeSummary } from './dom.ts';
 import { pageMarks } from './marks.ts';
 import type { Opening } from './opening.ts';
@@ -104,8 +109,10 @@ const findingsHidden = (page: Page): boolean =>
 function refreshMarks(page: Page): void {
   page.lensChanged();
   const frame = currentFrame(page);
-  if (!frame?.ready) return;
-  sendMarks(frame, pageMarks(page.diff));
+  if (frame?.ready) sendMarks(frame, pageMarks(page.diff));
+  // What only the compared side has is marked there, in the second tone (plan 31).
+  const before = page.frames.find((item) => item.role === 'before');
+  if (before?.ready) sendMarks(before, removedMarks(page.diff));
 }
 
 /** The cards the lenses draw on: the width shown and the cards beside it, never a compared one. */
@@ -354,6 +361,15 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   const editor = current && !page.compare ? startEditor(main, current) : undefined;
   if (canvas && editor) joinEditor(canvas, editor);
   if (editor) options?.joinEditor(editor.store);
+  // Plans 30 and 31: the board beside the cards, where the server wrote one, and its carry.
+  const onBoard =
+    current && list && canvas && editor
+      ? mountDraftBoard(main, current, list, canvas, editor, opening)
+      : undefined;
+  const board = onBoard?.board;
+  const carry = onBoard?.carry;
+  // Compare lays one side over the other (plan 31, `../canvas/overlay.ts`).
+  if (page.compare) mountCompare(main);
   if (editor?.store.get().on === true) {
     // The page opens in Edit: the screen waits for the tree the Layers pane draws.
     const listed = opening.hold();
@@ -384,10 +400,16 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   mountFit(main);
   window.addEventListener('message', (event) => {
     const extras = extraFrames(page);
-    const heard = frameMessage([...page.frames, ...extras], event);
+    const things = board?.things().map((view) => view.frame) ?? [];
+    const heard = frameMessage([...page.frames, ...extras, ...things], event);
     if (!heard) return;
     const { frame, message } = heard;
     if (message.type === 'ready' || message.type === 'elements') drawn.get(frame)?.();
+    // The frame's backdrop is the page's ground: where the page's picture does not cover the
+    // frame (a zoom it has not caught up with, a rounded edge), no white shows. None: a page's white.
+    if (message.type === 'ready' || message.type === 'shown') {
+      frame.element.style.backgroundColor = message.ground ?? '';
+    }
     // A frame that loaded again or took a build in shows the options it was built with: it is
     // told the ones the page shows. The width shown answers a switch with what it shows.
     if (message.type === 'ready') options?.control.frameReady(frame, message.choice);
@@ -399,20 +421,23 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
       return;
     }
     if (isEditFrameMessage(message)) {
-      // Every width card is the version shown; the bridge tells them apart by channel.
-      if (frame.role === 'current') editor?.receive(message);
+      // Every width card is the version shown; the bridge tells them apart by channel. A drag
+      // past a card's edge is the page's (`../board/carry/`), from whichever card it left.
+      if (message.type === 'carry') carry?.hear(frame, message);
+      else if (frame.role === 'current') editor?.receive(message);
       return;
     }
     if (isLiveFrame(message)) {
       editor?.receiveLive(frame, message);
       return;
     }
-    if (extras.includes(frame)) {
-      // A width card: it shows the page's state, and the findings stay with the width shown.
+    if (extras.includes(frame) || things.includes(frame)) {
+      // A width card: it shows the page's state, and the findings stay with the width shown. A
+      // thing of the board has no state; its box is the board's (`../board/board.ts`).
       if (message.type !== 'ready') return;
       frame.ready = true;
       canvas?.frameReady(frame);
-      if (message.state !== page.state) sendState(frame, page.state);
+      if (extras.includes(frame) && message.state !== page.state) sendState(frame, page.state);
       return;
     }
     if (message.type === 'ready') {

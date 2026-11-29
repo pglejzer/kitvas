@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   frameHash,
   MAX_ITEMS,
+  MAX_REACH,
   MAX_SIZE,
   MAX_STYLE,
   MAX_TEXT,
@@ -84,6 +85,28 @@ test('the studio takes ready and shown from its channel', () => {
   const longState = `a${'b-1'.repeat(20)}xy`;
   assert.equal(longState.length, 63);
   assert.ok(parseFrameMessage(sent({ type: 'shown', state: longState }), CHANNEL));
+});
+
+test('a ready or a shown may tell the colour the page paints its canvas with', () => {
+  for (const ground of ['rgb(15, 16, 19)', 'rgba(255, 255, 255, 0.5)', 'oklch(0.2 0.01 260)']) {
+    assert.deepEqual(parseFrameMessage(sent({ type: 'shown', state: 'a', ground }), CHANNEL), {
+      kitvas: 1,
+      channel: CHANNEL,
+      type: 'shown',
+      state: 'a',
+      choice: {},
+      ground,
+    });
+  }
+  const swapped = sent({ type: 'ready', state: 'filled', live: 2, ground: 'rgb(0, 0, 0)' });
+  assert.equal(parseFrameMessage(swapped, CHANNEL)?.type, 'ready');
+  // Anything that is no computed colour refuses the message.
+  for (const ground of ['red; top: 0', 'url(x)', 'rgb(0,0,0) !important', 7, '']) {
+    assert.equal(
+      parseFrameMessage(sent({ type: 'ready', state: 'a', ground }), CHANNEL),
+      undefined,
+    );
+  }
 });
 
 test('the studio takes a ready that answers a swap, with the build it names', () => {
@@ -236,6 +259,71 @@ test('the studio refuses an example it cannot trust', () => {
   assert.equal(parseStudioMessage(example(), CHANNEL), undefined, 'a frame refuses example');
 });
 
+const box = (fields: Record<string, unknown> = {}) =>
+  sent({
+    type: 'box',
+    width: 320,
+    height: 48,
+    reach: { top: 2, right: 6, bottom: 10, left: 6 },
+    thing: 'shown',
+    held: { width: 300, height: 40 },
+    ...fields,
+  });
+const reach = (fields: Record<string, unknown>) =>
+  box({ reach: { top: 0, right: 0, bottom: 0, left: 0, ...fields } });
+
+test('the studio takes a box from a thing frame, a box of no width too', () => {
+  const extra = box({ extra: '<b>', held: { width: 300, height: 40, x: 1 } });
+  assert.deepEqual(parseFrameMessage(extra, CHANNEL), {
+    kitvas: 1,
+    channel: CHANNEL,
+    type: 'box',
+    width: 320,
+    height: 48,
+    reach: { top: 2, right: 6, bottom: 10, left: 6 },
+    thing: 'shown',
+    held: { width: 300, height: 40 },
+  });
+  const deep = parseFrameMessage(reach({ top: MAX_REACH }), CHANNEL);
+  assert.equal(deep?.type === 'box' && deep.reach.top, MAX_REACH);
+  assert.ok(parseFrameMessage(box({ width: 0, height: 0 }), CHANNEL));
+  assert.ok(parseFrameMessage(box({ width: MAX_SIZE, height: 120.5 }), CHANNEL));
+  // A root an absolute child gives no height, with that child's box (plan 31).
+  assert.ok(parseFrameMessage(box({ height: 0, held: { width: 181, height: 18 } }), CHANNEL));
+  for (const thing of ['missing', 'threw']) {
+    const none = box({ width: 0, height: 0, thing, held: { width: 0, height: 0 } });
+    const told = parseFrameMessage(none, CHANNEL);
+    assert.equal(told?.type === 'box' && told.thing, thing);
+  }
+});
+
+test('a box message with a size out of range is dropped', () => {
+  const refused: [string, unknown][] = [
+    ['another channel', { ...box(), channel: OTHER }],
+    ['a negative width', box({ width: -1 })],
+    ['a width too large', box({ width: MAX_SIZE + 1 })],
+    ['a height that is not a number', box({ height: Number.NaN })],
+    ['an endless height', box({ height: Number.POSITIVE_INFINITY })],
+    ['a size as text', box({ width: '320' })],
+    ['no reach', box({ reach: undefined })],
+    ['a reach that is no object', box({ reach: [0, 0, 0, 0] })],
+    ['a reach past the room', reach({ left: MAX_REACH + 1 })],
+    ['a negative reach', reach({ bottom: -1 })],
+    ['a fractional reach', reach({ right: 1.5 })],
+    ['a reach without a side', box({ reach: { top: 0, right: 0, bottom: 0 } })],
+    ['no word on what the page shows', box({ thing: undefined })],
+    ['another word on what the page shows', box({ thing: 'gone' })],
+    ['no held box', box({ held: undefined })],
+    ['a held box without a height', box({ held: { width: 10 } })],
+    ['a negative held width', box({ held: { width: -1, height: 10 } })],
+    ['a held size as text', box({ held: { width: '10', height: 10 } })],
+  ];
+  for (const [name, data] of refused) {
+    assert.equal(parseFrameMessage(data, CHANNEL), undefined, name);
+  }
+  assert.equal(parseStudioMessage(box(), CHANNEL), undefined, 'a frame refuses box');
+});
+
 test('what the studio takes keeps only the known fields', () => {
   const data = sent({ type: 'elements', request: 1, items: [item({ html: '<b>' })], extra: true });
   const parsed = parseFrameMessage(data, CHANNEL);
@@ -314,6 +402,25 @@ test('a frame takes swap from its channel: a whole build number and nothing else
   ];
   for (const [name, data] of refused) {
     assert.equal(parseStudioMessage(data, CHANNEL), undefined, name);
+  }
+});
+
+test("a swap names the build's draft script; a name that is not one is left out", () => {
+  const script = '0123456789abcdef';
+  assert.deepEqual(parseStudioMessage(sent({ type: 'swap', live: 3, script }), CHANNEL), {
+    kitvas: 1,
+    channel: CHANNEL,
+    type: 'swap',
+    live: 3,
+    script,
+  });
+  for (const other of ['0123456789ABCDEF', 'abc', `${script}0`, 12]) {
+    assert.deepEqual(parseStudioMessage(sent({ type: 'swap', live: 3, script: other }), CHANNEL), {
+      kitvas: 1,
+      channel: CHANNEL,
+      type: 'swap',
+      live: 3,
+    });
   }
 });
 

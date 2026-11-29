@@ -3,6 +3,9 @@
 
 export const SKIN_EDITOR_LAYERS = `
 .layers-head { display: grid; gap: var(--st-space-8); padding-bottom: var(--st-space-8); }
+/* The board's things (plan 30): a group under the page's tree, set apart by a line. */
+.layers-board { margin-top: var(--st-space-8); padding-top: var(--st-space-8); border-top: 1px solid var(--st-color-line); }
+.layers-board-head { padding: 0 var(--st-space-6) var(--st-space-4); }
 .layers-head > .k-head { min-height: 0; }
 .layers-scroll { padding: 0 var(--st-space-6) var(--st-space-8); }
 .layers-tree, .layers-tree ul { margin: 0; padding: 0; list-style: none; }

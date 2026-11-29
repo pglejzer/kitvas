@@ -9,6 +9,7 @@
 
 import { frameMessage } from '../../frames.ts';
 import { dropRequest, postRequest } from '../ai/api.ts';
+import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import { elementName } from '../history/changes.ts';
 import { text } from '../texts.ts';
@@ -208,7 +209,7 @@ export function mountNotes(ctx: EditorContext): void {
     else if (state.builds !== previous.builds) sendPins();
     // Claude closed a note's request (the note is done now), or the files changed (ids moved).
     if (noteRequestKey(state.requests) !== noteRequestKey(previous.requests)) later();
-    else if (state.etags !== previous.etags) later();
+    else if (codeChanged(state.etags, previous.etags)) later();
   });
 
   render();

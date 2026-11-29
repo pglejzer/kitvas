@@ -6,7 +6,20 @@
 // `op-limits.ts`, and what an op does without its schema in `op-kinds.ts`. This file re-exports
 // both, so the rest of `src/` imports the ops from here alone.
 
-import { OPTION_ID, OPTION_VALUE, type Zod, z } from '../../shared/index.ts';
+import {
+  HOME_GAP,
+  HOME_NAME,
+  MAX_BOX,
+  MAX_HOME_NAMES,
+  MAX_LIST_DEPTH,
+  MAX_LIST_PLACE,
+  MAX_PLACE,
+  OPTION_ID,
+  OPTION_VALUE,
+  THING_NAME,
+  type Zod,
+  z,
+} from '../../shared/index.ts';
 import {
   CLASS_NAME,
   COMPONENT_TAG,
@@ -18,7 +31,6 @@ import {
   MAX_BREAKPOINT,
   MAX_FILE,
   MAX_HUNK,
-  MAX_LIST_DEPTH,
   MAX_RAW,
   MAX_SOURCE,
   MAX_TEXT,
@@ -54,7 +66,7 @@ export type StyleContext = Zod.infer<typeof StyleContextSchema>;
 /** The option value a context names (ADR 0082). */
 export type ContextOption = NonNullable<StyleContext['option']>;
 /** The place of an item in a `.map`: 0 for the first rendered element of that id. */
-const ItemSchema = z.number().int().min(0).max(10_000);
+const ItemSchema = z.number().int().min(0).max(MAX_LIST_PLACE);
 /** A copy's place in each `.map` around its element, outer first (ADR 0060). */
 const PathSchema = z.array(ItemSchema).max(MAX_LIST_DEPTH);
 
@@ -88,9 +100,24 @@ const target = { id: ElementIdSchema };
 const HashSchema = z.string().regex(HASH);
 const SourceSchema = z.string().min(1).max(MAX_SOURCE);
 const place = { anchor: ElementIdSchema, place: z.enum(PLACES) };
+/** The names a carried element's page imported from the kit, as they stood (`Thing.home.imported`). */
+const ImportedSchema = z.array(z.string().regex(HOME_NAME)).min(1).max(MAX_HOME_NAMES);
 /** The subtree as the editor last saw it (`Inspect.hash`); another one there is a conflict. */
 const seen = { hash: HashSchema.optional() };
 const SectionSchema = z.string().max(48).regex(SECTION);
+const ThingNameSchema = z.string().regex(THING_NAME);
+/** A whole world pixel of the board, and a width in pixels (`src/shared/values/board.ts`). */
+const WorldSchema = z.number().int().min(-MAX_PLACE).max(MAX_PLACE);
+const WidthSchema = z.number().int().min(1).max(MAX_BOX);
+/** The whitespace a carried element left its page with, on its side of it (`Thing.home.gap`). */
+const GapSchema = z.union([
+  z.strictObject({ before: z.string().regex(HOME_GAP) }),
+  z.strictObject({ after: z.string().regex(HOME_GAP) }),
+]);
+const VariantMarkSchema = z.strictObject({
+  request: z.string().min(1).max(100),
+  index: z.number().int().min(0).max(99),
+});
 const HunkSchema = z.strictObject({
   find: z.string().max(MAX_HUNK),
   replace: z.string().max(MAX_HUNK),
@@ -179,15 +206,35 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     className: z.string().regex(CLASS_NAME),
   }),
   // Structure (spec 4b, decision 2). Their inverses are made by the server (decision 4).
-  /** The element and its subtree to `place` of `anchor`, in its file or another section's. */
-  z.strictObject({ op: z.literal('moveElement'), ...target, ...place, ...seen }),
+  /**
+   * The element and its subtree to `place` of `anchor`, in its file or another section's, with
+   * what it reads (plan 31). `path` (ADR 0060), into another file: the copy grabbed of each
+   * `.map` around the element, outer first. That copy alone leaves (its array's entry goes, or
+   * nothing when it cannot leave alone) and its item comes along; or, put back into the `.map`
+   * that renders it, its entry comes back at that place. `gap` (Put back, plan 31): the
+   * whitespace the element left with, written again on its side of the element at the place.
+   * `imported` (Put back): the names the kit import held there, where a name comes back.
+   */
+  z.strictObject({
+    op: z.literal('moveElement'),
+    ...target,
+    ...place,
+    ...seen,
+    path: PathSchema.optional(),
+    gap: GapSchema.optional(),
+    imported: ImportedSchema.optional(),
+  }),
   /** `source`: one element or one fragment, as JSX; it may name kit components and literals. */
   z.strictObject({
     op: z.literal('insertElement'),
     ...place,
     source: SourceSchema,
-    /** The TSX file a copied or cut subtree came from: its class rules come along (task B4). */
+    /**
+     * The TSX file a copied or cut subtree came from: its class rules come along (task B4), and
+     * what it reads there (plan 31); `path` names the copy of each `.map` around it there.
+     */
     from: z.string().regex(EDIT_FILE).optional(),
+    path: PathSchema.optional(),
   }),
   z.strictObject({ op: z.literal('removeElement'), ...target, ...seen }),
   /**
@@ -227,6 +274,44 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     after: SectionSchema.nullable(),
   }),
   z.strictObject({ op: z.literal('removeSection'), section: SectionSchema }),
+  // The board (plan 30): the things a version keeps beside its page. Server-made inverses.
+  /** A thing with an empty root: its two files and its place in `board/things.json`. */
+  z.strictObject({
+    op: z.literal('addThing'),
+    name: ThingNameSchema,
+    x: WorldSchema,
+    y: WorldSchema,
+    box: WidthSchema,
+    card: WidthSchema,
+    /**
+     * Where its element stood in the page (Put back), the copy of its lists (`path`), and the
+     * whitespace it left with and the names of the kit import there (`gap` and `imported`,
+     * which the server writes in the request that carries it).
+     */
+    home: z
+      .strictObject({
+        ...place,
+        path: PathSchema.optional(),
+        gap: GapSchema.optional(),
+        imported: ImportedSchema.optional(),
+      })
+      .optional(),
+    /** The Claude variant it shows. */
+    variant: VariantMarkSchema.optional(),
+    /** Its box hugs what it holds (a component from the palette). */
+    fit: z.literal(true).optional(),
+  }),
+  /** Where a thing lies; the board file only. */
+  z.strictObject({
+    op: z.literal('placeThing'),
+    name: ThingNameSchema,
+    x: WorldSchema,
+    y: WorldSchema,
+  }),
+  /** A thing's two files and its place in the board file go. */
+  z.strictObject({ op: z.literal('removeThing'), name: ThingNameSchema }),
+  /** A thing loses its variant mark; the board file only. */
+  z.strictObject({ op: z.literal('unmarkThing'), name: ThingNameSchema }),
   // Data lists (spec 4c, goal 9; ADR 0065): `id` is the root element a `.map` callback returns,
   // `item` which array element. Server-made inverses. `path`: the copy's place in each `.map`
   // around the element, outer first (ADR 0060); with it the op is for the innermost list of that

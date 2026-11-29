@@ -4,20 +4,15 @@
 // (`apply-structure.ts`), and keeps the result with the kit import made to follow use.
 
 import type { Place, StructuralOp } from '../../domain/ops.ts';
-import {
-  applyStructure,
-  type Located,
-  type TreeOp,
-} from '../../domain/structure/apply-structure.ts';
-import { contextOf, elementSpan, parentOf } from '../../domain/structure/subtree.ts';
-import { openingTags, readTag } from '../../domain/tsx/apply-tsx.ts';
+import type { TreeOp } from '../../domain/structure/apply-structure.ts';
+import { returnedAt } from '../../domain/structure/returned.ts';
+import { childrenOf, elementSpan, parentOf } from '../../domain/structure/subtree.ts';
+import { readTag } from '../../domain/tsx/apply-tsx.ts';
 import { indentAt, reindent, sourceIndent } from '../../domain/tsx/format.ts';
-import type { OffsetMap, Span } from '../../domain/types.ts';
 import { catalogComponent } from '../edit-state.ts';
 import {
   accepts,
   commit,
-  compose,
   type Found,
   inInteractive,
   interactive,
@@ -30,46 +25,23 @@ import {
   same,
   startOf,
   stateOf,
-  syncImports,
   type Work,
   whole,
 } from '../request-state.ts';
-import { carryAcross, carryCopy, checkPaste, checkScope } from './carry.ts';
+import { copyRules, moveAcross, withNeeds } from './across.ts';
+import { applyBoardOp } from './board.ts';
+import { checkPaste, copyNeeds, moveNeeds } from './carry.ts';
+import { engine, keep, type Ready } from './engine.ts';
 import { applyListOp } from './list-ops.ts';
 import { replaceNeeds } from './replace-scope.ts';
 import { replaceTagOpen } from './replace-tag.ts';
 import { resolveReset } from './reset.ts';
+import { thingOfFile } from './section-files.ts';
 import { applySectionOp } from './sections.ts';
 
 /** The element ops and the section ops; `patch` and `file` are the pipeline's own. */
 export type ShapeOp = Exclude<StructuralOp, { op: 'patch' | 'file' }>;
 type OpOf<K extends ShapeOp['op']> = Extract<ShapeOp, { op: K }>;
-
-type Applied = { text: string; moved: OffsetMap; created: number[] };
-/** The anchor's text made ready for a child, and where its offsets went on the way. */
-type Ready = { text: string; moved: OffsetMap };
-type Change = { file: string; text: string };
-
-function engine(file: string, text: string, at: Located, op: TreeOp, work: Work): Applied | Stop {
-  const result = applyStructure(text, at, op, work.options);
-  if ('conflict' in result) return { conflict: 'changed', file };
-  if ('refused' in result) return { refused: result.refused };
-  return result;
-}
-
-/** Keeps an engine's change of `file`; `before`: the opening of a self-closing anchor. */
-function keep(
-  work: Work,
-  file: string,
-  index: number,
-  applied: Applied,
-  created: boolean,
-  before: OffsetMap = same,
-): void {
-  commit(work, file, index, applied.text, compose(before, applied.moved));
-  if (created) for (const at of applied.created) work.created.push({ file, at });
-  syncImports(work, file, index);
-}
 
 /**
  * The anchor's text made ready for `subtree` at `place` (decision 6): a child goes inside only an
@@ -99,57 +71,6 @@ function prepare(work: Work, anchor: Found, place: Place, subtree: string): Read
   return { text, moved: (old) => (old < cut ? old : old < end ? null : old + shift) };
 }
 
-/** The SCSS file of a section's TSX file and its text now; `null` when it has none. */
-function scssOf(work: Work, tsx: string): Change | null {
-  const file = work.deps.sectionScss(work.slug, work.version, tsx);
-  const text = file === null ? null : stateOf(work, file).text;
-  return file === null || text === null ? null : { file, text };
-}
-
-/**
- * The SCSS files whose text a carry of class rules changed (decision 9). A rule that would have
- * to go into a section without an SCSS file (a sketch) has nowhere to be written: refused.
- */
-function scssChanges(carried: { scss: Change | null; next: string | null }[]): Change[] | Stop {
-  const changes: Change[] = [];
-  for (const { scss, next } of carried) {
-    if (next === (scss?.text ?? null)) continue;
-    if (scss === null || next === null) return { refused: 'not-found' };
-    changes.push({ file: scss.file, text: next });
-  }
-  return changes;
-}
-
-/** A copy from another section brings the rules of its classes; that section keeps its own. */
-function copyRules(work: Work, from: string, to: string, source: string): Change[] | Stop {
-  const target = scssOf(work, to);
-  const fromScss = scssOf(work, from)?.text ?? null;
-  const copied = carryCopy({ source, fromScss, targetScss: target?.text ?? null });
-  return 'refused' in copied ? copied : scssChanges([{ scss: target, next: copied.targetScss }]);
-}
-
-/** A subtree written again at `at` of `to`: its elements in source order, old `<` → new `<`. */
-function pairElements(
-  from: string,
-  span: Span,
-  to: string,
-  at: number | undefined,
-): Map<number, number> {
-  const pairs = new Map<number, number>();
-  const copy = at === undefined ? null : elementSpan(to, at);
-  if (copy === null) return pairs;
-  const within = (text: string, range: Span) =>
-    openingTags(text).filter((tag) => tag >= range.start && tag < range.end);
-  const olds = within(from, span);
-  const news = within(to, copy);
-  if (olds.length !== news.length) return pairs;
-  olds.forEach((old, i) => {
-    const next = news[i];
-    if (next !== undefined) pairs.set(old, next);
-  });
-  return pairs;
-}
-
 async function moveElement(work: Work, index: number, op: OpOf<'moveElement'>): Promise<OpResult> {
   const target = await locate(work, op.id);
   if (!('at' in target)) return target;
@@ -157,76 +78,34 @@ async function moveElement(work: Work, index: number, op: OpOf<'moveElement'>): 
   if (!('at' in anchor)) return anchor;
   const span = elementSpan(target.text, target.at);
   if (span === null) return { refused: 'not-found' };
-  const scope = checkScope(target.text, span, anchor.text, anchor.at, kitOf(work).names);
-  if (scope !== null) return { refused: scope };
+  // What the subtree reads comes along where it lands (decision 6, plan 31).
+  const across = target.file !== anchor.file;
+  const needs = moveNeeds({
+    text: target.text,
+    subtree: span,
+    here: across ? null : anchor.at,
+    path: op.path,
+    kitNames: kitOf(work).names,
+  });
+  if (needs !== null && 'refused' in needs) return needs;
   const ready = prepare(work, anchor, op.place, target.text.slice(span.start, span.end));
   if (!('moved' in ready)) return ready;
-  if (target.file !== anchor.file) {
-    return moveAcross(work, index, op, { target, anchor, span, ready });
+  if (across) {
+    return needs === null
+      ? { refused: 'not-found' }
+      : moveAcross(work, index, op, { target, anchor, span, ready, needs });
   }
   const from = ready.moved(target.at);
   if (from === null) return { refused: 'not-found' };
-  const tree: TreeOp = { op: 'moveElement', place: op.place, hash: op.hash };
+  const tree: TreeOp = { op: 'moveElement', place: op.place, hash: op.hash, gap: op.gap };
   const moved = engine(target.file, ready.text, { target: from, anchor: anchor.at }, tree, work);
   if (!('moved' in moved)) return moved;
-  keep(work, target.file, index, moved, false, ready.moved);
-  return 'done';
-}
-
-/**
- * A move to another section or sketch: a removal in one file and an insertion in the other, with
- * the class rules the subtree uses, in one request. The moved elements keep their identity.
- */
-function moveAcross(
-  work: Work,
-  index: number,
-  op: OpOf<'moveElement'>,
-  at: { target: Found; anchor: Found; span: Span; ready: Ready },
-): OpResult {
-  const { target, anchor, span, ready } = at;
-  // Nothing moves into or out of a prop's JSX (decision 6).
-  const slot =
-    contextOf(target.text, target.at) === 'slot' || contextOf(anchor.text, anchor.at) === 'slot';
-  if (slot) return { refused: 'slot-root' };
-  const source = target.text.slice(span.start, span.end);
-  const taken: TreeOp = { op: 'removeElement', hash: op.hash };
-  const removed = engine(target.file, target.text, { target: target.at }, taken, work);
-  if (!('moved' in removed)) return removed;
-  const put: TreeOp = { op: 'insertElement', place: op.place, source };
-  const inserted = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
-  if (!('moved' in inserted)) return inserted;
-  // The class rules go along, and leave the source section when nothing there uses them.
-  const from = scssOf(work, target.file);
-  const to = scssOf(work, anchor.file);
-  const carried = carryAcross({
-    sourceText: target.text,
-    sourceScss: from?.text ?? null,
-    targetText: anchor.text,
-    targetScss: to?.text ?? null,
-    subtree: span,
-    targetAt: anchor.at,
-  });
-  if ('refused' in carried) return carried;
-  const rules = scssChanges([
-    { scss: to, next: carried.targetScss },
-    { scss: from, next: carried.sourceScss },
-  ]);
-  if (!Array.isArray(rules)) return rules;
-
-  const pairs = pairElements(target.text, span, inserted.text, inserted.created[0]);
-  commit(work, anchor.file, index, inserted.text, compose(ready.moved, inserted.moved));
-  // The places inside the subtree go to its copy before the removal takes them.
-  for (const [id, spot] of work.track) {
-    if (spot === null || spot.file !== target.file || spot.at < span.start) continue;
-    if (spot.at >= span.end) continue;
-    const copy = pairs.get(spot.at);
-    const there = { file: anchor.file, tag: spot.tag, own: false };
-    work.track.set(id, copy === undefined ? null : { ...there, at: copy });
-  }
-  commit(work, target.file, index, removed.text, removed.moved);
-  for (const rule of rules) commit(work, rule.file, index, rule.text, same);
-  syncImports(work, target.file, index);
-  syncImports(work, anchor.file, index);
+  // Into another function of its file: the element's new place is where its names go.
+  const landed = moved.moved(from);
+  const applied = needs === null || landed === null ? moved : { ...moved, created: [landed] };
+  const brought = needs === null ? moved : withNeeds(applied, needs, target.file, target.file);
+  if (!('moved' in brought)) return brought;
+  keep(work, target.file, index, { ...brought, created: [] }, false, ready.moved);
   return 'done';
 }
 
@@ -238,29 +117,51 @@ async function insertElement(
   const anchor = await locate(work, op.anchor);
   if (!('at' in anchor)) return anchor;
   // The scope rule (decision 6): a duplicate in its own function may read what that function
-  // has; every other source names only kit components, HTML tags and literals.
+  // has, a copy brings what it reads from the file it came from (plan 31), and any other source
+  // names only kit components, HTML tags and literals.
   const target = { text: anchor.text, at: anchor.at };
-  const refusal = checkPaste(op.source, kitOf(work).names, target);
-  if (refusal !== null) return { refused: refusal };
+  const kitNames = kitOf(work).names;
+  const refusal = checkPaste(op.source, kitNames, target);
+  const fromText = op.from === undefined ? null : stateOf(work, op.from).text;
+  const needs =
+    refusal === null || refusal === 'invalid' || fromText === null
+      ? null
+      : copyNeeds({ fromText, source: op.source, path: op.path, kitNames });
+  if (refusal !== null && needs === null) return { refused: refusal };
+  if (needs !== null && 'refused' in needs) return needs;
   const ready = prepare(work, anchor, op.place, op.source);
   if (!('moved' in ready)) return ready;
   const put: TreeOp = { op: 'insertElement', place: op.place, source: op.source };
-  const inserted = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
+  const placed = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
+  if (!('moved' in placed)) return placed;
+  const from = op.from ?? anchor.file;
+  const inserted = needs === null ? placed : withNeeds(placed, needs, from, anchor.file);
   if (!('moved' in inserted)) return inserted;
   // A copy from another section brings its class rules. Its own section keeps them: the copied
   // element may still use them there, and after a cut an unused rule harms nothing.
-  const from = op.from === undefined || op.from === anchor.file ? null : op.from;
-  const rules = from === null ? [] : copyRules(work, from, anchor.file, op.source);
+  const rules = from === anchor.file ? [] : copyRules(work, from, anchor.file, op.source, needs);
   if (!Array.isArray(rules)) return rules;
   keep(work, anchor.file, index, inserted, true, ready.moved);
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);
   return 'done';
 }
 
+/**
+ * A thing is one box (ADR 0104): whether `target` is the root a thing's component returns and
+ * holds more than one element, so that without it the thing would return a fragment.
+ */
+function holdsMany(target: Found): boolean {
+  const thing = thingOfFile(target.file);
+  if (thing === null || !returnedAt(target.text, target.at, thing)) return false;
+  const children = childrenOf(target.text, target.at) ?? [];
+  return children.filter((child) => child.kind === 'element').length > 1;
+}
+
 /** An op on one element that needs nothing but the engine: remove, unwrap. */
 async function treeOp(work: Work, index: number, id: string, op: TreeOp): Promise<OpResult> {
   const target = await locate(work, id);
   if (!('at' in target)) return target;
+  if (op.op === 'unwrapElement' && holdsMany(target)) return { refused: 'thing-root' };
   const applied = engine(target.file, target.text, { target: target.at }, op, work);
   if (!('moved' in applied)) return applied;
   keep(work, target.file, index, applied, false);
@@ -393,6 +294,31 @@ async function sectionOp(
   return 'done';
 }
 
+/**
+ * `addThing`, `placeThing`, `removeThing`, `unmarkThing`: the board file and a thing's files (plan 30). A thing
+ * added by this request has its root's place kept, so a later op of the request can insert into it.
+ */
+async function boardOp(
+  work: Work,
+  index: number,
+  op: OpOf<'addThing' | 'placeThing' | 'removeThing' | 'unmarkThing'>,
+): Promise<OpResult> {
+  const current = (file: string): string | undefined => stateOf(work, file).text ?? undefined;
+  const result = applyBoardOp({ drafts: work.deps.drafts }, work.slug, work.version, op, current);
+  if ('refused' in result) return { refused: result.refused };
+  for (const { file, text } of result.files) {
+    if (file.endsWith('.tsx')) await startOf(work, file);
+    if (stateOf(work, file).text !== text) commit(work, file, index, text, () => null);
+    // `addThing` refuses a file that is there, so this text is the template (`thingTsx`): its one
+    // element is the root it returns. Any other root is read (`returnedAt`), never taken by place.
+    const root = text === null ? -1 : text.indexOf('<div');
+    if (op.op === 'addThing' && file.endsWith('.tsx') && root >= 0) {
+      work.track.set(`board/${op.name}:div`, { file, at: root, tag: 'div', own: false });
+    }
+  }
+  return 'done';
+}
+
 export function applyStructural(work: Work, index: number, op: ShapeOp): Promise<OpResult> {
   switch (op.op) {
     case 'moveElement':
@@ -417,6 +343,11 @@ export function applyStructural(work: Work, index: number, op: ShapeOp): Promise
     case 'removeItem':
     case 'setItemText':
       return applyListOp(work, index, op);
+    case 'addThing':
+    case 'placeThing':
+    case 'removeThing':
+    case 'unmarkThing':
+      return boardOp(work, index, op);
     default:
       return sectionOp(work, index, op);
   }

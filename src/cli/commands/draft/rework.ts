@@ -10,7 +10,7 @@ import {
   type StartReworkInput,
   type StartReworkResult,
 } from '../../../checks/index.ts';
-import type { DraftStore } from '../../../drafts/index.ts';
+import { type DraftStore, markWriting } from '../../../drafts/index.ts';
 import type { KitStore } from '../../../kit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
 import { columns } from '../../output/columns.ts';
@@ -81,7 +81,9 @@ export function createReworkCommand(deps: ReworkCommandDeps): Command {
           const source = sourceOf(ctx);
           const kit = ctx.flags.kit ?? projectKitId(deps.kits, ctx);
           const input = { slug, title: ctx.flags.title ?? slug, kit, source };
-          return { view: 'new', ...(await deps.start(ctx.cwd, input, ctx.t)) };
+          const started = await deps.start(ctx.cwd, input, ctx.t);
+          markWriting(drafts, slug, 1);
+          return { view: 'new', ...started };
         }
         case 'propose': {
           const slug = slugAt(ctx, 1);

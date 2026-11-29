@@ -128,6 +128,8 @@ export type PillPorts = {
   step(by: -1 | 1): void;
   discard(): void;
   apply(): void;
+  /** Lays every variant of the request out on the board. */
+  layOut(): void;
 };
 
 export type VariantPill = {
@@ -153,12 +155,14 @@ export function createVariantPill(ports: PillPorts): VariantPill {
   const sep = el('span', 'k-sep');
   sep.setAttribute('role', 'separator');
   sep.setAttribute('aria-orientation', 'vertical');
+  const layOut = el('button', 'k-btn', text('ai.layOut'));
+  layOut.type = 'button';
   const discard = el('button', 'k-btn', text('seltools.discard'));
   discard.type = 'button';
   const apply = el('button', 'k-btn k-btn-primary var-apply', text('seltools.apply'));
   apply.type = 'button';
-  element.append(prev, count, next, sep, discard, apply);
-  const buttons = [prev, next, discard, apply];
+  element.append(prev, count, next, sep, layOut, discard, apply);
+  const buttons = [prev, next, layOut, discard, apply];
   for (const button of buttons) button.tabIndex = button === apply ? 0 : -1;
   roveButtons(element, () => buttons);
 
@@ -169,6 +173,9 @@ export function createVariantPill(ports: PillPorts): VariantPill {
   });
   next.addEventListener('click', () => {
     if (!off(next)) ports.step(1);
+  });
+  layOut.addEventListener('click', () => {
+    if (!off(layOut)) ports.layOut();
   });
   discard.addEventListener('click', () => ports.discard());
   apply.addEventListener('click', () => {
@@ -186,6 +193,7 @@ export function createVariantPill(ports: PillPorts): VariantPill {
       const ready = view.ref.ready && !busy;
       apply.setAttribute('aria-disabled', String(!ready));
       apply.title = view.reason ?? view.ref.label;
+      layOut.setAttribute('aria-disabled', String(busy));
     },
   };
 }

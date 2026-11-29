@@ -36,8 +36,11 @@ export type LiveLoopDeps = LiveTools & {
 };
 
 export type LiveLoop = {
-  /** The edit API's `beforeWrite`: these files of this version are about to get these ETags. */
-  expect(slug: string, version: number, etags: Record<string, string>): void;
+  /**
+   * The edit API's `beforeWrite`: these files of this version are about to get these ETags, by a
+   * request of this tab.
+   */
+  expect(slug: string, version: number, etags: Record<string, string>, tab?: string): void;
   /**
    * A draft page opened: the draft is built once in this process, quietly. A build made by an older
    * frame runtime (kitvas was updated, or its frame code changed) is made again, so the page never
@@ -81,7 +84,7 @@ export function startLiveLoop(deps: LiveLoopDeps): LiveLoop {
   let closing: Promise<void> | undefined;
   const opened = new Set<string>();
   return {
-    expect: (slug, version, etags) => watcher.expect(slug, version, etags),
+    expect: (slug, version, etags, tab) => watcher.expect(slug, version, etags, tab),
     opened(slug) {
       if (opened.has(slug)) return;
       opened.add(slug);

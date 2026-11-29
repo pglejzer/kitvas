@@ -424,6 +424,36 @@ test('nothing moves into a slot or out of it, but its own elements move inside i
   assert.equal(out, null);
 });
 
+test('a moved element never goes into a list item it was not in, which would copy it', () => {
+  // `<ul><li><Link/></li>{links.map(() => <li><Link/></li>)}</ul>`: the first li is plain.
+  const mapped = 'S:ul/li.2';
+  const link = node(`${mapped}/Link`, box(110, 10, 60, 20));
+  const item = node(mapped, box(100, 0, 80, 40), { children: [child(link.id, link.box)] });
+  const plain = node('S:ul/li', box(10, 0, 80, 40));
+  const list = node('S:ul', box(0, 0, 400, 40), {
+    flow: { axis: 'row', reverse: false },
+    children: [child(plain.id, plain.box), child(item.id, item.box)],
+  });
+  const entries = entriesOf(
+    entry(link.id, { lists: [mapped], accepts: false }),
+    entry(item.id, { movable: false, item: true, lists: [mapped] }),
+    entry(plain.id),
+    entry(list.id),
+  );
+  const chain = [link, item, list];
+  // An element from outside the list: not beside the template's Link, not inside its li.
+  const outside = source({ dragged: new Set(['S:Overview']), lists: [] });
+  const slot = chooseSlot({ x: 112, y: 15 }, chain, outside, entries);
+  assert.ok(slot === null || !slot.anchor.startsWith(mapped), JSON.stringify(slot));
+  // A part of that item still moves inside it; an insert from the palette may go in.
+  const part = source({ dragged: new Set([`${mapped}/Badge`]), lists: [mapped] });
+  assert.deepEqual(where(chooseSlot({ x: 112, y: 15 }, chain, part, entries)), [link.id, 'before']);
+  assert.deepEqual(where(chooseSlot({ x: 112, y: 15 }, chain, source(), entries)), [
+    link.id,
+    'before',
+  ]);
+});
+
 // Leaving a container (ADR 0066).
 
 test('near a box is inside it, or within the reach outside it', () => {

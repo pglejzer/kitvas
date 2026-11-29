@@ -104,8 +104,8 @@ function projectDraft(name: FixtureName) {
         ...tools,
         bundler: {
           ...tools.bundler,
-          bundle: async (input) => {
-            const result = await tools.bundler.bundle(input);
+          draftPart: async (input) => {
+            const result = await tools.bundler.draftPart(input);
             during();
             return result;
           },
@@ -326,9 +326,9 @@ test('an npm kit: the package, its stylesheet and its provider from the project'
     const css = acme.read('build', 'css', 'index.css');
     assert.ok(css.includes('--kit-color-ink: var(--acme-color-ink);'));
     assert.ok(css.includes('.acme-button--solid'));
-    const js = acme.read('build', 'js', 'index.js');
-    assert.ok(js.includes('acme-root'));
-    assert.ok(js.includes('"sections/Signup:div/Button"'));
+    // The package is in the vendor part, the draft's ids in its own.
+    assert.ok(acme.read('build', 'js', 'vendor.js').includes('acme-root'));
+    assert.ok(acme.read('build', 'js', 'index.js').includes('"sections/Signup:div/Button"'));
 
     const catalog = await acme.catalog();
     assert.deepEqual(catalog.errors, []);

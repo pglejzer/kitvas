@@ -13,11 +13,15 @@ import {
   type Press,
   passed,
   type Session,
-  samePlace,
   THRESHOLD,
 } from '../../../client/frame/drag/session.ts';
 import type { ListSlot } from '../../../client/frame/drag/slots/item-slots.ts';
-import type { Box, Point, Slot } from '../../../client/frame/drag/slots/slots.ts';
+import {
+  type Box,
+  type Point,
+  type Slot,
+  samePlace,
+} from '../../../client/frame/drag/slots/slots.ts';
 import { samePath } from '../../../src/shared/values/paths.ts';
 
 const at = (x: number, y: number): Point => ({ x, y });
@@ -132,6 +136,10 @@ function bench(): Bench {
       itemPreviews.push({ source, slot });
       log.push('previewItem');
     },
+    // Every point here is in the view: a drag carried out is `drag/carry.test.ts`.
+    view: () => box(0, 0, 1000, 1000),
+    down: () => ({ buttons: 1, alt: false }),
+    frame: () => undefined,
   });
   return { session, posted, log, shown, around, outlines, previews, itemPreviews, asked, set };
 }

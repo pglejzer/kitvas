@@ -7,6 +7,7 @@
 // element shows every row; several show the rows they share, and a group without one is left out.
 
 import type { StyleProperty } from '../../../../../src/edit/index.ts';
+import { type ArrangeHow, allThingRoots } from '../../board/board-ops.ts';
 import { partTarget } from '../../structure/list-parts.ts';
 import { sharedProperties } from '../../style/ops.ts';
 import { text } from '../../texts.ts';
@@ -33,6 +34,7 @@ import {
 import { layoutRows } from '../groups/layout-rows.ts';
 import { type Env, propRows, textRow } from '../groups/rows.ts';
 import { styleRow } from '../groups/style.ts';
+import { arrangeRowView } from './arrange-row.ts';
 import { headerView } from './header.ts';
 import { sourceStrip } from './source-strip.ts';
 import { suggestActions, suggestView } from './suggest.ts';
@@ -48,6 +50,8 @@ export type PanelUi = {
   scope: { chosen: boolean; pick(mode: 'all' | 'item'): void };
   /** The live finding of a rule on the selected element, for Accessibility's links. */
   finding: FindingOf;
+  /** The arranging row of several things (plan 31): align, distribute, tidy up. */
+  arrange(how: ArrangeHow): void;
 };
 
 /**
@@ -180,6 +184,11 @@ export function propsView(env: Env, ui: PanelUi): PropsView {
   }
   if (env.scope !== null) {
     head.push(scopeBarView({ ...env.scope, chosen: ui.scope.chosen, pick: ui.scope.pick }));
+  }
+  // Two or more things of the board: align, distribute, tidy up (plan 31).
+  const { selection, structure } = env.state;
+  if (selection.length >= 2 && allThingRoots(structure, selection)) {
+    head.push(arrangeRowView(selection.length, ui.arrange));
   }
   // Spec 4d, goal 6: a plain element a kit component covers; one element only.
   const offer = single ? suggestView(env.inspected, suggestActions(env)) : null;

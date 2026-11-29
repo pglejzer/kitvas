@@ -1,13 +1,22 @@
 // What a subtree takes with it when it leaves its place (spec 4b, decisions 6 and 9; plan 14,
-// task B4): the SCSS rules of the classes it writes, and the check that every name it reads still
-// names the same thing where it lands. Nothing here reads a file: the request pipeline hands in
-// the texts and writes what comes back with the rest of the request, all or nothing.
+// task B4; plan 31): the SCSS rules of the classes it writes, and what the names it reads need
+// where it lands (`../../domain/carry/`: their imports and declarations come along). Nothing here
+// reads a file: the request pipeline hands in the texts and writes what comes back with the rest
+// of the request, all or nothing.
 //
-// The sections' SCSS files end up in one stylesheet, so a rule styles its class wherever the class
-// is written. Carrying the rule keeps a section's styles in its own file (a section copied into
-// another draft takes them along); it never changes the page's look by itself. That is also why a
-// rule that cannot be carried (a target without SCSS) simply stays where it is.
+// The sections' SCSS files end up in one stylesheet, so a top-level rule (and one joined as
+// `&__part`) styles its class wherever the class is written. Carrying it keeps a section's styles
+// in its own file (a section copied into another draft takes them along); it never changes the
+// page's look by itself. That is also why such a rule that cannot be carried (a target without
+// SCSS) simply stays where it is. A rule nested in another class's rule
+// (`.stats { .stats__card { … } }`) styles its class only inside that class, which a thing on the
+// board is not in: into a thing (plan 31) those rules come too, nested in the thing's root rule,
+// for the classes the subtree writes and the ones of the declarations the carry brings along.
+// They are copied, never cut, and so are the top-level rules into a thing: one taken out of its
+// place in the section's file could not come back to it, and Put back must give the section's
+// SCSS back byte for byte.
 
+import { type Needs, readNeeds } from '../../domain/carry/reads.ts';
 import {
   elementSpan,
   freeIdentifiers,
@@ -15,7 +24,9 @@ import {
   wholeElement,
 } from '../../domain/structure/subtree.ts';
 import { listRules, readRule } from '../../domain/style/apply-scss.ts';
-import { eolAt, eolBefore } from '../../domain/style/scss-reader.ts';
+import { eolAt, eolBefore, statements, withoutComments } from '../../domain/style/scss-reader.ts';
+import { readRules } from '../../domain/style/scss-rules.ts';
+import { slotBefore } from '../../domain/style/scss-write.ts';
 import { newlineOf, withNewline } from '../../domain/tsx/format.ts';
 import { usedKitComponents } from '../../domain/tsx/kit-imports.ts';
 import { openingTags, readTag } from '../../domain/tsx/tsx-reader.ts';
@@ -26,15 +37,14 @@ export type CarryInput = {
   sourceText: string;
   /** The source section's SCSS; `null` when it has none (a sketch). */
   sourceScss: string | null;
-  /** The TSX the subtree goes into. */
-  targetText: string;
   targetScss: string | null;
   /** The moved element in `sourceText`: its `<` to the end of its closing tag. */
   subtree: Span;
-  /** The `<` of the anchor in `targetText`. */
-  targetAt: number;
-  /** The kit's component names: when given, the scope rule (`checkScope`) is checked first. */
-  kitNames?: ReadonlySet<string> | undefined;
+  /**
+   * Into a thing (plan 31): the declarations the carry brings along, as written. The rules of
+   * their classes come too, and so do the rules nested in the source's rules.
+   */
+  thing?: readonly string[] | undefined;
 };
 
 /** The new SCSS texts; each is the input itself when nothing changed there (`null` stays `null`). */
@@ -67,6 +77,12 @@ function writtenClasses(text: string, span: Span): string[] {
   return [...found];
 }
 
+/** The classes a carry takes the rules of: the subtree's, then those of what it brings along. */
+function classesOf(text: string, span: Span, brought: readonly string[] = []): string[] {
+  const more = brought.flatMap((piece) => writtenClasses(piece, { start: 0, end: piece.length }));
+  return [...new Set([...writtenClasses(text, span), ...more])];
+}
+
 const QUOTED = /"([^"\n]*)"|'([^'\n]*)'|`([^`]*)`/g;
 
 /**
@@ -94,9 +110,6 @@ function stillWrites(text: string, name: string): boolean {
 }
 
 // ---- Rules ---------------------------------------------------------------------------------------
-
-const ruleText = (scss: string, rule: RuleView): string =>
-  scss.slice(rule.span.start, rule.span.end);
 
 /** A rule as it reads, whatever its line endings and spacing: two rules alike style alike. */
 const canonical = (rule: string): string =>
@@ -157,58 +170,124 @@ function mentionedElsewhere(scss: string, rule: RuleView): boolean {
   return new RegExp(`\\.${escapeRegExp(rule.className)}(?![\\w-])`).test(rest);
 }
 
+const CLASS_SELECTOR = /^\.(-?[A-Za-z_][A-Za-z0-9_-]*)$/;
+
+/** A rule of the source a carry takes: its class, its text, and whether it is a nested one. */
+type Taken = { className: string; span: Span; nested: boolean };
+
+/**
+ * The rules of the classes `wanted` written right inside a top-level rule of another class, each
+ * with one class as its selector (`.stats { .stats__card { … } }`), in file order. A rule inside
+ * the rule of a wanted class comes along in that rule's own text.
+ */
+function nestedRules(scss: string, wanted: ReadonlySet<string>): Taken[] {
+  const found: Taken[] = [];
+  for (const outer of readRules(scss)) {
+    if (outer.parent !== null || wanted.has(outer.view.className)) continue;
+    for (const inner of statements(scss, outer.open, outer.close)) {
+      const prelude = inner.block === null ? '' : withoutComments(scss, inner.start, inner.stop);
+      const className = CLASS_SELECTOR.exec(prelude.trim())?.[1];
+      if (className === undefined || !wanted.has(className)) continue;
+      found.push({ className, span: { start: inner.start, end: inner.end }, nested: true });
+    }
+  }
+  return found;
+}
+
+/** The target's rule of `name` already there, of the kind a rule `nested` or not is written as. */
+function spanThere(scss: string, name: string, nested: boolean): Span | null | 'ambiguous' {
+  if (!nested) {
+    const rule = readRule(scss, name);
+    return rule === null || rule === 'ambiguous' ? rule : rule.span;
+  }
+  const [one, ...more] = nestedRules(scss, new Set([name]));
+  return more.length > 0 ? 'ambiguous' : (one?.span ?? null);
+}
+
+/**
+ * `rules` (each from its selector to its `}`) at the end of the body of the file's first rule, a
+ * thing's root rule (`thingScss`), each on lines of its own after a blank line. `null` when the
+ * file has no rule, or its body cannot take a rule there (a last declaration without its `;`, a
+ * closing brace without a line of its own).
+ */
+function nestInRoot(
+  scss: string,
+  rules: readonly string[],
+  eol: string,
+  unit: string,
+): string | null {
+  const root = readRules(scss).find((rule) => rule.parent === null);
+  if (root === undefined || !root.closed || root.dangling) return null;
+  const slot = slotBefore(scss, root, root.close);
+  if (!slot.lines) return null;
+  const lead = (at: number): string => (slot.lead || at > 0 ? eol : '');
+  const written = rules.map((rule, at) => `${lead(at)}${unit}${rule}${eol}`).join('');
+  return scss.slice(0, slot.at) + written + scss.slice(slot.at);
+}
+
 type Copied = { scss: string | null; carried: string[] } | { refused: Refusal };
 
 /**
- * The source's rules of `classes`, added to the end of the target in the order the source writes
- * them. `carried`: the classes whose rule the target has now, copied or already there alike. A
- * class with two rules on either side is `ambiguous`; another rule of the same name in the target
- * is a `class-clash`.
+ * The source's rules of `classes`, added to the target in the order the source writes them: a
+ * top-level one at its end and, into a thing (`thing`), one nested in another class's rule
+ * (`nestedRules`) into the thing's root rule (`nestInRoot`; `not-found` when none can take it).
+ * `carried`: the classes whose top-level rule the target has now, copied or already there alike.
+ * A class with two rules on either side is `ambiguous`; another rule of the same name in the
+ * target is a `class-clash`.
  */
 function copyRules(
   classes: readonly string[],
   sourceScss: string | null,
   targetScss: string | null,
+  thing: boolean,
 ): Copied {
   if (sourceScss === null || targetScss === null || classes.length === 0) {
     return { scss: targetScss, carried: [] };
   }
   const wanted = new Set(classes);
-  const rules = listRules(sourceScss).filter((rule) => wanted.has(rule.className));
+  const top = listRules(sourceScss)
+    .filter((rule) => wanted.has(rule.className))
+    .map((rule): Taken => ({ className: rule.className, span: rule.span, nested: false }));
+  const rules = thing ? [...top, ...nestedRules(sourceScss, wanted)] : top;
   const eol = targetScss.includes('\n') ? newlineOf(targetScss) : newlineOf(sourceScss);
   const unit = indentOf(sourceScss) ?? '  ';
   const targetUnit = indentOf(targetScss) ?? unit;
   let scss = targetScss;
   const carried: string[] = [];
+  const nested: string[] = [];
+  const seen = new Set<string>();
   for (const rule of rules) {
-    if (carried.includes(rule.className)) return { refused: 'ambiguous' };
-    const there = readRule(scss, rule.className);
+    if (seen.has(rule.className)) return { refused: 'ambiguous' };
+    seen.add(rule.className);
+    const there = spanThere(scss, rule.className, rule.nested);
     if (there === 'ambiguous') return { refused: 'ambiguous' };
-    const text = ruleText(sourceScss, rule);
-    if (there === null) {
-      scss = appendRule(scss, retab(withNewline(text, eol), unit, targetUnit), eol);
-    } else if (canonical(ruleText(scss, there)) !== canonical(text)) {
+    const text = sourceScss.slice(rule.span.start, rule.span.end);
+    if (there !== null && canonical(scss.slice(there.start, there.end)) !== canonical(text)) {
       return { refused: 'class-clash' };
     }
-    carried.push(rule.className);
+    const written = retab(withNewline(text, eol), unit, targetUnit);
+    if (there === null && rule.nested) nested.push(written);
+    else if (there === null) scss = appendRule(scss, written, eol);
+    if (!rule.nested) carried.push(rule.className);
   }
-  return { scss, carried };
+  if (nested.length === 0) return { scss, carried };
+  const into = nestInRoot(scss, nested, eol, targetUnit);
+  return into === null ? { refused: 'not-found' } : { scss: into, carried };
 }
 
 /**
  * A move of `subtree` out of its section (decision 9): every class it writes in a string
- * `className` whose rule the source SCSS has is copied to the end of the target SCSS, unless
- * the target has that rule already, and the rule leaves the source when nothing left there
- * writes the class and no other selector of the source names it.
+ * `className` (into a thing, and every class of what the carry brings along) whose rule the
+ * source SCSS has is copied to the target SCSS, unless the target has that rule already. Between
+ * sections a top-level rule leaves the source when nothing left there writes the class and no
+ * other selector of the source names it; into a thing every rule stays, so Put back writes none.
  */
 export function carryAcross(input: CarryInput): Carried | { refused: Refusal } {
-  const { sourceText, sourceScss, targetText, targetScss, subtree, targetAt, kitNames } = input;
-  if (kitNames !== undefined) {
-    const scope = checkScope(sourceText, subtree, targetText, targetAt, kitNames);
-    if (scope !== null) return { refused: scope };
-  }
-  const copied = copyRules(writtenClasses(sourceText, subtree), sourceScss, targetScss);
+  const { sourceText, sourceScss, targetScss, subtree, thing } = input;
+  const classes = classesOf(sourceText, subtree, thing);
+  const copied = copyRules(classes, sourceScss, targetScss, thing !== undefined);
   if ('refused' in copied) return copied;
+  if (thing !== undefined) return { targetScss: copied.scss, sourceScss };
   const left = sourceText.slice(0, subtree.start) + sourceText.slice(subtree.end);
   let source = sourceScss;
   for (const name of copied.carried) {
@@ -221,17 +300,20 @@ export function carryAcross(input: CarryInput): Carried | { refused: Refusal } {
 }
 
 /**
- * A copy of `source` (a copied or cut subtree pasted, a duplicate) into another section: the
- * rules of its classes come along from the SCSS of the file it was copied from (`insertElement`'s
- * `from`), and that SCSS stays as it is.
+ * A copy of `source` (a copied or cut subtree pasted, a duplicate) into another section or a
+ * thing: the rules of its classes (and into a thing, of what it brings along: `CarryInput`'s
+ * `thing`) come along from the SCSS of the file it was copied from (`insertElement`'s `from`),
+ * and that SCSS stays as it is.
  */
 export function carryCopy(input: {
   source: string;
   fromScss: string | null;
   targetScss: string | null;
+  thing?: readonly string[] | undefined;
 }): { targetScss: string | null } | { refused: Refusal } {
-  const whole = { start: 0, end: input.source.length };
-  const copied = copyRules(writtenClasses(input.source, whole), input.fromScss, input.targetScss);
+  const { source, fromScss, targetScss, thing } = input;
+  const classes = classesOf(source, { start: 0, end: source.length }, thing);
+  const copied = copyRules(classes, fromScss, targetScss, thing !== undefined);
   return 'refused' in copied ? copied : { targetScss: copied.scss };
 }
 
@@ -278,45 +360,76 @@ function portable(
 }
 
 /**
- * Whether the subtree `subtree` of `text` may go to `targetAt` in `targetText` (decision 6). In
- * its own function body (`functionBodyOf`) anything goes: every name it reads is there. Into
- * another function or another file it may name only kit components, HTML tags and literals:
- * another name is `scope`, a capitalised tag that is not the kit's is `unknown-component`.
+ * What the subtree `subtree` of `text` needs where it lands (decision 6, plan 31). `here`: the
+ * anchor's `<` when it stays in its file, `null` for another file. In its own function body
+ * (`functionBodyOf`) it needs nothing: `null`, as every name it reads is there. Anywhere else
+ * what it reads comes along (`readNeeds`); only a move into another file passes the copy's `path`
+ * of a `.map` around it.
  */
-export function checkScope(
-  text: string,
-  subtree: Span,
-  targetText: string,
-  targetAt: number,
-  kitNames: ReadonlySet<string>,
-): Refusal | null {
-  const sameFile = text === targetText;
-  if (sameFile && sameSpan(functionBodyOf(text, subtree.start), functionBodyOf(text, targetAt))) {
-    return null;
+export function moveNeeds(input: {
+  text: string;
+  subtree: Span;
+  here: number | null;
+  path: readonly number[] | undefined;
+  kitNames: ReadonlySet<string>;
+}): Needs | { refused: Refusal } | null {
+  const { text, subtree, here, kitNames } = input;
+  const body = functionBodyOf(text, subtree.start);
+  if (here !== null && sameSpan(body, functionBodyOf(text, here))) return null;
+  const path = here === null ? input.path : undefined;
+  return readNeeds({ text, span: subtree, path, kitNames });
+}
+
+/** Each place `element` is written whole in `text` as an element. */
+function writtenAt(text: string, element: string): Span[] {
+  const spans: Span[] = [];
+  for (let at = text.indexOf(element); at >= 0; at = text.indexOf(element, at + 1)) {
+    const span = elementSpan(text, at);
+    if (span?.end === at + element.length) spans.push(span);
   }
-  return portable(text, subtree, kitNames, usedKitComponents(text, kitNames), targetText);
+  return spans;
+}
+
+/**
+ * What a pasted copy (`insertElement`'s `source`) needs where it lands (plan 31), read where the
+ * file it came from (`fromText`) writes it when it writes it once, with the copy's `path` there;
+ * else (it was cut, or is written several times) as if it stood after that file's last statement,
+ * outside every function, so only what the module holds can come along.
+ */
+export function copyNeeds(input: {
+  fromText: string;
+  source: string;
+  path: readonly number[] | undefined;
+  kitNames: ReadonlySet<string>;
+}): Needs | { refused: Refusal } {
+  const { fromText, source, path, kitNames } = input;
+  const whole = wholeElement(source);
+  if (whole === null) return { refused: 'invalid' };
+  const element = source.slice(whole.start, whole.end);
+  const [only, ...more] = writtenAt(fromText, element);
+  if (only !== undefined && more.length === 0) {
+    return readNeeds({ text: fromText, span: only, path, kitNames });
+  }
+  const text = `${fromText}\n;${element}`;
+  const span = { start: text.length - element.length, end: text.length };
+  return readNeeds({ text, span, path: undefined, kitNames });
 }
 
 /** The target holds the pasted element itself in the function body of `at`: a copy from there. */
 function copiedHere(element: string, target: { text: string; at: number }): boolean {
   const body = functionBodyOf(target.text, target.at);
-  let at = target.text.indexOf(element);
-  while (at >= 0) {
-    const span = elementSpan(target.text, at);
-    if (span?.end === at + element.length && sameSpan(functionBodyOf(target.text, at), body)) {
-      return true;
-    }
-    at = target.text.indexOf(element, at + 1);
-  }
-  return false;
+  return writtenAt(target.text, element).some((span) =>
+    sameSpan(functionBodyOf(target.text, span.start), body),
+  );
 }
 
 /**
- * Whether pasted JSX (`insertElement`'s `source`) may go in (decision 6): it must read as one
- * element or one fragment (else `invalid`), and it names only kit components, HTML tags and
- * literals, as a move into another file. With `target` (its text and the anchor's `<`), a copy
- * of an element the same function body still holds may read that body's names, and a kit name
- * the target binds itself is refused. Compiling the result is the pipeline's own check.
+ * Whether pasted JSX (`insertElement`'s `source`) may go in as it is (decision 6): it must read as
+ * one element or one fragment (else `invalid`), and it names only kit components, HTML tags and
+ * literals. With `target` (its text and the anchor's `<`), a copy of an element the same function
+ * body still holds may read that body's names, and a kit name the target binds itself is refused.
+ * A copy that names more brings it from its file (`copyNeeds`). Compiling the result is the
+ * pipeline's own check.
  */
 export function checkPaste(
   source: string,

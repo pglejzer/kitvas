@@ -21,6 +21,21 @@ function button(
   return element;
 }
 
+/**
+ * What the banner says and whether it offers "Keep mine": only where the request can write over
+ * the file. A place that is gone cannot be written; an undo's or a redo's hunks (`patch`) over a
+ * file someone changed since cannot be forced either, so the step is said to be out of reach.
+ */
+export function conflictChoice(conflict: Conflict): {
+  note: 'conflict.changed' | 'conflict.gone' | 'conflict.stale';
+  mine: boolean;
+} {
+  const { reason, index } = conflict.outcome;
+  if (reason === 'gone') return { note: 'conflict.gone', mine: false };
+  if (conflict.gesture.ops[index]?.op === 'patch') return { note: 'conflict.stale', mine: false };
+  return { note: 'conflict.changed', mine: true };
+}
+
 export function mountConflict(ctx: EditorContext): void {
   const host = ctx.panel.querySelector<HTMLElement>('[data-edit="conflict"]');
   if (!host) return;
@@ -41,25 +56,23 @@ export function mountConflict(ctx: EditorContext): void {
     shown = conflict;
     body.replaceChildren();
     if (!conflict) return;
-    const { reason, file } = conflict.outcome;
+    const { file } = conflict.outcome;
+    const { note: said, mine } = conflictChoice(conflict);
     const title = document.createElement('strong');
     title.className = 'conflict-title';
     title.textContent = text('conflict.title');
     const note = document.createElement('p');
     note.className = 'conflict-text';
-    note.textContent = text(reason === 'gone' ? 'conflict.gone' : 'conflict.changed', { file });
+    note.textContent = text(said, { file });
     const choices = document.createElement('div');
     choices.className = 'conflict-actions';
-    // A place that is gone cannot be written over: only "keep theirs" is offered.
-    if (reason === 'changed') {
+    if (mine) {
       choices.append(
         button(text('conflict.keepMine'), 'mine', true, () => void ctx.history.keepMine()),
       );
     }
     choices.append(
-      button(text('conflict.keepTheirs'), 'theirs', reason !== 'changed', () =>
-        ctx.history.keepTheirs(),
-      ),
+      button(text('conflict.keepTheirs'), 'theirs', !mine, () => ctx.history.keepTheirs()),
     );
     body.append(title, note, choices);
     for (const item of choices.querySelectorAll('button')) item.disabled = busy;

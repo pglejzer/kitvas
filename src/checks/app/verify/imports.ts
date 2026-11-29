@@ -90,7 +90,6 @@ export async function importsStep({ loaded, dir, bundler }: ImportsInput): Promi
     workingDir: dir,
     entry: { name: IMPORT_PROBE, source: probe.source },
     alias: { '@kit': entryFile(loaded) },
-    ids: {},
     project: loaded.project,
     resolve: kit.resolve,
   });

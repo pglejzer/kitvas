@@ -1,7 +1,9 @@
 // The cards of the canvas as the editor sees them (spec 4c, goal 4; plan 16, task B): every card's
 // frame, and the edit card, the one the person last worked in, whose width the edits are for. The
 // draft page makes the list before the editor starts and adds and removes cards in it; the
-// editor's bridge finds it by the card of the width shown (`cardsOf`). Pure: no DOM.
+// editor's bridge finds it by the card of the width shown (`cardsOf`). A thing of the board is a
+// card too, whose frame draws that thing alone: the page's tree is told by a card of the page
+// (`page`). Pure: no DOM.
 
 import type { Frame } from '../frames.ts';
 
@@ -12,6 +14,13 @@ export type CardSource = {
   edit(): Frame;
   /** Makes `frame` the edit card; a frame that is no card changes nothing. */
   setEdit(frame: Frame): void;
+  /**
+   * The card that tells the page's tree: the edit card, or the card of the page worked in before
+   * it while the edit card is a thing of the board.
+   */
+  page(): Frame;
+  /** The thing of the board a card's frame draws alone; `null` for a card of the page. */
+  thing(frame: Frame): string | null;
   /** The card whose messages carry `channel`. */
   byChannel(channel: string): Frame | undefined;
   /** A card's width in CSS pixels, as its frame is sized now. */
@@ -21,7 +30,8 @@ export type CardSource = {
 };
 
 export type CardList = CardSource & {
-  add(frame: Frame): void;
+  /** A card of the page, or with `thing` the frame of that thing of the board. */
+  add(frame: Frame, thing?: string): void;
   remove(frame: Frame): void;
   /** A card's width changed: the listeners hear it. */
   changed(): void;
@@ -42,8 +52,14 @@ export function createCardList(
   widthOf: (frame: Frame) => number = frameWidth,
 ): CardList {
   const cards: Frame[] = [lead];
+  const things = new Map<Frame, string>();
   const listeners = new Set<() => void>();
   let edit = lead;
+  let page = lead;
+  const work = (frame: Frame): void => {
+    edit = frame;
+    if (!things.has(frame)) page = frame;
+  };
   const tell = (): void => {
     for (const listener of [...listeners]) listener();
   };
@@ -52,9 +68,11 @@ export function createCardList(
     edit: () => edit,
     setEdit(frame) {
       if (frame === edit || !cards.includes(frame)) return;
-      edit = frame;
+      work(frame);
       tell();
     },
+    page: () => page,
+    thing: (frame) => things.get(frame) ?? null,
     byChannel: (channel) => cards.find((card) => card.channel === channel),
     widthOf,
     onChange(listener) {
@@ -63,16 +81,19 @@ export function createCardList(
         listeners.delete(listener);
       };
     },
-    add(frame) {
+    add(frame, thing) {
       if (cards.includes(frame)) return;
       cards.push(frame);
+      if (thing !== undefined) things.set(frame, thing);
       tell();
     },
     remove(frame) {
       if (frame === lead || !cards.includes(frame)) return;
       cards.splice(cards.indexOf(frame), 1);
+      things.delete(frame);
       // A card that goes takes the edits back to the card of the width shown.
-      if (edit === frame) edit = lead;
+      if (page === frame) page = lead;
+      if (edit === frame) work(lead);
       tell();
     },
     changed: tell,

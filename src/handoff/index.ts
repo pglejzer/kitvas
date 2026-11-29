@@ -3,7 +3,9 @@
 
 export * from './app/code/brief.ts';
 export * from './app/code/compare.ts';
+export * from './app/code/env.ts';
 export * from './app/code/list-project.ts';
+export * from './app/code/new-folder.ts';
 export * from './app/code/read-target.ts';
 export * from './app/figma/assets.ts';
 export * from './app/figma/bundle.ts';
@@ -12,6 +14,7 @@ export * from './app/record.ts';
 export * from './app/states.ts';
 export * from './domain/code/brief.ts';
 export * from './domain/code/compare.ts';
+export * from './domain/code/env.ts';
 export * from './domain/code/fit.ts';
 export * from './domain/code/ignore.ts';
 export * from './domain/code/listing.ts';
@@ -28,3 +31,4 @@ export * from './domain/figma/tree.ts';
 export * from './domain/figma/variables.ts';
 export * from './domain/record.ts';
 export type * from './ports/handoff-files.ts';
+export type * from './ports/probes.ts';

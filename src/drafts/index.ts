@@ -1,5 +1,6 @@
 // Public API of the drafts module. Adapters are wired in src/main.ts, not exported here.
 
+export * from './app/board/board.ts';
 export * from './app/changed-at.ts';
 export * from './app/context.ts';
 export * from './app/craft-context.ts';
@@ -20,6 +21,7 @@ export * from './app/version-info.ts';
 export * from './app/view.ts';
 export * from './app/waivers.ts';
 export * from './app/why.ts';
+export * from './domain/board.ts';
 export * from './domain/craft-entry.ts';
 export * from './domain/draft.ts';
 export * from './domain/entry.ts';

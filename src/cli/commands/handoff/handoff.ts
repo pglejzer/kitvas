@@ -1,5 +1,5 @@
 // `kitvas handoff …`: a finished draft to Figma (plan 21: `figma`, `sent`, `list`) and into the
-// project's code (plan 22: `target`, `brief`, `changes`, `compare`, `sent`). The router of the
+// project's code (plan 22: `target`, `brief`, `changes`, `compare`, `sent`; ADR 0097: `env`). The router of the
 // subcommands; each lives in its own file. `sent` keeps both kinds of send in the draft's record.
 
 import { KitvasError } from '../../../shared/index.ts';
@@ -13,6 +13,7 @@ import {
   runCompare,
   runTarget,
 } from './handoff-code.ts';
+import { type EnvCommandDeps, runEnv } from './handoff-env.ts';
 import {
   type FigmaCommandDeps,
   type FigmaView,
@@ -27,6 +28,7 @@ export const HANDOFF_SUBCOMMANDS = [
   'figma',
   'sent',
   'list',
+  'env',
   'target',
   'brief',
   'changes',
@@ -34,7 +36,7 @@ export const HANDOFF_SUBCOMMANDS = [
 ] as const;
 export type HandoffSubcommand = (typeof HANDOFF_SUBCOMMANDS)[number];
 
-export type HandoffDeps = FigmaCommandDeps & CodeCommandDeps;
+export type HandoffDeps = FigmaCommandDeps & CodeCommandDeps & EnvCommandDeps;
 export type HandoffView = FigmaView | CodeView;
 
 const isSubcommand = (text: string): text is HandoffSubcommand =>
@@ -62,6 +64,8 @@ export function createHandoffCommand(deps: HandoffDeps): Command {
           return runSent(deps, ctx);
         case 'list':
           return runList(deps, ctx);
+        case 'env':
+          return runEnv(deps, ctx);
         case 'target':
           return runTarget(deps, ctx);
         case 'brief':

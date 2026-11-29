@@ -71,6 +71,20 @@ test('elements rendered in a loop share the id of their source element', () => {
   );
 });
 
+test('the ids are read at each call: the map a later draft script sets counts at once', () => {
+  const scope = globalThis as Record<string, unknown>;
+  const before = scope.__KITVAS_IDS__;
+  const main = (): string => html(el('main', { children: 'x' }, at(1, 1)));
+  try {
+    scope.__KITVAS_IDS__ = { 'src/tsx/a.tsx:1:1': 'b:main' };
+    assert.equal(main(), '<main data-ks="b:main">x</main>');
+    scope.__KITVAS_IDS__ = undefined;
+    assert.equal(main(), '<main>x</main>');
+  } finally {
+    scope.__KITVAS_IDS__ = before;
+  }
+});
+
 test('kit components the draft renders are recorded with their plain props', () => {
   const scope = globalThis as Record<string, unknown>;
   scope.__KITVAS_KIT__ = { Button, ICONS: {} };

@@ -59,6 +59,11 @@ export type Env = {
   pickState(state: StyleState | null): void;
   /** An edit the editor will not write, shown as refused so Ask Claude can take it. */
   refuse(gesture: Gesture, reason: Refusal): void;
+  /**
+   * Edits go to every width, Default and All options from now on, the selection kept; `row` (a
+   * row key) gets the focus once the rows are drawn there.
+   */
+  toBase(row: string | null): void;
   /** The image picker's Upload control (task E); `onStored` gets the stored file's name. */
   upload(onStored: (file: string) => void): HTMLElement;
   /** Reads the selected elements again: a new image file is in the version now. */
@@ -121,7 +126,14 @@ export function makeRow(env: Env, key: string, aliases: string[], label: string)
   const note = env.notes.get(key);
   if (note) meta.append(el('span', 'props-hint', text(note)));
   if (env.refusal && [key, ...aliases].includes(env.refusal.key)) {
-    const problem = el('span', 'props-error', text(`props.reason.${env.refusal.reason}`));
+    // A pick the editor holds back by rule (ADR 0055) is no error: the quiet tone, not the fix one.
+    const rule = env.refusal.reason === 'prop-covered' || env.refusal.reason === 'kit-state-wins';
+    const problem = el(
+      'span',
+      rule ? 'props-hint' : 'props-error',
+      text(`props.reason.${env.refusal.reason}`),
+    );
+    problem.dataset.refusal = '';
     problem.setAttribute('role', 'status');
     meta.append(problem);
   }

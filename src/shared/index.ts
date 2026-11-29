@@ -2,6 +2,7 @@
 
 export * from './deps/deps.ts';
 export * from './deps/zod.ts';
+export * from './env/host.ts';
 export * from './env/node-version.ts';
 export * from './env/packages.ts';
 export * from './env/paths.ts';
@@ -17,6 +18,7 @@ export * from './settings/decision-warnings.ts';
 export * from './settings/decisions.ts';
 export * from './settings/project-file.ts';
 export * from './settings/workspace.ts';
+export * from './values/board.ts';
 export * from './values/colour.ts';
 export * from './values/guards.ts';
 export * from './values/names.ts';

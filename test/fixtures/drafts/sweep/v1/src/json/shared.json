@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "values": [
+    {
+      "id": "range",
+      "label": "Period",
+      "default": "30d",
+      "values": [
+        { "id": "7d", "label": "7 days" },
+        { "id": "30d", "label": "30 days" },
+        { "id": "90d", "label": "90 days" }
+      ]
+    },
+    { "id": "query", "label": "Search", "default": "" }
+  ]
+}

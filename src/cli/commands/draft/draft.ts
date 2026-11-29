@@ -12,6 +12,7 @@ import {
   listDeleted,
   listDrafts,
   loadDraft,
+  markWriting,
 } from '../../../drafts/index.ts';
 import { type KitStore, requireKit } from '../../../kit/index.ts';
 import { KitvasError, loadSettings, type Translate } from '../../../shared/index.ts';
@@ -116,7 +117,7 @@ export function createDraftCommand(deps: DraftDeps): Command {
       switch (sub) {
         case 'new': {
           const slug = slugAt(ctx, 1);
-          const kitId = projectKitId(deps.kits, ctx);
+          const kitId = ctx.flags.kit ?? projectKitId(deps.kits, ctx);
           const { kit, hash } = requireKit(deps.kits, kitId);
           const draft = createDraft(drafts, {
             slug,
@@ -124,6 +125,7 @@ export function createDraftCommand(deps: DraftDeps): Command {
             kit: { id: kit.id, version: kit.version, hash },
             now: new Date(),
           });
+          markWriting(drafts, slug, 1);
           return { view: 'new', draft, path: drafts.dir(slug) };
         }
         case 'list':
@@ -131,8 +133,12 @@ export function createDraftCommand(deps: DraftDeps): Command {
           return { view: 'list', drafts: listDrafts(drafts) };
         case 'show':
           return { view: 'show', draft: loadDraft(drafts, slugAt(ctx, 1)) };
-        case 'version':
-          return { view: 'version', ...addVersion(drafts, slugAt(ctx, 1), new Date()) };
+        case 'version': {
+          const slug = slugAt(ctx, 1);
+          const made = addVersion(drafts, slug, new Date());
+          markWriting(drafts, slug, made.version);
+          return { view: 'version', ...made };
+        }
         case 'delete': {
           const deleted = await deleteIn(deps.studio, ctx.cwd, drafts, slugAt(ctx, 1));
           return {

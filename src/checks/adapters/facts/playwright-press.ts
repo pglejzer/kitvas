@@ -3,7 +3,8 @@
 // a form gets another value, a search field gets text. Links, submit and reset buttons inside a form
 // and selects inside a form are never used. A `MutationObserver` on the body tells where the page
 // changed: inside the control's own scope (the control, or the group's parent) is `own`; anywhere
-// else, a dialog, a new address or focus that moved out of the scope is `page`; nothing is `none`.
+// else, a dialog, a new address, a scroll of the page or focus that moved out of the scope is
+// `page`; nothing is `none`.
 // It runs last in a visit: using the controls changes the page for good.
 //
 // The functions passed to `page.evaluate` use nothing from this module: they share state through
@@ -25,6 +26,8 @@ type Watch = {
   flags: { own: boolean; outside: boolean };
   before: Element | null;
   href: string;
+  /** Where the page was scrolled to when the watch started. */
+  scroll: { x: number; y: number };
   observer: MutationObserver;
 };
 type PressStore = {
@@ -33,7 +36,7 @@ type PressStore = {
 };
 type PressWindow = FactsWindow & { __KITVAS_PRESS__?: PressStore | undefined };
 type Listed = { kind: PressRead['kind']; at: number };
-type Seen = { own: boolean; outside: boolean; moved: boolean; address: boolean };
+type Seen = { own: boolean; outside: boolean; moved: boolean; address: boolean; scrolled: boolean };
 
 /**
  * Runs in the page: the controls to use, in document order and at most `cap`, kept for the next
@@ -167,20 +170,41 @@ export function startWatch(at: number): void {
     attributes: true,
     characterData: true,
   });
-  store.watch = { flags, before: document.activeElement, href: location.href, observer };
+  store.watch = {
+    flags,
+    before: document.activeElement,
+    href: location.href,
+    scroll: { x: window.scrollX, y: window.scrollY },
+    observer,
+  };
 }
 
-/** Runs in the page: what changed since `startWatch`; the watch is over. */
-export function readWatch(at: number): Seen {
+/**
+ * Runs in the page: what changed since `startWatch`; the watch is over. A scroll that eases in
+ * has barely moved the page after the two frames of `settle`, so a use that showed nothing else
+ * gets a few frames more to move it.
+ */
+export async function readWatch(at: number): Promise<Seen> {
   const store = (window as unknown as PressWindow).__KITVAS_PRESS__;
   const watch = store?.watch;
   const target = store?.targets[at];
   if (store === undefined || watch === null || watch === undefined || target === undefined) {
-    return { own: false, outside: false, moved: false, address: false };
+    return { own: false, outside: false, moved: false, address: false, scrolled: false };
   }
-  for (const record of watch.observer.takeRecords()) {
-    if (target.scope.contains(record.target)) watch.flags.own = true;
-    else watch.flags.outside = true;
+  const take = (): void => {
+    for (const record of watch.observer.takeRecords()) {
+      if (target.scope.contains(record.target)) watch.flags.own = true;
+      else watch.flags.outside = true;
+    }
+  };
+  const scrolled = (): boolean =>
+    window.scrollX !== watch.scroll.x || window.scrollY !== watch.scroll.y;
+  const quiet = (): boolean =>
+    !watch.flags.own && !watch.flags.outside && location.href === watch.href && !scrolled();
+  take();
+  for (let frames = 6; frames > 0 && quiet(); frames -= 1) {
+    await new Promise((done) => requestAnimationFrame(done));
+    take();
   }
   watch.observer.disconnect();
   store.watch = null;
@@ -194,6 +218,7 @@ export function readWatch(at: number): Seen {
       active !== document.body &&
       !target.scope.contains(active),
     address: location.href !== watch.href,
+    scrolled: scrolled(),
   };
 }
 
@@ -206,7 +231,7 @@ export function endPress(): void {
 
 /** What one use did, from what the page saw and the dialogs that opened. */
 export function effectOf(seen: Seen, dialogs: number): PressRead['effect'] {
-  if (seen.outside || seen.moved || seen.address || dialogs > 0) return 'page';
+  if (seen.outside || seen.moved || seen.address || seen.scrolled || dialogs > 0) return 'page';
   return seen.own ? 'own' : 'none';
 }
 

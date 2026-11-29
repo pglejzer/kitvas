@@ -29,6 +29,7 @@ import {
 } from '../domain/catalog-stamp.ts';
 import { iconSheet } from '../domain/icon-sheet.ts';
 import { pageHtml } from '../domain/page.ts';
+import { idsLine } from '../domain/parts.ts';
 import type { BuildError } from '../domain/report.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 import type { Bundler } from '../ports/bundler.ts';
@@ -195,6 +196,7 @@ export async function buildCatalog(
   });
   // Every kit component written in an example gets an element id, as in a draft (W10).
   const compiled = await bundler.transform(source, CATALOG_ENTRY);
+  const ids = compiled === undefined ? {} : catalogMarks(source, compiled, examples, components);
   const bundle = await bundler.bundle({
     workingDir: dir,
     entry: { name: CATALOG_ENTRY, source },
@@ -203,7 +205,6 @@ export async function buildCatalog(
       '@kit': loaded.entry,
       'kitvas-example': EXAMPLE_RUNTIME,
     },
-    ids: compiled === undefined ? {} : catalogMarks(source, compiled, examples, components),
     project: loaded.project,
     resolve: kit.resolve,
   });
@@ -237,7 +238,8 @@ export async function buildCatalog(
     utility: utilityFiles,
     ...(sheet ? { icons: sheet.names } : {}),
   };
-  fs.writeText(join(dir, 'build', 'js', 'index.js'), bundle.js);
+  // The ids first: the JSX dev runtime reads them when the examples render.
+  fs.writeText(join(dir, 'build', 'js', 'index.js'), `${idsLine(ids)}\n${bundle.js}`);
   fs.writeText(
     join(dir, 'build', 'css', 'index.css'),
     catalogCss(tokenSheet(loaded), joinSheets([utility?.css ?? '', sheets.css, bundle.css])),
@@ -251,7 +253,7 @@ export async function buildCatalog(
       join(dir, 'build', 'img', 'refs', `${key}${extension}`),
     );
   }
-  fs.writeText(page, pageHtml({ title: `${kit.name} examples` }));
+  fs.writeText(page, pageHtml({ title: `${kit.name} examples`, scripts: ['index.js'] }));
   writeTailwindFile(fs, dir, utility);
   // The stamp goes last: a half-written build never looks finished.
   fs.writeText(stampFile, serializeJson(stamp));

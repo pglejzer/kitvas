@@ -90,6 +90,24 @@ test('a selected element with several copies is picked again by the copy that wa
   });
 });
 
+test('a selected element of a list with one copy is picked again by its path (plan 31)', () => {
+  const badge = 'A:main/Stack/Card/Badge';
+  const input = press({
+    ...inMain,
+    path: [badge, PLAN, MAIN],
+    selection: [badge],
+    copy: () => ({ path: [0] }),
+  });
+  // The drag carries the copy it names out of the page.
+  assert.deepEqual(pressOf(input), { kind: 'move', ids: [badge], pick: { id: badge, path: [0] } });
+  // No copy to name: nothing to pick again.
+  assert.deepEqual(pressOf({ ...input, copy: () => ({}) }), {
+    kind: 'move',
+    ids: [badge],
+    pick: null,
+  });
+});
+
 test('selected neighbouring siblings move together, in document order', () => {
   const pressed = pressOf(
     press({

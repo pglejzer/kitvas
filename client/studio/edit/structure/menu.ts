@@ -5,9 +5,11 @@
 // `MENU_ICONS`, its key as a `.k-kbd` (plan 18, task D).
 
 import type { IconName } from '../../../../src/studio/pages/icons/paths.ts';
+import { ACT_WORDS, type ThingAct, type ThingActState } from '../../board/thing-view.ts';
 import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { icon } from '../../ui/icon.ts';
 import { getPalette } from '../api.ts';
+import { boardEditing } from '../board/board-edit.ts';
 import type { EditorContext } from '../context.ts';
 import { NOTE_EVENT } from '../notes/model.ts';
 import { refOf, sameChosen } from '../select/copies.ts';
@@ -42,7 +44,22 @@ export type MenuItem = {
   group: number;
   /** "Note…" (spec 4d, goal 3): opens the note form of `notes/` (task C). */
   note?: true;
+  /** An action of the thing the selection is in (Put back, Use, …), run by the board. */
+  thing?: ThingAct;
 };
+
+/** The actions of the selected thing, first in the menu, off with their reasons. */
+export const thingItems = (acts: readonly ThingActState[]): MenuItem[] =>
+  acts.map(({ act, reason }) => ({
+    action: null,
+    tag: null,
+    label: text(ACT_WORDS[act]),
+    enabled: reason === null,
+    reason,
+    hint: null,
+    group: -1,
+    thing: act,
+  }));
 
 /** "Note…", last: a note on the element the menu is for, or on the draft. */
 const noteItem = (): MenuItem => ({
@@ -103,8 +120,9 @@ export const MENU_ICONS: Partial<Record<ActionId | 'note', IconName>> = {
 };
 
 /** The icon of an item; `null` for an item without one (a component of `replace` among them). */
-export function menuIcon(item: Pick<MenuItem, 'action' | 'note'>): IconName | null {
+export function menuIcon(item: Pick<MenuItem, 'action' | 'note' | 'thing'>): IconName | null {
   if (item.note === true) return MENU_ICONS.note ?? null;
+  if (item.thing === 'put-back') return 'undo';
   return item.action === null ? null : (MENU_ICONS[item.action] ?? null);
 }
 
@@ -259,7 +277,7 @@ export function mountMenu(ctx: EditorContext): void {
       button.type = 'button';
       button.className = 'k-menu-item menu-item';
       button.setAttribute('role', 'menuitem');
-      button.dataset.menuItem = item.action ?? item.tag ?? (item.note ? 'note' : '');
+      button.dataset.menuItem = item.action ?? item.tag ?? item.thing ?? (item.note ? 'note' : '');
       button.tabIndex = -1;
       button.setAttribute('aria-disabled', String(!item.enabled));
       const mark = document.createElement('span');
@@ -303,13 +321,14 @@ export function mountMenu(ctx: EditorContext): void {
     element.style.top = `${at.y}px`;
   }
 
-  /** The actions of the moment as items, with "Note…" last. */
+  /** The actions of the moment as items: a thing's first, "Note…" last. */
   function itemsOf(state: EditorState): MenuItem[] {
     const listItem = itemTarget(state) !== null;
     const part = partTarget(state) !== null;
     const mac = isMac(navigator.platform);
     const actions = menuItems(actionsFor(state), state.hidden.length, mac, listItem, part);
-    return [...actions, noteItem()];
+    const thing = thingItems(boardEditing(ctx).thingActs(state.selection));
+    return [...thing, ...actions, noteItem()];
   }
 
   function show(state: EditorState): void {
@@ -354,7 +373,11 @@ export function mountMenu(ctx: EditorContext): void {
 
   function choose(item: MenuItem): void {
     if (!item.enabled) return;
-    if (item.note === true) {
+    if (item.thing !== undefined) {
+      const act = item.thing;
+      close();
+      void boardEditing(ctx).act(act);
+    } else if (item.note === true) {
       const id = store.get().menu?.id ?? store.get().selection[0] ?? null;
       close();
       document.dispatchEvent(new CustomEvent(NOTE_EVENT, { detail: { id } }));

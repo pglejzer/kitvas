@@ -3,6 +3,7 @@
 // parsers, as it does the canvas messages. They work in Edit only; the frame drops them otherwise.
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
+import { MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import { isCount, isId, isText as isTextUpTo, itemUpTo } from './guards.ts';
 
 /** The states the page can force on elements: Focus forces `:focus` and `:focus-visible`. */
@@ -117,7 +118,7 @@ type Loose = Record<string, unknown>;
 const isText = (value: unknown, max = MAX_TEXT): value is string => isTextUpTo(value, max);
 const isRequest = isCount;
 /** A list item's place: the same bound as the edit protocol's `item`. */
-const isItem = itemUpTo(10_000);
+const isItem = itemUpTo(MAX_LIST_PLACE);
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 1e6;
 const isIds = (value: unknown, max: number): value is string[] =>

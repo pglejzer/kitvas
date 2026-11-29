@@ -4,6 +4,7 @@
 // editor with Claude (stage 4d) keep theirs in `edit-texts-claude.ts`, the redesign's (plan 18) are
 // in `edit-texts-look.ts`, and those of the tools on the canvas (plan 19) in `edit-texts-canvas.ts`.
 
+import { BOARD_TEXT_KEYS } from './edit-texts-board.ts';
 import { CANVAS_TEXT_KEYS } from './edit-texts-canvas.ts';
 import { CLAUDE_TEXT_KEYS } from './edit-texts-claude.ts';
 import { CONTEXT_TEXT_KEYS } from './edit-texts-context.ts';
@@ -17,6 +18,7 @@ const PANEL_TEXT_KEYS = [
   'live.changed',
   'label.text',
   'layers.title',
+  'board.label',
   'layers.search',
   'layers.count',
   'layers.none',
@@ -74,6 +76,7 @@ const PANEL_TEXT_KEYS = [
   'conflict.title',
   'conflict.changed',
   'conflict.gone',
+  'conflict.stale',
   'conflict.keepMine',
   'conflict.keepTheirs',
   'changes.title',
@@ -263,6 +266,8 @@ const PANEL_TEXT_KEYS = [
   'unsave',
   'unsave.refused',
   'unsave.failed',
+  'writing',
+  'writing.anyway',
   'undo',
   'redo',
   'menu.copy-location',
@@ -389,6 +394,8 @@ const PANEL_TEXT_KEYS = [
   'menu.reason.kit-state-wins',
   'menu.reason.not-breakpoint',
   'menu.reason.utility-unknown',
+  'menu.reason.board-full',
+  'menu.reason.thing-root',
   'menu.part.move-up',
   'menu.part.move-down',
   'menu.part.duplicate',
@@ -472,4 +479,5 @@ export const EDIT_TEXT_KEYS: readonly string[] = [
   ...LOOK_TEXT_KEYS,
   ...FIDELITY_TEXT_KEYS,
   ...CANVAS_TEXT_KEYS,
+  ...BOARD_TEXT_KEYS,
 ];

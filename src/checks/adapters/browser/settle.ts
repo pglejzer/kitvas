@@ -1,6 +1,18 @@
 // The wait every Playwright pass makes after it changed the page. Playwright sends the function's
 // source into the page (`page.evaluate(settle)`), so it uses nothing from this module.
 
+/**
+ * Runs in the page, once after a load: every animation and transition that ends is put at its end,
+ * so the page is read as it stands once it has come in, not halfway through an entrance. One that
+ * never ends keeps running: the motion rules read it.
+ */
+export function finishEntrances(): void {
+  for (const animation of document.getAnimations()) {
+    const end = animation.effect?.getComputedTiming().endTime;
+    if (typeof end === 'number' && Number.isFinite(end)) animation.finish();
+  }
+}
+
 /** Runs in the page: two frames, so the page has laid out and painted what changed. */
 export function settle(): Promise<null> {
   return new Promise((done) =>

@@ -50,7 +50,6 @@ export async function parseError(
     workingDir,
     entry: { name: `${example.key}.tsx`, source: exampleFunction('KitvasCheck', example.code) },
     alias: {},
-    ids: {},
   });
   return errors[0]?.message ?? firstLine(example.code);
 }

@@ -5,6 +5,8 @@ export interface BuildFs {
   /** Files under a folder, recursive, relative with forward slashes, sorted. Empty when missing. */
   listFiles(dir: string): string[];
   readBytes(file: string): Uint8Array;
+  /** The file's content as a SHA-256 in hex; `null` when it is missing or no file. */
+  digest(file: string): string | null;
   /** `undefined` when the file is missing. */
   readText(file: string): string | undefined;
   /** Creates parent folders. */

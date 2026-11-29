@@ -6,7 +6,7 @@ import {
   placeDots,
   placeRing,
   type Rect,
-} from '../../../../client/frame/drag/place.ts';
+} from '../../../../client/frame/page/place.ts';
 
 const rect = (left: number, top: number, width: number, height: number): Rect => ({
   left,

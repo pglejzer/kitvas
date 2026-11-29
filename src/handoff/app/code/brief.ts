@@ -26,7 +26,7 @@ import {
 } from '../../../kit/index.ts';
 import type { IdsFile } from '../../../render/index.ts';
 import { KitvasError } from '../../../shared/index.ts';
-import { type CodeBrief, splitAddedTokens } from '../../domain/code/brief.ts';
+import { absoluteBrief, type CodeBrief, splitAddedTokens } from '../../domain/code/brief.ts';
 import type { ProjectListing, WriteSet } from '../../domain/code/listing.ts';
 import { isInsideProject, isProtectedPath, normalizeFolder } from '../../domain/code/scope.ts';
 import type { TargetFacts } from '../../domain/code/target.ts';
@@ -37,10 +37,13 @@ import { readTarget } from './read-target.ts';
 export type BriefDeps = {
   drafts: DraftStore;
   kits: KitStore;
+  /** The project's files: at `--root` when it is given. */
   files: ProjectSetup;
+  /** The files of the folder kitvas runs in, where the draft is; `files` when the project is that folder. */
+  here?: ProjectSetup;
   /** The text of `.kitvas/decisions.md`; undefined when there is none. */
   decisions(): string | undefined;
-  /** Absolute path of the plugin's `reference/handoff-code.md`: the one path of the brief outside the project. */
+  /** Absolute path of the plugin's `reference/handoff-code.md`; `kitCode` too may point outside the project. */
   rules: string;
   /** The facts and the listing of the project; the real ones unless a test hands in its own. */
   target?: (deps: { files: ProjectSetup }, input: { base: string }) => TargetFacts;
@@ -54,6 +57,10 @@ export type BriefInput = {
   base: string;
   /** Take the listing again even when `before.json` is there. */
   again?: boolean;
+  /** `--root`: the project's folder (absolute) and the folder kitvas runs in (absolute). */
+  root?: { path: string; here: string };
+  /** `--fresh`: the stack of a project this hand-off makes, as the person said it. */
+  fresh?: string;
 };
 
 const DRAFTS = '.kitvas/drafts';
@@ -136,6 +143,22 @@ function projectModule(loaded: LoadedKit, name: string): string | null {
   return exported === undefined ? from : `${from}#${exported}`;
 }
 
+/**
+ * The kit's own code, for a project with no module of a kit component the draft uses: the fitter
+ * writes the component from it, never from its name. Paths with forward slashes, as in the brief.
+ */
+function kitCodeOf(loaded: LoadedKit): NonNullable<CodeBrief['kitCode']> {
+  const dir = loaded.dir.replace(/\\/g, '/');
+  return {
+    entry: loaded.entry.replace(/\\/g, '/'),
+    styles: loaded.kit.runtime.styles.files.map((file) => `${dir}/${file}`),
+    tokens: loaded.tokens.map((token) => ({
+      var: cssVarName(token.path),
+      css: formatTokenValue(token),
+    })),
+  };
+}
+
 function originOf(loaded: LoadedKit, name: string): 'kit' | 'addition' | 'draft' {
   if (loaded.additions.includes(name)) return 'addition';
   return loaded.kit.components.some((component) => component.name === name) ? 'kit' : 'draft';
@@ -191,7 +214,9 @@ function ownFiles(deps: BriefDeps, inspected: InspectedLayout, root: string): Ow
 
 /** The files of a folder of the draft, each as a path from the project root. */
 function listed(deps: BriefDeps, root: string, folder: string): string[] {
-  return deps.files.listFiles(`${root}/${folder}`).map((rel) => `${root}/${folder}/${rel}`);
+  return (deps.here ?? deps.files)
+    .listFiles(`${root}/${folder}`)
+    .map((rel) => `${root}/${folder}/${rel}`);
 }
 
 /**
@@ -206,7 +231,7 @@ function codeOf(
   known: readonly string[],
 ): UseSource[] {
   const { slug, root, base, folder, ending } = input;
-  const extra = deps.files
+  const extra = (deps.here ?? deps.files)
     .listFiles(`${root}/${base}/src/${folder}`)
     .filter((rel) => rel.endsWith(ending) && rel !== `index${ending}`)
     .map((rel) => ({ rel, path: `${base}/src/${folder}/${rel}` }))
@@ -275,7 +300,7 @@ export function writeBrief(
     return match ? [{ state: match[1] ?? '', width: Number(match[2]), path }] : [];
   });
 
-  const brief: CodeBrief = {
+  const plain: CodeBrief = {
     schemaVersion: 1,
     slug,
     version,
@@ -290,6 +315,9 @@ export function writeBrief(
     },
     components,
     tokens,
+    ...(components.some((one) => one.origin !== 'draft' && one.project === null)
+      ? { kitCode: kitCodeOf(loaded) }
+      : {}),
     ...(added.length === 0 ? {} : { added }),
     write,
     ...(options.length === 0
@@ -306,6 +334,15 @@ export function writeBrief(
     report: `${dir}/fit.json`,
     decisions: handoffDecisions(deps.decisions()),
   };
+  const { fresh } = input;
+  const brief: CodeBrief =
+    input.root === undefined
+      ? plain
+      : {
+          ...absoluteBrief(plain, input.root.here),
+          root: input.root.path,
+          ...(fresh === undefined ? {} : { project: { fresh: true, stack: fresh } }),
+        };
 
   const facts = (deps.target ?? readTarget)({ files: deps.files }, { base: input.base });
   const beforeFile = `${base}/${CODE_FOLDER}/before.json`;
@@ -314,7 +351,9 @@ export function writeBrief(
     const listing = (deps.listing ?? listProject)({ files: deps.files }, { base: input.base });
     deps.drafts.writeText(slug, beforeFile, serializeJson(listing));
   }
-  deps.drafts.writeText(slug, `${base}/${CODE_FOLDER}/target.json`, serializeJson(facts));
+  // `root` of the facts is the list of names at the top; the project's folder has a key of its own.
+  const target = input.root === undefined ? facts : { ...facts, projectRoot: input.root.path };
+  deps.drafts.writeText(slug, `${base}/${CODE_FOLDER}/target.json`, serializeJson(target));
   deps.drafts.writeText(slug, `${base}/${CODE_FOLDER}/brief.json`, serializeJson(brief));
   return { brief, dir, listed: take };
 }

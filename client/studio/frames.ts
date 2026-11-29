@@ -106,10 +106,17 @@ export function sendOptions(frame: Frame, choice: OptionChoice): void {
 
 /**
  * Asks a frame to take the build on disk into the page it shows, without loading it again
- * (ADR 0058). It answers `ready` with `live`, or `swap` with the step it is at.
+ * (ADR 0058). It answers `ready` with `live`, or `swap` with the step it is at. `script` names the
+ * build's draft script (ADR 0102): a page whose render came from it takes the new sheet alone.
  */
-export function sendSwap(frame: Frame, live: number): void {
-  post(frame, { kitvas: 1, channel: frame.channel, type: 'swap', live });
+export function sendSwap(frame: Frame, live: number, script: string | undefined): void {
+  post(frame, {
+    kitvas: 1,
+    channel: frame.channel,
+    type: 'swap',
+    live,
+    ...(script ? { script } : {}),
+  });
 }
 
 /** One of the editor's messages (client/channel/edit-protocol.ts). */

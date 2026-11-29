@@ -1,33 +1,82 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
-import { type BuildReport, buildDraft } from '../../src/render/index.ts';
+import type { KitStore } from '../../src/kit/index.ts';
+import {
+  type BuildFs,
+  type BuildReport,
+  type Bundler,
+  buildDraft,
+} from '../../src/render/index.ts';
 import { KitvasError } from '../../src/shared/index.ts';
 import { shopDraft } from '../helpers/draft/drafts.ts';
 import { HERO_TSX, renderTools, writeShopSections } from '../helpers/draft/render.ts';
-import { FIXTURE_KITS } from '../helpers/kit/kits.ts';
+import { copyKit, FIXTURE_KITS } from '../helpers/kit/kits.ts';
 import { at, keysAt, parseJson } from './helpers/json.ts';
 
 const kits = createFolderKitStore(FIXTURE_KITS);
 
-/** A `shop` draft with its sections written, and a `build()` that uses the real tools. */
-function workshop() {
-  const { store, root } = shopDraft();
+/**
+ * A `shop` draft with its sections written, and a `build()` that uses the real tools. `written`
+ * holds the files the builds wrote, under the version with forward slashes; `ownParts.count` how
+ * many times they bundled the draft's own part.
+ */
+function workshop(store: KitStore = kits) {
+  const { store: drafts, root } = shopDraft();
   const dir = join(root, 'shop');
   writeShopSections(dir);
   const tools = renderTools();
-  const build = (): Promise<BuildReport> => buildDraft({ drafts: store, kits, ...tools }, 'shop');
+  const written: string[] = [];
+  const fs: BuildFs = {
+    ...tools.fs,
+    writeText(file, text) {
+      written.push(relative(join(dir, 'v1'), file).split(sep).join('/'));
+      tools.fs.writeText(file, text);
+    },
+  };
+  const ownParts = { count: 0 };
+  const bundler: Bundler = {
+    ...tools.bundler,
+    draftPart(input) {
+      ownParts.count += 1;
+      return tools.bundler.draftPart(input);
+    },
+  };
+  const build = (): Promise<BuildReport> =>
+    buildDraft({ drafts, kits: store, ...tools, bundler, fs }, 'shop');
   const close = async (): Promise<void> => {
     await tools.bundler.dispose();
     await tools.styles.dispose();
   };
   const read = (...parts: string[]): string => readFileSync(join(dir, 'v1', ...parts), 'utf8');
-  return { store, dir, build, close, read };
+  /** The key of the vendor part on disk. */
+  const vendorKey = (): unknown => at(parseJson(read('build', 'json', 'vendor.json')), 'key');
+  return { store: drafts, dir, build, close, read, written, vendorKey, ownParts };
 }
 
-test('builds the page, the script, the sheet and the id map', async () => {
+/** What the draft script on disk says of itself in its second line. */
+function said(js: string): unknown {
+  const line = js.split('\n')[1] ?? '';
+  const head = 'globalThis.__KITVAS_SCRIPT__ = ';
+  assert.ok(line.startsWith(head) && line.endsWith(';'), line.slice(0, 60));
+  return parseJson(line.slice(head.length, -1));
+}
+
+/** Every place a JSX element of the draft's files has in a bundle, as the JSX runtime looks it up. */
+const SITE = /fileName:\s*("(?:[^"\\]|\\.)*"),\s*lineNumber:\s*(\d+),\s*columnNumber:\s*(\d+)/g;
+const sitesIn = (js: string): Set<string> =>
+  new Set(
+    [...js.matchAll(SITE)].map((match) => {
+      const file = String(parseJson(match[1] ?? '""'))
+        .split('\\')
+        .join('/');
+      return `${file}:${match[2]}:${match[3]}`;
+    }),
+  );
+
+test('builds the page, both parts of the script, the sheet and the id map', async () => {
   const shop = workshop();
   try {
     shop.store.writeText(
@@ -35,7 +84,8 @@ test('builds the page, the script, the sheet and the id map', async () => {
       'v1/src/img/logo.svg',
       '<svg xmlns="http://www.w3.org/2000/svg"/>',
     );
-    const report = await shop.build();
+    const { script, ...report } = await shop.build();
+    assert.match(script ?? '', /^[0-9a-f]{16}$/);
     assert.deepEqual(report, {
       slug: 'shop',
       version: 1,
@@ -47,13 +97,19 @@ test('builds the page, the script, the sheet and the id map', async () => {
       files: {
         html: 'v1/build/html/index.html',
         js: 'v1/build/js/index.js',
+        vendor: 'v1/build/js/vendor.js',
         css: 'v1/build/css/index.css',
         ids: 'v1/build/json/ids.json',
       },
       path: join(shop.dir, 'v1', 'build', 'html', 'index.html'),
     });
 
-    assert.ok(shop.read('build', 'html', 'index.html').includes('<title>Shop</title>'));
+    const html = shop.read('build', 'html', 'index.html');
+    assert.ok(html.includes('<title>Shop</title>'));
+    assert.ok(
+      html.includes('<script src="../js/vendor.js"></script>\n<script src="../js/index.js">'),
+      'the vendor part runs first',
+    );
     const css = shop.read('build', 'css', 'index.css');
     assert.match(css, /^:root \{\n {2}--kit-/);
     for (const part of ['--kit-color-ink:', '.tiny-button--plain', '.hero {', '.order-summary {']) {
@@ -61,9 +117,26 @@ test('builds the page, the script, the sheet and the id map', async () => {
     }
     assert.ok(css.indexOf('.tiny-button') < css.indexOf('.hero {'), 'kit styles come first');
 
+    // The draft's own part: its key check, what it says of itself and its element ids first, then
+    // its modules. React and the kit are in the vendor part, under the key the draft part checks.
     const js = shop.read('build', 'js', 'index.js');
+    const vendor = shop.read('build', 'js', 'vendor.js');
+    const key = JSON.stringify(shop.vendorKey());
+    assert.ok(js.startsWith(`if (globalThis.__KITVAS_VENDOR__?.key !== ${key}) throw`));
+    const record = said(js);
+    assert.deepEqual(keysAt(record), ['name', 'key', 'entry', 'ids']);
+    assert.deepEqual([at(record, 'name'), at(record, 'key')], [script, shop.vendorKey()]);
+    assert.match(String(at(record, 'entry')), /^[0-9a-f]{16}$/);
+    assert.equal(
+      js.split('\n')[2],
+      'globalThis.__KITVAS_IDS__ ??= globalThis.__KITVAS_SCRIPT__.ids;',
+    );
     assert.ok(js.includes('"sections/Hero:section/Button.2"'));
-    assert.ok(js.includes('tiny-button'));
+    for (const outside of ['tiny-button', 'react.development.js']) {
+      assert.ok(!js.includes(outside), outside);
+      assert.ok(vendor.includes(outside), outside);
+    }
+    assert.ok(vendor.includes(key));
 
     const ids = parseJson(shop.read('build', 'json', 'ids.json'));
     assert.deepEqual(keysAt(ids, 'ids'), [
@@ -88,11 +161,23 @@ test('builds the page, the script, the sheet and the id map', async () => {
     // Only a Tailwind kit leaves the classes it could not explain.
     assert.equal(existsSync(join(shop.dir, 'v1', 'build', 'json', 'tailwind.json')), false);
     const stamp = parseJson(shop.read('build', 'json', 'build.json'));
-    assert.deepEqual(keysAt(stamp), ['schemaVersion', 'key', 'elements', 'utility']);
+    assert.deepEqual(keysAt(stamp), [
+      'schemaVersion',
+      'key',
+      'elements',
+      'utility',
+      'script',
+      'part',
+    ]);
+    assert.deepEqual(keysAt(stamp, 'part'), ['key', 'read', 'css', 'outside', 'setup']);
     assert.deepEqual(
       [at(stamp, 'schemaVersion'), at(stamp, 'elements'), at(stamp, 'utility')],
       [1, 10, []],
     );
+    assert.equal(at(stamp, 'script'), script);
+    const vendorStamp = parseJson(shop.read('build', 'json', 'vendor.json'));
+    assert.deepEqual(keysAt(vendorStamp), ['schemaVersion', 'key', 'css']);
+    assert.ok(String(at(vendorStamp, 'css')).includes('.tiny-button'), "the kit's style files");
   } finally {
     await shop.close();
   }
@@ -101,11 +186,12 @@ test('builds the page, the script, the sheet and the id map', async () => {
 test('nothing changed: the build is skipped; a change builds again', async () => {
   const shop = workshop();
   try {
-    await shop.build();
+    const first = await shop.build();
     const again = await shop.build();
     assert.equal(again.cached, true);
     assert.equal(again.built, true);
     assert.equal(again.elements, 10);
+    assert.equal(again.script, first.script);
 
     shop.store.writeText('shop', 'v1/src/scss/sections/hero.scss', '.hero {\n  margin: 0;\n}\n');
     const changed = await shop.build();
@@ -114,6 +200,100 @@ test('nothing changed: the build is skipped; a change builds again', async () =>
 
     rmSync(join(shop.dir, 'v1', 'build', 'html', 'index.html'));
     assert.equal((await shop.build()).cached, false);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a change of the styles alone writes the sheet and leaves both scripts as they were', async () => {
+  const shop = workshop();
+  try {
+    const first = await shop.build();
+    const script = shop.read('build', 'js', 'index.js');
+    assert.equal(shop.ownParts.count, 1);
+    shop.written.length = 0;
+    shop.store.writeText('shop', 'v1/src/scss/sections/hero.scss', '.hero {\n  margin: 0;\n}\n');
+    const changed = await shop.build();
+    assert.equal(changed.cached, false);
+    // Nothing the draft part read changed: it is not bundled again.
+    assert.equal(shop.ownParts.count, 1, 'no draft part ran');
+    assert.equal(changed.script, first.script, 'the same name: the scripts did not change');
+    assert.ok(shop.written.includes('build/css/index.css'));
+    for (const file of ['build/js/index.js', 'build/js/vendor.js', 'build/json/vendor.json']) {
+      assert.ok(!shop.written.includes(file), file);
+    }
+    assert.equal(shop.read('build', 'js', 'index.js'), script);
+    assert.ok(shop.read('build', 'css', 'index.css').includes('margin: 0'));
+    // The kit's style files come from the vendor part's stamp.
+    assert.ok(shop.read('build', 'css', 'index.css').includes('.tiny-button--plain'));
+  } finally {
+    await shop.close();
+  }
+});
+
+test('an edit of the draft writes its own part; the vendor part stays as it was', async () => {
+  const shop = workshop();
+  try {
+    const first = await shop.build();
+    const vendor = shop.read('build', 'js', 'vendor.js');
+    shop.written.length = 0;
+    const hero = join(shop.dir, 'v1', 'src', 'tsx', 'sections', 'Hero.tsx');
+    writeFileSync(hero, HERO_TSX.replace('<h1>Shop</h1>', '<h1>Shop now</h1>'));
+    const changed = await shop.build();
+    assert.deepEqual(changed.errors, []);
+    assert.equal(shop.ownParts.count, 2, 'a file the draft part read changed: it ran again');
+    assert.notEqual(changed.script, first.script);
+    assert.ok(shop.written.includes('build/js/index.js'));
+    assert.ok(!shop.written.includes('build/js/vendor.js'));
+    assert.ok(shop.read('build', 'js', 'index.js').includes('Shop now'));
+    assert.equal(shop.read('build', 'js', 'vendor.js'), vendor);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('each element finds its id at run time: the lines Fast Refresh adds move no JSX', async () => {
+  const shop = workshop();
+  try {
+    await shop.build();
+    const js = shop.read('build', 'js', 'index.js');
+    // ids.json comes from each file compiled alone, without those lines; the bundle has them.
+    const ids = parseJson(shop.read('build', 'json', 'ids.json'));
+    const places = keysAt(ids, 'ids').map((id) =>
+      ['file', 'line', 'column'].map((field) => at(ids, 'ids', id, field)).join(':'),
+    );
+    assert.equal(places.length, 10);
+    const found = sitesIn(js);
+    for (const place of places) assert.ok(found.has(place), place);
+    // Every component of the draft is registered under its file and its name.
+    for (const [name, file] of [
+      ['Draft', 'index'],
+      ['Hero', 'sections/Hero'],
+      ['OrderSummary', 'sections/OrderSummary'],
+    ] as const) {
+      assert.ok(js.includes(`register(${name}, "src/tsx/${file}.tsx ${name}")`), name);
+    }
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a change of the kit builds the vendor part again under a new key', async () => {
+  const root = copyKit('tiny');
+  const shop = workshop(createFolderKitStore(root));
+  try {
+    await shop.build();
+    const key = shop.vendorKey();
+    const entry = join(root, 'tiny', 'tsx', 'index.ts');
+    writeFileSync(entry, `${readFileSync(entry, 'utf8')}\nexport const EXTRA = 'tiny-extra';\n`);
+    const changed = await shop.build();
+    assert.deepEqual(changed.errors, []);
+    const again = shop.vendorKey();
+    assert.notEqual(again, key);
+    assert.ok(shop.read('build', 'js', 'vendor.js').includes('tiny-extra'));
+    // The draft part's sources did not change, but it checks the new key.
+    const check = `if (globalThis.__KITVAS_VENDOR__?.key !== ${JSON.stringify(again)}) throw`;
+    assert.ok(shop.read('build', 'js', 'index.js').startsWith(check));
   } finally {
     await shop.close();
   }

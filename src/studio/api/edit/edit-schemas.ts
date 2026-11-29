@@ -5,6 +5,7 @@
 // `conflict` (what a 412 would say, with the current text so the panel can offer the choice), or
 // `refused`. Malformed requests, a missing draft or a stale version are errors as elsewhere.
 
+import { ThingSchema } from '../../../drafts/index.ts';
 import {
   CLASS_NAME,
   EditOpSchema,
@@ -12,7 +13,6 @@ import {
   HASH,
   IMAGE_FILE,
   MAX_IMAGES,
-  MAX_LIST_DEPTH,
   MAX_OPS,
   MAX_TEXT,
   REFUSALS,
@@ -21,18 +21,18 @@ import {
   StyleContextSchema,
   TOKEN_VAR,
 } from '../../../edit/index.ts';
-import { type Zod, z } from '../../../shared/index.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE, MAX_THINGS, type Zod, z } from '../../../shared/index.ts';
 import { LiveCodeFindingSchema } from './live-schemas.ts';
 
 /** A path inside the version: `src/tsx/sections/Hero.tsx`, `src/scss/sections/hero.scss`. */
 export const SOURCE_PATH =
   /^src\/(?:tsx|scss)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:tsx|scss)$/;
 /**
- * A file an edit may change: a source file, the layout the section ops change (spec 4b), or the
- * options file "Make default" and its Undo write (plan 25).
+ * A file an edit may change: a source file, the layout the section ops change (spec 4b), the
+ * options file "Make default" and its Undo write (plan 25), or the board file (plan 30).
  */
 export const EDIT_PATH =
-  /^(?:src\/(?:tsx|scss)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:tsx|scss)|md\/layout\.md|src\/json\/options\.json)$/;
+  /^(?:src\/(?:tsx|scss)\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.(?:tsx|scss)|md\/layout\.md|src\/json\/options\.json|board\/things\.json)$/;
 /** A strong ETag as `etagOf` writes it (http/etag.ts). */
 export const ETAG = /^"[A-Za-z0-9_-]{27}"$/;
 
@@ -42,6 +42,8 @@ const Etag = z.string().regex(ETAG);
 /** ETags of a version's source files, by path. */
 export const EtagsSchema = z.record(EditPath, Etag);
 const Version = z.number().int().min(1);
+/** The id a draft page makes for itself when it loads: one tab of the browser. */
+const Tab = z.string().regex(/^[A-Za-z0-9-]{8,40}$/);
 
 const PropValue = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('string'), value: z.string() }),
@@ -100,10 +102,12 @@ export const EditStateSchema = z.strictObject({
   etags: EtagsSchema,
   /** The kit's tokens, for the pickers and the steppers. */
   tokens: z.array(TokenOptionSchema),
+  /** The board's things, under `etags['board/things.json']`; `[]` with no board file. */
+  things: z.array(ThingSchema).max(MAX_THINGS),
 });
 
 /** A copy's place in each `.map` around an element, outer first (ADR 0060). */
-const PathSchema = z.array(z.number().int().min(0).max(10_000)).max(MAX_LIST_DEPTH);
+const PathSchema = z.array(z.number().int().min(0).max(MAX_LIST_PLACE)).max(MAX_LIST_DEPTH);
 
 /**
  * The query of `GET /api/v1/drafts/{slug}/inspect?id=<element id>&path=0,2`. `path` (ADR 0065):
@@ -330,6 +334,10 @@ export const EditRequestSchema = z.strictObject({
    * no longer `before`. A place that is gone is still refused.
    */
   force: z.boolean().optional(),
+  /** "Edit anyway": start a session on a version a skill is still writing (`DRAFT_WRITING`). */
+  anyway: z.boolean().optional(),
+  /** The tab that asks: the `source` event of this write names it. */
+  tab: Tab.optional(),
 });
 
 export const EditOutcomeSchema = z.discriminatedUnion('outcome', [
@@ -338,8 +346,8 @@ export const EditOutcomeSchema = z.discriminatedUnion('outcome', [
     version: Version,
     /** This request started `version` (the first edit of a session). */
     started: z.boolean(),
-    /** New ETags of the files it wrote. */
-    etags: EtagsSchema,
+    /** New ETags of the files it wrote; `''` for a file it removed, which the editor forgets. */
+    etags: z.record(EditPath, z.union([Etag, z.literal('')])),
     /** A file had changed since `etags`; the ops were placed again by their element ids. */
     merged: z.boolean(),
     /**
@@ -355,6 +363,8 @@ export const EditOutcomeSchema = z.discriminatedUnion('outcome', [
     dropped: z.array(z.string()),
     /** Spec 4c, goal 5: the code findings of the files this request changed. */
     live: z.array(LiveCodeFindingSchema).optional(),
+    /** The board's things as written, when the request wrote the board (plan 31): homes and gaps. */
+    things: z.array(ThingSchema).max(MAX_THINGS).optional(),
   }),
   z.strictObject({
     outcome: z.literal('conflict'),
@@ -398,9 +408,17 @@ export const OffKitSchema = z.strictObject({
 export const SourceEventSchema = z.strictObject({
   slug: z.string(),
   version: Version,
+  /** May be empty when `board` is set. */
   files: EtagsSchema,
-  /** `editor`: every file matches a write of the edit API; `other`: Claude, or anyone. */
+  /**
+   * `editor`: every file, and the board when it changed, matches a write of the edit API; `other`:
+   * Claude, or anyone.
+   */
   by: z.enum(['editor', 'other']),
+  /** The board file's new ETag when it changed, `''` when it is gone. It asks for no build. */
+  board: z.union([Etag, z.literal('')]).optional(),
+  /** With `editor`: the tab whose request wrote it; left out when no one tab wrote all of it. */
+  tab: Tab.optional(),
 });
 
 /** Event `build`: the studio's own build of a draft ended (task E). */
@@ -409,6 +427,11 @@ export const BuildEventSchema = z.strictObject({
   version: Version,
   state: z.enum(['succeeded', 'failed']),
   ms: z.number().int().min(0),
+  /**
+   * A build that succeeded: the name of its draft script (ADR 0102). A frame whose render came
+   * from that script takes only the new sheet: the build changed nothing but styles.
+   */
+  script: z.string().regex(HASH).optional(),
 });
 
 export type EditState = Zod.infer<typeof EditStateSchema>;

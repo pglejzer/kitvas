@@ -6,10 +6,18 @@
 // drop slot from the real layout and reports the drop. The page owns the writes: it turns a drop, a
 // reordered list item or a handle into ops. A drag that starts on the page (the palette, the tree)
 // is forwarded into the frame as `drag` messages in the frame's own CSS pixels.
+//
+// Past the frame's edge the page owns a drag of the frame's (plan 31): the frame tells it where the
+// pointer is (`carry`) and the page tells the frame how it ended (`carried`). A spare frame shows
+// the carried elements alone for the board (`only`, answered by `only-box`). One element of a
+// `.map` row is carried by its copy (`item`, `path`), and a thing's element going home is offered
+// the places of its list (`list`, a `drop` with `path`).
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
+import type { FrameBox } from './canvas-protocol.ts';
 import type { CopyRef } from './edit-protocol.ts';
-import { isId, itemUpTo } from './guards.ts';
+import { isCount, isId, itemUpTo } from './guards.ts';
 
 const PROPERTY = /^[a-z][a-z-]{0,47}$/;
 const TOKEN_VAR = /^--kit-[A-Za-z0-9_-]{1,80}$/;
@@ -18,20 +26,31 @@ export const MAX_ENTRIES = 2000;
 export const MAX_IDS = 200;
 /** The most copies a `rect` names: `MAX_COPIES` of `edit-protocol.ts`. */
 export const MAX_PICKS = 200;
-/** The most lists around one element: `MAX_LIST_DEPTH` of `edit-protocol.ts`. */
-export const MAX_LISTS = 8;
 export const MAX_SCALE = 100;
 export const MAX_LABEL = 80;
 export const MAX_RAW = 200;
 /** Frame coordinates and token sizes stay inside this, in CSS pixels. */
 export const MAX_PX = 100_000;
-/** A list item's place: the same bound as the edit ops' `item`. */
-export const MAX_ITEM = 10_000;
 /** The most properties a `handles` message names in one of its lists. */
 export const MAX_HANDLE_PROPERTIES = 16;
+/** `PointerEvent.buttons` of a mouse's five buttons. */
+export const MAX_BUTTONS = 31;
 
 export const PLACES = ['before', 'after', 'first', 'last'] as const;
 export type Place = (typeof PLACES)[number];
+
+/**
+ * A carried drag (CB2): the pointer went past the frame's view, moves outside it, came back in,
+ * was let go (or only lost by the frame) there, or the drag was cancelled.
+ */
+export const CARRY_PHASES = ['out', 'move', 'in', 'end', 'cancel'] as const;
+export type CarryPhase = (typeof CARRY_PHASES)[number];
+/**
+ * The page's word on a carried drag: it dropped it, it took a move of it out of the page (let go
+ * on the board), it cancelled it, the pointer is back.
+ */
+export const CARRIED = ['dropped', 'taken', 'cancelled', 'back'] as const;
+export type Carried = (typeof CARRIED)[number];
 
 /** What the frame needs of one element to offer drop slots (from `GET …/structure`). */
 export type FrameEntry = {
@@ -60,7 +79,16 @@ export type FrameEntry = {
 /** One step of a kit scale, its size in CSS pixels as the frame computes it. */
 export type ScaleStep = { name: string; var: string; px: number };
 
-export type DragSource = { kind: 'move'; ids: string[] } | { kind: 'insert'; label: string };
+/**
+ * What a drag carries. `copy`: Alt is held over the card a carry went into (plan 31): the card's
+ * drop gives it back, and the elements stay where they are while a copy lands at the slot. `item`
+ * and `path`: the one element moved stands in `.map` lists, and this is the copy grabbed, as a
+ * `CopyRef` names it; a carry out takes that copy. `list`: a thing's element whose home is in a
+ * list (Put back), over a card: the root of that list, whose places the card offers.
+ */
+export type DragSource =
+  | { kind: 'move'; ids: string[]; copy?: true; item?: number; path?: number[]; list?: string }
+  | { kind: 'insert'; label: string };
 export type DragPhase = 'start' | 'move' | 'end' | 'cancel';
 export type HandleValue = { token: string } | { raw: string };
 
@@ -97,12 +125,29 @@ export type StructureStudioMessage = Head &
      * ones a kit prop covers, which take a step of the scale and never free pixels.
      */
     | { type: 'handles'; on: boolean; blocked: string[]; stepped: string[] }
+    /**
+     * A carried drag ended on the page (`dropped`, `taken`, `cancelled`): the frame puts its part
+     * away and drops nothing. `taken`: the moved elements left the page, so the frame hides them
+     * until its build (or a `drop-back`). `back`: the pointer is over the frame again, which shows
+     * its slots.
+     */
+    | { type: 'carried'; how: Carried }
+    /**
+     * Show the first element that carries each of `ids` alone, as they stand to each other, with
+     * the box around them at the view's top left, and answer `only-box`; `null` shows the whole
+     * page again. `item`, with one id: that copy of it, as a `CopyRef` names one.
+     */
+    | { type: 'only'; request: number; ids: string[] | null; item?: number }
   );
 
 export type StructureFrameMessage = Head &
-  /** A drag ended on a slot. A drag that ends on no slot sends nothing. */
+  /**
+   * A drag ended on a slot. A drag that ends on no slot sends nothing. `path`: a source with a
+   * `list` let go on a place of that list, the path its entry takes there; `anchor` is the list's
+   * root then.
+   */
   (
-    | { type: 'drop'; source: DragSource; anchor: string; place: Place }
+    | { type: 'drop'; source: DragSource; anchor: string; place: Place; path?: number[] }
     /**
      * A list item was dropped (ADR 0065): `from` is the path of the dragged copy of `id` (its
      * place in each `.map` list around it, outer first) and `to` the path it has after the drop,
@@ -130,9 +175,32 @@ export type StructureFrameMessage = Head &
         path?: number[];
         box?: MenuBox;
       }
+    /**
+     * A drag of the frame's own pointer past its view: where the pointer is, in frame pixels
+     * (outside the view while out), the buttons it had down and whether Alt was held (a copy).
+     */
+    | {
+        type: 'carry';
+        phase: CarryPhase;
+        source: DragSource;
+        x: number;
+        y: number;
+        buttons: number;
+        alt: boolean;
+      }
+    /** The answer to `only`: the elements' box in the frame's view, or `null` without them. */
+    | { type: 'only-box'; request: number; box: FrameBox | null }
   );
 
-export const STRUCTURE_FRAME_TYPES = new Set(['drop', 'reorder', 'handle', 'rect', 'menu']);
+export const STRUCTURE_FRAME_TYPES = new Set([
+  'drop',
+  'reorder',
+  'handle',
+  'rect',
+  'menu',
+  'carry',
+  'only-box',
+]);
 export const STRUCTURE_STUDIO_TYPES = new Set([
   'structure',
   'tokens',
@@ -142,6 +210,8 @@ export const STRUCTURE_STUDIO_TYPES = new Set([
   'hide',
   'lock',
   'handles',
+  'carried',
+  'only',
 ]);
 
 type Loose = Record<string, unknown>;
@@ -153,12 +223,13 @@ const isPx = (value: unknown): value is number =>
 const isPlace = (value: unknown): value is Place => PLACES.some((place) => place === value);
 const isRoot = (value: unknown): value is FrameEntry['root'] =>
   value === null || value === 'section' || value === 'slot';
-const isItem = itemUpTo(MAX_ITEM);
+const isItem = itemUpTo(MAX_LIST_PLACE);
+const isButtons = itemUpTo(MAX_BUTTONS);
 /** A copy's place in each list around an element (ADR 0060): list item places, outer first. */
-const isPath = (value: unknown): value is number[] =>
-  Array.isArray(value) && value.length <= MAX_LISTS && value.every(isItem);
+export const isPath = (value: unknown): value is number[] =>
+  Array.isArray(value) && value.length <= MAX_LIST_DEPTH && value.every(isItem);
 const isLists = (value: unknown): value is string[] =>
-  Array.isArray(value) && value.length <= MAX_LISTS && value.every(isId);
+  Array.isArray(value) && value.length <= MAX_LIST_DEPTH && value.every(isId);
 const isProperties = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.length <= MAX_HANDLE_PROPERTIES &&
@@ -190,8 +261,8 @@ function copyRef(value: unknown): CopyRef | undefined {
   };
 }
 
-/** The box of the element under a context menu: four numbers, no negative size. */
-function menuBox(value: unknown): MenuBox | undefined {
+/** The box of an element (under a context menu, shown alone): four numbers, no negative size. */
+function boxOf(value: unknown): MenuBox | undefined {
   if (!isObject(value)) return undefined;
   const { x, y, width, height } = value;
   if (!isPx(x) || !isPx(y) || !isPx(width) || !isPx(height)) return undefined;
@@ -215,7 +286,21 @@ function scale(value: unknown): ScaleStep[] | undefined {
 function source(value: unknown): DragSource | undefined {
   if (!isObject(value)) return undefined;
   if (value.kind === 'move' && isIds(value.ids) && value.ids.length > 0) {
-    return { kind: 'move', ids: [...value.ids] };
+    const { item, path, list } = value;
+    if (!(item === undefined || isItem(item)) || !(path === undefined || isPath(path))) {
+      return undefined;
+    }
+    // A copy is of one element.
+    if ((item !== undefined || path !== undefined) && value.ids.length !== 1) return undefined;
+    if (!(list === undefined || isId(list))) return undefined;
+    return {
+      kind: 'move',
+      ids: [...value.ids],
+      ...(value.copy === true ? { copy: true as const } : {}),
+      ...(item === undefined ? {} : { item }),
+      ...(path === undefined ? {} : { path: [...path] }),
+      ...(list === undefined ? {} : { list }),
+    };
   }
   if (value.kind === 'insert' && typeof value.label === 'string') {
     return value.label.length > 0 && value.label.length <= MAX_LABEL
@@ -246,9 +331,13 @@ export function parseStructureFrame(
   switch (message.type) {
     case 'drop': {
       const from = source(message.source);
-      const { anchor, place } = message;
+      const { anchor, place, path } = message;
       if (!from || !isId(anchor) || !isPlace(place)) return undefined;
-      return { ...head, type: 'drop', source: from, anchor, place };
+      if (path === undefined) return { ...head, type: 'drop', source: from, anchor, place };
+      // A place in a list only for a thing's element going home to it.
+      const home = from.kind === 'move' && from.list !== undefined;
+      if (!home || !isPath(path) || path.length === 0) return undefined;
+      return { ...head, type: 'drop', source: from, anchor, place, path: [...path] };
     }
     case 'reorder': {
       const { id, from, to } = message;
@@ -277,7 +366,7 @@ export function parseStructureFrame(
       if (!(id === null || isId(id)) || !isPx(x) || !isPx(y)) return undefined;
       if (!(item === undefined || isItem(item))) return undefined;
       if (!(path === undefined || isPath(path))) return undefined;
-      const box = message.box === undefined ? undefined : menuBox(message.box);
+      const box = message.box === undefined ? undefined : boxOf(message.box);
       if (message.box !== undefined && box === undefined) return undefined;
       return {
         ...head,
@@ -289,6 +378,20 @@ export function parseStructureFrame(
         ...(path === undefined ? {} : { path: [...path] }),
         ...(box === undefined ? {} : { box }),
       };
+    }
+    case 'carry': {
+      const { x, y, buttons, alt } = message;
+      const phase = CARRY_PHASES.find((name) => name === message.phase);
+      const from = source(message.source);
+      if (!phase || !from || !isPx(x) || !isPx(y)) return undefined;
+      if (!isButtons(buttons) || typeof alt !== 'boolean') return undefined;
+      return { ...head, type: 'carry', phase, source: from, x, y, buttons, alt };
+    }
+    case 'only-box': {
+      const { request } = message;
+      const box = message.box === null ? null : boxOf(message.box);
+      if (!isCount(request) || box === undefined) return undefined;
+      return { ...head, type: 'only-box', request, box };
     }
     default:
       return undefined;
@@ -343,6 +446,21 @@ export function parseStructureStudio(
         return undefined;
       }
       return { ...head, type: 'handles', on, blocked: [...blocked], stepped: [...stepped] };
+    }
+    case 'carried': {
+      const how = CARRIED.find((name) => name === message.how);
+      return how ? { ...head, type: 'carried', how } : undefined;
+    }
+    case 'only': {
+      const { request, ids, item } = message;
+      if (!isCount(request)) return undefined;
+      if (ids === null) return { ...head, type: 'only', request, ids };
+      if (!isIds(ids) || ids.length === 0) return undefined;
+      if (item === undefined) return { ...head, type: 'only', request, ids: [...ids] };
+      // A copy is of one element.
+      return isItem(item) && ids.length === 1
+        ? { ...head, type: 'only', request, ids: [...ids], item }
+        : undefined;
     }
     default:
       return undefined;

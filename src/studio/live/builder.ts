@@ -11,6 +11,8 @@ export type BuiltDraft = {
   version: number;
   /** Nothing the build reads changed: it made nothing new. */
   cached?: boolean;
+  /** The name of the draft script it left (ADR 0102); the same name: only styles changed. */
+  script?: string | undefined;
 };
 
 export type WarmBuilderDeps = {
@@ -66,7 +68,9 @@ export function createWarmBuilder(deps: WarmBuilderDeps): WarmBuilder {
     }
     if (quiet && !(built.ok && built.cached !== true)) return;
     const ms = Math.max(0, Math.round(deps.now() - start));
-    deps.publish({ slug, version: built.version, state: built.ok ? 'succeeded' : 'failed', ms });
+    const state = built.ok ? 'succeeded' : 'failed';
+    const script = built.ok && built.script !== undefined ? { script: built.script } : {};
+    deps.publish({ slug, version: built.version, state, ms, ...script });
   }
 
   async function loop(slug: string, run: Run): Promise<void> {

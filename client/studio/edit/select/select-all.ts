@@ -1,25 +1,18 @@
 // Select all (Ctrl or Cmd with A; ADR 0065). With a selection: every sibling of the first
 // selected element. For a list item on a chosen copy the siblings are the items of its own list
 // (the rows of that one plan); for a part of an item, its siblings on the same copies. With
-// nothing selected: the page's sections. Pure over the store's state.
+// nothing selected: the roots the page's sections return and the frame draws (`drawnRoots`). Pure
+// over the store's state.
 
 import { type CopyRef, MAX_COPIES, MAX_SELECTED } from '../../../channel/edit-protocol.ts';
 import type { EditorState } from '../store.ts';
+import { drawnRoots } from '../structure/roots.ts';
 import { type Chosen, copiesOf } from './copies.ts';
 
 type View = Pick<EditorState, 'selection' | 'copies' | 'structure' | 'inspected' | 'tree'>;
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);
-
-/** The roots the sections return; for a draft without sections, every root there is. */
-function sectionRoots(structure: NonNullable<EditorState['structure']>): string[] {
-  const named = structure.sections.flatMap((section) =>
-    section.element === null ? [] : [section.element],
-  );
-  if (named.length > 0) return named;
-  return structure.elements.filter((entry) => entry.root === 'section').map((entry) => entry.id);
-}
 
 /**
  * Every item of the list the chosen copies `own` of the list root `id` stand in, `depth` lists
@@ -60,8 +53,8 @@ export function selectAll(state: View): Chosen | null {
   const { structure } = state;
   if (!structure) return null;
   const sections = (): Chosen | null => {
-    const roots = sectionRoots(structure).slice(0, MAX_SELECTED);
-    return roots.length > 0 ? { selection: roots, copies: [] } : null;
+    const roots = drawnRoots(state).slice(0, MAX_SELECTED);
+    return roots.length > 0 ? { selection: roots.map((root) => root.id), copies: [] } : null;
   };
   const [first] = state.selection;
   const entry = structure.elements.find((each) => each.id === first);

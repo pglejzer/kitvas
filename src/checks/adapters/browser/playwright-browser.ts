@@ -29,7 +29,7 @@ import { walkLayers } from '../layers/playwright-layers.ts';
 import { measurePage } from '../layers/playwright-measure.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
-import { settle } from './settle.ts';
+import { finishEntrances, settle } from './settle.ts';
 
 type Playwright = typeof import('playwright-core');
 type PlaywrightBrowser = import('playwright-core').Browser;
@@ -229,6 +229,9 @@ function createSession(
           report.pageErrors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
         }
+        await page.evaluate(settle);
+        // An entrance (a fade, a rise) is over before anything is read or shot.
+        await page.evaluate(finishEntrances);
         await page.evaluate(settle);
         report.rendered = await page.evaluate(hasContent);
         report.usage = (await page.evaluate(readUsage)) as UsageRecord[];

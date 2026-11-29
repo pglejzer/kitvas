@@ -35,6 +35,16 @@ export type MountInput = {
    * the themes that have some, so every other entry stays as it was.
    */
   themes: readonly { id: string; attributes: Readonly<Record<string, string>> }[];
+  /**
+   * The version has things on its board (plan 30, C4). With some, the entry imports `Board` from
+   * the draft and a frame asked for `?thing=<Name>` draws that one thing, in the providers, in
+   * place of the draft: `<html data-thing="shown">`, `"missing"` for a name `Board` lacks, or
+   * `"threw"` once its render threw (the root's `onUncaughtError`, which reports the error as
+   * React would): a part that draws only inside its parent (plan 31). A thing gets the props a
+   * section gets (plan 31): the state, the options, and the shared values `Held` holds for the
+   * page. With none the entry has no trace of them.
+   */
+  things: boolean;
   /** Changes whenever a file of the frame runtime does. */
   runtime: string;
 };
@@ -46,12 +56,15 @@ export function mountSource({
   options,
   shared,
   themes,
+  things,
   runtime,
 }: MountInput): string {
   const { imports, open, close } = providerSource(providers);
   const withOptions = options.length > 0;
   const withShared = shared.length > 0;
-  const drawn = withShared ? 'Held' : 'Draft';
+  // `Held` holds the shared values for what it draws: the draft, or the page that draws a thing.
+  const page = things ? 'Page' : 'Draft';
+  const drawn = withShared ? 'Held' : page;
   const switched = options.some((option) => option.id === THEME_OPTION)
     ? themes.filter((theme) => Object.keys(theme.attributes).length > 0)
     : [];
@@ -69,7 +82,7 @@ export function mountSource({
     withShared
       ? "import { holdShared, startFrame } from 'kitvas-frame';"
       : "import { startFrame } from 'kitvas-frame';",
-    "import { Draft } from '@draft';",
+    things ? "import { Board, Draft } from '@draft';" : "import { Draft } from '@draft';",
     "import * as Kit from '@kit';",
     ...imports,
     '',
@@ -82,7 +95,21 @@ export function mountSource({
           'const shared = holdShared(SHARED);',
           `function Held(props: { state: string${withOptions ? '; options: Record<string, string>' : ''} }) {`,
           '  const [now, setNow] = useState(shared.get());',
-          '  return <Draft {...props} shared={now} setShared={(change) => setNow(shared.set(change))} />;',
+          `  return <${page} {...props} shared={now} setShared={(change) => setNow(shared.set(change))} />;`,
+          '}',
+        ]
+      : []),
+    ...(things
+      ? [
+          "const THING = new URLSearchParams(window.location.search).get('thing');",
+          'const Thing = THING !== null && Object.hasOwn(Board, THING) ? Board[THING as keyof typeof Board] : null;',
+          'function Page(props: Parameters<typeof Draft>[0]) {',
+          '  if (THING === null) return <Draft {...props} />;',
+          '  return Thing === null ? null : <Thing {...props} />;',
+          '}',
+          'function threw(error: unknown): void {',
+          "  if (THING !== null) document.documentElement.dataset.thing = 'threw';",
+          '  reportError(error);',
           '}',
         ]
       : []),
@@ -93,12 +120,19 @@ export function mountSource({
     "const element = document.getElementById('root');",
     'if (element) {',
     '  const mount = () => {',
-    '    const root = createRoot(element);',
+    things
+      ? '    const root = createRoot(element, { onUncaughtError: threw });'
+      : '    const root = createRoot(element);',
     '    return {',
     withOptions
       ? '      render(shown: string, choice: Record<string, string>): void {'
       : '      render(shown: string): void {',
     '        document.documentElement.dataset.state = shown;',
+    ...(things
+      ? [
+          "        if (THING !== null) document.documentElement.dataset.thing = Thing === null ? 'missing' : 'shown';",
+        ]
+      : []),
     `        flushSync(() => root.render(${open}<${drawn} state={shown}${withOptions ? ' options={choice}' : ''} />${close}));`,
     '      },',
     '      unmount(): void {',

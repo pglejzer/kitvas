@@ -119,6 +119,19 @@ export function mountSession(ctx: EditorContext): void {
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   let note: string | null = null;
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  let anyway: HTMLButtonElement | null = null;
+
+  /** "Edit anyway", made once and put back into the line each time it says the version is written. */
+  function anywayButton(): HTMLButtonElement {
+    if (anyway === null) {
+      anyway = document.createElement('button');
+      anyway.type = 'button';
+      anyway.className = 'k-btn';
+      anyway.textContent = text('writing.anyway');
+      anyway.addEventListener('click', () => void history.editAnyway());
+    }
+    return anyway;
+  }
 
   function render(): void {
     const state = store.get();
@@ -129,14 +142,19 @@ export function mountSession(ctx: EditorContext): void {
     if (line) {
       // A change the studio could not save is said here until a request is answered (ADR 0061).
       const failed = note === null && state.failed !== null;
+      // A skill still writes the version: no session starts on it until the person says so.
+      const writing = failed && state.failed?.code === 'DRAFT_WRITING';
       line.textContent =
         note ??
-        (failed
-          ? text('props.reason.failed')
-          : sessionLine(state.edit?.session ?? null, state.undo, state.changes.length)
-              .map((part) => text(part.key, part.params))
-              .join(' · '));
-      line.classList.toggle('k-fix', failed);
+        (writing
+          ? text('writing')
+          : failed
+            ? text('props.reason.failed')
+            : sessionLine(state.edit?.session ?? null, state.undo, state.changes.length)
+                .map((part) => text(part.key, part.params))
+                .join(' · '));
+      if (writing) line.append(' ', anywayButton());
+      line.classList.toggle('k-fix', failed && !writing);
     }
     if (unsaveButton) {
       unsaveButton.hidden = !undoSaveVisible(kept, Date.now(), state.edit?.session ?? null);

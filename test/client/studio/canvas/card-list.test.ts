@@ -43,6 +43,31 @@ test('a frame that is no card never becomes the edit card', () => {
   assert.equal(list.edit(), lead);
 });
 
+test("a thing's frame draws the thing alone: the page's card is the one worked in before it", () => {
+  const lead = frameOf('a'.repeat(20), 390);
+  const tablet = frameOf('b'.repeat(20), 768);
+  const thing = frameOf('t'.repeat(20), 320);
+  const list = createCardList(lead);
+  list.add(tablet);
+  list.add(thing, 'PriceCard');
+  assert.equal(list.thing(thing), 'PriceCard');
+  assert.equal(list.thing(tablet), null);
+  assert.equal(list.page(), lead);
+  list.setEdit(tablet);
+  assert.equal(list.page(), tablet, 'the edit card, while it shows the page');
+  list.setEdit(thing);
+  assert.equal(list.edit(), thing);
+  assert.equal(list.page(), tablet);
+  // The page's card goes: the card of the width shown is the page's.
+  list.remove(tablet);
+  assert.equal(list.page(), lead);
+  assert.equal(list.edit(), thing);
+  // The thing goes: the edits are back in the card of the width shown.
+  list.remove(thing);
+  assert.equal(list.edit(), lead);
+  assert.equal(list.thing(thing), null);
+});
+
 test('the listeners hear cards come and go, another edit card and widths; not a no-op', () => {
   const lead = frameOf('a'.repeat(20), 390);
   const tablet = frameOf('b'.repeat(20), 768);

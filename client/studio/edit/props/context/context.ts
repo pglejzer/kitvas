@@ -13,6 +13,7 @@ import type {
 } from '../../../../../src/edit/index.ts';
 import type { DraftOption, OptionChoice } from '../../../../../src/shared/values/options.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+import { focusAsk } from '../../ask/focus.ts';
 import {
   applyToAllOptions,
   applyToAllWidths,
@@ -215,10 +216,25 @@ export function heldNote(env: Env): HTMLElement {
 }
 
 /**
- * Why a covered row is not written here: a prop sets it everywhere; a pick asks Claude. Plan 18f:
- * the words are every covered row's tooltip, no longer a note shown once per panel.
+ * Why a covered row is not written here, in view under it: the prop sets it for every width and
+ * state, with the ways out: edit the prop (at the base), edit the property at the base, or say
+ * what is wanted in the ask bar.
  */
-export function coveredWords(env: Env): string {
-  const canAsk = env.inspected.scss !== null && env.inspected.styleClass !== null;
-  return text(canAsk ? 'context.covered.ask' : 'context.covered');
+export function coveredNote(env: Env, property: StyleProperty): HTMLElement {
+  const source = env.inspected.styles[property];
+  const prop = source?.kind === 'prop' ? source.prop : property;
+  const words = env.state.context.option === null ? 'context.coveredBy' : 'context.coveredByOption';
+  const note = el('div', 'props-hint props-covered');
+  note.dataset.covered = '';
+  note.append(el('span', undefined, text(words, { prop, property })));
+  const acts = el('span', 'props-covered-acts');
+  const edit = text('context.editProp', { prop });
+  acts.append(
+    actionButton(edit, edit, () => env.toBase(`prop:${prop}`)),
+    actionButton(text('context.toBase'), text('context.toBase'), () => env.toBase(null)),
+  );
+  const ask = text('ask.button');
+  acts.append(actionButton(ask, ask, () => focusAsk()));
+  note.append(acts);
+  return note;
 }

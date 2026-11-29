@@ -1,10 +1,11 @@
 // The bundler: esbuild, with kitvas's JSX dev runtime in place of React's. Styles the bundled
 // modules import come out as one CSS file: plain CSS, CSS Modules, SCSS through the Sass plugin.
+// A draft builds into two parts (ADR 0102, `vendor-part.ts`); every other caller gets one bundle.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { Loader, Message } from 'esbuild';
+import type { Loader, Message, Plugin } from 'esbuild';
 import {
   type DeclaredResolve,
   loadDep,
@@ -15,10 +16,11 @@ import {
   resolveDep,
 } from '../../shared/index.ts';
 import type { BuildError } from '../domain/report.ts';
-import type { Bundler } from '../ports/bundler.ts';
+import type { BundleInput, BundleOutput, Bundler } from '../ports/bundler.ts';
 import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
 import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
+import { draftPartPlugin, vendorSource } from './vendor-part.ts';
 
 type Esbuild = typeof import('esbuild');
 
@@ -33,6 +35,9 @@ export type EsbuildBundlerOptions = {
 
 /** Import source esbuild writes into the code; the alias below points it at `jsxRuntime`. */
 const JSX_SOURCE = 'kitvas-jsx';
+
+/** The name of the vendor part's entry in esbuild's messages. */
+const VENDOR_ENTRY = 'kitvas-vendor.tsx';
 
 /** Fonts and images that styles refer to, inlined: the frame's CSP allows `data:` for both. */
 const ASSETS = [
@@ -144,6 +149,57 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
     return file;
   };
 
+  /**
+   * One classic script of `entry` and what it imports; `plugins` run before the Sass one, which
+   * compiles with `sass`.
+   */
+  const run = async (
+    { workingDir, entry, alias, project, resolve, script }: BundleInput,
+    plugins: Plugin[],
+    sass: ScssCompile | undefined = scss,
+  ): Promise<BundleOutput> => {
+    const { build } = await esbuild();
+    const { found, lookup } = projectLookup(project, resolve);
+    const tsconfig = writeTsconfig(
+      found,
+      join(workingDir, 'build', 'json', 'tsconfig.esbuild.json'),
+    );
+    try {
+      const result = await build({
+        ...(tsconfig === undefined ? {} : { tsconfig }),
+        absWorkingDir: workingDir,
+        stdin: {
+          contents: entry.source,
+          sourcefile: entry.name,
+          resolveDir: workingDir,
+          loader: 'tsx',
+        },
+        bundle: true,
+        format: 'iife',
+        write: false,
+        outfile: 'index.js',
+        jsx: 'automatic',
+        jsxDev: true,
+        jsxImportSource: JSX_SOURCE,
+        alias: {
+          ...alias,
+          [`${JSX_SOURCE}/jsx-dev-runtime`]: jsxRuntime,
+          ...reactDirs(project),
+        },
+        loader: LOADERS,
+        plugins: sass ? [...plugins, scssPlugin({ compile: sass, lookup, workingDir })] : plugins,
+        define: defineFor(project),
+        ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
+        logLevel: 'silent',
+      });
+      const output = (extension: string): string =>
+        result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
+      return { js: output('.js'), css: output('.css'), errors: [] };
+    } catch (cause) {
+      return { js: '', css: '', errors: toErrors(cause) };
+    }
+  };
+
   return {
     async transform(source, file) {
       const { transform } = await esbuild();
@@ -162,47 +218,32 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
       }
     },
 
-    async bundle({ workingDir, entry, alias, ids, project, resolve, script }) {
-      const { build } = await esbuild();
-      const { found, lookup } = projectLookup(project, resolve);
-      const tsconfig = writeTsconfig(
-        found,
-        join(workingDir, 'build', 'json', 'tsconfig.esbuild.json'),
-      );
-      try {
-        const result = await build({
-          ...(tsconfig === undefined ? {} : { tsconfig }),
-          absWorkingDir: workingDir,
-          stdin: {
-            contents: entry.source,
-            sourcefile: entry.name,
-            resolveDir: workingDir,
-            loader: 'tsx',
-          },
-          bundle: true,
-          format: 'iife',
-          write: false,
-          outfile: 'index.js',
-          jsx: 'automatic',
-          jsxDev: true,
-          jsxImportSource: JSX_SOURCE,
-          alias: {
-            ...alias,
-            [`${JSX_SOURCE}/jsx-dev-runtime`]: jsxRuntime,
-            ...reactDirs(project),
-          },
-          loader: LOADERS,
-          plugins: scss ? [scssPlugin({ compile: scss, lookup, workingDir })] : [],
-          define: { ...defineFor(project), __KITVAS_IDS__: JSON.stringify(ids) },
-          ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
-          logLevel: 'silent',
+    bundle: (input) => run(input, []),
+
+    async draftPart({ own, ...input }) {
+      const outside = new Set<string>();
+      const read = new Set<string>();
+      // What Sass loads for a module's sheet is read by the part too.
+      const sass =
+        scss &&
+        (async (file: string, lookup: ScssLookup) => {
+          const result = await scss(file, lookup);
+          for (const loaded of result.loaded) read.add(loaded);
+          return result;
         });
-        const output = (extension: string): string =>
-          result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
-        return { js: output('.js'), css: output('.css'), errors: [] };
-      } catch (cause) {
-        return { js: '', css: '', errors: toErrors(cause) };
-      }
+      const part = await run(input, [draftPartPlugin(own, outside, read)], sass);
+      // The React every module gets and the way the project's imports are found: the vendor
+      // part's code depends on them as much as on its files.
+      const { found } = projectLookup(input.project, input.resolve);
+      const setup = JSON.stringify({ react: reactDirs(input.project), resolve: found ?? null });
+      return { ...part, outside: [...outside].sort(), setup, read: [...read].sort() };
+    },
+
+    vendorPart({ modules, key, prologue, ...input }) {
+      const entry = { name: VENDOR_ENTRY, source: vendorSource(modules, key, prologue) };
+      // The prologue's React Refresh, wherever kitvas's packages are.
+      const alias = { ...input.alias, 'react-refresh': packageDir('react-refresh') };
+      return run({ ...input, entry, alias }, []);
     },
 
     async exportNames({ workingDir, modules, project, resolve }) {
@@ -235,7 +276,7 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
             exportsProbe(modules, workingDir),
             ...(scss ? [scssPlugin({ compile: scss, lookup, workingDir })] : []),
           ],
-          define: { ...defineFor(project), __KITVAS_IDS__: '{}' },
+          define: defineFor(project),
           logLevel: 'silent',
         });
         return { names: exportedNames(result.metafile), errors: [] };

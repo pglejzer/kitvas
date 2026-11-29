@@ -13,6 +13,7 @@ import { fakeClock } from '../../helpers/studio/fake-clock.ts';
 
 const HERO = 'src/tsx/sections/Hero.tsx';
 const HERO_SCSS = 'src/scss/sections/hero.scss';
+const BOARD = 'board/things.json';
 
 /** A watcher over files in memory, a fake watch and a fake clock. */
 function setup() {
@@ -88,6 +89,13 @@ test('a reported path is read with either slash, as a draft, a version and a pat
     path: 'md/layout.md',
   });
   assert.deepEqual(changeOf('shop/v2'), { slug: 'shop', version: 2, path: '' });
+  // The board file, which no build reads, and nothing else of its folder.
+  assert.deepEqual(changeOf('shop\\v2\\board\\things.json'), {
+    slug: 'shop',
+    version: 2,
+    path: BOARD,
+  });
+  assert.equal(changeOf('shop/v2/board/notes.json'), undefined);
   assert.equal(changeOf('shop/v0/src/tsx/a.tsx'), undefined);
   assert.equal(changeOf('shop/version/src/tsx/a.tsx'), undefined);
   assert.equal(changeOf('shop/v2/build/html/index.html'), undefined);
@@ -141,9 +149,9 @@ test("a write whose ETags the editor registered is the editor's; any other is no
   write('shop', `v1/${HERO}`, 'theirs');
   clock.advance(QUIET_MS);
   // The editor's file and a file nobody registered, in one quiet time: not only the editor's.
+  write('shop', `v1/${HERO_SCSS}`, '.hero { gap: 0; }');
   watcher.expect('shop', 1, { [HERO]: etagOf('mine again') });
   write('shop', `v1/${HERO}`, 'mine again');
-  write('shop', `v1/${HERO_SCSS}`, '.hero { gap: 0; }');
   clock.advance(QUIET_MS);
   assert.deepEqual(
     events.map((event) => event.by),
@@ -257,6 +265,7 @@ test('build output, generated entries, temporary files and other folders are not
     'shop\\v1\\src\\tsx\\index.tsx',
     'shop\\v1\\src\\scss\\index.scss',
     'shop\\v1\\src\\tsx\\sections\\Hero.tsx.kitvas-tmp',
+    'shop\\v1\\board\\things.json.kitvas-tmp',
     'shop\\v1\\md\\notes.md',
     'shop\\draft.json',
     'notes.txt',
@@ -310,4 +319,156 @@ test('close stops the watch and drops what was waiting', () => {
   assert.deepEqual(builds, []);
   assert.equal(closed(), 1);
   assert.equal(clock.pending(), 0);
+});
+
+test("a file and its folder reported again after the editor's write is all on disk hold the build back no more", () => {
+  const { clock, events, builds, watcher, write, tell } = setup();
+  watcher.expect('shop', 1, { [HERO]: etagOf('hero') });
+  write('shop', `v1/${HERO}`, 'hero');
+  // Before the build starts, Windows reports the replaced file once more, and its folder.
+  write('shop', `v1/${HERO}`, 'hero');
+  tell('shop\\v1\\src\\tsx\\sections');
+  clock.advance(0);
+  assert.deepEqual(builds, ['shop@1'], 'without the quiet time');
+  assert.equal(events.length, 1);
+});
+
+test("the editor's write is looked at as soon as the watch reported each of its files", () => {
+  const { clock, events, builds, watcher, write } = setup();
+  watcher.expect('shop', 1, { [HERO]: etagOf('hero'), [HERO_SCSS]: etagOf('.hero {}') });
+  write('shop', `v1/${HERO}`, 'hero');
+  clock.advance(0);
+  assert.equal(events.length, 0, 'one of its two files is not written yet');
+  write('shop', `v1/${HERO_SCSS}`, '.hero {}');
+  clock.advance(0);
+  assert.deepEqual(
+    events.map((event) => [event.by, Object.keys(event.files).sort()]),
+    [['editor', [HERO, HERO_SCSS].sort()]],
+  );
+  assert.deepEqual(builds, ['shop@1'], 'without the quiet time');
+  // The same text reported again is no change.
+  write('shop', `v1/${HERO}`, 'hero');
+  clock.advance(QUIET_MS);
+  assert.equal(events.length, 1);
+});
+
+test("the editor's write of the board is one event with the board's ETag, no file and no build", () => {
+  const { clock, events, builds, watcher, write } = setup();
+  watcher.expect('shop', 1, { [BOARD]: etagOf('one thing') });
+  write('shop', `v1/${BOARD}`, 'one thing');
+  clock.advance(0);
+  assert.deepEqual(events, [
+    { slug: 'shop', version: 1, files: {}, by: 'editor', board: etagOf('one thing') },
+  ]);
+  assert.deepEqual(builds, [], 'placing a thing builds nothing, in a version not seen before too');
+  // The same text reported again is no change.
+  write('shop', `v1/${BOARD}`, 'one thing');
+  clock.advance(QUIET_MS);
+  assert.equal(events.length, 1);
+  assert.equal(clock.pending(), 0);
+});
+
+test("a hand edit of the board is another writer's, after the quiet time and with no build", () => {
+  const { clock, events, builds, write } = setup();
+  write('shop', `v1/${BOARD}`, 'by hand');
+  clock.advance(QUIET_MS - 1);
+  assert.equal(events.length, 0);
+  clock.advance(1);
+  assert.deepEqual(events, [
+    { slug: 'shop', version: 1, files: {}, by: 'other', board: etagOf('by hand') },
+  ]);
+  assert.deepEqual(builds, []);
+});
+
+test("a board file that is gone is told with the empty ETag, as the editor's when its request removed it", () => {
+  const { clock, files, events, builds, watcher, write, tell } = setup();
+  write('shop', `v1/${BOARD}`, 'one thing');
+  clock.advance(QUIET_MS);
+  // The undo of the first thing ever removes the file: the edit API registers the empty ETag.
+  watcher.expect('shop', 1, { [BOARD]: '' }, 'tab-one-1');
+  files.delete(`shop/v1/${BOARD}`);
+  tell('shop\\v1\\board\\things.json');
+  clock.advance(0);
+  assert.deepEqual(events.slice(1), [
+    { slug: 'shop', version: 1, files: {}, by: 'editor', board: '', tab: 'tab-one-1' },
+  ]);
+  // Gone is told once, and builds nothing.
+  tell('shop\\v1\\board\\things.json');
+  clock.advance(QUIET_MS);
+  assert.equal(events.length, 2);
+  assert.deepEqual(builds, []);
+});
+
+test('a write of the board and a section is one event and one build', () => {
+  const { clock, events, builds, watcher, write } = setup();
+  watcher.expect('shop', 1, { [HERO]: etagOf('hero'), [BOARD]: etagOf('one thing') });
+  write('shop', `v1/${HERO}`, 'hero');
+  clock.advance(0);
+  assert.equal(events.length, 0, 'the board file is not written yet');
+  write('shop', `v1/${BOARD}`, 'one thing');
+  clock.advance(0);
+  assert.deepEqual(events, [
+    {
+      slug: 'shop',
+      version: 1,
+      files: { [HERO]: etagOf('hero') },
+      by: 'editor',
+      board: etagOf('one thing'),
+    },
+  ]);
+  assert.deepEqual(builds, ['shop@1']);
+  // The editor's section with a board nobody registered: not only the editor's.
+  watcher.expect('shop', 1, { [HERO]: etagOf('hero 2') });
+  write('shop', `v1/${BOARD}`, 'by hand');
+  write('shop', `v1/${HERO}`, 'hero 2');
+  clock.advance(0);
+  assert.deepEqual([events[1]?.by, events[1]?.board], ['other', etagOf('by hand')]);
+  assert.deepEqual(builds, ['shop@1', 'shop@1']);
+});
+
+test("an editor's write carries the tab that asked for it; a write nobody registered carries none", () => {
+  const { clock, events, watcher, write } = setup();
+  const mine = 'tab-aaaa-1111';
+  const yours = 'tab-bbbb-2222';
+  watcher.expect('shop', 1, { [HERO]: etagOf('mine') }, mine);
+  write('shop', `v1/${HERO}`, 'mine');
+  clock.advance(0);
+  // The board alone, by another tab.
+  watcher.expect('shop', 1, { [BOARD]: etagOf('one thing') }, yours);
+  write('shop', `v1/${BOARD}`, 'one thing');
+  clock.advance(0);
+  // A write nobody registered, then one a request with no tab registered.
+  write('shop', `v1/${HERO}`, 'theirs');
+  clock.advance(QUIET_MS);
+  watcher.expect('shop', 1, { [HERO]: etagOf('no tab') });
+  write('shop', `v1/${HERO}`, 'no tab');
+  clock.advance(0);
+  assert.deepEqual(events.slice(0, 4), [
+    { slug: 'shop', version: 1, files: { [HERO]: etagOf('mine') }, by: 'editor', tab: mine },
+    { slug: 'shop', version: 1, files: {}, by: 'editor', board: etagOf('one thing'), tab: yours },
+    { slug: 'shop', version: 1, files: { [HERO]: etagOf('theirs') }, by: 'other' },
+    { slug: 'shop', version: 1, files: { [HERO]: etagOf('no tab') }, by: 'editor' },
+  ]);
+  // The writes of two tabs in one look are the editor's, and no one tab's.
+  watcher.expect('shop', 1, { [HERO]: etagOf('hero 5') }, mine);
+  watcher.expect('shop', 1, { [HERO_SCSS]: etagOf('.hero {}') }, yours);
+  write('shop', `v1/${HERO}`, 'hero 5');
+  write('shop', `v1/${HERO_SCSS}`, '.hero {}');
+  clock.advance(0);
+  assert.equal(events[4]?.by, 'editor');
+  assert.equal(events[4] && 'tab' in events[4], false);
+  // A text two tabs wrote one after the other is the later tab's.
+  watcher.expect('shop', 1, { [HERO]: etagOf('same') }, mine);
+  write('shop', `v1/${HERO}`, 'same');
+  clock.advance(0);
+  watcher.expect('shop', 1, { [HERO]: etagOf('between') }, yours);
+  write('shop', `v1/${HERO}`, 'between');
+  clock.advance(0);
+  watcher.expect('shop', 1, { [HERO]: etagOf('same') }, yours);
+  write('shop', `v1/${HERO}`, 'same');
+  clock.advance(0);
+  assert.deepEqual(
+    events.slice(5).map((event) => event.tab),
+    [mine, yours, yours],
+  );
 });

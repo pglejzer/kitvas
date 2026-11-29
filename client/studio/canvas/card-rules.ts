@@ -3,7 +3,9 @@
 // width shown, and the address of a new card's frame. The card counts and the widths beside are
 // the server's own (`CARD_COUNTS` and `extraWidths` of `src/studio/views/widths.ts`, ADR 0080).
 
+import type { Thing } from '../../../src/shared/values/board.ts';
 import { CARD_COUNTS, type CardCount } from '../../../src/studio/views/widths.ts';
+import { frameHash, readHash } from '../../channel/protocol.ts';
 
 export { type CardCount, extraWidths } from '../../../src/studio/views/widths.ts';
 
@@ -28,12 +30,11 @@ export function channelOf(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-const HASH = /^#kitvas=[A-Za-z0-9_-]{16,64}&studio=([1-9][0-9]{0,4})$/;
-
 /**
  * The frame address of a new card: the address of the card beside it (the same version and frame
  * key), the state the page shows, and the card's own channel. `undefined` when `from` is no
- * framed address, so no card is made from it.
+ * framed address, so no card is made from it. The card beside it may carry a scroll in its hash
+ * (a frame loaded again keeps its place); the new card starts at its top.
  */
 export function cardAddress(
   from: string,
@@ -46,10 +47,29 @@ export function cardAddress(
   } catch {
     return undefined;
   }
-  const port = HASH.exec(url.hash)?.[1];
-  if (port === undefined || !/^[A-Za-z0-9_-]{16,64}$/.test(channel)) return undefined;
+  const link = readHash(url.hash);
+  if (link === undefined || !/^[A-Za-z0-9_-]{16,64}$/.test(channel)) return undefined;
   if (state) url.searchParams.set('state', state);
-  url.hash = `kitvas=${channel}&studio=${port}`;
+  url.hash = frameHash(channel, link.studioPort);
+  return url.href;
+}
+
+/**
+ * The frame address of a thing of the board (plan 30, C5): the card's address on the thing's own
+ * channel, asking for that one thing, the width of its box and whether the box hugs what it holds.
+ * `undefined` as for `cardAddress`.
+ */
+export function thingAddress(
+  from: string,
+  channel: string,
+  { name, box, fit }: Pick<Thing, 'name' | 'box' | 'fit'>,
+): string | undefined {
+  const card = cardAddress(from, channel, undefined);
+  if (card === undefined) return undefined;
+  const url = new URL(card);
+  url.searchParams.set('thing', name);
+  url.searchParams.set('box', String(box));
+  if (fit) url.searchParams.set('fit', '1');
   return url.href;
 }
 

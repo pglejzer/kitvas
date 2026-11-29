@@ -48,6 +48,10 @@ export function remapOp(op: EditOp, renames: Renames): EditOp {
     case 'moveSection':
     case 'insertSection':
     case 'removeSection':
+    case 'addThing':
+    case 'placeThing':
+    case 'removeThing':
+    case 'unmarkThing':
     case 'patch':
     case 'file':
       return op;
@@ -72,12 +76,16 @@ export const originOf = (gesture: Gesture): Gesture => origins.get(gesture) ?? g
 /** `a` and `b` are one step, one of them perhaps remapped. */
 export const sameStep = (a: Gesture, b: Gesture): boolean => originOf(a) === originOf(b);
 
-/** `gesture` with its ops and `undoOps` renamed; the same object when nothing in it is. */
+/** `gesture` with its ops, `undoOps` and `parts` renamed; the same object when nothing in it is. */
 export function remapGesture(gesture: Gesture, renames: Renames): Gesture {
   const ops = remapOps(gesture.ops, renames);
   const undoOps = gesture.undoOps === undefined ? undefined : remapOps(gesture.undoOps, renames);
-  if (ops === gesture.ops && undoOps === gesture.undoOps) return gesture;
-  const next: Gesture = undoOps === undefined ? { ...gesture, ops } : { ...gesture, ops, undoOps };
+  const parts = gesture.parts?.map((part) => remapOps(part, renames));
+  const sameParts = parts?.every((part, at) => part === gesture.parts?.[at]) ?? true;
+  if (ops === gesture.ops && undoOps === gesture.undoOps && sameParts) return gesture;
+  const next: Gesture = { ...gesture, ops };
+  if (undoOps !== undefined) next.undoOps = undoOps;
+  if (parts !== undefined) next.parts = parts;
   origins.set(next, originOf(gesture));
   return next;
 }

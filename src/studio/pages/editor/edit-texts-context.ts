@@ -36,6 +36,8 @@ export const CONTEXT_TEXT_KEYS = [
   'context.option.all',
   'context.option.only',
   'context.option.none',
-  'context.covered',
-  'context.covered.ask',
+  'context.coveredBy',
+  'context.coveredByOption',
+  'context.editProp',
+  'context.toBase',
 ] as const;

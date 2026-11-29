@@ -7,6 +7,7 @@ import {
   CRAFT_SUBJECTS,
   type CraftSubject,
   type DraftStore,
+  markWriting,
   pickedFinal,
   pickSketch,
 } from '../../../drafts/index.ts';
@@ -85,6 +86,7 @@ export function createCraftCommand(deps: CraftCommandDeps): Command {
             },
             ctx.t,
           );
+          markWriting(drafts, slug, 1);
           return { view: 'new', ...result };
         }
         case 'pick': {

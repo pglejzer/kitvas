@@ -103,7 +103,6 @@ test('a kit that bundles cleanly passes, bundled once from its catalog folder', 
     workingDir: ACME_CATALOG,
     entry: { name: 'kitvas-imports.ts', source: importProbe(loaded.kit, PROJECT).source },
     alias: { '@kit': join(loaded.dir, 'generated', 'kit.ts') },
-    ids: {},
     project: PROJECT,
     resolve: undefined,
   });

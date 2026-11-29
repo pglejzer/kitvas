@@ -224,6 +224,26 @@ describe('syncKitImports', () => {
     );
   });
 
+  test("adds one with the packages, before the project's own files, where a carry took it from", () => {
+    const text = lines(
+      "import type { ChangeEvent } from 'react';",
+      "import type { Options } from '../options.ts';",
+      '',
+      'export const A = (_: { options: Options; e: ChangeEvent }) => <Button>Hi</Button>;',
+    );
+    assert.equal(
+      synced(text),
+      text.replace("from 'react';\n", "from 'react';\nimport { Button } from '@kit';\n"),
+    );
+    // No package imported: the first of the project's files has it above.
+    const files = lines(
+      "import type { Options } from '../options.ts';",
+      '',
+      'export const B = (_: Options) => <Badge />;',
+    );
+    assert.equal(synced(files), `import { Badge } from '@kit';\n${files}`);
+  });
+
   test('adds one at the top of a file without imports', () => {
     const text = lines('export function A() {', '  return <Badge>New</Badge>;', '}', '');
     assert.equal(synced(text), `import { Badge } from '@kit';\n\n${text}`);
@@ -267,8 +287,40 @@ describe('syncKitImports', () => {
       ');',
     );
     assert.equal(
-      syncKitImports(text, KIT, '@acme/ui').text,
+      syncKitImports(text, KIT, [], '@acme/ui').text,
       text.replace("{ Stack } from '@acme/ui'", "{ Card, Stack } from '@acme/ui'"),
+    );
+  });
+
+  test('tells the names as they stood when it takes one out, and with them a name comes back where it stood', () => {
+    const file = (names: string, ...tags: string[]): string =>
+      lines(
+        `import { ${names} } from '@kit';`,
+        'export const A = () => (',
+        '  <div>',
+        ...tags.map((tag) => `    <${tag} />`),
+        '  </div>',
+        ');',
+      );
+    // The order of a maker, which is not the sorted one.
+    const all = 'Text, Select, Badge, Button';
+    const stood = all.split(', ');
+    const back = (text: string, order: string[]): string => syncKitImports(text, KIT, order).text;
+    // Nothing leaves: nothing is told.
+    assert.equal(syncKitImports(file(all, ...stood), KIT).stood, undefined);
+    const out = syncKitImports(file(all, 'Text', 'Button'), KIT);
+    assert.deepEqual(out.stood, stood);
+    assert.equal(out.text, file('Text, Button', 'Text', 'Button'));
+    // Both back in one step, in the order they stood in.
+    assert.equal(back(file('Text, Button', ...stood), stood), file(all, ...stood));
+    // One after the other, whichever goes first: the second left a list the first was gone from.
+    const later = ['Text', 'Badge', 'Button'];
+    assert.equal(back(file('Text, Select, Button', ...stood), later), file(all, ...stood));
+    assert.equal(back(file('Text, Badge, Button', ...stood), stood), file(all, ...stood));
+    // A name the order does not hold goes to its sorted place, as without one.
+    assert.equal(
+      back(file('Text, Button', 'Text', 'Button', 'Card'), stood),
+      file('Card, Text, Button', 'Text', 'Button', 'Card'),
     );
   });
 

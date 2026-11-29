@@ -18,6 +18,12 @@ export const fakeBundler: Bundler = {
   async bundle() {
     return { js: 'var B={};', css: '', errors: [] };
   },
+  async draftPart() {
+    return { js: '', css: '', errors: [], outside: [], setup: '', read: [] };
+  },
+  async vendorPart() {
+    return { js: '', css: '', errors: [] };
+  },
   async exportNames() {
     return { names: [], errors: [] };
   },

@@ -31,7 +31,7 @@ import {
   choiceOf,
   contextActions,
   coveredAt,
-  coveredWords,
+  coveredNote,
   heldAt,
   heldNote,
   removeAll,
@@ -243,8 +243,11 @@ export function styleRow(env: Env, property: StyleProperty, look: RowLook = {}):
     row.body.append(tokenRow(style, row));
   }
   if (covered) {
-    // Every covered row says why in its tooltip.
-    explain(row.label, coveredWords(env));
+    // A covered row is off for the pointer and the keys, and says why and what to do in view;
+    // its note stands in for a refusal line of the same words.
+    row.body.inert = true;
+    row.meta.querySelector('[data-refusal]')?.remove();
+    row.meta.append(coveredNote(env, property));
   } else if (!reason && !base) {
     if (beaten) explain(row.label, heldNote(env).textContent ?? '');
     row.meta.append(...contextActions(env, property, key, context));

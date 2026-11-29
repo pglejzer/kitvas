@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { tokenOptions, versionTailwind } from '../../../src/edit/app/edit-state.ts';
+import { editState, tokenOptions, versionTailwind } from '../../../src/edit/app/edit-state.ts';
 import { themeOrDefault, utilityOverrides } from '../../../src/edit/domain/style/utilities.ts';
 import { loadKit } from '../../../src/kit/index.ts';
 import type { TailwindTheme } from '../../../src/shared/index.ts';
@@ -80,4 +80,27 @@ test("a version's Tailwind is its build's, else that of the version it was copie
   // A file of the older shape is no file.
   writeVersionFiles(store, 'shop', 1, { 'build/json/tailwind.json': file(1) });
   assert.equal(versionTailwind(store, 'shop', 1), null);
+});
+
+const BOARD = 'board/things.json';
+const etag = (text: string): string => `"${text.length}"`;
+
+test("the state answers the board's things under the board file's ETag", () => {
+  const { store } = shopDraft();
+  const things = [
+    { name: 'Card1', x: 600, y: 40, box: 320, card: 390 },
+    { name: 'Badge', x: -200, y: 0, box: 120, card: 390, fit: true },
+  ];
+  const text = JSON.stringify({ schemaVersion: 1, things });
+  writeVersionFiles(store, 'shop', 1, { [BOARD]: text });
+  const state = editState({ drafts: store, kits: builtinKits(), etag }, 'shop');
+  assert.deepEqual(state.things, things);
+  assert.equal(state.etags[BOARD], etag(text));
+});
+
+test('no board file: the state has no thing and no ETag for it', () => {
+  const { store } = shopDraft();
+  const state = editState({ drafts: store, kits: builtinKits(), etag }, 'shop');
+  assert.deepEqual(state.things, []);
+  assert.equal(BOARD in state.etags, false);
 });

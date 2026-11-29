@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { swallowClick } from '../../../../../client/studio/canvas/pan.ts';
 import type { Chosen } from '../../../../../client/studio/edit/select/copies.ts';
 import { groundSelection } from '../../../../../client/studio/edit/select/ground.ts';
 
@@ -19,6 +20,35 @@ test('a click on the ground of the canvas clears the selection, as a click on em
   // Pressed in a gap between two cards, let go beside them: both are the ground.
   const across = { press: part('world'), target: part('sizer') };
   assert.deepEqual(groundSelection(ONE, across, PLAIN), { selection: [], copies: [] });
+  // The board's host is the empty board too (plan 31).
+  const host = { dataset: { board: '[]' } };
+  assert.deepEqual(groundSelection(ONE, on(host), PLAIN), { selection: [], copies: [] });
+});
+
+test('a pan never clears the selection; a press on the ground that did not move still does', () => {
+  // The scroller as the page has it: the pan's listener (capture, so the browser runs it first;
+  // Node calls listeners in the order they came) and the ground's, which `mountGround` adds.
+  const scroll = new EventTarget();
+  const heard: (Chosen | null)[] = [];
+  const click = (): void => {
+    scroll.dispatchEvent(new Event('click'));
+  };
+  // A pan ended: the click it ends with is its own.
+  swallowClick(scroll);
+  scroll.addEventListener('click', () => {
+    heard.push(groundSelection(ONE, on(part('scroll')), PLAIN));
+  });
+  click();
+  assert.deepEqual(heard, []);
+  // Swallowed once: the next press and click, which did not move, clears.
+  scroll.dispatchEvent(new Event('pointerdown'));
+  click();
+  assert.deepEqual(heard, [{ selection: [], copies: [] }]);
+  // A pan let go outside the window brings no click: the next press finds none waiting.
+  swallowClick(scroll);
+  scroll.dispatchEvent(new Event('pointerdown'));
+  click();
+  assert.equal(heard.length, 2);
 });
 
 test('with the add key held the selection stays, as it does inside a frame', () => {

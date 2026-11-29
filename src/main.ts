@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, release } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createBrowserInstaller } from './checks/adapters/browser/browser-installer.ts';
 import { createPlaywrightBrowser } from './checks/adapters/browser/playwright-browser.ts';
@@ -52,6 +52,7 @@ import { createFsDraftStore } from './drafts/adapters/fs-draft-store.ts';
 import { createEsbuildCompiler } from './edit/adapters/esbuild-compiler.ts';
 import { createImageFiles, createImageStore } from './edit/adapters/image-files.ts';
 import { createNodeHandoffFiles } from './handoff/adapters/node-handoff-files.ts';
+import { createNodeProbes } from './handoff/adapters/node-probes.ts';
 import { compareHandoff, writeBrief } from './handoff/index.ts';
 import { createFolderKitStore } from './kit/adapters/folder-store.ts';
 import { createFolderKitWriter } from './kit/adapters/folder-writer.ts';
@@ -76,7 +77,13 @@ import {
 } from './shared/index.ts';
 import { createEsbuildAssets } from './studio/adapters/esbuild-assets.ts';
 import { createSystemBrowser } from './studio/adapters/system-browser.ts';
-import { createLifecycle, fsWatchPort, serveProject } from './studio/index.ts';
+import {
+  createBuildMemory,
+  createLifecycle,
+  fsWatchPort,
+  keepBuildFiles,
+  serveProject,
+} from './studio/index.ts';
 
 export function main(argv: string[]): Promise<number> {
   const cwd = process.cwd();
@@ -160,15 +167,17 @@ export function main(argv: string[]): Promise<number> {
           'frame/lens/pins.ts',
           'frame/lens/place.ts',
           'frame/edit/pick.ts',
-          'frame/edit/indicator.ts',
+          'frame/drag/slots/indicator.ts',
           'frame/edit/inline.ts',
           'frame/edit/items.ts',
           'frame/edit/keys.ts',
+          'frame/page/ground.ts',
           'frame/page/marks.ts',
           'frame/page/measure.ts',
+          'frame/page/only.ts',
           'frame/page/overlay-host.ts',
           'frame/drag/motion/motion.ts',
-          'frame/drag/place.ts',
+          'frame/page/place.ts',
           'frame/edit/preview.ts',
           'frame/page/rect.ts',
           'frame/runtime.ts',
@@ -177,12 +186,16 @@ export function main(argv: string[]): Promise<number> {
           'frame/page/snapshot.ts',
           'frame/page/swap.ts',
           'frame/page/theme-body.ts',
+          'frame/page/thing.ts',
+          'frame/refresh/prologue.ts',
+          'frame/refresh/refresh.ts',
           'frame/edit/structure.ts',
           'frame/edit/tree.ts',
         ].map((file) => join(PLUGIN_ROOT, 'client', file)),
         // The package-free `src/` files the frame imports (ADR 0080).
         ...[
           'edit/domain/types.ts',
+          'shared/values/board.ts',
           'shared/values/colour.ts',
           'shared/values/guards.ts',
           'shared/values/numbers.ts',
@@ -308,6 +321,9 @@ export function main(argv: string[]): Promise<number> {
       // One set of build tools kept loaded for the studio's life: a rebuild after an edit costs no
       // process start.
       const warm = render();
+      // The files its builds write are kept for the frame origin, which would wait for the disk.
+      const buildMemory = createBuildMemory();
+      warm.fs = keepBuildFiles(warm.fs, buildMemory);
       const projectDrafts = drafts.draftsAt(project);
       const projectKits = kitsAt(project);
       return serveProject({
@@ -329,6 +345,7 @@ export function main(argv: string[]): Promise<number> {
           dispose: () => compiler.dispose(),
         },
         imageStore: createImageStore(projectDrafts),
+        buildMemory,
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
         previews: {
           read: (kitId) =>
@@ -356,7 +373,12 @@ export function main(argv: string[]): Promise<number> {
               { drafts: projectDrafts, kits: projectKits, ...warm },
               slug,
             );
-            return { ok: report.built, version: report.version, cached: report.cached };
+            return {
+              ok: report.built,
+              version: report.version,
+              cached: report.cached,
+              script: report.script,
+            };
           },
           dispose: () => disposeRenderTools(warm),
         },
@@ -406,13 +428,18 @@ export function main(argv: string[]): Promise<number> {
       newSendId: () => randomBytes(5).toString('hex'),
       now: () => new Date(),
       projectFiles: createProjectFiles,
+      // ADR 0097: the programs on the PATH, asked for their versions.
+      probes: createNodeProbes(),
+      host: { platform: process.platform, release: release(), env: process.env },
       // Plan 22: the brief reads the draft, its kit and the project; the comparison opens one page.
+      // The project is at `--root` when given; the draft, kits and decisions stay where kitvas runs.
       brief: (project, store, input) =>
         writeBrief(
           {
             drafts: store,
             kits: kitsAt(project),
-            files: createProjectFiles(project),
+            files: createProjectFiles(input.root?.path ?? project),
+            here: createProjectFiles(project),
             decisions: () => readDecisionsText(project),
             rules: join(PLUGIN_ROOT, 'reference', 'handoff-code.md'),
           },

@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseFrameMessage, parseStudioMessage } from '../../../client/channel/protocol.ts';
 import {
+  MAX_BUTTONS,
   MAX_HANDLE_PROPERTIES,
-  MAX_ITEM,
-  MAX_LISTS,
   MAX_PICKS,
+  MAX_PX,
   parseStructureFrame,
   parseStructureStudio,
 } from '../../../client/channel/structure-protocol.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths.ts';
 
 const CHANNEL = 'abcdefghijklmnop';
 const head = { kitvas: 1, channel: CHANNEL };
@@ -28,7 +29,7 @@ const entry = {
 test('the frame may say a list item was dropped at another place', () => {
   const good = [
     { type: 'reorder', id, from: [0], to: [2] },
-    { type: 'reorder', id: row, from: [2, MAX_ITEM], to: [0, 0] },
+    { type: 'reorder', id: row, from: [2, MAX_LIST_PLACE], to: [0, 0] },
   ];
   for (const fields of good) {
     assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields });
@@ -38,12 +39,12 @@ test('the frame may say a list item was dropped at another place', () => {
 });
 
 test('a reorder names an element and two paths of one length, nothing else', () => {
-  const deep = Array.from({ length: MAX_LISTS + 1 }, () => 0);
+  const deep = Array.from({ length: MAX_LIST_DEPTH + 1 }, () => 0);
   const bad = [
     { type: 'reorder', id: '<b>', from: [0], to: [1] },
     { type: 'reorder', id, from: [-1], to: [1] },
     { type: 'reorder', id, from: [0.5], to: [1] },
-    { type: 'reorder', id, from: [0], to: [MAX_ITEM + 1] },
+    { type: 'reorder', id, from: [0], to: [MAX_LIST_PLACE + 1] },
     { type: 'reorder', id, from: ['0'], to: [1] },
     { type: 'reorder', id, from: [0] },
     { type: 'reorder', id, from: [0], to: [Number.NaN] },
@@ -129,7 +130,7 @@ test('a context menu may name the copy and the box under the pointer', () => {
     { ...base, item: 1.5 },
     { ...base, path: [0.5] },
     { ...base, path: 'a' },
-    { ...base, path: Array.from({ length: MAX_LISTS + 1 }, () => 0) },
+    { ...base, path: Array.from({ length: MAX_LIST_DEPTH + 1 }, () => 0) },
   ];
   for (const [index, fields] of bad.entries()) {
     assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `menu ${index}`);
@@ -225,7 +226,7 @@ test('a structure entry names the lists around the element, or says they cannot 
     interactive: false,
     root: null,
   };
-  const deep = Array.from({ length: MAX_LISTS + 1 }, () => id);
+  const deep = Array.from({ length: MAX_LIST_DEPTH + 1 }, () => id);
   const bad = [
     silent,
     { ...entry, lists: 'none' },
@@ -237,6 +238,211 @@ test('a structure entry names the lists around the element, or says they cannot 
     const message = { type: 'structure', entries: [entry, one] };
     assert.equal(parseStructureStudio(message, CHANNEL), undefined, `lists ${index}`);
   }
+});
+
+test('a carry past the edge tells its phase, the source, the point, the buttons and Alt', () => {
+  const source = { kind: 'move', ids: [id, row] };
+  const good = [
+    { type: 'carry', phase: 'out', source, x: -20, y: 120.5, buttons: 1, alt: false },
+    {
+      type: 'carry',
+      phase: 'move',
+      source,
+      x: -MAX_PX,
+      y: MAX_PX,
+      buttons: MAX_BUTTONS,
+      alt: true,
+    },
+    { type: 'carry', phase: 'in', source, x: 0, y: 0, buttons: 1, alt: false },
+    { type: 'carry', phase: 'end', source, x: 500, y: 40, buttons: 0, alt: true },
+    { type: 'carry', phase: 'cancel', source, x: 5, y: 5, buttons: 0, alt: false },
+  ];
+  for (const fields of good) {
+    assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields });
+    // And through the whole channel, as the page hears it.
+    assert.deepEqual(parseFrameMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
+  }
+  const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
+  const bad = [
+    { ...base, alt: undefined },
+    { ...base, alt: 'yes' },
+    { ...base, alt: 1 },
+    { ...base, phase: 'up' },
+    { ...base, phase: undefined },
+    { ...base, source: undefined },
+    { ...base, source: { kind: 'move', ids: [] } },
+    { ...base, source: { kind: 'move', ids: ['<b>'] } },
+    { ...base, x: MAX_PX + 1 },
+    { ...base, x: '4' },
+    { ...base, y: Number.NaN },
+    { ...base, buttons: -1 },
+    { ...base, buttons: MAX_BUTTONS + 1 },
+    { ...base, buttons: 1.5 },
+    { ...base, buttons: undefined },
+  ];
+  for (const [index, fields] of bad.entries()) {
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `carry ${index}`);
+  }
+  // The page never says it.
+  assert.equal(parseStructureStudio(base, CHANNEL), undefined);
+});
+
+test('the page says how a carry ended, or that the pointer is back over the frame', () => {
+  for (const how of ['dropped', 'taken', 'cancelled', 'back']) {
+    const fields = { type: 'carried', how };
+    assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
+    // And through the whole channel, as the frame hears it.
+    assert.deepEqual(parseStudioMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
+  }
+  const bad = [{ type: 'carried' }, { type: 'carried', how: 'drop' }, { type: 'carried', how: 1 }];
+  for (const [index, fields] of bad.entries()) {
+    assert.equal(parseStructureStudio(fields, CHANNEL), undefined, `carried ${index}`);
+  }
+  // The frame never says it.
+  assert.equal(parseStructureFrame({ type: 'carried', how: 'dropped' }, CHANNEL), undefined);
+});
+
+test('a carry with Alt held goes into a card as a copy, and that card drops it as one', () => {
+  const copy = { kind: 'move', ids: [id], copy: true };
+  const drag = { type: 'drag', phase: 'start', source: copy, x: 10, y: 20 };
+  assert.deepEqual(parseStructureStudio(drag, CHANNEL), { ...head, ...drag });
+  const drop = { type: 'drop', source: copy, anchor: row, place: 'after' };
+  assert.deepEqual(parseStructureFrame(drop, CHANNEL), { ...head, ...drop });
+  // Anything but `true` is a move, as a source without it is.
+  for (const value of [false, 'yes', 1]) {
+    const source = { kind: 'move', ids: [id], copy: value };
+    assert.deepEqual(parseStructureFrame({ ...drop, source }, CHANNEL), {
+      ...head,
+      ...drop,
+      source: { kind: 'move', ids: [id] },
+    });
+  }
+});
+
+test('the page asks a spare frame for the carried elements alone, or for the whole page again', () => {
+  const good = [
+    { type: 'only', request: 3, ids: [id] },
+    { type: 'only', request: 4, ids: [id, row] },
+    { type: 'only', request: 0, ids: null },
+  ];
+  for (const fields of good) {
+    assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
+    assert.deepEqual(parseStudioMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
+  }
+  const bad = [
+    { type: 'only', request: -1, ids: [id] },
+    { type: 'only', request: 1.5, ids: [id] },
+    { type: 'only', request: '3', ids: [id] },
+    { type: 'only', ids: [id] },
+    { type: 'only', request: 3, ids: ['<b>'] },
+    { type: 'only', request: 3, ids: [4] },
+    { type: 'only', request: 3, ids: [] },
+    { type: 'only', request: 3, ids: id },
+    { type: 'only', request: 3 },
+    // The message before the fix wave named one element.
+    { type: 'only', request: 3, id },
+  ];
+  for (const [index, fields] of bad.entries()) {
+    assert.equal(parseStructureStudio(fields, CHANNEL), undefined, `only ${index}`);
+  }
+  assert.equal(parseStructureFrame(good[0] ?? {}, CHANNEL), undefined);
+});
+
+test('a move of one element names its copy, and one going home names its list (FX4)', () => {
+  const thing = 'board/Link1:div/Link';
+  const carry = { type: 'carry', phase: 'out', x: -20, y: 40, buttons: 1, alt: false };
+  const good = [
+    { kind: 'move', ids: [row], item: 2, path: [1, 2] },
+    { kind: 'move', ids: [row], path: [0] },
+    { kind: 'move', ids: [thing], list: row },
+  ];
+  for (const source of good) {
+    const out = { ...carry, source };
+    assert.deepEqual(parseStructureFrame(out, CHANNEL), { ...head, ...out });
+    const drag = { type: 'drag', phase: 'start', source, x: 10, y: 20 };
+    assert.deepEqual(parseStructureStudio(drag, CHANNEL), { ...head, ...drag });
+    assert.deepEqual(parseStudioMessage({ ...head, ...drag }, CHANNEL), { ...head, ...drag });
+  }
+  const bad = [
+    // A copy is of one element.
+    { kind: 'move', ids: [id, row], item: 1 },
+    { kind: 'move', ids: [id, row], path: [0] },
+    { kind: 'move', ids: [row], item: -1 },
+    { kind: 'move', ids: [row], item: MAX_LIST_PLACE + 1 },
+    { kind: 'move', ids: [row], path: [0.5] },
+    { kind: 'move', ids: [row], path: Array.from({ length: MAX_LIST_DEPTH + 1 }, () => 0) },
+    { kind: 'move', ids: [thing], list: '<b>' },
+    { kind: 'move', ids: [thing], list: 4 },
+  ];
+  for (const [index, source] of bad.entries()) {
+    assert.equal(parseStructureFrame({ ...carry, source }, CHANNEL), undefined, `source ${index}`);
+  }
+});
+
+test('a drop on a place of the list a thing element goes home to names its path there', () => {
+  const source = { kind: 'move', ids: ['board/Link1:div/Link'], list: row };
+  const drop = { type: 'drop', source, anchor: row, place: 'before', path: [1, 0] };
+  assert.deepEqual(parseStructureFrame(drop, CHANNEL), { ...head, ...drop });
+  assert.deepEqual(parseFrameMessage({ ...head, ...drop }, CHANNEL), { ...head, ...drop });
+  const bad = [
+    // A place in a list only for an element going home to it.
+    { ...drop, source: { kind: 'move', ids: [id] } },
+    { ...drop, source: { kind: 'insert', label: 'Card' } },
+    { ...drop, path: [] },
+    { ...drop, path: [-1] },
+    { ...drop, path: '0' },
+    { ...drop, path: Array.from({ length: MAX_LIST_DEPTH + 1 }, () => 0) },
+  ];
+  for (const [index, fields] of bad.entries()) {
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `drop ${index}`);
+  }
+});
+
+test('the page may ask the spare frame for one copy of one element alone', () => {
+  const fields = { type: 'only', request: 5, ids: [row], item: 2 };
+  assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
+  assert.deepEqual(parseStudioMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
+  const bad = [
+    // A copy is of one element.
+    { ...fields, ids: [id, row] },
+    { ...fields, item: -1 },
+    { ...fields, item: 1.5 },
+    { ...fields, item: MAX_LIST_PLACE + 1 },
+    { ...fields, item: '2' },
+  ];
+  for (const [index, one] of bad.entries()) {
+    assert.equal(parseStructureStudio(one, CHANNEL), undefined, `only ${index}`);
+  }
+  // The whole page again has no copy to name.
+  const whole = { type: 'only', request: 5, ids: null };
+  assert.deepEqual(parseStructureStudio({ ...whole, item: 2 }, CHANNEL), { ...head, ...whole });
+});
+
+test("the spare frame answers the element's box, or none", () => {
+  const box = { x: 0, y: 0, width: 320, height: 180.5 };
+  const good = [
+    { type: 'only-box', request: 3, box },
+    { type: 'only-box', request: 0, box: { x: -MAX_PX, y: 40, width: 0, height: MAX_PX } },
+    { type: 'only-box', request: 3, box: null },
+  ];
+  for (const fields of good) {
+    assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields });
+    assert.deepEqual(parseFrameMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
+  }
+  const bad = [
+    { type: 'only-box', request: 3 },
+    { type: 'only-box', request: -1, box },
+    { type: 'only-box', box },
+    { type: 'only-box', request: 3, box: { ...box, width: -1 } },
+    { type: 'only-box', request: 3, box: { ...box, x: Number.NaN } },
+    { type: 'only-box', request: 3, box: { ...box, y: MAX_PX + 1 } },
+    { type: 'only-box', request: 3, box: { x: 0, y: 0, width: 3 } },
+    { type: 'only-box', request: 3, box: 'big' },
+  ];
+  for (const [index, fields] of bad.entries()) {
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `only-box ${index}`);
+  }
+  assert.equal(parseStructureStudio(good[0] ?? {}, CHANNEL), undefined);
 });
 
 test('the page may say the last drop was not taken, with nothing else in the message', () => {

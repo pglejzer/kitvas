@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import type { EditKey } from '../../../../../client/channel/edit-protocol.ts';
 import {
   actionOfKey,
+  boardShortcutOf,
+  type CodeLike,
   editKeyOf,
   historyKeyOf,
   isTextTarget,
@@ -11,6 +13,7 @@ import {
   resolveKey,
 } from '../../../../../client/studio/edit/select/keys.ts';
 import type { ActionState } from '../../../../../client/studio/edit/structure/actions.ts';
+import { SHORTCUT_ROWS } from '../../../../../src/studio/views/shortcuts.ts';
 
 const press = (key: string, extra: Partial<KeyLike> = {}): KeyLike => ({
   key,
@@ -139,4 +142,71 @@ test('the new keys run no element action: the ask bar and the variant pill answe
     assert.equal(resolveKey(key, []), null);
     assert.equal(offReason(key, []), null);
   }
+});
+
+const code = (value: string, extra: Partial<KeyLike> = {}): CodeLike => ({
+  ...press(value, extra),
+  code: value,
+});
+
+test('the arrows nudge things, Shift ten times as far; Alt and Ctrl keep their meaning', () => {
+  assert.deepEqual(boardShortcutOf(code('ArrowLeft')), { kind: 'nudge', dx: -1, dy: 0 });
+  assert.deepEqual(boardShortcutOf(code('ArrowDown', { shiftKey: true })), {
+    kind: 'nudge',
+    dx: 0,
+    dy: 10,
+  });
+  assert.equal(boardShortcutOf(code('ArrowUp', { altKey: true })), null);
+  assert.equal(boardShortcutOf(code('ArrowUp', { ctrlKey: true })), null);
+});
+
+test('every board shortcut of the table is a key the page hears, and every one is listed', () => {
+  const how: Record<string, string> = {
+    'align-left': 'left',
+    'align-right': 'right',
+    'align-centre': 'centre',
+    'align-top': 'top',
+    'align-bottom': 'bottom',
+    'align-middle': 'middle',
+    'distribute-across': 'across',
+    'distribute-down': 'down',
+    tidy: 'tidy',
+  };
+  for (const [id, expected] of Object.entries(how)) {
+    const row = SHORTCUT_ROWS.find((one) => one.id === id);
+    assert.ok(row, id);
+    const parts = (row.keys[0] ?? '').split('+');
+    const letter = parts[parts.length - 1] ?? '';
+    const event = code(`Key${letter}`, {
+      altKey: true,
+      shiftKey: parts.includes('Shift'),
+      ctrlKey: parts.includes('Mod'),
+    });
+    assert.deepEqual(boardShortcutOf(event), { kind: 'arrange', how: expected }, id);
+  }
+  assert.ok(SHORTCUT_ROWS.some((one) => one.id === 'board-nudge'));
+});
+
+test('Alt shortcuts align and distribute by the physical key, Ctrl+Alt+T tidies', () => {
+  const alt = (value: string, extra: Partial<KeyLike> = {}): CodeLike =>
+    // Alt changes `key` on a Mac: the event's `key` is not the letter.
+    ({ ...code(value, { altKey: true, ...extra }), key: 'å' });
+  const cases: [CodeLike, ReturnType<typeof boardShortcutOf>][] = [
+    [alt('KeyA'), { kind: 'arrange', how: 'left' }],
+    [alt('KeyD'), { kind: 'arrange', how: 'right' }],
+    [alt('KeyH'), { kind: 'arrange', how: 'centre' }],
+    [alt('KeyW'), { kind: 'arrange', how: 'top' }],
+    [alt('KeyS'), { kind: 'arrange', how: 'bottom' }],
+    [alt('KeyV'), { kind: 'arrange', how: 'middle' }],
+    [alt('KeyH', { shiftKey: true }), { kind: 'arrange', how: 'across' }],
+    [alt('KeyV', { shiftKey: true }), { kind: 'arrange', how: 'down' }],
+    [alt('KeyT', { ctrlKey: true }), { kind: 'arrange', how: 'tidy' }],
+    [alt('KeyT', { metaKey: true }), { kind: 'arrange', how: 'tidy' }],
+  ];
+  for (const [event, expected] of cases) {
+    assert.deepEqual(boardShortcutOf(event), expected, event.code);
+  }
+  assert.equal(boardShortcutOf(alt('KeyX')), null);
+  assert.equal(boardShortcutOf(alt('KeyA', { shiftKey: true })), null);
+  assert.equal(boardShortcutOf(code('KeyA', { ctrlKey: true })), null);
 });

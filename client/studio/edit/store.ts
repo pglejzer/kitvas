@@ -3,6 +3,7 @@
 // other: they share this state, the bridge to the frame, and the history.
 
 import type { EditOp, Refusal, StyleContext } from '../../../src/edit/index.ts';
+import type { Thing } from '../../../src/shared/values/board.ts';
 import type { EditOutcome, EditState, Inspect } from '../../../src/studio/api/edit/edit-schemas.ts';
 import type { LiveCodeFinding } from '../../../src/studio/api/edit/live-schemas.ts';
 import type { Structure } from '../../../src/studio/api/edit/structure-schemas.ts';
@@ -11,6 +12,7 @@ import type { Listening, RequestView } from '../../../src/studio/api/requests/re
 import type { Waiver } from '../../../src/studio/api/waivers/waiver-schemas.ts';
 import type { CopyRef, TreeNode } from '../../channel/edit-protocol.ts';
 import type { A11yCard } from '../../channel/live-protocol.ts';
+import { thingOfId } from './board/board-ops.ts';
 import type { StateHeld } from './props/context/state-held.ts';
 import { settle } from './select/copies.ts';
 
@@ -37,6 +39,13 @@ export type Gesture = {
   renames?: Readonly<Record<string, string>>;
   /** On the redo stack: the change list's line the undo took out, which a redo puts back. */
   line?: ChangeEntry;
+  /**
+   * Plan 31, CC2: one more request of the step on top, folded into it when that step is the last
+   * one applied in this page; otherwise a step of its own.
+   */
+  join?: true;
+  /** A joined step: each request's ops, in order; its redo sends them one request each. */
+  parts?: EditOp[][];
 };
 
 /** What copy and cut keep (task D4): each element's source and the TSX file it came from. */
@@ -95,7 +104,13 @@ export type Refused = { gesture: Gesture; index: number; reason: Refusal };
  * A change, an undo or a redo the studio did not save: the request got no answer, or an error
  * (ADR 0061). Both stacks stay as they were; the next answered request clears it.
  */
-export type Failed = { kind: 'apply' | 'undo' | 'redo'; gesture: Gesture; status: number };
+/** `code` is the server's error code, when it gave one (`DRAFT_WRITING`: a skill writes the version). */
+export type Failed = {
+  kind: 'apply' | 'undo' | 'redo';
+  gesture: Gesture;
+  status: number;
+  code: string | null;
+};
 
 export type EditorState = {
   slug: string;
@@ -105,6 +120,12 @@ export type EditorState = {
   edit: EditState | null;
   /** ETags as the editor last heard them, by path. */
   etags: Record<string, string>;
+  /**
+   * The board as the last answer that told it says: one that wrote it, or the edit state read
+   * again (its things, under the board file's ETag the same answer gave). The board's figures
+   * follow it, after an edit, an undo, a redo or another writer's change alike.
+   */
+  board: { etag: string; things: Thing[] } | null;
   selection: string[];
   hovered: string | null;
   tree: TreeNode[];
@@ -180,6 +201,14 @@ export type EditorState = {
 };
 
 /** The element an op is about, for the change list and "Ask Claude"; `null` for section and file ops. */
+/** The ETags after an applied answer's: a file it removed (`''`) has none any more. */
+export function withEtags(
+  etags: Record<string, string>,
+  written: Record<string, string>,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries({ ...etags, ...written }).filter(([, etag]) => etag));
+}
+
 export function elementOf(op: EditOp): string | null {
   if ('id' in op) return op.id;
   if ('first' in op) return op.first;
@@ -202,6 +231,7 @@ export function initialState(slug: string): EditorState {
     on: false,
     edit: null,
     etags: {},
+    board: null,
     selection: [],
     hovered: null,
     tree: [],
@@ -238,6 +268,16 @@ export function initialState(slug: string): EditorState {
   };
 }
 
+/** `selection` without the elements of a thing that is not among `things`; itself when all stay. */
+function onBoard(selection: string[], things: readonly Thing[]): string[] {
+  const names = new Set(things.map((thing) => thing.name));
+  const kept = selection.filter((id) => {
+    const thing = thingOfId(id);
+    return thing === null || names.has(thing);
+  });
+  return kept.length === selection.length ? selection : kept;
+}
+
 export function createStore(slug: string): Store {
   let state = initialState(slug);
   const listeners = new Set<Listener>();
@@ -246,11 +286,19 @@ export function createStore(slug: string): Store {
     set(patch) {
       const previous = state;
       const next = { ...state, ...patch };
+      // A thing the board no longer has takes every element of it out of the selection in the
+      // same step, whoever took it (an edit, an undo, another tab, Claude): no frame draws them,
+      // and nothing asks the server about an element that is gone.
+      const things = patch.board?.things;
+      const selection = things === undefined ? next.selection : onBoard(next.selection, things);
+      const left = selection !== next.selection;
+      next.selection = selection;
       // The one place that sets a selection with its copies (ADR 0065). A selection set alone
       // names elements, not copies (a row of the layers list, a key), so it keeps none; `item`
-      // follows from the two.
-      if (patch.selection !== undefined || patch.copies !== undefined) {
-        const settled = settle(next.selection, patch.copies ?? [], previous.copies);
+      // follows from the two. What stays selected when a thing left stays on its copies.
+      if (patch.selection !== undefined || patch.copies !== undefined || left) {
+        const copies = patch.copies ?? (patch.selection === undefined ? previous.copies : []);
+        const settled = settle(next.selection, copies, previous.copies);
         next.copies = settled.copies;
         next.item = settled.item;
       }

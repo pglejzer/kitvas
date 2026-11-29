@@ -10,6 +10,7 @@ import {
   latestVersion,
   loadDraft,
   readOptions,
+  readVersionBoard,
   versionFolder,
   versionInfo,
 } from '../../../drafts/index.ts';
@@ -122,11 +123,18 @@ type View = {
   compare: number | null;
 };
 
-/** The cards of the canvas: the version, beside the compared one or a rework's original. */
-function cards(view: View): Html {
+/**
+ * The cards of the canvas: the version, beside the compared one or a rework's original. Where the
+ * editor can edit (not a craft draft), the board's things beside them (plan 30).
+ */
+function cards(view: View, editable: boolean): Html {
   const { deps, request, draft, choice, compare } = view;
   const { t } = deps;
   const slug = draft.slug;
+  const board =
+    editable && compare === null && draft.craft === undefined
+      ? { board: readVersionBoard(deps.drafts, slug, versionFolder(choice.version)).things }
+      : {};
   const target = (number: number) => ({ slug, version: number, state: choice.state });
   // Compare 0 is the original of a rework: a picture, not a built version.
   const original =
@@ -146,6 +154,7 @@ function cards(view: View): Html {
     width: choice.width,
     view: choice.view ?? null,
     ...(choice.cards === undefined ? {} : { cards: choice.cards }),
+    ...board,
     name: draft.title,
     version: choice.version,
     built: view.built,
@@ -255,7 +264,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   };
   // The row is open until the script, which keeps it open or folded per browser, says otherwise.
   const optioned = options.length > 0 && compare === null ? html` data-options="open"` : '';
-  const canvas = html`<section class="stage-canvas" data-shell="canvas"${optioned} aria-label="${t('studio.edit.shell.canvas')}">${cards(view)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: { themes: additions.themes, note: additions.note } })}${canvasTools(t)}</section>`;
+  const canvas = html`<section class="stage-canvas" data-shell="canvas"${optioned} aria-label="${t('studio.edit.shell.canvas')}">${cards(view, editable)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: { themes: additions.themes, note: additions.note } })}${canvasTools(t)}</section>`;
   const body = html`<main class="draft-page side-screen"${mainAttrs(view, editable)}>${openingMark(request.nonce)}${bar}<div class="side-body">${rail(t)}${leftSide(sides)}${grip(t, 'left')}${canvas}${grip(t, 'right')}${rightSide(sides)}${openingLayout(request.nonce)}</div>${editMenu(editable)}${editTexts({ t, nonce: request.nonce, kit, source: additions.source })}${trashTexts({ t, nonce: request.nonce })}<script type="module" src="/assets/draft.js"></script></main>`;
   return page({
     title: draft.title,

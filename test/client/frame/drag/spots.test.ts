@@ -19,9 +19,11 @@ const box = (left: number, top: number, width: number, height: number): Box => (
   height,
 });
 const even = { top: 16, right: 16, bottom: 16, left: 16 };
+/** A container without a gap: the two are equal, so the gap handles stay. */
+const NO_GAP = { column: 0, row: 0 };
 /** The handles of a block element without children, at a canvas scale. */
 const plain = (of: Box, padding = even, scale = 1): Spot[] =>
-  spotsFor({ box: of, padding, display: 'block', children: [], scale });
+  spotsFor({ box: of, padding, gap: NO_GAP, display: 'block', children: [], scale });
 const kinds = (spots: readonly Spot[]): string[] => spots.map((spot) => spot.kind);
 const named = (spots: readonly Spot[], kind: string): Spot | undefined =>
   spots.find((spot) => spot.kind === kind);
@@ -35,11 +37,23 @@ test('gap handles only for a flex or grid container with two or more children', 
   assert.equal(showsGap('inline', 2), false);
 
   const children = [box(16, 16, 50, 30), box(82, 16, 50, 30)];
-  const input = { box: box(0, 0, 200, 100), padding: even, children };
+  const input = { box: box(0, 0, 200, 100), padding: even, gap: NO_GAP, children };
   assert.equal(kinds(spotsFor({ ...input, display: 'flex' })).includes('gap'), true);
   assert.equal(kinds(spotsFor({ ...input, display: 'block' })).includes('gap'), false);
   const one = { ...input, display: 'flex', children: children.slice(0, 1) };
   assert.equal(kinds(spotsFor(one)).includes('gap'), false);
+});
+
+test('a container whose column gap and row gap differ has no gap handle, and keeps its padding handles', () => {
+  const children = [box(16, 16, 50, 30), box(90, 16, 50, 30)];
+  const input = { box: box(0, 0, 200, 100), padding: even, display: 'flex', children };
+  const differ = kinds(spotsFor({ ...input, gap: { column: 24, row: 8 } }));
+  assert.equal(differ.includes('gap'), false);
+  assert.deepEqual(
+    differ.filter((kind) => kind.startsWith('padding-')),
+    ['padding-top', 'padding-bottom', 'padding-left', 'padding-right'],
+  );
+  assert.equal(kinds(spotsFor({ ...input, gap: { column: 8, row: 8 } })).includes('gap'), true);
 });
 
 test('the zone that takes the pointer is larger than the bar, and at least 12 px across', () => {
@@ -218,7 +232,13 @@ test('the handle under the pointer is found by its zone, the corner first', () =
 
 test('no handle for a property the element cannot take', () => {
   const children = [box(16, 16, 50, 30), box(82, 16, 50, 30)];
-  const spots = spotsFor({ box: box(0, 0, 200, 100), padding: even, display: 'flex', children });
+  const spots = spotsFor({
+    box: box(0, 0, 200, 100),
+    padding: even,
+    gap: NO_GAP,
+    display: 'flex',
+    children,
+  });
   assert.equal(allowedSpots(spots, new Set()).length, spots.length);
   // The corner writes both sizes: it goes with either of them.
   assert.deepEqual(kinds(allowedSpots(spots, new Set(['width']))), [

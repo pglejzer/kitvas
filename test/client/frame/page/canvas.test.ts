@@ -1,15 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_CANVAS_PX, MAX_DELTA } from '../../../../client/channel/canvas-protocol.ts';
+import {
+  MAX_CANVAS_PX,
+  MAX_DELTA,
+  MAX_SECTIONS,
+} from '../../../../client/channel/canvas-protocol.ts';
 import { parseFrameMessage } from '../../../../client/channel/protocol.ts';
 import {
+  anchorOf,
   boxOf,
   isField,
+  isSectionRoot,
   pressedBySpace,
   revealBlock,
+  type SectionRect,
   type SpaceLike,
   scrollRatio,
+  scrollTopFor,
   scrollTopOf,
+  sectionBoxes,
   spaceStep,
   type WheelLike,
   wheelOf,
@@ -174,6 +183,63 @@ test('compare scrolls both sides to the same place of each page', () => {
   assert.equal(scrollTopOf(0.5, 500, 800), 0);
 });
 
+/** A section root at `top`, `height` tall, across a view 390 wide. */
+const root = (name: string, top: number, height: number): SectionRect => ({
+  id: `sections/${name}:section`,
+  rect: { left: 0, top, width: 390, height },
+});
+
+test('the section roots the view meets are answered, each cut to the view, and pass the protocol', () => {
+  const page = [root('Hero', -300, 500), root('Plans', 200, 900), root('Footer', 1100, 200)];
+  const boxes = sectionBoxes(page, 390, 844);
+  assert.deepEqual(boxes, [
+    { id: 'sections/Hero:section', box: { x: 0, y: 0, width: 390, height: 200 } },
+    { id: 'sections/Plans:section', box: { x: 0, y: 200, width: 390, height: 644 } },
+  ]);
+  const message = { kitvas: 1, channel: CHANNEL, type: 'section-boxes', request: 3, boxes };
+  assert.ok(parseFrameMessage(message, CHANNEL));
+  // Above or below the view, or of no size: none.
+  assert.deepEqual(sectionBoxes([root('Hero', -500, 500), root('Gap', 100, 0)], 390, 844), []);
+  const many = Array.from({ length: MAX_SECTIONS + 5 }, (_, index) => root(`S${index}`, index, 1));
+  assert.equal(sectionBoxes(many, 390, 844).length, MAX_SECTIONS);
+});
+
+test('a scroll is anchored to the section whose top is nearest the view top, as a share of it', () => {
+  // The view's top is 100 px into a section 400 tall.
+  assert.deepEqual(anchorOf([{ id: 'a', top: -100, height: 400 }], 0), { id: 'a', share: 0.25 });
+  // A section starting just below the view's top is nearer than one far above.
+  const pair = [
+    { id: 'a', top: -900, height: 1000 },
+    { id: 'b', top: 50, height: 200 },
+  ];
+  assert.deepEqual(anchorOf(pair, 0), { id: 'b', share: -0.25 });
+  // The share stays inside −1 to 1, and a section of no height is no anchor.
+  assert.deepEqual(anchorOf([{ id: 'c', top: 300, height: 100 }], 0), { id: 'c', share: -1 });
+  assert.equal(anchorOf([{ id: 'd', top: 0, height: 0 }], 0), undefined);
+  assert.equal(anchorOf([], 0), undefined);
+});
+
+test('a card that follows puts its own copy of the section where the other card shows it', () => {
+  const sections = [
+    { id: 'sections/Hero:section', top: 0, height: 900 },
+    { id: 'sections/Plans:section', top: 900, height: 1200 },
+  ];
+  const anchor = { id: 'sections/Plans:section', share: 0.5 };
+  // Half way into Plans at this width: 900 + 600.
+  assert.equal(scrollTopFor(anchor, sections, 0.1, 4000, 800), 1500);
+  // Never past the ends of the page.
+  assert.equal(scrollTopFor({ ...anchor, share: 1 }, sections, 0, 2000, 800), 1200);
+  assert.equal(scrollTopFor({ id: 'sections/Hero:section', share: -1 }, sections, 0, 4000, 800), 0);
+});
+
+test('a section hidden at one width falls back to the share of the page', () => {
+  const sections = [{ id: 'sections/Hero:section', top: 0, height: 900 }];
+  const hidden = { id: 'sections/Banner:section', share: 0.2 };
+  assert.equal(scrollTopFor(hidden, sections, 0.5, 2000, 800), scrollTopOf(0.5, 2000, 800));
+  // Compare sends no anchor: the ratio alone.
+  assert.equal(scrollTopFor(undefined, sections, 0.5, 2000, 800), 600);
+});
+
 test('an element brought into view lands in the middle, a tall one at its start, a shown one stays', () => {
   // All of it shows: the page does not move.
   assert.equal(revealBlock(100, 300, 800), null);
@@ -185,4 +251,14 @@ test('an element brought into view lands in the middle, a tall one at its start,
   // Taller than the view: its start.
   assert.equal(revealBlock(900, 2400, 800), 'start');
   assert.equal(revealBlock(-100, 1200, 800), 'start');
+});
+
+test('a section root is a drawn top element of a section, whatever its tag or number', () => {
+  assert.equal(isSectionRoot('sections/Insights:section.3', null), true);
+  assert.equal(isSectionRoot('sections/Hero:Stack', null), true);
+  assert.equal(isSectionRoot('sections/Kpis:svg', 'sections/Kpis:section'), false);
+  assert.equal(isSectionRoot('board/Menu1:div', null), false);
+  // What a kit component draws elsewhere (a dialog's content in a portal) has nothing marked
+  // around it and is still no root: its id is not a top element of its file.
+  assert.equal(isSectionRoot('sections/Hero:Dialog/div', null), false);
 });

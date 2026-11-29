@@ -18,14 +18,14 @@ import { type KitComponent, parseKit } from '../domain/contract.ts';
 import { GENERATED_ENTRY } from '../domain/generated-entry.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter, TextFile } from '../ports/kit-writer.ts';
+import { parseJsonFile } from './json-cache.ts';
 import { kitDir, kitFile } from './kit-folder.ts';
 
 /** `undefined` when the file is missing; `null` when it is there but not JSON. */
 function readJson(file: string): unknown {
   if (!existsSync(file)) return undefined;
   try {
-    const json: unknown = JSON.parse(readFileSync(file, 'utf8'));
-    return json;
+    return parseJsonFile(file, readFileSync(file, 'utf8'));
   } catch {
     return null;
   }

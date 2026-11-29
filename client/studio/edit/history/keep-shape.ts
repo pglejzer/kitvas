@@ -5,8 +5,10 @@
 // `test/client/studio/edit/history/keep.test.ts` holds the table to every op kind.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
+import { gapOf, importedOf } from '../../../../src/shared/values/board.ts';
 import { isRecord as isObject } from '../../../../src/shared/values/guards.ts';
 import { OPTION_ID, OPTION_VALUE } from '../../../../src/shared/values/options.ts';
+import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../../src/shared/values/paths.ts';
 import type { Gesture } from '../store.ts';
 import type { ChangeChip, StepEntry } from './chips.ts';
 
@@ -19,6 +21,7 @@ const id: Check = (value) => typeof value === 'string' && value.length > 0 && va
 const flag: Check = (value) => typeof value === 'boolean';
 const index: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const width: Check = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+const whole: Check = (value) => typeof value === 'number' && Number.isInteger(value);
 const orNull =
   (check: Check): Check =>
   (value) =>
@@ -64,9 +67,18 @@ const place = oneOf('before', 'after', 'first', 'last');
  * A copy's place in each list around it: at most `MAX_LIST_DEPTH` of the edit ops (ADR 0060 for
  * a text, ADR 0065 for an item).
  */
-const path: Check = (value) => Array.isArray(value) && value.length <= 8 && value.every(index);
+const path: Check = (value) =>
+  Array.isArray(value) &&
+  value.length <= MAX_LIST_DEPTH &&
+  value.every((place) => index(place) && Number(place) <= MAX_LIST_PLACE);
 const hunks: Check = (value) =>
   Array.isArray(value) && value.length > 0 && value.every(shaped({ find: text, replace: text }));
+/** The whitespace a carried element left with, on its side of it (plan 31). */
+const gap: Check = (value) => gapOf(value) !== undefined;
+/** The names the kit import held where a carried element stood (plan 32). */
+const imported: Check = (value) => importedOf(value) !== undefined;
+/** Where a carried element stood, as a thing's home and a Put back name it. */
+const stood = { path: optional(path), gap: optional(gap), imported: optional(imported) };
 const seen = { hash: optional(text) };
 const style = { id, className: text, property: text };
 
@@ -93,8 +105,8 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   setUtility: { id, value: orNull(text), before: orNull(text) },
   addClass: { id, className: text },
   removeClass: { id, className: text },
-  moveElement: { id, anchor: id, place, ...seen },
-  insertElement: { anchor: id, place, source: text, from: optional(text) },
+  moveElement: { id, anchor: id, place, ...seen, ...stood },
+  insertElement: { anchor: id, place, source: text, from: optional(text), path: optional(path) },
   removeElement: { id, ...seen },
   wrapElements: { first: id, last: id, open: text, ...seen },
   unwrapElement: { id, ...seen },
@@ -104,6 +116,18 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   moveSection: { section: text, after: orNull(text) },
   insertSection: { from: shaped({ slug: text, section: text }), after: orNull(text) },
   removeSection: { section: text },
+  addThing: {
+    name: text,
+    x: whole,
+    y: whole,
+    box: width,
+    card: width,
+    home: optional(shaped({ anchor: id, place, ...stood })),
+    variant: optional(shaped({ request: text, index })),
+  },
+  placeThing: { name: text, x: whole, y: whole },
+  removeThing: { name: text },
+  unmarkThing: { name: text },
   moveItem: { id, item: index, to: index, path: optional(path), toPath: optional(path) },
   duplicateItem: { id, item: index, path: optional(path) },
   removeItem: { id, item: index, path: optional(path) },
@@ -175,6 +199,15 @@ export function readGesture(value: unknown): Gesture | null {
     const line = readChange(value.line);
     if (line === null) return null;
     gesture.line = line;
+  }
+  // A joined step (plan 31): each request's ops, in order; its redo sends them one by one.
+  if (value.parts !== undefined) {
+    const parts = readList(value.parts, (part) => {
+      const ops = readOps(part);
+      return ops !== null && ops.length > 0 ? ops : null;
+    });
+    if (parts === null || parts.length < 2) return null;
+    gesture.parts = parts;
   }
   return gesture;
 }

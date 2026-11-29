@@ -91,6 +91,7 @@ test('map of one draft has sections with their files and the elements of the bui
       { id: 'hero', files: ['v1/src/tsx/sections/Hero.tsx'] },
       { id: 'order-summary', files: [] },
     ],
+    board: [],
     elements: [
       { id: 'Hero/Button.0', file: 'src/tsx/Hero.tsx', line: 4, column: 7, tag: 'Button' },
     ],

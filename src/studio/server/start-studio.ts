@@ -16,6 +16,7 @@ import type { EditDeps } from '../api/edit/edit-routes.ts';
 import type { ImageStore } from '../api/images/image-rules.ts';
 import { apiRoutes } from '../api/routes.ts';
 import { createEventHub, type EventLimits } from '../events/event-hub.ts';
+import type { BuildMemory } from '../frame/build-memory.ts';
 import { BODY_LIMIT } from '../http/body.ts';
 import { etagOf } from '../http/etag.ts';
 import {
@@ -97,6 +98,8 @@ export type StudioDeps = {
    * studio starts the jobs that make them. Without it the palette answers `none`.
    */
   previews?: PreviewsPort;
+  /** The build files the warm builder wrote, served from memory (`frame/build-memory.ts`). */
+  buildMemory?: BuildMemory;
 };
 
 export type StudioOptions = {
@@ -189,9 +192,9 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
     deps.edit && live
       ? {
           ...deps.edit,
-          beforeWrite: (slug, version, etags) => {
-            deps.edit?.beforeWrite?.(slug, version, etags);
-            live.expect(slug, version, etags);
+          beforeWrite: (slug, version, etags, tab) => {
+            deps.edit?.beforeWrite?.(slug, version, etags, tab);
+            live.expect(slug, version, etags, tab);
           },
         }
       : deps.edit;
@@ -298,6 +301,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
     t,
     onError,
     denied,
+    memory: deps.buildMemory,
   };
   // Handlers come only now: the security headers of each origin name the other one's port.
   studioServer.on('request', (req, res) => {

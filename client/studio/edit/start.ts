@@ -53,6 +53,8 @@ export type Editor = {
   /** A live message of a card's frame (stage 4c). */
   receiveLive(frame: Frame, message: LiveFrameMessage): void;
   store: Store;
+  /** What the page's own parts that act through the editor need (the board's carry, plan 31). */
+  ctx: EditorContext;
 };
 
 export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined {
@@ -119,5 +121,6 @@ export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined
     receive: (message) => bridge.receive(message),
     receiveLive: (from, message) => bridge.receiveLive(from, message),
     store,
+    ctx,
   };
 }

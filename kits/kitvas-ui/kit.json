@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kitvas-ui",
   "name": "kitvas UI",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "source": {
     "type": "builtin"
   },
@@ -391,7 +391,7 @@
           "type": "enum",
           "values": ["xs", "sm", "label", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl"],
           "default": "md",
-          "description": "A step of the font size scale."
+          "description": "A step of the font size scale. md (13 px) is for labels and the short lines of an interface; running text of three lines or more takes lg (15 px)."
         },
         {
           "name": "tone",
