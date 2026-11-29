@@ -84,12 +84,8 @@ export const SKIN_EDITOR_BOARD_TOOLS = `
 .board-gap:hover > .board-gap-label,
 .board-guides[data-gap-drag] .board-gap-label { visibility: visible; }
 
-/* The buttons on a thing's label (Put back; Use, Discard and Compare for Claude's variants): they
-   sit in the label's row, which is what moves the thing, and keep the label's size on the screen. */
+/* What a thing's label holds besides its name: a Claude variant's place. */
 .board-marks { display: inline-flex; align-items: center; gap: var(--st-space-2); }
 .board-marks:empty { display: none; }
-.board-marks > .k-sep { margin: 0 var(--st-space-2); }
 .board-variant { padding: 0 var(--st-space-4); color: var(--st-color-accent); font-weight: var(--st-font-weight-bold); }
-.board-act { cursor: pointer; }
-.board-act[aria-disabled="true"] { cursor: default; }
 `;

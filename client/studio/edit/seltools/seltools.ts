@@ -15,7 +15,7 @@ import { aiControl } from '../ai/control.ts';
 import { variantKey } from '../ai/requests.ts';
 import { boardView } from '../board/board-access.ts';
 import { boardEditing } from '../board/board-edit.ts';
-import { thingOfId, thingOfRoot } from '../board/board-ops.ts';
+import { thingOfId } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
 import type { EditorState } from '../store.ts';
 import { toPageBox } from '../structure/menu-place.ts';
@@ -206,13 +206,6 @@ export function mountSelTools(ctx: EditorContext): void {
     delete element.dataset.away;
   }
 
-  /** The selection is one of Claude's variant things: Use, and why it is off. */
-  function barUseOf(state: EditorState): { reason: string | null } | null {
-    const [id] = state.selection;
-    const name = state.selection.length === 1 && id !== undefined ? thingOfRoot(id) : null;
-    return name === null ? null : boardEditing(ctx).variantUse(name);
-  }
-
   function once(): void {
     // The Claude tab sets its control when it mounts; it may come after this.
     const control = aiControl();
@@ -227,10 +220,11 @@ export function mountSelTools(ctx: EditorContext): void {
     const visible = open && state.menu === null;
     const showPill = visible && pillView !== null;
     const showBar = visible && !showPill;
-    // A variant thing's Use may turn on or off with its request, so that bar is drawn each time.
-    const use = showBar ? barUseOf(state) : null;
-    if (showBar && (barDirty || bar.element.hidden || use !== null)) {
-      bar.render(barModel(state, mac), use);
+    // A thing's Put back and Use turn on or off with the page and the request, so a thing's bar is
+    // drawn each time (the bar redraws its buttons only when they change).
+    const acts = showBar ? boardEditing(ctx).thingActs(state.selection) : [];
+    if (showBar && (barDirty || bar.element.hidden || acts.length > 0)) {
+      bar.render(barModel(state, mac, acts));
       barDirty = false;
     }
     if (showPill && pillView) pill.render(pillView, state.busy || applying);

@@ -33,6 +33,8 @@ export const SKIN_EDITOR_SELTOOLS = `
   color: var(--st-color-ink);
   font-weight: var(--st-font-weight-bold);
 }
+/* The selected thing's actions take their places in the bar's row. */
+.sel-acts { display: contents; }
 .sel-mark { display: inline-flex; flex: none; color: var(--st-color-accent); }
 .sel-mark:empty { display: none; }
 .sel-bar .k-icon-btn[aria-disabled="true"], .var-pill .k-icon-btn[aria-disabled="true"] {

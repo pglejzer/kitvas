@@ -13,22 +13,22 @@ import { channelOf } from '../canvas/card-rules.ts';
 import { frameHeight } from '../canvas/width.ts';
 import { text } from '../edit/texts.ts';
 import type { Frame } from '../frames.ts';
-import { icon } from '../ui/icon.ts';
 import { type Cut, cutOf } from './place.ts';
-
-/** What a press on a button of the label tells (bubbling from the figure, detail `{ name, act }`). */
-export const THING_ACT = 'kitvas:thing-act';
 
 export type ThingAct = 'put-back' | 'use' | 'discard' | 'compare';
 
-const WORDS: Record<ThingAct, string> = {
+/** One action of a thing as the bar and the menu show it: off with its reason, or on (`null`). */
+export type ThingActState = { act: ThingAct; reason: string | null };
+
+/** The words of a thing's actions, on the action bar and in the context menu. */
+export const ACT_WORDS: Record<ThingAct, string> = {
   'put-back': 'board.putBack',
   use: 'board.variant.use',
   discard: 'board.variant.discard',
   compare: 'board.variant.compare',
 };
 
-/** What a label offers: Use, Discard and Compare for a variant of Claude's, Put back for a thing with a home. */
+/** What a thing offers: Use, Discard and Compare for a variant of Claude's, Put back for a thing with a home. */
 export function actsOf(thing: Thing): ThingAct[] {
   if (thing.variant !== undefined) return ['use', 'discard', 'compare'];
   return thing.home === undefined ? [] : ['put-back'];
@@ -51,27 +51,14 @@ export type ThingFigure = {
   told(width: number, height: number, reach: Reach): void;
   /** The thing cannot be drawn: the label says so, and what was shown stays. */
   cannot(on: boolean): void;
-  /** The thing's marks changed: the label shows the buttons that go with them. */
+  /** The thing's marks changed: the label shows the variant's place. */
   marked(thing: Thing): void;
 };
 
-/** A button of the label off with its reason as its title, or on (`null`). A press on an off one does nothing. */
-export function showAct(figure: HTMLElement, act: ThingAct, reason: string | null): void {
-  const one = figure.querySelector<HTMLElement>(`[data-act="${act}"]`);
-  if (!one) return;
-  one.setAttribute('aria-disabled', String(reason !== null));
-  one.title = reason ?? '';
-}
-
-/** A variant thing's label from its request: the variant's name, and why Use is off. */
-export function showVariant(
-  figure: HTMLElement,
-  label: string | null,
-  reason: string | null,
-): void {
+/** A variant thing's label from its request: the variant's name. */
+export function showVariant(figure: HTMLElement, label: string | null): void {
   const lead = figure.querySelector('.board-variant');
   if (lead && label !== null) lead.textContent = text('board.variant.label', { label });
-  showAct(figure, 'use', reason);
 }
 
 const NO_REACH: Reach = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -102,7 +89,8 @@ export function createThingFigure(input: {
   figure.className = 'board-thing';
   figure.dataset.thing = thing.name;
   const label = document.createElement('figcaption');
-  // A pill on the canvas, as the action bar on a selection is: the name, then the buttons.
+  // A pill on the canvas: the name (the thing's move handle) and a variant's place. Its actions are
+  // on the action bar.
   label.className = 'k-pop k-pill board-label';
   // Focusable by script only: a drag of the label takes the keys, so Esc reaches the page.
   label.tabIndex = -1;
@@ -144,24 +132,6 @@ export function createThingFigure(input: {
   // Until the frame tells its box: the box's width, nothing of its height, the label alone.
   told(thing.box, 0, NO_REACH);
 
-  function button(act: ThingAct): HTMLButtonElement {
-    const one = document.createElement('button');
-    one.type = 'button';
-    // Use is the lead action, as on the action bar.
-    one.className = act === 'use' ? 'k-btn k-btn-primary board-act' : 'k-btn board-act';
-    one.dataset.act = act;
-    if (act === 'put-back') one.append(icon('undo'));
-    one.append(text(WORDS[act]));
-    // The label is the thing's move handle: a press on a button is none of its moves.
-    one.addEventListener('pointerdown', (event) => event.stopPropagation());
-    one.addEventListener('click', () => {
-      if (one.getAttribute('aria-disabled') === 'true') return;
-      const detail = { name: thing.name, act };
-      figure.dispatchEvent(new CustomEvent(THING_ACT, { bubbles: true, detail }));
-    });
-    return one;
-  }
-
   function marked(next: Thing): void {
     // Until the request is read: the variant's place; `showVariant` puts its name.
     const lead =
@@ -173,11 +143,7 @@ export function createThingFigure(input: {
               text('board.variant.label', { label: `${next.variant.index + 1}` }),
             ),
           ];
-    const parts = [...lead, ...actsOf(next).map(button)];
-    const sep = span('k-sep', '');
-    sep.setAttribute('role', 'separator');
-    sep.setAttribute('aria-orientation', 'vertical');
-    marks.replaceChildren(...(parts.length > 0 ? [sep] : []), ...parts);
+    marks.replaceChildren(...lead);
   }
   marked(thing);
 

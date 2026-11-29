@@ -37,6 +37,13 @@ export function thingOfId(id: string): string | null {
   return INSIDE.exec(id)?.[1] ?? null;
 }
 
+/** The one thing every id of `ids` belongs to; `null` for none, for the page's elements or for two things. */
+export function oneThingOf(ids: readonly string[]): string | null {
+  const names = new Set(ids.map(thingOfId));
+  const [name] = names;
+  return names.size === 1 && name !== undefined ? name : null;
+}
+
 /** A name for a thing from a component's name: letters and digits, a capital first, at most 40. */
 function stemOf(base: string): string {
   const plain = base.replace(/[^A-Za-z0-9]/g, '');

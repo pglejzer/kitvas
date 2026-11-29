@@ -7,6 +7,7 @@ import {
   dropOnStage,
   freeName,
   newThing,
+  oneThingOf,
   overEmptyStage,
   placeOp,
   rootOf,
@@ -111,4 +112,13 @@ test('the names of the board are read from element ids', () => {
   assert.equal(thingOfRoot('board/Quote:div/p'), null);
   assert.equal(thingOfId('board/Quote:div/p'), 'Quote');
   assert.equal(thingOfId('hero:div'), null);
+});
+
+test('a selection is in one thing when every id belongs to the same thing', () => {
+  assert.equal(oneThingOf(['board/Quote:div']), 'Quote');
+  assert.equal(oneThingOf(['board/Quote:div', 'board/Quote:div/p']), 'Quote');
+  assert.equal(oneThingOf(['board/Quote:div', 'board/Card1:div']), null);
+  assert.equal(oneThingOf(['board/Quote:div', 'hero:div']), null);
+  assert.equal(oneThingOf(['hero:div']), null);
+  assert.equal(oneThingOf([]), null);
 });

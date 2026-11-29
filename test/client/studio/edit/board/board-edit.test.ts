@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import type { BoardView, ThingView } from '../../../../../client/studio/board/board.ts';
+import type { ThingActState } from '../../../../../client/studio/board/thing-view.ts';
 import type { Point } from '../../../../../client/studio/canvas/zoom.ts';
 import { type AiControl, setAiControl } from '../../../../../client/studio/edit/ai/control.ts';
 import { provideBoard } from '../../../../../client/studio/edit/board/board-access.ts';
@@ -21,35 +22,8 @@ import { until } from '../../../../helpers/wait.ts';
 
 const thing = (name: string, x: number, y: number): Thing => ({ name, x, y, box: 100, card: 390 });
 
-/** A button of a label as the test sees it: the attributes and the title the board sets. */
-type Button = {
-  attrs: Record<string, string>;
-  title: string;
-  setAttribute(name: string, value: string): void;
-};
-const buttons = new Map<string, Button>();
-/** A figure that holds one button for each act: `querySelector('[data-act="use"]')`. */
-function figureOf(name: string): HTMLElement {
-  return {
-    querySelector(selector: string): Button | null {
-      const key = `${name} ${selector}`;
-      let found = buttons.get(key);
-      if (found === undefined && selector.startsWith('[data-act=')) {
-        found = {
-          attrs: {},
-          title: '',
-          setAttribute(name, value) {
-            this.attrs[name] = value;
-          },
-        };
-        buttons.set(key, found);
-      }
-      return found ?? null;
-    },
-  } as unknown as HTMLElement;
-}
-const buttonOf = (name: string, act: string): Button | undefined =>
-  buttons.get(`${name} [data-act="${act}"]`);
+/** A figure whose label holds nothing to draw on. */
+const figureOf = (): HTMLElement => ({ querySelector: () => null }) as unknown as HTMLElement;
 
 /** A board's view over plain things: a box is the thing's place, its box wide and 50 high. */
 function fakeBoard(start: Thing[]): {
@@ -59,7 +33,7 @@ function fakeBoard(start: Thing[]): {
   let things = [...start];
   const placed: ((places: ReadonlyMap<string, Point>) => void)[] = [];
   const viewOf = (one: Thing): ThingView =>
-    ({ thing: one, figure: figureOf(one.name) }) as unknown as ThingView;
+    ({ thing: one, figure: figureOf() }) as unknown as ThingView;
   const view: BoardView = {
     things: () => things.map(viewOf),
     update(one) {
@@ -154,7 +128,6 @@ afterEach(() => {
   globalThis.fetch = real;
   provideBoard(null);
   setAiControl(null);
-  buttons.clear();
 });
 
 const HASH = '0'.repeat(16);
@@ -314,7 +287,6 @@ test('Put back is one request that moves the element home and takes the empty th
     f.gestures[0]?.ops.map((op) => op.op),
     ['moveElement', 'removeThing'],
   );
-  assert.equal(buttonOf('Card1', 'put-back')?.attrs['aria-disabled'], 'false');
   assert.deepEqual(f.view.things(), []);
 });
 
@@ -329,12 +301,37 @@ test('the figures take the board as the server wrote it: the home it kept, with 
   );
 });
 
-test('with its place gone Put back writes nothing and its button says so', async () => {
+test('with its place gone Put back writes nothing and the thing says why', async () => {
   const f = fixture([], [{ ...thing('Card1', 0, 0), home }], homeStructure(false));
   assert.equal(await f.editing.putBack('Card1'), false);
   assert.deepEqual(f.gestures, []);
-  assert.equal(buttonOf('Card1', 'put-back')?.attrs['aria-disabled'], 'true');
-  assert.equal(buttonOf('Card1', 'put-back')?.title, 'board.putBack.gone');
+  f.store.set({ selection: [`${rootOf('Card1')}/Button`] });
+  assert.deepEqual(f.editing.thingActs(f.store.get().selection), [
+    { act: 'put-back', reason: 'board.putBack.gone' },
+  ]);
+  assert.equal(await f.editing.act('put-back'), false);
+  assert.deepEqual(f.gestures, []);
+});
+
+test('the actions of a thing are for a selection inside that one thing, and run from the selection', async () => {
+  const f = fixture(
+    [],
+    [{ ...thing('Card1', 0, 0), home }, thing('Card2', 200, 0)],
+    homeStructure(true),
+    [],
+  );
+  const inside = `${rootOf('Card1')}/Button`;
+  // The root, an element inside it: on, with no reason.
+  assert.deepEqual(f.editing.thingActs([rootOf('Card1')]), [{ act: 'put-back', reason: null }]);
+  assert.deepEqual(f.editing.thingActs([inside]), [{ act: 'put-back', reason: null }]);
+  // A thing with no home has none; two things, or a thing and the page, have none.
+  assert.deepEqual(f.editing.thingActs([rootOf('Card2')]), []);
+  assert.deepEqual(f.editing.thingActs([rootOf('Card1'), rootOf('Card2')]), []);
+  assert.deepEqual(f.editing.thingActs([rootOf('Card1'), `${HERO}/h1`]), []);
+  assert.deepEqual(f.editing.thingActs([]), []);
+  f.store.set({ selection: [inside] });
+  assert.equal(await f.editing.act('put-back'), true);
+  assert.equal(f.gestures[0]?.label, 'board.putBack');
 });
 
 const aiWith = (over: Partial<AiControl>): AiControl => ({
@@ -406,12 +403,23 @@ test('Discard is a removeThing of that one thing', async () => {
   ]);
 });
 
-test('a request that is out of date turns Use off with the reason, on the label and on the bar', () => {
+test('a request that is out of date turns Use off with the reason; Discard and Compare stay on', () => {
   const f = fixture([], VARIANTS);
-  assert.equal(f.editing.variantUse('Card9'), null);
+  const use = (): ThingActState | undefined =>
+    f.editing.thingActs([rootOf('Variant1')]).find((one) => one.act === 'use');
+  assert.deepEqual(
+    f.editing.thingActs([rootOf('Variant1')]).map((one) => one.act),
+    ['use', 'discard', 'compare'],
+  );
+  assert.deepEqual(
+    f.editing.thingActs([rootOf('Variant1')]).filter((one) => one.act !== 'use'),
+    [
+      { act: 'discard', reason: null },
+      { act: 'compare', reason: null },
+    ],
+  );
   // No card of the request in the tab: it is out of date or gone.
-  assert.deepEqual(f.editing.variantUse('Variant1'), { reason: 'board.variant.stale' });
-  assert.equal(buttonOf('Variant1', 'use')?.attrs['aria-disabled'], 'true');
+  assert.deepEqual(use(), { act: 'use', reason: 'board.variant.stale' });
   const ref = (ready: boolean, reason: string | null) => ({
     key: 'r1#0',
     request: 'r1',
@@ -421,11 +429,12 @@ test('a request that is out of date turns Use off with the reason, on the label 
     reason,
   });
   setAiControl(aiWith({ refOf: () => ref(false, 'The element changed since Claude’s answer.') }));
-  assert.deepEqual(f.editing.variantUse('Variant1'), {
+  assert.deepEqual(use(), {
+    act: 'use',
     reason: 'The element changed since Claude’s answer.',
   });
   setAiControl(aiWith({ refOf: () => ref(true, null) }));
-  assert.deepEqual(f.editing.variantUse('Variant1'), { reason: null });
+  assert.deepEqual(use(), { act: 'use', reason: null });
 });
 
 test('an undo that takes the board file away takes the figures with it, and a redo brings them back', () => {

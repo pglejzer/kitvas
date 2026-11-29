@@ -13,7 +13,7 @@ import type { SpacingToken } from '../../board/arrange/snap.ts';
 import type { BoardView } from '../../board/board.ts';
 import { standIn } from '../../board/carry/drawn.ts';
 import { worldPoint } from '../../board/place.ts';
-import { showAct, showVariant, THING_ACT, type ThingAct } from '../../board/thing-view.ts';
+import { actsOf, showVariant, type ThingAct, type ThingActState } from '../../board/thing-view.ts';
 import { compareWithElement } from '../../canvas/overlay.ts';
 import type { Point } from '../../canvas/zoom.ts';
 import { aiControl } from '../ai/control.ts';
@@ -34,6 +34,7 @@ import {
   copyOps,
   dropOnStage,
   newThing,
+  oneThingOf,
   overEmptyStage,
   placeOp,
   rootOf,
@@ -61,8 +62,10 @@ export type BoardEditing = {
   use(name: string): Promise<boolean>;
   /** A variant thing taken off the board. */
   discard(name: string): Promise<boolean>;
-  /** Why Use is off for `name` (`null`: it is on); `null` as a whole when `name` is no variant thing. */
-  variantUse(name: string): { reason: string | null } | null;
+  /** The actions of the one thing `selection` is in (its root or an element of it), each with why it is off; none for any other selection. */
+  thingActs(selection: readonly string[]): ThingActState[];
+  /** Runs `act` on the one thing the selection is in; `false` when it is off or there is no such thing. */
+  act(act: ThingAct): Promise<boolean>;
   /** Where Claude's row of variants starts (right of the cards), their card width, the names in use. */
   rowStart(): { at: Point; card: number; taken: string[] } | null;
   /** Things written in one request, the figures following; `null` without a board or an answer. */
@@ -155,15 +158,10 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     return { label: ref?.label ?? null, reason: ref?.reason ?? text('board.variant.stale') };
   }
 
-  /** The labels' buttons say whether they work now (a place gone, a request out of date). */
+  /** A variant's label says which of Claude's answers it is. */
   function refresh(view: BoardView): void {
     for (const { thing, figure } of view.things()) {
-      if (thing.variant !== undefined) {
-        const { label, reason } = stateOfUse(thing.variant);
-        showVariant(figure, label, reason);
-      } else if (thing.home !== undefined) {
-        showAct(figure, 'put-back', goneReason(thing));
-      }
+      if (thing.variant !== undefined) showVariant(figure, stateOfUse(thing.variant).label);
     }
   }
 
@@ -364,28 +362,30 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (found !== undefined && element !== undefined) compareWithElement(found, element);
   }
 
-  const ACTS: Record<ThingAct, (name: string) => unknown> = {
-    'put-back': putBack,
-    use,
-    discard,
-    compare,
-  };
-  // The buttons of a label tell, from its figure, what was pressed on which thing.
-  if (typeof document !== 'undefined') {
-    document.addEventListener(THING_ACT, (event) => {
-      const detail: unknown = event instanceof CustomEvent ? event.detail : null;
-      if (typeof detail !== 'object' || detail === null) return;
-      const { name, act } = detail as { name?: unknown; act?: unknown };
-      if (typeof name === 'string' && typeof act === 'string' && Object.hasOwn(ACTS, act)) {
-        void ACTS[act as ThingAct](name);
-      }
-    });
+  /** Why `act` is off for `thing` now: its place is gone, or its request is out of date. */
+  function reasonOf(thing: Thing, act: ThingAct): string | null {
+    if (act === 'put-back') return goneReason(thing);
+    return act === 'use' && thing.variant !== undefined ? stateOfUse(thing.variant).reason : null;
   }
 
-  function variantUse(name: string): { reason: string | null } | null {
+  function thingActs(selection: readonly string[]): ThingActState[] {
     const view = attach();
-    const mark = view === null ? undefined : thingNamed(view, name)?.thing.variant;
-    return mark === undefined ? null : { reason: stateOfUse(mark).reason };
+    const name = oneThingOf(selection);
+    const found = view === null || name === null ? undefined : thingNamed(view, name);
+    if (found === undefined) return [];
+    return actsOf(found.thing).map((act) => ({ act, reason: reasonOf(found.thing, act) }));
+  }
+
+  async function act(which: ThingAct): Promise<boolean> {
+    const selection = store.get().selection;
+    const name = oneThingOf(selection);
+    const state = thingActs(selection).find((one) => one.act === which);
+    if (name === null || state === undefined || state.reason !== null) return false;
+    if (which === 'put-back') return putBack(name);
+    if (which === 'use') return use(name);
+    if (which === 'discard') return discard(name);
+    compare(name);
+    return true;
   }
 
   function rowStart(): { at: Point; card: number; taken: string[] } | null {
@@ -414,7 +414,8 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     putBack,
     use,
     discard,
-    variantUse,
+    thingActs,
+    act,
     rowStart,
     lay: (ops, label) => commit(ops, label, false),
   };
