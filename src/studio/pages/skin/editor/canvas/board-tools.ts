@@ -87,5 +87,5 @@ export const SKIN_EDITOR_BOARD_TOOLS = `
 /* What a thing's label holds besides its name: a Claude variant's place. */
 .board-marks { display: inline-flex; align-items: center; gap: var(--st-space-2); }
 .board-marks:empty { display: none; }
-.board-variant { padding: 0 var(--st-space-4); color: var(--st-color-accent); font-weight: var(--st-font-weight-bold); }
+.board-variant { color: var(--st-color-accent); font-weight: var(--st-font-weight-medium); }
 `;

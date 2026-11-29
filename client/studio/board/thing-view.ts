@@ -89,9 +89,9 @@ export function createThingFigure(input: {
   figure.className = 'board-thing';
   figure.dataset.thing = thing.name;
   const label = document.createElement('figcaption');
-  // A pill on the canvas: the name (the thing's move handle) and a variant's place. Its actions are
-  // on the action bar.
-  label.className = 'k-pop k-pill board-label';
+  // Plain on the canvas, as a card's caption: the name (the thing's move handle) and a variant's
+  // place. Its actions are on the action bar.
+  label.className = 'board-label';
   // Focusable by script only: a drag of the label takes the keys, so Esc reaches the page.
   label.tabIndex = -1;
   const said = span('board-said', texts.cannot);
