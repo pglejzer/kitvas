@@ -3,6 +3,7 @@
 // other: they share this state, the bridge to the frame, and the history.
 
 import type { EditOp, Refusal, StyleContext } from '../../../src/edit/index.ts';
+import type { Thing } from '../../../src/shared/values/board.ts';
 import type { EditOutcome, EditState, Inspect } from '../../../src/studio/api/edit/edit-schemas.ts';
 import type { LiveCodeFinding } from '../../../src/studio/api/edit/live-schemas.ts';
 import type { Structure } from '../../../src/studio/api/edit/structure-schemas.ts';
@@ -118,6 +119,11 @@ export type EditorState = {
   edit: EditState | null;
   /** ETags as the editor last heard them, by path. */
   etags: Record<string, string>;
+  /**
+   * The board as the last answer that wrote it says (its things, under the board file's ETag the
+   * same answer gave): the board's figures follow it, after an edit, an undo or a redo alike.
+   */
+  board: { etag: string; things: Thing[] } | null;
   selection: string[];
   hovered: string | null;
   tree: TreeNode[];
@@ -223,6 +229,7 @@ export function initialState(slug: string): EditorState {
     on: false,
     edit: null,
     etags: {},
+    board: null,
     selection: [],
     hovered: null,
     tree: [],

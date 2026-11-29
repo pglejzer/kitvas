@@ -76,6 +76,7 @@ const PANEL_TEXT_KEYS = [
   'conflict.title',
   'conflict.changed',
   'conflict.gone',
+  'conflict.stale',
   'conflict.keepMine',
   'conflict.keepTheirs',
   'changes.title',

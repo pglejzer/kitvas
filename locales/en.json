@@ -654,6 +654,7 @@
   "studio.edit.conflict.title": "The source changed",
   "studio.edit.conflict.changed": "{file} holds a different value than the one you edited. Keep your change, or keep what is there now?",
   "studio.edit.conflict.gone": "The place you edited in {file} is gone. Your change cannot be written.",
+  "studio.edit.conflict.stale": "{file} changed since this step, so it cannot be undone or redone. Keep what is there now.",
   "studio.edit.conflict.keepMine": "Keep mine",
   "studio.edit.conflict.keepTheirs": "Keep theirs",
   "studio.edit.changes.title": "Changes",

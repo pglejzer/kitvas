@@ -114,12 +114,20 @@ type Fixture = {
   view: BoardView;
 };
 
-/** `answer`: what each write answers (an applied one with nothing more when left out). */
+let written = 0;
+/** What the history does with an applied answer that wrote the board: the store holds its things. */
+function wrote(store: Store, things: Thing[]): void {
+  written += 1;
+  const etag = `"w${written}"`;
+  store.set({ etags: { ...store.get().etags, [BOARD_FILE]: etag }, board: { etag, things } });
+}
+
+/** `after`: the board each write answers with; left out, a write answers no board. */
 function fixture(
   selection: string[],
   things: Thing[],
   structure?: Structure,
-  answer?: object,
+  after?: Thing[],
 ): Fixture {
   const store = createStore('demo');
   store.set({ on: true, selection, structure: structure ?? null });
@@ -130,7 +138,8 @@ function fixture(
     history: {
       apply: async (gesture: Gesture) => {
         gestures.push(gesture);
-        return answer ?? { outcome: 'applied' };
+        if (after !== undefined) wrote(store, after);
+        return { outcome: 'applied' };
       },
     },
     bridge: { frames: () => [] },
@@ -297,7 +306,7 @@ function homeStructure(withAnchor: boolean): Structure {
 }
 
 test('Put back is one request that moves the element home and takes the empty thing away', async () => {
-  const f = fixture([], [{ ...thing('Card1', 0, 0), home }], homeStructure(true));
+  const f = fixture([], [{ ...thing('Card1', 0, 0), home }], homeStructure(true), []);
   assert.equal(await f.editing.putBack('Card1'), true);
   assert.equal(f.gestures.length, 1);
   assert.equal(f.gestures[0]?.label, 'board.putBack');
@@ -312,7 +321,7 @@ test('Put back is one request that moves the element home and takes the empty th
 test('the figures take the board as the server wrote it: the home it kept, with its gap', async () => {
   const kept = { anchor: `${HERO}/h1`, place: 'last', gap: { before: ' ' } } as const;
   const written: Thing[] = [{ ...thing('Card1', 0, 0), home: kept }];
-  const f = fixture([], [thing('Card1', 0, 0)], undefined, { outcome: 'applied', things: written });
+  const f = fixture([], [thing('Card1', 0, 0)], undefined, written);
   await f.editing.lay([{ op: 'placeThing', name: 'Card1', x: 0, y: 0 }], 'move');
   assert.deepEqual(
     f.view.things().map((one) => one.thing),
@@ -357,6 +366,10 @@ test('Use applies the variant and takes every thing of its request away, in one 
     aiWith({
       apply: async (key, also) => {
         calls.push({ key, also });
+        wrote(
+          f.store,
+          VARIANTS.filter((one) => one.name === 'Variant3'),
+        );
         return true;
       },
     }),
@@ -422,7 +435,11 @@ test('an undo that takes the board file away takes the figures with it, and a re
   store.set({ etags: withEtags(store.get().etags, { [BOARD_FILE]: '' }) });
   assert.equal(store.get().etags[BOARD_FILE], undefined);
   assert.deepEqual(view.things(), []);
-  store.set({ etags: withEtags(store.get().etags, { [BOARD_FILE]: '"b1"' }) });
+  // The redo's answer wrote the board again, and said its things.
+  store.set({
+    etags: withEtags(store.get().etags, { [BOARD_FILE]: '"b1"' }),
+    board: { etag: '"b1"', things: THREE },
+  });
   assert.deepEqual(
     view.things().map((one) => one.thing.name),
     THREE.map((one) => one.name),

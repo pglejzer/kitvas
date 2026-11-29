@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import {
   codeChanged,
   diffBoard,
-  thingsAfter,
   writesBoard,
 } from '../../../../../client/studio/edit/board/board-sync.ts';
 import type { EditOp } from '../../../../../src/edit/index.ts';
@@ -12,37 +11,14 @@ import type { Thing } from '../../../../../src/shared/values/board.ts';
 const quote: Thing = { name: 'Quote', x: 0, y: 0, box: 320, card: 1280 };
 const button: Thing = { name: 'Button', x: 400, y: 10, box: 320, card: 1280 };
 
-test('the board after addThing, placeThing and removeThing', () => {
+test('the board ops write the board file, and only they do', () => {
   const ops = [
     { op: 'addThing', ...button },
     { op: 'placeThing', name: 'Quote', x: 50, y: 60 },
-    { op: 'removeThing', name: 'Missing' },
   ] as unknown as EditOp[];
-  assert.deepEqual(thingsAfter([quote], ops), [{ ...quote, x: 50, y: 60 }, button]);
   assert.equal(writesBoard(ops), true);
+  assert.equal(writesBoard([{ op: 'unmarkThing', name: 'Button' }]), true);
   assert.equal(writesBoard([{ op: 'removeElement', id: 'x' }]), false);
-});
-
-test('addThing keeps home and variant, and unmarkThing drops only the variant', () => {
-  const home = { anchor: 'sections/Hero:section/h1', place: 'after' } as const;
-  const marked: Thing = { ...button, home, variant: { request: 'r1', index: 0 } };
-  const ops = [{ op: 'addThing', ...marked }] as unknown as EditOp[];
-  assert.deepEqual(thingsAfter([quote], ops), [quote, marked]);
-  const unmark: EditOp[] = [{ op: 'unmarkThing', name: 'Button' }];
-  assert.deepEqual(thingsAfter([quote, marked], unmark), [quote, { ...button, home }]);
-  assert.equal(writesBoard(unmark), true);
-});
-
-test('a home that names a copy of a list keeps its path, and one with no path has no such key', () => {
-  const anchor = 'sections/Nav:nav/ul/li/Link';
-  const ops: EditOp[] = [
-    { op: 'addThing', ...quote, home: { anchor, place: 'after', path: [2] } },
-    { op: 'addThing', ...button, home: { anchor, place: 'after', path: undefined } },
-  ];
-  const [link, beside] = thingsAfter([], ops);
-  assert.deepEqual(link?.home, { anchor, place: 'after', path: [2] });
-  // Strict: a `path: undefined` key would not be equal.
-  assert.deepEqual(beside?.home, { anchor, place: 'after' });
 });
 
 test('an undo or a redo changes the figures by what differs between two boards', () => {
@@ -91,13 +67,4 @@ test('the code changed unless only the board file did: a thing placed reads noth
   assert.ok(!codeChanged(code, code));
   // The same ETags read again (the edit state) count as new, as they did before.
   assert.ok(codeChanged({ ...code }, code));
-});
-
-test('a thing added from the palette keeps that its box hugs what it holds', () => {
-  const ops: EditOp[] = [
-    { op: 'addThing', name: 'Button1', x: 0, y: 0, box: 320, card: 390, fit: true },
-  ];
-  assert.deepEqual(thingsAfter([], ops), [
-    { name: 'Button1', x: 0, y: 0, box: 320, card: 390, fit: true },
-  ]);
 });

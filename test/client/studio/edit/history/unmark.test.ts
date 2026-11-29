@@ -44,16 +44,11 @@ test('an edit of the page, of a thing nobody marked, a join and a removal carry 
   assert.equal(withUnmarks(gone, MARKED), gone);
 });
 
-test('the history sends the unmark in the same request and the figure loses its mark', async () => {
+test('the history sends the unmark in the same request and keeps the board its answer wrote', async () => {
   const marked: Thing = { name: 'Variant1', x: 0, y: 0, box: 300, card: 1280 };
-  const unmarked: Thing[] = [];
-  let shown: Thing = { ...marked, variant: { request: 'r1', index: 0 } };
+  const shown: Thing = { ...marked, variant: { request: 'r1', index: 0 } };
   provideBoard({
     things: () => [{ thing: shown } as unknown as ThingView],
-    update(thing: Thing) {
-      shown = thing;
-      unmarked.push(thing);
-    },
   } as unknown as BoardView);
   const store = createStore('demo');
   store.set({
@@ -70,12 +65,13 @@ test('the history sends the unmark in the same request and the figure loses its 
           outcome: 'applied',
           version: 1,
           started: false,
-          etags: {},
+          etags: { 'board/things.json': '"b2"' },
           merged: false,
           inverse: [],
           renames: {},
           created: [],
           dropped: [],
+          things: [marked],
         },
       };
     },
@@ -89,6 +85,6 @@ test('the history sends the unmark in the same request and the figure loses its 
     requests[0]?.ops.map((op) => op.op),
     ['setText', 'unmarkThing'],
   );
-  assert.equal(shown.variant, undefined);
-  assert.equal(unmarked.length, 1);
+  // The board's figures follow this: the thing as the server wrote it, its mark gone.
+  assert.deepEqual(store.get().board, { etag: '"b2"', things: [marked] });
 });

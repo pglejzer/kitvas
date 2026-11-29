@@ -1,32 +1,9 @@
-// What the board's operations do to the things the page draws (plan 30, task 3), as pure rules: the
-// things after a request, and what differs between two boards, so an undo or a redo moves, adds or
-// removes figures without a load. `board-edit.ts` wires them to the board's view.
+// What the board's operations do to the things the page draws (plan 30, task 3), as pure rules:
+// what differs between two boards, so an answer moves, adds or removes figures without a load.
+// `board-edit.ts` wires them to the board's view.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
-import { BOARD_FILE, type Thing, thingOf } from '../../../../src/shared/values/board.ts';
-
-/** The things after `ops`, the way the server's operations write the board file. */
-export function thingsAfter(things: readonly Thing[], ops: readonly EditOp[]): Thing[] {
-  let next = [...things];
-  for (const op of ops) {
-    if (op.op === 'addThing') {
-      const { name, x, y, box, card, home, variant, fit } = op;
-      next = [...next, thingOf({ name, x, y, box, card, home, variant, fit })];
-    } else if (op.op === 'placeThing') {
-      next = next.map((thing) => (thing.name === op.name ? { ...thing, x: op.x, y: op.y } : thing));
-    } else if (op.op === 'removeThing') {
-      next = next.filter((thing) => thing.name !== op.name);
-    } else if (op.op === 'unmarkThing') {
-      next = next.map((thing) => {
-        if (thing.name !== op.name) return thing;
-        const unmarked = { ...thing };
-        delete unmarked.variant;
-        return unmarked;
-      });
-    }
-  }
-  return next;
-}
+import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
 
 /** What the page does to go from one board to another. */
 export type BoardChange = {

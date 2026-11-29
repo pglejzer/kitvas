@@ -6,7 +6,7 @@
 // and the store. Nothing here reads a layout during a gesture.
 
 import type { EditOp, TokenOption } from '../../../../src/edit/index.ts';
-import { BOARD_FILE, type Thing, thingOf } from '../../../../src/shared/values/board.ts';
+import { BOARD_FILE, type Thing } from '../../../../src/shared/values/board.ts';
 import type { EditOutcome } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import { aligned, distributed, tidied } from '../../board/arrange/align.ts';
 import type { SpacingToken } from '../../board/arrange/snap.ts';
@@ -41,7 +41,7 @@ import {
   thingOfId,
   thingOfRoot,
 } from './board-ops.ts';
-import { diffBoard, thingsAfter } from './board-sync.ts';
+import { diffBoard } from './board-sync.ts';
 import { createNudge } from './nudge.ts';
 
 type Mark = NonNullable<Thing['variant']>;
@@ -97,9 +97,8 @@ export function boardEditing(ctx: EditorContext): BoardEditing {
 function createBoardEditing(ctx: EditorContext): BoardEditing {
   const { store, bridge, history } = ctx;
   let attached: BoardView | null = null;
-  /** The board file's ETag the editor last wrote or heard, and the things that go with each one it knows. */
+  /** The board file's ETag the figures were last drawn for. */
   let tag = store.get().etags[BOARD_FILE] ?? '';
-  const known = new Map<string, Thing[]>();
   // A run of arrow presses is written once, as a gesture's places are.
   const nudges = createNudge({ view: () => attach(), commit: (places) => place(places) });
 
@@ -121,24 +120,12 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (view === null || view === attached) return view;
     attached = view;
     tag = store.get().etags[BOARD_FILE] ?? '';
-    known.set(tag, shown(view));
     view.onPlaced(place);
     refresh(view);
     return view;
   }
 
-  /**
-   * The figures follow `ops` once written: the board as the answer says the server wrote it (the
-   * homes it kept, their gaps and renamed anchors), else as `ops` make it of what the board shows.
-   */
-  function settle(view: BoardView, ops: EditOp[], written?: Thing[]): void {
-    const expected = written ?? thingsAfter(shown(view), ops);
-    tag = store.get().etags[BOARD_FILE] ?? '';
-    known.set(tag, expected);
-    follow(view, expected);
-  }
-
-  /** Writes `ops` after a run of nudges still to be written; the figures follow once applied. */
+  /** Writes `ops` after a run of nudges still to be written; the figures follow its answer. */
   async function commit(
     ops: EditOp[],
     label: string,
@@ -147,9 +134,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const view = attach();
     if (view === null) return null;
     nudges.flush();
-    const outcome = await history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
-    if (outcome?.outcome === 'applied') settle(view, ops, outcome.things?.map(thingOf));
-    return outcome;
+    return history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
   }
 
   const applied = async (written: Promise<EditOutcome | null>): Promise<boolean> =>
@@ -200,7 +185,8 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (ops.length > 0) void commit(ops, text('layers.move'), false);
   }
 
-  // An undo or a redo brings the board file back to an ETag it had before: the figures go with it.
+  // Every answer that wrote the board (an edit, an undo, a redo) says its things: the figures
+  // follow them, the homes, gaps and renamed anchors the server wrote included.
   store.subscribe((state, previous) => {
     const view = attach();
     hear();
@@ -214,14 +200,10 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     }
     const now = state.etags[BOARD_FILE] ?? '';
     if (now === tag) return;
-    // The first ETag heard (the edit state, read after the board was joined) is the file the page
-    // drew the things from.
-    const first = tag === '';
     tag = now;
     // No board file is no thing.
-    const things = now === '' ? [] : known.get(now);
+    const things = now === '' ? [] : state.board?.etag === now ? state.board.things : undefined;
     if (things !== undefined) follow(view, things);
-    else if (first) known.set(now, shown(view));
   });
 
   /** What a drop may land in: the page's cards and the things' figures (a thing's frame is wider than its cut). */
@@ -366,9 +348,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
       .things()
       .filter((one) => one.thing.variant?.request === mark.request)
       .map((one): EditOp => ({ op: 'removeThing', name: one.thing.name }));
-    const done = await control.apply(variantKey(mark.request, mark.index), ops);
-    if (done) settle(view, ops);
-    return done;
+    return control.apply(variantKey(mark.request, mark.index), ops);
   }
 
   function discard(name: string): Promise<boolean> {

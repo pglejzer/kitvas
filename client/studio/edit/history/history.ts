@@ -21,7 +21,7 @@
 // undo is one request, and its redo sends the parts again one request each, as fresh edits.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
-import { BOARD_FILE } from '../../../../src/shared/values/board.ts';
+import { BOARD_FILE, thingOf } from '../../../../src/shared/values/board.ts';
 import type {
   EditOutcome,
   EditRequest,
@@ -105,18 +105,6 @@ export function withUnmarks(gesture: Gesture, marked: ReadonlySet<string>): Gest
 }
 
 /** The figures of the things a request unmarked show no variant any more. */
-function showUnmarked(ops: readonly EditOp[]): void {
-  const view = boardView();
-  for (const op of ops) {
-    if (view === null || op.op !== 'unmarkThing') continue;
-    const found = view.things().find((one) => one.thing.name === op.name);
-    if (found === undefined) continue;
-    const plain = { ...found.thing };
-    delete plain.variant;
-    view.update(plain);
-  }
-}
-
 const withoutStep = (stack: Gesture[], step: Gesture): Gesture[] =>
   stack.filter((item) => !sameStep(item, step));
 
@@ -224,6 +212,11 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
   function finish(kind: Kind, sent: Gesture, original: Gesture, outcome: Applied): void {
     const state = store.get();
     const etags = withEtags(state.etags, outcome.etags);
+    // The board as this answer wrote it: the figures follow the server, not what the page guessed.
+    const board =
+      outcome.things === undefined
+        ? {}
+        : { board: { etag: etags[BOARD_FILE] ?? '', things: outcome.things.map(thingOf) } };
     const edit = state.edit
       ? {
           ...state.edit,
@@ -260,7 +253,18 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       const gone = goneAfter(renames, outcome.created, removed);
       const copies = copiesAfter(state.copies, renames, gone);
       const redo = kind === 'apply' ? [] : withoutStep(state.redo, original);
-      store.set({ etags, edit, undo, redo, changes, selection, copies, ...view, ...created });
+      store.set({
+        etags,
+        ...board,
+        edit,
+        undo,
+        redo,
+        changes,
+        selection,
+        copies,
+        ...view,
+        ...created,
+      });
       return;
     }
     last = null;
@@ -288,6 +292,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       const redone = original.parts ? { ...step, parts: original.parts } : step;
       store.set({
         etags,
+        ...board,
         edit,
         ...view,
         changes: listed.filter((_, index) => index !== at),
@@ -303,6 +308,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         : entry(sent.ops, sent.label, id);
       store.set({
         etags,
+        ...board,
         edit,
         ...view,
         changes: [...listed, line],
@@ -357,8 +363,6 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     if (outcome.outcome === 'applied') {
       pending = null;
       finish(kind, sent, original, outcome);
-      // A redo writes the unmark again, an ETag the board has never drawn: it is shown here.
-      if (kind !== 'undo') showUnmarked(sent.ops);
       if (Object.keys(outcome.etags).every((file) => file === BOARD_FILE)) {
         // Only the board file (a thing placed): no code changed, so nothing is checked, read
         // again or ringed.
