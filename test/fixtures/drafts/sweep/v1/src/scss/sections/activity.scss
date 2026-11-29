@@ -1,0 +1,23 @@
+.activity {
+  display: grid;
+  gap: var(--kit-space-12);
+}
+
+.activity__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.activity__list {
+  display: grid;
+  gap: var(--kit-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity__item {
+  display: flex;
+  gap: var(--kit-space-12);
+}

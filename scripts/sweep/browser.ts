@@ -1,0 +1,177 @@
+// The browser half of the carry sweep (`scripts/carry-sweep.ts`): a built draft's page and one
+// thing of its board opened from disk in a headless browser, as the checks open a page, and read:
+// the tags and text of what they draw, the text of each element by its id, and the errors.
+
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { MAX_REACH } from '../../client/channel/protocol.ts';
+import { CANDIDATES } from '../../src/checks/adapters/browser/playwright-browser.ts';
+import { defaultDepRoots, loadDep } from '../../src/shared/index.ts';
+
+type Playwright = typeof import('playwright-core');
+export type Browser = import('playwright-core').Browser;
+type Page = import('playwright-core').Page;
+
+const TIMEOUT_MS = 15_000;
+/** The width the studio's cards show a page at, as `CARD` of the sweep's steps. */
+const VIEWPORT = { width: 1280, height: 900 };
+
+/** What a page draws in `#root`, and what went wrong while it loaded. */
+export type Drawn = {
+  /** The tag of each element, in document order: a multiset of what is drawn. */
+  tags: string[];
+  text: string;
+  /** The text of the first element that carries each element id (`data-ks`). */
+  texts: Record<string, string>;
+  /** How many elements carry each element id: a helper drawn three times carries its ids thrice. */
+  counts: Record<string, number>;
+  errors: string[];
+};
+
+/** A thing drawn alone, as a frame of the board draws it. */
+export type DrawnThing = Drawn & {
+  /** `<html data-thing>`: `shown`, `missing`, or null when the page never said. */
+  mark: string | null;
+  /** The thing root's box; null when it is not on the page. */
+  box: { width: number; height: number } | null;
+  /** The carried element's own box (the root's first child): a hidden text has one, a root may not. */
+  own: { width: number; height: number } | null;
+  /** The tags inside the root, without the root. */
+  held: string[];
+  /** The screenshot of the root, when it has a box. */
+  shot: string | null;
+};
+
+/** A headless system Chrome or Edge, else the Chromium of playwright-core; undefined for none. */
+export async function openBrowser(): Promise<Browser | undefined> {
+  const { chromium } = await loadDep<Playwright>('playwright-core', defaultDepRoots());
+  for (const { channel } of CANDIDATES) {
+    try {
+      return await chromium.launch(channel ? { channel, headless: true } : { headless: true });
+    } catch {
+      // Not on this machine: try the next one.
+    }
+  }
+  return undefined;
+}
+
+/** Runs in the page: what `#root` draws, and each element id's first text. */
+function readRoot(): Omit<Drawn, 'errors'> {
+  const root = document.getElementById('root');
+  const texts: Record<string, string> = {};
+  const counts: Record<string, number> = {};
+  for (const element of document.querySelectorAll('[data-ks]')) {
+    const id = element.getAttribute('data-ks') ?? '';
+    if (!(id in texts)) texts[id] = element.textContent ?? '';
+    counts[id] = (counts[id] ?? 0) + 1;
+  }
+  if (root === null) return { tags: [], text: '', texts, counts };
+  const tags = [...root.querySelectorAll('*')].map((element) => element.localName);
+  return { tags, text: root.textContent ?? '', texts, counts };
+}
+
+/** Runs in the page: the body as a frame of the board sets it (`client/frame/page/thing.ts`). */
+function styleBody(input: { box: number; reach: number }): void {
+  document.documentElement.style.setProperty('overflow', 'hidden');
+  const body = document.body.style;
+  body.setProperty('box-sizing', 'content-box');
+  body.setProperty('margin', '0');
+  body.setProperty('padding', `${input.reach}px`);
+  body.setProperty('width', `${input.box}px`);
+}
+
+/** Runs in the page: the thing's mark, its root's box and the tags inside the root. */
+function readHeld(root: string): Pick<DrawnThing, 'mark' | 'box' | 'own' | 'held'> {
+  const mark = document.documentElement.dataset.thing ?? null;
+  const found = document.querySelector(`[data-ks="${root}"]`);
+  if (found === null) return { mark, box: null, own: null, held: [] };
+  const rect = found.getBoundingClientRect();
+  const first = found.firstElementChild?.getBoundingClientRect();
+  const own = first ? { width: first.width, height: first.height } : null;
+  const held = [...found.querySelectorAll('*')].map((element) => element.localName);
+  return { mark, box: { width: rect.width, height: rect.height }, own, held };
+}
+
+/** Runs in the page: the draft has rendered, or the thing's page has said what it drew. */
+function rendered(): boolean {
+  return (
+    document.documentElement.dataset.thing !== undefined ||
+    (document.getElementById('root')?.childElementCount ?? 0) > 0
+  );
+}
+
+/** The first line of an error, for one line of the report. */
+const firstLine = (cause: unknown): string =>
+  (cause instanceof Error ? cause.message : String(cause)).split('\n')[0] ?? '';
+
+/** A page of its own at the cards' width, the address opened, and its errors kept in `errors`. */
+async function visit<T>(
+  browser: Browser,
+  address: string,
+  errors: string[],
+  read: (page: Page) => Promise<T>,
+): Promise<T | undefined> {
+  const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(TIMEOUT_MS);
+    page.on('pageerror', (error) => errors.push(`page error: ${firstLine(error)}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`console error: ${firstLine(message.text())}`);
+    });
+    await page.goto(address, { waitUntil: 'load' });
+    await page.waitForFunction(rendered, undefined, { timeout: TIMEOUT_MS });
+    return await read(page);
+  } catch (cause) {
+    errors.push(firstLine(cause));
+    return undefined;
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+}
+
+/** The built page (`BuildReport.path`) as the draft draws it. */
+export async function readPage(browser: Browser, html: string): Promise<Drawn> {
+  const errors: string[] = [];
+  const read = await visit(browser, pathToFileURL(html).href, errors, (page) =>
+    page.evaluate(readRoot),
+  );
+  return { tags: [], text: '', texts: {}, counts: {}, ...read, errors };
+}
+
+/** One thing of the board alone, `box` wide, its root shot into `shot`. */
+export async function readThing(
+  browser: Browser,
+  html: string,
+  input: { name: string; box: number; shot: string },
+): Promise<DrawnThing> {
+  const { name, box, shot } = input;
+  const root = `board/${name}:div`;
+  const address = `${pathToFileURL(html).href}?thing=${encodeURIComponent(name)}&box=${box}`;
+  const errors: string[] = [];
+  const read = await visit(browser, address, errors, async (page) => {
+    await page.evaluate(styleBody, { box, reach: MAX_REACH });
+    const drawn = await page.evaluate(readRoot);
+    const held = await page.evaluate(readHeld, root);
+    let taken: string | null = null;
+    if (held.box !== null && held.box.width > 0 && held.box.height > 0) {
+      mkdirSync(dirname(shot), { recursive: true });
+      await page.locator(`[data-ks="${root}"]`).screenshot({ path: shot, animations: 'disabled' });
+      taken = shot;
+    }
+    return { ...drawn, ...held, shot: taken };
+  });
+  const none = {
+    tags: [],
+    text: '',
+    texts: {},
+    counts: {},
+    mark: null,
+    box: null,
+    own: null,
+    held: [],
+    shot: null,
+  };
+  return { ...none, ...read, errors };
+}

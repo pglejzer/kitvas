@@ -1,0 +1,30 @@
+.team {
+  .team__groups {
+    display: grid;
+    gap: var(--kit-space-16);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .team__people {
+    display: grid;
+    gap: var(--kit-space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .team__person {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+  }
+
+  .team__steps {
+    display: grid;
+    gap: var(--kit-space-6);
+    margin: 0;
+    padding-left: var(--kit-space-16);
+  }
+}

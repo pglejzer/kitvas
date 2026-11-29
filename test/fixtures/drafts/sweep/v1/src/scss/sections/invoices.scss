@@ -1,0 +1,20 @@
+.invoices {
+  display: grid;
+  gap: var(--kit-space-12);
+
+  .invoices__table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: var(--kit-space-8);
+      border-bottom: 1px solid var(--kit-color-line);
+      text-align: left;
+    }
+  }
+
+  .invoices__status {
+    font-weight: var(--kit-font-weight-medium);
+  }
+}
