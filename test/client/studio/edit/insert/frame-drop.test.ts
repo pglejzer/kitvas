@@ -96,13 +96,19 @@ test('a drop with Alt inserts a copy of each element at the slot, in document or
   assert.deepEqual(frameCopyOps(ids, slot, structure, one), []);
 });
 
-test('one element of a thing dropped beside anything not of that thing leaves its thing', () => {
+test('elements of one thing dropped beside anything not of that thing leave their thing', () => {
   const button = 'board/Card1:div/Button';
   assert.equal(thingLeft([button], `${S}/Text`), 'Card1', 'into the page');
   assert.equal(thingLeft([button], 'board/Card2:div'), 'Card1', 'into another thing');
   assert.equal(thingLeft([button], 'board/Card1:div/Text'), null, 'within its own thing');
   assert.equal(thingLeft([`${S}/Text`], 'board/Card1:div'), null, 'an element of the page');
-  assert.equal(thingLeft([button, `${S}/Text`], `${S}/Text.2`), null, 'several move as any do');
+  assert.equal(
+    thingLeft([button, 'board/Card1:div/Text'], `${S}/Text`),
+    'Card1',
+    'all of one thing',
+  );
+  assert.equal(thingLeft([button, `${S}/Text`], `${S}/Text.2`), null, 'of a thing and the page');
+  assert.equal(thingLeft([button, 'board/Card2:div/Text'], `${S}/Text`), null, 'of two things');
 });
 
 test('an id the structure does not know moves without a hash', () => {

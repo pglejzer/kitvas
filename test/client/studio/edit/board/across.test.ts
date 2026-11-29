@@ -12,7 +12,7 @@ import {
   thingsOut,
 } from '../../../../../client/studio/edit/board/across.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
-import type { Thing } from '../../../../../src/shared/values/board.ts';
+import type { HomeGap, Thing } from '../../../../../src/shared/values/board.ts';
 
 type Structure = NonNullable<EditorState['structure']>;
 type Entry = Structure['elements'][number];
@@ -230,20 +230,26 @@ test('outOps: one copy of a list goes with its path, moved or copied', () => {
   });
 });
 
-test('inOps: a move takes the thing away when the element was the only child of its root', () => {
+test('inOps: a move takes the thing away when its elements were every child of its root', () => {
   const slot = { anchor: `${ROOT}/h1`, place: 'after' } as const;
   const only = 'board/Button1:div/p';
-  assert.deepEqual(inOps(thing, only, slot, structure), [
+  assert.deepEqual(inOps(thing, [only], slot, structure), [
     { op: 'moveElement', id: only, ...slot },
     { op: 'removeThing', name: 'Button1' },
   ]);
   // An element deeper in the thing, and one of two children, leave the thing on the board.
-  assert.deepEqual(inOps(thing, 'board/Button1:div/p/span', slot, structure), [
+  assert.deepEqual(inOps(thing, ['board/Button1:div/p/span'], slot, structure), [
     { op: 'moveElement', id: 'board/Button1:div/p/span', ...slot },
   ]);
   const pair = { ...thing, name: 'Pair' };
-  assert.deepEqual(inOps(pair, 'board/Pair:div/p', slot, structure), [
+  assert.deepEqual(inOps(pair, ['board/Pair:div/p'], slot, structure), [
     { op: 'moveElement', id: 'board/Pair:div/p', ...slot },
+  ]);
+  // Both children (a thing dragged in by its name): in their order, the next after the one before.
+  assert.deepEqual(inOps(pair, ['board/Pair:div/p', 'board/Pair:div/a'], slot, structure), [
+    { op: 'moveElement', id: 'board/Pair:div/p', ...slot },
+    { op: 'moveElement', id: 'board/Pair:div/a', anchor: 'board/Pair:div/p', place: 'after' },
+    { op: 'removeThing', name: 'Pair' },
   ]);
 });
 
@@ -281,6 +287,18 @@ test('putBackOps sends the copy its home names, with the thing going away', () =
     { op: 'moveElement', id, anchor: LINK, place: 'after', path: [2] },
     { op: 'removeThing', name: 'Link1' },
   ]);
+});
+
+test('putBackOps sends the whitespace the element left with, on its side (plan 31)', () => {
+  const id = 'board/Button1:div/p';
+  const gaps: HomeGap[] = [{ before: '\n\n      ' }, { after: ' ' }];
+  for (const gap of gaps) {
+    const home = { anchor: `${ROOT}/h1`, place: 'after' as const, gap };
+    assert.deepEqual(putBackOps({ ...thing, home }, id, structure), [
+      { op: 'moveElement', id, anchor: `${ROOT}/h1`, place: 'after', gap },
+      { op: 'removeThing', name: 'Button1' },
+    ]);
+  }
 });
 
 test('homeList: the root of the list around a home that names a copy', () => {

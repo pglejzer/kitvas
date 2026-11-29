@@ -4,10 +4,12 @@
 // box; a transform places it in the canvas's world, and its frame is never moved in the DOM. The
 // frame is sandboxed as a width card's is, and is that card's window wide (the card the thing was
 // made at), so the kit's media queries answer as they did there. Only the numbers a frame tells
-// size the cut: nothing it sends goes into the page as markup.
+// size the cut: nothing it sends goes into the page as markup. Each frame the board makes gets a
+// fresh channel (`newChannel`).
 
 import type { Thing } from '../../../src/shared/values/board.ts';
 import type { Reach } from '../../channel/protocol.ts';
+import { channelOf } from '../canvas/card-rules.ts';
 import { frameHeight } from '../canvas/width.ts';
 import { text } from '../edit/texts.ts';
 import type { Frame } from '../frames.ts';
@@ -73,6 +75,13 @@ export function showVariant(
 }
 
 const NO_REACH: Reach = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** A channel for a new frame: it only tells the frames of this page apart, nothing secret. */
+export function newChannel(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return channelOf(bytes);
+}
 
 function span(className: string, text: string): HTMLSpanElement {
   const part = document.createElement('span');

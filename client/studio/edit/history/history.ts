@@ -387,23 +387,26 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
     return outcome;
   }
 
-  /** Undo or redo of the top step of its stack: its inverse, sent like any edit. */
-  function back(kind: 'undo' | 'redo'): Promise<void> {
+  /**
+   * Undo or redo of the top step of its stack: its inverse, sent like any edit. `only`: the ops the
+   * top step must have sent, read when the request's turn comes. `true` once applied.
+   */
+  function back(kind: 'undo' | 'redo', only?: readonly EditOp[]): Promise<boolean> {
     return enqueue(async () => {
       const stack = store.get()[kind];
       const top = stack[stack.length - 1];
-      if (!top) return;
+      if (!top || (only !== undefined && top.ops !== only)) return false;
       if (kind === 'redo' && top.parts) {
         // One request a part: a later part names elements an earlier one made. A part that is
         // not applied stops the redo, and the parts before it stay one step.
         for (const [index, ops] of top.parts.entries()) {
           const part: Gesture =
             index === 0 ? { ops, label: top.label } : { ops, label: top.label, join: true };
-          if ((await submit('redo', part, top, false))?.outcome !== 'applied') return;
+          if ((await submit('redo', part, top, false))?.outcome !== 'applied') return false;
         }
         // A redo came between: the next gesture marked `join` is a step of its own.
         last = null;
-        return;
+        return true;
       }
       const ops = undoOpsOf(top);
       if (ops === null) {
@@ -411,9 +414,9 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         // older step.
         const rest = withoutStep(stack, top);
         store.set(kind === 'undo' ? { undo: rest } : { redo: rest });
-        return;
+        return false;
       }
-      await submit(kind, { ops, label: top.label }, top, false);
+      return (await submit(kind, { ops, label: top.label }, top, false))?.outcome === 'applied';
     });
   }
 
@@ -427,7 +430,7 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
         return submit('apply', sent, sent, false);
       });
     },
-    undo: () => back('undo'),
+    undo: (only) => back('undo', only),
     redo: () => back('redo'),
     keepMine: () =>
       enqueue(async () => {

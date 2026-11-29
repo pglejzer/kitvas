@@ -127,9 +127,12 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     return view;
   }
 
-  /** The figures follow `ops` once written: read after the answer, on what the board shows. */
-  function settle(view: BoardView, ops: EditOp[]): void {
-    const expected = thingsAfter(shown(view), ops);
+  /**
+   * The figures follow `ops` once written: the board as the answer says the server wrote it (the
+   * homes it kept, their gaps and renamed anchors), else as `ops` make it of what the board shows.
+   */
+  function settle(view: BoardView, ops: EditOp[], written?: Thing[]): void {
+    const expected = written ?? thingsAfter(shown(view), ops);
     tag = store.get().etags[BOARD_FILE] ?? '';
     known.set(tag, expected);
     follow(view, expected);
@@ -145,7 +148,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (view === null) return null;
     nudges.flush();
     const outcome = await history.apply({ ops, label, ...(select ? { selectCreated: true } : {}) });
-    if (outcome?.outcome === 'applied') settle(view, ops);
+    if (outcome?.outcome === 'applied') settle(view, ops, outcome.things);
     return outcome;
   }
 

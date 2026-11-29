@@ -143,14 +143,24 @@ export function outOps(
 }
 
 /**
- * An element of a thing moved into the page at `slot` (with a `path`, into that copy of its
- * list: Put back): the thing goes away when the element is its root's only child.
+ * Elements of a thing moved into the page at `slot` in their order, each next one after the one
+ * before (ids as before the request; with a `path`, the one element into that copy of its list:
+ * Put back). The thing goes away when they were every child of its root.
  */
-export function inOps(thing: Thing, elementId: string, slot: Home, structure: Structure): EditOp[] {
-  const ops: EditOp[] = [{ op: 'moveElement', id: elementId, ...slot }];
+export function inOps(
+  thing: Thing,
+  ids: readonly string[],
+  slot: Home,
+  structure: Structure,
+): EditOp[] {
+  const ops = ids.map((id, at): EditOp => {
+    const before = ids[at - 1];
+    const place = before === undefined ? slot : { anchor: before, place: 'after' as const };
+    return { op: 'moveElement', id, ...place };
+  });
   const root = rootOf(thing.name);
   const children = structure.elements.filter((element) => element.parent === root);
-  if (children.length === 1 && children[0]?.id === elementId) {
+  if (children.length === ids.length && children.every((child) => ids.includes(child.id))) {
     ops.push({ op: 'removeThing', name: thing.name });
   }
   return ops;
@@ -158,14 +168,15 @@ export function inOps(thing: Thing, elementId: string, slot: Home, structure: St
 
 /**
  * Put back: the element of a thing to its `home`, the copy of its list there too when the home
- * names one (FX4). `null` when the thing has none or its anchor is no longer in the structure.
+ * names one (FX4), with the whitespace it left with (`gap`, which the server wrote into the home)
+ * on its side of it. `null` when the thing has none or its anchor is no longer in the structure.
  */
 export function putBackOps(thing: Thing, elementId: string, structure: Structure): EditOp[] | null {
   const home = thing.home;
   if (home === undefined || !structure.elements.some((element) => element.id === home.anchor)) {
     return null;
   }
-  return inOps(thing, elementId, home, structure);
+  return inOps(thing, [elementId], home, structure);
 }
 
 /**

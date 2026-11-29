@@ -80,6 +80,7 @@ function fakeBoard(start: Thing[]): {
     carry: () => {
       throw new Error('no carry in these tests');
     },
+    carryLabels: () => {},
     hold: () => () => {},
     lead: {} as Frame,
     placeAt: (at) => at,
@@ -113,7 +114,13 @@ type Fixture = {
   view: BoardView;
 };
 
-function fixture(selection: string[], things: Thing[], structure?: Structure): Fixture {
+/** `answer`: what each write answers (an applied one with nothing more when left out). */
+function fixture(
+  selection: string[],
+  things: Thing[],
+  structure?: Structure,
+  answer?: object,
+): Fixture {
   const store = createStore('demo');
   store.set({ on: true, selection, structure: structure ?? null });
   const gestures: Gesture[] = [];
@@ -123,7 +130,7 @@ function fixture(selection: string[], things: Thing[], structure?: Structure): F
     history: {
       apply: async (gesture: Gesture) => {
         gestures.push(gesture);
-        return { outcome: 'applied' };
+        return answer ?? { outcome: 'applied' };
       },
     },
     bridge: { frames: () => [] },
@@ -300,6 +307,17 @@ test('Put back is one request that moves the element home and takes the empty th
   );
   assert.equal(buttonOf('Card1', 'put-back')?.attrs['aria-disabled'], 'false');
   assert.deepEqual(f.view.things(), []);
+});
+
+test('the figures take the board as the server wrote it: the home it kept, with its gap', async () => {
+  const kept = { anchor: `${HERO}/h1`, place: 'last', gap: { before: ' ' } } as const;
+  const written: Thing[] = [{ ...thing('Card1', 0, 0), home: kept }];
+  const f = fixture([], [thing('Card1', 0, 0)], undefined, { outcome: 'applied', things: written });
+  await f.editing.lay([{ op: 'placeThing', name: 'Card1', x: 0, y: 0 }], 'move');
+  assert.deepEqual(
+    f.view.things().map((one) => one.thing),
+    written,
+  );
 });
 
 test('with its place gone Put back writes nothing and its button says so', async () => {

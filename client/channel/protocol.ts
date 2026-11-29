@@ -1,7 +1,8 @@
 // Messages between a studio page and a prototype frame. Both sides check every message they get.
 // Nothing secret goes through here: the channel id only tells two frames on one page apart.
 // The example frames of the kit page only send `example`; the studio sends them nothing. A frame
-// that draws one thing of the board (plan 30, `frame/page/thing.ts`) also sends `box`.
+// that draws one thing of the board (plan 30, `frame/page/thing.ts`) also sends `box`, with what
+// its page shows and the size of what its root holds (plan 31).
 // The editor's messages are in `edit-protocol.ts` and the editor screen's canvas messages in
 // `canvas-protocol.ts`; the two parsers here hand them over.
 
@@ -86,6 +87,13 @@ export type SwapStep = (typeof SWAP_STEPS)[number];
 export const MAX_REACH = 64;
 export type Reach = { top: number; right: number; bottom: number; left: number };
 
+/**
+ * What a thing's page shows (`<html data-thing>`, `src/render/domain/mount.ts`): the thing, nothing
+ * from a build that lacks it (`missing`), or nothing since its render threw (`threw`, plan 31).
+ */
+export const THING_SHOWN = ['shown', 'missing', 'threw'] as const;
+export type ThingShown = (typeof THING_SHOWN)[number];
+
 export type FrameMessage =
   /**
    * `live`: the build a `swap` asked for is in the page now; absent after a load. `choice`: the
@@ -117,10 +125,20 @@ export type FrameMessage =
    */
   | { kitvas: 1; channel: string; type: 'swap'; live: number; step: SwapStep; scroll?: Scroll }
   /**
-   * A thing's frame: the size of the thing's box and how far it draws past it. A thing the page
-   * could not draw (`<html data-thing="missing">`) tells a box of no width.
+   * A thing's frame: the size of the thing's box and how far it draws past it, what its page shows
+   * (`thing`), and the size of the box around the elements its root holds (`held`, plan 31: the
+   * element carried into it). A thing the page does not draw tells boxes of no width.
    */
-  | { kitvas: 1; channel: string; type: 'box'; width: number; height: number; reach: Reach }
+  | {
+      kitvas: 1;
+      channel: string;
+      type: 'box';
+      width: number;
+      height: number;
+      reach: Reach;
+      thing: ThingShown;
+      held: { width: number; height: number };
+    }
   | EditFrameMessage
   | CanvasFrameMessage
   | LiveFrameMessage;
@@ -298,8 +316,12 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
   if (message.type === 'box') {
     const { width, height } = message;
     const reach = reachOf(message.reach);
-    if (!isSize(width) || !isSize(height) || !reach) return undefined;
-    return { kitvas: 1, channel, type: 'box', width, height, reach };
+    const thing = THING_SHOWN.find((one) => one === message.thing);
+    const held: Record<string, unknown> = isObject(message.held) ? message.held : {};
+    if (!isSize(width) || !isSize(height) || !reach || !thing) return undefined;
+    if (!isSize(held.width) || !isSize(held.height)) return undefined;
+    const inner = { width: held.width, height: held.height };
+    return { kitvas: 1, channel, type: 'box', width, height, reach, thing, held: inner };
   }
   return undefined;
 }

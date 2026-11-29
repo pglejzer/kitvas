@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_REACH } from '../../../../client/channel/protocol.ts';
-import { paintOut, reachOf, thingOf } from '../../../../client/frame/page/thing.ts';
+import {
+  paintOut,
+  reachOf,
+  shownOf,
+  sizeOf,
+  thingOf,
+} from '../../../../client/frame/page/thing.ts';
 
 const PLAIN = { style: 'none', width: 0, offset: 0 };
 
@@ -23,6 +29,19 @@ test('a frame is asked for a thing by its name, the width of its box and whether
   ]) {
     assert.equal(thingOf(search), undefined, search);
   }
+});
+
+test('the page shows its thing, nothing of a build without it, or nothing since its render threw', () => {
+  assert.equal(shownOf('shown'), 'shown');
+  assert.equal(shownOf('threw'), 'threw');
+  for (const mark of ['missing', undefined, '', 'other']) assert.equal(shownOf(mark), 'missing');
+});
+
+test('a box is told in whole pixels, rounded up, and an element not there has none', () => {
+  // A visually hidden text (absolute, clipped) has its text's box though its root has no height.
+  assert.deepEqual(sizeOf({ width: 180.2, height: 17.5 }), { width: 181, height: 18 });
+  assert.deepEqual(sizeOf({ width: 320, height: 0 }), { width: 320, height: 0 });
+  assert.deepEqual(sizeOf(undefined), { width: 0, height: 0 });
 });
 
 test('an outer shadow and an outline paint past the box; an inset shadow does not', () => {

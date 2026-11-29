@@ -728,6 +728,27 @@ test('a joined step kept across a reload is still redone by its parts', async ()
   );
 });
 
+test('an undo of given ops undoes only the step that sent them, and only while it is on top', async () => {
+  const structural = () => applied(false, { inverse: [hunk('b', 'a')] });
+  const { store, history, requests } = setup([structural(), applied()]);
+  const carry: EditOp[] = [move];
+  await history.apply({ ops: carry, label: 'Take out' });
+  assert.equal(await history.undo([move]), false, 'the same ops, but not the ones that step sent');
+  assert.equal(await history.undo(carry), true);
+  assert.deepEqual(
+    requests.map((request) => request.ops),
+    [carry, [hunk('b', 'a')]],
+  );
+  assert.equal(store.get().undo.length, 0);
+  // A step the person made after the carry: the carry is never undone for them.
+  const later = setup([structural(), applied()]);
+  await later.history.apply({ ops: carry, label: 'Take out' });
+  await later.history.apply(gesture(gap('13px', '8px')));
+  assert.equal(await later.history.undo(carry), false);
+  assert.equal(later.requests.length, 2);
+  assert.equal(later.store.get().undo.length, 2);
+});
+
 test('a step that wrote only the board file notes nothing applied: no code to check or read again', async () => {
   const board = { etags: { 'board/things.json': '"placed"' } };
   const { store, history, flashed } = setup([

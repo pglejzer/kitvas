@@ -3,16 +3,14 @@ import { afterEach, beforeEach, test } from 'node:test';
 import type { CarryPhase } from '../../../../../client/channel/structure-protocol.ts';
 import type { BoardView } from '../../../../../client/studio/board/board.ts';
 import {
-  type BoardCarry,
-  type BoardCarryDeps,
   type CarryMessage,
-  type CarryPart,
-  carryPart,
+  type LabelCarry,
   mountCarry,
 } from '../../../../../client/studio/board/carry/carry.ts';
 import { standIn } from '../../../../../client/studio/board/carry/drawn.ts';
+import type { BoardCarry, CarryPart } from '../../../../../client/studio/board/carry/part.ts';
 import type { Spare } from '../../../../../client/studio/board/carry/spare.ts';
-import type { Box, Point } from '../../../../../client/studio/canvas/zoom.ts';
+import type { Point } from '../../../../../client/studio/canvas/zoom.ts';
 import { type Home, thingsOut } from '../../../../../client/studio/edit/board/across.ts';
 import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
@@ -74,64 +72,7 @@ function nextFrame(): void {
 /** Lets every promise that is due settle. */
 const settled = (): Promise<void> => new Promise((done) => setImmediate(done));
 
-const NONE = { free: false, axis: false };
-
-// The board's side.
-
 type Heard = unknown[];
-
-/** What a carry borrows of the board, over plain boxes, with the lead frame at (50, 60). */
-function lent(boxes: Record<string, Box>): { deps: BoardCarryDeps; heard: Heard[] } {
-  const heard: Heard[] = [];
-  const deps: BoardCarryDeps = {
-    lift: () => heard.push(['lift']),
-    draw: (places) => heard.push(['draw', Object.fromEntries(places)]),
-    drop: (names, places) =>
-      heard.push(['drop', [...names], places === null ? null : Object.fromEntries(places)]),
-    zoom: () => 1,
-    boxes: () => new Map(Object.entries(boxes)),
-    selected: () => ['Other'],
-    tokens: () => [],
-    cards: () => [],
-    sections: () => [],
-    guides: { show: () => heard.push(['show']), clear: () => heard.push(['clear']) },
-    origin: () => ({ x: 50, y: 60 }),
-  };
-  return { deps, heard };
-}
-
-test('a picture goes with the pointer by its transform and lies on the board as no thing', () => {
-  const { deps, heard } = lent({});
-  const picture = new Picture();
-  const part: CarryPart = {
-    box: { x: 10, y: 20, width: 100, height: 40 },
-    picture: picture as unknown as HTMLElement,
-  };
-  const carry = carryPart(part, deps);
-  assert.equal(picture.style.transform, 'translate(60px, 80px)', 'where it begins, in the world');
-  carry.move(5, 7, NONE, true);
-  assert.equal(picture.style.transform, 'translate(65px, 87px)');
-  // Over a card the guides go: nothing there is snapped to.
-  carry.move(6, 7, NONE, false);
-  assert.deepEqual(
-    heard.map((one) => one[0]),
-    ['lift', 'show', 'clear'],
-  );
-  assert.deepEqual(carry.drop(5, 7, NONE), { x: 15, y: 27 }, 'from the lead frame');
-  assert.deepEqual(heard.at(-1), ['drop', [], null], 'the board stores no place for it');
-});
-
-test("a thing's figure moves alone, selected or not, and lies where it was let go", () => {
-  const { deps, heard } = lent({ A: { x: 100, y: 100, width: 50, height: 50 } });
-  const carry = carryPart({ name: 'A' }, deps);
-  carry.move(10, 0, NONE, true);
-  assert.deepEqual(heard[1], ['draw', { A: { x: 110, y: 100 } }]);
-  assert.deepEqual(carry.drop(10, 0, NONE), { x: 60, y: 40 });
-  assert.deepEqual(heard.at(-1), ['drop', ['A'], { A: { x: 110, y: 100 } }]);
-  const again = carryPart({ name: 'A' }, deps);
-  again.end();
-  assert.deepEqual(heard.at(-1), ['drop', ['A'], null], 'ended elsewhere, it goes back');
-});
 
 // The things a carry makes.
 
@@ -294,13 +235,14 @@ const said = (from: Frame, data: Posted): Event =>
 
 /**
  * The page: card a (the edit card and the lead) at 0, card b at 600, the frame of the thing Card1
- * below them, whose figure is 100 px wide at (450, 900), with its `home`. The board's requests
- * answer `outcome`.
+ * below them, whose figure is 100 px wide at (450, 900), with its `home`, and the thing Card2 right
+ * of card b, its figure 100 by 50 at (1200, 0). The board's requests answer `outcome`.
  */
 function page(state: Partial<EditorState> = {}, outcome = 'applied', home?: Home) {
   const a = card('a', 0);
   const b = card('b', 600);
   const t = card('t', 450, 880);
+  const u = card('u', 1200);
   const heard: Heard[] = [];
   const lays: [EditOp[], string][] = [];
   const spare = { shown: [] as [number, string[], number | undefined][], loads: 0, hides: 0 };
@@ -321,7 +263,7 @@ function page(state: Partial<EditorState> = {}, outcome = 'applied', home?: Home
   const edit: Posted[] = [];
   const bridge = {
     frame: a.frame,
-    frames: () => [a.frame, b.frame, t.frame],
+    frames: () => [a.frame, b.frame, t.frame, u.frame],
     send: (body: Posted) => edit.push(body),
   };
   const ctx = { slug: 'hero', store, bridge } as unknown as EditorContext;
@@ -332,13 +274,24 @@ function page(state: Partial<EditorState> = {}, outcome = 'applied', home?: Home
       getBoundingClientRect: () => ({ left: 450, top: 900, right: 550, bottom: 950, width: 100 }),
     },
   };
+  const other = {
+    thing: { name: 'Card2', x: 1200, y: 0, box: 100, card: 390 },
+    frame: u.frame,
+    figure: {
+      getBoundingClientRect: () => ({ left: 1200, top: 0, right: 1300, bottom: 50, width: 100 }),
+    },
+  };
   const releases: string[] = [];
+  let labels: LabelCarry | null = null;
   const view = {
-    things: () => [thing],
-    byFrame: (one: Frame) => (one === t.frame ? thing : undefined),
+    things: () => [thing, other],
+    byFrame: (one: Frame) => (one === t.frame ? thing : one === u.frame ? other : undefined),
     lead: a.frame,
     placeAt: (at: Point) => at,
-    frameOf: () => undefined,
+    frameOf: (name: string) => (name === 'Card1' ? t.frame : undefined),
+    carryLabels(next: LabelCarry) {
+      labels = next;
+    },
     carry(part: CarryPart): BoardCarry {
       heard.push(['carry', 'name' in part ? part.name : part.box]);
       return {
@@ -380,7 +333,9 @@ function page(state: Partial<EditorState> = {}, outcome = 'applied', home?: Home
       },
     },
   });
-  return { a, b, t, carry, heard, lays, spare, edit, releases, store };
+  /** A drag of a thing's label pressed at `from`, as the board starts it. */
+  const label = (name: string, from: Point) => labels?.(name, from) ?? null;
+  return { a, b, t, u, carry, heard, lays, spare, edit, releases, store, label };
 }
 
 const carryOf = (from: Frame, phase: CarryPhase, x: number, y: number): CarryMessage => ({
@@ -665,6 +620,127 @@ test("a thing's element let go in a card: its figure is held there until the car
   assert.deepEqual(p.releases, ['Card1']);
 });
 
+// A thing's label dragged alone: everything its root holds goes into a card.
+
+const ROOT = 'board/Card1:div';
+const STACK = `${ROOT}/Stack`;
+const NOTE = `${ROOT}/Text`;
+/** The thing Card1 holds a stack with a text in it, then a text beside the stack. */
+const holding: Structure = {
+  ...structure,
+  elements: [
+    ...structure.elements,
+    { ...entry(ROOT), parent: null },
+    { ...entry(STACK), parent: ROOT },
+    { ...entry(`${STACK}/Text`), parent: STACK },
+    { ...entry(NOTE), parent: ROOT },
+  ],
+};
+/** Where Card1's label is pressed: above its figure, over the board. */
+const LABEL = { x: 460, y: 890 };
+
+test("a thing's label let go over a card takes in all its root holds: that card drops it", async () => {
+  const p = page({ structure: holding });
+  const run = p.label('Card1', LABEL);
+  window.dispatchEvent(pointer('pointermove', 700, 100));
+  nextFrame();
+  window.dispatchEvent(pointer('pointermove', 710, 120));
+  nextFrame();
+  window.dispatchEvent(pointer('pointerup', 710, 120, 0));
+  // The label's own end comes after the page's release: the carry is over already.
+  run?.end();
+  assert.deepEqual(kinds(p.b.posted), [
+    ['start', 100, 100],
+    ['move', 110, 120],
+    ['end', 110, 120],
+  ]);
+  assert.deepEqual(p.b.posted[0]?.source, { kind: 'move', ids: [STACK, NOTE] }, 'in their order');
+  assert.deepEqual(p.t.posted, [], 'its frame had no drag: it is told nothing');
+  assert.deepEqual(p.lays, [], 'that card writes the drop (`frame-drop.ts`)');
+  assert.deepEqual(p.heard, [
+    ['carry', 'Card1'],
+    ['move', 0, 0, true],
+    ['move', 240, -790, false],
+    ['move', 250, -770, false],
+    ['hold', 'Card1'],
+    ['end'],
+  ]);
+  window.dispatchEvent(said(p.b.frame, { type: 'ready', state: 'filled', choice: {} }));
+  await settled();
+  assert.deepEqual(p.releases, ['Card1'], 'its figure stays over the card until it is ready');
+});
+
+test("back over the board a label's carry moves its thing there, and lays it where let go", () => {
+  const p = page({ structure: holding });
+  const run = p.label('Card1', LABEL);
+  window.dispatchEvent(pointer('pointermove', 700, 100));
+  nextFrame();
+  window.dispatchEvent(pointer('pointermove', 500, 300));
+  nextFrame();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  run?.end();
+  assert.deepEqual(kinds(p.b.posted), [
+    ['start', 100, 100],
+    ['cancel', -100, 300],
+  ]);
+  assert.deepEqual(p.heard, [
+    ['carry', 'Card1'],
+    ['move', 0, 0, true],
+    ['move', 240, -790, false],
+    ['move', 40, -590, true],
+    ['drop', 40, -590],
+  ]);
+  assert.deepEqual(p.lays, [], 'the board writes its place (`onPlaced`)');
+});
+
+test("Esc on a label's carry over a card tells that card; the thing lies where it lay", () => {
+  const p = page({ structure: holding });
+  const run = p.label('Card1', LABEL);
+  window.dispatchEvent(pointer('pointermove', 700, 100));
+  nextFrame();
+  // The label hears Esc first (`move.ts`) and cancels its carry.
+  run?.cancel();
+  window.dispatchEvent(pointer('pointerup', 700, 100, 0));
+  assert.deepEqual(kinds(p.b.posted), [
+    ['start', 100, 100],
+    ['cancel', 100, 100],
+  ]);
+  assert.deepEqual(p.heard.at(-1), ['end'], 'back to its place');
+  assert.equal(
+    p.heard.some((one) => one[0] === 'hold'),
+    false,
+  );
+  assert.deepEqual(p.lays, []);
+});
+
+test('a label carries nothing out of Edit, nor for a thing that holds nothing', () => {
+  assert.equal(page({ on: false, structure: holding }).label('Card1', LABEL), null);
+  assert.equal(page().label('Card1', LABEL), null);
+});
+
+test("over another thing a label's carry goes on as a move on the board: only a card takes it", () => {
+  const p = page({ structure: holding });
+  const run = p.label('Card1', LABEL);
+  window.dispatchEvent(pointer('pointermove', 1210, 20));
+  nextFrame();
+  window.dispatchEvent(pointer('pointerup', 1210, 20, 0));
+  run?.end();
+  assert.deepEqual(p.u.posted, [], 'the thing Card2 hears no drag');
+  assert.deepEqual(p.heard.slice(-2), [
+    ['move', 750, -870, true],
+    ['drop', 750, -870],
+  ]);
+});
+
+test("a label's carry of a thing whose home is a copy of a list offers that list", () => {
+  const listed: Structure = { ...holding, elements: [...rows.elements, ...holding.elements] };
+  const p = page({ structure: listed }, 'applied', { anchor: LINK, place: 'after', path: [2] });
+  p.label('Card1', LABEL);
+  window.dispatchEvent(pointer('pointermove', 700, 100));
+  nextFrame();
+  assert.deepEqual(p.b.posted[0]?.source, { kind: 'move', ids: [STACK, NOTE], list: ROW });
+});
+
 test('the spare loads when editing starts and after each build, not on any other change', () => {
   const p = page({ on: false });
   assert.equal(p.spare.loads, 0);
@@ -688,10 +764,12 @@ test("a palette component's catalog preview stands in its thing until the thing'
   assert.equal(shown?.src, '/k/previews/Button.png');
   assert.equal(shown?.className, 'board-stand');
   const reach = { top: 0, right: 0, bottom: 0, left: 0 };
-  window.dispatchEvent(said(t.frame, { type: 'box', width: 0, height: 0, reach }));
+  const none = { thing: 'missing', held: { width: 0, height: 0 } };
+  window.dispatchEvent(said(t.frame, { type: 'box', width: 0, height: 0, reach, ...none }));
   await settled();
   assert.equal(figure.children.length, 1, 'a box of no width draws nothing yet');
-  window.dispatchEvent(said(t.frame, { type: 'box', width: 120, height: 40, reach }));
+  const drawn = { thing: 'shown', held: { width: 120, height: 40 } };
+  window.dispatchEvent(said(t.frame, { type: 'box', width: 120, height: 40, reach, ...drawn }));
   await settled();
   assert.equal(figure.children.length, 0);
 });

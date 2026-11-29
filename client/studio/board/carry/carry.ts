@@ -6,14 +6,18 @@
 // time Alt changes). Over the board the elements show from the spare frame (`spare.ts`) at the
 // pointer and snap as a moved thing does; let go there, the elements come out of the page, a thing
 // each, set down as they stood (Alt: a copy), and the picture stays until the first new thing's
-// frame draws it; a move's frame hides them at once (`taken`), one copy of a list only when its
+// frame draws it (one that cannot draw alone is undone, `drawnOrBack`); a move's frame hides them
+// at once (`taken`), one copy of a list only when its
 // entry leaves the array (FX4, `carriedAs`). A thing's own element moves its thing over the board,
 // and over a card it goes into the page, where the thing's figure stays until that card shows the
 // new build (a copy: the figure goes back to its place); one whose home is in a list is offered
 // that list's places there. Everything is read at the start; then one transform a frame.
 //
-// `carryPart` is the board's side (`board.ts` wires it): a label's move (`../guides.ts`) on a
-// thing's figure or on the spare's picture. Waiting for a frame to draw is `drawn.ts`.
+// A thing's label dragged alone is such a carry from the label's press (`fromLabel`, which the
+// board calls through `carryLabels`), of everything the thing's root holds, in order, from the
+// thing's frame, which had no drag and is told nothing. It goes into a card only, never into
+// another thing, and the label's end or Esc (`LabelRun`) ends it. The board's side is `part.ts`;
+// waiting for a frame to draw is `drawn.ts`.
 
 import type { EditFrameMessage } from '../../../channel/edit-protocol.ts';
 import type { Carried, DragSource } from '../../../channel/structure-protocol.ts';
@@ -32,90 +36,19 @@ import {
   thingsOut,
 } from '../../edit/board/across.ts';
 import type { BoardEditing } from '../../edit/board/board-edit.ts';
+import { rootOf } from '../../edit/board/board-ops.ts';
 import type { EditorContext } from '../../edit/context.ts';
 import { dragTo, toFramePoint } from '../../edit/select/forward.ts';
 import { text } from '../../edit/texts.ts';
 import { toast } from '../../edit/toast.ts';
 import { type Frame, sendEdit } from '../../frames.ts';
 import type { BoardView } from '../board.ts';
-import { moveThings, type ThingMoveDeps } from '../guides.ts';
 import { keysOf, type MoveKeys } from '../move.ts';
 import { worldPoint } from '../place.ts';
-import { drawnBy, waitFor } from './drawn.ts';
+import { drawnOrBack, waitFor } from './drawn.ts';
+import type { BoardCarry, LabelRun } from './part.ts';
 import { type CarryEvent, type CarryState, carryStep, type Effect, type Over } from './rules.ts';
 import type { Spare } from './spare.ts';
-
-// The board's side.
-
-/** What a carry moves on the board: a thing's figure, or a picture of `box` laid in the world. */
-export type CarryPart = { name: string } | { box: Box; picture: HTMLElement };
-
-/** The board's side of a carry; the pointer's way is in world pixels from where it began. */
-export type BoardCarry = {
-  /** Over the board the box snaps and the guides show; over a card it goes as the pointer does. */
-  move(dx: number, dy: number, keys: MoveKeys, board: boolean): void;
-  /** Let go over the board (a thing lies there now, `onPlaced`): the box's top left, as `box`. */
-  drop(dx: number, dy: number, keys: MoveKeys): Point;
-  /** Ended anywhere else: a thing goes back to its place, unless the board holds it. */
-  end(): void;
-};
-
-/** What the board lends a carry: a label's move, and where the lead frame is in the world. */
-export type BoardCarryDeps = ThingMoveDeps & { origin(): Point };
-
-/** The name a picture moves under: no thing has it. */
-const PICTURE = '';
-/** Over a card the box goes as the pointer does. */
-const FREE: MoveKeys = { free: true, axis: false };
-
-/** `part.box` and the top left `drop` answers are from the lead frame's top left (world pixels). */
-export function carryPart(part: CarryPart, deps: BoardCarryDeps): BoardCarry {
-  const name = 'name' in part ? part.name : PICTURE;
-  const shown = 'box' in part ? part : null;
-  const origin = deps.origin();
-  const from = shown && { ...shown.box, x: shown.box.x + origin.x, y: shown.box.y + origin.y };
-  let board = true;
-  let at: Point = { x: 0, y: 0 };
-  const lay = (to: Point): void => {
-    if (shown) shown.picture.style.transform = `translate(${to.x}px, ${to.y}px)`;
-  };
-  const engine = moveThings(name, {
-    ...deps,
-    selected: () => [],
-    boxes: () => (from ? new Map<string, Box>([...deps.boxes(), [PICTURE, from]]) : deps.boxes()),
-    draw(places) {
-      const to = places.get(PICTURE);
-      if (to) lay(to);
-      else deps.draw(places);
-    },
-    drop(names, places) {
-      const to = places?.get(name);
-      if (to) at = { x: to.x - origin.x, y: to.y - origin.y };
-      // A picture is no thing: the board only takes its gesture back.
-      if (shown) deps.drop([], null);
-      else deps.drop(names, places);
-    },
-    guides: {
-      show: (snap) => (board ? deps.guides.show(snap) : deps.guides.clear()),
-      clear: () => deps.guides.clear(),
-    },
-  });
-  engine.begin();
-  if (from) lay(from);
-  return {
-    move(dx, dy, keys, over) {
-      board = over;
-      engine.step(dx, dy, over ? keys : FREE);
-    },
-    drop(dx, dy, keys) {
-      engine.end(dx, dy, keys);
-      return at;
-    },
-    end: () => engine.cancel(),
-  };
-}
-
-// The page's side.
 
 /** The frame's word on a drag past its edge (CB2). */
 export type CarryMessage = Extract<EditFrameMessage, { type: 'carry' }>;
@@ -124,6 +57,12 @@ export type Carry = {
   /** A `carry` of any frame on the canvas: a card's or a thing's. */
   hear(frame: Frame, message: CarryMessage): void;
 };
+
+/**
+ * The page's carry of a drag of the label of the thing `name`, pressed at `from` (page pixels);
+ * `null` out of Edit, or for a thing that holds nothing.
+ */
+export type LabelCarry = (name: string, from: Point) => LabelRun | null;
 
 export type CarryDeps = {
   /** The editor: its cards (`bridge`), its zoom and structure (`store`), its slug. */
@@ -139,13 +78,13 @@ export type CarryDeps = {
 /** A frame a carry can go into, its box on the page and its own corner, read at the start. */
 type Target = { frame: Frame; rect: PageRect; corner: { left: number; top: number } };
 
-/** One carry, from the frame's `out` to its end. */
+/** One carry, from the frame's `out` (or a label's press) to its end. */
 type Run = {
   state: CarryState;
   source: Frame;
   drag: Extract<DragSource, { kind: 'move' }>;
   ids: readonly string[];
-  /** The thing whose element it is: its figure goes with the pointer. */
+  /** The thing whose elements it carries: its figure goes with the pointer. */
   thing: string | null;
   /** That element's home is in a list: the list's root, whose places a card offers (FX4). */
   list: string | undefined;
@@ -195,6 +134,12 @@ export function mountCarry(deps: CarryDeps): Carry {
   const send = (frame: Frame, how: Carried): void => sendEdit(frame, { type: 'carried', how });
   const widthOf = (frame: Frame): number => ctx.bridge.cards?.widthOf(frame) ?? frameWidth(frame);
 
+  /** The editor's zoom, read at a carry's start. */
+  function zoomNow(): number {
+    const { zoom } = ctx.store.get();
+    return zoom > 0 ? zoom : 1;
+  }
+
   /** The cards and the things a carry from `source` can go into, things first (they lie above). */
   function targetsOf(source: Frame, zoom: number): Target[] {
     const own = view.byFrame(source);
@@ -239,9 +184,10 @@ export function mountCarry(deps: CarryDeps): Carry {
     const bound = structure && boundOf(now.ids, structure);
     if (bound) toast(ctx.main, text(`board.bound.${bound}`));
     if (structure !== null && !bound) {
+      const boxes = await now.boxes;
       const things = thingsOut({
         ids: now.ids,
-        boxes: await now.boxes,
+        boxes,
         at,
         card: widthOf(now.source),
         copy: now.copy,
@@ -260,7 +206,10 @@ export function mountCarry(deps: CarryDeps): Carry {
       const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
       applied = written?.outcome === 'applied';
       const [first] = things;
-      if (applied && first) await drawnBy(view.frameOf(first.name));
+      // One that cannot draw alone comes back at once, with the note why.
+      if (applied && first) {
+        await drawnOrBack(ctx, view.frameOf(first.name), boxes[0] ?? null, ops);
+      }
     }
     if (!applied && !now.copy && !now.stays) sendEdit(now.source, { type: 'drop-back' });
     if (now.turn === turns) spare.hide();
@@ -379,34 +328,29 @@ export function mountCarry(deps: CarryDeps): Carry {
     );
   }
 
-  function start(frame: Frame, message: CarryMessage): void {
-    const { source: drag } = message;
-    const [first] = drag.kind === 'move' ? drag.ids : [];
-    if (drag.kind !== 'move' || first === undefined) return;
-    const { zoom: read, structure } = ctx.store.get();
-    const zoom = read > 0 ? read : 1;
-    const corner = contentCorner(frame, zoom);
-    const at = { x: corner.left + message.x * zoom, y: corner.top + message.y * zoom };
+  /** A carry out of `frame` from `at` on the page, listening from now on; no board's side yet. */
+  function open(
+    frame: Frame,
+    at: Point,
+    how: Pick<Run, 'drag' | 'copy' | 'stays' | 'zoom' | 'targets'>,
+  ): Run {
+    const { drag, zoom } = how;
+    const { structure } = ctx.store.get();
     const placed = view.byFrame(frame);
-    const thing = placed?.thing.name ?? null;
     turns += 1;
     const now: Run = {
+      ...how,
       state: { phase: 'carrying', source: drag, from: frame.channel, over: { kind: 'source' }, at },
       source: frame,
-      drag,
       ids: drag.ids,
-      thing,
+      thing: placed?.thing.name ?? null,
       list: placed && structure ? homeList(placed.thing, structure) : undefined,
-      stays: structure !== null && carriedAs(first, drag.path, structure) === 'copy',
-      zoom,
-      corner,
+      corner: contentCorner(frame, zoom),
       start: at,
       lead: worldPoint(at, view.lead.element.getBoundingClientRect(), zoom),
-      targets: targetsOf(frame, zoom),
       board: null,
       boxes: Promise.resolve([]),
       keys: { free: false, axis: false },
-      copy: message.alt,
       queued: null,
       frame: 0,
       stop: new AbortController(),
@@ -414,11 +358,25 @@ export function mountCarry(deps: CarryDeps): Carry {
     };
     run = now;
     listen(now);
-    if (thing !== null) {
+    return now;
+  }
+
+  function start(frame: Frame, message: CarryMessage): void {
+    const { source: drag } = message;
+    const [first] = drag.kind === 'move' ? drag.ids : [];
+    if (drag.kind !== 'move' || first === undefined) return;
+    const { structure } = ctx.store.get();
+    const zoom = zoomNow();
+    const corner = contentCorner(frame, zoom);
+    const at = { x: corner.left + message.x * zoom, y: corner.top + message.y * zoom };
+    const stays = structure !== null && carriedAs(first, drag.path, structure) === 'copy';
+    const targets = targetsOf(frame, zoom);
+    const now = open(frame, at, { drag, copy: message.alt, stays, zoom, targets });
+    if (now.thing !== null) {
       // The thing's frame lets go and gives the keys back: its figure goes with the pointer now.
       send(frame, 'dropped');
       frame.element.blur();
-      now.board = view.carry({ name: thing });
+      now.board = view.carry({ name: now.thing });
     } else {
       // Its frame may still hold the pointer: it keeps taking it while the other frames do not.
       frame.element.toggleAttribute('data-carried', true);
@@ -439,6 +397,29 @@ export function mountCarry(deps: CarryDeps): Carry {
     apply(now, { kind: 'frame-move', ...at });
   }
 
+  /** The drag of a thing's label (`LabelCarry`): every child of its root, out of its frame. */
+  function fromLabel(name: string, from: Point): LabelRun | null {
+    const { on, structure } = ctx.store.get();
+    const frame = view.frameOf(name);
+    const root = rootOf(name);
+    const children = structure?.elements.filter((one) => one.parent === root) ?? [];
+    const ids = children.map((one) => one.id);
+    if (!on || frame === undefined || ids.length === 0) return null;
+    const zoom = zoomNow();
+    // Over another thing it lies on the board as it did: only a card takes it in.
+    const targets = targetsOf(frame, zoom).filter((one) => view.byFrame(one.frame) === undefined);
+    const drag = { kind: 'move' as const, ids };
+    const now = open(frame, from, { drag, copy: false, stays: false, zoom, targets });
+    now.board = view.carry({ name });
+    apply(now, { kind: 'frame-move', ...from });
+    return {
+      end: () => heard(now, { kind: 'page-up', ...from }),
+      cancel: () => heard(now, { kind: 'escape', ...from }),
+    };
+  }
+
+  // A thing's label dragged alone is the page's carry from here on.
+  view.carryLabels(fromLabel);
   return {
     hear(frame, message) {
       const now = run;

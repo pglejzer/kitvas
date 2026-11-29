@@ -5,6 +5,7 @@
 // `test/client/studio/edit/history/keep.test.ts` holds the table to every op kind.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
+import { gapOf } from '../../../../src/shared/values/board.ts';
 import { isRecord as isObject } from '../../../../src/shared/values/guards.ts';
 import { OPTION_ID, OPTION_VALUE } from '../../../../src/shared/values/options.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../../src/shared/values/paths.ts';
@@ -72,6 +73,8 @@ const path: Check = (value) =>
   value.every((place) => index(place) && Number(place) <= MAX_LIST_PLACE);
 const hunks: Check = (value) =>
   Array.isArray(value) && value.length > 0 && value.every(shaped({ find: text, replace: text }));
+/** The whitespace a carried element left with, on its side of it (plan 31). */
+const gap: Check = (value) => gapOf(value) !== undefined;
 const seen = { hash: optional(text) };
 const style = { id, className: text, property: text };
 
@@ -98,7 +101,7 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   setUtility: { id, value: orNull(text), before: orNull(text) },
   addClass: { id, className: text },
   removeClass: { id, className: text },
-  moveElement: { id, anchor: id, place, ...seen, path: optional(path) },
+  moveElement: { id, anchor: id, place, ...seen, path: optional(path), gap: optional(gap) },
   insertElement: { anchor: id, place, source: text, from: optional(text), path: optional(path) },
   removeElement: { id, ...seen },
   wrapElements: { first: id, last: id, open: text, ...seen },
@@ -115,7 +118,7 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
     y: whole,
     box: width,
     card: width,
-    home: optional(shaped({ anchor: id, place, path: optional(path) })),
+    home: optional(shaped({ anchor: id, place, path: optional(path), gap: optional(gap) })),
     variant: optional(shaped({ request: text, index })),
   },
   placeThing: { name: text, x: whole, y: whole },

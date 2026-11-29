@@ -13,7 +13,8 @@
 // picks things by a rectangle (`marquee.ts`). A gesture reads no layout after its press, and the
 // board hears its places once, at its end (`onPlaced`). A drag carried past a card's edge moves a
 // thing's figure or the spare frame's picture the same way (`carry/`); a figure whose element went
-// into a card stays over it until that card shows its new build.
+// into a card stays over it until that card shows its new build. The label of a thing that moves
+// alone is that carry from its press (`carryLabels`): let go over a card, all it holds goes in.
 //
 // The board is the editor's: in Preview the figures are hidden and their frames kept, so coming
 // back to Edit loads nothing, and the scrolled area holds the cards alone. The area is measured
@@ -23,18 +24,20 @@ import type { Thing } from '../../../src/shared/values/board.ts';
 import type { Reach } from '../../channel/protocol.ts';
 import type { Canvas } from '../canvas/canvas.ts';
 import type { CardList } from '../canvas/card-list.ts';
-import { channelOf, thingAddress } from '../canvas/card-rules.ts';
+import { thingAddress } from '../canvas/card-rules.ts';
 import type { Box, Point, Size } from '../canvas/zoom.ts';
 import { type Frame, frameMessage } from '../frames.ts';
 import type { SpacingToken } from './arrange/snap.ts';
-import { type BoardCarry, type CarryPart, carryPart } from './carry/carry.ts';
+import type { LabelCarry } from './carry/carry.ts';
+import { type BoardCarry, type CarryPart, carryPart, labelMove } from './carry/part.ts';
 import { mountGapHandles } from './gap-handles.ts';
-import { type Carry, mountGuides, moveThings } from './guides.ts';
+import { type Carry, mountGuides } from './guides.ts';
 import { mountMarquee } from './marquee.ts';
 import { mountMove } from './move.ts';
 import { boardData, drawnX, placedX, placeOf, type Span } from './place.ts';
 import {
   createThingFigure,
+  newChannel,
   type ThingFigure,
   type ThingTexts,
   type ThingView,
@@ -68,6 +71,8 @@ export type BoardView = {
   onPlaced(listener: (places: ReadonlyMap<string, Point>) => void): void;
   /** A drag carried onto the board moves `part` with the pointer from now on (plan 31). */
   carry(part: CarryPart): BoardCarry;
+  /** From now on the drag of a label of a thing that moves alone is the page's carry (`labels`). */
+  carryLabels(labels: LabelCarry): void;
   /**
    * Keeps the figure of `name` where it is drawn (over a card its element went into); the answer
    * lets it go: to its place, or away when its thing went meanwhile.
@@ -117,13 +122,6 @@ type Entry = {
 
 const nothing = (): void => undefined;
 
-/** A channel for a new frame: it only tells the frames of this page apart, nothing secret. */
-export function newChannel(): string {
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return channelOf(bytes);
-}
-
 /** The canvas's world and the board's host in it; `null` on a page the server gave no board. */
 function partsOf(main: HTMLElement): { world: HTMLElement; host: HTMLElement } | null {
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
@@ -148,6 +146,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   let following = 0;
   let measuring = 0;
   let tooling = 0;
+  let labels: LabelCarry | null = null;
 
   const editing = (): boolean => main.dataset.mode === 'edit';
   const all = (): Entry[] => [...entries.values()];
@@ -363,7 +362,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     const figure = createThingFigure({ thing, channel, src, texts });
     const { view } = figure;
     const stop = mountMove(figure.label, {
-      ...moveThings(thing.name, moves),
+      ...labelMove(thing.name, figure.label, moves, (from) => labels?.(thing.name, from) ?? null),
       click: (add) => deps.pick(view.frame, view.thing.name, add),
     });
     const entry: Entry = {
@@ -473,6 +472,9 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       measure();
     },
     carry: (part) => carryPart(part, { ...moves, origin: () => origin }),
+    carryLabels(next) {
+      labels = next;
+    },
     hold(name) {
       const entry = entries.get(name);
       if (entry) entry.held = true;

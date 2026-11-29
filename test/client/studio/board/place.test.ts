@@ -163,3 +163,14 @@ test('a home keeps the copy of its lists it was; one whose path does not read is
     assert.equal(read?.thing.home, undefined, JSON.stringify(path));
   }
 });
+
+test('a home keeps the whitespace its element left with; one that is not whitespace is left off', () => {
+  const thing = { name: 'Link1', x: 0, y: 0, box: 96, card: 1280, channel: CHANNEL };
+  const home = { anchor: 'sections/Terms:section/Text', place: 'last' };
+  const spaced = { ...home, gap: { before: ' ' } };
+  assert.deepEqual(boardData(JSON.stringify([{ ...thing, home: spaced }]))[0]?.thing.home, spaced);
+  for (const gap of [{ before: 'x' }, { after: '' }, { before: ' ', after: ' ' }, '\n']) {
+    const read = boardData(JSON.stringify([{ ...thing, home: { ...home, gap } }]))[0];
+    assert.deepEqual(read?.thing.home, home, JSON.stringify(gap));
+  }
+});

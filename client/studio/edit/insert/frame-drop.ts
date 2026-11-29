@@ -71,13 +71,15 @@ export function frameCopyOps(
 }
 
 /**
- * The thing a drop takes its element out of: one element of a thing, dropped beside anything that
- * is not of that thing. `null` for every other drop (several elements move as any do).
+ * The thing a drop takes its elements out of: elements of one thing (one, or all that a thing
+ * dragged in by its name holds), dropped beside anything that is not of that thing. `null` for
+ * every other drop (elements of the page, or of several things, move as any do).
  */
 export function thingLeft(ids: readonly string[], anchor: string): string | null {
-  const [only] = ids;
-  const thing = ids.length === 1 && only !== undefined ? thingOfId(only) : null;
-  return thing !== null && thingOfId(anchor) !== thing ? thing : null;
+  const [first] = ids;
+  const thing = first === undefined ? null : thingOfId(first);
+  if (thing === null || ids.some((id) => thingOfId(id) !== thing)) return null;
+  return thingOfId(anchor) !== thing ? thing : null;
 }
 
 /**
@@ -118,13 +120,15 @@ export function mountFrameDrop(ctx: EditorContext): void {
     const name = thingLeft(message.source.ids, message.anchor);
     const view = boardView();
     const thing = view?.things().find((one) => one.thing.name === name)?.thing;
-    const [element] = message.source.ids;
+    const { ids } = message.source;
+    const [element] = ids;
     if (view && thing && element !== undefined) {
       // On a place of the list its home is in: Put back, into the copy that place is (FX4).
-      const home = message.path && thing.home && { ...thing.home, path: [...message.path] };
+      const listed = ids.length === 1 ? message.path : undefined;
+      const home = listed && thing.home && { ...thing.home, path: [...listed] };
       const ops = home
         ? putBackOps({ ...thing, home }, element, structure)
-        : inOps(thing, element, slot, structure);
+        : inOps(thing, inOrder(ids, structure), slot, structure);
       const label = home ? text('board.putBack') : text('board.in.label', { name: thing.name });
       const written = ops ? boardEditing(ctx).lay(ops, label) : Promise.resolve(null);
       // Nothing written: the figure held over the card goes back to its place.

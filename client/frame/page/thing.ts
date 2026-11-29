@@ -1,15 +1,22 @@
 // One thing of the board in a frame (plan 30, C5). A frame of the version's build asked for one
 // thing (`?thing=<Name>&box=<px>`) draws that thing alone (the entry, `src/render/domain/mount.ts`,
-// marks `<html data-thing="shown|missing">`). Here the body is the thing's box wide (with `fit`, as wide as
-// what it holds and at most the box: a component from the palette) and keeps
+// marks `<html data-thing="shown|missing|threw">`). Here the body is the thing's box wide (with
+// `fit`, as wide as what it holds and at most the box: a component from the palette) and keeps
 // `MAX_REACH` of room on every side, so the box's top left is at that room's corner and nothing a
 // shadow draws runs off the frame. The frame tells the studio the box's size and how far its
 // shadows and outlines reach past it: after the first render, after every render and build taken
 // in place, and whenever the box changes size. The page cuts the frame down to that
-// (`client/studio/board/`). A thing the page cannot draw tells a box of no width.
+// (`client/studio/board/`). A thing the page cannot draw tells a box of no width. With the box go
+// what the page shows and the size of the element the root holds first (plan 31): the one carried
+// into it, which may have a box when the root has none (an absolute child gives it no height).
 
 import { MAX_BOX, THING_NAME } from '../../../src/shared/values/board.ts';
-import { type FrameMessage, MAX_REACH, type Reach } from '../../channel/protocol.ts';
+import {
+  type FrameMessage,
+  MAX_REACH,
+  type Reach,
+  type ThingShown,
+} from '../../channel/protocol.ts';
 
 /**
  * The thing an address asks for, its box's width and whether the box hugs what it holds (`fit`);
@@ -86,6 +93,16 @@ export function reachOf(box: Edges, drawn: Iterable<{ rect: Edges; out: Edges }>
   };
 }
 
+/** What the page shows of its thing, by the entry's mark on `<html>` (`data-thing`). */
+export const shownOf = (mark: string | undefined): ThingShown =>
+  mark === 'shown' || mark === 'threw' ? mark : 'missing';
+
+/** A box's size in whole pixels, rounded up; nothing for an element that is not there. */
+export const sizeOf = (rect: { width: number; height: number } | undefined) => ({
+  width: rect === undefined ? 0 : Math.ceil(rect.width),
+  height: rect === undefined ? 0 : Math.ceil(rect.height),
+});
+
 /** The root and every element in it that has a box, each with its rectangle and its own paint. */
 function* drawnOf(root: Element): Generator<{ rect: Edges; out: Edges }> {
   for (const element of [root, ...root.querySelectorAll('*')]) {
@@ -128,12 +145,6 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
   body.setProperty(fit ? 'max-width' : 'width', `${box}px`);
   if (fit) body.setProperty('width', 'fit-content');
 
-  /** The thing's root element (C2: `board/<Name>:div`), while the page draws it. */
-  const find = (): HTMLElement | null =>
-    root.dataset.thing === 'missing'
-      ? null
-      : document.querySelector<HTMLElement>(`[data-ks="board/${name}:div"]`);
-
   let watched: HTMLElement | null = null;
   let frame = 0;
   const sizes =
@@ -149,7 +160,12 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
       : null;
 
   function measure(): void {
-    const found = find();
+    const thing = shownOf(root.dataset.thing);
+    // The thing's root element (C2: `board/<Name>:div`), while the page draws it.
+    const found =
+      thing === 'shown'
+        ? document.querySelector<HTMLElement>(`[data-ks="board/${name}:div"]`)
+        : null;
     // A new render has a new root: the observer watches the one shown.
     if (found !== watched) {
       if (watched) sizes?.unobserve(watched);
@@ -157,7 +173,8 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
       watched = found;
     }
     if (!found) {
-      post({ kitvas: 1, channel, type: 'box', width: 0, height: 0, reach: NONE });
+      const none = sizeOf(undefined);
+      post({ kitvas: 1, channel, type: 'box', ...none, reach: NONE, thing, held: none });
       return;
     }
     const rect = found.getBoundingClientRect();
@@ -165,9 +182,10 @@ export function createThing({ channel, post, name, box, fit }: ThingDeps): Thing
       kitvas: 1,
       channel,
       type: 'box',
-      width: Math.ceil(rect.width),
-      height: Math.ceil(rect.height),
+      ...sizeOf(rect),
       reach: reachOf(rect, drawnOf(found)),
+      thing,
+      held: sizeOf(found.firstElementChild?.getBoundingClientRect()),
     });
   }
 

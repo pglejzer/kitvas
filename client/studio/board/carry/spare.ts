@@ -13,7 +13,7 @@ import { cardAddress } from '../../canvas/card-rules.ts';
 import { frameHeight } from '../../canvas/width.ts';
 import type { Size } from '../../canvas/zoom.ts';
 import { type Frame, frameMessage, sendEdit } from '../../frames.ts';
-import { newChannel } from '../board.ts';
+import { newChannel } from '../thing-view.ts';
 
 export type Spare = {
   /** What the board moves: the frame cut down to the element, laid in the canvas's world. */
