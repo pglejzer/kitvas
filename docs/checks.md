@@ -18,7 +18,10 @@ What kitvas checks in a draft. For the rest of kitvas, see the [README](../READM
 ## Controls
 
 - **Under the pointer and with focus.** At both widths every control is put under the real pointer and given keyboard focus, and its text is read in each state. `a11y/state-contrast` (`fix`) reports a text under 4.5:1 (large text 3:1) when the pointer is over the control or it has focus (ADR 0085).
-- **Each control used once.** At 1280 px, last in the visit, each button, group of toggles, select and search field is used once. `ux/dead-control` (`review`) reports one that changes nothing a person can see. Links and form submit buttons are never used. This pass does not run in an option's other values.
+- **Each control used once.** At 1280 px, after everything that only reads the page, each button, group of toggles, select and search field is used once. `ux/dead-control` (`review`) reports one that changes nothing a person can see. `ui/covered-popup` (`fix`) reports a menu, a list or a panel a press opened that is painted under other content. `ux/press-stopped` (`review`) reports a button that left the page, and says how many controls after it were not used. Links and form submit buttons are never pressed.
+- **Forms filled.** Then at most 5 forms of the page are filled the way their fields ask: a field whose placeholder shows a format (`yyyy-mm-dd`, `12345`) gets a value in that format. `ux/form-refused` (`fix`) reports a field the browser refuses once filled that way, so a form that cannot be sent is found without sending it. The values are put back and nothing is typed or sent. A field whose placeholder shows no format is left alone. A note says how many forms were left out.
+- **Links followed, with `--deep`.** Last, at most 12 links the page handles itself (a tab, a route, a row that opens a detail) are followed, and the rules that measure the page run again on each view (axe does not). A finding seen only there starts with the link that opened it. A link to another site or to a new tab is never followed. A note says how many links were left out.
+- The three uses of a page run once a state and never in an option's other values.
 
 ## Shared values and options
 
@@ -46,6 +49,10 @@ A finding is `fix` when it is wrong: a sourced threshold or plainly broken outpu
 ## Without a browser
 
 The browser checks are skipped with a note, and the build, types and kit rules still run. kitvas downloads nothing unless you run `kitvas browser install`.
+
+## The log of fixes
+
+Each check compares its findings with the last check of the same version. kitvas keeps the problems a round fixed in `.kitvas/fixes.jsonl`: the rule, the place and the lines that changed. A problem counts as fixed only when a file it points to changed, and nothing is recorded after a failed build or when the two checks did not run the same checks (one with a browser, one without, or one deep). The file keeps the last 5,000 fixes, stays on your computer and is never sent. It is how the makers of kitvas find the fixes that repeat and turn them into rules (ADR 0110).
 
 ## Waivers
 

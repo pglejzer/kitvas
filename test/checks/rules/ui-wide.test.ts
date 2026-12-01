@@ -40,6 +40,9 @@ const field = (type: string, width: number): FactNode =>
       groupName: '',
       form: -1,
       mark: null,
+      unreachable: false,
+      inRow: false,
+      groupLabelBox: null,
     },
   });
 

@@ -89,6 +89,24 @@ test('line-length: 76 characters, 2 lines, 80 exactly and headings stay silent',
   assert.deepEqual(run('ui/line-length', [block({ heading: 2, lines: 3, longest: 120 })]), []);
 });
 
+test('line-length: a too wide paragraph of a kit component keeps its own hint with the count', () => {
+  const ks = 'sections/Intro:p';
+  const rule = VISIT_RULES.find((entry) => entry.id === 'ui/line-length');
+  assert.ok(rule);
+  const facts = page([block({ ks, lines: 3, longest: 93 })], { viewport: [768, 800] });
+  const found = rule.run(visit(facts, { seen: { components: new Map([[ks, 'Text']]) } }));
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0]?.hint, { key: 'checkHint.uiLineLength', params: { longest: 93 } });
+});
+
+test('line-length: a comfortable paragraph of a kit component gives nothing', () => {
+  const ks = 'sections/Intro:p';
+  const rule = VISIT_RULES.find((entry) => entry.id === 'ui/line-length');
+  assert.ok(rule);
+  const facts = page([block({ ks, lines: 3, longest: 70 })], { viewport: [768, 800] });
+  assert.deepEqual(rule.run(visit(facts, { seen: { components: new Map([[ks, 'Text']]) } })), []);
+});
+
 test('line-height: body text too tight or too loose fires', () => {
   const tight = run('ui/line-height', [
     block({ ks: 'a:p/p', lines: 3, style: { fontSize: 16, lineHeight: 17 } }),
@@ -241,6 +259,21 @@ test('type-weights: one weight over two blocks, and two or three weights, stay s
   assert.deepEqual(run('ui/type-weights', two), []);
   const three = [400, 500, 700].map((weight) => block({ style: { fontWeight: weight } }));
   assert.deepEqual(run('ui/type-weights', three), []);
+});
+
+test('type-weights: bold headings over long regular entries are two weights, whatever their share', () => {
+  // The headings hold under 1% of the characters, yet they set the page's second weight.
+  const entries = Array.from({ length: 5 }, () => block({ chars: 1000 }));
+  const headings = Array.from({ length: 3 }, () =>
+    block({ heading: 2, chars: 12, style: { fontWeight: 700 } }),
+  );
+  assert.deepEqual(run('ui/type-weights', [...entries, ...headings]), []);
+});
+
+test('type-weights: long entries under headings that are also regular are one weight', () => {
+  const entries = Array.from({ length: 5 }, () => block({ chars: 1000 }));
+  const headings = Array.from({ length: 3 }, () => block({ heading: 2, chars: 12 }));
+  assert.equal(run('ui/type-weights', [...entries, ...headings]).length, 1);
 });
 
 test('heading-scale: two headings too close in size fire at the smaller one', () => {

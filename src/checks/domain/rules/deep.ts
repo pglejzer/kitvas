@@ -10,6 +10,7 @@ import {
   UI_LONG_TEXT,
 } from '../guidelines/deep.ts';
 import { LONG_NUMBER } from '../page/facts.ts';
+import { parseColour } from './colour.ts';
 import { type DeepInput, type DeepRule, ruleFinding } from './types.ts';
 
 type NodesAt = { rule: string; severity: Severity; message: Message; hint: Message };
@@ -92,6 +93,17 @@ const motion: DeepRule = {
   },
 };
 
+/** An opaque background lies between the text and any image: going up, it comes before one. */
+function onOwnGround(input: DeepInput, node: number): boolean {
+  const { nodes } = input.visit.facts;
+  for (let at = node; at >= 0 && nodes[at]; at = nodes[at]?.parent ?? -1) {
+    const { backgroundImage, background } = nodes[at]?.style ?? {};
+    if (backgroundImage) return false;
+    if (parseColour(background ?? '')?.a === 1) return true;
+  }
+  return false;
+}
+
 /** Text whose sampled pixels fall under the ratio for its size. The ratio goes in the hint. */
 const contrastOnImage: DeepRule = {
   id: A11Y_CONTRAST_ON_IMAGE.id,
@@ -99,7 +111,7 @@ const contrastOnImage: DeepRule = {
     const { normal, large } = A11Y_CONTRAST_ON_IMAGE.thresholds;
     return input.deep.contrast.flatMap((sample) => {
       const min = sample.large ? large : normal;
-      if (sample.ratio >= min) return [];
+      if (sample.ratio >= min || onOwnGround(input, sample.node)) return [];
       return atNodes(input, [sample.node], {
         rule: A11Y_CONTRAST_ON_IMAGE.id,
         severity: A11Y_CONTRAST_ON_IMAGE.severity,

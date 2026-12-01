@@ -7,9 +7,11 @@ import {
   type Capture,
   type CaptureReport,
   lookScore,
+  ORIGINAL_NOISE,
   type Pixels,
+  quiet,
 } from '../../../src/checks/index.ts';
-import { bar, solid } from '../pixels.ts';
+import { bar, type Rgb, solid } from '../pixels.ts';
 import { ACME_CATALOG, catalog, fakeBundler, tinyLoaded, writtenLoaded } from './support.ts';
 
 const REF = bar(40, 20, 8);
@@ -168,4 +170,33 @@ test('an example the build left out is the render step to report, not this one',
   assert.equal(result.state, 'passed');
   assert.deepEqual(shop.asked, []);
   assert.deepEqual(result.look, []);
+});
+
+/** `image` with each colour channel lowered by its step (red, green, blue); alpha kept. */
+const lowered = (image: Pixels, steps: Rgb): Pixels => ({
+  ...image,
+  data: image.data.map((value, at) => value - (steps[at % 4] ?? 0)),
+});
+
+test('a channel off by 2 counts as the same', () => {
+  const shot = bar(40, 20, 8);
+  const again = lowered(shot, [2, 1, 2]);
+  // The noise alone is under the line.
+  assert.ok(lookScore(shot, again).score < 100);
+  assert.deepEqual(quiet(shot, again, 2), shot);
+  assert.equal(lookScore(shot, quiet(shot, again, ORIGINAL_NOISE)).score, 100);
+});
+
+test('a channel off by 3 stays', () => {
+  const shot = bar(40, 20, 8);
+  const other = lowered(shot, [3, 2, 0]);
+  // Red keeps its value; green, two levels off, is the reference's.
+  const quieted = quiet(shot, other, 2);
+  assert.deepEqual(quieted, lowered(shot, [3, 0, 0]));
+  assert.ok(lookScore(shot, quieted).score < 100);
+});
+
+test('sizes that differ are left alone', () => {
+  const taller = bar(40, 21, 8);
+  assert.equal(quiet(bar(40, 20, 8), taller, 2), taller);
 });

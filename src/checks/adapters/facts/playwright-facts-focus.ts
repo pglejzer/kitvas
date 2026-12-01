@@ -255,16 +255,25 @@ export function readStop(margin: number): StopRead {
   ];
   const inside = shows === active ? region : shows;
   let ringGround: string | null = null;
-  for (const [x, y] of spots) {
-    if (!inWindow(x, y)) continue;
-    const behind = document.elementsFromPoint(x, y).find((element) => !inside.contains(element));
-    if (behind !== undefined) {
-      ringGround = tools.ground(behind);
-      break;
+  if (outlined(showsCss) && px(showsCss.outlineOffset) <= -px(showsCss.outlineWidth)) {
+    // A ring drawn inside the box meets the control's own ground.
+    ringGround = tools.ground(shows);
+  } else {
+    // Read with the focus off, so a layer the focus itself opened (a tooltip) is not the ground.
+    const holder = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
+    holder?.blur();
+    for (const [x, y] of spots) {
+      if (!inWindow(x, y)) continue;
+      const behind = document.elementsFromPoint(x, y).find((element) => !inside.contains(element));
+      if (behind !== undefined) {
+        ringGround = tools.ground(behind);
+        break;
+      }
     }
-  }
-  if (ringGround === null && inside.parentElement !== null) {
-    ringGround = tools.ground(inside.parentElement);
+    if (ringGround === null && inside.parentElement !== null) {
+      ringGround = tools.ground(inside.parentElement);
+    }
+    holder?.focus({ preventScroll: true });
   }
 
   const left = Math.max(0, Math.floor(rect.left - margin));

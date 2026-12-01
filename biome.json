@@ -89,6 +89,29 @@
       }
     },
     {
+      "includes": ["test/fixtures/checks/controls.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noAriaHiddenOnFocusable": "off",
+            "useSemanticElements": "off",
+            "useFocusableInteractive": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["test/fixtures/checks/axe-read.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noAriaHiddenOnFocusable": "off",
+            "noNoninteractiveTabindex": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["test/fixtures/drafts/sweep/v1/src/tsx/sections/Filters.tsx"],
       "assist": {
         "actions": {

@@ -150,7 +150,9 @@ test('with a browser, its findings and screenshots are listed', async () => {
                 id: 'image-alt',
                 impact: 'critical',
                 help: 'Images must have alternative text',
-                nodes: [{ element: 'sections/Hero:section/h1', summary: 'Add alt text.' }],
+                nodes: [
+                  { element: 'sections/Hero:section/h1', summary: 'Add alt text.', guard: false },
+                ],
               },
             ],
             usage: [],
@@ -159,6 +161,8 @@ test('with a browser, its findings and screenshots are listed', async () => {
             deep: null,
             contrastUnsure: [],
             craft: null,
+            views: [],
+            leftOut: { forms: 0, views: 0 },
           };
         },
         async close() {},

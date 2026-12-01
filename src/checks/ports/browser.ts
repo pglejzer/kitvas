@@ -32,7 +32,16 @@ export type Visit = {
  * `states` puts each control under the pointer and gives it focus; `press` uses each control and
  * runs only at 1280, last, because it changes the page for good (ADR 0085).
  */
-export type Pass = 'focus' | 'reflow' | 'spacing' | 'deep' | 'craft' | 'states' | 'press';
+export type Pass =
+  | 'focus'
+  | 'reflow'
+  | 'spacing'
+  | 'deep'
+  | 'craft'
+  | 'states'
+  | 'press'
+  | 'forms'
+  | 'views';
 
 /** A look at one example page of a kit's catalog, for `kit verify`. */
 export type Inspect = {
@@ -210,6 +219,11 @@ export type MeasuredFrame = {
   outlines: PlacedRead[];
   /** A display: of each component root in an original (`app-card`), of every element in a copy (W37). */
   hosts: PlacedRead[];
+  /**
+   * The page's script changed the markup under #root against the markup at rest. Always false at
+   * rest.
+   */
+  scripted: boolean;
 };
 
 export type MeasureReport =

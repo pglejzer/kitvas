@@ -67,6 +67,31 @@ function readBackdrop(): string | null {
   return `#${pair(red)}${pair(green)}${pair(blue)}`;
 }
 
+/**
+ * Runs in the page: the union of the boxes its descendants draw, cut to the window; null when they
+ * draw nothing there. An example whose own box is empty (a part fixed to the window, a portal's
+ * wrapper) is shot by this.
+ */
+function drawnBox(root: Element): { x: number; y: number; width: number; height: number } | null {
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = 0;
+  let bottom = 0;
+  for (const element of root.querySelectorAll('*')) {
+    const box = element.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) continue;
+    left = Math.min(left, box.left);
+    top = Math.min(top, box.top);
+    right = Math.max(right, box.right);
+    bottom = Math.max(bottom, box.bottom);
+  }
+  const x = Math.max(0, left);
+  const y = Math.max(0, top);
+  const width = Math.min(window.innerWidth, right) - x;
+  const height = Math.min(window.innerHeight, bottom) - y;
+  return width >= 1 && height >= 1 ? { x, y, width, height } : null;
+}
+
 /** One shot on the batch's page: open the example, find its element, write the PNG. */
 async function shootOne(
   page: PlaywrightPage,
@@ -85,7 +110,10 @@ async function shootOne(
     return { state: 'failed', error: mark === 'failed' ? SAY.failed : SAY.unmarked };
   }
   const target = page.locator(shot.target).first();
-  const box = (await target.count()) > 0 ? await target.boundingBox() : null;
+  if ((await target.count()) === 0) return { state: 'failed', error: SAY.empty };
+  const own = await target.boundingBox();
+  const box =
+    own !== null && own.width >= 1 && own.height >= 1 ? own : await target.evaluate(drawnBox);
   if (box === null) return { state: 'failed', error: SAY.empty };
   const reach = shot.reach ? await target.evaluate(shadowReach, REACH_MAX) : NO_REACH;
   const size = await page.evaluate(pageSize);

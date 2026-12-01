@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { FactNode, FieldFacts, RawFinding } from '../../../src/checks/index.ts';
+import type { FactNode, FieldFacts, RawFinding, VisitInput } from '../../../src/checks/index.ts';
 import { STATE_RULES, VISIT_RULES } from '../../../src/checks/index.ts';
 import { node, page, states, visit } from './facts.ts';
 
@@ -21,6 +21,9 @@ const FIELD: FieldFacts = {
   groupName: '',
   form: -1,
   mark: null,
+  unreachable: false,
+  inRow: false,
+  groupLabelBox: null,
 };
 
 /** An input node with its field facts; the box is 200 × 40 at y. */
@@ -55,14 +58,21 @@ test('every ux forms rule returns nothing for an empty page', () => {
     'ux/input-type',
     'ux/submit',
     'ux/error-wording',
-    'ux/broken-anchor',
   ]) {
     assert.deepEqual(run(id, empty, { screen: 'checkout' }), [], id);
   }
   const keeps = STATE_RULES.find((entry) => entry.id === 'ux/keeps-input');
   assert.ok(keeps);
   assert.deepEqual(keeps.run(states(visit(empty), [visit(empty, { stateKind: 'error' })])), []);
+  assert.deepEqual(anchors(visit(empty), [visit(empty, { stateKind: 'empty' })]), []);
 });
+
+/** `ux/broken-anchor` is a state rule: a target is looked for in every state's visit. */
+function anchors(baseline: VisitInput, visits: VisitInput[]): RawFinding[] {
+  const rule = STATE_RULES.find((entry) => entry.id === 'ux/broken-anchor');
+  assert.ok(rule, 'ux/broken-anchor is a state rule');
+  return rule.run(states(baseline, visits));
+}
 
 test('visible-label fixes a field named only by a placeholder', () => {
   const facts = page([input({ label: 'placeholder', labelText: '', placeholder: 'Your name' })]);
@@ -96,6 +106,131 @@ test('visible-label gives review for a search field with a hidden label', () => 
 test('visible-label is silent for a visible label and for buttons', () => {
   const facts = page([input(), input({ type: 'submit', label: 'none', labelText: '' }, {}, 80)]);
   assert.deepEqual(run('ux/visible-label', facts), []);
+});
+
+// An unreachable input (aria-hidden, out of the tab order) is a system's hidden value.
+test('visible-label leaves out an unreachable input behind a visible control', () => {
+  const facts = page([input({ label: 'none', labelText: '', unreachable: true })]);
+  assert.deepEqual(run('ux/visible-label', facts), []);
+});
+
+test('visible-label twin: a reachable input with no label is still a fix', () => {
+  const facts = page([input({ label: 'none', labelText: '', unreachable: false })]);
+  const found = run('ux/visible-label', facts);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
+});
+
+// A row's checkbox is named by its row; a group's visible label serves its fields.
+test('visible-label leaves out a named checkbox in a table row', () => {
+  const facts = page([
+    input({ type: 'checkbox', label: 'aria', labelText: 'Select row', inRow: true }),
+  ]);
+  assert.deepEqual(run('ux/visible-label', facts), []);
+});
+
+test('visible-label twin: an unnamed checkbox in a row is still a fix', () => {
+  const facts = page([input({ type: 'checkbox', label: 'none', labelText: '', inRow: true })]);
+  const found = run('ux/visible-label', facts);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
+});
+
+test('visible-label leaves out a named input whose group has a visible label', () => {
+  const facts = page([
+    node({ tag: 'div', role: 'group', box: [0, 0, 400, 100] }),
+    input(
+      {
+        label: 'aria',
+        labelText: 'End date',
+        group: 0,
+        groupName: 'Last activity',
+        groupLabelBox: [0, 0, 120, 20],
+      },
+      { parent: 0 },
+    ),
+  ]);
+  assert.deepEqual(run('ux/visible-label', facts), []);
+});
+
+test('visible-label twin: a named input whose group has no visible label is reported', () => {
+  const facts = page([
+    node({ tag: 'div', role: 'group', box: [0, 0, 400, 100] }),
+    input(
+      {
+        label: 'aria',
+        labelText: 'End date',
+        group: 0,
+        groupName: 'Last activity',
+        groupLabelBox: null,
+      },
+      { parent: 0 },
+    ),
+  ]);
+  const found = run('ux/visible-label', facts);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
+});
+
+// A search field with an accessible name and a placeholder is accepted.
+test('visible-label accepts a search field with a hidden label and a placeholder', () => {
+  const facts = page([
+    input({
+      type: 'search',
+      label: 'hidden',
+      labelText: 'Search orders',
+      labelBox: null,
+      placeholder: 'Search orders',
+    }),
+    input(
+      { type: 'text', label: 'aria', labelText: 'Search', placeholder: 'Type to search' },
+      {},
+      100,
+    ),
+  ]);
+  assert.deepEqual(run('ux/visible-label', facts), []);
+});
+
+test('visible-label twin: a search field with no name is still reported', () => {
+  const facts = page([
+    input({ type: 'search', label: 'none', labelText: '', labelBox: null, placeholder: '' }),
+  ]);
+  const found = run('ux/visible-label', facts);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'review');
+});
+
+// A label hidden inside a system's own component is the system's to decide.
+const KIT_KS = 'sections/Form:Card/select';
+
+test('visible-label reviews a hidden label inside a kit component and names the kit', () => {
+  const facts = page([
+    input({ label: 'hidden', labelText: 'Page of 5 pages', labelBox: null }, { ks: KIT_KS }),
+  ]);
+  const found = run('ux/visible-label', facts, {
+    seen: { components: new Map([[KIT_KS, 'Pagination']]) },
+  });
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'review');
+  assert.deepEqual(found[0]?.hint, hint('kitInternal', { component: 'Pagination' }));
+});
+
+test('visible-label twin: the same hidden label outside a kit component is a fix', () => {
+  const facts = page([
+    input({ label: 'hidden', labelText: 'Page of 5 pages', labelBox: null }, { ks: KIT_KS }),
+  ]);
+  const found = run('ux/visible-label', facts);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
+});
+
+test('visible-label twin: a field with no label at all inside a kit component stays a fix', () => {
+  const facts = page([input({ label: 'none', labelText: '' }, { ks: KIT_KS })]);
+  const found = run('ux/visible-label', facts, {
+    seen: { components: new Map([[KIT_KS, 'Pagination']]) },
+  });
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
 });
 
 test('fieldset fixes a radio set with no group name, once per name', () => {
@@ -318,7 +453,7 @@ test('error-wording is silent for a specific message, outside error states, and 
 
 test('broken-anchor fixes a link to an id that does not exist', () => {
   const link = node({ tag: 'a', action: action({ kind: 'link', href: '#email-error' }) });
-  const found = run('ux/broken-anchor', page([link, node({ domId: 'name' })]));
+  const found = anchors(visit(page([link, node({ domId: 'name' })])), []);
   assert.equal(found.length, 1);
   assert.equal(found[0]?.severity, 'fix');
   assert.deepEqual(found[0]?.message, message('uxBrokenAnchor', { href: '#email-error' }));
@@ -334,7 +469,25 @@ test('broken-anchor is silent for a present id, a bare hash, a hash route and ot
     node({ tag: 'a', action: action({ kind: 'link', href: '#!/profile/jane' }) }),
     node({ domId: 'email' }),
   ];
-  assert.deepEqual(run('ux/broken-anchor', page(nodes)), []);
+  assert.deepEqual(anchors(visit(page(nodes)), []), []);
+});
+
+// A link may lead to a target that only another state draws.
+test('broken-anchor leaves out a target that only another state draws', () => {
+  const link = node({ tag: 'a', action: action({ kind: 'link', href: '#v1.2.0' }) });
+  const baseline = visit(page([node({ domId: 'v1.2.0' })]));
+  const empty = visit(page([link]), { stateKind: 'empty', seen: { state: 'empty' } });
+  assert.deepEqual(anchors(baseline, [empty]), []);
+});
+
+test('broken-anchor twin: a target that no state draws is reported once', () => {
+  const link = node({ tag: 'a', action: action({ kind: 'link', href: '#v1.2.0' }) });
+  const baseline = visit(page([node({ domId: 'other' })]));
+  const empty = visit(page([link]), { stateKind: 'empty', seen: { state: 'empty' } });
+  const found = anchors(baseline, [empty]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
+  assert.deepEqual(found[0]?.message, message('uxBrokenAnchor', { href: '#v1.2.0' }));
 });
 
 const KS = 'sections/Form:Card/input';
@@ -367,6 +520,38 @@ test('keeps-input is silent for kept values, empty baselines, passwords and othe
   assert.deepEqual(keeps.run(states(secret, [error('', { type: 'password' })])), []);
   const loading = visit(withValue(''), { stateKind: 'loading', seen: { state: 'loading' } });
   assert.deepEqual(keeps.run(states(baseline, [loading])), []);
+});
+
+// A radio group is one field; its checked value is what the person chose.
+function radios(checked: number | null, count = 3): FactNode[] {
+  return Array.from({ length: count }, (_, at) =>
+    input(
+      {
+        type: 'radio',
+        name: 'view',
+        labelText: `Option ${at}`,
+        value: at === checked ? `v${at}` : '',
+      },
+      { ks: KS },
+      at * 50,
+    ),
+  );
+}
+
+test('keeps-input is silent for a radio group whose checked value is kept', () => {
+  assert.ok(keeps);
+  const baseline = visit(page(radios(0)));
+  const error = visit(page(radios(0)), { stateKind: 'error', seen: { state: 'error' } });
+  assert.deepEqual(keeps.run(states(baseline, [error])), []);
+});
+
+test('keeps-input reports a radio group that lost its choice once, not once per radio', () => {
+  assert.ok(keeps);
+  const baseline = visit(page(radios(0)));
+  const error = visit(page(radios(null)), { stateKind: 'error', seen: { state: 'error' } });
+  const found = keeps.run(states(baseline, [error]));
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'fix');
 });
 
 test('a form with only a filled state and no screen line stays silent for field-count and error rules', () => {

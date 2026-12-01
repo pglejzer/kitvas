@@ -21,6 +21,14 @@ export function isControl(node: FactNode): boolean {
   return node.field !== null || node.action !== null || CONTROL_TAGS.has(node.tag);
 }
 
+/**
+ * A details' summary. It is an action, so it is pressed and has a name, but it only opens what is
+ * beside it: no call to action, no next step, and its label is a sentence that may wrap.
+ */
+export function isDisclosure(node: FactNode): boolean {
+  return node.tag === 'summary';
+}
+
 const SCROLLS = new Set(['auto', 'scroll']);
 
 /**

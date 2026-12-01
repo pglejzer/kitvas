@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A panel painted under the next field</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; width: 320px; }
+      button, input { font: inherit; margin: 4px; padding: 4px 8px; }
+      /* A positioned field with z-index 0 makes a stacking context: what it holds is painted inside it. */
+      .field { position: relative; z-index: 0; height: 120px; background: #ffffff; border-bottom: 1px solid #888888; }
+      .panel { position: absolute; left: 0; width: 240px; height: 96px; z-index: 1000; background: #eeeeee; }
+      .field .panel { top: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Employee:main">
+        <div class="field" data-ks="sections/Employee:main/department">
+          <button id="department" type="button" aria-haspopup="listbox" aria-expanded="false" data-ks="sections/Employee:main/department/button">Department</button>
+          <div id="department-list" class="panel" role="listbox" tabindex="-1" hidden>
+            <div role="option" aria-selected="false" tabindex="-1">Sales</div>
+            <div role="option" aria-selected="false" tabindex="-1">Support</div>
+          </div>
+        </div>
+        <div class="field" data-ks="sections/Employee:main/manager">
+          <label>Manager <input type="text" data-ks="sections/Employee:main/manager/input" /></label>
+        </div>
+        <div class="field" data-ks="sections/Employee:main/country">
+          <button id="country" type="button" aria-haspopup="listbox" aria-expanded="false" data-ks="sections/Employee:main/country/button">Country</button>
+        </div>
+        <div class="field" data-ks="sections/Employee:main/notes">
+          <label>Notes <input type="text" data-ks="sections/Employee:main/notes/input" /></label>
+        </div>
+      </main>
+    </div>
+    <!-- Drawn on body, as a portal draws it: nothing of the page paints over it. -->
+    <div id="country-list" class="panel" role="listbox" tabindex="-1" hidden>
+      <div role="option" aria-selected="false" tabindex="-1">Norway</div>
+      <div role="option" aria-selected="false" tabindex="-1">Peru</div>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      const pairs = [
+        ['department', 'department-list'],
+        ['country', 'country-list'],
+      ];
+      const close = () => {
+        for (const [trigger, list] of pairs) {
+          byId(list).hidden = true;
+          byId(trigger).setAttribute('aria-expanded', 'false');
+        }
+      };
+      for (const [trigger, list] of pairs) {
+        byId(trigger).addEventListener('click', () => {
+          const panel = byId(list);
+          if (list === 'country-list') {
+            const box = byId(trigger).parentElement.getBoundingClientRect();
+            panel.style.top = `${box.bottom + window.scrollY}px`;
+            panel.style.left = `${box.left + window.scrollX}px`;
+          }
+          panel.hidden = false;
+          byId(trigger).setAttribute('aria-expanded', 'true');
+        });
+      }
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') close();
+      });
+    </script>
+  </body>
+</html>

@@ -8,7 +8,7 @@ import {
   otherValues,
 } from '../../../src/checks/index.ts';
 import type { DraftOption } from '../../../src/shared/index.ts';
-import { fakeBrowser } from '../../helpers/draft/checks.ts';
+import { fakeBrowser, t } from '../../helpers/draft/checks.ts';
 
 const DIR = join('drafts', 'shop', 'v1');
 const NO_RULES: BrowserRules = { visit: [], states: [], deep: [], deepWidth: [] };
@@ -37,11 +37,13 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   versionDir: DIR,
   states: ['filled', 'empty'],
   ids: [],
+  sources: [],
   catalog: [],
   deep: false,
   screen: null,
   baseline: 'filled',
   defaultState: 'filled',
+  t,
   ...over,
 });
 

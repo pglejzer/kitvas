@@ -22,7 +22,9 @@ import {
   type VerifyIssue,
 } from '../domain/kit/kit-verify.ts';
 import type { Browser } from '../ports/browser.ts';
+import type { FixLog } from '../ports/fix-log.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
+import { recordKitFixes } from './record-fixes.ts';
 import { type ParsedExample, parseExamples } from './verify/example-parse.ts';
 import { importsStep } from './verify/imports.ts';
 import { isWritten, lookStep } from './verify/look.ts';
@@ -51,6 +53,8 @@ export type VerifyDeps = {
   projectStyles: ProjectStyles;
   /** Without one, `render`, `tokens` and `look` are skipped with a note. */
   browser?: Browser | undefined;
+  /** Where the problems a whole run fixed are kept (ADR 0110); without one, none are. */
+  fixLog?: FixLog | undefined;
   now(): Date;
 };
 
@@ -77,11 +81,16 @@ type PageInput = {
   examples: ParsedExample[];
   /** Keys of the examples `types` reported. */
   reported: ReadonlySet<string>;
+  /** The components a part of the kit is verified for; undefined for the whole kit. */
+  only: ReadonlySet<string> | undefined;
 };
+
+/** The name of the component an example key (`Button.2`) belongs to. */
+const componentOf = (key: string): string => key.slice(0, key.lastIndexOf('.'));
 
 /** `render`, `tokens` and `look`: one catalog build and one browser for both, closed whatever happens. */
 async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps> {
-  const { loaded, kitId, dir, examples, reported } = input;
+  const { loaded, kitId, dir, examples, reported, only } = input;
   if (!deps.browser) return NO_BROWSER;
   let session: Awaited<ReturnType<Browser['open']>>;
   try {
@@ -94,19 +103,25 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
     if (!session.inspect) return NO_BROWSER;
     const inspect = session.inspect.bind(session);
     // The probe makes a Tailwind build define the mapped variables even when no class uses them.
-    const build = await buildCatalog(
+    const whole = await buildCatalog(
       { kits: deps.kits, ...deps.render, kitWriter: deps.kitWriter },
       kitId,
       dir,
       { probe: mappedVariables(loaded) },
     );
+    // A part of the kit: the steps that open an example see the named components' examples alone.
+    const named = (key: string): boolean => only === undefined || only.has(componentOf(key));
+    const build = {
+      ...whole,
+      shown: whole.shown.filter(named),
+      skipped: whole.skipped.filter(named),
+    };
     const { bundler } = deps.render;
     // A written kit's components are kitvas's to fix, so each must hand on its element id (W10).
     const forwards = isWritten(loaded)
-      ? loaded.kit.components.map((component, index) => ({
-          name: component.name,
-          path: `components.${index}`,
-        }))
+      ? loaded.kit.components
+          .map((component, index) => ({ name: component.name, path: `components.${index}` }))
+          .filter(({ name }) => only === undefined || only.has(name))
       : [];
     const render = await renderStep({
       build,
@@ -117,7 +132,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       bundler,
       forwards,
     });
-    const tokens = await tokensStep({ loaded, build, inspect });
+    const tokens = await tokensStep({ loaded, build: whole, inspect });
     // Each skipped step names its reason once.
     const notes: string[] = [];
     if (tokens.state === 'skipped') {
@@ -203,11 +218,16 @@ const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
 /**
  * Runs the six steps, writes verify.json into `catalogDir(project, kitId)` and returns it.
  * A kit that is not there throws `KIT_NOT_FOUND`; everything else is in the answer.
+ *
+ * With `only`, the steps that open an example in a browser (`render`, `look`, `original`) run
+ * for the named components alone; the answer names them and is not written, so the kit's record
+ * stays the last whole run's. A name the kit lacks throws `KIT_COMPONENT_NOT_FOUND`.
  */
 export async function verifyKit(
   deps: VerifyDeps,
   kitId: string,
   project: string,
+  only?: readonly string[],
 ): Promise<VerifyFile> {
   const { fs, bundler } = deps.render;
   const schema = schemaStep(deps, kitId);
@@ -224,7 +244,15 @@ export async function verifyKit(
   };
 
   const { loaded } = schema;
+  // A written kit's component files: its `tokens` reads them, the log of fixes compares them.
+  const tree = deps.kits.readTree?.(kitId, 'components') ?? {};
+  const part = only === undefined ? undefined : new Set(only);
   if (loaded && schema.state === 'passed') {
+    for (const name of part ?? []) {
+      if (!loaded.kit.components.some((component) => component.name === name)) {
+        throw new KitvasError('KIT_COMPONENT_NOT_FOUND', { id: kitId, name });
+      }
+    }
     // The bundler and tsc are given the folder as their working directory: it has to exist.
     if (!fs.exists(dir)) fs.writeText(join(dir, 'build', 'json', '.gitkeep'), '');
     const examples = await parseExamples(bundler, loaded.kit);
@@ -236,13 +264,14 @@ export async function verifyKit(
       dir,
       examples,
       reported: exampleKeys(types.issues),
+      only: part,
     });
     // A written kit has no variables of a design system to read: its `tokens` holds the names its
     // components use, and needs no browser.
     if (isWritten(loaded)) {
       page = {
         ...page,
-        tokens: writtenTokensStep(loaded, deps.kits.readTree?.(kitId, 'components') ?? {}),
+        tokens: writtenTokensStep(loaded, tree),
         notes: page.notes.filter((note) => note !== 'kits.verify.noTokenMap'),
       };
     }
@@ -257,14 +286,27 @@ export async function verifyKit(
     look: page.look.state,
     original: page.original.state,
   };
-  const scores = page.look.look ?? [];
-  const originals = page.original.originals ?? [];
+  // What a part of the kit did not open is no finding of this run: a step still names every
+  // component (one with no reference, one that was not drawn).
+  const inPart = (name: string): boolean => part === undefined || part.has(name);
+  const ofPart = (issues: VerifyIssue[]): VerifyIssue[] =>
+    issues.filter((issue) => {
+      const index = /^components\.(\d+)/.exec(issue.path)?.[1];
+      const name = index === undefined ? undefined : loaded?.kit.components[Number(index)]?.name;
+      return name === undefined || inPart(name);
+    });
+  const scores = (page.look.look ?? []).filter((entry) => inPart(componentOf(entry.key)));
+  const originals = (page.original.originals ?? []).filter((entry) =>
+    inPart(componentOf(entry.key)),
+  );
   // Only a run that compared copies with originals says how each component was compared.
   const compared =
     loaded && page.original.state !== 'skipped'
       ? {
           originals,
-          compared: comparedLevels(loaded.kit, scores, originals, page.original.drawn ?? []),
+          compared: comparedLevels(loaded.kit, scores, originals, page.original.drawn ?? []).filter(
+            (entry) => inPart(entry.component),
+          ),
         }
       : {};
   const file: VerifyFile = {
@@ -281,14 +323,32 @@ export async function verifyKit(
       ...types.issues,
       ...page.render.issues,
       ...page.tokens.issues,
-      ...page.look.issues,
-      ...page.original.issues,
+      ...ofPart(page.look.issues),
+      ...ofPart(page.original.issues),
     ]),
     notes: page.notes,
     // Only a run that scored something leaves scores: the file of a kit without references has none.
     ...(page.look.state === 'skipped' ? {} : { look: scores }),
     ...compared,
+    ...(only === undefined ? {} : { only: [...only] }),
   };
-  fs.writeText(join(dir, VERIFY_FILE), serializeJson(file));
+  if (only === undefined) {
+    // What this run fixed, against the last whole run before its answer is written over. A run of
+    // a part of the kit records nothing: its answer is not kept, so each fix is recorded once.
+    if (loaded) {
+      recordKitFixes({
+        fs,
+        log: deps.fixLog,
+        dir,
+        place: `kits/${kitId}`,
+        loaded,
+        steps,
+        issues: file.issues,
+        files: tree,
+        at: file.at,
+      });
+    }
+    fs.writeText(join(dir, VERIFY_FILE), serializeJson(file));
+  }
   return file;
 }

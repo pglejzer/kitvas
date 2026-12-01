@@ -75,6 +75,17 @@ test('empty-next-step: silent with a sentence and an action, in other states and
   assert.deepEqual(run('ux/empty-next-step', inState([], 'empty', 'empty')), []);
 });
 
+test('a details to read more is no next step and no way out of an error', () => {
+  const more = node({ landmark: 'main', parent: 0, tag: 'summary', action: action('Details') });
+  const empty = run('ux/empty-next-step', inState([MAIN, copy(SENTENCE), more], 'empty', 'empty'));
+  assert.deepEqual(empty[0]?.message.params, { missing: 'action' });
+  const error = inState([MAIN, copy(SENTENCE), more], 'error', 'error-network');
+  assert.equal(run('ux/error-recovery', error).length, 1);
+  // A button beside it is the way out.
+  const retry = inState([MAIN, copy(SENTENCE), more, cta('Try again')], 'error', 'error-network');
+  assert.deepEqual(run('ux/error-recovery', retry), []);
+});
+
 test('empty-next-step: with no main, the whole page counts', () => {
   const nodes = [
     node({ text: text(SENTENCE) }),
@@ -395,6 +406,109 @@ test('state-shift: the links of a mapped list are measured against their own ite
   const baseline = inState(mappedNav([0, 0, 0]), 'baseline', 'filled');
   const same = inState(mappedNav([0, 0, 0]), 'empty', 'empty');
   assert.deepEqual(runStates('ux/state-shift', baseline, [same]), []);
+});
+
+test('loading-says-empty: text inside a form control or a label is no message about the result', () => {
+  const quiet = (nodes: FactNode[]) =>
+    run('ux/loading-says-empty', inState(nodes, 'loading', 'loading'));
+  const select = node({ tag: 'select', landmark: 'main', parent: 0 });
+  const option = node({
+    tag: 'option',
+    landmark: 'main',
+    parent: 1,
+    text: text('No results'),
+  });
+  assert.deepEqual(quiet([MAIN, select, option]), []);
+  const combo = node({ role: 'combobox', landmark: 'main', parent: 0 });
+  const listItem = node({ role: 'option', landmark: 'main', parent: 1, text: text('No results') });
+  assert.deepEqual(quiet([MAIN, combo, listItem]), []);
+  const label = node({ tag: 'label', landmark: 'main', parent: 0, text: text('No results') });
+  assert.deepEqual(quiet([MAIN, label]), []);
+});
+
+test('loading-says-empty: a paragraph that says no results in a loading state is still a fix', () => {
+  const found = run(
+    'ux/loading-says-empty',
+    inState([MAIN, copy('No results')], 'loading', 'loading'),
+  );
+  assert.deepEqual(
+    found.map((finding) => finding.severity),
+    ['fix'],
+  );
+});
+
+const FOOT_NAV = [navLink('Docs', null, 1), navLink('Blog', null, 1)];
+
+test('current-page: a navigation inside the footer has no current page to mark', () => {
+  const footer = node({ tag: 'footer', landmark: 'contentinfo' });
+  const nav = node({ tag: 'nav', landmark: 'navigation', parent: 0 });
+  assert.deepEqual(run('ux/current-page', visit(page([footer, nav, ...FOOT_NAV]))), []);
+});
+
+test('current-page: the main navigation in the header without a current item is still reported', () => {
+  const header = node({ tag: 'header', landmark: 'banner' });
+  const nav = node({ tag: 'nav', landmark: 'navigation', parent: 0 });
+  assert.equal(run('ux/current-page', visit(page([header, nav, ...FOOT_NAV]))).length, 1);
+});
+
+test('state-shift: what stands in the footer moves with the content above it, only the header is held', () => {
+  const footer = (y: number) =>
+    node({
+      ks: 's/Foot:footer',
+      ownKs: true,
+      tag: 'footer',
+      landmark: 'contentinfo',
+      box: [0, y, 390, 60],
+    });
+  const footNav = (y: number) =>
+    node({
+      ks: 's/Foot:footer/nav',
+      ownKs: true,
+      tag: 'nav',
+      parent: 1,
+      landmark: 'navigation',
+      box: [0, y, 390, 40],
+    });
+  const baseline = inState([header(), footer(300), footNav(300)], 'baseline', 'filled');
+  const shorter = inState([header(8), footer(200), footNav(200)], 'loading', 'loading');
+  const found = runStates('ux/state-shift', baseline, [shorter]);
+  assert.deepEqual(
+    found.map((finding) => finding.element),
+    ['s/Head:header'],
+  );
+});
+
+test('error-recovery: an action inside a form in main is an action of main', () => {
+  const form = node({ tag: 'form', landmark: 'form', parent: 0 });
+  const retry = node({ tag: 'button', landmark: 'form', parent: 1, action: action('Try again') });
+  assert.deepEqual(run('ux/error-recovery', inState([MAIN, form, retry], 'error', 'error')), []);
+});
+
+test('error-recovery: an action only in the header is not an action of main', () => {
+  const header = node({ tag: 'header', landmark: 'banner' });
+  const menu = node({ tag: 'button', landmark: 'banner', parent: 1, action: action('Menu') });
+  const found = run('ux/error-recovery', inState([MAIN, header, menu], 'error', 'error'));
+  assert.equal(found.length, 1);
+});
+
+test('empty-next-step: a sentence and an action inside a form in main count', () => {
+  const form = node({ tag: 'form', landmark: 'form', parent: 0 });
+  const sentence = node({ landmark: 'form', parent: 1, text: text(SENTENCE) });
+  const add = node({ tag: 'button', landmark: 'form', parent: 1, action: action('Add order') });
+  assert.deepEqual(
+    run('ux/empty-next-step', inState([MAIN, form, sentence, add], 'empty', 'empty')),
+    [],
+  );
+});
+
+test('empty-next-step: an action only in the header still leaves main without a next step', () => {
+  const header = node({ tag: 'header', landmark: 'banner' });
+  const menu = node({ tag: 'button', landmark: 'banner', parent: 1, action: action('Menu') });
+  const found = run(
+    'ux/empty-next-step',
+    inState([MAIN, header, menu, copy(SENTENCE)], 'empty', 'empty'),
+  );
+  assert.deepEqual(found[0]?.message.params, { missing: 'action' });
 });
 
 test('state-shift: a mapped link that moves is still reported, and a missing n-th link is silent', () => {

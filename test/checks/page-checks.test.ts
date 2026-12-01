@@ -18,6 +18,8 @@ const CLEAN: PageReport = {
   deep: null,
   contrastUnsure: [],
   craft: null,
+  views: [],
+  leftOut: { forms: 0, views: 0 },
 };
 
 function fakeBrowser(report: Partial<PageReport> = {}) {
@@ -47,7 +49,7 @@ test('every state is visited at both widths and a screenshot is listed for each'
         id: 'image-alt',
         impact: 'critical',
         help: 'Images must have alternative text',
-        nodes: [{ element: 'sections/Hero:section/h1', summary: 'Add alt text.' }],
+        nodes: [{ element: 'sections/Hero:section/h1', summary: 'Add alt text.', guard: false }],
       },
     ],
   });

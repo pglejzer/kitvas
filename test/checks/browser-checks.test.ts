@@ -20,7 +20,7 @@ import {
   type VisitRule,
   visitPlan,
 } from '../../src/checks/index.ts';
-import { fakeBrowser } from '../helpers/draft/checks.ts';
+import { fakeBrowser, t } from '../helpers/draft/checks.ts';
 import { node, page, text, visit } from './rules/facts.ts';
 
 const DIR = join('drafts', 'shop', 'v1');
@@ -30,11 +30,13 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   versionDir: DIR,
   states: ['filled'],
   ids: [],
+  sources: [],
   catalog: [BUTTON],
   deep: false,
   screen: null,
   baseline: 'filled',
   defaultState: 'filled',
+  t,
   ...over,
 });
 
@@ -86,10 +88,10 @@ test('every state is visited at 390 with reflow and at 1280 with a screenshot, a
     fake.visits.map((one) => [one.state, one.width, one.height, one.passes]),
     [
       ['filled', 390, 844, ['reflow', 'focus', 'states', 'spacing']],
-      ['filled', 1280, 900, ['focus', 'states', 'spacing', 'press']],
+      ['filled', 1280, 900, ['focus', 'states', 'spacing', 'press', 'forms']],
       ['filled', 768, 1024, []],
       ['empty', 390, 844, ['reflow', 'focus', 'states', 'spacing']],
-      ['empty', 1280, 900, ['focus', 'states', 'spacing', 'press']],
+      ['empty', 1280, 900, ['focus', 'states', 'spacing', 'press', 'forms']],
       ['empty', 768, 1024, []],
     ],
   );
@@ -155,7 +157,7 @@ test('deep adds its pass at 390 and 1280, and the deep widths with no pass and n
     visitPlan(true).map((plan) => [plan.width, plan.height, plan.passes, plan.shot]),
     [
       [390, 844, ['reflow', 'focus', 'states', 'spacing', 'deep'], true],
-      [1280, 900, ['focus', 'states', 'spacing', 'press', 'deep'], true],
+      [1280, 900, ['focus', 'states', 'spacing', 'press', 'forms', 'deep', 'views'], true],
       [768, 1024, [], false],
       [1024, 768, [], false],
       [1440, 900, [], false],
@@ -427,4 +429,127 @@ test('runRules: deep widths take only their rules and no deep rule; states group
   // 390 has a baseline and one other state; 1280 has no visit at all.
   assert.deepEqual(widths, [390, 1]);
   assert.equal(findings.length, 5);
+});
+
+/** The passes that use the page: they change it, so each runs once a state. */
+const USES = ['press', 'forms', 'views'];
+
+test('the uses run once a state at 1280: press and forms always, views with --deep, none for an option value', async () => {
+  const usesOf = async (deep: boolean) => {
+    const fake = fakeBrowser();
+    const columns = {
+      id: 'columns',
+      label: 'Columns',
+      default: '3',
+      values: [
+        { id: '2', label: '2' },
+        { id: '3', label: '3' },
+      ],
+    };
+    await browserChecks(fake.browser, input({ deep, options: [columns] }), NO_RULES);
+    return fake.visits
+      .filter((one) => one.width === 1280)
+      .map((one) => [one.options, one.passes.filter((pass) => USES.includes(pass))]);
+  };
+  assert.deepEqual(await usesOf(false), [
+    [{}, ['press', 'forms']],
+    [{ columns: '2' }, []],
+  ]);
+  assert.deepEqual(await usesOf(true), [
+    [{}, ['press', 'forms', 'views']],
+    [{ columns: '2' }, []],
+  ]);
+});
+
+/** A message of the book: a view's finding is put into words inside the view's own. */
+const PRESSED = { key: 'checkRule.uxDeadControl', params: { name: 'Weekly' } };
+
+/** A visit rule that reports the first node of the facts it is given, when there is one. */
+const firstNode: VisitRule = {
+  id: 'ui/any',
+  run(given) {
+    if (given.facts.nodes.length === 0) return [];
+    return [
+      ruleFinding(given, {
+        rule: 'ui/any',
+        severity: 'review',
+        node: 0,
+        message: PRESSED,
+        hint: message,
+      }),
+    ];
+  },
+};
+
+test('a finding in a view a link opened says which view; without --deep no view is read', async () => {
+  const billing = (shown: Visit) =>
+    page([node({ ks: 'sections/Billing:table' })], { viewport: [shown.width, shown.height] });
+  // The fake gives a view only to a visit that asks for the views pass, as the browser does.
+  const answer = (shown: Visit) => ({
+    facts: factsOf(shown),
+    views: shown.passes.includes('views') ? [{ name: 'Billing', facts: billing(shown) }] : [],
+  });
+  const rules = { ...NO_RULES, visit: [firstNode] };
+  const deep = await browserChecks(fakeBrowser(answer).browser, input({ deep: true }), rules);
+  assert.deepEqual(
+    deep.findings.map((finding) => [
+      finding.message,
+      finding.element,
+      finding.states,
+      finding.widths,
+    ]),
+    [
+      [
+        {
+          key: 'checkRule.inView',
+          params: { view: 'Billing', message: t(PRESSED.key, PRESSED.params) },
+        },
+        'sections/Billing:table',
+        ['filled'],
+        [1280],
+      ],
+    ],
+  );
+  const normal = fakeBrowser(answer);
+  const plain = await browserChecks(normal.browser, input(), rules);
+  assert.deepEqual(plain.findings, []);
+  assert.ok(normal.visits.every((one) => !one.passes.includes('views')));
+});
+
+test('a finding the state shows already is not repeated for a view', async () => {
+  const nav = (shown: Visit) =>
+    page([node({ ks: 'sections/Nav:nav' })], { viewport: [shown.width, shown.height] });
+  const fake = fakeBrowser((shown) => ({
+    facts: nav(shown),
+    views: shown.passes.includes('views') ? [{ name: 'Billing', facts: nav(shown) }] : [],
+  }));
+  const rules = { ...NO_RULES, visit: [firstNode] };
+  const result = await browserChecks(fake.browser, input({ deep: true }), rules);
+  assert.deepEqual(
+    result.findings.map((finding) => [finding.message.key, finding.widths]),
+    [
+      [PRESSED.key, [390]],
+      [PRESSED.key, [1280]],
+    ],
+  );
+});
+
+test('what the caps of the uses left out is the most any visit left out, for the notes', async () => {
+  const fake = fakeBrowser((shown) => ({
+    facts: factsOf(shown),
+    leftOut:
+      shown.width !== 1280
+        ? { forms: 0, views: 0 }
+        : shown.state === 'filled'
+          ? { forms: 1, views: 2 }
+          : { forms: 3, views: 0 },
+  }));
+  const cut = await browserChecks(
+    fake.browser,
+    input({ states: ['filled', 'empty'], deep: true }),
+    NO_RULES,
+  );
+  assert.deepEqual(cut.leftOut, { forms: 3, views: 2 });
+  const whole = await browserChecks(fakeBrowser().browser, input(), NO_RULES);
+  assert.deepEqual(whole.leftOut, { forms: 0, views: 0 });
 });

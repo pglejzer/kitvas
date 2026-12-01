@@ -109,6 +109,78 @@ test('themes: ids are option values, attributes are class or data-…, and token
   );
 });
 
+const codeSource = (styles: string[]) => ({
+  type: 'code',
+  path: 'src/components',
+  styles,
+  urls: [],
+});
+
+test("a code source's styles may name a package's file", () => {
+  const raw = tinyKitJson();
+  raw.source = codeSource(['src/styles/shell.css', 'node_modules/some-icons/font/filled.css']);
+  const kit = parseKit(raw, 'tiny');
+  assert.equal(kit.source.type, 'code');
+  assert.deepEqual(kit.source.type === 'code' ? kit.source.styles : [], [
+    'src/styles/shell.css',
+    'node_modules/some-icons/font/filled.css',
+  ]);
+});
+
+test('a code source still refuses a style path that leaves the project', () => {
+  for (const path of ['../x.css', '/x.css', 'C:/x.css']) {
+    assert.match(
+      invalid((raw) => {
+        raw.source = codeSource([path]);
+      }),
+      /^source\.styles\.0:/,
+      path,
+    );
+  }
+});
+
+test("a component's own styles stay inside the project", () => {
+  assert.match(
+    invalid((raw) => {
+      raw.source = codeSource([]);
+      const [first] = raw.components as { project?: unknown }[];
+      assert.ok(first);
+      first.project = { files: ['src/button.html'], styles: ['node_modules/a/b.css'] };
+    }),
+    /^components\.0\.project\.styles\.0:/,
+  );
+});
+
+test("a style path may name a scoped package's file", () => {
+  const path = 'node_modules/@some-scope/icons/font.css';
+  const raw = tinyKitJson();
+  (raw.runtime as { styles: { files: string[] } }).styles.files = [path];
+  assert.deepEqual(parseKit(raw, 'tiny').runtime.styles.files, [path]);
+  const code = tinyKitJson();
+  code.source = codeSource([path]);
+  const kit = parseKit(code, 'tiny');
+  assert.deepEqual(kit.source.type === 'code' ? kit.source.styles : [], [path]);
+});
+
+test('a style path with a colon or a space is still refused', () => {
+  for (const path of ['node_modules/@some-scope/a:b.css', 'node_modules/some icons/a.css']) {
+    assert.match(
+      invalid((raw) => {
+        raw.source = codeSource([path]);
+      }),
+      /^source\.styles\.0:/,
+      path,
+    );
+    assert.match(
+      invalid((raw) => {
+        (raw.runtime as { styles: { files: string[] } }).styles.files = [path];
+      }),
+      /^runtime\.styles\.files\.0:/,
+      path,
+    );
+  }
+});
+
 test('accepts the package shape of icons and a provider', () => {
   const raw = tinyKitJson();
   raw.icons = {

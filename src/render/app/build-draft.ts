@@ -159,7 +159,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   };
 
   // The kit, the project's component folder and kitvas's runtime: the vendor part's inputs.
-  const fromProject = projectInputs(kit);
+  const fromProject = projectInputs(fs, kit);
   const kitInputs = (): string =>
     sourceHash(fs, {
       format: OUTPUT_FORMAT,

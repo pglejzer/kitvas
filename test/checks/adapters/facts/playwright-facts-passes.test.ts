@@ -75,7 +75,15 @@ test('the spacing pass reports only what the override made new', () => {
         ],
       },
     ),
-    { clipped: [7], overlapping: [4, 9] },
+    {
+      clipped: [7],
+      // Each new pair whole, so a rule can name both texts.
+      overlapping: [
+        [4, 6],
+        [4, 8],
+        [9, 11],
+      ],
+    },
   );
   assert.deepEqual(newProblems({ clipped: [], pairs: [] }, { clipped: [], pairs: [] }), {
     clipped: [],
@@ -170,6 +178,22 @@ test('the spacing override cuts off a fixed-height button; what was cut before i
   const cut = find(facts, 'cut').node.scroll;
   assert.ok(tight !== null && tight[2] <= tight[3] + 1, JSON.stringify(tight));
   assert.ok(cut !== null && cut[2] > cut[3] + 1, JSON.stringify(cut));
+});
+
+test('spacing names the text that is cut, not its box or hidden text; overlaps are pairs', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('spacing-cut.html', ['spacing']);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  assert.deepEqual(facts.spacing, {
+    clipped: [find(facts, 'cut-text').index],
+    overlapping: [[find(facts, 'note').index, find(facts, 'caption').index]],
+  });
+  // Before the override the box showed all of the paragraph; the hidden text was hidden already.
+  const box = find(facts, 'cut-box').node.scroll;
+  assert.ok(box !== null && box[2] <= box[3] + 1, JSON.stringify(box));
+  assert.equal(find(facts, 'offscreen').node.hidden, true);
 });
 
 test('a good page: nothing past 320 px, nothing cut off, every stop seen and uncovered', {

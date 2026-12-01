@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import type { FactNode, PageFacts } from '../../../../src/checks/domain/page/facts.ts';
+import type { FactNode, FieldFacts, PageFacts } from '../../../../src/checks/domain/page/facts.ts';
 import type { PageReport } from '../../../../src/checks/domain/page/page.ts';
 import type { BrowserSession, Pass } from '../../../../src/checks/ports/browser.ts';
 import { PLUGIN_ROOT } from '../../../../src/shared/index.ts';
@@ -15,6 +15,13 @@ const PAGES = join(PLUGIN_ROOT, 'test', 'fixtures', 'checks');
 /** The paragraph of text.html, as written there. */
 const PARAGRAPH =
   'Kitvas measures each paragraph by its line boxes, so the widest line of a text block is counted the way a reader sees it on screen.';
+/** The terminal of text-blocks.html: its four lines as whitespace collapses them, 200 characters. */
+const TERMINAL = [
+  '$ npm install --global example-cli',
+  'added 1214 packages, and audited 1215 packages in 19s',
+  '$ example-cli plugin add storefront@example-tools',
+  'Plugin storefront is ready. Run example-cli open to start it.',
+].join(' ');
 
 let session: BrowserSession | undefined;
 
@@ -52,6 +59,13 @@ function find(facts: PageFacts, id: string): { index: number; node: FactNode } {
   const node = facts.nodes[index];
   assert.ok(node, `no node #${id}`);
   return { index, node };
+}
+
+/** The field facts of the node with this id attribute. */
+function fieldOf(facts: PageFacts, id: string): FieldFacts {
+  const field = find(facts, id).node.field;
+  assert.ok(field, `#${id} is a field`);
+  return field;
 }
 
 test('a paragraph of three lines: its widest line within a character of a per-character count', {
@@ -105,11 +119,7 @@ test('fields are named by what shows: a visible label, a hidden one, aria, a pla
   const report = await visit('labels.html');
   if (report === undefined) return t.skip(NO_BROWSER);
   const facts = factsOf(report);
-  const field = (id: string) => {
-    const found = find(facts, id).node.field;
-    assert.ok(found, `#${id} is a field`);
-    return found;
-  };
+  const field = (id: string): FieldFacts => fieldOf(facts, id);
   const form = find(facts, 'form').index;
 
   const name = field('name');
@@ -239,7 +249,7 @@ test('a sticky header is a bar at the top one viewport down the page', {
   if (report === undefined) return t.skip(NO_BROWSER);
   const facts = factsOf(report);
   const bar = find(facts, 'bar');
-  assert.deepEqual(facts.fixed, [{ node: bar.index, edge: 'top', height: 80 }]);
+  assert.deepEqual(facts.fixed, [{ node: bar.index, edge: 'top', height: 80, top: 0 }]);
   assert.equal(bar.node.style.position, 'sticky');
   assert.equal(bar.node.landmark, 'banner');
   // The page was scrolled back before the walk's boxes were read by anything else.
@@ -254,10 +264,133 @@ test('text over a gradient is a node axe could not decide; plain text is not', {
   const facts = factsOf(report);
   const over = find(facts, 'over');
   assert.deepEqual(report.contrastUnsure, [
-    { node: over.index, element: 'sections/Hero:section/p' },
+    { node: over.index, element: 'sections/Hero:section/p', reason: 'bgGradient' },
   ]);
   assert.equal(facts.nodes[over.node.parent]?.style.backgroundImage, true);
   assert.equal(over.node.style.color, '#ffffffff');
+});
+
+test('a hidden native input behind a combobox is unreachable; a plain or focusable one is not', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('controls.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  // The system's form value: aria-hidden and out of the tab order, under its visible combobox.
+  assert.equal(fieldOf(facts, 'currency-value').unreachable, true);
+  assert.equal(find(facts, 'currency').node.field, null);
+  assert.equal(fieldOf(facts, 'plain').unreachable, false);
+  // Hidden from screen readers yet still a Tab stop: a person lands on it, so it is reachable.
+  assert.equal(fieldOf(facts, 'hidden-focusable').unreachable, false);
+});
+
+test('a checkbox knows it sits in a table row or a role="row"; one outside a row does not', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('controls.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  assert.deepEqual(
+    ['all-rows', 'row-check', 'card-check', 'remember'].map((id) => fieldOf(facts, id).inRow),
+    [true, true, true, false],
+  );
+});
+
+test("a group's visible label has a box; a visually hidden legend and no group give none", {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('controls.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  // Two inputs named by aria-label under the one label of their role="group".
+  const range = find(facts, 'range-label').node.box;
+  assert.deepEqual(
+    ['range-start', 'range-end'].map((id) => fieldOf(facts, id).groupLabelBox),
+    [range, range],
+  );
+  // A legend on screen.
+  assert.deepEqual(
+    fieldOf(facts, 'delivery-post').groupLabelBox,
+    find(facts, 'delivery-legend').node.box,
+  );
+  // The group is named, but only for screen readers.
+  const small = fieldOf(facts, 'size-small');
+  assert.deepEqual([small.groupName, small.groupLabelBox], ['Size', null]);
+  const plain = fieldOf(facts, 'plain');
+  assert.deepEqual([plain.group, plain.groupLabelBox], [-1, null]);
+});
+
+test('a summary is a button action named by its text, open or closed', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('controls.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  const read = (id: string) => {
+    const action = find(facts, id).node.action;
+    return [action?.kind, action?.name, action?.text, action?.href, action?.submit];
+  };
+  assert.deepEqual(read('question-closed'), [
+    'button',
+    'Do I need an account?',
+    'Do I need an account?',
+    null,
+    false,
+  ]);
+  assert.deepEqual(read('question-open'), [
+    'button',
+    'What leaves my machine?',
+    'What leaves my machine?',
+    null,
+    false,
+  ]);
+  // The disclosure itself and what it shows are no actions.
+  assert.equal(find(facts, 'faq-open').node.action, null);
+  assert.equal(find(facts, 'answer').node.action, null);
+});
+
+test('the whole text is kept: a terminal of 200 characters, past the 80 of its sample', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('text-blocks.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const text = find(factsOf(report), 'terminal').node.text;
+  assert.ok(text, 'the terminal is a text block');
+  assert.equal(TERMINAL.length, 200);
+  assert.equal(text.chars, 200);
+  assert.equal(text.sample, TERMINAL.slice(0, 80));
+  // Its third line starts at the 90th character: only the whole text holds it.
+  assert.equal(text.whole, TERMINAL);
+});
+
+test("the text's range leaves the padding out: the heading's text starts 16 px inside its box", {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('text-blocks.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const day = find(factsOf(report), 'day').node;
+  assert.ok(day.text, 'the heading is a text block');
+  assert.equal(day.box[0], 8);
+  const range = day.text.range;
+  assert.ok(Array.isArray(range), `no range: ${JSON.stringify(day.text)}`);
+  assert.equal(range[0], 24);
+  // The text lies inside the box less its padding, and "Today" is narrower than that.
+  assert.ok(range[0] + range[2] <= day.box[0] + day.box[2] - 16, JSON.stringify([range, day.box]));
+  assert.ok(range[1] >= day.box[1] && range[1] + range[3] <= day.box[1] + day.box[3]);
+});
+
+test('an absolute element that escapes its scroll box is named; one its box holds is not', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('escapes.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  // The entry's shape: the page scrolls sideways because of a visually hidden label.
+  assert.ok(facts.scrollWidth > 390, `the page does not scroll sideways: ${facts.scrollWidth}`);
+  // `#kept` reaches as far, but its scroll box holds it: it is not listed.
+  assert.deepEqual(facts.escapes, [
+    { node: find(facts, 'escaper').index, scroller: find(facts, 'escape-scroll').index },
+  ]);
 });
 
 test('a page that does not load has no facts', { timeout: TEST_MS }, async (t) => {

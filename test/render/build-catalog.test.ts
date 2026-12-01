@@ -6,6 +6,7 @@ import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { loadKit } from '../../src/kit/index.ts';
 import {
   buildCatalog,
+  CATALOG_ENTRY,
   CATALOG_PAGE,
   CATALOG_STAMP,
   type CatalogReport,
@@ -72,6 +73,38 @@ test('each kit component written in an example gets an element id, a plain eleme
   }
 });
 
+test("says when a component's element ids cannot be read", async () => {
+  const kitsRoot = kitWith([button('Solid', '<Button>Save</Button>')]);
+  const dir = join(tempDir('kitvas-catalog-'), 'tiny');
+  const tools = renderTools();
+  // A compiled entry whose calls and source objects do not pair up: `readSites` answers undefined.
+  const bundler = {
+    ...tools.bundler,
+    transform: async (source: string, file: string): Promise<string | undefined> =>
+      file === CATALOG_ENTRY
+        ? 'jsxDEV("p", {}, void 0, false, void 0, this)'
+        : tools.bundler.transform(source, file),
+  };
+  try {
+    const report = await buildCatalog(
+      { kits: createFolderKitStore(kitsRoot), ...tools, bundler },
+      'tiny',
+      dir,
+    );
+    assert.equal(report.built, true);
+    assert.deepEqual(report.warnings, [
+      {
+        path: CATALOG_ENTRY,
+        key: 'renderIssue.idsUnreadable',
+        params: { file: CATALOG_ENTRY },
+      },
+    ]);
+  } finally {
+    await tools.bundler.dispose();
+    await tools.styles.dispose();
+  }
+});
+
 test('builds the page, the script, the sheet and the stamp', async () => {
   const shop = workshop(kitWith([button('Solid', '<Button>Save</Button>')]));
   try {
@@ -83,6 +116,7 @@ test('builds the page, the script, the sheet and the stamp', async () => {
       shown: ['Button.1'],
       skipped: [],
       errors: [],
+      warnings: [],
       path: join(shop.dir, CATALOG_PAGE),
     });
     assert.ok(shop.read('html', 'index.html').includes('<title>Tiny examples</title>'));

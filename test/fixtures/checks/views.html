@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Articles the page shows in place</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      .docs { display: flex; gap: 24px; padding: 16px; }
+      nav a { display: block; margin: 4px 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="docs" data-ks="sections/Docs:div">
+        <nav aria-label="Articles" data-ks="sections/Docs:div/nav">
+          <!-- The page handles these two itself: it shows the article in place. -->
+          <a href="docs/security" data-article="security" data-ks="sections/Docs:div/nav/security">Security</a>
+          <a href="docs/billing" data-article="billing" data-ks="sections/Docs:div/nav/billing">Billing</a>
+          <!-- These it leaves to the browser: another site, a new tab, another page. -->
+          <a href="https://example.com/" data-ks="sections/Docs:div/nav/away">Example site</a>
+          <a href="https://example.com/new" target="_blank" rel="noopener noreferrer" data-ks="sections/Docs:div/nav/tab">Opens a tab</a>
+          <a href="text.html" data-ks="sections/Docs:div/nav/other">Other page</a>
+        </nav>
+        <article data-ks="sections/Docs:div/article">
+          <h1 id="title" data-ks="sections/Docs:div/article/title">Quick start</h1>
+          <p id="body" data-ks="sections/Docs:div/article/body">Install the tool and open your first page.</p>
+        </article>
+      </div>
+    </div>
+    <script>
+      const ARTICLES = {
+        security: ['Security settings', 'Who can see each page, and how keys are kept.'],
+        billing: ['Billing and plans', 'What each plan costs and how to change it.'],
+      };
+      document.querySelector('nav').addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-article]');
+        if (link === null) return;
+        event.preventDefault();
+        const [title, body] = ARTICLES[link.dataset.article];
+        document.getElementById('title').textContent = title;
+        document.getElementById('body').textContent = body;
+      });
+    </script>
+  </body>
+</html>

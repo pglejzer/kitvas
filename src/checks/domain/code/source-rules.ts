@@ -18,7 +18,7 @@ type Place = { line: number; column: number };
  * The text with comments as spaces (newlines kept, so places stay). Strings stay as they are, or
  * become spaces between their quotes with `blankStrings`. A quote in JSX text ends at the line end.
  */
-function masked(text: string, blankStrings: boolean): string {
+export function masked(text: string, blankStrings: boolean): string {
   let out = '';
   let i = 0;
   while (i < text.length) {

@@ -42,6 +42,10 @@ A component carries its strongest label; under its examples the kit page shows e
 
 The kit records the files of each component. When they change, `kitvas kit detect` and `kitvas kit show` name the component as out of date, and `/kitvas:learn` converts only those again. `kitvas kit verify <id> --current <Name>` marks a component that was looked at against the project as it is now and needed no change.
 
+`kitvas kit verify <id> --only <Name>[,<Name>…]` draws and compares only the named components, for a quick look after a change to them. A big kit takes minutes this way where the whole kit takes half an hour. The kit keeps the record of its last whole run.
+
+A whole `kit verify` compares its issues with the last whole run. kitvas keeps the problems a round fixed in `.kitvas/fixes.jsonl`: the rule, the place and the lines that changed. A problem counts as fixed only when a file it points to changed, and nothing is recorded after a failed schema, when a step ran in one run and not in the other, or for a run with `--only`. The file keeps the last 5,000 fixes, stays on your computer and is never sent. It is how the makers of kitvas find the fixes that repeat and turn them into rules (ADR 0110).
+
 ## Themes
 
 A kit may have themes, such as light and dark (ADR 0083). `tokens.themes` in `kit.json` lists them:

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Whole texts and where text starts</title>
+    <style>
+      body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      /* A list's group heading: its box starts 8 px from the edge, its text 16 px further in. */
+      #day { margin: 0 8px; padding: 4px 16px; font-size: 14px; line-height: 20px; background: #eef2f7; }
+      #terminal {
+        margin: 16px; padding: 12px; font: 14px/1.5 monospace; white-space: pre-wrap;
+        background: #1a1a1a; color: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section data-ks="sections/Inbox:section">
+        <h2 id="day" data-ks="sections/Inbox:section/h2">Today</h2>
+      </section>
+      <section data-ks="sections/Install:section">
+        <pre id="terminal" data-ks="sections/Install:section/pre">$ npm install --global example-cli
+added 1214 packages, and audited 1215 packages in 19s
+$ example-cli plugin add storefront@example-tools
+Plugin storefront is ready. Run example-cli open to start it.</pre>
+      </section>
+    </div>
+  </body>
+</html>

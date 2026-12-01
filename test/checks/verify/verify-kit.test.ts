@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
@@ -14,8 +14,9 @@ import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts'
 import { loadKit } from '../../../src/kit/index.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
 import { catalogDir, KitvasError } from '../../../src/shared/index.ts';
-import { copyKit, FIXTURE_KITS } from '../../helpers/kit/kits.ts';
+import { copyKit, FIXTURE_KITS, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
+import { keptLog } from '../fixes/support.ts';
 import {
   bundleError,
   type FakeBundler,
@@ -303,4 +304,92 @@ test('any other failure of the browser is not swallowed', async () => {
   };
   const shop = workshop({ browser: broken });
   await assert.rejects(verifyKit(shop.deps, 'tiny', shop.project), /the socket closed/);
+});
+
+/** The tiny kit with an example of `Icon` too, so a run can name one of two components. */
+function twoExamples(): string {
+  const root = copyKit('tiny');
+  const json = tinyKitJson();
+  const [, icon] = json.components as { examples?: unknown }[];
+  if (icon) icon.examples = [{ title: 'Check', code: '<Icon name="check" />', imports: ['Icon'] }];
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json));
+  return root;
+}
+
+test('with `only`, the browser opens the named components alone and nothing is saved', async () => {
+  const browser = fakeBrowser();
+  const shop = workshop({ kitsRoot: twoExamples(), browser });
+  const file = await verifyKit(shop.deps, 'tiny', shop.project, ['Icon']);
+  assert.deepEqual(
+    browser.asked.map((asked) => asked.search),
+    ['?example=Icon.1'],
+  );
+  assert.deepEqual(file.only, ['Icon']);
+  assert.equal(file.steps.render, 'passed');
+  // The record of the kit is the last whole run's: a part of the kit never replaces it.
+  assert.equal(shop.saved('tiny'), undefined);
+});
+
+test('twin: without `only` both components are opened and the answer is saved', async () => {
+  const browser = fakeBrowser();
+  const shop = workshop({ kitsRoot: twoExamples(), browser });
+  const file = await verifyKit(shop.deps, 'tiny', shop.project);
+  assert.deepEqual(
+    browser.asked.map((asked) => asked.search),
+    ['?example=Button.1', '?example=Icon.1'],
+  );
+  assert.equal(file.only, undefined);
+  assert.deepEqual(shop.saved('tiny'), file);
+});
+
+test('`only` with a name the kit lacks throws and opens no browser', async () => {
+  const browser = fakeBrowser();
+  const shop = workshop({ kitsRoot: twoExamples(), browser });
+  await assert.rejects(
+    verifyKit(shop.deps, 'tiny', shop.project, ['Icon', 'Nope']),
+    (error: unknown) => error instanceof KitvasError && error.code === 'KIT_COMPONENT_NOT_FOUND',
+  );
+  assert.equal(browser.opened, 0);
+});
+
+test('a run of named components records no fix', async () => {
+  const root = twoExamples();
+  const shop = workshop({
+    kitsRoot: root,
+    browser: fakeBrowser({ '?example=Icon.1': { example: 'failed' } }),
+  });
+  const log = keptLog();
+  shop.deps.fixLog = log;
+  const whole = await verifyKit(shop.deps, 'tiny', shop.project);
+  assert.deepEqual(
+    whole.issues.map((issue) => [issue.path, issue.key]),
+    [['components.1.examples.0', 'kitIssue.exampleNotShown']],
+  );
+
+  // The round mends the Icon's entry, and its example shows.
+  const kitJson = join(root, 'tiny', 'kit.json');
+  const text = readFileSync(kitJson, 'utf8');
+  writeFileSync(kitJson, text.replace('Shows an icon.', 'Shows one icon.'));
+  shop.deps.browser = fakeBrowser();
+  const part = await verifyKit(shop.deps, 'tiny', shop.project, ['Icon']);
+  assert.deepEqual(part.issues, []);
+  // Its answer is not kept, so the next whole run compares with the last whole one.
+  assert.deepEqual(log.fixes, []);
+
+  // Twin: the whole run that follows records the fix, once.
+  await verifyKit(shop.deps, 'tiny', shop.project);
+  assert.deepEqual(log.fixes, [
+    {
+      at: AT,
+      kind: 'verify',
+      place: 'kits/tiny',
+      kit: 'tiny',
+      source: 'builtin',
+      rule: 'kitIssue.exampleNotShown',
+      component: 'Icon',
+      detail: 'render',
+      file: 'kit.json#Icon',
+      lines: ['-  "description": "Shows an icon.",', '+  "description": "Shows one icon.",'],
+    },
+  ]);
 });

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>An absolute element out of its scroll box</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      #root { padding: 16px; }
+      section { margin: 0 0 24px; }
+      /* What the absolute label is placed against: outside the scroll box, or the scroll box itself. */
+      .holder, .positioned { position: relative; }
+      .scroll { overflow-x: auto; }
+      table { width: 900px; border-collapse: collapse; }
+      th, td { width: 300px; padding: 8px; text-align: left; }
+      /* The visually hidden pattern with no offsets: it sits where its header cell is, past the edge. */
+      .offscreen {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section class="holder" data-ks="sections/People:section">
+        <div id="escape-scroll" class="scroll" data-ks="sections/People:section/div">
+          <table data-ks="sections/People:section/div/table">
+            <thead>
+              <tr><th>Name</th><th>Role</th><th><span id="escaper" class="offscreen">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Ada Park</td><td>Admin</td><td>Edit</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section data-ks="sections/Teams:section">
+        <div id="kept-scroll" class="scroll positioned" data-ks="sections/Teams:section/div">
+          <table data-ks="sections/Teams:section/div/table">
+            <thead>
+              <tr><th>Team</th><th>Lead</th><th><span id="kept" class="offscreen">Actions</span></th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Design</td><td>Sam Lee</td><td>Edit</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </body>
+</html>

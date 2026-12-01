@@ -22,6 +22,7 @@
     "browser-globals": "node scripts/browser-globals.ts",
     "sweep": "node --test test/edit/apply/carry-sweep.sweep.ts && node scripts/carry-sweep.ts",
     "sweep:layout": "node scripts/layout-sweep.ts",
+    "lessons": "node scripts/lessons.ts",
     "types": "tsc --noEmit",
     "check": "npm run lint && npm run types && npm run test:coverage && npm audit --audit-level=high"
   },

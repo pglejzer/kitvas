@@ -75,6 +75,50 @@ test("a section may import icons by name from the kit's icon package, and only f
   ]);
 });
 
+const SAMPLE = [
+  "import { Button } from '@kit';",
+  '',
+  'const SAMPLE = `',
+  "import { setTimeout } from 'node:timers/promises';",
+  "import 'sample-setup';",
+  '`;',
+  '',
+  'const OTHER = "x\\',
+  "import dayjs from 'dayjs';",
+  '";',
+  '',
+  '/*',
+  "import { Old } from 'old-package';",
+  '*/',
+].join('\n');
+
+test('an import line inside a template string or a block comment is no import of the draft', () => {
+  const findings = importFindings({
+    file: FILE,
+    text: SAMPLE,
+    components: new Set(['Button']),
+    iconPackage: null,
+  });
+  assert.deepEqual(
+    findings.map((finding) => [finding.rule, finding.line, finding.message.params]),
+    [],
+  );
+});
+
+test('twin: a real foreign import beside a code sample string is still reported, where it is', () => {
+  const text = [SAMPLE, "import lodash from 'lodash';"].join('\n');
+  const findings = importFindings({
+    file: FILE,
+    text,
+    components: new Set(['Button']),
+    iconPackage: null,
+  });
+  assert.deepEqual(
+    findings.map((finding) => [finding.rule, finding.line, finding.message.params]),
+    [['ds/foreign-import', SAMPLE.split('\n').length + 1, { source: 'lodash' }]],
+  );
+});
+
 const entry = (id: string, tag: string, line: number): IdEntry => ({
   id,
   file: FILE,

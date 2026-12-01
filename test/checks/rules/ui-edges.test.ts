@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { UI_EDGES_RULES } from '../../../src/checks/domain/rules/ui-edges.ts';
+import type { FactNode, FixedBar, NodeStyle, RawFinding } from '../../../src/checks/index.ts';
+import { node, page, text, visit } from './facts.ts';
+
+function run(id: string, nodes: FactNode[], fixed: FixedBar[] = [], width = 1280): RawFinding[] {
+  const rule = UI_EDGES_RULES.find((entry) => entry.id === id);
+  assert.ok(rule, id);
+  return rule.run(visit(page(nodes, { viewport: [width, 800], fixed })));
+}
+
+/** A section of the page's root holding one paragraph whose text starts at `left`. */
+function section(index: number, left: number, style: Partial<NodeStyle> = {}): FactNode[] {
+  const own = index * 2;
+  return [
+    node({ tag: 'section', ks: `sections/S${index}:section`, box: [0, index * 300, 1280, 280] }),
+    node({
+      tag: 'p',
+      parent: own,
+      ks: `sections/S${index}:section/p`,
+      box: [left, index * 300 + 20, 600, 60],
+      style,
+      text: {
+        ...text('Some text of the section', 2, 20),
+        range: [left, index * 300 + 20, 600, 60],
+      },
+    }),
+  ];
+}
+
+test('section-edges: a section at 40 px among two at 32 px is reported with both edges', () => {
+  const found = run('ui/section-edges', [...section(0, 40), ...section(1, 32), ...section(2, 32)]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.rule, 'ui/section-edges');
+  assert.equal(found[0]?.severity, 'review');
+  assert.equal(found[0]?.element, 'sections/S0:section');
+  assert.deepEqual(found[0]?.hint.params, { edge: 40, usual: 32 });
+});
+
+test('section-edges: sections that all start at 32 px give nothing', () => {
+  const nodes = [...section(0, 32), ...section(1, 32), ...section(2, 32)];
+  assert.deepEqual(run('ui/section-edges', nodes), []);
+});
+
+test('section-edges: a centred hero among sections at 32 px gives nothing', () => {
+  const hero = section(0, 300, { textAlign: 'center' });
+  const nodes = [...hero, ...section(1, 32), ...section(2, 32)];
+  assert.deepEqual(run('ui/section-edges', nodes), []);
+});
+
+test('section-edges: the offset is reported at a deep width as well', () => {
+  const nodes = [...section(0, 120), ...section(1, 32), ...section(2, 32)];
+  assert.equal(run('ui/section-edges', nodes, [], 1440).length, 1);
+});
+
+const bar = (node: number, top: number, height: number): FixedBar => ({
+  node,
+  edge: 'top',
+  height,
+  top,
+});
+
+test('sticky-gap: a bar at 76 under one 57 tall is reported with the 19 px', () => {
+  const nodes = [
+    node({ tag: 'header', ks: 'sections/Bars:header' }),
+    node({ tag: 'div', ks: 'sections/Bars:div' }),
+  ];
+  const found = run('ui/sticky-gap', nodes, [bar(0, 0, 57), bar(1, 76, 40)]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.rule, 'ui/sticky-gap');
+  assert.equal(found[0]?.severity, 'review');
+  assert.equal(found[0]?.element, 'sections/Bars:div');
+  assert.deepEqual(found[0]?.hint.params, { gap: 19 });
+});
+
+test('sticky-gap: bars that meet, and one at the window top, give nothing', () => {
+  const nodes = [node({ tag: 'header' }), node({ tag: 'div' })];
+  assert.deepEqual(run('ui/sticky-gap', nodes, [bar(0, 0, 57), bar(1, 57, 40)]), []);
+  assert.deepEqual(run('ui/sticky-gap', nodes, [bar(0, 0, 57)]), []);
+});
+
+test('sticky-gap: a floating button far under the top bar is no bar with a gap', () => {
+  const nodes = [
+    node({ tag: 'header', box: [0, 0, 1280, 57] }),
+    node({ tag: 'button', box: [1200, 700, 56, 56] }),
+  ];
+  const fixed: FixedBar[] = [bar(0, 0, 57), { node: 1, edge: 'other', height: 56, top: 700 }];
+  assert.deepEqual(run('ui/sticky-gap', nodes, fixed), []);
+});
+
+test('sticky-gap: a sticky side column that starts lower than the top bar is no bar with a gap', () => {
+  const nodes = [
+    node({ tag: 'header', box: [0, 0, 1280, 57] }),
+    node({ tag: 'aside', box: [0, 89, 240, 600] }),
+  ];
+  const fixed: FixedBar[] = [bar(0, 0, 57), { node: 1, edge: 'other', height: 600, top: 89 }];
+  assert.deepEqual(run('ui/sticky-gap', nodes, fixed), []);
+});
+
+test('sticky-gap: a wide toolbar 19 px under the top bar is reported when it is read as it is on a page', () => {
+  const nodes = [
+    node({ tag: 'header', box: [0, 0, 1280, 57] }),
+    node({ tag: 'div', ks: 'sections/Bars:div', box: [240, 76, 800, 40] }),
+  ];
+  const fixed: FixedBar[] = [bar(0, 0, 57), { node: 1, edge: 'other', height: 40, top: 76 }];
+  assert.deepEqual(
+    run('ui/sticky-gap', nodes, fixed).map((finding) => finding.hint.params),
+    [{ gap: 19 }],
+  );
+});
+
+/** A full-width block of the page at `top` whose one paragraph starts at `left`. */
+function block(
+  parent: number,
+  own: number,
+  top: number,
+  left: number,
+  tag = 'section',
+): FactNode[] {
+  return [
+    node({ tag, parent, ks: `sections/B${own}:${tag}`, box: [0, top, 1280, 200] }),
+    node({
+      tag: 'p',
+      parent: own,
+      box: [left, top + 20, 600, 60],
+      text: { ...text('Some text of the block', 2, 20), range: [left, top + 20, 600, 60] },
+    }),
+  ];
+}
+
+test('section-edges: a top bar and a footer that run to the window edge are not held to the column', () => {
+  const nodes = [
+    ...block(-1, 0, 0, 24, 'header'),
+    ...block(-1, 2, 200, 120),
+    ...block(-1, 4, 400, 120),
+    ...block(-1, 6, 600, 120),
+    ...block(-1, 8, 800, 24, 'footer'),
+  ];
+  assert.deepEqual(run('ui/section-edges', nodes, [], 1440), []);
+});
+
+test('section-edges: a side column and the content beside it are not sections to compare', () => {
+  const column = (own: number, box: FactNode['box'], left: number): FactNode[] => [
+    node({ tag: 'div', ks: `sections/C${own}:div`, box }),
+    node({
+      tag: 'p',
+      parent: own,
+      box: [left, box[1] + 20, 200, 60],
+      text: { ...text('Some text of the column', 2, 20), range: [left, box[1] + 20, 200, 60] },
+    }),
+  ];
+  const nodes = [
+    ...column(0, [0, 0, 240, 800], 16),
+    ...column(2, [240, 0, 520, 800], 272),
+    ...column(4, [760, 0, 520, 800], 792),
+    ...column(6, [0, 800, 240, 800], 16),
+  ];
+  assert.deepEqual(run('ui/section-edges', nodes), []);
+});
+
+test('section-edges: sections inside one wrapper of the page are compared like any others', () => {
+  const nodes = [
+    node({ tag: 'div', box: [0, 0, 1280, 600] }),
+    ...block(0, 1, 0, 40),
+    ...block(0, 3, 200, 32),
+    ...block(0, 5, 400, 32),
+  ];
+  const found = run('ui/section-edges', nodes);
+  assert.deepEqual(
+    found.map((finding) => [finding.element, finding.hint.params]),
+    [['sections/B1:section', { edge: 40, usual: 32 }]],
+  );
+});
+
+// The light `line` and `canvas` of a kit: 225,228,232 on 228,230,234 (1.03 to 1).
+const FAINT = { borderColor: '#e1e4e8ff', ground: '#e4e6eaff' };
+
+test('faint-divider: a 1 px border that is nearly the colour of its ground is reported', () => {
+  const rule = node({
+    tag: 'div',
+    ks: 'sections/Rail:div',
+    box: [0, 0, 400, 20],
+    style: { border: [0, 0, 1, 0], ...FAINT },
+  });
+  const found = run('ui/faint-divider', [rule]);
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.rule, 'ui/faint-divider');
+  assert.equal(found[0]?.severity, 'review');
+  assert.equal(found[0]?.element, 'sections/Rail:div');
+});
+
+test('faint-divider: a rule 1 px high painted in the faint colour is reported', () => {
+  // A node's ground holds its own fill, so the rule is held to what is behind it: its parent.
+  const canvas = node({ box: [0, 0, 400, 200], style: { ground: '#e4e6eaff' } });
+  const hr = node({
+    tag: 'hr',
+    parent: 0,
+    ks: 'sections/Rail:hr',
+    box: [0, 0, 400, 1],
+    style: { background: '#e1e4e8ff', ground: '#e1e4e8ff' },
+  });
+  const found = run('ui/faint-divider', [canvas, hr]);
+  assert.deepEqual(
+    found.map((finding) => finding.element),
+    ['sections/Rail:hr'],
+  );
+});
+
+test('faint-divider: a filled button whose border has the colour of its fill is no divider', () => {
+  const button = node({
+    tag: 'button',
+    box: [0, 0, 120, 36],
+    style: {
+      border: [1, 1, 1, 1],
+      borderColor: '#2563ebff',
+      background: '#2563ebff',
+      ground: '#2563ebff',
+    },
+  });
+  assert.deepEqual(run('ui/faint-divider', [button]), []);
+});
+
+test('faint-divider: the faint outline of a box on all four sides is no divider', () => {
+  const card = node({ box: [0, 0, 400, 100], style: { border: [1, 1, 1, 1], ...FAINT } });
+  assert.deepEqual(run('ui/faint-divider', [card]), []);
+});
+
+test('faint-divider: a quiet line that still reads on white gives nothing', () => {
+  // 229,231,235 on white is 1.24 to 1: the line most systems draw between rows.
+  const row = node({
+    box: [0, 0, 400, 40],
+    style: { border: [0, 0, 1, 0], borderColor: '#e5e7ebff', ground: '#ffffffff' },
+  });
+  assert.deepEqual(run('ui/faint-divider', [row]), []);
+});
+
+test('faint-divider: sixty rows with one faint line are one finding', () => {
+  const rows = Array.from({ length: 60 }, (_, index) =>
+    node({
+      ks: `sections/List:li/${index}`,
+      box: [0, index * 40, 400, 40],
+      style: { border: [0, 0, 1, 0], ...FAINT },
+    }),
+  );
+  const found = run('ui/faint-divider', rows);
+  assert.deepEqual(
+    found.map((finding) => finding.element),
+    ['sections/List:li/0'],
+  );
+});
+
+test('faint-divider: a line that reads on its ground gives nothing', () => {
+  const strong = node({
+    tag: 'div',
+    box: [0, 0, 400, 20],
+    style: { border: [0, 0, 1, 0], borderColor: '#767c88ff', ground: '#e4e6eaff' },
+  });
+  assert.deepEqual(run('ui/faint-divider', [strong]), []);
+  const hr = node({
+    tag: 'hr',
+    box: [0, 0, 400, 1],
+    style: { background: '#5a5f6bff', ground: '#ffffffff' },
+  });
+  assert.deepEqual(run('ui/faint-divider', [hr]), []);
+});
+
+test('faint-divider: a thick border is no divider', () => {
+  const card = node({
+    tag: 'div',
+    box: [0, 0, 400, 100],
+    style: { border: [4, 4, 4, 4], ...FAINT },
+  });
+  assert.deepEqual(run('ui/faint-divider', [card]), []);
+});

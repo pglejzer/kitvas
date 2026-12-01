@@ -214,6 +214,20 @@ export const UX_SAME_TEXT_LINKS = {
   key: 'uxSameTextLinks',
 } as const satisfies Guideline;
 
+export const UX_SAME_NAME = {
+  id: 'ux/same-name',
+  check: 'ux',
+  chapter: 'actions',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // Buttons of one name, each in its own row or item of one list or table, that make a finding.
+  thresholds: { minCount: 5 },
+  sources: [],
+  screens: null,
+  key: 'uxSameName',
+} as const satisfies Guideline;
+
 export const UX_HIDDEN_NAV = {
   id: 'ux/hidden-nav',
   check: 'ux',
@@ -279,6 +293,7 @@ export const UX_FLOW_GUIDELINES: readonly Guideline[] = [
   UX_DEAD_CONTROL,
   UX_LINK_TEXT,
   UX_SAME_TEXT_LINKS,
+  UX_SAME_NAME,
   UX_HIDDEN_NAV,
   UX_CURRENT_PAGE,
   UX_PLACEHOLDER_TEXT,

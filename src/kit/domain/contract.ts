@@ -30,8 +30,11 @@ export const CATEGORIES = [
 
 const kitId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
 const componentName = z.string().regex(/^[A-Z][A-Za-z0-9]*$/);
-/** A path inside the kit folder: relative, forward slashes, no `..`. */
-const relPath = z.string().regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9_./-]+$/);
+/**
+ * A relative path with forward slashes: no leading slash, no `..`, no drive letter. It names a
+ * file of the kit folder, or of a package in the project's `node_modules` (`@` for a scope).
+ */
+const relPath = z.string().regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9_@./-]+$/);
 const text = z.string().min(1);
 
 /**
@@ -301,8 +304,8 @@ export const KitSchema = z.strictObject({
     z.strictObject({
       type: z.literal('code'),
       path: projectPath,
-      /** Style files drawn with every original, in order. */
-      styles: z.array(projectPath).max(12).default([]),
+      /** Style files drawn with every original, in order: the project's or an installed package's. */
+      styles: z.array(relPath).max(12).default([]),
       shell: shellSchema.optional(),
       /** Pages for `kit scan`. */
       urls: z.array(z.string().regex(WEB_URL)).max(5).default([]),

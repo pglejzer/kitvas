@@ -33,11 +33,20 @@ test('values are written as CSS', () => {
     '#1d2025',
     'rgb(0 0 0 / 0.5)',
     '8px',
-    '0',
+    '0px',
     'Inter, "Segoe UI", sans-serif',
     '700',
     '120ms',
   ]);
+});
+
+test('a zero dimension keeps its unit', () => {
+  for (const unit of ['px', 'rem']) {
+    const zero = flattenTokens({ t: { $type: 'dimension', $value: { value: 0, unit } } });
+    const [token] = zero.tokens;
+    assert.ok(token);
+    assert.equal(formatTokenValue(token), `0${unit}`);
+  }
 });
 
 test('a zero duration keeps its unit', () => {
@@ -56,7 +65,7 @@ test('a kit without a map or themes has every token under :root', () => {
       '  --kit-color-accent: #1d2025;',
       '  --kit-color-veil: rgb(0 0 0 / 0.5);',
       '  --kit-space-sm: 8px;',
-      '  --kit-space-none: 0;',
+      '  --kit-space-none: 0px;',
       '  --kit-font-body: Inter, "Segoe UI", sans-serif;',
       '  --kit-font-weight-bold: 700;',
       '  --kit-motion-fast: 120ms;',
@@ -214,4 +223,18 @@ test('a variable no token gives is found once a file, with the name it was meant
   ]);
   const known = { 'components/A.module.css': '.a { color: var(--kit-color-brand); }' };
   assert.deepEqual(unknownTokenVars(known, kit), []);
+});
+
+test('a token name that ends at an interpolation is skipped', () => {
+  const kit: FlatToken[] = [{ path: ['color', 'brand'], type: 'number', value: 1 }];
+  const DOLLAR = '$';
+  const files = {
+    'components/Tone.tsx': [
+      `export const a = \`var(--kit-color-${DOLLAR}{tone})\`;`,
+      "export const b = 'var(--kit-color-nope)';",
+    ].join('\n'),
+  };
+  assert.deepEqual(unknownTokenVars(files, kit), [
+    { file: 'components/Tone.tsx', name: '--kit-color-nope', nearest: undefined },
+  ]);
 });

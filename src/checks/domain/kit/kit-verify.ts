@@ -81,6 +81,8 @@ export const VerifyFileSchema = z.strictObject({
   issues: z.array(IssueSchema),
   /** Notes such as "render and tokens need a browser", as message keys. */
   notes: z.array(z.string()),
+  /** The components the browser steps ran for, when the run was for a part of the kit. */
+  only: z.array(z.string()).optional(),
 });
 
 export type VerifyIssue = Zod.infer<typeof IssueSchema>;

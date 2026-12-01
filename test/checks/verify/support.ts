@@ -294,6 +294,7 @@ export const catalog = (over: Partial<CatalogReport> = {}): CatalogReport => ({
   shown: [],
   skipped: [],
   errors: [],
+  warnings: [],
   path: join(ACME_CATALOG, 'build', 'html', 'index.html'),
   ...over,
 });
@@ -426,7 +427,14 @@ export const frameOf = (
   nodes: LayerNode[] = buttonNodes(),
   outlines: PlacedRead[] = [],
   hosts: PlacedRead[] = [],
-): MeasuredFrame => ({ state, control, facts: layerFacts(nodes), outlines, hosts });
+): MeasuredFrame => ({
+  state,
+  control,
+  facts: layerFacts(nodes),
+  outlines,
+  hosts,
+  scripted: false,
+});
 
 type Measured = Extract<MeasureReport, { state: 'measured' }>;
 

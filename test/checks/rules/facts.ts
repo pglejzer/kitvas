@@ -64,9 +64,24 @@ export function node(part: NodePart = {}): FactNode {
   };
 }
 
-/** A text block: `chars` characters on `lines` lines, the widest holding `longest`. */
-export function text(sample: string, lines = 1, longest = sample.length): FactNode['text'] {
-  return { chars: sample.length, lines, longest, sample: sample.slice(0, 80) };
+/**
+ * A text block: `chars` characters on `lines` lines, the widest holding `longest`. Its range is
+ * the default node's box; a test about where the text starts spreads its own `range` over it.
+ */
+export function text(
+  sample: string,
+  lines = 1,
+  longest = sample.length,
+): NonNullable<FactNode['text']> {
+  return {
+    chars: sample.length,
+    lines,
+    longest,
+    sample: sample.slice(0, 80),
+    whole: sample,
+    range: [0, 0, 100, 20],
+    broken: null,
+  };
 }
 
 /** Facts of a 390 × 844 page holding these nodes, with no pass run. */
@@ -80,9 +95,12 @@ export function page(nodes: FactNode[], part: Partial<PageFacts> = {}): PageFact
     fixed: [],
     focus: [],
     reflow: null,
+    escapes: [],
     spacing: null,
     states: [],
     press: [],
+    pressLeft: null,
+    refused: [],
     ...part,
   };
 }
@@ -99,6 +117,8 @@ export const REPORT: PageReport = {
   deep: null,
   contrastUnsure: [],
   craft: null,
+  views: [],
+  leftOut: { forms: 0, views: 0 },
 };
 
 type VisitPart = Omit<Partial<VisitInput>, 'seen' | 'report'> & {

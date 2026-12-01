@@ -15,7 +15,7 @@ import {
 } from '../../../render/index.ts';
 import type { Drawn } from '../../domain/kit/compared.ts';
 import type { OriginalEntry, VerifyIssue } from '../../domain/kit/kit-verify.ts';
-import { lookScore, ORIGINAL_LINE } from '../../domain/kit/look-score.ts';
+import { lookScore, ORIGINAL_LINE, ORIGINAL_NOISE, quiet } from '../../domain/kit/look-score.ts';
 import { aroundPage, type Owner, usedElsewhere } from '../../domain/kit/original-around.ts';
 import {
   compareHosts,
@@ -62,7 +62,11 @@ export type OriginalInput = {
 
 export type OriginalResult = StepResult & { originals: OriginalEntry[]; drawn: Drawn[] };
 
-const ADVICE = new Set(['kitIssue.originalNotDrawn', 'kitIssue.originalPartial']);
+const ADVICE = new Set([
+  'kitIssue.originalNotDrawn',
+  'kitIssue.originalPartial',
+  'kitIssue.originalScripted',
+]);
 
 const label = (frame: MeasuredFrame): string =>
   frame.state === 'rest' ? 'rest' : `${frame.state} ${frame.control + 1}`;
@@ -230,6 +234,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       // One finding for a difference, with the states and widths it is in: a copy that is off by
       // a pixel is off in every state of every width, and is one fix.
       const differs = new Map<string, { diff: OriginalDiff; where: Map<number, string[]> }>();
+      // States only the copy's script sets, at any width: a static original never shows them (C6).
+      const scripted = new Set<string>();
       let partial: string[] = [];
       try {
         for (const width of widths) {
@@ -271,6 +277,10 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
           for (const [place, copyFrame] of mine.frames.entries()) {
             const originalFrame = theirs.frames[place];
             if (!originalFrame || label(originalFrame) !== label(copyFrame)) continue;
+            if (copyFrame.scripted && !originalFrame.scripted) {
+              scripted.add(label(copyFrame));
+              continue;
+            }
             const layers = compareLayers(copyFrame.facts, originalFrame.facts);
             const outlines = compareOutlines(copyFrame.outlines, originalFrame.outlines);
             const hosts = compareHosts(copyFrame.hosts, originalFrame.hosts);
@@ -293,7 +303,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
               params: { key, count: more },
             });
           }
-          const score = lookScore(theirs.pixels, mine.pixels);
+          const score = lookScore(theirs.pixels, quiet(theirs.pixels, mine.pixels, ORIGINAL_NOISE));
           if (score.score < ORIGINAL_LINE) {
             here.push({
               step: 'original',
@@ -349,6 +359,14 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
           path: at,
           key: 'kitIssue.originalDiffers',
           params: { key, ...diff, where: states.join('; ') },
+        });
+      }
+      if (scripted.size > 0) {
+        found.push({
+          step: 'original',
+          path: at,
+          key: 'kitIssue.originalScripted',
+          params: { key, count: scripted.size, states: [...scripted].join(', ') },
         });
       }
       found.push(...here);

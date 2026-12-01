@@ -316,6 +316,7 @@ test('build renders the examples of a kit into the project and a second run is c
     shown: ['Button.1'],
     skipped: [],
     errors: [],
+    warnings: [],
     path: page,
   });
   assert.ok(existsSync(page));
@@ -532,6 +533,28 @@ test('verify answers what the verify use case found, with a sentence per issue',
 
   await h.run('verify', '--json');
   assert.deepEqual(calls.at(-1), [cwd, 'kitvas-ui']);
+});
+
+test('verify --only hands the names on and says the run was for a part of the kit', async () => {
+  const asked: (readonly string[] | undefined)[] = [];
+  const h = harness({
+    cwd: tempProject(),
+    verify: (_project, _id, only) => {
+      asked.push(only);
+      return Promise.resolve(only === undefined ? PASSED : { ...PASSED, only: [...only] });
+    },
+  });
+  assert.equal(await h.run('verify', 'acme', '--only', 'Button, Card', '--json'), 0);
+  assert.deepEqual(asked, [['Button', 'Card']]);
+  assert.deepEqual(h.data('verify').only, ['Button', 'Card']);
+  await h.run('verify', 'acme', '--only', 'Button');
+  assert.equal(
+    h.out.at(-1)?.split('\n').at(-1),
+    'Only Button went through render, look and original. The record of the kit is its last whole run.',
+  );
+  // Without the flag the whole kit is verified.
+  await h.run('verify', 'acme', '--json');
+  assert.equal(asked.at(-1), undefined);
 });
 
 test('verify needs the workspace', async () => {

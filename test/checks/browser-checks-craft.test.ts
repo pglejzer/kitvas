@@ -16,7 +16,7 @@ import {
   type Visit,
   visitPlan,
 } from '../../src/checks/index.ts';
-import { fakeBrowser } from '../helpers/draft/checks.ts';
+import { fakeBrowser, t } from '../helpers/draft/checks.ts';
 import { page } from './rules/facts.ts';
 
 const DIR = join('drafts', 'mark', 'v1');
@@ -25,11 +25,13 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   versionDir: DIR,
   states: ['filled'],
   ids: [],
+  sources: [],
   catalog: [],
   deep: false,
   screen: null,
   baseline: 'filled',
   defaultState: 'filled',
+  t,
   ...over,
 });
 
@@ -120,7 +122,7 @@ test('a draft with no kind, a screen and a rework draft keep the screen plan', (
   // 390 and 1280 with their passes, then 768 with the width rules only (ADR 0074).
   assert.deepEqual(screen, [
     ['reflow', 'focus', 'states', 'spacing'],
-    ['focus', 'states', 'spacing', 'press'],
+    ['focus', 'states', 'spacing', 'press', 'forms'],
     [],
   ]);
   assert.deepEqual(

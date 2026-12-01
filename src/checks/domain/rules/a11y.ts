@@ -10,6 +10,7 @@ import {
   AUTOCOMPLETE_TYPES,
   AUTOCOMPLETE_WORDS,
 } from '../guidelines/a11y.ts';
+import { NON_TEXT_TYPES } from '../guidelines/ux-forms.ts';
 import type { FactNode, PageFacts } from '../page/facts.ts';
 import { contrast, parseColour } from './colour.ts';
 import { cutByScroller } from './geometry.ts';
@@ -101,12 +102,25 @@ const textSpacing: VisitRule = {
   run(input) {
     const spacing = input.facts.spacing;
     if (!spacing) return [];
+    const { nodes } = input.facts;
     const found: RawFinding[] = [];
-    const seen = new Set<number>();
-    for (const index of [...spacing.clipped, ...spacing.overlapping]) {
-      if (seen.has(index) || !input.facts.nodes[index]) continue;
-      seen.add(index);
+    for (const index of new Set(spacing.clipped)) {
+      if (!nodes[index]) continue;
       found.push(ruleFinding(input, at('a11y/text-spacing', 'fix', index, 'a11yTextSpacing')));
+    }
+    for (const [first, second] of spacing.overlapping) {
+      const a = nodes[first];
+      const b = nodes[second];
+      if (!a || !b) continue;
+      // The page's root names nothing a person can find: the finding sits on the other text.
+      const onFirst = second === 0 && first !== 0;
+      const params = { first: a.text?.sample ?? '', second: b.text?.sample ?? '' };
+      found.push(
+        ruleFinding(
+          input,
+          at('a11y/text-spacing', 'fix', onFirst ? first : second, 'a11yTextSpacingPair', params),
+        ),
+      );
     }
     return found;
   },
@@ -128,7 +142,14 @@ const focusHidden: VisitRule = {
   run(input) {
     const found: RawFinding[] = [];
     for (const stop of input.facts.focus) {
-      if (stop.covered === 'none' || !input.facts.nodes[stop.node]) continue;
+      const held = input.facts.nodes[stop.node];
+      if (stop.covered === 'none' || !held) continue;
+      // The pane that scrolls holds focus to be read with the keys: nothing hides it.
+      if (
+        ['auto', 'scroll'].some((v) => v === held.style.overflowX || v === held.style.overflowY)
+      ) {
+        continue;
+      }
       found.push(
         ruleFinding(
           input,
@@ -255,11 +276,18 @@ const focusContrast: VisitRule = {
     for (const stop of input.facts.focus) {
       if (stop.ring === null || stop.defaultRing || stop.ringGround === null) continue;
       if (!input.facts.nodes[stop.node]) continue;
-      if (contrast(stop.ring, stop.ringGround) >= ratio) continue;
+      const value = contrast(stop.ring, stop.ringGround);
+      if (value >= ratio) continue;
+      const hintParams = {
+        min: ratio,
+        ring: stop.ring.slice(0, 7),
+        ground: stop.ringGround.slice(0, 7),
+        ratio: value.toFixed(1),
+      };
       found.push(
         ruleFinding(
           input,
-          at('a11y/focus-contrast', 'fix', stop.node, 'a11yFocusContrast', {}, { min: ratio }),
+          at('a11y/focus-contrast', 'fix', stop.node, 'a11yFocusContrast', {}, hintParams),
         ),
       );
     }
@@ -279,7 +307,7 @@ const contrastUnsure: VisitRule = {
             'a11y/contrast-unsure',
             'review',
             entry.node >= 0 && input.facts.nodes[entry.node] ? entry.node : null,
-            'a11yContrastUnsure',
+            entry.reason === 'nonBmp' ? 'a11yContrastUnsureSymbol' : 'a11yContrastUnsure',
           ),
         ),
       );
@@ -322,7 +350,8 @@ const autocomplete: VisitRule = {
     input.facts.nodes.forEach((node, index) => {
       const field = node.field;
       if (field?.autocomplete.trim() !== '') return;
-      if (field.type === 'search' || node.landmark === 'search') return;
+      if (field.type === 'search' || NON_TEXT_TYPES.includes(field.type)) return;
+      if (node.landmark === 'search') return;
       const aboutUser =
         AUTOCOMPLETE_TYPES.includes(field.type) ||
         [...wordsOf(field.name), ...wordsOf(field.labelText)].some((word) =>

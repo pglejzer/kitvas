@@ -91,7 +91,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted |
 | [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0106 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
-| [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0096 |
+| [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0109 |
 | [0086](0086-shared-values.md) | Sections share what a person chose through shared values, held by the bundle's entry | 2026-11-26 | accepted, changed in part by ADR 0088 |
 | [0087](0087-select-list-in-the-page.md) | The Base kit's Select draws its list in the page | 2026-11-26 | accepted, changed in part by ADR 0090 |
 | [0088](0088-handoff-keeps-shared-values.md) | A hand-off to code keeps a version's shared values as the page's state | 2026-11-27 | accepted |
@@ -99,7 +99,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0091 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
 | [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
-| [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted |
+| [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0108 |
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
 | [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted |
@@ -112,3 +112,6 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
 | [0106](0106-a-theme-may-set-its-provider-s-props.md) | A theme may set its provider's props | 2026-11-30 | accepted |
 | [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted |
+| [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted |
+| [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
+| [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |

@@ -30,6 +30,7 @@ import { walkLayers } from '../layers/playwright-layers.ts';
 import { measurePage } from '../layers/playwright-measure.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
+import { BROWSER_ARGS } from './launch-args.ts';
 import { finishEntrances, settle } from './settle.ts';
 
 type Playwright = typeof import('playwright-core');
@@ -56,11 +57,14 @@ type AxeRead = { violations: AxeViolation[]; unsure: PageReport['contrastUnsure'
 
 /**
  * Runs in the page: axe, then the nearest element id around every node it reports. The
- * `color-contrast` results axe could not decide (text over images, gradients, overlays) are kept
- * as nodes of the facts walk (`window.__KITVAS_NODES__`); one outside the walk is left out.
+ * `color-contrast` results axe could not decide (text over images, gradients, overlays, symbols it
+ * does not measure) are kept as nodes of the facts walk (`window.__KITVAS_NODES__`), with axe's own
+ * reason; one outside the walk is left out. A node that is a focus guard by structure (empty,
+ * `aria-hidden="true"`, a tabindex and no box, as a system's focus manager puts around its parts)
+ * is marked.
  */
 async function runAxe(tags: string[]): Promise<AxeRead> {
-  type AxeNode = { element?: Element; failureSummary?: string };
+  type AxeNode = { element?: Element; failureSummary?: string; any?: { data?: unknown }[] };
   type AxeResult = { id: string; impact?: string | null; help: string; nodes: AxeNode[] };
   type AxeResults = { violations: AxeResult[]; incomplete: AxeResult[] };
   type Axe = { run(context: Document, options: object): Promise<AxeResults> };
@@ -74,13 +78,33 @@ async function runAxe(tags: string[]): Promise<AxeRead> {
   const idOf = (element: Element | undefined): string | null =>
     element?.closest('[data-ks]')?.getAttribute('data-ks') ?? null;
   const nodes = (window as unknown as { __KITVAS_NODES__?: Element[] }).__KITVAS_NODES__ ?? [];
+  /** The message key of the check that could not decide; '' when it gives none. */
+  const reasonOf = (node: AxeNode): string => {
+    for (const { data } of node.any ?? []) {
+      if (typeof data !== 'object' || data === null || !('messageKey' in data)) continue;
+      if (typeof data.messageKey === 'string') return data.messageKey;
+    }
+    return '';
+  };
+  const isGuard = (element: Element | undefined): boolean => {
+    if (element === undefined) return false;
+    const box = element.getBoundingClientRect();
+    return (
+      element.getAttribute('aria-hidden') === 'true' &&
+      element.hasAttribute('tabindex') &&
+      element.childElementCount === 0 &&
+      (element.textContent ?? '').trim() === '' &&
+      (box.width <= 1 || box.height <= 1)
+    );
+  };
   const unsure: AxeRead['unsure'] = [];
   for (const result of results.incomplete) {
     if (result.id !== 'color-contrast') continue;
-    for (const { element } of result.nodes) {
+    for (const axeNode of result.nodes) {
+      const { element } = axeNode;
       const node = element === undefined ? -1 : nodes.indexOf(element);
       if (node === -1 || unsure.some((entry) => entry.node === node)) continue;
-      unsure.push({ node, element: idOf(element) });
+      unsure.push({ node, element: idOf(element), reason: reasonOf(axeNode) });
     }
   }
   return {
@@ -91,16 +115,27 @@ async function runAxe(tags: string[]): Promise<AxeRead> {
       nodes: violation.nodes.map((node) => ({
         element: idOf(node.element),
         summary: node.failureSummary ?? '',
+        guard: isGuard(node.element),
       })),
     })),
     unsure,
   };
 }
 
-/** Runs in the page: what the JSX runtime recorded. */
-function readUsage(): unknown[] {
-  const store = (globalThis as { __KITVAS_USAGE__?: Map<string, unknown> }).__KITVAS_USAGE__;
-  return store ? [...store.values()] : [];
+/**
+ * Runs in the page: what the JSX runtime recorded, and whether this is still the page the facts
+ * walk read (a use may have left it for another).
+ */
+function readUsage(): { walked: boolean; records: unknown[] } {
+  const scope = globalThis as {
+    __KITVAS_USAGE__?: Map<string, unknown>;
+    __KITVAS_TOOLS__?: unknown;
+  };
+  const store = scope.__KITVAS_USAGE__;
+  return {
+    walked: scope.__KITVAS_TOOLS__ !== undefined,
+    records: store ? [...store.values()] : [],
+  };
 }
 
 /** Runs in the page. */
@@ -232,6 +267,8 @@ function createSession(
         deep: null,
         contrastUnsure: [],
         craft: null,
+        views: [],
+        leftOut: { forms: 0, views: 0 },
       };
       let listening = true;
       try {
@@ -266,7 +303,7 @@ function createSession(
         await page.evaluate(finishEntrances);
         await page.evaluate(settle);
         report.rendered = await page.evaluate(hasContent);
-        report.usage = (await page.evaluate(readUsage)) as UsageRecord[];
+        report.usage = (await page.evaluate(readUsage)).records as UsageRecord[];
         // The facts come first: axe and every pass name nodes by the walk's indexes. A walk that
         // fails leaves no facts, and the rules stay silent on this visit.
         report.facts = await measureFacts(page).catch(() => null);
@@ -283,7 +320,11 @@ function createSession(
         }
         if (card !== null) await writeCard(page, card);
         // Reflow, focus, deep and spacing change the page, so they come after the screenshot.
-        await runPasses(page, { width, height, passes }, report);
+        await runPasses(page, { width, height, passes }, report, () => measureFacts(page));
+        // The uses draw what only a control shows (a drawer, a view), so the usage is read again
+        // after them; a use that left the page leaves the first read, the draft's.
+        const used = await page.evaluate(readUsage).catch(() => null);
+        if (used?.walked === true) report.usage = used.records as UsageRecord[];
         // After deep: the craft pass draws clones over the page and takes them away again.
         if (passes.includes('craft')) {
           const subject = await boardSubject(page);
@@ -370,9 +411,8 @@ export function createPlaywrightBrowser({
       }
       for (const { name, channel } of CANDIDATES) {
         try {
-          const browser = await chromium.launch(
-            channel ? { channel, headless: true } : { headless: true },
-          );
+          const options = { headless: true, args: [...BROWSER_ARGS] };
+          const browser = await chromium.launch(channel ? { ...options, channel } : options);
           return createSession(name, browser, axeSource);
         } catch {
           // Not installed here: try the next one.

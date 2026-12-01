@@ -3,12 +3,15 @@
 // (`playwright-facts-walk.ts`) keeps its element list on the page as `window.__KITVAS_NODES__`, so
 // axe and the passes after it name the same nodes by the same indexes. Text blocks
 // (`playwright-facts-text.ts`) and controls (`playwright-facts-controls.ts`) are read over that
-// list, then the fixed and sticky bars one viewport down.
+// list, then the fixed and sticky bars one viewport down, and the absolute elements that escape
+// their scroll box (`playwright-facts-escapes.ts`).
 
 import { FACTS_NODE_CAP, type FixedBar, type PageFacts } from '../../domain/page/facts.ts';
 import { readControls } from './playwright-facts-controls.ts';
+import { readEscapes } from './playwright-facts-escapes.ts';
 import { readTexts } from './playwright-facts-text.ts';
 import { type FactsRoot, type FactsWindow, walkNodes } from './playwright-facts-walk.ts';
+import { SLACK } from './playwright-passes.ts';
 
 type Page = import('playwright-core').Page;
 
@@ -51,6 +54,7 @@ export async function readFixed(): Promise<FixedBar[]> {
       node,
       edge: rect.top <= 1 ? 'top' : rect.bottom >= window.innerHeight - 1 ? 'bottom' : 'other',
       height: Math.round((shownBottom - shownTop) * 100) / 100,
+      top: Math.round(rect.top * 100) / 100,
     });
   }
   window.scrollTo({ left: startX, top: startY, behavior: 'instant' });
@@ -73,7 +77,19 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     node.action = control.action;
     node.image = control.image;
   }
-  // The bars are a part of the facts a page can do without; they never cost the rest.
+  // The bars and the escapes are facts a page can do without; they never cost the rest.
   const fixed = await page.evaluate(readFixed).catch((): FixedBar[] => []);
-  return { ...walked, fixed, focus: [], reflow: null, spacing: null, states: [], press: [] };
+  const escapes = await page.evaluate(readEscapes, SLACK).catch((): PageFacts['escapes'] => []);
+  return {
+    ...walked,
+    fixed,
+    escapes,
+    focus: [],
+    reflow: null,
+    spacing: null,
+    states: [],
+    press: [],
+    pressLeft: null,
+    refused: [],
+  };
 }

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { createNodeBuildFs } from '../../src/render/adapters/node-build-fs.ts';
 import {
   importPath,
   joinSheets,
   mountProviders,
+  projectInputs,
   sameFiles,
 } from '../../src/render/app/project-kit.ts';
 import { acmeLoaded } from '../checks/verify/support.ts';
@@ -64,6 +66,52 @@ test('a provider’s props per theme reach the entry with their module paths', (
       ],
     },
   ]);
+});
+
+const slashed = (path: string): string => path.split('\\').join('/');
+
+/** An npm kit (`acme`) of a temp project whose providers and styles name files of the project. */
+function kitNamingProjectFiles() {
+  const project = tempProject([], {
+    'src/theme.ts': 'export const theme = {};\n',
+    'src/provider.tsx': 'export const Wrap = () => null;\n',
+    'src/fonts/fonts.css': '@font-face {}\n',
+  });
+  const loaded = acmeLoaded((json) => {
+    const runtime = json.runtime as Record<string, unknown>;
+    runtime.providers = [
+      {
+        import: { from: 'src/provider', name: 'Wrap' },
+        bindings: { theme: { from: 'src/theme', name: 'theme' } },
+      },
+      {
+        import: { from: '@acme/ui', name: 'AcmeProvider' },
+        bindings: { mode: { from: '@acme/ui/modes', name: 'dark' } },
+      },
+    ];
+    runtime.styles = {
+      files: [],
+      generated: 'none',
+      imports: ['@acme/ui/styles.css', 'src/fonts/fonts.css'],
+    };
+  });
+  return { project, loaded: { ...loaded, project } };
+}
+
+test('a project file kit.json names counts for the build: bindings, providers and style files', () => {
+  const { project, loaded } = kitNamingProjectFiles();
+  const files = projectInputs(fs, loaded).files.map(slashed);
+  for (const relPath of ['src/theme.ts', 'src/provider.tsx', 'src/fonts/fonts.css']) {
+    assert.ok(files.includes(slashed(join(project, ...relPath.split('/')))), relPath);
+  }
+});
+
+test('twin: a package a binding or a style import names is no project file; an untouched kit lists the same files twice', () => {
+  const { project, loaded } = kitNamingProjectFiles();
+  const files = projectInputs(fs, loaded).files.map(slashed);
+  assert.ok(!files.some((file) => file.includes('modes') || file.endsWith('styles.css')));
+  assert.ok(files.includes(slashed(join(project, 'node_modules', '@acme', 'ui', 'package.json'))));
+  assert.deepEqual(projectInputs(fs, loaded), projectInputs(fs, loaded));
 });
 
 test('sheets join in order without empty ones; file lists compare in order', () => {

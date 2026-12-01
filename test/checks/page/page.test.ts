@@ -43,6 +43,8 @@ const REPORT: PageReport = {
   deep: null,
   contrastUnsure: [],
   craft: null,
+  views: [],
+  leftOut: { forms: 0, views: 0 },
 };
 
 test('axe violations are placed at the nearest element; impact sets the severity', () => {
@@ -56,6 +58,7 @@ test('axe violations are placed at the nearest element; impact sets the severity
           {
             element: 'sections/Hero:section/img',
             summary: 'Fix any of the following:\n  Element does not have an alt attribute\n',
+            guard: false,
           },
         ],
       },
@@ -63,7 +66,7 @@ test('axe violations are placed at the nearest element; impact sets the severity
         id: 'list',
         impact: 'moderate',
         help: 'Lists are lists',
-        nodes: [{ element: null, summary: '' }],
+        nodes: [{ element: null, summary: '', guard: false }],
       },
     ],
     SEEN,
@@ -95,7 +98,7 @@ test('a node inside a kit component is a review with the kit hint; a plain eleme
     id: 'color-contrast',
     impact: 'serious',
     help: 'Contrast',
-    nodes: [{ element, summary: 'low' }],
+    nodes: [{ element, summary: 'low', guard: false }],
   });
   const [kit] = a11yFindings([violation('sections/Hero:section/Button')], SEEN);
   assert.equal(kit?.severity, 'review');
@@ -104,6 +107,40 @@ test('a node inside a kit component is a review with the kit hint; a plain eleme
   const [plain] = a11yFindings([violation('sections/Hero:section/img')], SEEN);
   assert.equal(plain?.severity, 'fix');
   assert.equal(plain?.hint.key, 'checkRule.tool');
+});
+
+test('a tree item inside a kit component is a review; the same violation on the draft is a fix', () => {
+  const violation = (element: string) => ({
+    id: 'label-content-name-mismatch',
+    impact: 'serious',
+    help: 'Elements must have their visible text as part of their accessible name',
+    nodes: [{ element, summary: 'src', guard: false }],
+  });
+  const [kit] = a11yFindings([violation('sections/Hero:section/Button')], SEEN);
+  assert.equal(kit?.severity, 'review');
+  assert.deepEqual(kit?.hint, { key: 'checkHint.kitInternal', params: { component: 'Button' } });
+  const [own] = a11yFindings([violation('sections/Hero:section/img')], SEEN);
+  assert.equal(own?.severity, 'fix');
+});
+
+test('a focus guard gives no finding; a focusable button inside an aria-hidden region is a fix', () => {
+  const nodes = (guard: boolean) => [
+    { element: 'sections/Hero:section/img', summary: 'Focusable content', guard },
+  ];
+  const violation = (guard: boolean) => ({
+    id: 'aria-hidden-focus',
+    impact: 'serious',
+    help: 'ARIA hidden element must not be focusable',
+    nodes: nodes(guard),
+  });
+  assert.deepEqual(a11yFindings([violation(true)], SEEN), []);
+  const [own] = a11yFindings([violation(false)], SEEN);
+  assert.deepEqual([own?.rule, own?.severity], ['a11y/aria-hidden-focus', 'fix']);
+  const mixed = a11yFindings(
+    [{ ...violation(false), nodes: [...nodes(true), ...nodes(true), ...nodes(false)] }],
+    SEEN,
+  );
+  assert.equal(mixed.length, 1);
 });
 
 test('the page itself: blank, errors, console and files that did not load', () => {

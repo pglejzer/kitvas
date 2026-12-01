@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text spacing: what is cut and what overlaps</title>
+    <style>
+      body { margin: 0; padding: 16px; font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      /*
+        Two lines of 20 px fill the 40 px box; the override's 1.5 makes them 48 px, so the box cuts
+        the paragraph's second line. The box holds no text of its own.
+      */
+      .cut-box { width: 320px; height: 40px; overflow: hidden; margin-bottom: 24px; }
+      #cut-text { margin: 0; font-size: 16px; line-height: 20px; }
+      .offscreen {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      /* The note ends at 40 px, where the caption is placed; with the override it reaches 48 px. */
+      .pair { position: relative; width: 320px; height: 80px; }
+      #note { font-size: 16px; line-height: 20px; }
+      #caption { position: absolute; left: 0; top: 40px; font-size: 16px; line-height: 20px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Notes:main">
+        <div id="cut-box" class="cut-box" data-ks="sections/Notes:main/box">
+          <p id="cut-text" data-ks="sections/Notes:main/box/p">Two lines at this spacing,<br />and cut off once it grows.</p>
+          <span id="offscreen" class="offscreen" data-ks="sections/Notes:main/box/span">Read by screen readers only</span>
+        </div>
+        <div class="pair" data-ks="sections/Notes:main/pair">
+          <div id="note" data-ks="sections/Notes:main/pair/note">A note of two lines<br />that grows into the caption.</div>
+          <div id="caption" data-ks="sections/Notes:main/pair/caption">Caption under the note</div>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

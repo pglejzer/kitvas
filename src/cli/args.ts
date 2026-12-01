@@ -90,7 +90,7 @@ export type Flags = {
   new: boolean;
   /** `handoff brief --fresh <words>`: the project is made by this hand-off; the words name its stack. */
   fresh: string | undefined;
-  /** `handoff env --only a,b`: the programs to ask for. */
+  /** `handoff env --only a,b`: the programs to ask for. `kit verify --only Button,Card`: the components the browser steps run for. */
   only: string | undefined;
 };
 

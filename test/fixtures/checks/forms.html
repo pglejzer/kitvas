@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forms the browser is asked about</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      form { margin: 0 0 24px; }
+      label { display: block; margin-top: 8px; }
+      button, input { font: inherit; padding: 4px 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Register:main">
+        <form id="register" data-ks="sections/Register:main/register">
+          <!-- The format it shows is not the one its pattern takes. -->
+          <label for="birth">Date of birth</label>
+          <input id="birth" name="birth" type="text" placeholder="yyyy-mm-dd" pattern="\d{1,2}/\d{1,2}/\d{4}" data-ks="sections/Register:main/register/birth" />
+          <!-- The format it shows is the one its pattern takes. -->
+          <label for="start">Start date</label>
+          <input id="start" name="start" type="text" placeholder="mm/dd/yyyy" pattern="\d{1,2}/\d{1,2}/\d{4}" data-ks="sections/Register:main/register/start" />
+          <!-- A pattern with no format shown: nothing says what a person would type. -->
+          <label for="currency">Currency code</label>
+          <input id="currency" name="currency" type="text" pattern="[A-Z]{3}" data-ks="sections/Register:main/register/currency" />
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required data-ks="sections/Register:main/register/email" />
+          <!-- Sends its form when Enter is pressed in it. -->
+          <label for="code">Invite code</label>
+          <input id="code" name="code" type="text" data-ks="sections/Register:main/register/code" />
+          <button type="submit" data-ks="sections/Register:main/register/submit">Register</button>
+        </form>
+
+        <form id="account" data-ks="sections/Register:main/account">
+          <label for="find">Find a team</label>
+          <input id="find" name="find" type="search" required data-ks="sections/Register:main/account/find" />
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" required pattern="\d{4}" value="secret1" autocomplete="current-password" data-ks="sections/Register:main/account/password" />
+          <label for="avatar">Picture</label>
+          <input id="avatar" name="avatar" type="file" required data-ks="sections/Register:main/account/avatar" />
+          <button type="submit" data-ks="sections/Register:main/account/submit">Sign in</button>
+        </form>
+      </main>
+    </div>
+    <script>
+      // Everything the page hears: a pass that sends, types or presses a key shows up here.
+      window.heard = [];
+      for (const form of document.querySelectorAll('form')) {
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          window.heard.push(`submit ${form.id}`);
+        });
+      }
+      for (const field of document.querySelectorAll('input')) {
+        for (const type of ['beforeinput', 'input', 'change', 'keydown', 'keyup']) {
+          field.addEventListener(type, () => window.heard.push(`${type} ${field.id}`));
+        }
+      }
+      document.getElementById('code').addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') document.getElementById('register').requestSubmit();
+      });
+      // A search that fetches as it is typed in.
+      document.getElementById('find').addEventListener('input', () => {
+        window.heard.push('fetch results');
+      });
+    </script>
+  </body>
+</html>

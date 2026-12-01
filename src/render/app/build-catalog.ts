@@ -10,7 +10,7 @@ import {
   syncGeneratedEntry,
   tokenSheet,
 } from '../../kit/index.ts';
-import { PLUGIN_ROOT } from '../../shared/index.ts';
+import { type Issue, PLUGIN_ROOT } from '../../shared/index.ts';
 import {
   CATALOG_ENTRY,
   type CatalogExample,
@@ -31,6 +31,7 @@ import { iconSheet } from '../domain/icon-sheet.ts';
 import { pageHtml } from '../domain/page.ts';
 import { idsLine } from '../domain/parts.ts';
 import type { BuildError } from '../domain/report.ts';
+import { readSites } from '../domain/sites.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 import type { Bundler } from '../ports/bundler.ts';
 import type { StylePipeline } from '../ports/style-pipeline.ts';
@@ -75,6 +76,8 @@ export type CatalogReport = {
   /** Example keys whose code does not parse. */
   skipped: string[];
   errors: BuildError[];
+  /** What the build could not do and went on without (element ids that cannot be read). */
+  warnings: Issue[];
   /** Absolute path of the page. */
   path: string;
 };
@@ -83,9 +86,9 @@ export type CatalogReport = {
  * Bump when the shape of the catalog output changes, so old outputs are rebuilt (6: element ids of
  * the examples; 7: Tailwind 4 classes read whole and the fonts of its sheet inlined; 8: a mapped
  * token keeps its own value where the system has no variable, and a provider's theme modules are
- * imported).
+ * imported; 9: element ids are read from an entry with an element on line 1000, 2000 and so on).
  */
-const CATALOG_FORMAT = 8;
+const CATALOG_FORMAT = 9;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');
@@ -103,7 +106,7 @@ function catalogHash(
   probe: string[],
   utilityFiles: string[],
 ): string {
-  const fromProject = projectInputs(loaded);
+  const fromProject = projectInputs(deps.fs, loaded);
   return sourceHash(deps.fs, {
     format: CATALOG_FORMAT,
     kitHash: loaded.hash,
@@ -154,6 +157,7 @@ export async function buildCatalog(
     shown: [],
     skipped: [],
     errors: [],
+    warnings: [],
     path: page,
   };
 
@@ -201,7 +205,15 @@ export async function buildCatalog(
   });
   // Every kit component written in an example gets an element id, as in a draft (W10).
   const compiled = await bundler.transform(source, CATALOG_ENTRY);
-  const ids = compiled === undefined ? {} : catalogMarks(source, compiled, examples, components);
+  const readable = compiled !== undefined && readSites(compiled) !== undefined;
+  const ids = readable ? catalogMarks(source, compiled, examples, components) : {};
+  if (!readable) {
+    report.warnings.push({
+      path: CATALOG_ENTRY,
+      key: 'renderIssue.idsUnreadable',
+      params: { file: CATALOG_ENTRY },
+    });
+  }
   const bundle = await bundler.bundle({
     workingDir: dir,
     entry: { name: CATALOG_ENTRY, source },

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A side menu with the current page, and disclosures</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/People:main">
+        <nav aria-label="Sections" data-ks="sections/People:main/nav">
+          <button id="overview" type="button" data-ks="sections/People:main/nav/overview">Overview</button>
+          <button id="people" type="button" aria-current="page" data-ks="sections/People:main/nav/people">People</button>
+          <button id="reports" type="button" aria-current="false" data-ks="sections/People:main/nav/reports">Reports</button>
+        </nav>
+        <h1 id="title" data-ks="sections/People:main/title">People</h1>
+        <details id="shipping" data-ks="sections/People:main/shipping">
+          <summary data-ks="sections/People:main/shipping/summary">Shipping</summary>
+          <p data-ks="sections/People:main/shipping/p">Ships in two days.</p>
+        </details>
+        <details id="returns" data-ks="sections/People:main/returns">
+          <summary data-ks="sections/People:main/returns/summary">Returns</summary>
+          <p data-ks="sections/People:main/returns/p">Thirty days to send it back.</p>
+        </details>
+        <p id="opened" data-ks="sections/People:main/opened">Nothing opened</p>
+      </main>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // The current page's item changes nothing when pressed, as a real menu's does.
+      for (const id of ['overview', 'reports']) {
+        byId(id).addEventListener('click', (event) => {
+          byId('title').textContent = event.currentTarget.textContent;
+        });
+      }
+      byId('returns').addEventListener('toggle', () => {
+        byId('opened').textContent = 'Returns opened';
+      });
+    </script>
+  </body>
+</html>

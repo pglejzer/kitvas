@@ -2,8 +2,9 @@
 // ui, ux and a11y rules over what each visit measured (ADR 0044).
 
 import { join } from 'node:path';
-import type { DraftOption } from '../../shared/index.ts';
+import type { DraftOption, Translate } from '../../shared/index.ts';
 import type { IdEntry } from '../domain/code/ids.ts';
+import type { SourceFile } from '../domain/code/source-rules.ts';
 import type { RawFinding, Shot } from '../domain/findings/finding.ts';
 import { MAX_FINDINGS_PER_RULE } from '../domain/guidelines/index.ts';
 import { DEEP_VIEWPORTS, TABLET_VIEWPORT } from '../domain/page/facts.ts';
@@ -37,6 +38,8 @@ export type BrowserInput = {
   versionDir: string;
   states: string[];
   ids: IdEntry[];
+  /** The draft's code files: the usage rule reads an element's opening tag in them. */
+  sources: SourceFile[];
   catalog: CatalogComponent[];
   /** `kitvas check --deep`: the stress passes and the deep widths. */
   deep: boolean;
@@ -50,6 +53,8 @@ export type BrowserInput = {
   kind?: 'screen' | 'rework' | 'craft';
   /** The version's options (plan 25); each value other than its default is visited once more. */
   options?: readonly DraftOption[];
+  /** Words a view's finding inside the message that says which view it was seen in. */
+  t: Translate;
 };
 
 export type BrowserResult = {
@@ -60,6 +65,8 @@ export type BrowserResult = {
   browser: string;
   /** Some visit measured only the first FACTS_NODE_CAP elements. */
   truncated: boolean;
+  /** The most forms and links the caps of the `forms` and `views` passes left out of one visit. */
+  leftOut: PageReport['leftOut'];
   /** Every visit that measured facts; the rework rules of `runChecks` read them. */
   visits: VisitInput[];
 };
@@ -86,14 +93,18 @@ export const BROWSER_RULES: BrowserRules = {
 /** One visit of a state: its size, its passes, and whether it gets a screenshot. */
 export type VisitPlan = { width: number; height: number; passes: Pass[]; shot: boolean };
 
+/** The passes that use the page: they change it for good, so each runs once a state. */
+const USES: readonly Pass[] = ['press', 'forms', 'views'];
+
 /**
- * A phone and a laptop with their passes (both `states`, only the laptop `press`), a tablet
- * measured only (ADR 0074), and with `deep` the deep widths, measured only. A craft
- * board gets the phone and the laptop with the `craft` pass alone, `deep` or not: it is a board of
- * sketches, not a screen to stress.
+ * A phone and a laptop with their passes (both `states`, only the laptop the uses: `press` and
+ * `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), and with `deep` the deep
+ * widths, measured only. A craft board gets the phone and the laptop with the `craft` pass alone,
+ * `deep` or not: it is a board of sketches, not a screen to stress.
  */
 export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'): VisitPlan[] {
   const extra: Pass[] = deep ? ['deep'] : [];
+  const views: Pass[] = deep ? ['views'] : [];
   const [phone, laptop] = VIEWPORTS;
   if (kind === 'craft') {
     return [
@@ -103,7 +114,11 @@ export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'):
   }
   const plan: VisitPlan[] = [
     { ...phone, passes: ['reflow', 'focus', 'states', 'spacing', ...extra], shot: true },
-    { ...laptop, passes: ['focus', 'states', 'spacing', 'press', ...extra], shot: true },
+    {
+      ...laptop,
+      passes: ['focus', 'states', 'spacing', 'press', 'forms', ...extra, ...views],
+      shot: true,
+    },
     { ...TABLET_VIEWPORT, passes: [], shot: false },
   ];
   if (!deep) return plan;
@@ -115,6 +130,18 @@ const isMainWidth = (width: number): boolean =>
 
 /** At most MAX_FINDINGS_PER_RULE findings of one rule from one run of it. */
 const capped = (found: RawFinding[]): RawFinding[] => found.slice(0, MAX_FINDINGS_PER_RULE);
+
+/** One finding of a kit component's own markup is all a person can do something about. */
+function onePerComponent(found: RawFinding[]): RawFinding[] {
+  const seen = new Set<unknown>();
+  return found.filter((finding) => {
+    if (finding.hint.key !== 'checkHint.kitInternal') return true;
+    const component = finding.hint.params.component;
+    if (seen.has(component)) return false;
+    seen.add(component);
+    return true;
+  });
+}
 
 /**
  * The rules over the visits that have facts. At the phone and laptop widths every visit rule
@@ -128,7 +155,9 @@ export function runRules(visits: readonly VisitInput[], rules: BrowserRules): Ra
   const atDeepWidth = rules.visit.filter((rule) => rules.deepWidth.includes(rule.id));
   for (const visit of visits) {
     const main = isMainWidth(visit.seen.width);
-    for (const rule of main ? rules.visit : atDeepWidth) findings.push(...capped(rule.run(visit)));
+    for (const rule of main ? rules.visit : atDeepWidth) {
+      findings.push(...capped(onePerComponent(rule.run(visit))));
+    }
     if (!main) continue;
     const { deep, craft } = visit.report;
     if (deep !== null) {
@@ -150,6 +179,32 @@ export function runRules(visits: readonly VisitInput[], rules: BrowserRules): Ra
   return findings;
 }
 
+/**
+ * The visit rules over each view a link opened from this visit, in words that say which view. A
+ * finding the visit has itself is no view's: it is left out. axe read the page, never a view, and
+ * its nodes are the visit's walk.
+ */
+function viewFindings(visit: VisitInput, rules: readonly VisitRule[], t: Translate): RawFinding[] {
+  if (visit.report.views.length === 0) return [];
+  const keyOf = (finding: RawFinding): string =>
+    JSON.stringify([finding.rule, finding.element, finding.message]);
+  const own = new Set(rules.flatMap((rule) => rule.run(visit)).map(keyOf));
+  return visit.report.views.flatMap(({ name, facts }) => {
+    const report = { ...visit.report, facts, contrastUnsure: [] };
+    const view: VisitInput = { ...visit, facts, report };
+    return rules
+      .flatMap((rule) => capped(onePerComponent(rule.run(view))))
+      .filter((finding) => !own.has(keyOf(finding)))
+      .map((finding) => ({
+        ...finding,
+        message: {
+          key: 'checkRule.inView',
+          params: { view: name, message: t(finding.message.key, finding.message.params) },
+        },
+      }));
+  });
+}
+
 /** One browser for the whole run, closed at the end whatever happens. */
 export async function browserChecks(
   browser: Browser,
@@ -161,6 +216,7 @@ export async function browserChecks(
   const shots: Shot[] = [];
   const visits: VisitInput[] = [];
   let truncated = false;
+  const leftOut = { forms: 0, views: 0 };
   const page = join(input.versionDir, 'build', 'html', 'index.html');
   const optionShots: OptionShot[] = [];
   /** The visits of each other value, kept apart: their rules run with the value as their option. */
@@ -190,6 +246,9 @@ export async function browserChecks(
         // The deep widths add the layout rules only; errors, axe and usage are the same page's.
         if (isMainWidth(width)) findings.push(...pageFindings(report, seen, input));
         if (screenshot !== null && report.shot) shots.push({ state, width, file });
+        // Every state shows the same forms and links: the note gives the most one visit left out.
+        leftOut.forms = Math.max(leftOut.forms, report.leftOut.forms);
+        leftOut.views = Math.max(leftOut.views, report.leftOut.views);
         // A page that did not load measured nothing: the runtime findings say why.
         if (report.facts === null) continue;
         if (report.facts.truncated) truncated = true;
@@ -209,8 +268,8 @@ export async function browserChecks(
     for (const other of others) {
       for (const { width, height, passes: planned, shot } of visitPlan(input.deep, input.kind)) {
         if (!shot) continue;
-        // The controls are used once per state; another value of an option keeps `states` only.
-        const passes = planned.filter((pass) => pass !== 'press');
+        // The page is used once per state; another value of an option keeps `states` only.
+        const passes = planned.filter((pass) => !USES.includes(pass));
         const stem = `build/shots/${input.baseline}-${width}`;
         const file = `${stem}.${other.id}-${other.value}.png`;
         const screenshot = join(input.versionDir, ...file.split('/'));
@@ -252,11 +311,12 @@ export async function browserChecks(
   // A craft board is laid out by kitvas: only the craft rules judge it, never the screen rules.
   const used = input.kind === 'craft' ? { ...rules, visit: [], states: [], deep: [] } : rules;
   findings.push(...runRules(visits, used));
+  for (const visit of visits) findings.push(...viewFindings(visit, used.visit, input.t));
   // A value's visits are no states: the rules that compare states never see them.
   for (const group of byValue.values()) {
     findings.push(...tagged(runRules(group.visits, { ...used, states: [] }), group.value));
   }
-  return { findings, shots, optionShots, browser: session.name, truncated, visits };
+  return { findings, shots, optionShots, browser: session.name, truncated, leftOut, visits };
 }
 
 /** One value of an option other than its default. */
@@ -291,6 +351,7 @@ function pageFindings(report: PageReport, seen: Seen, input: BrowserInput): RawF
       usage: report.usage,
       catalog: input.catalog,
       ids: input.ids,
+      sources: input.sources,
       state: seen.state,
       width: seen.width,
     }),

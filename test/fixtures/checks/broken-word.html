@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Where a line breaks</title>
+    <style>
+      body { margin: 0; font: 16px/24px Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      p { margin: 0 0 16px; }
+      /* A cell too narrow for its one long word: the browser cuts the word where the line ends. */
+      #cut { width: 70px; overflow-wrap: anywhere; }
+      /* The line ends at a hyphen, then at spaces: no word is cut. */
+      #hyphen { width: 70px; }
+      #plain { width: 300px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section data-ks="sections/Breaks:section">
+        <p id="cut" data-ks="sections/Breaks:section/p">kitvascomposeextension</p>
+        <p id="hyphen" data-ks="sections/Breaks:section/p2">alpha beta-gamma delta</p>
+        <p id="plain" data-ks="sections/Breaks:section/p3">Every line of this paragraph ends at a space.</p>
+      </section>
+    </div>
+  </body>
+</html>

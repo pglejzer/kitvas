@@ -2,6 +2,8 @@
 // from a project's code) opened offline from disk, walked for its layers at rest and with each
 // control under a real pointer, with keyboard focus and pressed, and shot at rest. The page tools
 // are the ones the checks and the hand-off use: the facts walk, the states pass, the layer walk.
+// A root fixed to the window stands in the page first, and a state whose markup the page's script
+// changed is marked `scripted`.
 
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -78,6 +80,30 @@ function fontsReady(): Promise<null> {
  */
 function dropMarks(): void {
   for (const element of document.querySelectorAll('[data-ks]')) element.removeAttribute('data-ks');
+}
+
+/**
+ * Runs in the page: each root of the example (the first elements with a box under the root, through
+ * elements of `display: contents`) that is fixed to the window stands in the page instead, as its
+ * copy does. A fixed part deeper in a component is fixed on both pages and stays so.
+ */
+function standRoots(): void {
+  const visit = (parent: Element): void => {
+    for (const element of parent.children) {
+      if (getComputedStyle(element).display === 'contents') visit(element);
+      else if (element instanceof HTMLElement && getComputedStyle(element).position === 'fixed') {
+        element.style.setProperty('position', 'relative', 'important');
+        element.style.setProperty('inset', 'auto', 'important');
+      }
+    }
+  };
+  const root = document.getElementById('root');
+  if (root !== null) visit(root);
+}
+
+/** Runs in the page: the markup under the root, held against the markup at rest. */
+function rootMarkup(): string {
+  return document.getElementById('root')?.innerHTML ?? '';
 }
 
 /** Runs in the page: what stands in the root, and the mark a catalog example leaves. */
@@ -217,11 +243,17 @@ export async function measurePage(
     if (shown.mark === 'failed') return { state: 'failed', error: errors[0] ?? SAY.failed };
     if (shown.count === 0) return { state: 'failed', error: errors[0] ?? SAY.empty };
 
+    // Before anything is read, and before the markup at rest is kept: the inline style is markup.
+    await page.evaluate(standRoots);
     await page.evaluate(dropMarks);
     await page.evaluate(walkNodes, { cap: WALK_CAP, root: 'draft' as const });
     if (!(await page.evaluate(installLayerTools))) return { state: 'failed', error: SAY.tools };
+    // A state whose markup differs from rest's was set by the page's script, not by CSS (C6).
+    let atRest = '';
     const read = async (state: MeasureState, control: number): Promise<void> => {
       await page.evaluate(settle);
+      const markup = await page.evaluate(rootMarkup);
+      if (state === 'rest') atRest = markup;
       const raw = await page.evaluate(readLayers, {
         cap: LAYERS_NODE_CAP,
         visits: VISIT_CAP,
@@ -229,7 +261,8 @@ export async function measurePage(
         svgMax: LAYER_SVG_MAX,
       });
       const { outlines, hosts } = await page.evaluate(readPlaced, input.search === '');
-      frames.push({ state, control, facts: layerFacts(raw), outlines, hosts });
+      const scripted = markup !== atRest;
+      frames.push({ state, control, facts: layerFacts(raw), outlines, hosts, scripted });
     };
 
     // Motion off before anything is read, so a look is read where it ends, at rest too.
@@ -239,8 +272,11 @@ export async function measurePage(
       id: STYLE_ID,
     });
     await page.mouse.move(...AWAY);
-    await read('rest', -1);
+    // The shot comes before the markup at rest is kept: it hides the caret through each field's
+    // inline style and takes that back, which leaves an empty style attribute in the markup.
+    await page.evaluate(settle);
     png = await shoot(page, input.shot);
+    await read('rest', -1);
 
     for (let at = 0; at < controls; at += 1) {
       const point = await page.evaluate(aim, { at, middle: true });

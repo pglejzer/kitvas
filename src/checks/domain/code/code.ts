@@ -3,7 +3,7 @@
 
 import type { RawFinding } from '../findings/finding.ts';
 import type { IdEntry } from './ids.ts';
-import { placeOf } from './source-rules.ts';
+import { masked, placeOf } from './source-rules.ts';
 
 export type ImportInput = {
   /** Path inside the draft version: `src/tsx/sections/Hero.tsx`. */
@@ -65,9 +65,12 @@ function dsFinding(
 
 export function importFindings({ file, text, components, iconPackage }: ImportInput): RawFinding[] {
   const findings: RawFinding[] = [];
-  for (const match of text.matchAll(IMPORT)) {
-    const source = match[3] ?? '';
+  // Lines of a comment or a string (a code sample) are no imports; the masked text has the same
+  // offsets, with the strings blank, so each source is read back from the text itself.
+  for (const match of masked(text, true).matchAll(IMPORT)) {
     const start = match.index ?? 0;
+    const end = start + match[0].length - 1;
+    const source = text.slice(end - (match[3] ?? '').length, end);
     if (!allowed(source, iconPackage)) {
       findings.push(
         dsFinding(

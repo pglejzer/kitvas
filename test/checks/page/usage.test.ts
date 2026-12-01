@@ -63,6 +63,7 @@ test('rendered kit components are held to the catalog', () => {
     ],
     catalog: CATALOG,
     ids: IDS,
+    sources: [],
     state: 'empty',
     width: 1280,
   });
@@ -125,6 +126,59 @@ test('rendered kit components are held to the catalog', () => {
   assert.deepEqual(findings[3]?.hint, { key: 'checkHint.notInCatalog', params: {} });
 });
 
+/** `Button` written at line 9, column 7 of FILE with the tag text it is given. */
+const sourceWith = (tag: string): { file: string; text: string }[] => [
+  { file: FILE, text: `${'\n'.repeat(8)}      ${tag}\n` },
+];
+
+const unknownProps = (
+  props: Record<string, string | number | boolean | null>,
+  tag: string,
+): unknown[] =>
+  usageFindings({
+    usage: [{ id: 'sections/Hero:section/Button', component: 'Button', props }],
+    catalog: CATALOG,
+    ids: IDS,
+    state: 'filled',
+    width: 1280,
+    sources: sourceWith(tag),
+  })
+    .filter((finding) => finding.rule === 'ds/unknown-prop')
+    .map((finding) => finding.message.params);
+
+test('props a render prop hands over and the draft spreads are not the maker’s', () => {
+  const props = { children: 'Open', tabIndex: 0, onKeyDown: null, role: 'button' };
+  assert.deepEqual(unknownProps(props, '<Button {...anchorProps}>Open</Button>'), []);
+});
+
+test('twin: an unknown prop written by name beside a spread is still reported, the spread’s are not', () => {
+  const props = { children: 'Open', tabIndex: 0, sizes: 'x' };
+  assert.deepEqual(unknownProps(props, '<Button {...anchorProps} sizes="x">Open</Button>'), [
+    { component: 'Button', prop: 'sizes' },
+  ]);
+});
+
+test('twin: with no spread on the tag every unknown prop is the maker’s', () => {
+  const props = { children: 'Open', tabIndex: 0 };
+  assert.deepEqual(unknownProps(props, '<Button tabIndex={0}>Open</Button>'), [
+    { component: 'Button', prop: 'tabIndex' },
+  ]);
+});
+
+test('a record of a part gives no usage finding; an unknown top-level component is still not in the catalog', () => {
+  const run = (component: string) =>
+    usageFindings({
+      usage: [{ id: 'sections/Hero:section/Toolbar', component, props: { sizes: 'x' } }],
+      catalog: CATALOG,
+      ids: IDS,
+      sources: [],
+      state: 'filled',
+      width: 1280,
+    }).map((finding) => [finding.rule, finding.message.params]);
+  assert.deepEqual(run('Button.Item'), []);
+  assert.deepEqual(run('Toolbar'), [['ds/not-in-catalog', { name: 'Toolbar' }]]);
+});
+
 test('the prop a kit names as polymorphic is known without being listed in props', () => {
   const catalog: CatalogComponent[] = [
     {
@@ -138,7 +192,14 @@ test('the prop a kit names as polymorphic is known without being listed in props
   const usage = [
     { id: 'sections/Hero:section/Button', component: 'Button', props: { component: 'a', as: 'a' } },
   ];
-  const found = usageFindings({ usage, catalog, ids: IDS, state: 'filled', width: 1280 });
+  const found = usageFindings({
+    usage,
+    catalog,
+    ids: IDS,
+    sources: [],
+    state: 'filled',
+    width: 1280,
+  });
   assert.deepEqual(
     found.map((finding) => [finding.rule, finding.message.params]),
     [['ds/unknown-prop', { component: 'Button', prop: 'as' }]],

@@ -36,6 +36,8 @@ export function unknownTokenVars(
     const named = new Set<string>();
     for (const use of text.matchAll(KIT_VAR_USE)) {
       const name = use[1] ?? '';
+      // A name that ends where an interpolation starts is built at run time: it is no name yet.
+      if (text.startsWith('${', use.index + use[0].length)) continue;
       if (known.has(name) || named.has(name)) continue;
       named.add(name);
       const meant = `--kit-${kebab(name.slice('--kit-'.length))}`;
@@ -65,7 +67,6 @@ export function formatTokenValue(token: FlatToken): string {
       return `rgb(${byte(red)} ${byte(green)} ${byte(blue)} / ${alpha})`;
     }
     case 'dimension':
-      return token.value.value === 0 ? '0' : `${token.value.value}${token.value.unit}`;
     case 'duration':
       return `${token.value.value}${token.value.unit}`;
     case 'fontFamily':

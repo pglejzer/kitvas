@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { createBrowserInstaller } from './checks/adapters/browser/browser-installer.ts';
 import { createPlaywrightBrowser } from './checks/adapters/browser/playwright-browser.ts';
 import { createPlaywrightHost } from './checks/adapters/browser/playwright-host.ts';
+import { createFileFixLog } from './checks/adapters/fixes/file-fix-log.ts';
 import { createTscChecker } from './checks/adapters/tsc-checker.ts';
 import {
   cropKit,
@@ -223,7 +224,7 @@ export function main(argv: string[]): Promise<number> {
       ...(shared ? { shared } : {}),
     });
   const types = () => createTscChecker({ roots: defaultDepRoots() });
-  const verify = async (project: string, id: string) => {
+  const verify = async (project: string, id: string, only?: readonly string[]) => {
     const tools = render();
     try {
       return await verifyKit(
@@ -242,10 +243,13 @@ export function main(argv: string[]): Promise<number> {
           }),
           types: types(),
           browser: browser(),
+          // The problems a whole run fixed, kept in the project's `.kitvas/` (ADR 0110).
+          fixLog: createFileFixLog(workspaceDir(project)),
           now: () => new Date(),
         },
         id,
         project,
+        only,
       );
     } finally {
       await disposeRenderTools(tools);
@@ -417,7 +421,13 @@ export function main(argv: string[]): Promise<number> {
     createContextCommand(drafts),
     createMapCommand(drafts),
     createBuildCommand({ ...drafts, render }),
-    createCheckCommand({ ...drafts, render, types, browser }),
+    createCheckCommand({
+      ...drafts,
+      render,
+      types,
+      browser,
+      fixLog: (project) => createFileFixLog(workspaceDir(project)),
+    }),
     createHandoffCommand({
       ...drafts,
       render,

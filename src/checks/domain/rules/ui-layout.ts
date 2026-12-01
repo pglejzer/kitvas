@@ -30,6 +30,8 @@ import {
 import type { VisitInput, VisitRule } from './types.ts';
 import { kitComponentOf, ruleFinding } from './types.ts';
 
+const SCROLLS = new Set(['auto', 'scroll']);
+
 const msg = (key: string, params: Record<string, string | number> = {}) => ({ key, params });
 
 /** The point lies in the box. */
@@ -96,13 +98,15 @@ const pageOverflow: VisitRule = {
     // past the edge only because it is, so reporting them would blame the wrong element.
     const starts = [...past].filter((index) => !past.has(facts.nodes[index]?.parent ?? -1));
     if (starts.length === 0) {
+      // No node is past the edge: an absolute one that left its scroll box stretches the page.
+      const escaped = facts.escapes[0]?.node ?? null;
       return [
         at(
           input,
           UI_PAGE_OVERFLOW.id,
-          null,
+          escaped,
           UI_PAGE_OVERFLOW.key,
-          { tag: 'html' },
+          { tag: escaped === null ? 'html' : (facts.nodes[escaped]?.tag ?? 'html') },
           { over: Math.round(facts.scrollWidth - width) },
           'fix',
         ),
@@ -138,8 +142,10 @@ const clippedText: VisitRule = {
     facts.nodes.forEach((node, index) => {
       if (node.hidden || node.scroll === null || !hasText[index]) return;
       const [scrollWidth, clientWidth, scrollHeight, clientHeight] = node.scroll;
-      if (scrollWidth <= clientWidth + tolerance && scrollHeight <= clientHeight + tolerance)
-        return;
+      // A box that scrolls on the axis the text overflows cuts nothing off.
+      const cutX = scrollWidth > clientWidth + tolerance && !SCROLLS.has(node.style.overflowX);
+      const cutY = scrollHeight > clientHeight + tolerance && !SCROLLS.has(node.style.overflowY);
+      if (!cutX && !cutY) return;
       found.push(
         at(
           input,
@@ -195,7 +201,9 @@ const edgeGap: VisitRule = {
     const found: RawFinding[] = [];
     for (const index of textNodes(facts)) {
       if (cutByScroller(facts, index)) continue;
-      const box = facts.nodes[index]?.box ?? [0, 0, 0, 0];
+      // Where the text starts, not the padded box of its element.
+      const own = facts.nodes[index];
+      const box = own?.text?.range ?? own?.box ?? [0, 0, 0, 0];
       const gap = Math.min(box[0], facts.viewport[0] - (box[0] + box[2]));
       if (gap >= minGap) continue;
       found.push(at(input, UI_EDGE_GAP.id, index, UI_EDGE_GAP.key, {}, { gap: Math.round(gap) }));
@@ -293,7 +301,8 @@ const nestedFrame: VisitRule = {
     const { facts } = input;
     // A filled mark with nothing in it (a chart bar, a skeleton line) is not a frame, and neither
     // is one whose only content is drawn outside its box (a bar's callout).
-    const holds = facts.nodes.map(() => false);
+    const { markMaxHeight, markMaxChars } = UI_NESTED_FRAME.thresholds;
+    const held: number[][] = facts.nodes.map(() => []);
     facts.nodes.forEach((node, index) => {
       const content =
         node.text !== null ||
@@ -306,12 +315,21 @@ const nestedFrame: VisitRule = {
       const middle: [number, number] = [x + width / 2, y + height / 2];
       for (const holder of [index, ...ancestorsOf(facts, index)]) {
         const box = facts.nodes[holder]?.box;
-        if (box && inBox(box, middle)) holds[holder] = true;
+        if (box && inBox(box, middle)) held[holder]?.push(index);
       }
     });
+    // A mark (an avatar, a chip) holds one short line or one picture and groups nothing.
+    const isMark = (index: number): boolean => {
+      const items = held[index] ?? [];
+      const only = items.length === 1 ? facts.nodes[items[0] ?? -1] : undefined;
+      if (!only || (facts.nodes[index]?.box[3] ?? 0) > markMaxHeight) return false;
+      if (only.text !== null) return only.text.lines === 1 && only.text.chars <= markMaxChars;
+      return only.image !== null || MEDIA_TAGS.has(only.tag);
+    };
     const found: RawFinding[] = [];
     facts.nodes.forEach((_node, index) => {
-      if (frameOf(facts, index) === null || !holds[index]) return;
+      if (frameOf(facts, index) === null || (held[index]?.length ?? 0) === 0 || isMark(index))
+        return;
       const outer = ancestorsOf(facts, index).find((parent) => frameOf(facts, parent) !== null);
       if (outer === undefined) return;
       // Both frames are one kit component's own markup (the chosen segment in its track): the

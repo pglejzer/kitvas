@@ -1,5 +1,6 @@
 // The step `original` with the real tools and a real browser, over the three fixture projects whose
-// components are not React. Needs Chrome, Edge or Chromium; the tests skip when none starts.
+// components are not React, and the measure itself on pages a test writes. Needs Chrome, Edge or
+// Chromium; the tests skip when none starts.
 
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -7,12 +8,22 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/playwright-browser.ts';
 import { createTscChecker } from '../../../src/checks/adapters/tsc-checker.ts';
-import { type VerifyDeps, type VerifyFile, verifyKit } from '../../../src/checks/index.ts';
+import {
+  type BrowserSession,
+  lookScore,
+  type MeasureReport,
+  type MeasureState,
+  ORIGINAL_NOISE,
+  quiet,
+  type VerifyDeps,
+  type VerifyFile,
+  verifyKit,
+} from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { createLayeredKitStore } from '../../../src/kit/adapters/layered-store.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
-import { PLUGIN_ROOT, projectKitsDir } from '../../../src/shared/index.ts';
+import { KitvasError, PLUGIN_ROOT, projectKitsDir } from '../../../src/shared/index.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
 import { builtinKits } from '../../helpers/kit/kits.ts';
 import { type FixtureName, fixtureProject, removeFixture } from '../../helpers/kit/projects.ts';
@@ -331,4 +342,173 @@ test("a style only the project's build could read leaves its component read, nev
       assert.equal(levels.get('Button')?.level, 'code');
     },
   );
+});
+
+type Measured = Extract<MeasureReport, { state: 'measured' }>;
+
+/** Runs `body` with a session of the real browser; skips when the machine has none. */
+async function inSession(
+  t: TestContext,
+  body: (session: BrowserSession) => Promise<void>,
+): Promise<void> {
+  let session: BrowserSession;
+  try {
+    session = await browser.open();
+  } catch (error) {
+    if (error instanceof KitvasError && error.code === 'BROWSER_MISSING') {
+      t.skip('no browser on this machine');
+      return;
+    }
+    throw error;
+  }
+  try {
+    await body(session);
+  } finally {
+    await session.close();
+  }
+}
+
+/** A page as an original is drawn, with no build: a sheet, and a body that holds `#root`. */
+function writePage(file: string, css: string, body: string): string {
+  const html = [
+    '<!doctype html>',
+    '<html><head><meta charset="utf-8"><style>',
+    css,
+    '</style></head><body>',
+    body,
+    '</body></html>',
+  ];
+  writeFileSync(file, html.join('\n'));
+  return file;
+}
+
+/** One page measured as the step measures an original: no query, at 1280 px, four controls. */
+async function measureOf(session: BrowserSession, page: string): Promise<Measured> {
+  assert.ok(session.measure, 'this session measures');
+  const report = await session.measure({
+    page,
+    search: '',
+    width: 1280,
+    height: 900,
+    shot: page.replace(/\.html$/, '.png'),
+    controls: 4,
+  });
+  if (report.state !== 'measured') assert.fail(report.error);
+  return report;
+}
+
+test('a class added on focus marks the state as set by script', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.knob { font: 14px/20px Arial, sans-serif; padding: 8px 16px; }',
+      '.knob-lit { outline: 2px solid #b03030; }',
+    ].join('\n');
+    const root = '<div id="root"><button type="button" class="knob">Mark</button></div>';
+    const script = [
+      '<script>',
+      "const knob = document.querySelector('.knob');",
+      "knob.addEventListener('focus', () => knob.classList.add('knob-lit'));",
+      "knob.addEventListener('blur', () => knob.classList.remove('knob-lit'));",
+      '</script>',
+    ].join('\n');
+    const lit = await measureOf(
+      session,
+      writePage(join(dir, 'lit.html'), css, `${root}\n${script}`),
+    );
+    const plain = await measureOf(session, writePage(join(dir, 'plain.html'), css, root));
+    const scripted = (report: Measured, state: MeasureState) =>
+      report.frames.find((frame) => frame.state === state)?.scripted;
+    assert.deepEqual(
+      [scripted(lit, 'rest'), scripted(lit, 'hover'), scripted(lit, 'focus')],
+      [false, false, true],
+    );
+    // Without the script nothing changes the markup: no state is set by script.
+    assert.deepEqual(
+      plain.frames.map((frame) => [frame.state, frame.scripted]),
+      [
+        ['rest', false],
+        ['hover', false],
+        ['active', false],
+        ['focus', false],
+      ],
+    );
+  });
+});
+
+test('a field on the page marks no state as set by script', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = '.field { font: 14px/20px Arial, sans-serif; padding: 8px; }';
+    // The shot hides the caret through each field's inline style and leaves the attribute behind.
+    const root = '<div id="root"><input class="field" type="text" aria-label="Name"></div>';
+    const report = await measureOf(session, writePage(join(dir, 'field.html'), css, root));
+    assert.deepEqual(
+      report.frames.map((frame) => [frame.state, frame.scripted]),
+      [
+        ['rest', false],
+        ['hover', false],
+        ['active', false],
+        ['focus', false],
+      ],
+    );
+  });
+});
+
+test('a fixed root stands in the page', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.top-bar { height: 64px; padding: 20px 24px; box-sizing: border-box; }',
+      '.top-bar { background: #20304a; color: #ffffff; font: 16px/24px Arial, sans-serif; }',
+    ].join('\n');
+    const bar = '<header class="top-bar">Inbox</header>';
+    const fixed = [
+      css,
+      '.top-bar { position: fixed; top: 0; left: 0; right: 0; }',
+      '.bar-host { display: contents; }',
+    ].join('\n');
+    const copy = writePage(
+      join(dir, 'copy.html'),
+      `${css}\n.top-bar { position: relative; }`,
+      `<div id="root">${bar}</div>`,
+    );
+    const originals = [
+      writePage(join(dir, 'original.html'), fixed, `<div id="root">${bar}</div>`),
+      // A component's host with no box of its own: the bar under it is the example's root.
+      writePage(
+        join(dir, 'hosted.html'),
+        fixed,
+        `<div id="root"><div class="bar-host">${bar}</div></div>`,
+      ),
+    ];
+    const header = async (page: string) =>
+      (await measureOf(session, page)).frames[0]?.facts.nodes.find((node) => node.tag === 'header');
+    const mine = await header(copy);
+    assert.deepEqual([mine?.box, mine?.placed], [[16, 16, 1248, 64], 'flow']);
+    for (const page of originals) {
+      const theirs = await header(page);
+      // In the page as the copy stands, not across the window at its top.
+      assert.deepEqual([theirs?.box, theirs?.placed], [mine?.box, 'flow'], page);
+    }
+  });
+});
+
+test('text on a layer draws like text in the page', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.note { display: inline-block; padding: 4px; color: #1d2433; }',
+      '.note { font: 15px/22px Arial, sans-serif; }',
+    ].join('\n');
+    const root =
+      '<div id="root"><div class="note">Seven pages were measured and shot again.</div></div>';
+    const plain = await measureOf(session, writePage(join(dir, 'plain.html'), css, root));
+    const layered = await measureOf(
+      session,
+      writePage(join(dir, 'layer.html'), `${css}\n.note { will-change: transform; }`, root),
+    );
+    const score = lookScore(plain.pixels, quiet(plain.pixels, layered.pixels, ORIGINAL_NOISE));
+    assert.equal(score.score, 100, JSON.stringify(score));
+  });
 });
