@@ -17,6 +17,11 @@
   font-family: var(--kit-font-body);
   overflow: auto;
 
+  // `wide`: up to the page's width, for a preview or a table; the page's side space stays.
+  &--wide {
+    width: min(var(--kit-size-page), calc(100vw - 2 * var(--kit-space-16)));
+  }
+
   &[open] {
     animation: kit-pop-in var(--kit-motion-fast) var(--_ease-out);
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readOnlyReason } from '../../../client/studio/edit/style/ops.ts';
 import { addVersion, createDraft, type DraftStore } from '../../../src/drafts/index.ts';
 import { createEsbuildCompiler } from '../../../src/edit/adapters/esbuild-compiler.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
@@ -12,8 +13,25 @@ import type {
   OffKit,
   TextSource,
 } from '../../../src/studio/api/edit/edit-schemas.ts';
+import type { Structure } from '../../../src/studio/api/edit/structure-schemas.ts';
 import { etagOf } from '../../../src/studio/http/etag.ts';
-import { NOW, tempDrafts } from '../../helpers/draft/drafts.ts';
+import { NOW, tempDrafts, writeVersionFiles } from '../../helpers/draft/drafts.ts';
+import {
+  CRM_FILE,
+  CRM_SCSS,
+  CRM_TSX,
+  CUSTOMERS,
+  CUSTOMERS_FILE,
+  CUSTOMERS_TSX,
+  PART_FILES,
+  PART_SOURCES,
+  TOTALS,
+  TOTALS_FILE,
+  TOTALS_SCSS,
+  TOTALS_SHEET,
+  TOTALS_TSX,
+  writeBuildIds,
+} from '../../helpers/draft/parts.ts';
 import { call, studioOver } from '../../helpers/studio/studio.ts';
 
 const BASE = { id: 'kitvas-ui', version: '1.2.0', hash: 'b'.repeat(64) };
@@ -53,9 +71,8 @@ function pricingDrafts(): DraftStore {
   return store;
 }
 
-/** A studio over the pricing draft with the real compiler; the write hooks are recorded. */
-async function editStudio(withEditor = true) {
-  const drafts = pricingDrafts();
+/** A studio over `drafts` (the pricing draft) and the real compiler; the hooks are recorded. */
+async function editStudio(withEditor = true, drafts = pricingDrafts()) {
   const before: Written[] = [];
   const after: Written[] = [];
   const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
@@ -76,7 +93,7 @@ async function editStudio(withEditor = true) {
   const get = (path: string) => call(studio.port, { path, headers: auth });
   const post = (path: string, body: unknown, headers: Record<string, string> = write) =>
     call(studio.port, { method: 'POST', path, headers, body: JSON.stringify(body) });
-  return { drafts, studio, errors, before, after, auth, get, post };
+  return { drafts, studio, errors, before, after, auth, get, post, compiler };
 }
 
 /** `gap` of the Stack from `from` to `to`. */
@@ -548,4 +565,158 @@ test('a studio started without the editor still answers the state, but not inspe
   } finally {
     await studio.close();
   }
+});
+
+// ---- Part files ------------------------------------------------------------------------
+
+/** A studio over the parts draft on the kitvas UI kit, with the ids its build wrote. */
+async function partStudio() {
+  const { store } = tempDrafts();
+  createDraft(store, { slug: 'shop', title: 'Shop', kit: BASE, now: NOW });
+  writeVersionFiles(store, 'shop', 1, PART_FILES);
+  const opened = await editStudio(true, store);
+  await writeBuildIds(store, 'shop', 1, opened.compiler, PART_FILES);
+  return opened;
+}
+
+const inspectOf = (id: string) => `/api/v1/drafts/shop/inspect?id=${encodeURIComponent(id)}`;
+
+test('a part file is a source file: the state and the structure name it once, by one ETag', async () => {
+  const { studio, errors, get } = await partStudio();
+  try {
+    const state = json<EditState>((await get(EDITS)).text);
+    assert.deepEqual(
+      state.etags,
+      Object.fromEntries(PART_SOURCES.map((file) => [file, etagOf(PART_FILES[file] ?? '')])),
+    );
+    const answer = await get('/api/v1/drafts/shop/structure');
+    assert.equal(answer.status, 200, answer.text);
+    const structure = json<Structure>(answer.text);
+    assert.deepEqual(structure.etags, state.etags);
+    // The part both sections render is read once, from its own file.
+    assert.deepEqual(
+      structure.elements.filter((entry) => entry.id === TOTALS).map((entry) => entry.file),
+      [TOTALS_FILE],
+    );
+    // An element of a part moves as an element of a section does.
+    const button = structure.elements.find((entry) => entry.id === `${CUSTOMERS}/Button`);
+    assert.equal(button?.file, CUSTOMERS_FILE);
+    assert.equal(button?.movable, null);
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('a move and a text edit inside a part file are written to that file', async () => {
+  const { drafts, studio, errors, before, get, post } = await partStudio();
+  try {
+    const { etags } = json<EditState>((await get(EDITS)).text);
+    const answer = await post(EDITS, {
+      version: 1,
+      ops: [
+        {
+          op: 'moveElement',
+          id: `${CUSTOMERS}/Button`,
+          anchor: `${CUSTOMERS}/Text`,
+          place: 'before',
+        },
+        { op: 'setText', id: `${CUSTOMERS}/Text`, value: 'Clients', before: 'Customers' },
+      ],
+      etags: { [CUSTOMERS_FILE]: etags[CUSTOMERS_FILE] },
+    });
+    assert.equal(answer.status, 200, answer.text);
+    const outcome = json<EditOutcome>(answer.text);
+    assert.equal(outcome.outcome, 'applied', answer.text);
+    const written = drafts.readText('shop', `v2/${CUSTOMERS_FILE}`) ?? '';
+    assert.match(written, /<Button>New customer<\/Button>\s*<Text>Clients<\/Text>/);
+    assert.deepEqual(outcome.outcome === 'applied' ? outcome.etags : {}, {
+      [CUSTOMERS_FILE]: etagOf(written),
+    });
+    assert.equal(drafts.readText('shop', `v2/${CRM_FILE}`), CRM_TSX, 'the section is as it was');
+    // The edit started v2, which has no build yet: the watcher still expects each part it copied.
+    assert.equal(before[0]?.etags[TOTALS_FILE], etagOf(TOTALS_TSX));
+    assert.equal(before[0]?.etags[TOTALS_SCSS], etagOf(TOTALS_SHEET));
+    // The state of v2 names the part as it is now, so the next edit has its ETag.
+    const next = json<EditState>((await get(EDITS)).text);
+    assert.equal(next.version, 2);
+    assert.equal(next.etags[CUSTOMERS_FILE], etagOf(written));
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('a part two sections import, changed on disk while the editor holds it, answers the conflict a section file gets', async () => {
+  const { drafts, studio, errors, get, post } = await partStudio();
+  try {
+    const { etags } = json<EditState>((await get(EDITS)).text);
+    assert.equal(etags[TOTALS_FILE], etagOf(TOTALS_TSX));
+    // Someone else changes the part the editor holds.
+    const changed = TOTALS_TSX.replace('12 open', '14 open');
+    drafts.writeText('shop', `v1/${TOTALS_FILE}`, changed);
+    const answer = await post(EDITS, {
+      version: 1,
+      ops: [{ op: 'setText', id: `${TOTALS}/Text`, value: '20 open', before: '12 open' }],
+      etags: { [TOTALS_FILE]: etags[TOTALS_FILE] },
+    });
+    assert.equal(answer.status, 200, answer.text);
+    assert.deepEqual(json<EditOutcome>(answer.text), {
+      outcome: 'conflict',
+      version: 1,
+      index: 0,
+      reason: 'changed',
+      file: TOTALS_FILE,
+      text: changed,
+      etag: etagOf(changed),
+    });
+    assert.equal(drafts.exists('shop', 'v2'), false, 'nothing was written');
+    // One ETag for the file, the one of its text now, whichever section renders it.
+    const next = json<EditState>((await get(EDITS)).text);
+    assert.equal(next.etags[TOTALS_FILE], etagOf(changed));
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("an element in a part file has a place to write a style: the part's own sheet, else its section's", async () => {
+  const { drafts, studio, errors, get, post } = await partStudio();
+  try {
+    const customers = json<Inspect>((await get(inspectOf(CUSTOMERS))).text);
+    assert.equal(customers.scss?.file, CRM_SCSS);
+    assert.equal(customers.scss?.rule, false, 'no rule of the part in the sheet yet');
+    assert.equal(readOnlyReason(customers, 'padding', 'scss'), null);
+    const totals = json<Inspect>((await get(inspectOf(TOTALS))).text);
+    assert.equal(totals.scss?.file, TOTALS_SCSS);
+    assert.deepEqual(totals.scss?.declarations, [
+      { property: 'gap', value: 'var(--kit-space-8)', offKit: false },
+    ]);
+    const answer = await post(EDITS, {
+      version: 1,
+      ops: [
+        {
+          op: 'setStyle',
+          id: CUSTOMERS,
+          className: 'customers',
+          property: 'padding',
+          value: { token: '--kit-space-12' },
+          before: null,
+          newRule: true,
+        },
+      ],
+      etags: { [CUSTOMERS_FILE]: customers.etag, [CRM_SCSS]: customers.scss?.etag },
+    });
+    assert.equal(answer.status, 200, answer.text);
+    assert.equal(json<EditOutcome>(answer.text).outcome, 'applied', answer.text);
+    assert.match(
+      drafts.readText('shop', `v2/${CRM_SCSS}`) ?? '',
+      /\.customers \{\s*padding: var\(--kit-space-12\);/,
+    );
+    // Its class was there, so the TSX is as it was.
+    assert.equal(drafts.readText('shop', `v2/${CUSTOMERS_FILE}`), CUSTOMERS_TSX);
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
 });

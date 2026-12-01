@@ -108,7 +108,8 @@ test('tokens come with the value CSS reads and the group of their path', () => {
     value: '8px',
     group: 'space',
   });
-  assert.equal(byName.get('--kit-space-none')?.value, '0');
+  // A zero keeps its unit: `calc()` refuses a bare 0 beside a length.
+  assert.equal(byName.get('--kit-space-none')?.value, '0px');
   assert.equal(byName.get('--kit-font-body')?.value, 'Inter, "Segoe UI", sans-serif');
   assert.equal(byName.get('--kit-font-weight-bold')?.value, '700');
   assert.equal(byName.get('--kit-font-weight-bold')?.group, 'font');

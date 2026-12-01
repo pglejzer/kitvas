@@ -41,7 +41,18 @@ function kitName(type: unknown): string | undefined {
   if (!kitNames) {
     const kit = scope.__KITVAS_KIT__;
     if (!kit) return undefined;
-    kitNames = new Map(Object.entries(kit).map(([name, value]) => [value, name]));
+    const exports = Object.entries(kit);
+    kitNames = new Map();
+    // A part of an export (`Menu.Item`) is named after it; a value that is an export keeps its name.
+    for (const [name, value] of exports) {
+      if (typeof value !== 'function' && (typeof value !== 'object' || value === null)) continue;
+      for (const [part, inner] of Object.entries(value)) {
+        const isComponent =
+          typeof inner === 'function' || (typeof inner === 'object' && inner !== null);
+        if (/^[A-Z]/.test(part) && isComponent) kitNames.set(inner, `${name}.${part}`);
+      }
+    }
+    for (const [name, value] of exports) kitNames.set(value, name);
   }
   return kitNames.get(type);
 }

@@ -123,6 +123,8 @@ export const SKIN_EDITOR_PROPS = `
   min-width: 0;
   min-height: var(--st-size-control);
 }
+/* A union prop: its choices, then a field for any other value. */
+.props-union { display: grid; gap: var(--st-space-8); min-width: 0; }
 .props-extra {
   grid-column: 2;
   display: flex;

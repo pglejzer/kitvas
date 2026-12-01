@@ -33,6 +33,40 @@ test('a boolean is a switch, a text or a number a field, anything else a value t
   assert.deepEqual(controlOf({ type: 'node' }), { kind: 'static' });
 });
 
+test('a union that lists values is offered as them, with a free field for any other value', () => {
+  const values = ['xs', 'sm', 'md'];
+  assert.deepEqual(controlOf({ type: 'union', values }), {
+    kind: 'chips',
+    options: values,
+    free: true,
+  });
+  const long = Array.from({ length: MAX_CHIPS + 1 }, (_, index) => `step-${index}`);
+  assert.deepEqual(controlOf({ type: 'union', values: long }), {
+    kind: 'list',
+    options: long,
+    free: true,
+  });
+  // The same whether the tag writes the prop or not.
+  const written = literal('size', 'xl');
+  assert.deepEqual(controlOf({ type: 'union', values, written }), {
+    kind: 'chips',
+    options: values,
+    free: true,
+  });
+  // An enum has no free field: its values are all there is.
+  assert.deepEqual(controlOf({ type: 'enum', values }), { kind: 'chips', options: values });
+});
+
+test('a union with no values stays a value to read, and a union set by code stays locked', () => {
+  assert.deepEqual(controlOf({ type: 'union' }), { kind: 'static' });
+  assert.deepEqual(controlOf({ type: 'union', values: [] }), { kind: 'static' });
+  const written: WrittenProp = { name: 'gap', kind: 'expr', source: ' space * 2 ' };
+  assert.deepEqual(controlOf({ type: 'union', values: ['xs', 'sm'], written }), {
+    kind: 'code',
+    text: 'space * 2',
+  });
+});
+
 test('a prop the tag sets by code is a locked chip with the expression, whatever its type', () => {
   const source = '  isPro ? "primary" : "ghost" ';
   const written: WrittenProp = { name: 'variant', kind: 'expr', source };

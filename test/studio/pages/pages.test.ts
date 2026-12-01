@@ -535,7 +535,8 @@ test('findings of this state and width are numbered beside the frame, with the n
   const where = 'Input.0 in Draft';
   assert.ok(phone.includes(numbered('fix', 1, 'The phone field has no label.', where)));
   assert.ok(!phone.includes('The total colour'));
-  assert.ok(phone.includes('1 more in other widths or states.'));
+  // The finding seen only at 1280 px is one place, as a link that goes there.
+  assert.ok(phone.includes('>filled at 1280 px: 0 to fix, 1 to review</a>'));
   assert.ok(phone.includes(escapeHtml(t('studio.next.fix', { slug: 'shop' }))));
   const desktop = await view('draft', { ...SHOP, query: 'width=1280' });
   assert.ok(desktop.includes(numbered('review', 2, 'The total colour is typed by hand.', where)));

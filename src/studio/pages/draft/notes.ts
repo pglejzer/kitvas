@@ -17,9 +17,10 @@ import {
   type WaivedFinding,
 } from '../../../checks/index.ts';
 import type { Translate } from '../../../shared/index.ts';
-import type { Line } from '../../views/status.ts';
+import type { Line, Place } from '../../views/status.ts';
 import { type Html, html, trusted } from '../html.ts';
 import { icon } from '../icons/icon.ts';
+import type { ChoiceLink } from './draft-links.ts';
 
 /** What the pane knows of the check beyond its findings. */
 export type RunInput = {
@@ -34,7 +35,10 @@ export type RunInput = {
 export type NotesInput = {
   t: Translate;
   shown: Finding[];
-  elsewhere: number;
+  /** Where else findings were seen, the one with most to fix first. */
+  elsewhere: Place[];
+  /** The address of this page with another state and width. */
+  link: ChoiceLink;
   next: Line;
   /** Findings a waiver accepts (`checks.json`'s `waived`): listed apart, never numbered or marked. */
   waived?: readonly WaivedFinding[];
@@ -165,6 +169,23 @@ function notChecked(t: Translate, label: string, run: RunInput | undefined): Htm
   return html`<section class="checks-notes" aria-label="${label}"><div class="k-scroll"><div class="k-empty checks-empty"><p class="checks-next">${t('studio.notes.notChecked')}</p>${line}${button}</div></div></section>`;
 }
 
+/** Up to three other places findings were seen at, as links that switch the page there. */
+const MAX_PLACES = 3;
+
+function elsewhereLine({ t, elsewhere, link }: NotesInput): Html | '' {
+  if (elsewhere.length === 0) return '';
+  const links = elsewhere
+    .slice(0, MAX_PLACES)
+    .map(
+      (place) =>
+        html`<a href="${link({ state: place.state, width: place.width })}">${t('studio.notes.elsewhere.place', place)}</a>`,
+    );
+  const rest = elsewhere.length - MAX_PLACES;
+  const more =
+    rest > 0 ? html`<span>${t('studio.notes.elsewhere.rest', { count: rest })}</span>` : '';
+  return html`<p class="k-meta checks-elsewhere">${links}${more}</p>`;
+}
+
 export function notesSection(input: NotesInput): Html {
   const { t } = input;
   let number = 0;
@@ -200,10 +221,7 @@ export function notesSection(input: NotesInput): Html {
   // Template parts run left to right, so the numbers go on from the fix group to the review group.
   const fix = group('fix');
   const review = group('review');
-  const elsewhere =
-    input.elsewhere > 0
-      ? html`<p class="k-meta checks-elsewhere">${t('studio.notes.elsewhere', { count: input.elsewhere })}</p>`
-      : '';
+  const elsewhere = elsewhereLine(input);
   const next = t(input.next.key, input.next.params);
   const counts = checkCounts(input.shown, waived);
   const label = t('studio.notes.label');

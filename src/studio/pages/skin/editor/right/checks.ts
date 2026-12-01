@@ -84,6 +84,9 @@ button.checks-tile:disabled:hover { background: none; }
 }
 .checks-empty { justify-items: start; }
 .checks-next, .checks-elsewhere { overflow-wrap: anywhere; }
+/* The other places findings were seen at: one link a line, so a long state name wraps in its own line. */
+.checks-elsewhere { display: grid; gap: var(--st-space-2); justify-items: start; min-width: 0; }
+.checks-elsewhere > a { display: flex; align-items: center; min-height: var(--st-size-target); }
 /* A finding: its number (the mark on the canvas) or its dot, its words, its evidence, its actions. */
 .checks-finding { min-width: 0; }
 .checks-finding-head { display: flex; align-items: flex-start; gap: var(--st-space-8); min-width: 0; }

@@ -10,7 +10,6 @@ import {
   latestVersion,
   loadDraft,
   parseLayout,
-  pascalCase,
   SECTION_ID,
   versionFolder,
 } from '../../../drafts/index.ts';
@@ -30,7 +29,7 @@ import {
 import type { EditCompiler } from '../../ports/compiler.ts';
 import { catalogComponent, editKit, styleFormat, tokenOptions } from '../edit-state.ts';
 import { classesOf, pickStyleClass } from '../inspect.ts';
-import { inPageOrder, sourceFiles } from '../structure/section-files.ts';
+import { inPageOrder, sectionScss, sourceFiles } from '../structure/section-files.ts';
 import { suggestFor } from '../suggest/suggest.ts';
 
 export type KitLensDeps = { drafts: DraftStore; kits: KitStore; compiler: EditCompiler };
@@ -168,21 +167,10 @@ export async function readKitLens(deps: KitLensDeps, slug: string): Promise<KitL
     const text = deps.drafts.readText(slug, `${base}/${file}`);
     if (text !== undefined) texts.set(file, text);
   }
-  /** The style file of a section's TSX: the plain name, else the partial. */
-  const scssOf = (tsx: string): string | null => {
-    const id = ids.find((each) => `src/tsx/sections/${pascalCase(each)}.tsx` === tsx);
-    if (id === undefined) return null;
-    return (
-      [`src/scss/sections/${id}.scss`, `src/scss/sections/_${id}.scss`].find((file) =>
-        texts.has(file),
-      ) ?? null
-    );
-  };
-
   const elements: KitLensView['elements'] = [];
   for (const file of inPageOrder([...texts.keys()], ids)) {
     const text = texts.get(file) ?? '';
-    const scssFile = scssOf(file);
+    const scssFile = sectionScss(deps.drafts, slug, version, file);
     const scssText = scssFile === null ? undefined : texts.get(scssFile);
     for (const site of await sitesOf(deps.compiler, text, file)) {
       if (elements.length >= MAX_LENS_ELEMENTS) return { version, elements };
