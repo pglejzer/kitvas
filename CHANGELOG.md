@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- `kitvas check` and `kitvas kit verify` keep a log of the problems a round fixed, in `.kitvas/fixes.jsonl`, with the lines that changed. It stays on your computer. A script in the repo (`npm run lessons`) finds the fixes that repeat, and a guard holds the agents' rules to a budget, so a rule added costs a rule taken out (ADR 0110).
+
+- `kitvas kit verify <id> --only <Name>[,<Name>…]` draws and compares only the named components. After a change to a few components of a big kit the answer comes in minutes, where the whole kit takes half an hour. The kit keeps the record of its last whole run, and `/kitvas:learn` verifies a fix round this way.
+
 - A kit's provider may take its own props per theme (`runtime.providers[].themes` in kit.json, ADR 0106). A design system whose dark scheme is a provider prop, such as Ant Design's `ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}`, now gets its real dark theme: a draft with the option `theme` hands the provider the props of the theme that shows. The learner's rule L31i says how to learn one.
 
 - A kit can name the package its icons come from (shadcn/ui's `lucide-react`), and a draft in that kit imports its icons by name from it. The learner writes it for a system whose components import their icons from one package. Until now such a kit had no icons at all: a draft could use only the icons inside the kit's components, and an import of the icon package was reported as a foreign import.
@@ -22,6 +26,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - A kit token mapped onto a design system variable keeps its own value where that variable is not declared. Ant Design declares its variables only inside its own components, so every `--kit-*` token of an Ant Design kit was empty in a draft's styles.
 - A Tailwind 4 kit draws every class of its components: a class with a parenthesis, an equals sign, an angle bracket or a quote (`gap-(--card-spacing)`, `data-[size=default]:h-[18.4px]`, `[&>svg]:size-4`, `[&_svg:not([class*='size-'])]:size-4`) used to be cut in pieces before Tailwind saw it and made no CSS. In shadcn/ui that was a third of the classes: cards had no padding, switches were flat, every size variant was lost.
 - A font or an image that a sheet imported by a Tailwind 4 entry points to (a font package's `@font-face`, such as shadcn/ui's Geist) is inlined into the built sheet, so the font shows and every example of the kit no longer reports a missing file.
+- A file with a JSX element on line 1000, 2000 and so on keeps its element ids. Until now such a file lost every id, and so did a whole kit catalog that long. `kit verify` then said of every component that it does not put the props it does not name on its root element.
+- A `key` written after a spread builds. Until now the build stopped with `Could not resolve "kitvas-jsx"`, a module nobody wrote.
+- A dimension token of zero keeps its unit (`0px`), so a `calc()` that uses it is no longer dropped by the browser.
+- `kit verify` of a `code` kit holds a copy to its original more fairly. Both pages draw text without sub-pixel smoothing, so a picture no longer fails on smoothing alone. A state that only the copy's script sets (a class added on focus or press) is named as advice and is not a difference, because a static original can never show it. A part fixed to the window is compared standing in the page, as its copy stands.
+- A `code` kit's `source.styles` may name a style file of an installed package (`node_modules/<package>/<file>.css`), and a style path may name a scoped package. An original then loads the same fonts and icons as its copy.
 
 ## [1.2.0] - 2026-11-29
 

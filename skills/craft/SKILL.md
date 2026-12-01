@@ -18,6 +18,8 @@ The example gives the style and the idea. It is never traced: no copied path, no
 
 Every agent's final message starts with a line `STATUS: DONE`, `STATUS: DONE_WITH_CONCERNS`, `STATUS: BLOCKED` or `STATUS: NEEDS_CONTEXT`. Read that line first: `DONE` go on; `DONE_WITH_CONCERNS` read the doubts and act on them; `NEEDS_CONTEXT` send the same task again with what is missing; `BLOCKED` give the missing context, or send the same task again with `model: "opus"` and tell the person which model ran it, and if it is blocked again stop and say what is missing.
 
+An agent writes only inside `.kitvas/`. Before you start the first agent, run `git status --short` in the project folder and keep its lines; in a folder without git, run `date "+%Y-%m-%d %H:%M:%S"` and keep the time. When the agents of a step have ended, run it again, once for the step (without git: `find . -type f -newermt "<the time>" -not -path "./.kitvas/*" -not -path "./node_modules/*" -not -path "./.git/*"`). A path that is new, lies outside `.kitvas/` and was written by no command of yours is a file an agent left where it must not. Name each one to the person in one line and leave it where it is: they decide. With none, say nothing.
+
 ## 1. Find the kit
 
 Run `KITVAS status --json`. If `data.workspace.exists` is false, ask the user, then run `KITVAS init --json`.

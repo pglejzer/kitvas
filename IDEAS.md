@@ -41,6 +41,7 @@ Many design systems publish a Storybook. kitvas could read the components, their
 Today, when kitvas learns a design system written in another technology, it rewrites the system in React. For Angular Material, that means about a hundred components, several helper agents writing for hours, many tokens, and a copy that can still differ from the real thing in small ways.
 
 kitvas would draw the system's real components inside the React draft instead. Each component of the kit would be a thin React wrapper that mounts the real Angular component:
+
 - a value you change in the editor goes to the component's input;
 - the component's outputs become the draft's callbacks;
 - content you put inside reaches the component's `ng-content`.
@@ -50,6 +51,7 @@ Learning would read the inputs and outputs from the installed package, so it wou
 Angular comes first. Vue (`createApp`) and Svelte (`mount`) would work the same way later. Drafts, the studio and the checks would stay in React.
 
 Two things are unknown:
+
 - the build has to link Angular's compiled package, with Angular's linker or its JIT compiler;
 - the editor and the checks have to reach the elements inside a mounted component.
 
@@ -97,3 +99,17 @@ The compiler would not need to handle whole apps at first: components are enough
 The first version would be TypeScript. Only measurements would decide whether Rust is needed: today most of the cost is the model's work, and JavaScript is fast enough.
 
 A compiler that reliably converts most typical UI components would be worth having outside kitvas too. How many components it gets right, and how fast, stays unknown until it is measured on real design systems.
+
+## A kitvas that learns from its own fixes
+
+Today, when a check or `kit verify` finds a problem, a helper agent fixes it in one draft or one kit, and the lesson stays there. The next draft or kit can hit the same problem again. The bugs that keep coming back are written down by hand, in a list, and fixed later in kitvas itself.
+
+kitvas would turn repeated fixes into lessons on its own. When agents fix the same kind of problem again and again, kitvas would propose a lesson at the right level:
+
+- a note for the skills to read;
+- a new rule in the agents' rules;
+- a new rule of the compiler (the idea above), so that kind of component no longer needs an agent.
+
+A lesson would be kept only when the measurements show it helps: `kit verify` passes more components, the checks find fewer problems, or the skill evals score better. A lesson that does not help is dropped, so the rules do not grow without end.
+
+This is how the compiler would get better over time. The agent that fills the gaps teaches it, and fewer components need an agent with each design system it learns.

@@ -56,6 +56,7 @@ Read by the `learner` agent before it writes a kit. Each rule has an id; reports
 - L18: One or two examples per component. An example is an object with `title`, `code` and `imports` (and `reference` only in a written kit), and no other key. `title` is a short English title (`"Primary button"`). It is valid TSX that compiles with the listed props only. `code` is one JSX expression. `imports` lists the kit components used. Give real text, no lorem ipsum.
 - L19: Required props are always set in an example. Use enum values from `values`.
 - L20: `a11y` holds the notes the docs or the source give (label rules, `aria-label` for icon buttons, keyboard use). Short sentences. Leave it empty when you read none.
+- L20a: Write a note for three things a maker cannot see from the types, each when the source or the docs show it. A prop that names the control when another prop looks like the one (a menu button whose `aria-label` names the menu while another prop names the button) says so in its `description` and in `a11y`. A component that throws on a child it does not accept (a notification that refuses a button or a link inside it) says so in its `description`, with the component to use instead. A default that clashes with a sibling prop (a date input whose default `pattern` asks for another format than the picker's `dateFormat`) says so in the `description` of both props.
 
 ## Tokens
 
