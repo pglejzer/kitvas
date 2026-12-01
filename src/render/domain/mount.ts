@@ -59,13 +59,18 @@ export function mountSource({
   things,
   runtime,
 }: MountInput): string {
-  const { imports, open, close } = providerSource(providers);
+  const withThemes = options.some((option) => option.id === THEME_OPTION);
+  // The render is handed the choice, so a provider takes the props of the theme that shows.
+  const { imports, open, close } = providerSource(
+    providers,
+    withThemes ? `choice[${JSON.stringify(THEME_OPTION)}]` : undefined,
+  );
   const withOptions = options.length > 0;
   const withShared = shared.length > 0;
   // `Held` holds the shared values for what it draws: the draft, or the page that draws a thing.
   const page = things ? 'Page' : 'Draft';
   const drawn = withShared ? 'Held' : page;
-  const switched = options.some((option) => option.id === THEME_OPTION)
+  const switched = withThemes
     ? themes.filter((theme) => Object.keys(theme.attributes).length > 0)
     : [];
   const themed = switched.length > 0;

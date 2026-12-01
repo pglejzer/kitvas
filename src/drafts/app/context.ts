@@ -6,6 +6,7 @@ import {
   type FlatToken,
   findComponent,
   formatTokenValue,
+  iconPackageOf,
   type KitComponent,
   type KitStore,
   type LoadedKit,
@@ -50,7 +51,10 @@ export type SectionContext = {
     tokens: ContextToken[];
     /** Reference images of the section's components that exist in the kit, absolute paths. */
     references: { component: string; example: string; path: string }[];
+    /** Names of the kit's own icon component; empty when its icons come from a package. */
     icons: string[];
+    /** The module a section imports the kit's icons from by name (`lucide-react`); null for none. */
+    iconPackage: string | null;
   };
   /** The text of the layout's `## shared` block; `''` when there is none. */
   shared: string;
@@ -155,6 +159,7 @@ export function sectionContext(
       tokens: contextTokens(kit),
       references,
       icons,
+      iconPackage: iconPackageOf(kit.kit),
     },
     // An element id starts with its file: `sections/Hero:section/Button`.
     locked: lockedIdsNow(store, slug, version).filter((id) =>

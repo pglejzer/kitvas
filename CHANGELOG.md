@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- A kit's provider may take its own props per theme (`runtime.providers[].themes` in kit.json, ADR 0106). A design system whose dark scheme is a provider prop, such as Ant Design's `ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}`, now gets its real dark theme: a draft with the option `theme` hands the provider the props of the theme that shows. The learner's rule L31i says how to learn one.
+
+- A kit can name the package its icons come from (shadcn/ui's `lucide-react`), and a draft in that kit imports its icons by name from it. The learner writes it for a system whose components import their icons from one package. Until now such a kit had no icons at all: a draft could use only the icons inside the kit's components, and an import of the icon package was reported as a foreign import.
+
+### Changed
+
+- The start page shows every draft in one grid, newest first, with a menu that narrows it to one kit; each card's kit name does the same. A card shows a small picture that the check takes, in place of a live page, so the page no longer runs every draft and stays short however many kits the project has. A draft checked before this version shows "No picture yet" until its next check (ADR 0107).
+
+### Fixed
+
+- The check closes a modal dialog that one of the page's controls opened, with Escape as a person would, before it uses the next control. Until now the dialog stayed open, the page behind it took no input, and a search or a filter used after it was reported as a control that does nothing.
+- The check presses a control as a mouse does, the pointer going down and up before the click. A menu, select or popover trigger of shadcn/ui or Radix opens on the pointer going down, so until now every such trigger was reported as a control that does nothing. A menu or listbox a control opened is closed with Escape before the next control, as a dialog is, and the check waits for a smooth scroll that the last control started to end, which before made a toggle after it read as changing the page.
+- `kit verify` holds a font stack token to the page by its names in order, whatever quotes hold them. A system that writes 'Segoe UI' in single quotes (Ant Design) no longer fails the tokens step against the kit's "Segoe UI".
+- A kit token mapped onto a design system variable keeps its own value where that variable is not declared. Ant Design declares its variables only inside its own components, so every `--kit-*` token of an Ant Design kit was empty in a draft's styles.
+- A Tailwind 4 kit draws every class of its components: a class with a parenthesis, an equals sign, an angle bracket or a quote (`gap-(--card-spacing)`, `data-[size=default]:h-[18.4px]`, `[&>svg]:size-4`, `[&_svg:not([class*='size-'])]:size-4`) used to be cut in pieces before Tailwind saw it and made no CSS. In shadcn/ui that was a third of the classes: cards had no padding, switches were flat, every size variant was lost.
+- A font or an image that a sheet imported by a Tailwind 4 entry points to (a font package's `@font-face`, such as shadcn/ui's Geist) is inlined into the built sheet, so the font shows and every example of the kit no longer reports a missing file.
+
 ## [1.2.0] - 2026-11-29
 
 ### Added

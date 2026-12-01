@@ -12,6 +12,12 @@ export const VIEWPORTS = [
   { width: 1280, height: 900 },
 ] as const;
 
+/**
+ * The start page's picture of a version (`build/shots/<file>`): the top `width` × `height` of its
+ * default state at the 1280 visit, drawn at `scale`, so 640 × 525 px, the card's 264 : 217.
+ */
+export const CARD_PICTURE = { file: 'card.webp', width: 1280, height: 1050, scale: 0.5 } as const;
+
 /** The rules axe runs: WCAG 2.0, 2.1 and 2.2, levels A and AA. */
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

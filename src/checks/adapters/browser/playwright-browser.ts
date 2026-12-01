@@ -1,12 +1,13 @@
 // The browser: system Chrome or Edge through playwright-core, else a Chromium in kitvas's folder.
 
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { KitvasError, loadDep, OPTION_PARAM, resolveDep } from '../../../shared/index.ts';
 import {
   AXE_TAGS,
   type AxeViolation,
+  CARD_PICTURE,
   consoleText,
   type PageReport,
 } from '../../domain/page/page.ts';
@@ -168,6 +169,36 @@ function readVars(names: string[]): Pick<InspectReport, 'vars' | 'colors' | 'len
   return { vars, colors, lengths };
 }
 
+/**
+ * The start page's picture: the top of the page at half size as WebP, through the protocol because
+ * `page.screenshot` writes only PNG or JPEG at full size. A failure writes nothing.
+ */
+async function writeCard(page: import('playwright-core').Page, file: string): Promise<void> {
+  try {
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      const { data } = await cdp.send('Page.captureScreenshot', {
+        format: 'webp',
+        quality: 80,
+        clip: {
+          x: 0,
+          y: 0,
+          width: CARD_PICTURE.width,
+          height: CARD_PICTURE.height,
+          scale: CARD_PICTURE.scale,
+        },
+        captureBeyondViewport: true,
+      });
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, Buffer.from(data, 'base64'));
+    } finally {
+      await cdp.detach();
+    }
+  } catch {
+    // The picture is optional: the start page shows a placeholder without it.
+  }
+}
+
 function createSession(
   name: string,
   browser: PlaywrightBrowser,
@@ -181,6 +212,7 @@ function createSession(
       width,
       height,
       screenshot,
+      card,
       passes,
       options,
     }: Visit): Promise<PageReport> {
@@ -249,6 +281,7 @@ function createSession(
           await page.screenshot({ path: screenshot, fullPage: true });
           report.shot = true;
         }
+        if (card !== null) await writeCard(page, card);
         // Reflow, focus, deep and spacing change the page, so they come after the screenshot.
         await runPasses(page, { width, height, passes }, report);
         // After deep: the craft pass draws clones over the page and takes them away again.

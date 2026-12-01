@@ -25,6 +25,8 @@ export type LiveCodeInput = {
   files: readonly { file: string; text: string }[];
   /** The kit's catalog. */
   catalog: readonly { name: string; category: string }[];
+  /** The module the kit's icons are imported from by name; null for none. */
+  iconPackage: string | null;
   /** Every `--kit-*` name of the kit. */
   tokens: ReadonlySet<string>;
   /** The kit's dimension tokens. */
@@ -95,7 +97,7 @@ export function liveCodeFindings(input: LiveCodeInput): RawFinding[] {
   for (const { file, text } of input.files) {
     if (TSX.test(file)) {
       written.add(file);
-      findings.push(...importFindings({ file, text, components }));
+      findings.push(...importFindings({ file, text, components, iconPackage: input.iconPackage }));
       for (const finding of sourceRuleFindings({ file, text })) {
         findings.push({ ...finding, element: elementAt(all, file, finding.line, finding.column) });
       }

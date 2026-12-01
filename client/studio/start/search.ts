@@ -1,8 +1,7 @@
-// The search of the start page's drafts (markup: `src/studio/pages/start/search.ts` and
-// `groups.ts`). Typing filters the cards as it goes, with no request: a card stays when every
-// typed word is in its `data-search` words, case and accents aside. A group with no card left is
-// hidden, a group's count tells the cards left, and one line says when nothing matches. Escape in
-// the field clears it. The page's head row and list are swapped after a delete or a restore
+// The search of the start page's drafts (markup: `src/studio/pages/start/search.ts` and the grid
+// of `src/studio/pages/gallery.ts`). Typing filters the cards as it goes, with no request: a card
+// stays when every typed word is in its `data-search` words, case and accents aside, and one line
+// says when nothing matches. Escape in the field clears it. The page's head row and list are swapped after a delete or a restore
 // (`trash/gallery-swap.ts`), so the work is looked at again whenever the page's nodes change.
 // Without the script the field does nothing and every card shows.
 
@@ -40,17 +39,10 @@ function apply(): void {
     body.toggleAttribute('data-searching', searching);
   }
   let shown = 0;
-  for (const group of body.querySelectorAll<HTMLElement>('[data-group]')) {
-    let inGroup = 0;
-    for (const card of group.querySelectorAll<HTMLElement>('.gallery-card')) {
-      const hit = matches(query, card.dataset.search ?? '');
-      if (card.hidden === hit) card.hidden = !hit;
-      if (hit) inGroup += 1;
-    }
-    if (group.hidden !== (inGroup === 0)) group.hidden = inGroup === 0;
-    const count = group.querySelector('[data-group-count]');
-    if (count && count.textContent !== String(inGroup)) count.textContent = String(inGroup);
-    shown += inGroup;
+  for (const card of body.querySelectorAll<HTMLElement>('.gallery-card')) {
+    const hit = matches(query, card.dataset.search ?? '');
+    if (card.hidden === hit) card.hidden = !hit;
+    if (hit) shown += 1;
   }
   const none = body.querySelector<HTMLElement>('[data-search-empty]');
   const nothing = searching && shown === 0;

@@ -1,5 +1,5 @@
 // What the start page decides: how long ago a draft changed, which commands the start switch
-// offers, the order of the cards and the groups a kit. Pure; `pages/start/` renders it.
+// offers, the order of the cards, the kits of the menu and the address of a kit's view. Pure; `pages/start/` renders it.
 
 /** A message key and its values; the page puts it into words. */
 export type Ago = { key: string; params?: Record<string, number | string> };
@@ -108,6 +108,34 @@ export function groupByKit<T extends { kitId: string | null; changed: Date | nul
     if (left === right) return 0;
     return left < right ? -1 : 1;
   });
+}
+
+/** One entry of the kit menu: a kit some draft names, and how many drafts name it. */
+export type KitChoice = { id: string; count: number };
+
+/** The kits of the menu in `groupByKit`'s order; the drafts that cannot be read name none. */
+export function kitChoices<T extends { kitId: string | null; changed: Date | null }>(
+  items: readonly T[],
+  projectKit: string,
+): KitChoice[] {
+  const choices: KitChoice[] = [];
+  for (const group of groupByKit(items, projectKit)) {
+    if (group.id !== null) choices.push({ id: group.id, count: group.items.length });
+  }
+  return choices;
+}
+
+/** The kit the address asked for when a draft names it; `null` shows every kit. */
+export function chosenKit(asked: string | null, choices: readonly KitChoice[]): string | null {
+  return asked !== null && choices.some((choice) => choice.id === asked) ? asked : null;
+}
+
+/** The address of a view of the start page narrowed to a kit (`null`: every kit). */
+export function kitHref(show: 'all' | 'attention', kit: string | null): string {
+  const params: string[] = [];
+  if (show === 'attention') params.push('show=attention');
+  if (kit !== null) params.push(`kit=${encodeURIComponent(kit)}`);
+  return params.length === 0 ? '/' : `/?${params.join('&')}`;
 }
 
 /** Newest change first; an entry with no time (an unreadable draft) last, by slug. */

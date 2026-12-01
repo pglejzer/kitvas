@@ -89,7 +89,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0080](0080-client-imports-pure-src.md) | The client imports values from package-free files of `src/` | 2026-11-26 | accepted |
 | [0081](0081-learn-a-whole-package.md) | Learning a whole package: the schema as a file, the exports read from the package, fragments merged by kitvas | 2026-11-26 | accepted |
 | [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted |
-| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted |
+| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0106 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
 | [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0096 |
 | [0086](0086-shared-values.md) | Sections share what a person chose through shared values, held by the bundle's entry | 2026-11-26 | accepted, changed in part by ADR 0088 |
@@ -110,3 +110,5 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0103](0103-fast-refresh-of-a-draft-s-own-code-in-the-frame.md) | Fast Refresh of a draft's own code in the frame | 2026-11-29 | accepted |
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
+| [0106](0106-a-theme-may-set-its-provider-s-props.md) | A theme may set its provider's props | 2026-11-30 | accepted |
+| [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted |

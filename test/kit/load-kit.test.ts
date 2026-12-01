@@ -132,7 +132,7 @@ test('a project kit knows its project and its map; its generated entry need not 
   assert.deepEqual(loaded.cssVarMap, ACME_MAP);
   assert.equal(
     tokenSheet(loaded),
-    ':root, body {\n  --kit-color-ink: var(--acme-color-ink);\n  --kit-space-sm: var(--acme-space-2);\n}\n',
+    ':root, body {\n  --kit-color-ink: var(--acme-color-ink, #1a1a1a);\n  --kit-space-sm: var(--acme-space-2, 8px);\n}\n',
   );
 });
 

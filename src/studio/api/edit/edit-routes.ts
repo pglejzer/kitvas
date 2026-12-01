@@ -25,7 +25,7 @@ import {
   sourceFiles,
   textSourceOf,
 } from '../../../edit/index.ts';
-import { cssVarName, type KitStore } from '../../../kit/index.ts';
+import { cssVarName, iconPackageOf, type KitStore } from '../../../kit/index.ts';
 import { elementIds, readSites } from '../../../render/index.ts';
 import { BOARD_FILE, KitvasError, type Translate } from '../../../shared/index.ts';
 import { etagOf } from '../../http/etag.ts';
@@ -175,6 +175,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
       const raw = liveCodeFindings({
         files,
         catalog: kit.kit.components,
+        iconPackage: iconPackageOf(kit.kit),
         tokens: new Set(kit.tokens.map((token) => cssVarName(token.path))),
         sizes: kit.tokens.flatMap((token) =>
           token.type === 'dimension'

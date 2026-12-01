@@ -9,7 +9,7 @@ Also read two files in this folder. `reference/anti-slop.md`: the generic look a
 - R-COMPOSE-1: Write exactly three files per section: the TSX file and the SCSS file named in `files` of the context, and the reasons file of R-COMPOSE-46. Nothing else, nothing outside the draft folder.
 - R-COMPOSE-2: The TSX exports one function component named as `section.component` in the context. It takes `{ state: string }`; add `options: Options` when `options` in the context is not empty (`import type { Options } from '../options.ts';`), and `shared: Shared; setShared: SetShared` when the section reads or sets one of the context's `sharedValues` (`import type { SetShared, Shared } from '../shared.ts';`, R-CONTROL-12 of `reference/controls.md`). Nothing else.
 - R-COMPOSE-3: Never edit the generated entry files `index.tsx` and `index.scss`, and never write another section's files.
-- R-COMPOSE-4: Import only from `@kit`, `react` and the draft's own files (`./` and `../`). Any other import is a `ds/foreign-import` finding.
+- R-COMPOSE-4: Import only from `@kit`, `react`, the kit's icon package (`kit.iconPackage` of the context, R-COMPOSE-8) and the draft's own files (`./` and `../`). Any other import is a `ds/foreign-import` finding.
 - R-COMPOSE-5: Give the section's root element the section id as its class name, for example `className="hero"`. Style it from the SCSS file with that class.
 - R-COMPOSE-43: Never import a style file in the TSX. The generated `index.scss` already includes every section's SCSS file with `@use`; an `import './hero.scss'` loads it twice and is a `ds/style-import` finding.
 
@@ -17,7 +17,7 @@ Also read two files in this folder. `reference/anti-slop.md`: the generic look a
 
 - R-COMPOSE-6: Use only components listed in `kit.components` of the context, with the props and values listed there. Required props are always set.
 - R-COMPOSE-7: Use a kit component for every button, input, select and dialog. A plain `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>` is a `ds/raw-control` finding.
-- R-COMPOSE-8: Icons come only from the names in `kit.icons`.
+- R-COMPOSE-8: Icons come only from the kit: the names in `kit.icons` (its own icon component, from `@kit`), or, when `kit.iconPackage` is set, icons imported by name from that module (`import { SearchIcon } from 'lucide-react';`), sized and coloured with the kit's classes or tokens. A name the package does not export fails the types check.
 - R-COMPOSE-9: If the design needs a component or prop the kit lacks, use the nearest listed one and say so in the report. Never invent a name.
 - R-COMPOSE-44: When the kit has no component for a part, plain HTML is fine for anything that is not a control from R-COMPOSE-7: `<details>` with `<summary>` for a question that opens, `<table>` with `<th scope="col">` for a comparison, `<ul>`, `<ol>`, `<dl>`, `<nav>`, `<a>`. Style it with tokens in the section's SCSS, keep its focus ring, and name it in the report as something the kit lacks.
 

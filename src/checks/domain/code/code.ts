@@ -11,6 +11,8 @@ export type ImportInput = {
   text: string;
   /** Names of the kit's catalog components. */
   components: ReadonlySet<string>;
+  /** The module the kit's icons are imported from by name (`iconPackageOf`); null for none. */
+  iconPackage: string | null;
 };
 
 export type ControlInput = { ids: IdEntry[]; catalog: { name: string; category: string }[] };
@@ -27,8 +29,12 @@ const CONTROLS: Record<string, string> = {
   dialog: 'overlay',
 };
 
-const allowed = (source: string): boolean =>
-  source === '@kit' || source === 'react' || source.startsWith('./') || source.startsWith('../');
+const allowed = (source: string, iconPackage: string | null): boolean =>
+  source === '@kit' ||
+  source === 'react' ||
+  source === iconPackage ||
+  source.startsWith('./') ||
+  source.startsWith('../');
 
 /** A draft's own style file: the entry `index.scss` includes every one with `@use`. */
 const STYLE_FILE = /\.(?:s[ac]ss|css)(?:\?.*)?$/i;
@@ -57,12 +63,12 @@ function dsFinding(
   };
 }
 
-export function importFindings({ file, text, components }: ImportInput): RawFinding[] {
+export function importFindings({ file, text, components, iconPackage }: ImportInput): RawFinding[] {
   const findings: RawFinding[] = [];
   for (const match of text.matchAll(IMPORT)) {
     const source = match[3] ?? '';
     const start = match.index ?? 0;
-    if (!allowed(source)) {
+    if (!allowed(source, iconPackage)) {
       findings.push(
         dsFinding(
           file,

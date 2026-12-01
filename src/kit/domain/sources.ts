@@ -104,6 +104,20 @@ export type ImportTarget = {
   kind: TargetKind | undefined;
 };
 
+type Provider = Kit['runtime']['providers'][number];
+type PropSet = Pick<Provider, 'props' | 'bindings'> & { at: string };
+
+/** A provider's own props and bindings, then each theme's (ADR 0106), with their place in kit.json. */
+function providerSets(provider: Provider, at: string): PropSet[] {
+  return [
+    { at, props: provider.props, bindings: provider.bindings },
+    ...Object.entries(provider.themes ?? {}).map(([theme, set]) => ({
+      at: `${at}.themes.${theme}`,
+      ...set,
+    })),
+  ];
+}
+
 /** Every module a project kit imports, in kit.json order; [] for a built-in kit. */
 export function importTargets(kit: Kit): ImportTarget[] {
   if (!isProjectKit(kit)) return [];
@@ -122,13 +136,15 @@ export function importTargets(kit: Kit): ImportTarget[] {
       from,
       kind: moduleKind(kit, from),
     });
-    for (const [prop, binding] of Object.entries(provider.bindings)) {
-      targets.push({
-        at: `${at}.bindings.${prop}.from`,
-        label: binding.name,
-        from: binding.from,
-        kind: moduleKind(kit, binding.from),
-      });
+    for (const set of providerSets(provider, at)) {
+      for (const [prop, binding] of Object.entries(set.bindings)) {
+        targets.push({
+          at: `${set.at}.bindings.${prop}.from`,
+          label: binding.name,
+          from: binding.from,
+          kind: moduleKind(kit, binding.from),
+        });
+      }
     }
   }
   for (const [index, from] of kit.runtime.styles.imports.entries()) {
@@ -163,10 +179,12 @@ function nameIssues(kit: Kit): KitIssue[] {
     if (provider.import.name !== undefined && provider.import.default !== true) {
       check(provider.import.name, IDENTIFIER, `${at}.import.name`);
     }
-    for (const prop of Object.keys(provider.props)) check(prop, PROP_NAME, `${at}.props.${prop}`);
-    for (const [prop, binding] of Object.entries(provider.bindings)) {
-      check(prop, PROP_NAME, `${at}.bindings.${prop}`);
-      check(binding.name, IDENTIFIER, `${at}.bindings.${prop}.name`);
+    for (const set of providerSets(provider, at)) {
+      for (const prop of Object.keys(set.props)) check(prop, PROP_NAME, `${set.at}.props.${prop}`);
+      for (const [prop, binding] of Object.entries(set.bindings)) {
+        check(prop, PROP_NAME, `${set.at}.bindings.${prop}`);
+        check(binding.name, IDENTIFIER, `${set.at}.bindings.${prop}.name`);
+      }
     }
   }
   return issues;

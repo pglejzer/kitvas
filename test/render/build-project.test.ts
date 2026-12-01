@@ -136,7 +136,7 @@ test('a Tailwind draft: tokens onto the theme, utilities of the draft and the ki
     // Every token of this kit is mapped, so all of them are declared on the body too.
     assert.match(css, /^:root, body \{\n {2}--kit-/);
     for (const part of [
-      '--kit-color-primary: var(--primary);',
+      '--kit-color-primary: var(--primary, ',
       '--primary: oklch(0.21 0.006 285.885)',
       // Mapped theme variables are always there, even when no class uses them.
       '--radius-md: 8px',
@@ -237,10 +237,10 @@ test('a Tailwind 3 draft: the config of the project, tokens onto theme paths, th
     const css = shad.read('build', 'css', 'index.css');
     for (const part of [
       // A token mapped onto a theme path follows the variable the probe fills from the theme.
-      '--kit-color-primary: var(--kitvas-theme-colors-primary);',
+      '--kit-color-primary: var(--kitvas-theme-colors-primary, ',
       '--kitvas-theme-colors-primary: hsl(var(--primary));',
       '--kitvas-theme-colors-brand: #1f5fd0;',
-      '--kit-radius-md: var(--radius);',
+      '--kit-radius-md: var(--radius, ',
       '--primary: 221 83% 53%',
       '.bg-primary',
       '.rounded-lg',
@@ -293,7 +293,7 @@ test('a repo kit: CSS Modules, an SCSS module and global tokens enter the bundle
     assert.deepEqual(firma.writer.written, [`${firma.kitId}/${GENERATED_ENTRY}`]);
     const css = firma.read('build', 'css', 'index.css');
     for (const part of [
-      '--kit-color-ink: var(--ds-ink);',
+      '--kit-color-ink: var(--ds-ink, ',
       '--ds-ink: #222222',
       '.Button_button',
       '.Card_module_card',
@@ -324,7 +324,7 @@ test('an npm kit: the package, its stylesheet and its provider from the project'
     const report = await acme.build();
     assert.deepEqual(report.errors, []);
     const css = acme.read('build', 'css', 'index.css');
-    assert.ok(css.includes('--kit-color-ink: var(--acme-color-ink);'));
+    assert.ok(css.includes('--kit-color-ink: var(--acme-color-ink, '));
     assert.ok(css.includes('.acme-button--solid'));
     // The package is in the vendor part, the draft's ids in its own.
     assert.ok(acme.read('build', 'js', 'vendor.js').includes('acme-root'));

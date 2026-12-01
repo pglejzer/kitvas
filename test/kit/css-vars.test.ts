@@ -67,7 +67,7 @@ test('a kit without a map or themes has every token under :root', () => {
   assert.equal(sheet([]), '');
 });
 
-test('a mapped token follows the design system variable on :root and body; a bad name keeps the value', () => {
+test('a mapped token follows the system variable on :root and body, else its own value; a bad name keeps the value', () => {
   const map = {
     'color.ink': '--brand-ink',
     'space.sm': 'red; } body {',
@@ -81,9 +81,11 @@ test('a mapped token follows the design system variable on :root and body; a bad
       '  --kit-color-veil: rgb(0 0 0 / 0.5);',
       '  --kit-space-sm: 8px;',
       '}',
-      // A var() is worked out where it is declared: a theme's attributes are on the body.
+      // A var() is worked out where it is declared: a theme's attributes are on the body. A
+      // system that declares its variables only inside its own components (Ant Design) has none
+      // there, and the token's own value stands.
       ':root, body {',
-      '  --kit-color-ink: var(--brand-ink);',
+      '  --kit-color-ink: var(--brand-ink, #1d2025);',
       '}',
       '',
     ].join('\n'),
@@ -106,7 +108,7 @@ test("each theme's tokens come after the base, under its value of the option the
       '  --kit-color-veil: rgb(0 0 0 / 0.5);',
       '}',
       ':root, body {',
-      '  --kit-color-ink: var(--brand-ink);',
+      '  --kit-color-ink: var(--brand-ink, #1d2025);',
       '}',
       '[data-opt-theme="dark"] {',
       '  --kit-color-veil: rgb(255 255 255 / 0.5);',
@@ -149,7 +151,12 @@ test('the cssVars map keeps entries that name a token and a custom property', ()
 test('a theme path maps a token onto the variable the probe defines', () => {
   assert.equal(
     sheet(tokens.slice(0, 1), { 'color.ink': 'theme(colors.primary)' }),
-    [':root, body {', '  --kit-color-ink: var(--kitvas-theme-colors-primary);', '}', ''].join('\n'),
+    [
+      ':root, body {',
+      '  --kit-color-ink: var(--kitvas-theme-colors-primary, #1d2025);',
+      '}',
+      '',
+    ].join('\n'),
   );
   const { map, issues } = readCssVarMap({ 'color.ink': 'theme(colors.primary)' }, tokens);
   assert.deepEqual(map, { 'color.ink': 'theme(colors.primary)' });

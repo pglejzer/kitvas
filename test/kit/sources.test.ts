@@ -185,6 +185,49 @@ test('an npm kit imports packages, and generated code gets plain names only', ()
   ]);
 });
 
+test('a provider’s props per theme are imported and named as its own are', () => {
+  const json = npmKitJson();
+  (json.tokens as Record<string, unknown>).themes = {
+    default: 'light',
+    list: [
+      { id: 'light', label: 'Light' },
+      { id: 'dark', label: 'Dark' },
+    ],
+  };
+  const kit = changed(json, (raw) => {
+    const provider = at(raw.runtime.providers, 0) as Raw['runtime']['providers'][number] & {
+      themes: Record<string, unknown>;
+    };
+    provider.themes = {
+      dark: {
+        props: { 'data mode': 'dark' },
+        bindings: { theme: { from: '.kitvas/kits/acme/theme.ts', name: 'dark-theme' } },
+      },
+    };
+  });
+  assert.deepEqual(
+    importTargets(kit).find((target) => target.at.includes('.themes.')),
+    {
+      at: 'runtime.providers.0.themes.dark.bindings.theme.from',
+      label: 'dark-theme',
+      from: '.kitvas/kits/acme/theme.ts',
+      kind: 'project',
+    },
+  );
+  assert.deepEqual(sourceIssues(kit), [
+    {
+      path: 'runtime.providers.0.themes.dark.props.data mode',
+      key: 'kitIssue.nameInvalid',
+      params: { name: 'data mode' },
+    },
+    {
+      path: 'runtime.providers.0.themes.dark.bindings.theme.name',
+      key: 'kitIssue.nameInvalid',
+      params: { name: 'dark-theme' },
+    },
+  ]);
+});
+
 test('a default provider import is not checked by name', () => {
   const kit = changed(npmKitJson(), (raw) => {
     at(raw.runtime.providers, 0).import = { from: '@acme/ui', name: 'not used', default: true };

@@ -1,8 +1,8 @@
 // The fold of the start page's drafts list (markup: `src/studio/pages/start/fold.ts`, rules:
 // `skin/pages/gallery.ts`). The page's inline script has set `data-fold` on `<html>` (`open` or
-// `shut`) before the first paint; the skin cuts every kit's grid to two rows. This script finds
-// which cards the cut hides and marks them `inert`, shows a group's button only when something is
-// cut there, and opens and shuts the lists together. It looks again when a grid's width changes or
+// `shut`) before the first paint; the skin cuts the grid to two rows. This script finds
+// which cards the cut hides and marks them `inert`, shows the button only when something is
+// cut, and opens and shuts the list. It looks again when a grid's width changes or
 // a card comes or goes (a delete, the list swapped after a restore), and lifts the cut while a
 // search is typed (`search.ts`). Without it nothing is cut and the buttons stay hidden.
 
@@ -89,7 +89,7 @@ export function mountFold(): void {
 
   const look = (): void => {
     pending = false;
-    // Each kit's group has its own grid and its own button, right after it.
+    // The grid has its button right after it.
     const grids = [...document.querySelectorAll<HTMLElement>('.gallery-grid[data-fold]')];
     for (const old of watched) {
       if (grids.includes(old)) continue;

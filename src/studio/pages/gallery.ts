@@ -1,9 +1,11 @@
-// `/`, the start page: the logo block, then every draft as a live thumbnail of its latest version
-// with its name, version, status and when it changed, newest first, in one group a kit
-// (`start/groups.ts`) and with a search in the head row (`start/search.ts`). Only the "All" view
-// folds each group to two rows (`start/fold.ts`); with no draft the first steps stand in its place.
+// `/`, the start page: the logo block, then every draft in one grid, newest change first, each
+// with the small picture the full check wrote for its latest version (or a quiet placeholder), its
+// name, kit, version, status and when it changed. The head row has a search (`start/search.ts`)
+// and, with two kits or more, a kit menu (`start/kit-menu.ts`); `?kit=<id>` narrows the grid and
+// its counts to one kit, and each card's kit name links to that view. Only the "All" view folds
+// the grid to two rows (`start/fold.ts`); with no draft the first steps stand in its place.
 
-import { readChecks } from '../../checks/index.ts';
+import { CARD_PICTURE, readChecks } from '../../checks/index.ts';
 import {
   type DraftKind,
   type DraftStore,
@@ -11,20 +13,21 @@ import {
   listDeleted,
   listDrafts,
   loadDraft,
+  versionFolder,
   versionInfo,
 } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
 import type { Translate } from '../../shared/index.ts';
-import { agoOf, byChange } from '../views/start.ts';
+import { agoOf, byChange, chosenKit, kitChoices, kitHref } from '../views/start.ts';
 import { type DraftStatus, needsAttention, statusLine, versionStatus } from '../views/status.ts';
-import { type FrameOrigin, frameSrc } from './draft/frame-src.ts';
+import { type FrameOrigin, pictureSrc } from './draft/frame-src.ts';
 import { type Html, html } from './html.ts';
 import { page } from './shell.ts';
 import type { Skin } from './skin.ts';
 import { kitLabel, startBlock } from './start/block.ts';
-import { foldState } from './start/fold.ts';
+import { foldedGrid, foldState } from './start/fold.ts';
 import { startFoot } from './start/foot.ts';
-import { kitGroups, kitWords } from './start/groups.ts';
+import { kitMenu, kitName, kitWords } from './start/kit-menu.ts';
 import { searchField } from './start/search.ts';
 import { firstSteps, stepsTitle } from './start/steps.ts';
 import { cardDelete, deletedList, utcText } from './trash/trash-list.ts';
@@ -55,13 +58,15 @@ type Card = {
   kind: DraftKind | null;
   version: number;
   status: DraftStatus;
-  /** The frame address of the latest version in its default state; null when it is not built. */
-  thumb: string | null;
+  /** The address of the latest version's card picture; null when that version has none. */
+  picture: string | null;
   /** When the draft last changed; null when that cannot be read. */
   changed: Date | null;
   /** The kit the draft names, with its version; null for a draft that cannot be read. */
   kitId: string | null;
   kitVersion: string | null;
+  /** The kit's name (its id when the kit is gone); null for a draft that cannot be read. */
+  kit: { name: string; gone: boolean } | null;
   /** What the search looks in: title, slug, kit name and id, kind. */
   words: string;
 };
@@ -75,6 +80,17 @@ function changedOf(store: DraftStore, slug: string): Date | null {
   }
 }
 
+/**
+ * The picture of a version, from the time its check wrote it. The time is taken from the shots
+ * folder, which a check empties and fills again, so it is the picture's own.
+ */
+function pictureOf(deps: GalleryDeps, host: string, slug: string, version: number): string | null {
+  const shots = `${versionFolder(version)}/build/shots`;
+  if (!deps.drafts.exists(slug, `${shots}/${CARD_PICTURE.file}`)) return null;
+  const time = deps.drafts.modifiedAt(slug, shots)?.getTime();
+  return time === undefined ? null : pictureSrc(deps.frame, host, { slug, version, time });
+}
+
 function cardsOf(deps: GalleryDeps, host: string): Card[] {
   const cards = listDrafts(deps.drafts).map((item): Card => {
     if (!item.valid) {
@@ -84,16 +100,16 @@ function cardsOf(deps: GalleryDeps, host: string): Card[] {
         kind: null,
         version: 0,
         status: { kind: 'unreadable' },
-        thumb: null,
+        picture: null,
         changed: null,
         kitId: null,
         kitVersion: null,
+        kit: null,
         words: item.slug,
       };
     }
     const info = versionInfo(deps.drafts, item.slug, item.version);
     const checks = info.built ? readChecks(deps.drafts, item.slug, item.version) : undefined;
-    const target = { slug: item.slug, version: item.version, state: info.states.default };
     const draft = loadDraft(deps.drafts, item.slug);
     const title = item.title ?? item.slug;
     return {
@@ -102,10 +118,11 @@ function cardsOf(deps: GalleryDeps, host: string): Card[] {
       kind: draft.kind,
       version: item.version,
       status: versionStatus(info.built, checks),
-      thumb: info.built ? frameSrc(deps.frame, host, target) : null,
+      picture: info.built ? pictureOf(deps, host, item.slug, item.version) : null,
       changed: changedOf(deps.drafts, item.slug),
       kitId: draft.kit.id,
       kitVersion: draft.kit.version,
+      kit: kitName(deps.kits, draft.kit.id),
       words: [
         title,
         item.slug,
@@ -152,12 +169,28 @@ function changedMark(t: Translate, changed: Date | null, now: Date): Html {
   return html`<time datetime="${iso}" title="${utcText(iso)}">${t(ago.key, ago.params)}</time>`;
 }
 
-function card(t: Translate, item: Card, now: Date): Html {
-  // `inert`: the thumbnail is a picture; nothing in it takes focus or reaches screen readers.
-  const thumb =
-    item.thumb === null
-      ? html`<div class="gallery-thumb"></div>`
-      : html`<div class="gallery-thumb" inert><iframe src="${item.thumb}" sandbox="allow-scripts" referrerpolicy="no-referrer" loading="lazy" title="${t('studio.page.frame', { title: item.title })}"></iframe></div>`;
+/** The card's picture box: the picture, the placeholder line, or an empty box for an unreadable draft. */
+function thumbOf(t: Translate, item: Card): Html {
+  if (item.picture !== null) {
+    const width = CARD_PICTURE.width * CARD_PICTURE.scale;
+    const height = CARD_PICTURE.height * CARD_PICTURE.scale;
+    return html`<div class="gallery-thumb"><img class="gallery-picture" src="${item.picture}" alt="" width="${width}" height="${height}" loading="lazy" decoding="async"></div>`;
+  }
+  if (item.status.kind === 'unreadable') return html`<div class="gallery-thumb" data-empty></div>`;
+  return html`<div class="gallery-thumb" data-empty><p class="gallery-nopicture k-quiet">${t('studio.gallery.noPicture')}</p></div>`;
+}
+
+/** The kit's name as a link to the view narrowed to it; nothing for a draft that cannot be read. */
+function kitLink(t: Translate, item: Card, show: 'all' | 'attention'): Html | '' {
+  if (item.kit === null || item.kitId === null) return '';
+  const title = item.kit.gone
+    ? t('studio.gallery.kit.gone')
+    : t('studio.gallery.kit.show', { name: item.kit.name });
+  return html`<a class="gallery-kit" href="${kitHref(show, item.kitId)}" title="${title}">${item.kit.name}</a>`;
+}
+
+function card(t: Translate, item: Card, now: Date, show: 'all' | 'attention'): Html {
+  const thumb = thumbOf(t, item);
   const name =
     item.status.kind === 'unreadable'
       ? html`${item.title}`
@@ -170,28 +203,30 @@ function card(t: Translate, item: Card, now: Date): Html {
     item.version > 0
       ? html`<span>${t('studio.page.version', { version: item.version })}</span>`
       : '';
-  return html`<li class="gallery-card" data-search="${item.words}">${thumb}<h3>${name}</h3><p class="gallery-meta k-meta">${kind}${version}${changedMark(t, item.changed, now)}</p>${statusMark(t, item.status)}${cardDelete(t, item.slug, item.title)}</li>`;
+  return html`<li class="gallery-card" data-search="${item.words}">${thumb}<h3>${name}</h3><p class="gallery-meta k-meta">${kitLink(t, item, show)}${kind}${version}${changedMark(t, item.changed, now)}</p>${statusMark(t, item.status)}${cardDelete(t, item.slug, item.title)}</li>`;
 }
 
 type Shown = 'all' | 'attention' | 'deleted';
 
 /**
  * The filter as a segmented control of links: the current one is `aria-current`. "Deleted" is
- * there only while some draft is deleted (ADR 0064).
+ * there only while some draft is deleted (ADR 0064). "All" and "Needs attention" keep the chosen
+ * kit; "Deleted" drops it.
  */
 function filter(
   t: Translate,
   counts: { all: number; attention: number; deleted: number },
   shown: Shown,
+  kit: string | null,
 ): Html {
   const link = (view: Shown, href: string, label: string): Html =>
     view === shown
       ? html`<a href="${href}" aria-current="true">${label}</a>`
       : html`<a href="${href}">${label}</a>`;
-  const all = link('all', '/', t('studio.gallery.all', { count: counts.all }));
+  const all = link('all', kitHref('all', kit), t('studio.gallery.all', { count: counts.all }));
   const needs = link(
     'attention',
-    '/?show=attention',
+    kitHref('attention', kit),
     t('studio.gallery.attention', { count: counts.attention }),
   );
   const gone =
@@ -219,23 +254,38 @@ export function galleryPage(deps: GalleryDeps, request: PageRequest): string {
       : asked === 'attention' && cards.length > 0
         ? 'attention'
         : 'all';
-  const attention = cards.filter((item) => needsAttention(item.status));
+  // A kit no draft names shows every draft, as an unknown filter does; "Deleted" ignores the kit.
+  const choices = kitChoices(cards, deps.projectKit());
+  const kit = shown === 'deleted' ? null : chosenKit(request.query.get('kit'), choices);
+  const inKit = kit === null ? cards : cards.filter((item) => item.kitId === kit);
+  const attention = inKit.filter((item) => needsAttention(item.status));
   const segments =
     cards.length === 0 && deleted.length === 0
       ? ''
       : filter(
           t,
-          { all: cards.length, attention: attention.length, deleted: deleted.length },
+          { all: inKit.length, attention: attention.length, deleted: deleted.length },
           shown,
+          kit,
         );
   const firstRun = shown === 'all' && cards.length === 0;
-  const list = shown === 'attention' ? attention : cards;
+  const list = shown === 'attention' ? attention : inKit;
   // The search has cards to look in only on the list of drafts.
   const searchable = shown !== 'deleted' && !firstRun && list.length > 0;
+  const menu = searchable
+    ? kitMenu({
+        t,
+        kits: deps.kits,
+        choices,
+        chosen: kit,
+        all: cards.length,
+        show: shown === 'attention' ? 'attention' : 'all',
+      })
+    : '';
   const controls =
     segments === '' && !searchable
       ? ''
-      : html`<div class="gallery-tools">${searchable ? searchField(t) : ''}${segments}</div>`;
+      : html`<div class="gallery-tools">${searchable ? searchField(t) : ''}${menu}${segments}</div>`;
   let content: Html;
   if (shown === 'deleted') {
     content = deletedList(t, deleted);
@@ -244,17 +294,14 @@ export function galleryPage(deps: GalleryDeps, request: PageRequest): string {
   } else if (list.length === 0) {
     content = html`<p class="k-quiet">${t('studio.gallery.calm')}</p>`;
   } else {
-    const groups = kitGroups({
-      t,
-      kits: deps.kits,
-      projectKit: deps.projectKit(),
-      items: list,
-      card: (item) => card(t, item, now),
-      fold: shown === 'all',
-    });
-    content = html`${groups}<p class="k-quiet" data-search-empty hidden>${t('studio.gallery.noMatch')}</p>`;
+    const items = list.map((item) => card(t, item, now, shown));
+    const grid =
+      shown === 'all'
+        ? foldedGrid(t, items)
+        : html`<ul class="gallery-grid" role="list">${items}</ul>`;
+    content = html`${grid}<p class="k-quiet" data-search-empty hidden>${t('studio.gallery.noMatch')}</p>`;
   }
-  const count = cards.length === 0 ? '' : html`<span class="k-count">${cards.length}</span>`;
+  const count = cards.length === 0 ? '' : html`<span class="k-count">${inKit.length}</span>`;
   const heading = firstRun ? stepsTitle(t) : html`${title}${count}`;
   const lastSlug = cards.find((item) => item.kind !== null)?.slug ?? null;
   const block = startBlock({
@@ -262,7 +309,7 @@ export function galleryPage(deps: GalleryDeps, request: PageRequest): string {
     nonce: request.nonce,
     kitName: kitLabel(deps.kits, deps.projectKit()),
     drafts: cards.length,
-    attention: attention.length,
+    attention: cards.filter((item) => needsAttention(item.status)).length,
     lastSlug,
   });
   const foot = startFoot({ t, version: deps.version, host: request.host });

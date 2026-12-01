@@ -43,6 +43,7 @@ test('gives one section everything it needs and nothing else', () => {
   assert.deepEqual(context.kit.references, []);
   assert.equal(context.shared, '');
   assert.deepEqual(context.kit.icons, ['check', 'close']);
+  assert.equal(context.kit.iconPackage, null);
   assert.equal(context.styling, 'sheets');
   assert.equal('classes' in context, false);
   const src = join(root, 'shop', 'v1', 'src');
@@ -117,6 +118,24 @@ test('tokens come with the value CSS reads and the group of their path', () => {
     value: '120ms',
     group: 'motion',
   });
+});
+
+test('a kit whose icons come from a package names that package to the maker', () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson();
+  kit.icons = {
+    source: 'package',
+    package: 'lucide-react',
+    pattern: 'named-import',
+    importPath: 'lucide-react',
+    searchable: true,
+  };
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  assert.deepEqual(context.kit.icons, []);
+  assert.equal(context.kit.iconPackage, 'lucide-react');
 });
 
 test('references list only the images of the section components that exist', () => {

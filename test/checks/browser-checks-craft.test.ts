@@ -29,6 +29,7 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   deep: false,
   screen: null,
   baseline: 'filled',
+  defaultState: 'filled',
   ...over,
 });
 
@@ -102,6 +103,16 @@ test('a craft board is visited at 390 and 1280 with the craft pass only, deep or
     result.shots.map((shot) => shot.file),
     ['build/shots/filled-390.png', 'build/shots/filled-1280.png'],
   );
+});
+
+test('a craft draft gets its card picture from the laptop visit of its default state', async () => {
+  const fake = fakeBrowser();
+  await browserChecks(fake.browser, input({ kind: 'craft' }), NO_RULES);
+  const asked = fake.visits.filter((one) => one.card !== null);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0]?.width, 1280);
+  assert.equal(asked[0]?.state, 'filled');
+  assert.equal(asked[0]?.card, join(DIR, 'build', 'shots', 'card.webp'));
 });
 
 test('a draft with no kind, a screen and a rework draft keep the screen plan', () => {

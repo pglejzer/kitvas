@@ -16,6 +16,11 @@ export type Visit = {
   height: number;
   /** Absolute path the full-page screenshot is written to; null: no screenshot. */
   screenshot: string | null;
+  /**
+   * Absolute path the start page's picture is written to (the top of the page at half size, WebP);
+   * null: none. A picture that cannot be taken is left out and fails nothing.
+   */
+  card: string | null;
   /** The extra passes after axe, in the order of ADR 0044. */
   passes: Pass[];
   /** The option values that differ from the defaults (plan 25); `{}` is the default combination. */

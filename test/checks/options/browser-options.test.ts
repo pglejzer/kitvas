@@ -41,6 +41,7 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   deep: false,
   screen: null,
   baseline: 'filled',
+  defaultState: 'filled',
   ...over,
 });
 

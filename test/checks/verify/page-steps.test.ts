@@ -313,7 +313,8 @@ test('a token that differs is reported with the browser value; one without a val
         '--acme-color-ink': '#1a1a1a',
         '--acme-color-accent': 'oklch(0.5 0.2 260)',
         '--acme-space-2': '',
-        '--acme-font': 'Inter,sans-serif',
+        // Another first family: a stack is held by its names, not by its spaces or quotes.
+        '--acme-font': "'Roboto',sans-serif",
       },
       colors: {
         '--acme-color-ink': '#1a1a1a',
@@ -359,7 +360,7 @@ test('a token that differs is reported with the browser value; one without a val
         params: {
           token: 'font.body',
           expected: 'Inter, sans-serif',
-          actual: 'Inter,sans-serif',
+          actual: "'Roboto',sans-serif",
           variable: '--acme-font',
         },
       },

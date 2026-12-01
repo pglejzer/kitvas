@@ -9,6 +9,7 @@ import { MAX_FINDINGS_PER_RULE } from '../domain/guidelines/index.ts';
 import { DEEP_VIEWPORTS, TABLET_VIEWPORT } from '../domain/page/facts.ts';
 import {
   a11yFindings,
+  CARD_PICTURE,
   componentsOf,
   type PageReport,
   runtimeFindings,
@@ -43,6 +44,8 @@ export type BrowserInput = {
   screen: string | null;
   /** The state the others are compared with: `filled` when the draft has it, else its default. */
   baseline: string;
+  /** The version's default state: the one whose visit at 1280 px writes the start page's picture. */
+  defaultState: string;
   /** The draft's kind; `'screen'` when not given. A craft board is visited with the `craft` pass. */
   kind?: 'screen' | 'rework' | 'craft';
   /** The version's options (plan 25); each value other than its default is visited once more. */
@@ -167,12 +170,14 @@ export async function browserChecks(
       for (const { width, height, passes, shot } of visitPlan(input.deep, input.kind)) {
         const file = `build/shots/${state}-${width}.png`;
         const screenshot = shot ? join(input.versionDir, ...file.split('/')) : null;
+        const picture = state === input.defaultState && width === CARD_PICTURE.width && shot;
         const report = await session.visit({
           page,
           state,
           width,
           height,
           screenshot,
+          card: picture ? join(input.versionDir, 'build', 'shots', CARD_PICTURE.file) : null,
           passes,
           options: {},
         });
@@ -215,6 +220,7 @@ export async function browserChecks(
           width,
           height,
           screenshot,
+          card: null,
           passes,
           options: { [other.id]: other.value },
         });

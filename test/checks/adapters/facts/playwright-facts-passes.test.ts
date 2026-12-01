@@ -38,6 +38,7 @@ async function visit(file: string, passes: Pass[]): Promise<PageReport | undefin
     width: 390,
     height: 844,
     screenshot: null,
+    card: null,
     passes,
     options: {},
   });

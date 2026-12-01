@@ -5,6 +5,7 @@
 // values of one theme; a theme id the kit lacks is a new theme. An addition never changes a value
 // of the kit. Every file is laid on the base token by token, so a token keeps the `$type` of its
 // base group and may point at a base token, and a base token that points at a changed one follows.
+// A provider may set props per theme (ADR 0106), only for the kit's own themes other than the default.
 
 import { isRecord, OPTION_VALUE } from '../../shared/index.ts';
 import type { Kit } from './contract.ts';
@@ -168,6 +169,22 @@ function listIssues(themes: NonNullable<Kit['tokens']['themes']>): KitIssue[] {
   return issues;
 }
 
+/** A provider's props per theme name the kit's own themes other than the default (ADR 0106). */
+function providerThemeIssues(kit: Kit, defaultId: string): KitIssue[] {
+  const others = new Set(
+    (kit.tokens.themes?.list ?? []).map((theme) => theme.id).filter((id) => id !== defaultId),
+  );
+  return kit.runtime.providers.flatMap((provider, index) =>
+    Object.keys(provider.themes ?? {})
+      .filter((theme) => !others.has(theme))
+      .map((theme) => ({
+        path: `runtime.providers.${index}.themes.${theme}`,
+        key: 'kitIssue.providerTheme',
+        params: { theme },
+      })),
+  );
+}
+
 /** The tokens of a theme whose values differ from the base, and the problems of its files. */
 function differing(
   layer: Layer | undefined,
@@ -203,7 +220,10 @@ function differing(
 export function layTokens(input: TokenLayers): LaidTokens {
   const declared = input.kit.tokens.themes;
   const defaultId = declared?.default ?? BASE_THEME;
-  const issues: KitIssue[] = declared === undefined ? [] : listIssues(declared);
+  const issues: KitIssue[] = [
+    ...(declared === undefined ? [] : listIssues(declared)),
+    ...providerThemeIssues(input.kit, defaultId),
+  ];
   const kitPaths = new Set(tokenPaths(input.base));
   const at = (name: string): string => `${input.additionsAt}/${name}`;
 

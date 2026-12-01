@@ -161,6 +161,47 @@ test('the list says each id once, names its default, and the default has no file
   ]);
 });
 
+test('a provider’s props per theme are for the kit’s other themes only', () => {
+  const base = fixtureJson('json/tokens.json');
+  const json = tinyKitJson();
+  (json.tokens as Record<string, unknown>).themes = {
+    default: 'light',
+    list: [
+      { id: 'light', label: 'Light' },
+      { id: 'dark', label: 'Dark' },
+    ],
+  };
+  const set = { bindings: { theme: { from: 'antd', name: 'theme' } } };
+  (json.runtime as Record<string, unknown>).providers = [
+    { import: { from: 'antd', name: 'App' } },
+    {
+      import: { from: 'antd', name: 'ConfigProvider' },
+      themes: { dark: set, light: set, dusk: set },
+    },
+  ];
+  const laid = layTokens({
+    kit: parseKit(json, 'tiny'),
+    base,
+    baseTokens: flattenTokens(base).tokens,
+    themeFiles: {},
+    additions: {},
+    additionsAt: AT,
+  });
+  // The default theme takes the provider's own props; `dusk` is no theme of the kit.
+  assert.deepEqual(laid.issues, [
+    {
+      path: 'runtime.providers.1.themes.light',
+      key: 'kitIssue.providerTheme',
+      params: { theme: 'light' },
+    },
+    {
+      path: 'runtime.providers.1.themes.dusk',
+      key: 'kitIssue.providerTheme',
+      params: { theme: 'dusk' },
+    },
+  ]);
+});
+
 test('the project adds tokens: a new path joins the kit, a path or a group the kit has is refused', () => {
   const shop = project(false);
   const before = shop.load().hash;

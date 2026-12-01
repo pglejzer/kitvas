@@ -7,7 +7,7 @@ Read by the `learner` agent before it writes a kit. Each rule has an id; reports
 - Where you write (L1 to L4)
 - Core set (L5 to L7)
 - Props (L8 to L14)
-- Imports (L15 to L17)
+- Imports (L15 to L17a)
 - Examples and notes (L18 to L20)
 - Tokens (L21 to L24c)
 - css-var-map.json (L25 to L27)
@@ -20,7 +20,7 @@ Read by the `learner` agent before it writes a kit. Each rule has an id; reports
 
 ## Where you write
 
-- L1: Write only inside the kit folder given in your prompt: `kit.json`, `json/tokens.json`, `json/css-var-map.json`, a theme's token file (L31c), `theme.ts` in the case of L31e, and a fragment file when the prompt names one (L8b). Never write `generated/`: kitvas writes it. Never edit the project's own files or the packages.
+- L1: Write only inside the kit folder given in your prompt: `kit.json`, `json/tokens.json`, `json/css-var-map.json`, a theme's token file (L31c), `theme.ts` in the case of L31e or L31i, and a fragment file when the prompt names one (L8b). Never write `generated/`: kitvas writes it. Never edit the project's own files or the packages.
 - L2: Keep the fields `kit new` wrote (`id`, `source`, `runtime.entry`, `runtime.packages`). Change them only when a rule below says so.
 - L3: Never invent. Every component, prop, value, token and class name comes from a file you read (a `.d.ts`, a source file, a docs page, a token file). When you cannot read it, add it to `gaps`.
 - L4: Never paste long text from docs. Write one plain sentence per description, in your own words.
@@ -49,6 +49,7 @@ Read by the `learner` agent before it writes a kit. Each rule has an id; reports
 - L15: npm kit: `import.from` is the package specifier and `import.name` the export (`@acme/ui`, name `Button`). A deep path (`@mui/material/Button`) with `"default": true` is fine when that is how the package exports it. Do not write relative paths.
 - L16: repo kit: `import.from` is the project path of the module without extension (`"src/components/ui/button"`), from the project root, no `..`. Name the export exactly as the file does. Read the file to be sure.
 - L17: Every name in `parts` and in an example's `imports` must be a component of the same kit.json.
+- L17a: Icons. When the system's components and docs import their icons by name from one package (shadcn/ui: `lucide-react`; also `@heroicons/react/24/outline`, `@tabler/icons-react`, `@phosphor-icons/react`), write `"icons": { "source": "package", "package": "<package>", "pattern": "named-import", "importPath": "<the module the components import from>", "searchable": true }`; read the import in the components' own files and check that the package is installed. A system with its own icon component (an `Icon` with a `name` prop) gets `{ "source": "component", "component": "Icon", "names": [ … ] }` with the names it accepts. A system that has icons gets one of the two: never leave `icons` out of such a kit.
 
 ## Examples and notes
 
@@ -89,8 +90,9 @@ A design system's own themes are the kit's themes: official, with no mark. The s
 - L31c: Every other theme gets its own token file, `json/tokens.<id>.json`, named in the entry's `file`. It holds only the tokens whose values differ from the default theme, at the same paths and with the same types (L21, L22). A path the base file lacks is a kit issue. Write only values you read in the system's own scheme (L23), for MUI the palette in `theme.colorSchemes.dark.palette`; never a value you made up or derived by inversion.
 - L31d: When the system's own components take their colours from the system's theme and not from `--kit-*`, the theme entry needs `attributes`: what the system itself needs to switch its components. Names are `class` or `data-…`; kitvas puts them on `<body>` while that theme shows. They go on `<body>`, never on `<html>`, where the system's provider writes its own scheme attribute when it mounts. A system whose components follow `--kit-*` needs no `attributes`.
 - L31e: A package such as MUI has its dark scheme only for a theme created with CSS variables and both schemes: `createTheme({ cssVariables: { colorSchemeSelector: 'data-mui-color-scheme' }, colorSchemes: { light: true, dark: true } })`. With the package's default theme and no provider there is no dark to switch to. So: use the project's own theme module when it already has both schemes behind a selector (L30); otherwise write one small module, `<kit folder>/theme.ts`, with only that configuration call and no colour of its own, and name it in `runtime.providers`: `{ "import": { "from": "@mui/material/styles", "name": "ThemeProvider" }, "props": { "defaultMode": "light" }, "bindings": { "theme": { "from": ".kitvas/kits/<id>/theme.ts", "name": "theme" } } }`. `defaultMode` pins the root to the default theme, so the person's system preference never switches it. The theme entry then names the attribute that turns the scheme on: `"attributes": { "data-mui-color-scheme": "dark" }`.
-- L31f: Look up how the scheme switches in the package's documentation (the Context7 tools) and in its installed source, never from memory. When no selector-based switch exists, do not write `theme.ts` and do not learn the theme; say so in the report (L38).
+- L31f: Look up how the scheme switches in the package's documentation (the Context7 tools) and in its installed source, never from memory. When no selector-based switch exists but the system switches by a prop of its root provider, follow L31i. When neither exists, do not write `theme.ts` and do not learn the theme; say so in the report (L38).
 - L31g: Project variables behind a selector (`[data-theme="dark"] { --surface: … }`) are a theme: its `attributes` is that selector's attribute, its token file the values the selector sets for variables you mapped (L26).
+- L31i: A system whose scheme is a prop of its root provider and nothing else (Ant Design: `<ConfigProvider theme={{ algorithm: theme.darkAlgorithm }}>`; ADR 0106): write `<kit folder>/theme.ts` with one export for each theme other than the default, each only the system's own configuration and no colour of its own (`import { theme } from "antd"; export const dark = { algorithm: theme.darkAlgorithm };`). Put the provider in `runtime.providers` with no prop for the default theme, and give it `themes`: `{ "dark": { "bindings": { "theme": { "from": ".kitvas/kits/<id>/theme.ts", "name": "dark" } } } }`. Only the kit's own themes other than the default may be named there. The theme entry has no `attributes`; its token file (L31c) holds the values the system's own scheme gives the kit's tokens, read from the system (its dark algorithm's output), never made up.
 
 ## Tailwind
 

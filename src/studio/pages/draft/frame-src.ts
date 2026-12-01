@@ -6,6 +6,7 @@ import {
   catalogPreviewUrl,
   catalogRefUrl,
   frameUrl,
+  pictureUrl,
 } from '../../frame/frame-url.ts';
 
 /** The prototype origin: its port and the key every file address starts with. */
@@ -39,6 +40,16 @@ export function catalogPreviewSrc(
 ): string {
   const hostname = host.slice(0, host.lastIndexOf(':'));
   return catalogPreviewUrl({ hostname, port: frame.port, key: frame.key, ...target });
+}
+
+/** The address of a version's card picture, from the time its file was written. */
+export function pictureSrc(
+  frame: FrameOrigin,
+  host: string,
+  target: { slug: string; version: number; time: number },
+): string {
+  const hostname = host.slice(0, host.lastIndexOf(':'));
+  return pictureUrl({ hostname, port: frame.port, key: frame.key, ...target });
 }
 
 export function frameSrc(

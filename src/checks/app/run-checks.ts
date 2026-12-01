@@ -13,7 +13,7 @@ import {
   waiversFor,
 } from '../../drafts/index.ts';
 import { elementSpan, offsetOf } from '../../edit/index.ts';
-import { cssVarName, type FlatToken, type LoadedKit } from '../../kit/index.ts';
+import { cssVarName, type FlatToken, iconPackageOf, type LoadedKit } from '../../kit/index.ts';
 import { type BuildError, type BuildFs, buildDraft, type RenderDeps } from '../../render/index.ts';
 import { KitvasError, TAILWIND_FILE, type Translate } from '../../shared/index.ts';
 import { importFindings, rawControlFindings } from '../domain/code/code.ts';
@@ -131,16 +131,23 @@ function readJson(fs: BuildFs, file: string): unknown {
   }
 }
 
-/** The state ids, and the baseline the state rules compare with: `filled` when there, else the default. */
+/**
+ * The state ids, the baseline the state rules compare with (`filled` when there, else the default)
+ * and the default state, whose visit gives the start page's picture.
+ */
 function draftStates(
   drafts: DraftStore,
   slug: string,
   base: string,
-): { ids: string[]; baseline: string } {
+): { ids: string[]; baseline: string; defaultState: string } {
   const parsed = StatesSchema.safeParse(drafts.readJson(slug, `${base}/src/json/states.json`));
   const states = parsed.success ? parsed.data : DEFAULT_STATES;
   const ids = states.states.map((state) => state.id);
-  return { ids, baseline: ids.includes('filled') ? 'filled' : states.default };
+  return {
+    ids,
+    baseline: ids.includes('filled') ? 'filled' : states.default,
+    defaultState: states.default,
+  };
 }
 
 /** The folder of the board's things under `src/tsx/` and `src/scss/`. */
@@ -216,7 +223,10 @@ function dsFindings({ fs, versionDir, kit, ids, built, sources }: DsInput): RawF
   const raw: RawFinding[] = [];
   const { code, sheets } = sources;
   const components = new Set(kit.kit.components.map((component) => component.name));
-  for (const { file, text } of code) raw.push(...importFindings({ file, text, components }));
+  const iconPackage = iconPackageOf(kit.kit);
+  for (const { file, text } of code) {
+    raw.push(...importFindings({ file, text, components, iconPackage }));
+  }
   raw.push(...rawControlFindings({ ids, catalog: kit.kit.components }));
 
   const tokens = new Set(kit.tokens.map((token) => cssVarName(token.path)));
@@ -357,6 +367,7 @@ export async function runChecks(
     deep,
     screen: layout.screen,
     baseline: states.baseline,
+    defaultState: states.defaultState,
     kind: draft.kind,
   });
   raw.push(...page.findings);

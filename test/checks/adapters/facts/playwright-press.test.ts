@@ -56,6 +56,40 @@ test('the press pass tells what each kind of control did', { timeout: TEST_MS },
   assert.equal(reads.length, 10);
 });
 
+test('a modal dialog a control opened is closed before the next control is used', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-modal.html', (page) => pressPass(page));
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  const shapes = reads.map((read) => [read.name, read.kind, read.effect]);
+  // Behind an open modal the page is inert: without the close, the search reads `none`.
+  assert.deepEqual(shapes, [
+    ['Open details', 'button', 'page'],
+    ['After the dialog', 'button', 'own'],
+    ['Filter rows', 'search', 'page'],
+  ]);
+});
+
+test('a control is used with a real pointer, and a menu it opened is closed before the next', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('press-pointer.html', async (page) => {
+    const reads = await pressPass(page);
+    const menuHidden = await page.evaluate(() => document.getElementById('menu')?.hidden);
+    return { reads, menuHidden };
+  });
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  // A Radix menu trigger opens on pointer down: a bare click event reads it as dead.
+  assert.deepEqual(
+    seen.reads.map((read) => [read.name, read.kind, read.effect]),
+    [
+      ['More actions', 'button', 'page'],
+      ['Rename', 'button', 'own'],
+    ],
+  );
+  assert.equal(seen.menuHidden, true);
+});
+
 test('the press pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {
   const reads = await withFixture('text.html', (page) => pressPass(page));
   if (reads === undefined) return t.skip(NO_BROWSER);

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A control that opens a menu on pointer down</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+      [role='menu'] { border: 1px solid #555; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Menu:main">
+        <h1 data-ks="sections/Menu:main/heading">Heading</h1>
+        <div data-ks="sections/Menu:main/bar">
+          <button id="trigger" type="button" aria-haspopup="menu" aria-expanded="false" data-ks="sections/Menu:main/bar/trigger">
+            More actions
+          </button>
+        </div>
+        <button id="after" type="button" data-ks="sections/Menu:main/after">Rename</button>
+        <p data-ks="sections/Menu:main/note">Notes</p>
+      </main>
+    </div>
+    <div id="menu" role="menu" hidden>
+      <div role="menuitem" tabindex="-1">Delete</div>
+    </div>
+    <script>
+      // As a Radix menu trigger: it opens on the pointer going down, never on a bare click event,
+      // and while the menu is open the page behind it takes no pointer; Escape closes it.
+      const byId = (id) => document.getElementById(id);
+      const setOpen = (open) => {
+        byId('menu').hidden = !open;
+        byId('trigger').setAttribute('aria-expanded', String(open));
+        document.body.style.pointerEvents = open ? 'none' : '';
+        byId('menu').style.pointerEvents = 'auto';
+      };
+      byId('trigger').addEventListener('pointerdown', (event) => {
+        if (event.button === 0 && !event.ctrlKey) setOpen(byId('menu').hidden);
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') setOpen(false);
+      });
+      byId('after').addEventListener('click', (event) => {
+        event.currentTarget.textContent = 'Renamed';
+      });
+    </script>
+  </body>
+</html>

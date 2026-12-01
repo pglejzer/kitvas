@@ -13,6 +13,7 @@ Reads kits and checks them against the kit contract.
 
 - `domain/themes.ts` (`layTokens`) is the one place that reads theme files and the additions' token files. The default theme is the base file and has no `file` or `attributes`; another theme's file sets only paths and types the base has. Every file is laid on the base token by token, so `$type` and aliases of the base hold.
 - The additions folder may hold `tokens.json` (new tokens; a path or group the kit has is refused) and `tokens.<theme>.json` (one theme's values; an id the kit lacks is a new theme labelled from its id, a value the kit's own theme file sets is refused, the default theme is refused). A kit without `tokens.themes` gets the default theme `default` once the project adds one.
+- A provider may set props per theme (`runtime.providers[].themes`, ADR 0106), for the kit's own themes other than the default only (`kitIssue.providerTheme`, checked in `layTokens`).
 - `LoadedKit.tokens` holds the added tokens too; `addedTokens` names them, `themes.list[].added` marks a theme the additions brought or gave values to, and `themeTokens` holds per theme only the tokens whose values differ.
 - A refusal is a `KitIssue` whose `path` is the file; a broken file of the additions never throws. Theme files and the additions' token files are part of the kit's hash, pushed only when there are some, so other kits keep theirs.
 - Tests use the fixture kit in `test/fixtures/kits/tiny/`; project kits in tests come from `test/kit/helpers/project-kit.ts`.

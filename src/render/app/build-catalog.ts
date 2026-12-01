@@ -79,8 +79,13 @@ export type CatalogReport = {
   path: string;
 };
 
-/** Bump when the shape of the catalog output changes, so old outputs are rebuilt (6: element ids of the examples). */
-const CATALOG_FORMAT = 6;
+/**
+ * Bump when the shape of the catalog output changes, so old outputs are rebuilt (6: element ids of
+ * the examples; 7: Tailwind 4 classes read whole and the fonts of its sheet inlined; 8: a mapped
+ * token keeps its own value where the system has no variable, and a provider's theme modules are
+ * imported).
+ */
+const CATALOG_FORMAT = 8;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');

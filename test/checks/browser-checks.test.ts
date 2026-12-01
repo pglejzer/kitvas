@@ -34,6 +34,7 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   deep: false,
   screen: null,
   baseline: 'filled',
+  defaultState: 'filled',
   ...over,
 });
 
@@ -105,6 +106,48 @@ test('every state is visited at 390 with reflow and at 1280 with a screenshot, a
   );
   assert.equal(result.browser, 'fake');
   assert.equal(result.truncated, false);
+});
+
+test('the card picture is asked only of the default state at 1280', async () => {
+  const fake = fakeBrowser();
+  await browserChecks(
+    fake.browser,
+    input({ states: ['filled', 'empty'], defaultState: 'empty' }),
+    NO_RULES,
+  );
+  const asked = fake.visits.filter((one) => one.card !== null);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0]?.state, 'empty');
+  assert.equal(asked[0]?.width, 1280);
+  assert.equal(asked[0]?.card, join(DIR, 'build', 'shots', 'card.webp'));
+});
+
+test('the option values and the deep widths ask for no card picture', async () => {
+  const fake = fakeBrowser();
+  await browserChecks(
+    fake.browser,
+    input({
+      deep: true,
+      options: [
+        {
+          id: 'columns',
+          label: 'Columns',
+          default: '3',
+          values: [
+            { id: '2', label: '2' },
+            { id: '3', label: '3' },
+          ],
+        },
+      ],
+    }),
+    NO_RULES,
+  );
+  const withOptions = fake.visits.filter((one) => Object.keys(one.options).length > 0);
+  assert.ok(withOptions.length > 0);
+  assert.ok(withOptions.every((one) => one.card === null));
+  const asked = fake.visits.filter((one) => one.card !== null);
+  assert.equal(asked.length, 1);
+  assert.deepEqual(asked[0]?.options, {});
 });
 
 test('deep adds its pass at 390 and 1280, and the deep widths with no pass and no screenshot', async () => {

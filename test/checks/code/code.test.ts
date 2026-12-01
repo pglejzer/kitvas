@@ -26,6 +26,7 @@ test('imports come from the kit, React or the draft; kit names are catalog compo
     file: FILE,
     text: CODE,
     components: new Set(['Button', 'Card', 'Icon']),
+    iconPackage: null,
   });
   assert.deepEqual(
     findings.map((finding) => [
@@ -55,6 +56,23 @@ test('imports come from the kit, React or the draft; kit names are catalog compo
   });
   assert.deepEqual(findings[2]?.hint, { key: 'checkHint.foreignImport', params: {} });
   assert.equal(findings[0]?.message.key, 'checkRule.notInCatalog');
+});
+
+test("a section may import icons by name from the kit's icon package, and only from it", () => {
+  const text = [
+    "import { SearchIcon, SendIcon } from 'lucide-react';",
+    "import { Star } from 'lucide-react/icons';",
+  ].join('\n');
+  const rules = (iconPackage: string | null) =>
+    importFindings({ file: FILE, text, components: new Set(), iconPackage }).map((finding) => [
+      finding.rule,
+      finding.line,
+    ]);
+  assert.deepEqual(rules('lucide-react'), [['ds/foreign-import', 2]]);
+  assert.deepEqual(rules(null), [
+    ['ds/foreign-import', 1],
+    ['ds/foreign-import', 2],
+  ]);
 });
 
 const entry = (id: string, tag: string, line: number): IdEntry => ({

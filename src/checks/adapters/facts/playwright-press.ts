@@ -1,10 +1,13 @@
 // The `press` pass of a visit (ADR 0085): uses the page's own controls and reads what that did.
-// A button is clicked, one toggle of a group of toggles, tabs or radios is clicked, a select outside
+// A button is pressed as a mouse presses it (pointer and mouse down and up, then the click: Radix
+// triggers open on the pointer going down), as is one toggle of a group of toggles, tabs or
+// radios; a select outside
 // a form gets another value, a search field gets text. Links, submit and reset buttons inside a form
 // and selects inside a form are never used. A `MutationObserver` on the body tells where the page
 // changed: inside the control's own scope (the control, or the group's parent) is `own`; anywhere
 // else, a dialog, a new address, a scroll of the page or focus that moved out of the scope is
-// `page`; nothing is `none`.
+// `page`; nothing is `none`. A modal dialog, a menu or a listbox that a use opened is closed with
+// Escape, as a person closes it, before the next use: the page behind it takes no input.
 // It runs last in a visit: using the controls changes the page for good.
 //
 // The functions passed to `page.evaluate` use nothing from this module: they share state through
@@ -145,11 +148,50 @@ export function otherOption(at: number): number {
   );
 }
 
-/** Runs in the page: clicks the control. */
+/**
+ * Runs in the page: how many layers that take the page's input are shown: modal dialogs, menus and
+ * listboxes (a Radix menu or select keeps the page behind it from the pointer while it is open).
+ */
+export function openLayers(): number {
+  const layers = document.querySelectorAll('dialog:modal, [role="menu"], [role="listbox"]');
+  return [...layers].filter((layer) => layer.getClientRects().length > 0).length;
+}
+
+/**
+ * Runs in the page: presses the control as a mouse does, the pointer and the mouse going down and
+ * up at its middle, then the click. Radix menu and select triggers open on the pointer going down
+ * and never on a bare click event.
+ */
 export function clickControl(at: number): void {
   const element = (window as unknown as PressWindow).__KITVAS_PRESS__?.targets[at]?.element;
+  if (element === undefined) return;
+  const box = element.getBoundingClientRect();
+  const middle = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+  const base = { bubbles: true, cancelable: true, composed: true, button: 0, ...middle };
+  const pointer = { ...base, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+  element.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  element.dispatchEvent(new MouseEvent('mousedown', { ...base, buttons: 1 }));
+  if (element instanceof HTMLElement) element.focus({ preventScroll: true });
+  element.dispatchEvent(new PointerEvent('pointerup', { ...pointer, buttons: 0 }));
+  element.dispatchEvent(new MouseEvent('mouseup', { ...base, buttons: 0 }));
   if (element instanceof HTMLElement) element.click();
-  else element?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  else element.dispatchEvent(new MouseEvent('click', { ...base, buttons: 0 }));
+}
+
+/**
+ * Runs in the page: waits until the page stops scrolling, at most about a second. A smooth scroll
+ * that the last use started still eases in when the next use begins, and its watch would take it
+ * for that use's doing.
+ */
+export async function scrollRest(): Promise<void> {
+  let last = `${window.scrollX},${window.scrollY}`;
+  let still = 0;
+  for (let frames = 0; frames < 60 && still < 3; frames += 1) {
+    await new Promise((done) => requestAnimationFrame(done));
+    const now = `${window.scrollX},${window.scrollY}`;
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
 }
 
 /** Runs in the page: starts to watch the body for changes made from now on. */
@@ -250,7 +292,9 @@ async function pressOne(
     );
     const { name } = await element.evaluate(describeControl);
     await element.scrollIntoViewIfNeeded({ timeout: USE_TIMEOUT_MS });
+    const layers = await page.evaluate(openLayers);
     const opened = dialogs.count;
+    await page.evaluate(scrollRest);
     await page.evaluate(startWatch, at);
     try {
       if (kind === 'select') {
@@ -268,6 +312,10 @@ async function pressOne(
       throw error;
     }
     const seen = await page.evaluate(readWatch, at);
+    if ((await page.evaluate(openLayers)) > layers) {
+      await page.keyboard.press('Escape');
+      await page.evaluate(settle);
+    }
     return { node, kind, name, effect: effectOf(seen, dialogs.count - opened) };
   } finally {
     await handle.dispose().catch(() => undefined);

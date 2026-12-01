@@ -299,7 +299,7 @@ test('css of a project kit points mapped tokens at the design system variables',
   assert.equal(await h.run('css', 'acme'), 0);
   assert.equal(
     h.out.at(-1),
-    ':root, body {\n  --kit-color-ink: var(--acme-color-ink);\n  --kit-space-sm: var(--acme-space-2);\n}\n',
+    ':root, body {\n  --kit-color-ink: var(--acme-color-ink, #1a1a1a);\n  --kit-space-sm: var(--acme-space-2, 8px);\n}\n',
   );
 });
 

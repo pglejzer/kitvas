@@ -170,6 +170,9 @@ export const GAP_REASONS = ['missing', 'unsupported', 'unverified'] as const;
 /** Something of the design system the kit does not hold: a component name or a prop path. */
 export const GapSchema = z.strictObject({ path: text, reason: z.enum(GAP_REASONS) });
 
+/** Provider props bound to module exports: prop name to the export. */
+const bindingsSchema = z.record(z.string(), z.strictObject({ from: text, name: text })).default({});
+
 const runtimeSchema = z.strictObject({
   packages: z.array(z.strictObject({ name: text, version: text })).default([]),
   entry: relPath,
@@ -188,7 +191,20 @@ const runtimeSchema = z.strictObject({
         /** Props with fixed string values. */
         props: z.record(z.string(), z.string()).default({}),
         /** Props whose value is an export of a module: `{ "theme": { "from": "src/theme", "name": "theme" } }`. */
-        bindings: z.record(z.string(), z.strictObject({ from: text, name: text })).default({}),
+        bindings: bindingsSchema,
+        /**
+         * Props per theme other than the default, laid over the ones above while that theme shows
+         * (ADR 0106): a system whose scheme is a provider prop, such as antd's `theme.algorithm`.
+         */
+        themes: z
+          .record(
+            z.string().regex(OPTION_VALUE),
+            z.strictObject({
+              props: z.record(z.string(), z.string()).default({}),
+              bindings: bindingsSchema,
+            }),
+          )
+          .optional(),
       }),
     )
     .default([]),
@@ -308,6 +324,13 @@ export const KitSchema = z.strictObject({
 
 export type Kit = Zod.infer<typeof KitSchema>;
 export type KitComponent = Kit['components'][number];
+
+/**
+ * The module a draft imports the kit's icons from by name (`lucide-react`); null when the kit's
+ * icons are its own component, which a draft imports from `@kit`, or when it has none.
+ */
+export const iconPackageOf = (kit: Kit): string | null =>
+  kit.icons?.source === 'package' ? kit.icons.importPath : null;
 export type KitSource = Kit['source'];
 /** A kit whose components an agent wrote into its `components/` folder. */
 export type WrittenSource = Extract<KitSource, { type: 'figma' | 'web' | 'images' | 'code' }>;

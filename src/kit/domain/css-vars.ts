@@ -93,9 +93,10 @@ const rule = (selector: string, lines: string[]): string[] =>
  * The kit's token sheet, the one every build and `kit css` write: the base under `:root`, then each
  * theme's tokens under its value of the option `theme` (`[data-opt-theme="dark"]`, ADR 0083).
  *
- * A token the map names follows the design system's own variable, `--kit-color-ink: var(--acme-ink);`,
- * so the system's theme stays the one source of the value; a name that is not a custom property is
- * ignored. Such a token is declared on the body too (`:root, body`): a `var()` is worked out on the
+ * A token the map names follows the design system's own variable, `--kit-color-ink: var(--acme-ink,
+ * #1a1a1a);`, so the system's theme stays the one source of the value; where the system has no such
+ * variable (Ant Design declares its own only inside its components) the token's value stands. A
+ * name that is not a custom property is ignored. Such a token is declared on the body too (`:root, body`): a `var()` is worked out on the
  * element that declares it, and a theme's attributes, which switch the system's variables, are on
  * the body. A theme's own value of a mapped token is declared on the body as well, or the body's
  * declaration would hide it there.
@@ -114,7 +115,9 @@ export function tokenSheet(kit: SheetTokens): string {
     ...rule(':root', free(kit.tokens).map(plain)),
     ...rule(
       ':root, body',
-      mapped(kit.tokens).map((token) => declare(token, `var(${native(token)})`)),
+      mapped(kit.tokens).map((token) =>
+        declare(token, `var(${native(token)}, ${formatTokenValue(token)})`),
+      ),
     ),
   ];
   for (const [id, tokens] of Object.entries(kit.themeTokens)) {

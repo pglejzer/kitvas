@@ -6,7 +6,7 @@ import { serializeJson } from '../../drafts/index.ts';
 import { ADDITION_FILES, isWrittenKit, type LoadedKit, PROJECT_PATH } from '../../kit/index.ts';
 import { ENV_FILES, packageDirFrom, TAILWIND_FILE, type TailwindFile } from '../../shared/index.ts';
 import { CANDIDATE_LIMITS } from '../domain/candidates.ts';
-import type { MountProvider } from '../domain/provider-source.ts';
+import type { MountBinding, MountProvider } from '../domain/provider-source.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 import type { UtilityCss, UtilityOutput } from '../ports/utility-css.ts';
 
@@ -49,12 +49,20 @@ export function mountProviders(fs: BuildFs, loaded: LoadedKit): MountProvider[] 
     name: provider.import.name,
     isDefault: provider.import.default === true,
     props: provider.props,
-    bindings: Object.entries(provider.bindings).map(([prop, binding]) => ({
+    bindings: bound(provider.bindings),
+    themes: Object.entries(provider.themes ?? {}).map(([theme, set]) => ({
+      theme,
+      props: set.props,
+      bindings: bound(set.bindings),
+    })),
+  }));
+  function bound(bindings: Record<string, { from: string; name: string }>): MountBinding[] {
+    return Object.entries(bindings).map(([prop, binding]) => ({
       prop,
       from: resolve(binding.from),
       name: binding.name,
-    })),
-  }));
+    }));
+  }
 }
 
 /** The folder of the kit's components: a repo kit's source folder, an npm kit's package folder. */
