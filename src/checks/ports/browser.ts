@@ -292,6 +292,29 @@ export type ShotReport =
   | { state: 'written'; width: number; height: number; backdrop: string | null }
   | { state: 'failed'; error: string };
 
+/**
+ * One script run in a blank page with the network off, for the reference run of a compiled kit:
+ * the one place a package's own code runs. Nothing of Node is handed to the page.
+ */
+export type PageRun = {
+  /** Style texts added to the page, in order. */
+  css: string[];
+  /** One script, added after the styles. */
+  script: string;
+  /** The name of the global function the script leaves; it is called with `input`. */
+  call: string;
+  input: unknown;
+  timeoutMs: number;
+};
+
+export type PageRunReport =
+  /** What the function answered: data from the page, checked by the caller before use. */
+  | { state: 'returned'; value: unknown }
+  /** The page's own words. */
+  | { state: 'failed'; error: string }
+  /** No answer within `timeoutMs`. */
+  | { state: 'late' };
+
 export interface BrowserSession {
   /** `chrome`, `msedge` or `chromium`. */
   readonly name: string;
@@ -315,6 +338,8 @@ export interface BrowserSession {
   survey?(input: Survey): Promise<SurveyReport>;
   /** The person's page shot and scaled beside a reference, for the hand-off's comparison. */
   match?(input: Match): Promise<MatchReport>;
+  /** One script in a blank page of a fresh context, network off, closed before it returns. */
+  run?(input: PageRun): Promise<PageRunReport>;
   close(): Promise<void>;
 }
 

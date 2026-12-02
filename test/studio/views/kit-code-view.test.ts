@@ -60,11 +60,37 @@ test('a code kit that was never verified shows no level but still its stale comp
   assert.deepEqual(code?.originals, {});
 });
 
-test('the counts of the three levels add up to the components', () => {
+test('the counts of the four levels add up to the components', () => {
   const counts = view(CODE, PASSED)?.counts;
   assert.ok(counts);
-  assert.equal(counts.app + counts.code + counts.read, names.length);
+  assert.equal(counts.app + counts.package + counts.code + counts.read, names.length);
   assert.equal(counts.app, 1);
+  assert.equal(counts.package, 0);
+});
+
+test("a component compared with the package's own drawing carries that level, its chip and its count", () => {
+  const code = codeView({
+    source: CODE,
+    verify: PASSED,
+    components: names,
+    file: { hash: 'h', compared: [{ component: 'Button', level: 'package' }] },
+  });
+  assert.equal(code?.levels.Button, 'package');
+  assert.equal(code?.counts?.package, 1);
+  const html = componentParts(t, groupComponents(kit.components, code), {
+    t,
+    kit: 'tiny',
+    stamp: undefined,
+    src: () => '',
+    host: 'h',
+    originals: code?.originals,
+  })
+    .map((part) => part.body.text)
+    .join('');
+  assert.ok(html.includes('data-tone="good" data-compared="package"'));
+  assert.ok(html.includes('>Compared with the package</span>'));
+  const lead = kitLead(t, { source: 's', kitId: 'tiny', verify: PASSED, counts: code?.counts });
+  assert.ok(lead.text.includes('1 compared with the package'));
 });
 
 test('a read component says why, and one the list does not name has nothing to compare with', () => {

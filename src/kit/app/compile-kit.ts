@@ -15,14 +15,35 @@ import {
   styleLists,
   valueCounts,
 } from '../domain/compiled-entry.ts';
-import { parseKit, parseKitSource } from '../domain/contract.ts';
+import { exampleKey, parseKit, parseKitSource } from '../domain/contract.ts';
+import {
+  PACKAGE_SHEET,
+  parseReference,
+  REFERENCE_FILE,
+  type ReferenceRecord,
+  requestOf,
+  withReference,
+} from '../domain/reference.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitFiles, KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
+import type { PackageReference, ReferenceRun } from '../ports/package-reference.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
 
-export type CompileKitDeps = { kits: KitStore; kitWriter: KitWriter; compiler: KitCompiler };
+export type CompileKitDeps = {
+  kits: KitStore;
+  kitWriter: KitWriter;
+  compiler: KitCompiler;
+  /** The package's own render; without it the run did not happen. */
+  reference?: PackageReference | undefined;
+};
+
+/** What the package's own render gave this compile, for people. */
+export type ReferenceReport =
+  | { state: 'ran'; drawn: number; refused: { key: string; why: string }[] }
+  | { state: 'kept'; why: string; drawn: number }
+  | { state: 'not-run'; why: string };
 
 export type CompileReport = {
   package: string;
@@ -34,12 +55,18 @@ export type CompileReport = {
   components: { name: string; state: IrState; share: number; entry: boolean }[];
   /** Kit paths written this run. */
   changed: string[];
+  /** Kit paths removed this run, sorted: what the compile no longer gives. */
+  removed: string[];
   notCompiled: { name: string; why: string }[];
   failed: Failed[];
   skipped: { name: string; why: string }[];
   /** Examples the cap left out, by component. */
   leftOut: { name: string; titles: string[] }[];
+  reference: ReferenceReport;
 };
+
+/** The run with no `reference` dep: kitvas has no browser to start the package in. */
+const NO_BROWSER: ReferenceRun = { state: 'not-run', why: 'no browser' };
 
 const ONLY_PACKAGE = 'kitvas compiles the kit of an installed package only.';
 const NO_FRONT_END =
@@ -212,7 +239,50 @@ function nextKitJson(
   };
 }
 
-function report(compiled: KitCompiled, kitFolder: string, changed: string[]): CompileReport {
+/** What the run gave, counted from its record: the whole run, also for a compile with names. */
+function referenceReport(run: ReferenceRun, record: ReferenceRecord | undefined): ReferenceReport {
+  const entries = Object.entries(record?.examples ?? {});
+  const drawn = entries.filter(([, entry]) => entry.by === 'package').length;
+  if (run.state === 'ran') {
+    const refused = entries.flatMap(([key, entry]) =>
+      entry.by === 'compiler' ? [{ key, why: entry.why }] : [],
+    );
+    return { state: 'ran', drawn, refused };
+  }
+  return record === undefined
+    ? { state: 'not-run', why: run.why }
+    : { state: 'kept', why: run.why, drawn };
+}
+
+/**
+ * The record a compile with names writes: the chosen components' entries from this run, every
+ * other one as the kit's record has it, in the kit's order; undefined when none is left.
+ */
+function namedRecord(
+  compiled: KitCompiled,
+  chosen: ReadonlySet<string>,
+  fresh: ReferenceRecord | undefined,
+  kit: ReferenceRecord | undefined,
+): ReferenceRecord | undefined {
+  const examples: ReferenceRecord['examples'] = {};
+  for (const one of compiled.components) {
+    for (const index of one.examples.keys()) {
+      const key = exampleKey(one.name, index);
+      const entry = (chosen.has(one.name) ? fresh : kit)?.examples[key];
+      if (entry !== undefined) examples[key] = entry;
+    }
+  }
+  if (Object.keys(examples).length === 0) return undefined;
+  const { package: name, version } = compiled.source;
+  return { source: { package: name, version }, examples };
+}
+
+function report(
+  compiled: KitCompiled,
+  kitFolder: string,
+  files: { changed: string[]; removed: string[] },
+  reference: ReferenceReport,
+): CompileReport {
   const offered = compiled.components.filter(isPublic);
   const counts = { done: 0, behaviour: 0, look: 0, notCompiled: 0 };
   for (const one of offered) counts[COUNTED[one.state]] += 1;
@@ -230,7 +300,8 @@ function report(compiled: KitCompiled, kitFolder: string, changed: string[]): Co
     counts,
     share: withEntry.length === 0 ? 0 : total / withEntry.length,
     components,
-    changed,
+    changed: files.changed,
+    removed: files.removed.sort(),
     notCompiled: offered
       .filter((one) => one.state === 'not-compiled')
       .map((one) => ({ name: one.name, why: one.why ?? '' })),
@@ -239,6 +310,7 @@ function report(compiled: KitCompiled, kitFolder: string, changed: string[]): Co
     leftOut: offered
       .filter((one) => one.leftOut.length > 0)
       .map((one) => ({ name: one.name, titles: one.leftOut })),
+    reference,
   };
 }
 
@@ -253,8 +325,18 @@ export async function compileKit(
   id: string,
   names?: readonly string[],
 ): Promise<CompileReport> {
-  const { files, project, compiled } = await compilePackageKit(deps, id);
-  if (names !== undefined) assertNames(compiled, id, names);
+  const { files, project, compiled: fresh } = await compilePackageKit(deps, id);
+  if (names !== undefined) assertNames(fresh, id, names);
+  const raw = recordOf(files.kitJson);
+  // Always every example, in the kit's order, so generated ids stay the same between runs.
+  const run =
+    deps.reference === undefined
+      ? NO_BROWSER
+      : await deps.reference.run(requestOf(fresh, project, strings(recordOf(raw.source).styles)));
+  const kitRecord = parseReference(deps.kitWriter.readText(id, REFERENCE_FILE));
+  const read = (path: string): string | undefined => deps.kitWriter.readText(id, path);
+  const referenced = withReference(fresh, run, { record: kitRecord, read });
+  const { compiled } = referenced;
   const kitFolder = kitFolderOf(files, project);
   const all = new Set(compiled.components.map((one) => one.name));
   const chosen = names === undefined ? all : withUses(compiled, names);
@@ -263,7 +345,6 @@ export async function compileKit(
     const entry = chosen.has(one.name) ? compiledEntry(compiled, one, kitFolder) : undefined;
     return entry === undefined ? [] : [entry];
   });
-  const raw = recordOf(files.kitJson);
   const stale =
     names === undefined
       ? staleFiles(deps, id, raw, compiled, new Set(entries.map((entry) => entry.name)))
@@ -273,7 +354,8 @@ export async function compileKit(
   const hasComponents = Array.isArray(next.components) && next.components.length > 0;
   // The contract refuses before a file is written, so a refused kit.json leaves nothing behind.
   if (hasComponents) parseKit(next, id);
-  for (const path of stale?.files ?? []) deps.kitWriter.remove(id, path);
+  const removed = [...(stale?.files ?? [])];
+  for (const path of removed) deps.kitWriter.remove(id, path);
 
   const changed: string[] = [];
   for (const file of compiled.files) {
@@ -286,6 +368,29 @@ export async function compileKit(
     changed.push(file.path);
   }
 
+  const record =
+    names === undefined
+      ? referenced.record
+      : namedRecord(compiled, chosen, referenced.record, kitRecord);
+  if (record === undefined) {
+    // Nothing of the package's is kept: its record and sheet are the compile's own and leave.
+    for (const path of [REFERENCE_FILE, PACKAGE_SHEET]) {
+      if (read(path) === undefined) continue;
+      deps.kitWriter.remove(id, path);
+      removed.push(path);
+    }
+  } else {
+    const own = [
+      { path: REFERENCE_FILE, text: `${JSON.stringify(record, null, 2)}\n` },
+      ...(referenced.sheet === undefined ? [] : [{ path: PACKAGE_SHEET, text: referenced.sheet }]),
+    ];
+    for (const file of own) {
+      if (read(file.path) === file.text) continue;
+      deps.kitWriter.writeText(id, file.path, file.text);
+      changed.push(file.path);
+    }
+  }
+
   const text = `${JSON.stringify(next, null, 2)}\n`;
   if (deps.kitWriter.readText(id, 'kit.json') !== text) {
     deps.kitWriter.writeText(id, 'kit.json', text);
@@ -293,5 +398,6 @@ export async function compileKit(
   if (hasComponents) {
     syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
   }
-  return report(compiled, kitFolder, changed);
+  const written = { changed, removed };
+  return report(compiled, kitFolder, written, referenceReport(run, referenced.record));
 }

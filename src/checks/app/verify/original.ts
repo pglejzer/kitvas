@@ -7,12 +7,19 @@
 
 import { join, posix, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { KitComponent, LoadedKit } from '../../../kit/index.ts';
+import {
+  exampleKey,
+  type KitComponent,
+  type LoadedKit,
+  originalIssue,
+  PACKAGE_SHEET,
+  parseReference,
+  REFERENCE_FILE,
+} from '../../../kit/index.ts';
 import {
   type BuildFs,
   CATALOG_BODY_RULE,
   type CatalogReport,
-  exampleKey,
   type ProjectStyles,
 } from '../../../render/index.ts';
 import type { Drawn } from '../../domain/kit/compared.ts';
@@ -30,7 +37,6 @@ import {
   hasBreakpoint,
   needsBuild,
   type OriginalStyle,
-  originalIssue,
   originalMarks,
   originalPage,
   scanStyles,
@@ -85,6 +91,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   if (kit.source.type !== 'code' || !build.built || project === undefined) return empty;
   const source = kit.source;
 
+  const record = parseReference(input.fs.readText(join(loaded.dir, REFERENCE_FILE)));
+  /** The style text the package put in its page, for the originals it drew. */
+  const packageSheet = input.fs.readText(join(loaded.dir, ...PACKAGE_SHEET.split('/')));
   const byKey = new Map(examples.map((example) => [example.key, example]));
   const shown = new Set(build.shown);
   const base = `${pathToFileURL(project).href.replace(/\/$/, '')}/`;
@@ -181,10 +190,13 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             (other.project?.files ?? []).map((file) => join(project, ...file.split('/'))),
           ),
       ];
+      // What the package drew is styled by the kit's sheets and the package's own sheet; the
+      // sheets of the components its markup marks belong to the compiler's drawing.
+      const byPackage = record?.examples[key]?.by === 'package';
       const wanted: { file: string; scope: string | undefined }[] = [
         ...source.styles.map((file) => ({ file, scope: undefined })),
         ...kit.components
-          .filter((other) => marks.has(other.name))
+          .filter((other) => !byPackage && marks.has(other.name))
           .flatMap((other) =>
             (other.project?.styles ?? []).map((file) => ({
               file,
@@ -213,6 +225,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         break;
       }
 
+      if (byPackage && packageSheet !== undefined) {
+        styles.push({ css: packageSheet, scope: undefined });
+      }
       const sheets = styles.map(sheetCss).join('\n');
       const scan = scanStyles(sheets);
       const page = join(dir, 'originals', `${key}.html`);

@@ -11,6 +11,8 @@ import {
   memberNames,
   valueCounts,
 } from '../domain/compiled-entry.ts';
+import { exampleKey } from '../domain/contract.ts';
+import { parseReference, REFERENCE_FILE } from '../domain/reference.ts';
 import {
   assertNames,
   type CompileKitDeps,
@@ -142,6 +144,15 @@ export async function briefKit(
     const disk = deps.kitWriter.readText(id, path);
     return fresh === undefined || disk === undefined ? fresh : filledFrom(fresh, disk);
   };
+  const record = parseReference(deps.kitWriter.readText(id, REFERENCE_FILE));
+  /** The examples of a component the package drew, by title, with what its render measured. */
+  const drawnOf = (one: CompiledComponent): BriefPart['drawn'] =>
+    Object.fromEntries(
+      one.examples.flatMap((each, index) => {
+        const drawn = record?.examples[exampleKey(one.name, index)];
+        return drawn?.by === 'package' ? [[each.title, drawn.values]] : [];
+      }),
+    );
   /** What the last verify found in a component for an agent to mend. */
   const findings = (one: CompiledComponent): IssueLine[] =>
     (issues?.get(one.name) ?? []).filter((issue) => !issue.advice);
@@ -166,6 +177,7 @@ export async function briefKit(
       component: one,
       values: valuesOf(one),
       issues: findings(one),
+      drawn: drawnOf(one),
     }));
     const text = briefText({
       n,
@@ -189,7 +201,7 @@ export async function briefKit(
           .filter(
             (one) =>
               (one.state === 'done' || one.state === 'behaviour') &&
-              one.examples.every((each) => each.original !== null) &&
+              one.examples.every((each) => each.original !== null || each.title in drawnOf(one)) &&
               issues.get(one.name)?.length === 0,
           )
           .map((one) => one.name);

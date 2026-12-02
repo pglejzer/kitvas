@@ -70,6 +70,8 @@ export const FIGMA_URL =
 export const WEB_URL = /^https?:\/\/[^\s/?#@]+(?:[/?#][^\s]*)?$/;
 /** A copy of an example's original markup inside a `code` kit: `originals/Button.1.html`. */
 export const ORIGINAL_PATH = /^originals\/[A-Za-z0-9_-]+\.[1-9][0-9]*\.html$/;
+/** The key of a component's example at `index` (from 0): `Button.1`, as its original is named. */
+export const exampleKey = (component: string, index: number): string => `${component}.${index + 1}`;
 
 /**
  * A name the project's bundler puts in place of a folder or a file: `@`, `~`, `@app`, `components`.

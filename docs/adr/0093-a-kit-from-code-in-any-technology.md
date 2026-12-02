@@ -1,6 +1,6 @@
 # 0093. A kit from a project's code in any technology, compared with its drawn original
 
-Date: 2026-11-27. Status: accepted, changed in part by ADR 0112. ADR 0108 changed it in part before. Changes in part `0035-written-kits.md`. Spec: `docs/specs/2026-11-27-kitvas-any-code-input-design.md`, part "Stage 1". Evidence: `docs/spikes/13-drawn-original.md`.
+Date: 2026-11-27. Status: accepted, changed in part by ADR 0119. ADRs 0112 and 0108 changed it in part before. Changes in part `0035-written-kits.md`. Spec: `docs/specs/2026-11-27-kitvas-any-code-input-design.md`, part "Stage 1". Evidence: `docs/spikes/13-drawn-original.md`.
 
 ## Context
 

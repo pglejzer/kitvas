@@ -37,6 +37,7 @@ const WITH_COMPARED: VerifyFile = {
   compared: [
     { component: 'Button', level: 'app' },
     { component: 'Field', level: 'code' },
+    { component: 'Chip', level: 'package' },
     { component: 'Card', level: 'read', why: 'none' },
   ],
 };
@@ -74,7 +75,10 @@ function harness() {
 test('verify says how the components were compared, and --json carries compared unchanged', async () => {
   const h = harness();
   assert.equal(await h.run('verify', h.kitId), 0);
-  assert.match(h.out.join('\n'), /1 with the app, 1 with the code, 1 read only/);
+  assert.match(
+    h.out.join('\n'),
+    /1 with the app, 1 with the package, 1 with the code, 1 read only/,
+  );
   assert.equal(await h.run('verify', h.kitId, '--json'), 0);
   assert.deepEqual((h.data('verify') as { compared?: unknown }).compared, WITH_COMPARED.compared);
 });

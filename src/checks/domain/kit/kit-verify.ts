@@ -61,10 +61,13 @@ const OriginalEntrySchema = z.strictObject({
   score: z.number(),
 });
 
-/** How a component of a `code` kit was compared: `app` by a picture, `code` by numbers, else read. */
+/**
+ * How a component of a `code` kit was compared: `app` by a picture, `package` by numbers against
+ * the package's own drawing, `code` by numbers against the compiler's, else read.
+ */
 const ComparedEntrySchema = z.strictObject({
   component: z.string(),
-  level: z.enum(['app', 'code', 'read']),
+  level: z.enum(['app', 'package', 'code', 'read']),
   why: z.enum(['none', 'notDrawn', 'partial']).optional(),
 });
 

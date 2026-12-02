@@ -35,6 +35,7 @@ import { matchRendered } from '../images/playwright-match.ts';
 import { shootExamples } from '../images/playwright-shoot.ts';
 import { walkLayers } from '../layers/playwright-layers.ts';
 import { measurePage } from '../layers/playwright-measure.ts';
+import { runScript } from '../reference/playwright-run.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
 import { drawnFonts } from './font-draws.ts';
@@ -398,6 +399,7 @@ function createSession(
     measure: (input) => measurePage(browser, input),
     match: (input) => matchRendered(browser, input),
     shoot: (input) => shootExamples(browser, input),
+    run: (input) => runScript(browser, input),
     async close() {
       await browser.close();
     },

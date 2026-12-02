@@ -9,7 +9,12 @@ import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
-import { type CompileReport, compileInstalled, compileKit } from './compile-kit.ts';
+import {
+  type CompileKitDeps,
+  type CompileReport,
+  compileInstalled,
+  compileKit,
+} from './compile-kit.ts';
 import {
   copyImages,
   type ImagePlan,
@@ -184,7 +189,8 @@ export function newKit(deps: NewKitDeps, id: string, from: SourceFlag): NewKit {
   return { id, path: join(deps.kitsDir, id), source, skipped: images?.skipped ?? [] };
 }
 
-export type NewCompiledKitDeps = NewKitDeps & { compiler: KitCompiler; project: string };
+export type NewCompiledKitDeps = NewKitDeps &
+  Pick<CompileKitDeps, 'compiler' | 'reference'> & { project: string };
 
 /**
  * `kit new --from code:npm:<package>`: the kit of an installed package, compiled at once (ADR
@@ -204,7 +210,7 @@ export async function newCompiledKit(
   const source: ProjectSource = { type: 'code', package: name, version, styles: [], urls: [] };
   writeSkeleton(deps, skeleton(id, source, deps.files), undefined);
   const once: KitCompiler = { compile: () => Promise.resolve(compiled) };
-  const { kits, kitWriter } = deps;
-  const report = await compileKit({ kits, kitWriter, compiler: once }, id);
+  const { kits, kitWriter, reference } = deps;
+  const report = await compileKit({ kits, kitWriter, compiler: once, reference }, id);
   return { id, path: join(deps.kitsDir, id), source, skipped: [], compiled: report };
 }

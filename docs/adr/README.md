@@ -99,7 +99,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0091 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
 | [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
-| [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0112 |
+| [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
 | [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted |
@@ -116,10 +116,11 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
 | [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
-| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0115 |
+| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0119 |
 | [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
 | [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |
 | [0115](0115-a-compiled-part-stands-on-the-sheets-that-style-it.md) | A compiled part stands on the sheets that style it | 2026-12-02 | accepted, changed in part by ADR 0118 |
 | [0116](0116-a-values-file-marks-what-is-not-filled.md) | A values file marks what is not filled, and any other JSON is a value | 2026-12-02 | accepted |
 | [0117](0117-a-partial-verify-keeps-its-own-record.md) | A partial verify keeps its own record | 2026-12-02 | accepted |
 | [0118](0118-an-original-stands-as-the-app-draws-it.md) | An original stands as the app draws it: the sheets that reach it, table parts, and nothing drawn | 2026-12-02 | accepted |
+| [0119](0119-a-compiled-kit-takes-its-originals-from-the-running-package.md) | A compiled kit takes its originals from the running package | 2026-12-02 | accepted |

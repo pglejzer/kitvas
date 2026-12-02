@@ -6,16 +6,20 @@ import type { KitCompileView } from '../../../src/cli/commands/kit/kit-compile.t
 import type { KitView } from '../../../src/cli/index.ts';
 import { projectKitsDir } from '../../../src/shared/index.ts';
 import {
+  drawAll,
   fakeCompiler,
+  fakeReference,
   handCompiled,
   KIT_ID,
   kitCli,
+  laterRelease,
   PACKAGE,
   packageKitJson,
   packageProject,
   REACT,
   TABLE_WHY,
   VERSION,
+  withCompiledViews,
 } from '../../kit/compile/fixtures.ts';
 import { tempProject } from '../../kit/helpers/project-kit.ts';
 
@@ -24,6 +28,7 @@ const SELECT_FAILED = {
   name: 'Select',
   why: 'its view does not parse: Expected ";" but found "{"',
 };
+const NO_BROWSER = "The package was not run in the check's browser: no browser.";
 
 test('`kit compile <id> --json` answers the compile report', async () => {
   const cwd = packageProject();
@@ -42,6 +47,8 @@ test('`kit compile <id> --json` answers the compile report', async () => {
     'leftOut',
     'notCompiled',
     'package',
+    'reference',
+    'removed',
     'share',
     'skipped',
     'version',
@@ -74,6 +81,7 @@ test('`kit compile` says what it compiled, what it did not and what it left out'
     h.out.at(-1),
     [
       `Compiled @acme/ng 3.1.0 into kit "ng": 1 done, 1 with behaviour open, 1 with look open, 1 not compiled; ${compiled.files.length} file(s) written.`,
+      NO_BROWSER,
       `Table was not compiled: ${TABLE_WHY}`,
       'Select was left out: its view does not parse: Expected ";" but found "{"',
     ].join('\n'),
@@ -155,4 +163,67 @@ test('`kit new --from code:npm:` compiles the installed package into the kit at 
 
   assert.equal(await h.run('new', 'ng-two', '--from', `code:npm:${PACKAGE}`), 0);
   assert.match(h.out.at(-1) ?? '', /^Created kit "ng-two" from @acme\/ng 3\.1\.0 in /);
+});
+
+/** The lines of the last answer after its first, the counts. */
+const afterCounts = (out: string[]): string[] => (out.at(-1) ?? '').split('\n').slice(1);
+
+test('the answer says how many examples the package drew, and each it refused', async () => {
+  const compiled = handCompiled();
+  const reference = fakeReference(
+    drawAll(compiled, { 'Button.2': 'Button needs a parent.', 'Chip.1': 'Chip needs a value.' }),
+  );
+  const h = kitCli(packageProject(), fakeCompiler(compiled), reference);
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  assert.deepEqual(afterCounts(h.out), [
+    "The package itself drew 2 example(s) in the check's browser.",
+    'Button.2 was refused by the package: Button needs a parent.',
+    'Chip.1 was refused by the package: Chip needs a value.',
+    `Table was not compiled: ${TABLE_WHY}`,
+  ]);
+});
+
+test('the answer says why the run did not happen', async () => {
+  const without = kitCli(packageProject(), fakeCompiler(handCompiled()));
+  assert.equal(await without.run('compile', KIT_ID), 0);
+  assert.deepEqual(afterCounts(without.out), [NO_BROWSER, `Table was not compiled: ${TABLE_WHY}`]);
+
+  const why = 'the package did not settle in 60 s';
+  const reference = fakeReference({ state: 'not-run', why });
+  const h = kitCli(packageProject(), fakeCompiler(handCompiled()), reference);
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  assert.deepEqual(afterCounts(h.out), [
+    `The package was not run in the check's browser: ${why}.`,
+    `Table was not compiled: ${TABLE_WHY}`,
+  ]);
+});
+
+test('--json holds the reference report', async () => {
+  const compiled = handCompiled();
+  const reference = fakeReference(drawAll(compiled, { 'Chip.1': 'Chip needs a value.' }));
+  const h = kitCli(packageProject(), fakeCompiler(compiled), reference);
+  assert.equal(await h.run('compile', KIT_ID, '--json'), 0);
+  const data = h.data() as KitCompileView;
+  assert.deepEqual(data.reference, {
+    state: 'ran',
+    drawn: 3,
+    refused: [{ key: 'Chip.1', why: 'Chip needs a value.' }],
+  });
+});
+
+test('the answer names each file a whole compile removed, and says nothing when it removed none', async () => {
+  const compiler = fakeCompiler(
+    withCompiledViews(handCompiled()),
+    // The button loses its second example, and with it that example's original.
+    laterRelease((one) =>
+      one.name === 'Button' ? { ...one, examples: one.examples.slice(0, 1) } : one,
+    ),
+  );
+  const h = kitCli(packageProject(), compiler);
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  assert.equal(h.out.at(-1)?.includes('Removed'), false);
+
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  const lines = (h.out.at(-1) ?? '').split('\n');
+  assert.equal(lines[1], 'Removed 1 file(s) this compile no longer gives: originals/Button.2.html');
 });

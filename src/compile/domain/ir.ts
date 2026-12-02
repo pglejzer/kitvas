@@ -1,12 +1,16 @@
 // The component IR: a front end writes it from one technology, the back end reads it and writes
-// React. It names no technology: no word of the source is in a field or a value, other than in
-// `source` and `definitions` texts.
+// React. No word of the source is in a field or a value, other than in `source` and `definitions`
+// texts and in what a run of the real package needs: `technology`, `entries` and `stand`.
 
 /** The name an expression reads the host element's tag by (lower case): `$tag === 'a'`. */
 export const HOST_TAG = '$tag';
 
 export type Ir = {
   source: { package: string; version: string };
+  /** The front end that read the package. */
+  technology: 'angular';
+  /** Every module of the package its users may import (`@tiny/widgets/button`), sorted. */
+  entries: string[];
   components: IrComponent[];
   /** The styles of a declaration with nothing to draw (a style loader): every page loads them. */
   sheets: { name: string; css: string }[];
@@ -46,6 +50,23 @@ export type IrComponent = {
   definitions: { name: string; text: string }[];
   /** For the compiled share: template nodes and bindings in all, and those written with nothing open. */
   counts: { parts: number; written: number };
+  /** How the source's own markup stands the component, for a run of the real package. */
+  stand: {
+    /** The module of `entries` that offers it. */
+    from: string;
+    /**
+     * For each host tag, in `host.tags` order (a `div` when there is none): the opening tag as its
+     * selector needs it, without its `>`.
+     */
+    opens: string[];
+    /**
+     * For each prop, by its name: the markup that gives it a script literal, as the text before the
+     * literal and after it.
+     */
+    gives: Record<string, [string, string]>;
+    /** The component of the package it must stand in, by name; null when it stands alone. */
+    inside: string | null;
+  };
 };
 
 export type IrBinding = {

@@ -37,8 +37,16 @@ function propsTable(t: Translate, component: ComponentRow): Html {
   return html`<div class="kit-scroll" role="region" tabindex="0" aria-label="${component.name}"><table class="kit-props"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
 
-/** The chip's tone for each level: compared with the real thing, with the code, not compared. */
-const LEVEL_TONE: Record<CompareLevel, string> = { app: 'good', code: 'accent', read: 'review' };
+/**
+ * The chip's tone for each level: compared with the real thing (the app's pictures, the package's
+ * own drawing), with the code, not compared.
+ */
+const LEVEL_TONE: Record<CompareLevel, string> = {
+  app: 'good',
+  package: 'good',
+  code: 'accent',
+  read: 'review',
+};
 
 /** A component as one card that folds: its name and purpose, then the examples beside the props. */
 function componentCard(t: Translate, component: ComponentRow, catalog: CatalogInput): Html {

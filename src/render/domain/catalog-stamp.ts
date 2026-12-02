@@ -10,8 +10,6 @@ export const CATALOG_STAMP = 'build/json/catalog.json';
 /** `<Component>.<n>`: the n-th example (1-based) of a component in `kit.json`. */
 export const EXAMPLE_KEY = /^[A-Z][A-Za-z0-9]{0,99}\.[1-9][0-9]{0,2}$/;
 
-export const exampleKey = (component: string, index: number): string => `${component}.${index + 1}`;
-
 export const CatalogStampSchema = z.strictObject({
   schemaVersion: z.literal(1),
   /** The kit's id. */

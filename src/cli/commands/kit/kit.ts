@@ -28,6 +28,7 @@ import {
   newCompiledKit,
   newKit,
   outdatedComponents,
+  type PackageReference,
   type ProjectSetup,
   parseSourceFlag,
   projectIssues,
@@ -283,6 +284,8 @@ export type KitDeps = {
   previews(project: string, id: string): Promise<PreviewsResult>;
   /** `kit compile`, `kit brief` and `kit new --from code:npm:`: the compiler (ADR 0112). */
   compiler: KitCompiler;
+  /** `kit compile` and `kit new --from code:npm:`: the package's own render in the check's browser. */
+  reference?: PackageReference | undefined;
 };
 
 export function createKitCommand(deps: KitDeps): Command {
@@ -387,7 +390,12 @@ export function createKitCommand(deps: KitDeps): Command {
           };
           const created = from.package
             ? await newCompiledKit(
-                { ...newDeps, compiler: deps.compiler, project: ctx.cwd },
+                {
+                  ...newDeps,
+                  compiler: deps.compiler,
+                  reference: deps.reference,
+                  project: ctx.cwd,
+                },
                 id,
                 from,
               )

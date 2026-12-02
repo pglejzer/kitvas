@@ -9,20 +9,27 @@ export type Drawn = { component: string; why: 'notDrawn' | 'partial' };
 const componentOf = (key: string): string => key.slice(0, key.lastIndexOf('.'));
 
 /**
- * `app` when one of its examples was scored against a picture from the app; else `code` when one
- * was compared with its drawn original in numbers; else `read`, with the reason.
+ * `app` when one of its examples was scored against a picture from the app; else `package` when
+ * every example compared with its original in numbers has the package's own drawing (`packaged`:
+ * the example keys); else `code` when one was compared; else `read`, with the reason. An example
+ * not compared gives no level, so it never raises one.
  */
 export function comparedLevels(
   kit: { components: { name: string }[] },
   look: LookEntry[],
   originals: OriginalEntry[],
   drawn: Drawn[],
+  packaged: ReadonlySet<string>,
 ): ComparedEntry[] {
   const scored = new Set(look.map((entry) => componentOf(entry.key)));
   const measured = new Set(originals.map((entry) => componentOf(entry.key)));
+  const byCompiler = new Set(
+    originals.filter((entry) => !packaged.has(entry.key)).map((entry) => componentOf(entry.key)),
+  );
   return kit.components.map(({ name }): ComparedEntry => {
     if (scored.has(name)) return { component: name, level: 'app' };
-    if (measured.has(name)) return { component: name, level: 'code' };
+    if (measured.has(name))
+      return { component: name, level: byCompiler.has(name) ? 'code' : 'package' };
     return {
       component: name,
       level: 'read',

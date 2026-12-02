@@ -8,6 +8,7 @@ import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';
 import type { Example } from './examples.ts';
 import { examplesOf, fillMarker, openValues } from './examples.ts';
+import type { CompiledMount } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
 import { RUNTIME } from './runtime.ts';
@@ -34,7 +35,11 @@ export type CompiledExample = {
   /** The original's markup, or null with the reason in `notCompared`. */
   original: string | null;
   notCompared: string | null;
+  /** The example as the package's own markup stands it, for a run of the real package. */
+  mount: CompiledMount;
 };
+
+export type { CompiledMount, CompiledRead } from './mount.ts';
 
 /** An open member, once for each way it is read. */
 export type CompiledOpen = {
@@ -88,6 +93,8 @@ export type CompiledComponent = {
 
 export type Compiled = {
   source: { package: string; version: string };
+  /** What a run of the real package starts: its front end's technology and its entry points. */
+  reference: { technology: 'angular'; entries: string[] };
   components: CompiledComponent[];
   /** Sorted by path. */
   files: CompiledFile[];
@@ -307,7 +314,7 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
     const css = cssOf(component);
     const shown =
       component.exported && state !== 'not-compiled'
-        ? examplesOf(component, catalog, openValues(values(name)))
+        ? examplesOf(component, catalog, openValues(values(name)), byName)
         : { examples: [], leftOut: [] };
     if (reached.has(name)) {
       if (css !== '') files.set(`components/${name}.css`, `${css}\n`);
@@ -340,12 +347,13 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
       scoped: component.scoping !== 'none',
       props: propsOf(component),
       pairs: pairsOf(component),
-      examples: shown.examples.map(({ title, code, original, notCompared }) => ({
+      examples: shown.examples.map(({ title, code, original, notCompared, mount }) => ({
         title,
         code,
         imports: [name],
         original,
         notCompared,
+        mount,
       })),
       leftOut: shown.leftOut,
       open: openOf(component),
@@ -364,6 +372,7 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
   });
   return {
     source: ir.source,
+    reference: { technology: ir.technology, entries: ir.entries },
     components,
     files: [...files]
       .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))

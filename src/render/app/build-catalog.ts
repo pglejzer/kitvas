@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
 import {
+  exampleKey,
   iconImports,
   iconPackageOf,
   type KitStore,
@@ -27,7 +28,6 @@ import {
   CATALOG_PAGE,
   CATALOG_STAMP,
   type CatalogStamp,
-  exampleKey,
   readCatalogStamp,
 } from '../domain/catalog-stamp.ts';
 import { iconSheet } from '../domain/icon-sheet.ts';

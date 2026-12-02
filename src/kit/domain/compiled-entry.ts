@@ -4,7 +4,7 @@
 
 import type { Compiled, CompiledComponent } from '../../compile/index.ts';
 import { isRecord } from '../../shared/index.ts';
-import type { KitComponent } from './contract.ts';
+import { exampleKey, type KitComponent } from './contract.ts';
 
 /** A component left out of the kit, and why, in one line. */
 export type Failed = { name: string; why: string };
@@ -125,7 +125,9 @@ export function compiledEntry(
       code: each.code,
       imports: each.imports,
       // An example still waiting for its open values has no original yet.
-      ...(each.original === null ? {} : { original: `originals/${one.name}.${index + 1}.html` }),
+      ...(each.original === null
+        ? {}
+        : { original: `originals/${exampleKey(one.name, index)}.html` }),
     })),
     a11y: [],
     deprecated: false,

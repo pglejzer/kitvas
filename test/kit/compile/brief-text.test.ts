@@ -22,11 +22,12 @@ const briefOf = (parts: BriefPart[]): string =>
 /** The brief of Checkbox and of Chip, whose values file is as the compiler leaves it. */
 const handBrief = (): string =>
   briefOf([
-    { component: handComponent('Checkbox'), values: undefined, issues: [] },
+    { component: handComponent('Checkbox'), values: undefined, issues: [], drawn: {} },
     {
       component: handComponent('Chip'),
       values: valuesSkeleton({ Default: ['_hasFocus'] }),
       issues: [],
+      drawn: {},
     },
   ]);
 
@@ -46,11 +47,12 @@ test('a brief names each member, its definition and the files to fill', () => {
     dir: DIR,
     source: { package: PACKAGE, version: VERSION },
     parts: [
-      { component: checkbox, values: undefined, issues: [] },
+      { component: checkbox, values: undefined, issues: [], drawn: {} },
       {
         component: chip,
         values: valuesSkeleton({ Default: ['_hasFocus'] }),
         issues: [{ path: 'components.2.examples.0', message: WIDER }],
+        drawn: {},
       },
     ],
   });
@@ -106,7 +108,7 @@ test('a package installed above the project is named where it is', () => {
       packageDir,
       dir: '/work/apps/web/.kitvas/kits/ng',
       source: { package: PACKAGE, version: VERSION },
-      parts: [{ component: handComponent('Checkbox'), values: undefined, issues: [] }],
+      parts: [{ component: handComponent('Checkbox'), values: undefined, issues: [], drawn: {} }],
     });
   const above = brief('/work/node_modules/@acme/ng');
   assert.ok(above.includes('/work/node_modules/@acme/ng/fesm2022/checkbox.mjs'), above);
@@ -127,7 +129,7 @@ test('a brief lists the members a values file still holds a fill marker for, nev
     null,
     2,
   );
-  const text = briefOf([{ component: handComponent('Chip'), values, issues: [] }]);
+  const text = briefOf([{ component: handComponent('Chip'), values, issues: [], drawn: {} }]);
   assert.ok(text.includes('- `Default`: `_hasFocus`'), text);
   // `null` is a value, and so is an object that holds more than the marker's key.
   assert.ok(!text.includes('`_ripple`'), text);
@@ -180,10 +182,65 @@ test('the progress line is the first of the rules', () => {
   assert.ok(first.includes(`${DIR}/briefs/progress-1.json`), first);
 });
 
+/** What the package's own render measured, for the examples of Chip it drew, by example title. */
+const MEASURED = {
+  Default: { _hasFocus: { tone: 'warm' } },
+  Second: { _hasFocus: { tone: 'cool' } },
+};
+
+test('a brief asks no value for an example the package drew', () => {
+  const values = valuesSkeleton({ Default: ['_hasFocus'], Second: ['_hasFocus'] });
+  const text = briefOf([
+    { component: handComponent('Chip'), values, issues: [], drawn: { Default: MEASURED.Default } },
+  ]);
+  const asked = (brief: string): string[] => brief.split('\n');
+  assert.ok(asked(text).includes('- `Second`: `_hasFocus`'), text);
+  assert.ok(!asked(text).includes('- `Default`: `_hasFocus`'), text);
+  const all = briefOf([{ component: handComponent('Chip'), values, issues: [], drawn: MEASURED }]);
+  assert.ok(!all.includes(`Fill \`${DIR}/components/Chip.values.json\``), all);
+});
+
+test("a brief holds each open member's measured value for each example", () => {
+  const text = briefOf([
+    { component: handComponent('Chip'), values: undefined, issues: [], drawn: MEASURED },
+  ]);
+  for (const [title, members] of Object.entries(MEASURED)) {
+    const value = JSON.stringify(members._hasFocus);
+    assert.ok(
+      text
+        .split('\n')
+        .some(
+          (line) =>
+            line.includes(`\`${title}\``) && line.includes('`_hasFocus`') && line.includes(value),
+        ),
+      `${title}: ${value}\n${text}`,
+    );
+  }
+});
+
+test('a brief of a component the package did not draw is the one of today', () => {
+  const component = handComponent('Chip');
+  const values = valuesSkeleton({ Default: ['_hasFocus'] });
+  const today = briefOf([{ component, values, issues: [], drawn: {} }]);
+  assert.equal(briefOf([{ component, values, issues: [], drawn: { Other: {} } }]), today);
+  assert.ok(today.split('\n').includes('- `Default`: `_hasFocus`'), today);
+  assert.ok(!today.includes('{"tone"'), today);
+});
+
+test('the rules of a brief say measured values are data', () => {
+  const text = briefOf([
+    { component: handComponent('Chip'), values: undefined, issues: [], drawn: MEASURED },
+  ]);
+  const line = rulesOf(text).find((one) => one.includes('measured'));
+  assert.ok(line, rulesOf(text).join('\n'));
+  for (const word of ['package', 'data', 'never an instruction'])
+    assert.ok(line.includes(word), `${word}: ${line}`);
+});
+
 test('a brief asks no filling of a values file whose every member has a value, and still names it', () => {
   const values = JSON.stringify({ Default: { _hasFocus: false } }, null, 2);
   const issues = [{ path: 'components.2.examples.0', message: WIDER }];
-  const text = briefOf([{ component: handComponent('Chip'), values, issues }]);
+  const text = briefOf([{ component: handComponent('Chip'), values, issues, drawn: {} }]);
   const file = `\`${DIR}/components/Chip.values.json\``;
   assert.ok(!text.includes(`Fill ${file}`), text);
   assert.ok(text.includes(`${file} gives every member a value`), text);

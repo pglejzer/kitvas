@@ -11,6 +11,7 @@ import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
 import { type Declared, holdsDeclarations, readPackage } from './read-package.ts';
 import { readSheets } from './sheets.ts';
+import { standOf } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
 
 /** The package the front end reads, and the packages its classes extend or its templates use. */
@@ -175,6 +176,11 @@ function componentOf(context: Context, declared: Declared): IrComponent {
     open: read.open,
     definitions: definitionsOf(declared, read.open),
     counts: read.counts,
+    stand: standOf(
+      declared,
+      host,
+      context.drawn.map((one) => one.declared),
+    ),
   };
 }
 
@@ -197,6 +203,8 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
   };
   return {
     source: { package: pkg.name, version: pkg.version },
+    technology: 'angular',
+    entries: pkg.entries,
     components: drawn.map((one) => componentOf(context, one)),
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),
     skipped: pkg.declared

@@ -46,7 +46,11 @@ type Env = Scope & {
   places: string[] | null;
 };
 
-const VOID = new Set([
+/** The attribute on a component's own root, in an original and in a mount; its value is the name. */
+export const SCOPE_MARK = 'data-kv-scope';
+
+/** The elements that have no closing tag. */
+export const VOID = new Set([
   'input',
   'img',
   'br',
@@ -389,7 +393,7 @@ function rootHtml(
   return tagHtml(
     tag,
     classes,
-    [...on.attributes, ...extra.attributes, ['data-kv-scope', component.name]],
+    [...on.attributes, ...extra.attributes, [SCOPE_MARK, component.name]],
     inner,
   );
 }

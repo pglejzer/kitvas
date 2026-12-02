@@ -9,6 +9,7 @@ export * from './app/match-page.ts';
 export * from './app/measure-layers.ts';
 export * from './app/propose-protected.ts';
 export * from './app/read-checks.ts';
+export * from './app/reference-run.ts';
 export * from './app/run-checks.ts';
 export * from './app/scan-kit.ts';
 export * from './app/start-craft.ts';

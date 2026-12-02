@@ -1,8 +1,8 @@
 // Which examples of a kit parse, and what the bundler says about one that does not.
 // The catalog build leaves an example that does not parse out of its bundle; `kit verify` says why.
 
-import type { Kit } from '../../../kit/index.ts';
-import { type Bundler, exampleFunction, exampleKey } from '../../../render/index.ts';
+import { exampleKey, type Kit } from '../../../kit/index.ts';
+import { type Bundler, exampleFunction } from '../../../render/index.ts';
 
 export type ParsedExample = {
   /** `Button.1`. */

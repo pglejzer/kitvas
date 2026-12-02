@@ -97,9 +97,32 @@ type Shape = Partial<Omit<IrComponent, 'name' | 'host'>> & {
   host?: Partial<IrComponent['host']>;
 };
 
+/** The entry point of the package the builders' components are offered by. */
+const ENTRY = 'tiny-widgets';
+
+/**
+ * How the source's markup stands a component, as its selector says: each host tag (a `div` when it
+ * has none) with the attributes the alternative of that tag asks, and each prop bound by its name.
+ */
+function standOf(selector: string, tags: string[], props: Prop[]): IrComponent['stand'] {
+  const alternatives = selector.split(',').map((one) => one.trim());
+  const opens = (tags.length === 0 ? ['div'] : tags).map((tag) => {
+    const asked =
+      alternatives.find((one) => new RegExp(`^${tag}(?![\\w-])`).test(one)) ??
+      alternatives.find((one) => one.startsWith('[')) ??
+      '';
+    const attributes = [...asked.matchAll(/\[([\w-]+)\]/g)].map(([, one = '']) => ` ${one}`);
+    return `<${tag}${attributes.join('')}`;
+  });
+  const gives = Object.fromEntries(
+    props.map((one): [string, [string, string]] => [one.name, [` [${one.source}]="`, '"']]),
+  );
+  return { from: ENTRY, opens, gives, inside: null };
+}
+
 function component(name: string, shape: Shape): IrComponent {
-  const { host, ...others } = shape;
-  return {
+  const { host, stand, ...others } = shape;
+  const made: Omit<IrComponent, 'stand'> = {
     name,
     selector: `[wd${name}]`,
     origin: { file: 'dist/widgets.mjs', kind: 'component' },
@@ -118,6 +141,7 @@ function component(name: string, shape: Shape): IrComponent {
     definitions: [],
     ...others,
   };
+  return { ...made, stand: stand ?? standOf(made.selector, made.host.tags, made.props) };
 }
 
 /** A host with two tags and a boolean class. */
@@ -491,7 +515,9 @@ export const EVERY = [
 ];
 
 export const irOf = (components: IrComponent[], sheets: Ir['sheets'] = []): Ir => ({
-  source: { package: 'tiny-widgets', version: '1.0.0' },
+  source: { package: ENTRY, version: '1.0.0' },
+  technology: 'angular',
+  entries: [ENTRY],
   components,
   sheets,
   skipped: [],
@@ -514,6 +540,7 @@ export {
   call,
   classOn,
   component,
+  ENTRY,
   element,
   input,
   literal,

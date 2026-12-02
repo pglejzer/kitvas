@@ -15,6 +15,7 @@ import {
   makePreviews,
   measureLayers,
   readPreviews,
+  referenceRun,
   refuseFailedKit,
   SHARED_BROWSER_ENV,
   type StartReworkInput,
@@ -61,7 +62,7 @@ import { createFolderKitWriter } from './kit/adapters/folder-writer.ts';
 import { createKitCompiler } from './kit/adapters/kit-compiler.ts';
 import { createLayeredKitStore } from './kit/adapters/layered-store.ts';
 import { createProjectFiles } from './kit/adapters/project-files.ts';
-import { type KitStore, outdatedComponents } from './kit/index.ts';
+import { type KitStore, outdatedComponents, type PackageReference } from './kit/index.ts';
 import { createEsbuildBundler } from './render/adapters/esbuild-bundler.ts';
 import { createNodeBuildFs } from './render/adapters/node-build-fs.ts';
 import { createSassPipeline, type SassPipeline } from './render/adapters/sass-pipeline.ts';
@@ -226,28 +227,38 @@ export function main(argv: string[]): Promise<number> {
       ...(shared ? { shared } : {}),
     });
   const types = () => createTscChecker({ roots: defaultDepRoots() });
-  const verify = async (
+  // Build tools made for one job and let go after it, whatever happens.
+  const withTools = async <T>(job: (tools: ReturnType<typeof render>) => Promise<T>) => {
+    const tools = render();
+    try {
+      return await job(tools);
+    } finally {
+      await disposeRenderTools(tools);
+    }
+  };
+  // A project's own style files, compiled for the originals of a `code` kit (ADR 0093).
+  const projectStyles = (tools: ReturnType<typeof render>) =>
+    createProjectStyles({
+      read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
+      exists: existsSync,
+      lookup: scssLookup,
+      compile: tools.styles.compileText,
+      utility: tools.utility,
+    });
+  const verify = (
     project: string,
     id: string,
     only?: readonly string[],
     progress?: VerifyProgress,
-  ) => {
-    const tools = render();
-    try {
-      return await verifyKit(
+  ) =>
+    withTools((tools) =>
+      verifyKit(
         {
           kits,
           kitWriter,
           projectFiles: createProjectFiles,
           render: tools,
-          // A `code` kit's originals are drawn with the project's own style files (ADR 0093).
-          projectStyles: createProjectStyles({
-            read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
-            exists: existsSync,
-            lookup: scssLookup,
-            compile: tools.styles.compileText,
-            utility: tools.utility,
-          }),
+          projectStyles: projectStyles(tools),
           types: types(),
           browser: browser(),
           // Pages open side by side, one core left for the rest of the machine.
@@ -260,11 +271,8 @@ export function main(argv: string[]): Promise<number> {
         id,
         project,
         only,
-      );
-    } finally {
-      await disposeRenderTools(tools);
-    }
-  };
+      ),
+    );
   // `kit scan` judges each host by every address it resolves to (private ones are refused).
   const addresses = async (host: string): Promise<string[]> =>
     (await lookup(host, { all: true })).map((entry) => entry.address);
@@ -272,17 +280,21 @@ export function main(argv: string[]): Promise<number> {
     scanKit({ kits, kitWriter, browser: browser(), lookup: addresses }, project, id, options);
   const crop = (project: string, id: string) => cropKit({ kits, browser: browser() }, project, id);
   // `kit previews` (ADR 0075): a studio job when the editor's Insert pane asks for them.
-  const previews = async (project: string, id: string) => {
-    const tools = render();
-    try {
-      return await makePreviews(
-        { kits, kitWriter, render: tools, browser: browser() },
-        id,
-        project,
-      );
-    } finally {
-      await disposeRenderTools(tools);
-    }
+  const previews = (project: string, id: string) =>
+    withTools((tools) =>
+      makePreviews({ kits, kitWriter, render: tools, browser: browser() }, id, project),
+    );
+  // The package of a compiled kit, started in one offline page of the check's browser (ADR 0119).
+  const starter = (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`);
+  const makeDir = (path: string) => mkdirSync(path, { recursive: true });
+  const reference: PackageReference = {
+    run: (request) =>
+      withTools((tools) =>
+        referenceRun(
+          { ...tools, browser: browser(), projectStyles: projectStyles(tools), starter, makeDir },
+          request,
+        ),
+      ),
   };
   // What `craft new` and `rework new` both need: the page read like `kit scan` reads one, and
   // the person's images copied into the draft.
@@ -424,6 +436,7 @@ export function main(argv: string[]): Promise<number> {
       crop,
       previews,
       compiler: createKitCompiler(),
+      reference,
     }),
     createDraftCommand({ ...drafts, studio: { lifecycle: studio.lifecycle } }),
     createCraftCommand({ ...drafts, kitWriter, start: craftStart }),

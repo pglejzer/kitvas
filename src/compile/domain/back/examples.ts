@@ -1,10 +1,12 @@
 // The examples the compiler writes alone: the component at rest, each other tag of its host, then
-// one for each value its look reads. Each has the JSX for the kit and, where nothing it reads is a
-// guess, its original. A table part stands in the table HTML keeps it in, on both sides.
+// one for each value its look reads. Each has the JSX for the kit, its mount for a run of the real
+// package, and, where nothing it reads is a guess, its original. A table part stands in the table
+// HTML keeps it in, on both sides.
 
 import type { IrComponent } from '../ir.ts';
 import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
+import { type CompiledMount, mountOf } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { lookProps, propNames } from './names.ts';
 import type { Filled } from './original.ts';
@@ -25,6 +27,7 @@ export type Example = {
   notCompared: string | null;
   /** The open members its original reads that have no value at rest. */
   read: string[];
+  mount: CompiledMount;
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -74,6 +77,7 @@ export function examplesOf(
   component: IrComponent,
   catalog: Catalog,
   given: OpenValues | null,
+  all: ReadonlyMap<string, IrComponent>,
 ): { examples: Example[]; leftOut: string[] } {
   const name = component.name;
   const names = propNames(component);
@@ -115,10 +119,10 @@ export function examplesOf(
     // there. Places that need different parts can hold no one text.
     const [place = inHost ? shownAs : ''] = original.places;
     const split = new Set(original.places.map((one) => held(one, ''))).size > 1;
+    // The package's own markup holds the same content as the copy.
+    const content = text === '' || split ? '' : held(place, text);
     const element =
-      text === '' || split
-        ? `<${name}${props} />`
-        : `<${name}${props}>${held(place, text)}</${name}>`;
+      content === '' ? `<${name}${props} />` : `<${name}${props}>${content}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     return {
       title,
@@ -130,6 +134,7 @@ export function examplesOf(
           ? 'the values file does not parse'
           : original.notCompared,
       read: split ? [] : original.read,
+      mount: mountOf(component, { tag, values, text: content }, all),
     };
   });
   return { examples, leftOut: variants.slice(MOST).map((variant) => variant.title) };

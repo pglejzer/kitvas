@@ -48,6 +48,10 @@ export type Declared = ClassMembers & {
   base: string | null;
   /** An entry point of the package exports it. */
   exported: boolean;
+  /** The entry point that exports it; the package's name when none does. */
+  from: string;
+  /** The tokens and classes its own providers give, by name. */
+  provides: string[];
   /** The class's body, then each base class's: where an open member's definition is read. */
   bodies: string[];
   /** The class injects ViewContainerRef: it draws views where its element stands. */
@@ -60,6 +64,8 @@ export type AngularPackage = {
   declared: Declared[];
   /** The declarations of the base packages, for the directives an element matches. */
   based: Declared[];
+  /** Every module its users may import, sorted. */
+  entries: string[];
 };
 
 const DECLARE = {
@@ -163,14 +169,24 @@ function declaredMembers(
   return { ...members, states: { ...members.states, ...Object.fromEntries(empty) } };
 }
 
+/** The tokens and classes a declaration's `providers` give: `{ provide: TOKEN, … }` or a class. */
+const givenBy = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.flatMap((item) => {
+        const token = isRecord(item) ? item.provide : item;
+        return isMarker(token) ? [token.$ref.split('.').at(-1) ?? token.$ref] : [];
+      })
+    : [];
+
 /**
- * Every declaration of one module's text. `offered` are the names the entry points export, and
- * `provided` what a root provider gives.
+ * Every declaration of one module's text. `offered` gives the entry point that exports each name
+ * the entry points export, `provided` what a root provider gives, and `home` the package's name.
  */
 function declarationsOf(
   { file, text }: Module,
-  offered: ReadonlySet<string>,
+  offered: ReadonlyMap<string, string>,
   provided: ReadonlySet<string>,
+  home: string,
 ): Declared[] {
   const found: Declared[] = [];
   const scope = { constants: constantsOf(text), provided };
@@ -213,6 +229,8 @@ function declarationsOf(
         ...declaredMembers(data, body, scope),
         base: head?.[1] ?? null,
         exported: offered.has(className),
+        from: offered.get(className) ?? home,
+        provides: givenBy(data.providers),
         bodies: [body],
         viewContainer: VIEW_CONTAINER.test(body),
       });
@@ -268,25 +286,61 @@ function modulesOf(source: PackageSource): Module[] {
  * The names the package offers: what the `export { … }` lines of its entry points list. A module
  * whose name starts with `_` is a chunk the entry points share, not an entry point. A local export
  * offers its class (`export { A as B }` is `A`); one from a chunk offers the name it gives
- * (`export { a as B } from './chunk'` is `B`).
+ * (`export { a as B } from './chunk'` is `B`). Each name with the entry point of the first module
+ * that offers it, from `entries`; the package's name, `home`, for a module no entry names.
  */
-function offeredBy(modules: Module[]): Set<string> {
-  const offered = new Set<string>();
+function offeredBy(
+  modules: Module[],
+  entries: ReadonlyMap<string, string>,
+  home: string,
+): Map<string, string> {
+  const offered = new Map<string, string>();
   for (const { file, text } of modules) {
     if (file.startsWith('fesm2022/_')) continue;
     for (const [, list, from] of text.matchAll(/^export \{([^}]*)\}( from )?/gm))
       for (const one of (list ?? '').split(',')) {
         const names = one.trim().split(/\s+as\s+/);
         const name = from === undefined ? names[0] : names.at(-1);
-        if (name) offered.add(name);
+        if (name && !offered.has(name)) offered.set(name, entries.get(file) ?? home);
       }
   }
   return offered;
 }
 
-function declaredIn(modules: Module[], provided: ReadonlySet<string>): Declared[] {
-  const offered = offeredBy(modules);
-  return modules.flatMap((module) => declarationsOf(module, offered, provided));
+/**
+ * The module each entry point of the manifest's `exports` names, with the entry point's name
+ * (`./button` of `@tiny/widgets` is `@tiny/widgets/button`). An entry for tests, and one that names
+ * no module, are left out.
+ */
+function entriesOf(source: PackageSource): Map<string, string> {
+  const entries = new Map<string, string>();
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(source.read('package.json') ?? '{}');
+  } catch {
+    // A manifest that does not parse names no entry point.
+    return entries;
+  }
+  const exports = isRecord(manifest) ? manifest.exports : undefined;
+  if (!isRecord(exports)) return entries;
+  for (const [key, target] of Object.entries(exports)) {
+    const file = isRecord(target) ? target.default : target;
+    if (!key.startsWith('.') || key.split('/').includes('testing')) continue;
+    if (typeof file !== 'string' || !file.endsWith('.mjs')) continue;
+    entries.set(file.replace(/^\.\//, ''), `${source.name}${key.slice(1)}`);
+  }
+  return entries;
+}
+
+const byText = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
+
+function declaredIn(
+  source: PackageSource,
+  modules: Module[],
+  provided: ReadonlySet<string>,
+): Declared[] {
+  const offered = offeredBy(modules, entriesOf(source), source.name);
+  return modules.flatMap((module) => declarationsOf(module, offered, provided, source.name));
 }
 
 /** True when a module of the package holds a component or directive declaration. */
@@ -305,14 +359,17 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
   const baseModules = bases.map(modulesOf);
   // What a root provider of the package or of a base gives, a class of either injects.
   const provided = providedOf([ownModules, ...baseModules].flat().map(({ text }) => text));
-  const own = declaredIn(ownModules, provided);
-  const based = baseModules.flatMap((modules) => declaredIn(modules, provided));
+  const own = declaredIn(source, ownModules, provided);
+  const based = bases.flatMap((base, at) => declaredIn(base, baseModules[at] ?? [], provided));
   const byName = new Map([...based, ...own].map((each) => [each.className, each] as const));
   const whole = (each: Declared): Declared => inherited(each, byName, new Set([each.className]));
+  // A package whose manifest names no entry point is its own one.
+  const entries = [...new Set(entriesOf(source).values())];
   return {
     name: source.name,
     version: source.version,
     declared: own.map(whole),
     based: based.map(whole),
+    entries: entries.length === 0 ? [source.name] : entries.sort(byText),
   };
 }

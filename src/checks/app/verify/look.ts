@@ -4,8 +4,8 @@
 // examples of one after another; the answer is put together in the kit's order.
 
 import { join } from 'node:path';
-import { isWrittenKit, type KitComponent, type LoadedKit } from '../../../kit/index.ts';
-import { type CatalogReport, exampleKey } from '../../../render/index.ts';
+import { exampleKey, isWrittenKit, type KitComponent, type LoadedKit } from '../../../kit/index.ts';
+import type { CatalogReport } from '../../../render/index.ts';
 import type { LookEntry, VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { LOOK_LINE, lookScore } from '../../domain/kit/look-score.ts';
 import type { Capture, CaptureReport } from '../../ports/browser.ts';

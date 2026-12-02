@@ -3,7 +3,14 @@
 
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
-import type { KitStore, KitWriter, LoadedKit, ProjectFiles } from '../../kit/index.ts';
+import {
+  type KitStore,
+  type KitWriter,
+  type LoadedKit,
+  type ProjectFiles,
+  parseReference,
+  REFERENCE_FILE,
+} from '../../kit/index.ts';
 import {
   type BuildFs,
   type Bundler,
@@ -316,13 +323,23 @@ export async function verifyKit(
     inPart(componentOf(entry.key)),
   );
   // Only a run that compared copies with originals says how each component was compared.
+  const record = loaded && parseReference(fs.readText(join(loaded.dir, REFERENCE_FILE)));
+  const packaged = new Set(
+    Object.entries(record ? record.examples : {})
+      .filter(([, drawn]) => drawn.by === 'package')
+      .map(([key]) => key),
+  );
   const compared =
     loaded && page.original.state !== 'skipped'
       ? {
           originals,
-          compared: comparedLevels(loaded.kit, scores, originals, page.original.drawn ?? []).filter(
-            (entry) => inPart(entry.component),
-          ),
+          compared: comparedLevels(
+            loaded.kit,
+            scores,
+            originals,
+            page.original.drawn ?? [],
+            packaged,
+          ).filter((entry) => inPart(entry.component)),
         }
       : {};
   const file: VerifyFile = {

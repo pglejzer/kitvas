@@ -102,10 +102,6 @@ A compiler that reliably converts most typical UI components would be worth havi
 
 Measured on Angular Material, a compiler that reads the source as text stops at about half the components. The rest depend on values that exist only while the app runs: a parent or a service the framework injects, a size the browser measures, a panel drawn only once it is opened. A faster language would not help with these, because the values are not in the source.
 
-A fourth way would fill that gap: the real package as a reference, only while a kit is learned. kitvas would start the installed package in a browser of its own, apart from everything else, as `kit verify` already does for React kits. It would mount each component there, also opened, and keep what it draws and the values it has at rest. The originals would then be the system's own render, and most values would need no agent. Drafts, the studio and the checks would stay in React: the real component is never part of a draft. Each technology would need its own small starter app (Angular first).
-
-It would have to be quick: build the starter app once, then draw every component a few pages at a time, in about the time `kit verify` takes, minutes for a hundred components. What it keeps would be saved for that version of the package, so learning the same version again reads it from disk, and it runs again only after an upgrade. The unknown is the build: a published Angular library has to go through Angular's linker before it runs, and how long that takes, with only what the person has installed, is not measured yet.
-
 ## A kitvas that learns from its own fixes
 
 Today, when a check or `kit verify` finds a problem, a helper agent fixes it in one draft or one kit, and the lesson stays there. The next draft or kit can hit the same problem again. The bugs that keep coming back are written down by hand, in a list, and fixed later in kitvas itself.

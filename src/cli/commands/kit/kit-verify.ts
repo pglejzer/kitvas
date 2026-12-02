@@ -79,7 +79,12 @@ export function renderVerify(data: KitVerifyView, t: Translate): string {
     const count = (level: ComparedEntry['level']): number =>
       compared.filter((row) => row.level === level).length;
     lines.push(
-      t('kits.verify.compared', { app: count('app'), code: count('code'), read: count('read') }),
+      t('kits.verify.compared', {
+        app: count('app'),
+        package: count('package'),
+        code: count('code'),
+        read: count('read'),
+      }),
     );
   }
   const part = data.only ? [t('kits.verify.only', { names: data.only.join(', ') })] : [];

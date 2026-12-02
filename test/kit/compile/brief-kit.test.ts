@@ -164,6 +164,57 @@ test('an issue of a fresh verify brings a filled component back into a brief', a
   assert.deepEqual(report.passing, []);
 });
 
+/** The record of a run of the package, as it sits beside `origins.json`: Chip.1 by `by`. */
+const referenceOf = (by: 'package' | 'compiler'): string =>
+  `${JSON.stringify(
+    {
+      source: { package: '@acme/ng', version: '3.1.0' },
+      examples: {
+        'Chip.1':
+          by === 'package'
+            ? {
+                by,
+                markup: '<span class="acme-chip">Tag</span>',
+                values: { _hasFocus: { tone: 'warm' } },
+              }
+            : { by, why: 'the example did not settle' },
+      },
+    },
+    null,
+    2,
+  )}\n`;
+
+test('a brief asks no value for an example the package drew', async () => {
+  const { project, compiler } = await compiledKit(handCompiled());
+  const brief = async () => {
+    await briefKit(briefDeps(project, compiler), KIT_ID);
+    return kitText(project, 'briefs/1.md');
+  };
+  const values = `Fill \`${kitDir(project).replaceAll('\\', '/')}/components/Chip.values.json\``;
+  assert.ok((await brief()).includes(values));
+  writeKitFile(project, 'reference.json', referenceOf('package'));
+  assert.ok(!(await brief()).includes(values));
+});
+
+test("a brief holds each open member's measured value for each example", async () => {
+  const { project, compiler } = await compiledKit(handCompiled());
+  writeKitFile(project, 'reference.json', referenceOf('package'));
+  await briefKit(briefDeps(project, compiler), KIT_ID);
+  const line = kitText(project, 'briefs/1.md')
+    .split('\n')
+    .find((one) => one.includes('`Default`') && one.includes('`_hasFocus`'));
+  assert.ok(line?.includes('{"tone":"warm"}'), String(line));
+});
+
+test('a brief of a component the package did not draw is the one of today', async () => {
+  const { project, compiler } = await compiledKit(handCompiled());
+  await briefKit(briefDeps(project, compiler), KIT_ID);
+  const today = kitText(project, 'briefs/1.md');
+  writeKitFile(project, 'reference.json', referenceOf('compiler'));
+  await briefKit(briefDeps(project, compiler), KIT_ID);
+  assert.equal(kitText(project, 'briefs/1.md'), today);
+});
+
 test('passing is null without a fresh verify', async () => {
   const { project, compiler } = await compiledKit(handCompiled());
   const none = await briefKit(briefDeps(project, compiler), KIT_ID);
@@ -321,9 +372,7 @@ test('a component that is not done and has nothing an agent can write is handed 
   const step = component('Step', {
     state: 'look',
     share: 0.9,
-    examples: [
-      { title: 'At rest', code: '<Step />', imports: ['Step'], original: null, notCompared: why },
-    ],
+    examples: [{ ...example('Step', 'At rest', '<Step />', null), notCompared: why }],
     open: [lookMember('_portal')],
     file: 'fesm2022/stepper.mjs',
   });

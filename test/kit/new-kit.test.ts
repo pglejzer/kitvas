@@ -7,7 +7,14 @@ import { createProjectFiles } from '../../src/kit/adapters/project-files.ts';
 import { loadKit, type NewKitDeps, newCompiledKit, newKit } from '../../src/kit/index.ts';
 import type { KitCompiler } from '../../src/kit/ports/kit-compiler.ts';
 import { KitvasError, projectKitsDir } from '../../src/shared/index.ts';
-import { fakeCompiler, handCompiled, PACKAGE, VERSION } from './compile/fixtures.ts';
+import {
+  drawAll,
+  fakeCompiler,
+  fakeReference,
+  handCompiled,
+  PACKAGE,
+  VERSION,
+} from './compile/fixtures.ts';
 import {
   type FakePackage,
   layeredStore,
@@ -266,4 +273,24 @@ test('a code package that is not installed, or no package name, is refused befor
   );
   assert.deepEqual(compiler.calls, []);
   assert.equal(existsSync(join(projectKitsDir(project), 'ng')), false);
+});
+
+test('a new kit of a package asks the reference in its first compile, and its answer holds the report', async () => {
+  const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiled = handCompiled();
+  const reference = fakeReference(drawAll(compiled, { 'Chip.1': 'Chip needs a parent.' }));
+  const deps = { ...compiledDeps(project, fakeCompiler(compiled)), reference };
+  const created = await newCompiledKit(deps, 'ng', NG);
+  assert.deepEqual(
+    reference.requests.map((request) => [request.project, request.package]),
+    [[project, PACKAGE]],
+  );
+  assert.deepEqual(created.compiled.reference, {
+    state: 'ran',
+    drawn: 3,
+    refused: [{ key: 'Chip.1', why: 'Chip needs a parent.' }],
+  });
+  const dir = join(projectKitsDir(project), 'ng');
+  assert.ok(existsSync(join(dir, 'reference.json')));
+  assert.ok(existsSync(join(dir, 'originals', 'package.css')));
 });

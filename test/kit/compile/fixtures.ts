@@ -1,7 +1,7 @@
 // Compiled packages for the kit's side of the compiler: a description written by hand, one the
-// back end makes from a hand IR, a fake compiler that hands them out, a project with the skeleton of
-// a package `code` kit, and the `kit` command over such a project. The package and its classes are
-// invented.
+// back end makes from a hand IR, a fake compiler that hands them out, a fake run of the package's own
+// render, a project with the skeleton of a package `code` kit, and the `kit` command over such a
+// project. The package and its classes are invented.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,6 +11,7 @@ import {
   type CompiledComponent,
   type CompiledExample,
   type CompiledFile,
+  type CompiledMount,
   type CompiledOpen,
   describeIr,
   type Ir,
@@ -20,7 +21,14 @@ import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.t
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import type { CompileKitDeps } from '../../../src/kit/app/compile-kit.ts';
 import type { KitCompiled } from '../../../src/kit/domain/compiled-entry.ts';
-import type { KitWriter } from '../../../src/kit/index.ts';
+import {
+  exampleKey,
+  type KitWriter,
+  type PackageReference,
+  type ReferenceDrawn,
+  type ReferenceRequest,
+  type ReferenceRun,
+} from '../../../src/kit/index.ts';
 import type { KitCompiler } from '../../../src/kit/ports/kit-compiler.ts';
 import { PLUGIN_ROOT, projectKitsDir } from '../../../src/shared/index.ts';
 import { renderTools } from '../../helpers/draft/render.ts';
@@ -71,6 +79,17 @@ export function component(name: string, extra: Partial<CompiledComponent> = {}):
   };
 }
 
+/** How the source's own markup stands an example of `name` titled `title`, alone and read for nothing. */
+export const mountOf = (name: string, title: string): CompiledMount => {
+  const tag = `acme-${name.toLowerCase()}`;
+  return {
+    markup: `<${tag} data-kv-scope="${name}">${title}</${tag}>`,
+    imports: [{ name, from: PACKAGE }],
+    frame: ['', ''],
+    reads: [],
+  };
+};
+
 /** An example of component `name`; without an original it waits for its open values. */
 export const example = (
   name: string,
@@ -83,6 +102,7 @@ export const example = (
   imports: [name],
   original,
   notCompared: original === null ? 'open values not filled' : null,
+  mount: mountOf(name, title),
 });
 
 /** An open member that changes no look: an attribute the component's sheets never name. */
@@ -177,6 +197,7 @@ export function compiledOf(
     files,
     sheets,
     skipped: extra.skipped ?? [],
+    reference: { technology: 'angular', entries: [PACKAGE] },
   };
 }
 
@@ -318,6 +339,8 @@ export function handComponent(name: string): CompiledComponent {
 function handIr(): Ir {
   return {
     source: { package: PACKAGE, version: VERSION },
+    technology: 'angular',
+    entries: [PACKAGE],
     components: [
       {
         name: 'Badge',
@@ -342,6 +365,7 @@ function handIr(): Ir {
         exported: true,
         definitions: [],
         why: null,
+        stand: { from: PACKAGE, opens: ['<acme-badge'], gives: {}, inside: null },
       },
     ],
     sheets: [{ name: 'AcmeTypography', css: '.acme-typography { font-family: serif; }' }],
@@ -446,7 +470,54 @@ export const compileDeps = (
   project: string,
   compiler: KitCompiler,
   kitWriter: KitWriter = createFolderKitWriter(projectKitsDir(project)),
-): CompileKitDeps => ({ kits: layeredStore(project), kitWriter, compiler });
+  reference?: PackageReference,
+): CompileKitDeps => ({ kits: layeredStore(project), kitWriter, compiler, reference });
+
+/** The style text the fake package's framework puts in the page. */
+export const PACKAGE_CSS = '.pkg-button { color: #0b57d0; }\n';
+
+/** Every example of the description, under its key, in its order. */
+export const examplesOf = (compiled: Compiled): { key: string; name: string; title: string }[] =>
+  compiled.components.flatMap((one) =>
+    one.examples.map((each, index) => ({
+      key: exampleKey(one.name, index),
+      name: one.name,
+      title: each.title,
+    })),
+  );
+
+/** What the fake package draws for an example of `name` titled `title`: its root, marked. */
+export const drawnHtml = (name: string, title: string): string =>
+  `<div data-kv-scope="${name}" class="pkg-${name.toLowerCase()}">${title}</div>`;
+
+/**
+ * A run that drew every example of the description, but those `refused` names by key with the
+ * package's words; each drawn one read no value.
+ */
+export function drawAll(compiled: Compiled, refused: Record<string, string> = {}): ReferenceRun {
+  const examples = examplesOf(compiled).map(({ key, name, title }): ReferenceDrawn => {
+    const why = refused[key];
+    return why === undefined
+      ? { key, state: 'drawn', html: drawnHtml(name, title), values: {} }
+      : { key, state: 'refused', why };
+  });
+  return { state: 'ran', examples, css: PACKAGE_CSS };
+}
+
+/** A package reference that hands out `runs` one call each, the last one again for every later call. */
+export function fakeReference(
+  ...runs: ReferenceRun[]
+): PackageReference & { requests: ReferenceRequest[] } {
+  const requests: ReferenceRequest[] = [];
+  return {
+    requests,
+    run(request) {
+      requests.push(request);
+      const run = runs[Math.min(requests.length, runs.length) - 1];
+      return Promise.resolve(run ?? { state: 'not-run', why: 'no browser' });
+    },
+  };
+}
 
 /** A kit writer that also lists every path written and removed, in order. */
 export function recording(writer: KitWriter): {
@@ -473,8 +544,8 @@ export function recording(writer: KitWriter): {
   };
 }
 
-/** The `kitvas kit` command over the project `cwd`, with this compiler. */
-export function kitCli(cwd: string, compiler: KitCompiler) {
+/** The `kitvas kit` command over the project `cwd`, with this compiler and package reference. */
+export function kitCli(cwd: string, compiler: KitCompiler, reference?: PackageReference) {
   const out: string[] = [];
   const err: string[] = [];
   const io = {
@@ -494,6 +565,7 @@ export function kitCli(cwd: string, compiler: KitCompiler) {
     crop: () => Promise.reject(new Error('crop is not used here')),
     previews: () => Promise.reject(new Error('previews is not used here')),
     compiler,
+    reference,
   });
   return {
     out,
@@ -505,4 +577,34 @@ export function kitCli(cwd: string, compiler: KitCompiler) {
     failure: (): { code: string; message: string } =>
       (JSON.parse(err.at(-1) ?? '') as { error: { code: string; message: string } }).error,
   };
+}
+
+/** The description with the first line the compiler writes at the top of each view. */
+export function withCompiledViews(compiled: Compiled): Compiled {
+  const views = compiled.files.filter((file) => /^components\/[^./]+\.tsx$/.test(file.path));
+  return replaceFiles(
+    compiled,
+    Object.fromEntries(
+      views.map((file) => [
+        file.path,
+        `// Compiled from ${file.path} of ${PACKAGE}. Written again on every run.\n${file.text}`,
+      ]),
+    ),
+  );
+}
+
+/** The hand description as a later release gives it: `change` edits its components. */
+export function laterRelease(
+  change: (one: Compiled['components'][number]) => Compiled['components'][number] | undefined,
+  version: string = VERSION,
+): Compiled {
+  const hand = handCompiled();
+  const later = compiledOf(
+    hand.components.flatMap((one) => {
+      const changed = change(one);
+      return changed === undefined ? [] : [changed];
+    }),
+    { sheets: hand.sheets, skipped: hand.skipped },
+  );
+  return withCompiledViews({ ...later, source: { package: PACKAGE, version } });
 }
