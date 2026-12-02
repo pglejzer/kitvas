@@ -114,13 +114,28 @@ function scopingOf(value: unknown): Declared['scoping'] {
   return text.includes('Shadow') ? 'shadow' : 'emulated';
 }
 
-/** The fields a declaration's content or view queries fill. */
-const queryNames = (value: unknown): string[] =>
+/** The fields a declaration's queries fill, and whether each keeps only its first match. */
+const queriesOf = (value: unknown): { name: string; first: boolean }[] =>
   Array.isArray(value)
     ? value.flatMap((query) =>
-        isRecord(query) && typeof query.propertyName === 'string' ? [query.propertyName] : [],
+        isRecord(query) && typeof query.propertyName === 'string'
+          ? [{ name: query.propertyName, first: query.first === true }]
+          : [],
       )
     : [];
+
+/**
+ * The class's members. A content query is a state empty at rest: an example puts only text in the
+ * component, so a list matches nothing (`[]`) and a first match is none (`null`). A view query
+ * fills from the component's own template, so it is left out.
+ */
+function declaredMembers(data: Record<string, unknown>, body: string): ClassMembers {
+  const contents = queriesOf(data.queries);
+  const queried = new Set([...contents, ...queriesOf(data.viewQueries)].map((one) => one.name));
+  const members = membersOf(body, queried);
+  const empty = contents.map(({ name, first }) => [name, first ? 'null' : '[]'] as const);
+  return { ...members, states: { ...members.states, ...Object.fromEntries(empty) } };
+}
 
 /** Every declaration of one module's text. `offered` are the names the entry points export. */
 function declarationsOf(file: string, text: string, offered: ReadonlySet<string>): Declared[] {
@@ -137,7 +152,6 @@ function declarationsOf(file: string, text: string, offered: ReadonlySet<string>
       );
       const body = head ? balancedAt(text, head.index + head[0].length - 1) : '';
       const host: Record<string, unknown> = isRecord(data.host) ? data.host : {};
-      const queried = new Set([...queryNames(data.queries), ...queryNames(data.viewQueries)]);
       found.push({
         className,
         kind,
@@ -163,7 +177,7 @@ function declarationsOf(file: string, text: string, offered: ReadonlySet<string>
           ? data.styles.filter((each): each is string => typeof each === 'string')
           : [],
         scoping: kind === 'component' ? scopingOf(data.encapsulation) : 'none',
-        ...membersOf(body, queried),
+        ...declaredMembers(data, body),
         base: head?.[1] ?? null,
         exported: offered.has(className),
         bodies: [body],

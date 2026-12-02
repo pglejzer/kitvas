@@ -3,9 +3,10 @@
 // judge's step `original` says so.
 
 import type { IrBinding, IrComponent, IrExpr, IrNode } from '../ir.ts';
+import { childLists } from '../ir.ts';
 import { fit } from '../selector.ts';
+import { shownNothing } from './in-place.ts';
 import type { Catalog } from './names.ts';
-import { childLists } from './names.ts';
 import { nestedTag } from './view.ts';
 
 /** A part of an example whose value would be a guess: the example has no original. */
@@ -75,7 +76,7 @@ const FLAGS = new Set([
   'selected',
 ]);
 
-const escapeText = (value: string): string =>
+export const escapeText = (value: string): string =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const attribute = (name: string, value: string): string =>
   ` ${name}="${escapeText(value).replaceAll('"', '&quot;')}"`;
@@ -448,9 +449,18 @@ function rootHtml(
   // A directive has no template: what stands inside its element is its content.
   const inner =
     component.origin.kind === 'directive' ? filled.children : nodes(env, component.template, null);
+  const tag = filled.tag ?? component.host.tags[0] ?? 'div';
+  const classes = [...component.host.classes, ...on.classes, ...extra.classes];
+  const named = on.attributes.map(([name]) => name);
+  // Only the example's own element: a part another draws is compared as it stands in it.
+  const nothing =
+    open === null
+      ? null
+      : shownNothing(component, catalog, { tag, classes, attributes: named, inner });
+  if (nothing !== null) throw new NotCompared(nothing);
   return tagHtml(
-    filled.tag ?? component.host.tags[0] ?? 'div',
-    [...component.host.classes, ...on.classes, ...extra.classes],
+    tag,
+    classes,
     [...on.attributes, ...extra.attributes, ['data-kv-scope', component.name]],
     inner,
   );

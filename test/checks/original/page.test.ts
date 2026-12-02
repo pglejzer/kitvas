@@ -360,3 +360,10 @@ test('a breakpoint is a width condition of the page or of a container', () => {
   assert.equal(hasBreakpoint('@media (prefers-color-scheme: dark) { .a { color: red; } }'), false);
   assert.equal(hasBreakpoint('.a { max-width: 600px; }'), false);
 });
+
+test('a pseudo-element followed by a pseudo-class is no build step: every browser drops it', () => {
+  const scan = scanStyles('.toggle .ripple::after:not(:empty) { transform: translateZ(0); }');
+  assert.deepEqual(needsBuild(scan, ['.toggle .ripple::after:not(:empty)', '::ng-deep .x']), [
+    '::ng-deep .x',
+  ]);
+});

@@ -10,6 +10,7 @@ import type {
   TmplAstTemplate,
 } from '@angular/compiler';
 import type { IrBinding, IrComponent, IrListener, IrNode } from '../../ir.ts';
+import { childLists } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import { miss, part, quoted, type Reading, toExpr, type Use } from './names.ts';
 
@@ -380,7 +381,44 @@ export function readTemplate(
   const fragments = new Set<string>();
   fragmentNames(parser, nodes, fragments);
   const walk: Walk = { reading, parser, matchers, slots: [], fragments };
-  return { nodes: nodesOf(walk, nodes, NO_LOCALS, 'template'), slots: walk.slots, why: null };
+  const read = nodesOf(walk, nodes, NO_LOCALS, 'template');
+  return { nodes: onlyParts(parser, nodes) ? inPlace(read) : read, slots: walk.slots, why: null };
+}
+
+/**
+ * True when the whole template is `<ng-template>`s given no value: parts its class draws somewhere
+ * else (a panel, a row of actions). They are all the component has to show.
+ */
+function onlyParts(parser: AngularParser, nodes: TmplAstNode[]): boolean {
+  const given = (node: TmplAstTemplate): number =>
+    node.variables.length + node.templateAttrs.length + node.inputs.length + node.attributes.length;
+  const parts = nodes.filter(
+    (node) => !(node instanceof parser.TmplAstText && node.value.trim() === ''),
+  );
+  return (
+    parts.length > 0 &&
+    parts.every(
+      (node) =>
+        node instanceof parser.TmplAstTemplate &&
+        node.tagName === 'ng-template' &&
+        given(node) === 0,
+    )
+  );
+}
+
+/** The parts the template never draws by name, drawn where the component stands. */
+function inPlace(nodes: IrNode[]): IrNode[] {
+  const drawn = new Set<string>();
+  const visit = (list: IrNode[]): void => {
+    for (const node of list) {
+      if (node.kind === 'draw') drawn.add(node.fragment);
+      for (const children of childLists(node)) visit(children);
+    }
+  };
+  visit(nodes);
+  return nodes.flatMap((node) =>
+    node.kind === 'fragment' && !drawn.has(node.name) ? node.children : [node],
+  );
 }
 
 /** The host's bound properties and listeners, read as the attributes of one element. */

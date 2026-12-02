@@ -116,6 +116,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
 | [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
-| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted |
+| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0115 |
 | [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
 | [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |
+| [0115](0115-a-compiled-part-stands-on-the-sheets-that-style-it.md) | A compiled part stands on the sheets that style it | 2026-12-02 | accepted |

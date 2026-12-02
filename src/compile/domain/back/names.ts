@@ -2,10 +2,16 @@
 // and the open members and the look's props a component reads. One place, so the view, the
 // examples and the originals agree.
 
-import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
+import type { IrComponent, IrExpr, IrNode, Rest } from '../ir.ts';
 
-/** The IR component of a name a template draws; a component's name in the kit is its IR name. */
-export type Catalog = { component(name: string): IrComponent | undefined };
+/**
+ * The IR component of a name a template draws (a component's name in the kit is its IR name), and
+ * the other components whose sheets style a component's host where it stands (`owners.ts`).
+ */
+export type Catalog = {
+  component(name: string): IrComponent | undefined;
+  owners(component: IrComponent): IrComponent[];
+};
 
 /** Words a prop cannot be as a local name: the language's, its modifiers, and the view's own. */
 const RESERVED = new Set(
@@ -115,17 +121,6 @@ const EVENTS: Record<string, string> = {
 /** The React handler of a DOM event; null for one React has no prop for (a key filter, a window). */
 export const reactEvent = (event: string): string | null => EVENTS[event] ?? null;
 
-/** The lists of nodes a node holds. */
-export function childLists(node: IrNode): IrNode[][] {
-  if (node.kind === 'element' || node.kind === 'component' || node.kind === 'fragment')
-    return [node.children];
-  if (node.kind === 'if') return node.branches.map((branch) => branch.children);
-  if (node.kind === 'switch') return node.cases.map((one) => one.children);
-  if (node.kind === 'for') return [node.children, node.empty];
-  if (node.kind === 'slot') return [node.fallback];
-  return [];
-}
-
 /** Every expression of a component with how it is read: `look` is false inside a listener. */
 export function expressions(component: IrComponent): { expr: IrExpr; look: boolean }[] {
   const found: { expr: IrExpr; look: boolean }[] = [];
@@ -180,7 +175,7 @@ export function each(expr: IrExpr, visit: (expr: IrExpr) => void): void {
   }
 }
 
-export type OpenMember = { called: boolean; rest?: string | number | boolean | null };
+export type OpenMember = { called: boolean; rest?: Rest };
 
 /** A name that can stand as a member of an object. */
 export const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;

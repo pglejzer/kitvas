@@ -1,12 +1,13 @@
 // The examples the compiler writes alone: the component at rest, each other tag of its host, then
 // one for each value its look reads. Each has the JSX for the kit and, where nothing it reads is a
-// guess, its original.
+// guess, its original. A table part stands in the table HTML keeps it in, on both sides.
 
 import type { IrComponent } from '../ir.ts';
+import { held, placed } from './in-place.ts';
 import type { Catalog } from './names.ts';
 import { lookProps, propNames } from './names.ts';
 import type { Filled, Value } from './original.ts';
-import { literal, NOT_FILLED, originalOf } from './original.ts';
+import { escapeText, literal, NOT_FILLED, originalOf } from './original.ts';
 import { takesChildren } from './view.ts';
 
 /** The compiler's own examples of one component at most: the judge's time is the limit. */
@@ -69,6 +70,10 @@ export function examplesOf(
   const names = propNames(component);
   const look = lookProps(component);
   const text = takesChildren(component) ? label(name) : '';
+  // The text stands in the host itself: a directive's content, or the template's own slot.
+  const inHost =
+    component.origin.kind === 'directive' ||
+    component.template.some((node) => node.kind === 'slot' && node.name === null);
   const variants: Variant[] = [
     { title: 'At rest', values: {}, tag: null },
     ...component.host.tags.slice(1).map((tag) => ({ title: `tag: ${tag}`, values: {}, tag })),
@@ -92,14 +97,18 @@ export function examplesOf(
           ` ${names.get(member) ?? member}${value === true ? '' : `=${JSON.stringify(value)}`}`,
       ),
     ].join('');
-    const code = text === '' ? `<${name}${props} />` : `<${name}${props}>${text}</${name}>`;
-    const filled: Filled = { values, tag, children: text, slots: {} };
+    const shownAs = tag ?? component.host.tags[0] ?? 'div';
+    const within = (words: string): string => (inHost ? held(shownAs, words) : words);
+    const element =
+      text === '' ? `<${name}${props} />` : `<${name}${props}>${within(text)}</${name}>`;
+    const children = text === '' ? '' : within(escapeText(text));
+    const filled: Filled = { values, tag, children, slots: {} };
     const original = originalOf(component, filled, catalog, given?.[title] ?? {});
     const broken = given === null && original.notCompared === NOT_FILLED;
     return {
       title,
-      code,
-      original: original.html,
+      code: placed(shownAs, element),
+      original: original.html === null ? null : placed(shownAs, original.html),
       notCompared: broken ? 'the values file does not parse' : original.notCompared,
       read: original.read,
     };

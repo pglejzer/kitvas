@@ -77,6 +77,9 @@ export type IrNode =
   | { kind: 'draw'; fragment: string }
   | { kind: 'unknown'; source: string };
 
+/** The value at rest of an open member that is state; `[]` is a list with nothing in it. */
+export type Rest = string | number | boolean | null | readonly [];
+
 export type IrExpr =
   | { kind: 'literal'; value: string | number | boolean | null }
   /**
@@ -87,7 +90,7 @@ export type IrExpr =
       kind: 'read';
       from: 'prop' | 'event' | 'local' | 'open' | 'tag';
       name: string;
-      rest?: string | number | boolean | null;
+      rest?: Rest;
     }
   | { kind: 'member'; object: IrExpr; name: string }
   | { kind: 'call'; callee: IrExpr; args: IrExpr[] }
@@ -126,6 +129,17 @@ export type IrOpen = {
  * not-compiled: it has a `why`, or its template is one part the front end could not read.
  */
 export type IrState = 'done' | 'behaviour' | 'look' | 'not-compiled';
+
+/** The lists of nodes a node holds. */
+export function childLists(node: IrNode): IrNode[][] {
+  if (node.kind === 'element' || node.kind === 'component' || node.kind === 'fragment')
+    return [node.children];
+  if (node.kind === 'if') return node.branches.map((branch) => branch.children);
+  if (node.kind === 'switch') return node.cases.map((one) => one.children);
+  if (node.kind === 'for') return [node.children, node.empty];
+  if (node.kind === 'slot') return [node.fallback];
+  return [];
+}
 
 export function stateOf(component: IrComponent): IrState {
   const [root, ...others] = component.template;

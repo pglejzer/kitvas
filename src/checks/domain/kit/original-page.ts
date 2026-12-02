@@ -373,12 +373,16 @@ const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-/i;
 /** A mark of a build step in a value: a function, a Sass or Less variable, an interpolation. */
 const BUILD_MARK = /[($@~]|#\{/;
 
+/** A pseudo-class after a pseudo-element (`::after:not(:empty)`): a selector browsers drop. */
+const AFTER_PSEUDO_ELEMENT = /::[\w-]+(?:\([^)]*\))?:(?!:)/;
+
 /**
  * What of the styles only the project's own build would make readable: at-rules that are not CSS,
  * an `@import` left in the text, and each selector or declaration (`property: value`) the page did
- * not read (`unread`), unless it is the name of one engine or is a declaration every browser
- * drops, the app's too (`cursor: hand`: no build mark in its value, and not `composes`). [] when the
- * page shows the styles as the app does.
+ * not read (`unread`), unless it is the name of one engine or is one every browser drops, the
+ * app's too: a declaration with no build mark in its value that is not `composes` (`cursor: hand`),
+ * or a selector with a pseudo-class after a pseudo-element. [] when the page shows the styles as
+ * the app does.
  */
 export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const found = scan.atRules
@@ -387,7 +391,8 @@ export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const declared = new Map(scan.declarations.map((pair) => [`${pair[0]}: ${pair[1]}`, pair]));
   const droppedEverywhere = (item: string): boolean => {
     const pair = declared.get(item);
-    return pair !== undefined && pair[0] !== 'composes' && !BUILD_MARK.test(pair[1]);
+    if (pair === undefined) return AFTER_PSEUDO_ELEMENT.test(item);
+    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1]);
   };
   return [...found, ...unread].filter(
     (item) => !ENGINE_NAME.test(item) && !droppedEverywhere(item),

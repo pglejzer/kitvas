@@ -4,6 +4,7 @@
 // template the parser refuses, is not compiled and says why.
 
 import type { Ir, IrComponent, IrOpen } from '../../ir.ts';
+import { type Head, headsOf, stylesHost } from '../../owners.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
 import { definitionOf, pattern } from './members.ts';
@@ -19,6 +20,8 @@ type Context = {
   tools: Tools;
   /** The styles of the package's sheets: every component's look can see them (rule 11). */
   shared: string[];
+  /** The components that draw, each with its sheet's first compounds (`owners.ts`). */
+  drawn: { declared: Declared; heads: Head[] }[];
   matchers: Matchers;
 };
 
@@ -85,7 +88,7 @@ function definitionsOf(declared: Declared, open: IrOpen[]): IrComponent['definit
 }
 
 /** The host and the template read, or why a declaration for a newer Angular is not read. */
-function readOf(context: Context, declared: Declared, tag: string): Read {
+function readOf(context: Context, declared: Declared, tags: string[]): Read {
   const { full } = context.tools.parser.VERSION;
   if (major(declared.minVersion) > major(full)) {
     // The IR names no technology: the reason gives the two versions only.
@@ -110,16 +113,25 @@ function readOf(context: Context, declared: Declared, tag: string): Read {
     states: unlessInput(declared.states),
     returns: new Map(Object.entries(declared.returns)),
   };
-  // Rule 11: the component's own styles and the package's sheets, never another component's.
-  const sheets = readSheets([...declared.styles, ...context.shared]);
+  // Rule 11: the component's own styles, the package's sheets, and each other component's sheet
+  // that styles the host where it stands.
+  const host = { tags, classes: declared.host.classes };
+  const owners = context.drawn.filter(
+    (other) => other.declared !== declared && stylesHost(other.heads, host),
+  );
+  const sheets = readSheets([
+    ...declared.styles,
+    ...context.shared,
+    ...owners.flatMap((owner) => owner.declared.styles),
+  ]);
   const reading = newReading(context.tools, members, sheets);
-  const host = readHost(declared.host, tag, reading);
+  const onHost = readHost(declared.host, tags[0] ?? 'div', reading);
   const read =
     declared.template === null
       ? { nodes: [], slots: [], why: null }
       : readTemplate(declared.template, reading, context.matchers);
   return {
-    ...host,
+    ...onHost,
     slots: read.slots,
     template: read.nodes,
     open: reading.open,
@@ -131,7 +143,7 @@ function readOf(context: Context, declared: Declared, tag: string): Read {
 function componentOf(context: Context, declared: Declared): IrComponent {
   const list = alternatives(declared.selector);
   const host = [...new Set(list.flatMap((one) => (one.tag === null ? [] : [one.tag])))];
-  const read = readOf(context, declared, host[0] ?? 'div');
+  const read = readOf(context, declared, host);
   return {
     name: declared.className,
     selector: declared.selector,
@@ -177,6 +189,7 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
   const context: Context = {
     tools: { parser, registry: new parser.DomElementSchemaRegistry() },
     shared: sheets.flatMap((one) => one.styles),
+    drawn: drawn.map((declared) => ({ declared, heads: headsOf(declared.styles.join('\n')) })),
     matchers: matchersOf(
       drawn.filter((one) => one.kind === 'component'),
       directives,

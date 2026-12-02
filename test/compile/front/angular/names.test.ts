@@ -1,6 +1,7 @@
 // The Angular front end's reading of an expression: what an optional inject folds to (rules 1 and
 // 7), and when a binding of a class or an attribute changes the look (rule 11: the component's own
-// sheets and the package's shared ones can see it, another component's sheets never).
+// sheets, the package's shared ones and another component's that styles its host can see it; any
+// other component's sheet never).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

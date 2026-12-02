@@ -3,7 +3,7 @@
 // listed; nothing is guessed. The parser's classes come from the parser the front end is handed.
 
 import type { AST, DomElementSchemaRegistry } from '@angular/compiler';
-import { HOST_TAG, type IrExpr, type IrOpen } from '../../ir.ts';
+import { HOST_TAG, type IrExpr, type IrOpen, type Rest } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import { type Sheets, seenBy } from './sheets.ts';
 
@@ -17,7 +17,7 @@ export type Members = {
   events: ReadonlySet<string>;
   /** Fields that start with a literal and are never assigned: the literal's text. */
   constants: ReadonlyMap<string, string>;
-  /** Fields other lines assign: the literal text of their value at rest. */
+  /** Fields other lines assign, and content queries: the literal text of their value at rest. */
   states: ReadonlyMap<string, string>;
   /** Members that only return an expression; `call` is false for a getter. */
   returns: ReadonlyMap<string, { expression: string; call: boolean }>;
@@ -157,7 +157,9 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     const state = reading.members.states.get(read);
     if (state !== undefined) {
       miss(reading, read, source, use, false);
-      return { kind: 'read', from: 'open', name: read, rest: parsedValue(state) };
+      // `[]`: a list with nothing in it, as a query that matches nothing.
+      const rest: Rest = state === '[]' ? [] : parsedValue(state);
+      return { kind: 'read', from: 'open', name: read, rest };
     }
     return through(read, false) ?? opened(read);
   };

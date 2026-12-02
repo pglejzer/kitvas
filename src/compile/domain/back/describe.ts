@@ -1,13 +1,14 @@
 // The back end's answer for a package: each component of its IR as plain data for the kit, and the
 // files of the components its users can reach, as text.
 
-import type { Ir, IrComponent, IrNode, IrOpen, IrState } from '../ir.ts';
-import { stateOf } from '../ir.ts';
+import type { Ir, IrComponent, IrNode, IrOpen, IrState, Rest } from '../ir.ts';
+import { childLists, stateOf } from '../ir.ts';
+import { headsOf, stylesHost } from '../owners.ts';
 import { behaviourOf } from './behaviour.ts';
 import type { Example } from './examples.ts';
 import { examplesOf, openValues } from './examples.ts';
 import type { Catalog } from './names.ts';
-import { childLists, eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
+import { eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
 import { literal } from './original.ts';
 import { RUNTIME } from './runtime.ts';
 import { takesChildren, viewOf } from './view.ts';
@@ -42,7 +43,7 @@ export type CompiledOpen = {
   where: string;
   look: boolean;
   called: boolean;
-  rest?: string | number | boolean | null;
+  rest?: Rest;
   source: string;
 };
 
@@ -71,7 +72,10 @@ export type CompiledComponent = {
   definitions: { name: string; text: string }[];
   /** `components/<Name>.css` when it has a sheet of its own. */
   sheet: string | null;
-  /** The components it draws or takes a sheet from, and theirs, each once. */
+  /**
+   * The components whose sheets style its host where it stands, then each it draws, and theirs,
+   * with the sheets that style each of those; each once.
+   */
   uses: string[];
   /** The declaration's file in the package, for grouping. */
   file: string;
@@ -89,15 +93,17 @@ export type Compiled = {
 
 const cssOf = (component: IrComponent): string => component.styles.join('\n').trim();
 
-const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** A part with no sheet of its own is styled by the sheets that name its host's classes. */
-function ownersOf(component: IrComponent, all: IrComponent[]): IrComponent[] {
-  if (component.host.classes.length === 0) return [];
-  const tests = component.host.classes.map((name) => new RegExp(`\\.${escaped(name)}(?![\\w-])`));
-  return all
-    .filter((other) => other !== component && tests.some((test) => test.test(cssOf(other))))
-    .slice(0, 3);
+/** For each component, the others whose sheets style its host where it stands, in IR order. */
+function ownersOf(all: IrComponent[]): Map<string, IrComponent[]> {
+  const sheets = all.map((one) => ({ one, heads: headsOf(cssOf(one)) }));
+  return new Map(
+    all.map((component) => [
+      component.name,
+      sheets
+        .filter(({ one, heads }) => one !== component && stylesHost(heads, component.host))
+        .map(({ one }) => one),
+    ]),
+  );
 }
 
 const CONTROLS = new Set(['input', 'select', 'textarea', 'button']);
@@ -204,42 +210,61 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
   for (const component of ir.components)
     if (!byName.has(component.name)) byName.set(component.name, component);
   const all = [...byName.values()];
+  const owners = ownersOf(all);
   // One that was not compiled has no view: a component that draws it draws its element as it is.
   const catalog: Catalog = {
     component(name) {
       const found = byName.get(name);
       return found === undefined || stateOf(found) === 'not-compiled' ? undefined : found;
     },
+    owners: (component) => owners.get(component.name) ?? [],
   };
 
   const views = new Map<string, string>();
-  const parts = new Map<string, IrComponent[]>();
+  const draws = new Map<string, IrComponent[]>();
   for (const component of all) {
     if (stateOf(component) === 'not-compiled') continue;
-    const own = cssOf(component) !== '';
-    const owners = own ? [] : ownersOf(component, all);
-    const sheets = own ? [`${component.name}.css`] : owners.map((owner) => `${owner.name}.css`);
+    // Its own sheet, then each that styles its host where it stands: the original's page has them.
+    const sheets = [...(cssOf(component) === '' ? [] : [component]), ...catalog.owners(component)];
     const from = `${ir.source.package} ${ir.source.version}, ${component.origin.file}`;
-    const view = viewOf(component, catalog, sheets, from);
+    const view = viewOf(
+      component,
+      catalog,
+      sheets.map((one) => `${one.name}.css`),
+      from,
+    );
     views.set(component.name, view.code);
-    parts.set(component.name, [...view.draws.flatMap((name) => byName.get(name) ?? []), ...owners]);
+    draws.set(
+      component.name,
+      view.draws.flatMap((name) => byName.get(name) ?? []),
+    );
   }
   const usesOf = (component: IrComponent): string[] => {
-    const found: string[] = [];
+    const found = new Set<string>();
+    const walked = new Set([component.name]);
     const visit = (one: IrComponent): void => {
-      for (const part of parts.get(one.name) ?? []) {
-        if (part.name === component.name || found.includes(part.name)) continue;
-        found.push(part.name);
+      for (const owner of catalog.owners(one)) found.add(owner.name);
+      for (const part of draws.get(one.name) ?? []) {
+        if (walked.has(part.name)) continue;
+        walked.add(part.name);
+        found.add(part.name);
         visit(part);
       }
     };
     visit(component);
-    return found;
+    found.delete(component.name);
+    return [...found];
   };
 
-  const reached = new Set(
-    all.filter((one) => one.exported).flatMap((one) => [one.name, ...usesOf(one)]),
-  );
+  // What its users reach: the exported ones, and what each view draws or loads a sheet of.
+  const reached = new Set<string>();
+  const reach = (one: IrComponent): void => {
+    if (reached.has(one.name)) return;
+    reached.add(one.name);
+    if (!views.has(one.name)) return;
+    for (const next of [...(draws.get(one.name) ?? []), ...catalog.owners(one)]) reach(next);
+  };
+  for (const one of all) if (one.exported) reach(one);
   const files = new Map<string, string>([['components/compiled.ts', RUNTIME]]);
   const components = all.map((component): CompiledComponent => {
     const name = component.name;

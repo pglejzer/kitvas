@@ -16,9 +16,14 @@ export const RUNTIME = `${HEAD.join('\n')}
 /** The tags that hold nothing: what the source puts inside one is not drawn. */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
-/** An element by its tag, a custom one too. */
+/**
+ * An element by its tag, a custom one too. A textarea's text is its first value, and an element the
+ * person types in holds what React draws in it.
+ */
 export function el(tag: string, given: Record<string, unknown> | null, ...children: ReactNode[]): ReactElement {
-  return VOID.has(tag) ? createElement(tag, given) : createElement(tag, given, ...children);
+  if (VOID.has(tag)) return createElement(tag, given);
+  if (tag === 'textarea') return createElement(tag, { ...given, defaultValue: children.map(text).join('') });
+  return createElement(tag, given?.contentEditable ? { ...given, suppressContentEditableWarning: true } : given, ...children);
 }
 
 /** Another component of the kit, with the values the source binds on it. */

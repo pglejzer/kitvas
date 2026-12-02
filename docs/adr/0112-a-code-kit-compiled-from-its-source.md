@@ -1,6 +1,6 @@
 # 0112. A `code` kit compiled from its source
 
-Date: 2026-12-02. Status: accepted. Changes ADR 0093 in part (a `code` kit may come from an installed package, and its files from a compiler). Spec: `docs/specs/2026-12-01-kitvas-component-compiler-design.md`, stage 2. Evidence: `docs/design/compiler-poc/report.md`. Plan 38.
+Date: 2026-12-02. Status: accepted, changed in part by ADR 0115. Changes ADR 0093 in part (a `code` kit may come from an installed package, and its files from a compiler). Spec: `docs/specs/2026-12-01-kitvas-component-compiler-design.md`, stage 2. Evidence: `docs/design/compiler-poc/report.md`. Plan 38.
 
 ## Context
 

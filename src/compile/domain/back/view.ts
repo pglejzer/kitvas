@@ -2,10 +2,10 @@
 // props, slots, `...rest` on the root, and each open member read from the behaviour file.
 
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
+import { childLists } from '../ir.ts';
 import { fit } from '../selector.ts';
 import type { Catalog } from './names.ts';
 import {
-  childLists,
   eventName,
   IDENTIFIER,
   openMembers,

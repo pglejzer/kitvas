@@ -505,3 +505,6 @@ export function componentOf(compiled: Compiled, name: string): CompiledComponent
   assert.ok(found, `${name} is described`);
   return found;
 }
+
+/** The builders above, for the fixtures of other shapes (`ir-in-place.ts`). */
+export { CHILDREN, component, element, input, prop, property, slot };
