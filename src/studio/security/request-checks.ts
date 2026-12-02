@@ -32,16 +32,16 @@ export function studioSiteAllowed(headers: IncomingHttpHeaders): boolean {
 }
 
 /**
- * The prototype origin. Its files are guarded by the frame key, so any page may load them; a
- * navigation must be the studio framing the prototype, or a person opening it.
+ * The prototype origin. Its files are guarded by the frame key, so any page may load or frame
+ * them: a sandboxed draft page frames its own files as `cross-site`. Any other navigation is a
+ * person opening it.
  */
 export function frameSiteAllowed(headers: IncomingHttpHeaders): boolean {
   if (headers['sec-fetch-mode'] !== 'navigate') return true;
-  const site = headers['sec-fetch-site'];
-  if (site === undefined || site === 'none') return true;
   const dest = headers['sec-fetch-dest'];
-  const framed = dest === 'iframe' || dest === 'frame';
-  return framed && (site === 'same-origin' || site === 'same-site');
+  if (dest === 'iframe' || dest === 'frame') return true;
+  const site = headers['sec-fetch-site'];
+  return site === undefined || site === 'none';
 }
 
 /** A write comes from the studio's own pages: `Origin` is `http://` plus the checked Host. */
