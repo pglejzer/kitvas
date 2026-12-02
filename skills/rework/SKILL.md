@@ -91,7 +91,7 @@ Write `v<N>/md/layout.md` as in the compose skill: a `Screen: <kind>` line under
 - When the original has problems, `before/problems.json` lists the rules that fired. Read it (it is JSON, `counts` by rule id) and plan the layout so those problems are gone from the start. They are the first thing to fix.
 - A control that changes another section than its own needs a shared value in `v<N>/src/json/shared.json`, with the section that sets it and the sections that read it named in the `## shared` part (R-CONTROL-24 of `reference/controls.md`).
 
-When the layout needs what the kit lacks (a theme, tokens), follow "What the kit lacks" in step 3 of `${CLAUDE_PLUGIN_ROOT}/skills/compose/SKILL.md`: ask once before the makers, add nothing without a yes.
+When the layout needs what the kit lacks (a theme, tokens), read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it: ask once before the makers, add nothing without a yes.
 
 Then run `KITVAS layout <slug> --json`, and fix the lines in `data.issues` until `data.valid` is true.
 

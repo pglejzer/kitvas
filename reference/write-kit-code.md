@@ -1,6 +1,6 @@
 # Rules for writing a kit from a project's code
 
-Read by the `tailor` agent when the kit's source is `code`, after `write-kit.md`. Rules W1 to W33 of that file hold here; these continue the numbering. Each rule has an id; reports cite it. The project's code is in any technology. You rewrite it in React, and kitvas compares your copy with the original it draws itself. Nothing of the project is built or run.
+Read by the `tailor` agent when the kit's source is `code`, after `write-kit.md`. Rules W1 to W33 of that file and its parts hold here; these continue the numbering, and W57 to W61 are in `write-kit-code-fixes.md`. Each rule has an id; reports cite it. The project's code is in any technology. You rewrite it in React, and kitvas compares your copy with the original it draws itself. Nothing of the project is built or run.
 
 ## Contents
 
@@ -9,7 +9,6 @@ Read by the `tailor` agent when the kit's source is `code`, after `write-kit.md`
 - Tokens (W44 to W45)
 - kit.json and the shell (W46 to W50)
 - Originals (W51 to W56, W51a, W53a)
-- Findings (W57 to W61)
 - Report (W62)
 
 ## Read
@@ -53,14 +52,6 @@ Read by the `tailor` agent when the kit's source is `code`, after `write-kit.md`
 - W54: The root element of every kit component in the fragment, the example's own and each nested one, carries `data-kv-scope="<component name>"`, scoped or not. The marks say whose styles the page needs. A nested component that is not in the kit takes any other name. Each element a component passes into a nested one (what a Vue slot or an Angular `ng-content` takes) carries `data-kv-slot="<the passing component name>"`: the passer's scoped styles reach it, as in the app.
 - W55: A disabled, checked, selected or invalid case is an example with its own original. Hover, focus and the pressed look are not examples: kitvas reads them on both sides.
 - W56: A control in an original is real: a `button`, `a`, `input`, as in the copy. kitvas presses and focuses at most four controls of a page.
-
-## Findings
-
-- W57: `kit verify` runs the step `original` for each example that has an original. Its findings name an element, a property and both values (`kitIssue.originalDiffers`); the property `display` of a custom element is its tag's look (W37). Change that value in the copy and nothing else. A finding `kitIssue.originalAroundElsewhere` names a project file that uses the component outside the page its example stands in: take that page's rule out of the copy and the page out of the example (W42).
-- W58: A finding with the property `structure` means the copy's elements differ from the source's at the place it names. Fix the copy to match the source's elements (W37), never the original.
-- W59: A finding with the property `states` means the copy and the original do not hold the same controls. A finding with the property `outline` means a focus ring differs: write the ring the source has, in the copy.
-- W60: A picture that is far from its original (`kitIssue.originalFar`) names two PNGs. Look at both. The picture catches what the numbers do not read: a `::before` or `::after`, an underline, a text shadow, a background picture. Fix the copy.
-- W61: Change an original only when it misread the template, and say so in the report with the file. The original is never edited to make a finding go away.
 
 ## Report
 

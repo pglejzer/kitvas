@@ -14,9 +14,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - A kit can name the package its icons come from (shadcn/ui's `lucide-react`), and a draft in that kit imports its icons by name from it. The learner writes it for a system whose components import their icons from one package. Until now such a kit had no icons at all: a draft could use only the icons inside the kit's components, and an import of the icon package was reported as a foreign import.
 
+- A kit holds what its design system offers besides components (ADR 0111): helpers (a function, a hook, an imperative API, a date library) that a draft imports from `@kit` as it imports a component; the style props every component takes, written once; a prop that names some values and takes any other of its kind; a list as a prop's value; a component that takes both a prop for its element and one that hands drawing to its child; shadow and easing tokens; up to six breakpoints; and a gap for a part that only its parent uses.
+
 ### Changed
 
 - The start page shows every draft in one grid, newest first, with a menu that narrows it to one kit; each card's kit name does the same. A card shows a small picture that the check takes, in place of a live page, so the page no longer runs every draft and stays short however many kits the project has. A draft checked before this version shows "No picture yet" until its next check (ADR 0107).
+
+- Agents read only the rules a run needs. The rules of the learner, the tailor and the maker, and the learn, compose and handoff skills, are split into a core and parts read only when they apply: tokens and themes, Tailwind, the project's files, a repeat round, options, a rework, the Figma or the code hand-off. An agent that learns one group of a whole package reads half of what it read before.
 
 ### Fixed
 
@@ -31,6 +35,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - A dimension token of zero keeps its unit (`0px`), so a `calc()` that uses it is no longer dropped by the browser.
 - `kit verify` of a `code` kit holds a copy to its original more fairly. Both pages draw text without sub-pixel smoothing, so a picture no longer fails on smoothing alone. A state that only the copy's script sets (a class added on focus or press) is named as advice and is not a difference, because a static original can never show it. A part fixed to the window is compared standing in the page, as its copy stands.
 - A `code` kit's `source.styles` may name a style file of an installed package (`node_modules/<package>/<file>.css`), and a style path may name a scoped package. An original then loads the same fonts and icons as its copy.
+
+- `kit verify` reads a translucent colour back exactly and shows a React warning with its arguments filled in, and it names a kit whose page keeps the browser's margin or font, so drafts of it no longer get serif text and a white strip at the edges. The checks take a value of an open prop and a kit's style props as valid. The editor offers an open prop's values with Custom…, keeps such a value when a component is replaced, and an example put in from the Insert pane brings the imports of its helpers and icons.
 
 ## [1.2.0] - 2026-11-29
 

@@ -11,7 +11,7 @@ You write the kit of one design system. You have no shell: you cannot run comman
 
 ## Input
 
-Your prompt holds the kit folder (`.kitvas/kits/<id>/`), the project folder, the source (an npm package or a project folder), the component names to cover (or "the core set"), the findings of the last `kit verify` when this is a repeat round, the path of the learner rules and the path of `reference/kit.schema.json`. It may also name a fragment file (`<kit>/parts/<name>.json`) to write instead of `kit.json`, with the names to cover. Read the learner rules first, then the schema file, then `kit.json` in the kit folder.
+Your prompt holds the kit folder (`.kitvas/kits/<id>/`), the project folder, the source (an npm package or a project folder), the component names to cover (or "the core set"), the findings of the last `kit verify` when this is a repeat round, the path of the learner rules and the path of `reference/kit.schema.json`. It may also name a fragment file (`<kit>/parts/<name>.json`) to write instead of `kit.json`, with the names to cover. Read the learner rules first, with each part beside them that applies, whole: `learn-base.md` unless your prompt names a fragment file; `learn-tailwind.md` when the project uses Tailwind; `learn-project.md` when the kit uses files of the project (a repo kit's components, a theme module, a style file); `learn-fixes.md` in a repeat round. Then the schema file, then `kit.json` in the kit folder.
 
 ## Read
 
