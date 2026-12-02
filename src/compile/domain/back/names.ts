@@ -133,7 +133,8 @@ export function expressions(component: IrComponent): { expr: IrExpr; look: boole
       if (node.kind === 'element' || node.kind === 'component') {
         bound(node);
         walk(node.children);
-      } else if (node.kind === 'value') found.push({ expr: node.expr, look: true });
+      } else if (node.kind === 'value' || node.kind === 'outlet')
+        found.push({ expr: node.expr, look: true });
       else if (node.kind === 'if')
         for (const branch of node.branches) {
           if (branch.test !== null) found.push({ expr: branch.test, look: true });

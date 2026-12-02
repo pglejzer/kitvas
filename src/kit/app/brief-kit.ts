@@ -6,29 +6,43 @@ import type { CompiledComponent } from '../../compile/index.ts';
 import { type BriefPart, briefText } from '../domain/brief-text.ts';
 import {
   compiledEntry,
+  filledFrom,
   isPublic,
   memberNames,
   valueCounts,
-  withMissing,
 } from '../domain/compiled-entry.ts';
-import { type CompileKitDeps, compilePackageKit, isSkeleton, kitFolderOf } from './compile-kit.ts';
+import {
+  assertNames,
+  type CompileKitDeps,
+  compilePackageKit,
+  isSkeleton,
+  kitFolderOf,
+} from './compile-kit.ts';
 import { loadKit } from './load-kit.ts';
 
-type IssueLine = { path: string; message: string };
+/** A line of a verify: `advice` says what could not be compared, and is no agent's work. */
+type IssueLine = { path: string; message: string; advice: boolean };
+
+/**
+ * A record of `kit verify`: the hash of the kit it checked, when, the components it ran when it ran
+ * only some, and each issue as a sentence.
+ */
+type VerifyRecord = { hash: string; at: string; only?: string[]; issues: IssueLine[] };
 
 export type BriefKitDeps = CompileKitDeps & {
-  /** The kit's last verify: the hash it checked and each issue as a sentence; undefined for none. */
-  verified(id: string): { hash: string; issues: IssueLine[] } | undefined;
+  /** The kit's verify records: its last whole run and its last run of named components, if any. */
+  verified(id: string): VerifyRecord[];
 };
 
 export type BriefReport = {
   briefs: { path: string; names: string[]; members: number }[];
   /**
    * The components that pass `original` with no agent: done or behaviour, every example drawn, no
-   * issue in a fresh verify. Null when there is no verify of the kit as it is now.
+   * issue in the newest fresh record that ran them. Null when no record checked the kit as it is.
    */
   passing: string[] | null;
-  notCompiled: string[];
+  /** The components for the hand-written flow, each with why the compiler leaves it to an agent. */
+  notCompiled: { name: string; why: string }[];
 };
 
 /** At most this many components in one brief. */
@@ -37,18 +51,32 @@ const PER_BRIEF = 6;
 /** The component an issue's path names: `components.Button…`, or its place, `components.1…`. */
 const COMPONENT_AT = /^components\.([^.]+)/;
 
-/** The issues of the kit's last verify by component, when that verify checked the kit as it is now. */
+/**
+ * Each component's issues from the newest record that speaks for it: one that checked the kit as it
+ * is now and ran it (no `only`, or `only` names it). A component no such record ran is not in the
+ * map; undefined when no record checked the kit as it is now.
+ */
 function freshIssues(deps: BriefKitDeps, id: string): Map<string, IssueLine[]> | undefined {
-  const last = deps.verified(id);
-  if (last === undefined) return undefined;
+  const records = deps.verified(id);
+  // No record, no reading of the kit: a kit that does not load yet still gets its briefs.
+  if (records.length === 0) return undefined;
   const loaded = loadKit(deps.kits, id);
-  if (last.hash !== loaded.hash) return undefined;
+  const fresh = records.filter((record) => record.hash === loaded.hash);
+  if (fresh.length === 0) return undefined;
+  fresh.sort((a, b) => b.at.localeCompare(a.at));
   const names = loaded.kit.components.map((component) => component.name);
+  const nameAt = (path: string): string | undefined => {
+    const at = COMPONENT_AT.exec(path)?.[1];
+    return at !== undefined && /^\d+$/.test(at) ? names[Number(at)] : at;
+  };
   const found = new Map<string, IssueLine[]>();
-  for (const issue of last.issues) {
-    const at = COMPONENT_AT.exec(issue.path)?.[1];
-    const name = at !== undefined && /^\d+$/.test(at) ? names[Number(at)] : at;
-    if (name !== undefined) found.set(name, [...(found.get(name) ?? []), issue]);
+  for (const name of names) {
+    const record = fresh.find((one) => one.only === undefined || one.only.includes(name));
+    if (record !== undefined)
+      found.set(
+        name,
+        record.issues.filter((issue) => nameAt(issue.path) === name),
+      );
   }
   return found;
 }
@@ -72,9 +100,15 @@ function grouped(components: CompiledComponent[]): CompiledComponent[][] {
 const memberCount = (one: CompiledComponent): number =>
   new Set(one.open.map((entry) => entry.name)).size;
 
+/** Why the examples of a component the compiler drew no original of are not compared. */
+const undrawnWhy = (one: CompiledComponent): string => {
+  const undrawn = one.examples.filter((each) => each.original === null);
+  return [...new Set(undrawn.map((each) => each.notCompared))].join('; ');
+};
+
 /**
  * Writes `briefs/<n>.md` for the compiled components with an entry and an open member: by default
- * those whose behaviour file is a skeleton, whose values hold a `null`, or that a fresh verify
+ * those whose behaviour file is a skeleton, whose values hold a fill marker, or that a fresh verify
  * found an issue in; with `names`, those named. `briefs/` is emptied first. KIT_NOT_FOUND and
  * KIT_SOURCE_INVALID as `compileKit`.
  */
@@ -84,6 +118,7 @@ export async function briefKit(
   names?: readonly string[],
 ): Promise<BriefReport> {
   const { files, project, compiled } = await compilePackageKit(deps, id);
+  if (names !== undefined) assertNames(compiled, id, names);
   const kitFolder = kitFolderOf(files, project);
   const compiledText = new Map(compiled.files.map((file) => [file.path, file.text]));
   /** A kit file as an agent left it, or as the compiler would write it. */
@@ -99,12 +134,17 @@ export async function briefKit(
   const withEntry = compiled.components
     .filter((one) => compiledEntry(compiled, one, kitFolder) !== undefined)
     .map(onlyMembers);
-  // The file as the agent left it, with each member the fresh skeleton names and it lacks as null.
+  // What the fresh skeleton names, with the agent's values: a file the compile gives no more is
+  // asked of no one.
   const valuesOf = (one: CompiledComponent): string | undefined => {
     const path = `components/${one.name}.values.json`;
+    const fresh = compiledText.get(path);
     const disk = deps.kitWriter.readText(id, path);
-    return disk === undefined ? compiledText.get(path) : withMissing(compiledText.get(path), disk);
+    return fresh === undefined || disk === undefined ? fresh : filledFrom(fresh, disk);
   };
+  /** What the last verify found in a component for an agent to mend. */
+  const findings = (one: CompiledComponent): IssueLine[] =>
+    (issues?.get(one.name) ?? []).filter((issue) => !issue.advice);
   const isOpen = (one: CompiledComponent): boolean => {
     const behaviour = textOf(`components/${one.name}.behaviour.ts`);
     const values = valuesOf(one);
@@ -112,7 +152,7 @@ export async function briefKit(
     return (
       (behaviour !== undefined && isSkeleton(behaviour)) ||
       (values !== undefined && (counts === undefined || counts.open > 0)) ||
-      issues?.has(one.name) === true
+      findings(one).length > 0
     );
   };
   const chosen = withEntry.filter(
@@ -125,7 +165,7 @@ export async function briefKit(
     const parts: BriefPart[] = group.map((one) => ({
       component: one,
       values: valuesOf(one),
-      issues: issues?.get(one.name) ?? [],
+      issues: findings(one),
     }));
     const text = briefText({
       n,
@@ -150,16 +190,21 @@ export async function briefKit(
             (one) =>
               (one.state === 'done' || one.state === 'behaviour') &&
               one.examples.every((each) => each.original !== null) &&
-              !issues.has(one.name),
+              issues.get(one.name)?.length === 0,
           )
           .map((one) => one.name);
   const notCompiled = compiled.components
     .filter((one) => isPublic(one) && one.state === 'not-compiled')
-    .map((one) => one.name);
+    .map((one) => ({ name: one.name, why: one.why ?? '' }));
+  // Not done, an example with no original and no member an agent can write: no brief can mend it.
+  const unwritable = withEntry
+    .filter(
+      (one) =>
+        one.state !== 'done' &&
+        one.open.length === 0 &&
+        one.examples.some((each) => each.original === null),
+    )
+    .map((one) => ({ name: one.name, why: undrawnWhy(one) }));
   // A component left out as failed has no view either: it goes to the same hand-written flow.
-  return {
-    briefs,
-    passing,
-    notCompiled: [...notCompiled, ...compiled.failed.map((one) => one.name)],
-  };
+  return { briefs, passing, notCompiled: [...notCompiled, ...compiled.failed, ...unwritable] };
 }

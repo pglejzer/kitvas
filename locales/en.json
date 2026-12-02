@@ -1879,6 +1879,7 @@
   "kitIssue.originalRefused": "The original of {key} was not opened: {detail}.",
   "kitIssue.originalUnreadable": "{key} could not be compared with its original: {detail}",
   "kitIssue.originalNotDrawn": "{component} was read, not measured: its original could not be drawn ({detail}).",
+  "kitIssue.originalNotCompared": "{key} is not compared with its original: its element draws nothing where it stands, so only what places it (a parent or a script) would show it.",
   "kitIssue.originalPartial": "{component} was read, not measured: the browser cannot read {count} thing(s) in its styles ({detail}); only the project's own build would make them readable.",
   "kitIssue.originalScripted": "{key}: {count} state(s) were not compared with the original, because the copy's script changes the page there and a static original has no script ({states}). Nothing to fix.",
   "kitIssue.codeSourceOneOf": "The \"code\" source names a folder in \"path\", or a package in \"package\" with its \"version\": one of them, never both.",

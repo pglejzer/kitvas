@@ -23,13 +23,21 @@ const PACKAGES = new Map<string, unknown>([
     'react/jsx-runtime',
     await loadDep<typeof import('react/jsx-runtime')>('react/jsx-runtime', ROOTS),
   ],
+  ['react-dom', await loadDep<typeof import('react-dom')>('react-dom', ROOTS)],
 ]);
 
 const ENTRY = 'example.tsx';
 const NAMESPACE = 'compiled';
 
-/** The globals a CommonJS bundle reads. */
-type Box = { module: { exports: Record<string, unknown> }; require: (id: string) => unknown };
+/** The properties every element of a page has: a view asks its element which bound names it holds. */
+const ON_EVERY_ELEMENT = { id: '', title: '', lang: '', dir: '', hidden: false, tabIndex: -1 };
+
+/** The globals a CommonJS bundle reads, and the page's document as far as a view asks it. */
+type Box = {
+  module: { exports: Record<string, unknown> };
+  require: (id: string) => unknown;
+  document: { createElement: (tag: string) => Record<string, unknown> };
+};
 
 /** Serves the entry and the compiled files from memory; a file the kit lacks fails the bundle. */
 function compiledFiles(compiled: Compiled, entry: string): Plugin {
@@ -86,6 +94,7 @@ export async function drawCopy(
       if (!PACKAGES.has(id)) throw new Error(`The copy imports ${id}, which the test lacks`);
       return PACKAGES.get(id);
     },
+    document: { createElement: () => ({ ...ON_EVERY_ELEMENT }) },
   };
   runInNewContext(built.outputFiles[0]?.text ?? '', box);
   const drawn = box.module.exports.default;

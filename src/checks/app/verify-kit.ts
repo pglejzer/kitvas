@@ -18,6 +18,7 @@ import {
   type LookEntry,
   type OriginalEntry,
   VERIFY_FILE,
+  VERIFY_ONLY_FILE,
   type VerifyFile,
   type VerifyIssue,
   type VerifyStep,
@@ -235,8 +236,8 @@ const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
  * A kit that is not there throws `KIT_NOT_FOUND`; everything else is in the answer.
  *
  * With `only`, the steps that open an example in a browser (`render`, `look`, `original`) run
- * for the named components alone; the answer names them and is not written, so the kit's record
- * stays the last whole run's. A name the kit lacks throws `KIT_COMPONENT_NOT_FOUND`.
+ * for the named components alone; the answer names them and is written to `verify-only.json`, so
+ * `verify.json` stays the last whole run's. A name the kit lacks throws `KIT_COMPONENT_NOT_FOUND`.
  */
 export async function verifyKit(
   deps: VerifyDeps,
@@ -349,7 +350,7 @@ export async function verifyKit(
   };
   if (only === undefined) {
     // What this run fixed, against the last whole run before its answer is written over. A run of
-    // a part of the kit records nothing: its answer is not kept, so each fix is recorded once.
+    // a part of the kit records nothing, so each fix is recorded once.
     if (loaded) {
       recordKitFixes({
         fs,
@@ -364,6 +365,6 @@ export async function verifyKit(
       });
     }
     fs.writeText(join(dir, VERIFY_FILE), serializeJson(file));
-  }
+  } else fs.writeText(join(dir, VERIFY_ONLY_FILE), serializeJson(file));
   return file;
 }

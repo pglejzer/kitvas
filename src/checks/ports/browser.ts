@@ -258,6 +258,8 @@ export type MeasureReport =
       /** What of `probe` the page does not read. */
       unread: string[];
     }
+  /** The example draws nothing where it stands: its element has no box to shoot. */
+  | { state: 'empty' }
   | { state: 'failed'; error: string };
 
 /**

@@ -14,8 +14,22 @@ export const VERIFY_STEPS = [
 export type VerifyStep = (typeof VERIFY_STEPS)[number];
 export type StepState = 'passed' | 'failed' | 'skipped';
 
-/** Inside the catalog folder (`catalogDir`). */
+/** Inside the catalog folder (`catalogDir`): the last whole run's answer. */
 export const VERIFY_FILE = 'verify.json';
+
+/** Beside it: the answer of the last run of named components (`--only`), each run writes over. */
+export const VERIFY_ONLY_FILE = 'verify-only.json';
+
+/** Issues of `original` that say what could not be drawn or compared: nothing in the kit is wrong. */
+const ADVICE = new Set([
+  'kitIssue.originalNotCompared',
+  'kitIssue.originalNotDrawn',
+  'kitIssue.originalPartial',
+  'kitIssue.originalScripted',
+]);
+
+/** An issue that fails no step and is no agent's work. */
+export const isAdvice = (key: string): boolean => ADVICE.has(key);
 
 const IssueSchema = z.strictObject({
   step: z.enum(VERIFY_STEPS),

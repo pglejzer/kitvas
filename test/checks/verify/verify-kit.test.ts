@@ -8,6 +8,7 @@ import {
   readVerifyFile,
   type TypeChecker,
   VERIFY_FILE,
+  VERIFY_ONLY_FILE,
   type VerifyDeps,
   verifyKit,
 } from '../../../src/checks/index.ts';
@@ -327,7 +328,7 @@ function twoExamples(): string {
   return root;
 }
 
-test('with `only`, the browser opens the named components alone and nothing is saved', async () => {
+test('with `only`, the browser opens the named components alone and verify.json is not written', async () => {
   const browser = fakeBrowser();
   const shop = workshop({ kitsRoot: twoExamples(), browser });
   const file = await verifyKit(shop.deps, 'tiny', shop.project, ['Icon']);
@@ -351,6 +352,17 @@ test('twin: without `only` both components are opened and the answer is saved', 
   );
   assert.equal(file.only, undefined);
   assert.deepEqual(shop.saved('tiny'), file);
+});
+
+test('a run of named components writes its answer to verify-only.json and leaves verify.json as it was', async () => {
+  const shop = workshop({ kitsRoot: twoExamples(), browser: fakeBrowser() });
+  const whole = await verifyKit(shop.deps, 'tiny', shop.project);
+  const part = await verifyKit(shop.deps, 'tiny', shop.project, ['Icon']);
+  assert.deepEqual(shop.saved('tiny'), whole);
+  const beside = join(catalogDir(shop.project, 'tiny'), VERIFY_ONLY_FILE);
+  assert.ok(existsSync(beside), 'the answer of the part is kept beside the whole one');
+  assert.deepEqual(readVerifyFile(readFileSync(beside, 'utf8')), part);
+  assert.deepEqual(part.only, ['Icon']);
 });
 
 test('render keeps `pages` pages open at once and tells each example done', async () => {

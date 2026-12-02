@@ -19,6 +19,8 @@ import {
   asJson,
   behaviourSkeleton,
   compileDeps,
+  compiledOf,
+  component,
   describedCompiled,
   fakeCompiler,
   handCompiled,
@@ -323,6 +325,193 @@ test('a package no front end reads is refused and nothing is written', async () 
   assert.equal(existsSync(join(kitDir(project), 'components')), false);
 });
 
+/** The description with the first line the compiler writes at the top of each view. */
+function withCompiledViews(compiled: Compiled): Compiled {
+  const views = compiled.files.filter((file) => /^components\/[^./]+\.tsx$/.test(file.path));
+  return replaceFiles(
+    compiled,
+    Object.fromEntries(
+      views.map((file) => [
+        file.path,
+        `// Compiled from ${file.path} of ${PACKAGE}. Written again on every run.\n${file.text}`,
+      ]),
+    ),
+  );
+}
+
+/** The hand description as a later release gives it: `change` edits its components. */
+function laterRelease(
+  change: (one: Compiled['components'][number]) => Compiled['components'][number] | undefined,
+  version: string = VERSION,
+): Compiled {
+  const hand = handCompiled();
+  const later = compiledOf(
+    hand.components.flatMap((one) => {
+      const changed = change(one);
+      return changed === undefined ? [] : [changed];
+    }),
+    { sheets: hand.sheets, skipped: hand.skipped },
+  );
+  return withCompiledViews({ ...later, source: { package: PACKAGE, version } });
+}
+
+const handTable = {
+  name: 'Table',
+  category: 'display',
+  description: 'Written by the base tailor from the package.',
+  import: { from: 'components/Table', name: 'Table' },
+  props: [],
+};
+
+const HAND_VIEW = 'export function Table() {\n  return null;\n}\n';
+
+const sourceVersion = (project: string): string =>
+  (JSON.parse(kitText(project, 'kit.json')) as { source: { version: string } }).source.version;
+
+const kitHas = (project: string, path: string): boolean => existsSync(join(kitDir(project), path));
+
+const COMPILED_FILES_OF_CHIP = [
+  'components/Chip.tsx',
+  'components/Chip.css',
+  'components/Chip.behaviour.ts',
+  'components/Chip.values.json',
+];
+
+test('a whole compile removes the compiled entry the package no longer gives, with its files', async () => {
+  const project = packageProject(packageKitJson({ components: [handTable] }));
+  writeKitFile(project, 'components/Table.tsx', HAND_VIEW);
+  const compiler = fakeCompiler(
+    withCompiledViews(handCompiled()),
+    laterRelease((one) => (one.name === 'Chip' ? undefined : one)),
+  );
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  for (const path of COMPILED_FILES_OF_CHIP) assert.ok(kitHas(project, path), path);
+
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.deepEqual(
+    readKit(project).components.map((entry) => entry.name),
+    ['Table', 'Button', 'Checkbox'],
+  );
+  for (const path of COMPILED_FILES_OF_CHIP) assert.equal(kitHas(project, path), false, path);
+  assert.ok(kitHas(project, 'components/Button.tsx'));
+  const loaded = loadKit(layeredStore(project), KIT_ID);
+  assert.deepEqual(loaded.issues, []);
+  assert.equal(kitText(project, 'generated/kit.ts'), entrySource(loaded)?.text);
+});
+
+test('a whole compile keeps a hand-written entry, its view and its originals', async () => {
+  const project = packageProject(packageKitJson({ components: [handTable] }));
+  writeKitFile(project, 'components/Table.tsx', HAND_VIEW);
+  writeKitFile(project, 'originals/Table.1.html', '<table></table>\n');
+  const compiler = fakeCompiler(
+    withCompiledViews(handCompiled()),
+    laterRelease((one) => (one.name === 'Button' ? undefined : one)),
+  );
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.deepEqual(readKit(project).components[0], handTable);
+  assert.equal(kitText(project, 'components/Table.tsx'), HAND_VIEW);
+  assert.equal(kitText(project, 'originals/Table.1.html'), '<table></table>\n');
+});
+
+test('a whole compile removes an original the fresh compile no longer gives', async () => {
+  const project = packageProject();
+  writeKitFile(project, 'originals/Handmade.1.html', '<p>by hand</p>\n');
+  const compiler = fakeCompiler(
+    withCompiledViews(handCompiled()),
+    laterRelease((one) => {
+      // Button loses its second example; Checkbox's example waits for a value now.
+      if (one.name === 'Button') return { ...one, examples: one.examples.slice(0, 1) };
+      if (one.name !== 'Checkbox') return one;
+      const waiting = one.examples.map((each) => ({
+        ...each,
+        original: null,
+        notCompared: 'open values not filled',
+      }));
+      return { ...one, examples: waiting };
+    }),
+  );
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  for (const path of [
+    'originals/Button.1.html',
+    'originals/Button.2.html',
+    'originals/Checkbox.1.html',
+  ]) {
+    assert.ok(kitHas(project, path), path);
+  }
+
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.ok(kitHas(project, 'originals/Button.1.html'));
+  assert.equal(kitHas(project, 'originals/Button.2.html'), false);
+  assert.equal(kitHas(project, 'originals/Checkbox.1.html'), false);
+  assert.equal(kitText(project, 'originals/Handmade.1.html'), '<p>by hand</p>\n');
+});
+
+test('a compile with names removes nothing and leaves the source version, a whole one moves it', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler(
+    withCompiledViews(handCompiled()),
+    laterRelease((one) => (one.name === 'Chip' ? undefined : one), '3.2.0'),
+  );
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.equal(sourceVersion(project), VERSION);
+
+  await compileKit(compileDeps(project, compiler), KIT_ID, ['Button']);
+  assert.equal(sourceVersion(project), VERSION);
+  assert.ok(readKit(project).components.some((entry) => entry.name === 'Chip'));
+  for (const path of COMPILED_FILES_OF_CHIP) assert.ok(kitHas(project, path), path);
+
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.equal(sourceVersion(project), '3.2.0');
+  assert.equal(
+    readKit(project).components.some((entry) => entry.name === 'Chip'),
+    false,
+  );
+});
+
+test('a kit.json the contract refuses is refused before any file is written, and the error names the list', async () => {
+  const project = packageProject();
+  const before = kitText(project, 'kit.json');
+  // The contract holds 12 style sheets in `source.styles`.
+  const sheets = Array.from({ length: 13 }, (_, at) => `styles/compiled/Sheet${at}.css`);
+  const compiled = compiledOf([component('Badge')], { sheets });
+  const seen = recording(createFolderKitWriter(projectKitsDir(project)));
+  await assert.rejects(
+    () => compileKit(compileDeps(project, fakeCompiler(compiled), seen.writer), KIT_ID),
+    (error: unknown) => {
+      assert.ok(error instanceof KitvasError, String(error));
+      assert.equal(error.code, 'KIT_INVALID');
+      assert.match(String(error.params.detail), /source\.styles/);
+      return true;
+    },
+  );
+  assert.deepEqual(seen.written, []);
+  assert.deepEqual(seen.removed, []);
+  assert.equal(kitText(project, 'kit.json'), before);
+  assert.equal(existsSync(join(kitDir(project), 'components')), false);
+});
+
+test('names the package lacks are refused with the first one, and nothing is written', async () => {
+  const project = packageProject();
+  const seen = recording(createFolderKitWriter(projectKitsDir(project)));
+  await assert.rejects(
+    () =>
+      compileKit(compileDeps(project, fakeCompiler(handCompiled()), seen.writer), KIT_ID, [
+        'Chip',
+        'Chekbox',
+      ]),
+    (error: unknown) => {
+      assert.ok(error instanceof KitvasError, String(error));
+      assert.equal(error.code, 'KIT_COMPONENT_NOT_FOUND');
+      assert.equal(error.params.id, KIT_ID);
+      assert.equal(error.params.name, 'Chekbox');
+      return true;
+    },
+  );
+  assert.deepEqual(seen.written, []);
+  assert.equal(existsSync(join(kitDir(project), 'components')), false);
+});
+
 test('a description made by the back end becomes a kit that loads with no issue', async () => {
   const project = packageProject();
   const compiled = describedCompiled();
@@ -339,4 +528,50 @@ test('a description made by the back end becomes a kit that loads with no issue'
   );
   assert.deepEqual(kit.runtime.styles.files, compiled.sheets);
   assert.deepEqual(loadKit(layeredStore(project), KIT_ID).issues, []);
+});
+
+/** A later release whose compiler reads Chip's and Checkbox's members itself: no file to fill. */
+const readInFull = (): Compiled =>
+  laterRelease((one) =>
+    one.name === 'Chip' || one.name === 'Checkbox'
+      ? {
+          ...one,
+          open: [],
+          examples: one.examples.map((each) => ({
+            ...each,
+            original: each.original ?? '<span></span>',
+            notCompared: null,
+          })),
+        }
+      : one,
+  );
+
+const SKELETONS = [
+  'components/Chip.values.json',
+  'components/Chip.behaviour.ts',
+  'components/Checkbox.behaviour.ts',
+];
+
+test('a whole compile removes a behaviour and a values skeleton the fresh compile no longer gives', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler(withCompiledViews(handCompiled()), readInFull());
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  for (const path of SKELETONS) assert.ok(kitHas(project, path), path);
+
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  for (const path of SKELETONS) assert.equal(kitHas(project, path), false, path);
+  assert.ok(kitHas(project, 'components/Chip.tsx'));
+});
+
+test('a whole compile keeps a behaviour and a values file an agent filled, though it no longer gives them', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler(withCompiledViews(handCompiled()), readInFull());
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  writeKitFile(project, 'components/Checkbox.behaviour.ts', FILLED_BEHAVIOUR);
+  writeKitFile(project, 'components/Chip.values.json', FILLED_VALUES);
+
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.equal(kitText(project, 'components/Checkbox.behaviour.ts'), FILLED_BEHAVIOUR);
+  assert.equal(kitText(project, 'components/Chip.values.json'), FILLED_VALUES);
+  assert.equal(kitHas(project, 'components/Chip.behaviour.ts'), false);
 });

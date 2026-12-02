@@ -1,6 +1,6 @@
 # 0115. A compiled part stands on the sheets that style it
 
-Date: 2026-12-02. Status: accepted. Changes ADR 0112 in part (the sheets rule 11 reads, and what a compiled view imports). Plan 42.
+Date: 2026-12-02. Status: accepted, changed in part by ADR 0118. Changes ADR 0112 in part (the sheets rule 11 reads, and what a compiled view imports). Plan 42.
 
 ## Context
 

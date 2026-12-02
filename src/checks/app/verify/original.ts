@@ -16,7 +16,7 @@ import {
   type ProjectStyles,
 } from '../../../render/index.ts';
 import type { Drawn } from '../../domain/kit/compared.ts';
-import type { OriginalEntry, VerifyIssue } from '../../domain/kit/kit-verify.ts';
+import { isAdvice, type OriginalEntry, type VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { lookScore, ORIGINAL_LINE, ORIGINAL_NOISE, quiet } from '../../domain/kit/look-score.ts';
 import { aroundPage, type Owner, usedElsewhere } from '../../domain/kit/original-around.ts';
 import {
@@ -66,12 +66,6 @@ export type OriginalResult = StepResult & { originals: OriginalEntry[]; drawn: D
 
 /** What one component adds to the answer. */
 type Part = Omit<OriginalResult, 'state'>;
-
-const ADVICE = new Set([
-  'kitIssue.originalNotDrawn',
-  'kitIssue.originalPartial',
-  'kitIssue.originalScripted',
-]);
 
 const label = (frame: MeasuredFrame): string =>
   frame.state === 'rest' ? 'rest' : `${frame.state} ${frame.control + 1}`;
@@ -243,6 +237,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       // States only the copy's script sets, at any width: a static original never shows them (C6).
       const scripted = new Set<string>();
       let partial: string[] = [];
+      // An original that draws nothing where it stands has nothing to compare: advice, not a fault.
+      let empty = false;
       try {
         for (const width of widths) {
           const shot = (side: 'copy' | 'original') =>
@@ -256,7 +252,11 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             controls: CONTROLS_MAX,
             probe: { selectors: scan.selectors, declarations: scan.declarations },
           });
-          if (theirs.state !== 'measured') throw new Error(theirs.error);
+          if (theirs.state === 'empty') {
+            empty = true;
+            break;
+          }
+          if (theirs.state === 'failed') throw new Error(theirs.error);
           partial = needsBuild(scan, theirs.unread);
           if (partial.length > 0) break;
           const mine = await input.measure({
@@ -267,7 +267,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             shot: shot('copy'),
             controls: CONTROLS_MAX,
           });
-          if (mine.state !== 'measured') throw new Error(mine.error);
+          // A copy that draws nothing beside an original that draws is a fault.
+          if (mine.state === 'empty') throw new Error('its copy draws nothing where it stands');
+          if (mine.state === 'failed') throw new Error(mine.error);
 
           let more = 0;
           const reported: { state: string; diff: OriginalDiff }[] = [];
@@ -344,6 +346,15 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         });
         continue;
       }
+      if (empty) {
+        found.push({
+          step: 'original',
+          path: at,
+          key: 'kitIssue.originalNotCompared',
+          params: { key },
+        });
+        continue;
+      }
       if (partial.length > 0) {
         found.push({
           step: 'original',
@@ -382,7 +393,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
     if (why === undefined) return { issues: found, originals: entries, drawn: [] };
     // No numbers for a component that was not drawn as the app draws it: only the advice.
     return {
-      issues: found.filter((issue) => ADVICE.has(issue.key)),
+      issues: found.filter((issue) => isAdvice(issue.key)),
       originals: [],
       drawn: [{ component: component.name, why }],
     };
@@ -390,7 +401,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
 
   const parts = await eachPage(kit.components, input, oneComponent);
   const issues = parts.flatMap((part) => part.issues);
-  const failed = issues.some((issue) => !ADVICE.has(issue.key));
+  const failed = issues.some((issue) => !isAdvice(issue.key));
   return {
     state: failed ? 'failed' : 'passed',
     issues,

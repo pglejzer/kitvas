@@ -3,13 +3,13 @@
 
 import type { Ir, IrComponent, IrNode, IrOpen, IrState, Rest } from '../ir.ts';
 import { childLists, stateOf } from '../ir.ts';
-import { headsOf, stylesHost } from '../owners.ts';
+import { type Head, type Host, headsOf, stylesHost } from '../owners.ts';
+import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';
 import type { Example } from './examples.ts';
-import { examplesOf, openValues } from './examples.ts';
+import { examplesOf, fillMarker, openValues } from './examples.ts';
 import type { Catalog } from './names.ts';
 import { eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
-import { literal } from './original.ts';
 import { RUNTIME } from './runtime.ts';
 import { takesChildren, viewOf } from './view.ts';
 
@@ -77,6 +77,11 @@ export type CompiledComponent = {
    * with the sheets that style each of those; each once.
    */
   uses: string[];
+  /**
+   * The others whose sheet has a selector that starts at a class or own tag its originals draw:
+   * the page of every view loads them, so its originals' page does too. In IR order.
+   */
+  styledBy: string[];
   /** The declaration's file in the package, for grouping. */
   file: string;
 };
@@ -93,9 +98,11 @@ export type Compiled = {
 
 const cssOf = (component: IrComponent): string => component.styles.join('\n').trim();
 
+/** Each component with the first compounds of its sheet's selectors. */
+type Sheet = { one: IrComponent; heads: Head[] };
+
 /** For each component, the others whose sheets style its host where it stands, in IR order. */
-function ownersOf(all: IrComponent[]): Map<string, IrComponent[]> {
-  const sheets = all.map((one) => ({ one, heads: headsOf(cssOf(one)) }));
+function ownersOf(all: IrComponent[], sheets: Sheet[]): Map<string, IrComponent[]> {
   return new Map(
     all.map((component) => [
       component.name,
@@ -105,6 +112,14 @@ function ownersOf(all: IrComponent[]): Map<string, IrComponent[]> {
     ]),
   );
 }
+
+/** What markup is known by: the classes it draws, and its own tags (with a hyphen). */
+const drawnIn = (markup: string): Host => ({
+  tags: [...markup.matchAll(/<([a-z][\w-]*-[\w-]*)/g)].map(([, tag = '']) => tag),
+  classes: [...markup.matchAll(/\sclass="([^"]*)"/g)].flatMap(([, names = '']) =>
+    names.split(/\s+/).filter(Boolean),
+  ),
+});
 
 const CONTROLS = new Set(['input', 'select', 'textarea', 'button']);
 
@@ -187,14 +202,25 @@ function openOf(component: IrComponent): CompiledOpen[] {
   });
 }
 
-/** The values file's skeleton: a null for each open member each example reads; null for none. */
-function valuesSkeleton(examples: Example[]): string | null {
+/** How the view reads an open member: each way, as `<read by> at <where>`. */
+function howRead(component: IrComponent, name: string): string {
+  const entries = component.open.filter((entry) => entry.name === name);
+  return [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))].join(', ');
+}
+
+/**
+ * The values file's skeleton: a fill marker for each open member each example reads, saying how
+ * the view reads it; null for none.
+ */
+function valuesSkeleton(component: IrComponent, examples: Example[]): string | null {
   const waiting = examples.filter((example) => example.read.length > 0);
   if (waiting.length === 0) return null;
   const skeleton = Object.fromEntries(
     waiting.map((example) => [
       example.title,
-      Object.fromEntries(example.read.map((member) => [member, null])),
+      Object.fromEntries(
+        example.read.map((member) => [member, fillMarker(howRead(component, member))]),
+      ),
     ]),
   );
   return `${JSON.stringify(skeleton, null, 2)}\n`;
@@ -210,7 +236,8 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
   for (const component of ir.components)
     if (!byName.has(component.name)) byName.set(component.name, component);
   const all = [...byName.values()];
-  const owners = ownersOf(all);
+  const selectors = all.map((one): Sheet => ({ one, heads: headsOf(cssOf(one)) }));
+  const owners = ownersOf(all, selectors);
   // One that was not compiled has no view: a component that draws it draws its element as it is.
   const catalog: Catalog = {
     component(name) {
@@ -265,6 +292,14 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
     for (const next of [...(draws.get(one.name) ?? []), ...catalog.owners(one)]) reach(next);
   };
   for (const one of all) if (one.exported) reach(one);
+  const styledBy = (component: IrComponent, examples: Example[]): string[] => {
+    const drawn = drawnIn(examples.map((example) => example.original ?? '').join(''));
+    return selectors
+      .filter(
+        ({ one, heads }) => one !== component && reached.has(one.name) && stylesHost(heads, drawn),
+      )
+      .map(({ one }) => one.name);
+  };
   const files = new Map<string, string>([['components/compiled.ts', RUNTIME]]);
   const components = all.map((component): CompiledComponent => {
     const name = component.name;
@@ -281,7 +316,7 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
       const behaviour = state === 'not-compiled' ? null : behaviourOf(component);
       if (behaviour !== null)
         files.set(`components/${name}.behaviour.ts`, `${SKELETON}\n${behaviour}`);
-      const skeleton = valuesSkeleton(shown.examples);
+      const skeleton = valuesSkeleton(component, shown.examples);
       if (skeleton !== null) files.set(`components/${name}.values.json`, skeleton);
       shown.examples.forEach((example, index) => {
         if (example.original !== null)
@@ -317,6 +352,7 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
       definitions: component.definitions,
       sheet: css === '' ? null : `components/${name}.css`,
       uses: usesOf(component),
+      styledBy: styledBy(component, shown.examples),
       file: component.origin.file,
     };
   });

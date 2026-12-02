@@ -4,6 +4,7 @@
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
 import { childLists } from '../ir.ts';
 import { fit } from '../selector.ts';
+import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Catalog } from './names.ts';
 import {
   eventName,
@@ -95,10 +96,15 @@ function js(emit: Emit, expr: IrExpr): string {
   return `undefined /* not read: ${aside(expr.source)} */`;
 }
 
-/** Whether the front end left this binding open as an input of a directive it does not know. */
+/**
+ * Whether the front end left this binding open as an input of a directive it does not know: an
+ * entry named `[name]`, which no member is.
+ */
 const directiveInput = (emit: Emit, binding: IrBinding): boolean =>
   binding.target === 'property' &&
-  emit.component.open.some((entry) => entry.name === binding.name && entry.readBy === 'property');
+  emit.component.open.some(
+    (entry) => entry.name === `[${binding.name}]` && entry.readBy === 'property',
+  );
 
 type Bound = {
   tag: string;
@@ -194,23 +200,31 @@ export const nestedTag = (nested: IrComponent, tag: string): string | null => {
   return tags.length === 0 || (tags.length > 1 && tags.includes(tag)) ? tag : null;
 };
 
-function forNode(emit: Emit, node: Extract<IrNode, { kind: 'for' }>, pad: string): string {
-  const inner = nodes(emit, node.children, `${pad}    `);
+function forNode(
+  emit: Emit,
+  node: Extract<IrNode, { kind: 'for' }>,
+  pad: string,
+  parent: readonly string[],
+): string {
+  const inner = nodes(emit, node.children, `${pad}    `, parent);
   const body = inner.join(', ');
+  // A name the template gives one of the loop's own values is set from that value.
+  const named = Object.entries(node.named).map(([name, own]) => `const ${name} = ${own};`);
+  const read = [body, ...named].join(' ');
   const locals = [
     ['$count', '$all.length'],
     ['$first', '$index === 0'],
     ['$last', '$index === $all.length - 1'],
     ['$even', '$index % 2 === 0'],
     ['$odd', '$index % 2 === 1'],
-  ].filter(([name]) => body.includes(name ?? ''));
-  const setup = locals.map(([name, value]) => `const ${name} = ${value};`).join(' ');
+  ].filter(([name]) => read.includes(name ?? ''));
+  const setup = [...locals.map(([name, value]) => `const ${name} = ${value};`), ...named].join(' ');
   const all = locals.length > 0 ? ', $all: unknown[]' : '';
   const row = `frag($index${inner.length > 0 ? `, ${body}` : ''})`;
   const params = `(${node.item}: unknown, $index: number${all}) =>`;
   const rows = `list(${js(emit, node.of)}).map(${params} {${setup ? ` ${setup}` : ''} return ${row}; })`;
   if (node.empty.length === 0) return rows;
-  const empty = group(nodes(emit, node.empty, pad));
+  const empty = group(nodes(emit, node.empty, pad, parent));
   return `(list(${js(emit, node.of)}).length === 0 ? ${empty} : ${rows})`;
 }
 
@@ -244,19 +258,28 @@ function nestedNode(
     if (slot?.name) named.set(slot.name, [...(named.get(slot.name) ?? []), child]);
     else rest.push(child);
   }
+  // What it passes stands where the nested one draws it: no parent known here.
   for (const [slot, passed] of named)
-    given.push(`${key(slotProp(slot))}: ${group(nodes(emit, passed, `${pad}  `))}`);
-  return called(`part(${node.name}, { ${given.join(', ')} }`, nodes(emit, rest, `${pad}  `), pad);
+    given.push(`${key(slotProp(slot))}: ${group(nodes(emit, passed, `${pad}  `, []))}`);
+  const children = nodes(emit, rest, `${pad}  `, []);
+  return called(`part(${node.name}, { ${given.join(', ')} }`, children, pad);
 }
 
-function nodes(emit: Emit, list: IrNode[], pad: string): string[] {
+/**
+ * The calls of a list of nodes; `parent` holds the tags their element may stand as. An element HTML
+ * moves out of that parent is drawn `beside` a template there: always when every tag refuses it,
+ * by the prop `tag` when some do.
+ */
+function nodes(emit: Emit, list: IrNode[], pad: string, parent: readonly string[]): string[] {
   return list.flatMap((node): string[] => {
     if (node.kind === 'text') return [quote(node.value)];
     if (node.kind === 'value') return [`text(${js(emit, node.expr)})`];
+    // What a member holds is the node the class builds: drawn as it is.
+    if (node.kind === 'outlet') return [`(${js(emit, node.expr)} as ReactNode)`];
     if (node.kind === 'slot') {
       const prop = node.name === null ? 'children' : slotProp(node.name);
       if (node.fallback.length === 0) return [prop];
-      return [`(${prop} ?? ${group(nodes(emit, node.fallback, pad))})`];
+      return [`(${prop} ?? ${group(nodes(emit, node.fallback, pad, parent))})`];
     }
     if (node.kind === 'draw') return [`$${node.fragment}()`];
     // A fragment is defined above the return; one without a name is drawn by the class, not here.
@@ -266,7 +289,7 @@ function nodes(emit: Emit, list: IrNode[], pad: string): string[] {
       const closed = node.branches.some((branch) => branch.test === null);
       const chain = node.branches
         .map((branch) => {
-          const drawn = group(nodes(emit, branch.children, `${pad}  `));
+          const drawn = group(nodes(emit, branch.children, `${pad}  `, parent));
           return branch.test === null ? drawn : `${test(emit, branch.test)} ? ${drawn} : `;
         })
         .join('');
@@ -278,23 +301,27 @@ function nodes(emit: Emit, list: IrNode[], pad: string): string[] {
       const chain = node.cases
         .filter((one) => one.test !== null)
         .map((one) => {
-          const drawn = group(nodes(emit, one.children, `${pad}  `));
+          const drawn = group(nodes(emit, one.children, `${pad}  `, parent));
           const value = js(emit, one.test ?? node.on);
           return `(${on} as unknown) === (${value} as unknown) ? ${drawn} : `;
         })
         .join('');
       const last =
-        fallback === undefined ? 'null' : group(nodes(emit, fallback.children, `${pad}  `));
+        fallback === undefined ? 'null' : group(nodes(emit, fallback.children, `${pad}  `, parent));
       return [`(${chain}${last})`];
     }
-    if (node.kind === 'for') return [forNode(emit, node, pad)];
+    if (node.kind === 'for') return [forNode(emit, node, pad, parent)];
 
     const nested = node.kind === 'component' ? emit.catalog.component(node.name) : undefined;
     if (nested !== undefined && node.kind === 'component')
       return [nestedNode(emit, node, nested, pad)];
     const given = fields(emit, node, undefined, { classes: [] });
-    const head = `el(${quote(node.tag)}, ${given.length === 0 ? 'null' : `{ ${given.join(', ')} }`}`;
-    return [called(head, nodes(emit, node.children, `${pad}  `), pad)];
+    const props = `${quote(node.tag)}, ${given.length === 0 ? 'null' : `{ ${given.join(', ')} }`}`;
+    const refusing = parent.filter((one) => refusedIn(one, node.tag));
+    const refused =
+      refusing.length === parent.length ? 'true' : `${JSON.stringify(refusing)}.includes(tag)`;
+    const head = refusing.length === 0 ? `el(${props}` : `beside(${refused}, ${props}`;
+    return [called(head, nodes(emit, node.children, `${pad}  `, [node.tag]), pad)];
   });
 }
 
@@ -314,6 +341,7 @@ const TYPES = {
 } as const;
 const HELPERS = [
   'el',
+  'beside',
   'part',
   'frag',
   'cx',
@@ -373,11 +401,15 @@ export function viewOf(
   });
   const defined = fragments(component.template).map(
     (fragment) =>
-      `  const $${fragment.name} = (): ReactNode => ${group(nodes(emit, fragment.children, '    '))};`,
+      `  const $${fragment.name} = (): ReactNode => ${group(nodes(emit, fragment.children, '    ', []))};`,
   );
+  // A selector with no tag of its own stands as a block, or as the tag it is given: a table part too.
+  const standsAs = tags.length === 0 ? ['div', ...TABLE_PARTS] : tags;
   // A directive has no template: what stands inside its element is its content.
   const children =
-    component.origin.kind === 'directive' ? ['children'] : nodes(emit, component.template, '    ');
+    component.origin.kind === 'directive'
+      ? ['children']
+      : nodes(emit, component.template, '    ', standsAs);
 
   const tagType = tags.length === 0 ? 'string' : tags.map(quote).join(' | ');
   const own = [

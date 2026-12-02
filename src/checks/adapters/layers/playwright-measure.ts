@@ -196,7 +196,10 @@ function drawnBox(root: Element): { x: number; y: number; width: number; height:
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** The root's first element and what it draws, with the reach of its shadow. */
+/**
+ * The root's first element and what it draws, with the reach of its shadow; undefined when it
+ * draws nothing.
+ */
 async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> {
   const root = page.locator('#root > *').first();
   const box = (await root.count()) > 0 ? await root.evaluate(drawnBox) : null;
@@ -302,7 +305,7 @@ export async function measurePage(
   } finally {
     await context?.close().catch(() => undefined);
   }
-  if (png === undefined) return { state: 'failed', error: SAY.shot };
+  if (png === undefined) return { state: 'empty' };
   const shot = png;
   try {
     const pixels = await inBlankPage(browser, (page) =>

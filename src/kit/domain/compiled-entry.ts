@@ -56,8 +56,15 @@ export const fileOwner = (path: string): string | undefined =>
   /^(?:components|originals)\/([^./]+)\./.exec(path)?.[1];
 
 /**
- * A values file's members and how many of them still hold `null`; undefined when its text is no
- * values file (`{ "<example>": { "<member>": <value> } }`).
+ * The marker the compiler's values skeleton writes for a member not filled yet: an object whose one
+ * key is `$fill`. Any other JSON, `null` too, is the member's value.
+ */
+export const isFillMarker = (value: unknown): boolean =>
+  isRecord(value) && Object.keys(value).length === 1 && Object.hasOwn(value, '$fill');
+
+/**
+ * A values file's members and how many of them still hold the fill marker; undefined when its text
+ * is no values file (`{ "<example>": { "<member>": <value> } }`).
  */
 export function valueCounts(text: string): { members: number; open: number } | undefined {
   let parsed: unknown;
@@ -72,7 +79,7 @@ export function valueCounts(text: string): { members: number; open: number } | u
     if (!isRecord(members)) return undefined;
     values.push(...Object.values(members));
   }
-  return { members: values.length, open: values.filter((value) => value === null).length };
+  return { members: values.length, open: values.filter(isFillMarker).length };
 }
 
 export function categoryOf(one: CompiledComponent): Category {
@@ -98,9 +105,11 @@ export function compiledEntry(
 ): KitComponent | undefined {
   if (!isPublic(one) || one.state === 'not-compiled') return undefined;
   const sheetOf = new Map(compiled.components.map((each) => [each.name, each.sheet]));
-  const sheets = [one.sheet, ...one.uses.map((name) => sheetOf.get(name) ?? null)].filter(
-    (sheet): sheet is string => sheet !== null,
-  );
+  // Its own, the used ones, then those that style what its originals draw.
+  const sheets = [
+    one.sheet,
+    ...[...one.uses, ...one.styledBy].map((name) => sheetOf.get(name) ?? null),
+  ].filter((sheet): sheet is string => sheet !== null);
   const { package: name, version } = compiled.source;
   return {
     name: one.name,
@@ -135,25 +144,30 @@ export const memberNames = (text: string): string[] =>
   [...text.matchAll(/^ {4}([A-Za-z_$][\w$]*): /gm)].map((match) => match[1] ?? '');
 
 /**
- * A values file with every example and member of the fresh skeleton the file lacks added as null;
- * what the file holds stays. The file on disk is never changed: this is how a brief reads it.
+ * The fresh values skeleton with the value the file on disk gives each member it names; a member
+ * or an example the skeleton does not name is read by nothing and is left out. The file on disk is
+ * never changed: this is how a brief reads it.
  */
-export function withMissing(fresh: string | undefined, disk: string): string {
+export function filledFrom(fresh: string, disk: string): string {
   let a: unknown;
   let b: unknown;
   try {
-    a = fresh === undefined ? undefined : JSON.parse(fresh);
+    a = JSON.parse(fresh);
     b = JSON.parse(disk);
   } catch {
     return disk;
   }
   if (!isRecord(a) || !isRecord(b)) return disk;
-  const merged: Record<string, unknown> = { ...b };
+  const merged: Record<string, unknown> = {};
   for (const [title, members] of Object.entries(a)) {
     if (!isRecord(members)) continue;
     const have = isRecord(b[title]) ? b[title] : {};
-    const open = Object.fromEntries(Object.keys(members).map((key) => [key, null]));
-    merged[title] = { ...open, ...have };
+    merged[title] = Object.fromEntries(
+      Object.entries(members).map(([name, marker]) => [
+        name,
+        Object.hasOwn(have, name) ? have[name] : marker,
+      ]),
+    );
   }
   return JSON.stringify(merged, null, 2);
 }

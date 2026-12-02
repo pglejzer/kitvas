@@ -8,13 +8,17 @@ import {
   BUTTON,
   CARD,
   CARD_TITLE,
+  CHILDREN,
+  component,
   componentOf,
   DIVIDER,
   EVERY,
+  element,
   irOf,
   METER,
   NOTICE,
   noValues,
+  slot,
   TYPOGRAPHY,
   UNREADABLE,
 } from '../fixtures/ir.ts';
@@ -65,7 +69,16 @@ test('a private component another draws gets its files', () => {
   assert.ok(componentOf(compiled, 'Card').uses.includes('CardTitle'));
 });
 
-test('the values file holds a null for each open look member of each example that reads one', () => {
+/** The marker of a member not filled yet: one key, `$fill`, holding how the view reads it. */
+function assertMarker(entry: unknown, how: string): void {
+  const shown = JSON.stringify(entry);
+  assert.ok(typeof entry === 'object' && entry !== null && !Array.isArray(entry), shown);
+  assert.deepEqual(Object.keys(entry), ['$fill'], shown);
+  const text: unknown = Reflect.get(entry, '$fill');
+  assert.ok(typeof text === 'string' && text.includes(how), shown);
+}
+
+test('the values file holds a fill marker for each open look member of each example that reads one', () => {
   const compiled = describeIr(irOf([NOTICE]), noValues);
   const { examples } = componentOf(compiled, 'Notice');
   const titled = (pattern: RegExp): string => {
@@ -76,10 +89,16 @@ test('the values file holds a null for each open look member of each example tha
   const values = compiled.files.find((file) => file.path === 'components/Notice.values.json');
   assert.ok(values, 'the values file is written');
   // At rest nothing open is read; the listener's member is no look.
-  assert.deepEqual(JSON.parse(values.text), {
-    [titled(/\sraised(?=[\s/>])/)]: { _lit: null },
-    [titled(/tone="alert"/)]: { _icon: null },
-  });
+  const parsed: unknown = JSON.parse(values.text);
+  const file = parsed as Record<string, Record<string, unknown>>;
+  const raised = titled(/\sraised(?=[\s/>])/);
+  const alert = titled(/tone=\{"alert"\}/);
+  assert.deepEqual(Object.keys(file).sort(), [raised, alert].sort());
+  assert.deepEqual(Object.keys(file[raised] ?? {}), ['_lit']);
+  assert.deepEqual(Object.keys(file[alert] ?? {}), ['_icon']);
+  // Both are read by a class: the marker says so.
+  assertMarker(file[raised]?._lit, 'class');
+  assertMarker(file[alert]?._icon, 'class');
   const atRest = examples.find((example) => /^<Notice\s*\/?>/.test(example.code));
   assert.ok(atRest?.original, 'an example that reads nothing open has its original');
 });
@@ -92,6 +111,49 @@ test('two runs give equal descriptions and files sorted by path', () => {
   assert.deepEqual(paths, [...paths].sort());
   assert.equal(new Set(paths).size, paths.length, 'each file once');
   assert.equal(paths.filter((path) => path === 'components/compiled.ts').length, 1);
+});
+
+/** A group whose original draws an item's classes and an element of its own tag. */
+const GROUP = component('Group', {
+  host: { classes: ['wd-group'] },
+  slots: CHILDREN,
+  template: [
+    element('span', 'wd-item--off', [element('span', 'wd-item-text', [slot()])]),
+    element('wd-mark', ''),
+  ],
+  styles: ['.wd-group { display: block; }'],
+});
+/** A sheet with a rule that starts at the item's class. */
+const LIST = component('List', {
+  host: { classes: ['wd-list'] },
+  styles: ['.wd-list { display: block; }\n.wd-item--off .wd-item-text { opacity: 0.38; }'],
+});
+/** A sheet that starts at the element of its own tag. */
+const MARK = component('Mark', {
+  host: { classes: ['wd-mark-box'] },
+  styles: ['wd-mark { display: inline-block; width: 4px; }'],
+});
+/** A sheet that names what the group draws only inside its own element. */
+const PANEL = component('Panel', {
+  host: { classes: ['wd-panel'] },
+  styles: [
+    [
+      '.wd-panel { display: grid; }',
+      '.wd-panel .wd-item--off { color: gray; }',
+      '.wd-panel > .wd-item-text, .wd-panel wd-mark { margin: 0; }',
+    ].join('\n'),
+  ],
+});
+
+test('a sheet with a selector that starts at a class or own tag an original draws styles it, in IR order', () => {
+  const compiled = describeIr(irOf([GROUP, PANEL, MARK, LIST]), noValues);
+  assert.deepEqual(componentOf(compiled, 'Group').styledBy, ['Mark', 'List']);
+  assert.deepEqual(componentOf(compiled, 'Group').uses, [], 'it draws neither');
+});
+
+test('a sheet that names what an original draws only inside another element does not style it', () => {
+  const compiled = describeIr(irOf([GROUP, PANEL]), noValues);
+  assert.deepEqual(componentOf(compiled, 'Group').styledBy, []);
 });
 
 test('share is written over parts', () => {

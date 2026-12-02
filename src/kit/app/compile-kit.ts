@@ -15,7 +15,7 @@ import {
   styleLists,
   valueCounts,
 } from '../domain/compiled-entry.ts';
-import { parseKitSource } from '../domain/contract.ts';
+import { parseKit, parseKitSource } from '../domain/contract.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitFiles, KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
@@ -106,7 +106,7 @@ function withUses(compiled: Compiled, names: readonly string[]): Set<string> {
 
 /**
  * An agent's file is kept: a behaviour file without the skeleton's line, or with it and the
- * members the fresh skeleton names (written in part); values not all null.
+ * members the fresh skeleton names (written in part); values not all fill markers.
  */
 function filled(path: string, text: string, fresh: string): boolean {
   if (path.endsWith('.behaviour.ts')) {
@@ -122,16 +122,71 @@ const strings = (value: unknown): string[] =>
 
 const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
 
-/** kit.json with the compiled entries and sheets; the base tailor's own entries keep their place. */
+/** The first line of a view the compiler wrote: a view without it is the person's or an agent's. */
+const COMPILED_LINE = '// Compiled from';
+
+/** KIT_COMPONENT_NOT_FOUND for the first of `names` the package has no component of. */
+export function assertNames(compiled: KitCompiled, id: string, names: readonly string[]): void {
+  const known = new Set([...compiled.components, ...compiled.failed].map((one) => one.name));
+  const name = names.find((each) => !known.has(each));
+  if (name !== undefined) throw new KitvasError('KIT_COMPONENT_NOT_FOUND', { id, name });
+}
+
+/**
+ * The kit files a whole compile no longer gives: all files of a compiled entry the package no
+ * longer offers, and the originals of a compiled component that it no longer gives. A component
+ * is compiled when its view starts with the compiled line; the rest is never touched.
+ */
+function staleFiles(
+  deps: CompileKitDeps,
+  id: string,
+  raw: Record<string, unknown>,
+  compiled: KitCompiled,
+  fresh: ReadonlySet<string>,
+): { files: string[]; gone: Set<string> } {
+  const given = new Set(compiled.files.map((file) => file.path));
+  const isCompiled = (name: string): boolean =>
+    deps.kitWriter.readText(id, `components/${name}.tsx`)?.startsWith(COMPILED_LINE) === true;
+  const existing = Array.isArray(raw.components) ? raw.components : [];
+  const gone = new Set(
+    existing.flatMap((entry) => {
+      const name = isRecord(entry) ? entry.name : undefined;
+      return typeof name === 'string' && !fresh.has(name) && isCompiled(name) ? [name] : [];
+    }),
+  );
+  const tree = {
+    ...deps.kits.readTree?.(id, 'components'),
+    ...deps.kits.readTree?.(id, 'originals'),
+  };
+  const files = Object.keys(tree).filter((path) => {
+    const owner = fileOwner(path);
+    if (owner === undefined) return false;
+    if (gone.has(owner)) return true;
+    if (given.has(path) || !isCompiled(owner)) return false;
+    if (path.startsWith('originals/')) return true;
+    // A behaviour or a values file no agent filled is the compiler's own, as an original is.
+    const skeleton = path.endsWith('.behaviour.ts') || path.endsWith('.values.json');
+    return skeleton && !filled(path, deps.kitWriter.readText(id, path) ?? '', '');
+  });
+  return { files, gone };
+}
+
+/**
+ * kit.json with the compiled entries and sheets; the base tailor's own entries keep their place.
+ * `gone` entries are dropped, and `source.version` moves only for a whole compile.
+ */
 function nextKitJson(
   raw: Record<string, unknown>,
   compiled: Compiled,
   entries: { name: string }[],
   kitFolder: string,
+  whole: { gone: ReadonlySet<string> } | undefined,
 ): Record<string, unknown> {
   const fresh = new Map(entries.map((entry) => [entry.name, entry]));
-  const existing = Array.isArray(raw.components) ? raw.components : [];
   const nameOf = (entry: unknown): unknown => (isRecord(entry) ? entry.name : undefined);
+  const existing = (Array.isArray(raw.components) ? raw.components : []).filter(
+    (entry) => !whole?.gone.has(String(nameOf(entry))),
+  );
   const kept = existing.map((entry) => {
     const name = nameOf(entry);
     return typeof name === 'string' ? (fresh.get(name) ?? entry) : entry;
@@ -147,7 +202,11 @@ function nextKitJson(
   );
   return {
     ...raw,
-    source: { ...source, version: compiled.source.version, styles: lists.styles },
+    source: {
+      ...source,
+      ...(whole === undefined ? {} : { version: compiled.source.version }),
+      styles: lists.styles,
+    },
     runtime: { ...runtime, styles: { ...styles, files: lists.files } },
     components: [...kept, ...entries.filter((entry) => !had.has(entry.name))],
   };
@@ -195,9 +254,26 @@ export async function compileKit(
   names?: readonly string[],
 ): Promise<CompileReport> {
   const { files, project, compiled } = await compilePackageKit(deps, id);
+  if (names !== undefined) assertNames(compiled, id, names);
   const kitFolder = kitFolderOf(files, project);
   const all = new Set(compiled.components.map((one) => one.name));
   const chosen = names === undefined ? all : withUses(compiled, names);
+
+  const entries = compiled.components.flatMap((one) => {
+    const entry = chosen.has(one.name) ? compiledEntry(compiled, one, kitFolder) : undefined;
+    return entry === undefined ? [] : [entry];
+  });
+  const raw = recordOf(files.kitJson);
+  const stale =
+    names === undefined
+      ? staleFiles(deps, id, raw, compiled, new Set(entries.map((entry) => entry.name)))
+      : undefined;
+  const next = nextKitJson(raw, compiled, entries, kitFolder, stale);
+  // A kit with no component is no kit yet (the contract wants one): its entry waits for the first.
+  const hasComponents = Array.isArray(next.components) && next.components.length > 0;
+  // The contract refuses before a file is written, so a refused kit.json leaves nothing behind.
+  if (hasComponents) parseKit(next, id);
+  for (const path of stale?.files ?? []) deps.kitWriter.remove(id, path);
 
   const changed: string[] = [];
   for (const file of compiled.files) {
@@ -210,17 +286,11 @@ export async function compileKit(
     changed.push(file.path);
   }
 
-  const entries = compiled.components.flatMap((one) => {
-    const entry = chosen.has(one.name) ? compiledEntry(compiled, one, kitFolder) : undefined;
-    return entry === undefined ? [] : [entry];
-  });
-  const next = nextKitJson(recordOf(files.kitJson), compiled, entries, kitFolder);
   const text = `${JSON.stringify(next, null, 2)}\n`;
   if (deps.kitWriter.readText(id, 'kit.json') !== text) {
     deps.kitWriter.writeText(id, 'kit.json', text);
   }
-  // A kit with no component is no kit yet (the contract wants one): its entry waits for the first.
-  if (Array.isArray(next.components) && next.components.length > 0) {
+  if (hasComponents) {
     syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
   }
   return report(compiled, kitFolder, changed);

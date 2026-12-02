@@ -126,15 +126,20 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
   scope === undefined ? css : scopedCss(css, scope);
 
 /**
- * The loader of `data-kv-prop-<name>="<JSON primitive>"` (a property the app sets from script, such
- * as `indeterminate`): once the page has loaded it sets `element[<camelCase name>]` and takes the
- * attribute off. A value that is no JSON string, number or boolean is skipped. Only the page
- * kitvas writes holds it, never a fragment (`originalIssue` refuses a script).
+ * The loader of the page, once it has loaded. First each `<template data-kv-in-place>` (an element
+ * HTML moves out of the table part its source draws it in) has what it holds put before it, as the
+ * copy's runtime makes that element beside its own template. Then `data-kv-prop-<name>="<JSON
+ * primitive>"` (a property the app sets from script, such as `indeterminate`) sets
+ * `element[<camelCase name>]` and the attribute goes. A value that is no JSON string, number or
+ * boolean is skipped. Only the page kitvas writes holds it, never a fragment (`originalIssue`
+ * refuses a script).
  */
 const PROPERTY_LOADER = `<script>
 (function () {
   var prefix = 'data-kv-prop-';
   function apply() {
+    var places = document.querySelectorAll('template[data-kv-in-place]');
+    for (var k = 0; k < places.length; k += 1) places[k].before(places[k].content.cloneNode(true));
     var all = document.querySelectorAll('*');
     for (var i = 0; i < all.length; i += 1) {
       var element = all[i];

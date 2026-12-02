@@ -197,7 +197,8 @@ function loadPage(page: string, elements: FakeElement[]): void {
   const now = (_name: string, handler: () => void): void => handler();
   const doc = {
     readyState: 'complete',
-    querySelectorAll: () => elements,
+    // The fake page holds no template: only the walk of every element finds something.
+    querySelectorAll: (selector: string) => (selector === '*' ? elements : []),
     addEventListener: now,
   };
   const win = { addEventListener: now, requestAnimationFrame: (handler: () => void) => handler() };

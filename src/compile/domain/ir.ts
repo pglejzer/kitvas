@@ -70,11 +70,21 @@ export type IrNode =
   | { kind: 'text'; value: string }
   | { kind: 'value'; expr: IrExpr }
   | { kind: 'if'; branches: { test: IrExpr | null; children: IrNode[] }[] }
-  | { kind: 'for'; item: string; of: IrExpr; children: IrNode[]; empty: IrNode[] }
+  /** A loop; `named` gives the loop's own values the names its template reads them by. */
+  | {
+      kind: 'for';
+      item: string;
+      of: IrExpr;
+      named: Record<string, string>;
+      children: IrNode[];
+      empty: IrNode[];
+    }
   | { kind: 'switch'; on: IrExpr; cases: { test: IrExpr | null; children: IrNode[] }[] }
   | { kind: 'slot'; name: string | null; fallback: IrNode[] }
   | { kind: 'fragment'; name: string; children: IrNode[] }
   | { kind: 'draw'; fragment: string }
+  /** Where the node a member holds is drawn: the class builds it, so it is open and look. */
+  | { kind: 'outlet'; expr: IrExpr }
   | { kind: 'unknown'; source: string };
 
 /** The value at rest of an open member that is state; `[]` is a list with nothing in it. */

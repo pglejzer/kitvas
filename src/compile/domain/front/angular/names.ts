@@ -1,10 +1,13 @@
 // An expression of a template or a host binding as an `IrExpr`: each name it reads resolved to a
-// prop, an event, a local or a member of the class. A name that is none of them is open, and is
-// listed; nothing is guessed. The parser's classes come from the parser the front end is handed.
+// prop, an event, a local or a member of the class; `Math` on known numbers is worked out. A name
+// that is none of them is open, and is listed; nothing is guessed. The parser's classes come from
+// the parser the front end is handed.
 
 import type { AST, DomElementSchemaRegistry } from '@angular/compiler';
 import { HOST_TAG, type IrExpr, type IrOpen, type Rest } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
+import { stringOf } from '../../string-literal.ts';
+import { pureMath } from './members.ts';
 import { type Sheets, seenBy } from './sheets.ts';
 
 /** The parser and its DOM schema, made once for a package. */
@@ -39,11 +42,21 @@ export type Reading = {
   inside: Set<string>;
 };
 
+/**
+ * The names a template gives where an expression stands: null for a value of its own (a loop's
+ * item, a reference), an expression for a name it declares for one.
+ */
+export type Scope = ReadonlyMap<string, IrExpr | null>;
+
+/** `scope` with more names of the template's own values. */
+export const withNames = (scope: Scope, names: readonly string[]): Scope =>
+  new Map([...scope, ...names.map((name): [string, null] => [name, null])]);
+
 /** `sets` is the class or the attribute a binding sets: what rule 11 looks for in the sheets. */
 export type Use = {
   where: string;
   readBy: IrOpen['readBy'];
-  locals: ReadonlySet<string>;
+  locals: Scope;
   sets?: string;
 };
 
@@ -111,7 +124,7 @@ function parsedValue(text: string): string | number | boolean | null {
   if (text === 'true' || text === 'false') return text === 'true';
   if (text === 'null') return null;
   if (/^-?\d/.test(text)) return Number(text);
-  return text.slice(1, -1);
+  return stringOf(text) ?? text;
 }
 
 const literalOf = (text: string): IrExpr => ({ kind: 'literal', value: parsedValue(text) });
@@ -124,6 +137,11 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
   /** `x` and `this.x` read the same member. */
   const own = (node: AST): boolean =>
     node instanceof parser.ImplicitReceiver || node instanceof parser.ThisReceiver;
+  /** The source's `Math`, read by its bare name. */
+  const isMath = (node: AST): boolean =>
+    node instanceof parser.PropertyRead &&
+    node.name === 'Math' &&
+    node.receiver instanceof parser.ImplicitReceiver;
 
   const unknown = (node: AST): IrExpr => {
     miss(reading, text(node), source, use);
@@ -148,7 +166,8 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
   };
 
   const name = (read: string): IrExpr => {
-    if (use.locals.has(read)) return { kind: 'read', from: 'local', name: read };
+    const local = use.locals.get(read);
+    if (local !== undefined) return local ?? { kind: 'read', from: 'local', name: read };
     if (read === HOST_TAG) return { kind: 'read', from: 'tag', name: read };
     if (reading.members.props.has(read)) return { kind: 'read', from: 'prop', name: read };
     if (reading.members.events.has(read)) return { kind: 'read', from: 'event', name: read };
@@ -175,11 +194,14 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     if (node instanceof parser.ParenthesizedExpression) return go(node.expression);
     if (node instanceof parser.NonNullAssert) return go(node.expression);
     if (node instanceof parser.PropertyRead || node instanceof parser.SafePropertyRead) {
+      if (isMath(node.receiver)) return mathOf(node.name, null) ?? unknown(node);
       if (own(node.receiver)) return name(node.name);
       return { kind: 'member', object: go(node.receiver), name: node.name };
     }
     if (node instanceof parser.Call || node instanceof parser.SafeCall) {
       const callee = node.receiver;
+      if (callee instanceof parser.PropertyRead && isMath(callee.receiver))
+        return mathOf(callee.name, node.args.map(go)) ?? unknown(node);
       // A call with no argument of a member of the class, not shadowed by a local.
       const bare =
         node.args.length === 0 &&
@@ -268,7 +290,45 @@ function fold(expr: IrExpr): IrExpr {
       return literal(left.value === right.value);
     if (isLiteral(left) && isLiteral(right) && expr.op === '!==')
       return literal(left.value !== right.value);
-    return { ...expr, left, right };
+    const worked =
+      isLiteral(left) && isLiteral(right) ? workedOut(expr.op, left.value, right.value) : null;
+    return worked ?? { ...expr, left, right };
   }
   return expr;
+}
+
+const ARITHMETIC: Record<string, (left: number, right: number) => number> = {
+  '+': (left, right) => left + right,
+  '-': (left, right) => left - right,
+  '*': (left, right) => left * right,
+  '/': (left, right) => left / right,
+  '%': (left, right) => left % right,
+};
+
+/** Two known values worked out as the source would: arithmetic on numbers, `+` joining a text. */
+function workedOut(op: string, left: Literal['value'], right: Literal['value']): Literal | null {
+  if (typeof left === 'number' && typeof right === 'number') {
+    const value = ARITHMETIC[op]?.(left, right);
+    return value !== undefined && Number.isFinite(value) ? literal(value) : null;
+  }
+  const joins = (value: Literal['value']): value is string | number =>
+    typeof value === 'string' || typeof value === 'number';
+  return op === '+' && joins(left) && joins(right) ? literal(`${left}${right}`) : null;
+}
+
+/**
+ * A member of the source's `Math` worked out on known numbers: `Math.PI`, `Math.round(62.8)`. Null
+ * when an argument is not known or the member changes (`Math.random()`). `args` is null for a read
+ * with no call.
+ */
+function mathOf(member: string, args: IrExpr[] | null): Literal | null {
+  if (!pureMath(member)) return null;
+  const value: unknown = Reflect.get(Math, member);
+  if (args === null) return typeof value === 'number' ? literal(value) : null;
+  const numbers: number[] = [];
+  for (const arg of args.map(fold))
+    if (isLiteral(arg) && typeof arg.value === 'number') numbers.push(arg.value);
+  if (typeof value !== 'function' || numbers.length < args.length) return null;
+  const result: unknown = Reflect.apply(value, Math, numbers);
+  return typeof result === 'number' && Number.isFinite(result) ? literal(result) : null;
 }

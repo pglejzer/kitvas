@@ -3,6 +3,15 @@
 // members two spaces in, the constructor's statements four, one statement a line.
 
 import { HOST_TAG } from '../../ir.ts';
+import { QUOTES, quoteEnd } from '../../string-literal.ts';
+
+/** What a class's module and package give its members to read. */
+export type ModuleScope = {
+  /** The module's constants that hold a literal, as written. */
+  constants: ReadonlyMap<string, string>;
+  /** The tokens and classes a root provider gives: an optional inject of one is never empty. */
+  provided: ReadonlySet<string>;
+};
 
 /** What a class gives a template to read, by member name, each as written. */
 export type ClassMembers = {
@@ -20,21 +29,53 @@ export type ClassMembers = {
 /** An open member's definition is cut at this many lines. */
 const DEFINITION_LINES = 40;
 
-const WHOLE_LITERAL = /^(?:true|false|null|-?\d+(?:\.\d+)?|'[^']*'|"[^"]*")$/;
-/** Rule 1: an optional inject stands alone as `null`. */
-const OPTIONAL_INJECT = /^inject\([\w$.]+, \{ optional: true \}\)$/;
+/** A string's backslash escapes the character after it, never the closing quote it needs. */
+const WHOLE_LITERAL = /^(?:true|false|null|-?\d+(?:\.\d+)?|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")$/;
+/** Rule 1: an optional inject of a token no root provider gives stands alone as `null`. */
+const OPTIONAL_INJECT = /^inject\(([\w$.]+), \{ optional: true \}\)$/;
+/** A `/` after one of these opens a regex literal; after a value it divides. */
+const BEFORE_REGEX = new Set([...'(,=:[!&|?{;+-*%<>~^', 'return']);
 
 /** A name of the package as a pattern that matches it as it is. */
 export const pattern = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The text of a balanced `{…}` that starts at `at`, skipping string literals. */
+/** The index of the `/` that closes the regex literal opened at `at`; -1 when its line has none. */
+function regexEnd(text: string, at: number): number {
+  let inClass = false;
+  for (let i = at + 1; i < text.length; i += 1) {
+    const c = text.charAt(i);
+    if (c === '\\') i += 1;
+    else if (c === '\n') return -1;
+    else if (c === '[') inClass = true;
+    else if (c === ']') inClass = false;
+    else if (c === '/' && !inClass) return i;
+  }
+  return -1;
+}
+
+/**
+ * The text of a balanced `{…}` that starts at `at`; '' when it never closes. A quote or a brace in
+ * a string, a comment or a regex literal is no code.
+ */
 export function balancedAt(text: string, at: number): string {
   let depth = 0;
+  /** The last token read: a character, or the word it ends. */
+  let last = '';
   for (let i = at; i < text.length; i += 1) {
-    const c = text[i];
-    if (c === '"' || c === "'" || c === '`') {
-      i += 1;
-      while (i < text.length && text[i] !== c) i += text[i] === '\\' ? 2 : 1;
+    const c = text.charAt(i);
+    const next = text.charAt(i + 1);
+    if (c === '/' && (next === '/' || next === '*')) {
+      const close = text.indexOf(next === '/' ? '\n' : '*/', i + 2);
+      if (close === -1) return '';
+      i = next === '/' ? close : close + 1;
+      continue;
+    }
+    const regex = c === '/' && BEFORE_REGEX.has(last) ? regexEnd(text, i) : -1;
+    if (QUOTES.includes(c) || regex !== -1) {
+      const close = regex === -1 ? quoteEnd(text, i) : regex;
+      if (close === -1) return '';
+      i = close;
+      last = c;
       continue;
     }
     if (c === '{') depth += 1;
@@ -42,16 +83,26 @@ export function balancedAt(text: string, at: number): string {
       depth -= 1;
       if (depth === 0) return text.slice(at, i + 1);
     }
+    if (/\s/.test(c)) continue;
+    last = /[\w$]/.test(c) && /[\w$]/.test(text.charAt(i - 1)) ? last + c : c;
   }
   return '';
 }
 
-/** The literal a class field starts with, as written; null when it has none or is no literal. */
-export function initialOf(body: string, name: string): string | null {
+/**
+ * The literal the field `name` starts with, as written, a constant of the module as its literal;
+ * null when it has none or is no literal.
+ */
+function startOf(
+  body: string,
+  name: string,
+  constants: ReadonlyMap<string, string>,
+): string | null {
   const found = new RegExp(`^\\s{2}${pattern(name)} = ([^;\\n]+);$`, 'm').exec(body);
   const text = found?.[1]?.trim() ?? '';
   const signal = /^(?:input|model)(?:\.required)?\((.*?)(?:,\s*\{.*)?\)$/.exec(text);
-  const value = signal ? (signal[1] ?? '').trim() : text;
+  const given = signal ? (signal[1] ?? '').trim() : text;
+  const value = constants.get(given) ?? given;
   if (WHOLE_LITERAL.test(value)) return value;
   // A field the constructor fills: `this.size = config?.size || 'medium';`. With nothing
   // injected the literal after the last `??` or `||` is what the field starts with. Another
@@ -67,11 +118,33 @@ export function initialOf(body: string, name: string): string | null {
   return WHOLE_LITERAL.test(last) ? last : null;
 }
 
-/** What a value is when the component stands alone: a literal, or an optional inject's `null`. */
-function standaloneOf(value: string): string | null {
+/**
+ * The literal the member `name` starts with. One the class keeps in another field
+ * (`get size() { return this._size; }`) starts with what that field starts with.
+ */
+export function initialOf(
+  body: string,
+  name: string,
+  constants: ReadonlyMap<string, string>,
+): string | null {
+  const own = startOf(body, name, constants);
+  if (own !== null) return own;
+  const kept = new RegExp(
+    `^ {2}get ${pattern(name)}\\(\\) \\{\\r?\\n {4}return this\\.([\\w$]+);\\r?\\n {2}\\}$`,
+    'm',
+  ).exec(body)?.[1];
+  return kept === undefined ? null : startOf(body, kept, constants);
+}
+
+/**
+ * What a value is when the component stands alone: a literal, or an optional inject's `null`. An
+ * optional inject of what a root provider gives still gives a value: it is not known.
+ */
+function standaloneOf(value: string, provided: ReadonlySet<string>): string | null {
   const text = value.replace(/\s+/g, ' ').trim();
   if (WHOLE_LITERAL.test(text)) return text;
-  return OPTIONAL_INJECT.test(text) ? 'null' : null;
+  const token = OPTIONAL_INJECT.exec(text)?.[1]?.split('.').at(-1);
+  return token === undefined || provided.has(token) ? null : 'null';
 }
 
 /**
@@ -79,10 +152,10 @@ function standaloneOf(value: string): string | null {
  * (`const group = inject(GROUP_TOKEN, { optional: true });` is `null`). Only a statement of the
  * constructor's body counts, never one inside a branch or a callback.
  */
-function localsOf(ctorBody: string): Map<string, string> {
+function localsOf(ctorBody: string, provided: ReadonlySet<string>): Map<string, string> {
   const found = new Map<string, string>();
   for (const [, name, value] of ctorBody.matchAll(/^ {4}const ([\w$]+) = ([\s\S]*?);$/gm)) {
-    const known = value === undefined ? null : standaloneOf(value);
+    const known = value === undefined ? null : standaloneOf(value, provided);
     if (name !== undefined && known !== null) found.set(name, known);
   }
   return found;
@@ -113,17 +186,21 @@ const assignedIn = (text: string, name: string): boolean =>
  * its class never sets, and no query fills, is set by another class: standing alone it is unset
  * (rule 9).
  */
-function restOf(body: string, queried: ReadonlySet<string>): Omit<ClassMembers, 'returns'> {
+function restOf(
+  body: string,
+  queried: ReadonlySet<string>,
+  provided: ReadonlySet<string>,
+): Omit<ClassMembers, 'returns'> {
   const constants: Record<string, string> = {};
   const states: Record<string, string> = {};
   const { ctorBody, outside } = constructorOf(body);
-  const locals = localsOf(ctorBody);
+  const locals = localsOf(ctorBody, provided);
   for (const [, name, initial] of body.matchAll(/^ {2}([\w$]+)(?: = ([\s\S]*?))?;$/gm)) {
     if (name === undefined || name === 'constructor' || queried.has(name)) continue;
     const signal =
       initial === undefined ? undefined : /^signal\(([^,()]+)[,)]/.exec(initial.trim())?.[1];
     if (signal !== undefined) {
-      const rest = standaloneOf(signal);
+      const rest = standaloneOf(signal, provided);
       if (rest !== null) states[name] = rest;
       continue;
     }
@@ -135,7 +212,7 @@ function restOf(body: string, queried: ReadonlySet<string>): Omit<ClassMembers, 
     const values = [
       ...(initial === undefined ? [] : [initial]),
       ...[...ctorBody.matchAll(set)].map(([, value]) => withLocals(value ?? '', locals)),
-    ].map(standaloneOf);
+    ].map((value) => standaloneOf(value, provided));
     const [first] = values;
     if (first === undefined || first === null) continue;
     if (!values.every((value) => value === first)) continue;
@@ -150,15 +227,15 @@ function restOf(body: string, queried: ReadonlySet<string>): Omit<ClassMembers, 
  * expression that reads nothing but known locals (`this._inert = parent?.inert ?? false;` with
  * `parent` null): it returns that expression, which the reading works out at rest.
  */
-function setOnceOf(body: string): ClassMembers['returns'] {
+function setOnceOf(body: string, provided: ReadonlySet<string>): ClassMembers['returns'] {
   const found: ClassMembers['returns'] = {};
   const { ctorBody, outside } = constructorOf(body);
-  const locals = localsOf(ctorBody);
+  const locals = localsOf(ctorBody, provided);
   for (const [, name, value] of ctorBody.matchAll(/^ {4}this\.([\w$]+) = ([^;]+);$/gm)) {
     if (name === undefined || value === undefined || assignedIn(outside, name)) continue;
     if (ctorBody.split(`this.${name} =`).length !== 2) continue;
     const expression = withLocals(value, locals);
-    if (closed(expression) && standaloneOf(expression) === null)
+    if (closed(expression) && standaloneOf(expression, provided) === null)
       found[name] = { expression, call: false };
   }
   return found;
@@ -190,22 +267,38 @@ function tagTestsOf(body: string): ClassMembers['returns'] {
   return found;
 }
 
+/** `text` without what its strings hold: a backtick string keeps only its substitutions. */
+const codeOf = (text: string): string =>
+  text.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g, (piece) =>
+    piece.startsWith('`')
+      ? [...piece.matchAll(/\$\{([^}]*)\}/g)].map(([, inner]) => inner).join(' ')
+      : "''",
+  );
+
 /** True when `text` reads a name other than `allowed`, a name after a dot, or in a string. */
 const readsOther = (text: string, allowed: string[]): boolean =>
-  [...text.replace(/'[^']*'|"[^"]*"/g, "''").matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].some(
+  [...codeOf(text).matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].some(
     ([word]) => !allowed.includes(word),
   );
 
-/** A local or a global: neither `this` nor a keyword value. */
+/** A value or a function of `Math` that gives the same for the same arguments: all but one. */
+export const pureMath = (member: string): boolean =>
+  Object.hasOwn(Math, member) && member !== 'random';
+
+/** A local or a global: neither `this`, a keyword value, nor a pure member of `Math`. */
 const readsBareName = (text: string): boolean =>
-  readsOther(text, ['this', 'true', 'false', 'null', 'undefined']);
+  readsOther(text, ['this', 'true', 'false', 'null', 'undefined', 'Math']) ||
+  [...codeOf(text).matchAll(/(?<![\w$.])Math(?:\.([\w$]+))?/g)].some(
+    ([, member]) => member === undefined || !pureMath(member),
+  );
 
 /**
- * `if (a) { return b; } return c;` is `(a) ? (b) : (c)`: a body of such lines only. Anything else
- * (a statement, a loop, a local, a name that is no member such as `Math` or a constant of the
- * module) is not read.
+ * `if (a) { return b; } return c;` is `(a) ? (b) : (c)`: a body of such lines only, each constant
+ * of the module it reads written as its literal. Anything else (a statement, a loop, a local, a
+ * name that is no member, a constant that is no literal, a member of `Math` that changes) is not
+ * read.
  */
-function returnsOf(body: string): ClassMembers['returns'] {
+function returnsOf(body: string, constants: ReadonlyMap<string, string>): ClassMembers['returns'] {
   const found: ClassMembers['returns'] = {};
   const members = body.matchAll(/^ {2}(get )?([\w$]+)\(\) \{\r?\n([\s\S]*?)\r?\n {2}\}$/gm);
   for (const [, getter, name, inner] of members) {
@@ -227,18 +320,61 @@ function returnsOf(body: string): ClassMembers['returns'] {
         at += 3;
       }
     }
-    if (simple && expression !== '' && !expression.endsWith(': ') && !readsBareName(expression))
-      found[name] = { expression, call: getter === undefined };
+    const known = withLocals(expression, constants);
+    if (simple && known !== '' && !known.endsWith(': ') && !readsBareName(known))
+      found[name] = { expression: known, call: getter === undefined };
   }
   return found;
 }
 
 /** What a class body gives a template to read. `queried` are the fields a query fills. */
-export function membersOf(body: string, queried: ReadonlySet<string>): ClassMembers {
+export function membersOf(
+  body: string,
+  queried: ReadonlySet<string>,
+  scope: ModuleScope,
+): ClassMembers {
   return {
-    ...restOf(body, queried),
-    returns: { ...returnsOf(body), ...setOnceOf(body), ...tagTestsOf(body) },
+    ...restOf(body, queried, scope.provided),
+    returns: {
+      ...returnsOf(body, scope.constants),
+      ...setOnceOf(body, scope.provided),
+      ...tagTestsOf(body),
+    },
   };
+}
+
+/** A module's constants that hold a literal: `const STEP = 4;`, as written. */
+export function constantsOf(text: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const [, name, value] of text.matchAll(/^const ([\w$]+) = ([^;\n]+);$/gm))
+    if (name !== undefined && value !== undefined && WHOLE_LITERAL.test(value))
+      found.set(name, value);
+  return found;
+}
+
+/**
+ * The tokens and classes a root provider gives, in `modules`: a token made with
+ * `providedIn: 'root'` in its options, and a class declared injectable that way.
+ */
+export function providedOf(modules: readonly string[]): Set<string> {
+  const found = new Set<string>();
+  const root = /\bprovidedIn: ['"]root['"]/;
+  /** The options object whose `{` ends `match`. */
+  const options = (text: string, match: RegExpMatchArray): string =>
+    balancedAt(text, (match.index ?? 0) + match[0].length - 1);
+  for (const text of modules) {
+    const tokens = /^const ([\w$]+) = new (?:[\w$]+\.)?InjectionToken\([^,)]*, \{/gm;
+    for (const token of text.matchAll(tokens)) {
+      const name = token[1];
+      if (name !== undefined && root.test(options(text, token))) found.add(name);
+    }
+    for (const made of text.matchAll(/ɵɵngDeclareInjectable\(\{/g)) {
+      const given = options(text, made);
+      const type = /\btype: ([\w$]+)/.exec(given)?.[1];
+      if (type !== undefined && root.test(given)) found.add(type);
+    }
+  }
+  return found;
 }
 
 /** A member's text as written in a class body: a method, a getter or a field; null when none. */

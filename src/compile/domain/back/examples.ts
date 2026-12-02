@@ -3,18 +3,19 @@
 // guess, its original. A table part stands in the table HTML keeps it in, on both sides.
 
 import type { IrComponent } from '../ir.ts';
+import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import type { Catalog } from './names.ts';
 import { lookProps, propNames } from './names.ts';
-import type { Filled, Value } from './original.ts';
-import { escapeText, literal, NOT_FILLED, originalOf } from './original.ts';
+import type { Filled } from './original.ts';
+import { escapeText, NOT_FILLED, originalOf } from './original.ts';
 import { takesChildren } from './view.ts';
 
 /** The compiler's own examples of one component at most: the judge's time is the limit. */
 const MOST = 3;
 
-/** The values file of a component: by example title, by open member. */
-export type OpenValues = Record<string, Record<string, Value>>;
+/** The values file of a component: by example title, by open member, any JSON value. */
+export type OpenValues = Record<string, Record<string, unknown>>;
 
 export type Example = {
   title: string;
@@ -28,12 +29,20 @@ export type Example = {
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const isValue = (value: unknown): value is Value =>
-  value === null || ['string', 'number', 'boolean'].includes(typeof value);
+
+/** The key of the marker the values skeleton writes for a member not filled yet. */
+const FILL = '$fill';
+
+/** The marker of a member not filled yet: `{ "$fill": <how the view reads it> }`. */
+export const fillMarker = (how: string): Record<string, string> => ({ [FILL]: how });
+
+/** Only an object whose one key is `$fill` is the marker: any other JSON is a value. */
+const isFill = (value: unknown): boolean =>
+  isObject(value) && Object.keys(value).length === 1 && Object.hasOwn(value, FILL);
 
 /**
  * The values file's text as values; `{}` with no file, null for one that is no JSON object. A
- * value that is no literal is left out, so its member stays not filled.
+ * marker is left out, so its member stays not filled.
  */
 export function openValues(text: string | undefined): OpenValues | null {
   if (text === undefined) return {};
@@ -49,7 +58,7 @@ export function openValues(text: string | undefined): OpenValues | null {
   for (const [title, members] of Object.entries(parsed))
     if (isObject(members))
       values[title] = Object.fromEntries(
-        Object.entries(members).filter((entry): entry is [string, Value] => isValue(entry[1])),
+        Object.entries(members).filter(([, value]) => !isFill(value)),
       );
   return values;
 }
@@ -70,7 +79,8 @@ export function examplesOf(
   const names = propNames(component);
   const look = lookProps(component);
   const text = takesChildren(component) ? label(name) : '';
-  // The text stands in the host itself: a directive's content, or the template's own slot.
+  // Where the text stands when the original did not get as far as the slot: in the host itself,
+  // as a directive's content or the template's own slot.
   const inHost =
     component.origin.kind === 'directive' ||
     component.template.some((node) => node.kind === 'slot' && node.name === null);
@@ -92,25 +102,34 @@ export function examplesOf(
   const examples = variants.slice(0, MOST).map(({ title, values, tag }): Example => {
     const props = [
       ...(tag === null ? [] : [` tag=${JSON.stringify(tag)}`]),
+      // In braces a value is a JavaScript string: a quote or a backslash in it stays the value.
       ...Object.entries(values).map(
         ([member, value]) =>
-          ` ${names.get(member) ?? member}${value === true ? '' : `=${JSON.stringify(value)}`}`,
+          ` ${names.get(member) ?? member}${value === true ? '' : `={${JSON.stringify(value)}}`}`,
       ),
     ].join('');
     const shownAs = tag ?? component.host.tags[0] ?? 'div';
-    const within = (words: string): string => (inHost ? held(shownAs, words) : words);
-    const element =
-      text === '' ? `<${name}${props} />` : `<${name}${props}>${within(text)}</${name}>`;
-    const children = text === '' ? '' : within(escapeText(text));
-    const filled: Filled = { values, tag, children, slots: {} };
+    const filled: Filled = { values, tag, children: escapeText(text), slots: {} };
     const original = originalOf(component, filled, catalog, given?.[title] ?? {});
+    // The text stands in the parts each place of the default slot needs; the original held it
+    // there. Places that need different parts can hold no one text.
+    const [place = inHost ? shownAs : ''] = original.places;
+    const split = new Set(original.places.map((one) => held(one, ''))).size > 1;
+    const element =
+      text === '' || split
+        ? `<${name}${props} />`
+        : `<${name}${props}>${held(place, text)}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     return {
       title,
       code: placed(shownAs, element),
-      original: original.html === null ? null : placed(shownAs, original.html),
-      notCompared: broken ? 'the values file does not parse' : original.notCompared,
-      read: original.read,
+      original: split || original.html === null ? null : placed(shownAs, original.html),
+      notCompared: split
+        ? 'its content stands where it needs different parts'
+        : broken
+          ? 'the values file does not parse'
+          : original.notCompared,
+      read: split ? [] : original.read,
     };
   });
   return { examples, leftOut: variants.slice(MOST).map((variant) => variant.title) };

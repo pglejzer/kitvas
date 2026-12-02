@@ -5,7 +5,16 @@
 
 import type { PackageSource } from '../../source.ts';
 import { isMarker, isRecord, readLiteral } from './literal.ts';
-import { balancedAt, type ClassMembers, initialOf, membersOf, pattern } from './members.ts';
+import {
+  balancedAt,
+  type ClassMembers,
+  constantsOf,
+  initialOf,
+  type ModuleScope,
+  membersOf,
+  pattern,
+  providedOf,
+} from './members.ts';
 
 export type DeclaredInput = {
   /** The class member a template reads. */
@@ -62,6 +71,13 @@ const VIEW_CONTAINER = /\b(?:inject\(|token: )(?:[\w$]+\.)?ViewContainerRef\b/;
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
+/**
+ * An input or an output code can name: its member an identifier, and its public name with no
+ * space (a dash is kept).
+ */
+const nameable = ({ name, source }: { name: string; source: string }): boolean =>
+  IDENTIFIER.test(name) && !/\s/.test(source);
+
 const stringOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** The entries of a record whose values are texts. */
@@ -86,26 +102,32 @@ const kindOfLiteral = (literal: string | null): DeclaredInput['kind'] => {
   return /^-?\d/.test(literal) ? 'number' : 'string';
 };
 
-function inputsOf(value: unknown, body: string): DeclaredInput[] {
+function inputsOf(
+  value: unknown,
+  body: string,
+  constants: ReadonlyMap<string, string>,
+): DeclaredInput[] {
   if (!isRecord(value)) return [];
-  return Object.entries(value).map(([name, spec]) => {
-    const initial = initialOf(body, name);
-    let source = name;
-    let transform: unknown = null;
-    let signal = false;
-    if (typeof spec === 'string') source = spec;
-    else if (Array.isArray(spec)) {
-      if (typeof spec[0] === 'string') source = spec[0];
-      transform = spec[2] ?? null;
-    } else if (isRecord(spec)) {
-      if (typeof spec.publicName === 'string') source = spec.publicName;
-      transform = spec.transformFunction ?? null;
-      signal = spec.isSignal === true;
-    }
-    const byTransform = transformKind(transform);
-    const kind = byTransform === 'unknown' ? kindOfLiteral(initial) : byTransform;
-    return { name, source, kind, signal, initial };
-  });
+  return Object.entries(value)
+    .map(([name, spec]) => {
+      const initial = initialOf(body, name, constants);
+      let source = name;
+      let transform: unknown = null;
+      let signal = false;
+      if (typeof spec === 'string') source = spec;
+      else if (Array.isArray(spec)) {
+        if (typeof spec[0] === 'string') source = spec[0];
+        transform = spec[2] ?? null;
+      } else if (isRecord(spec)) {
+        if (typeof spec.publicName === 'string') source = spec.publicName;
+        transform = spec.transformFunction ?? null;
+        signal = spec.isSignal === true;
+      }
+      const byTransform = transformKind(transform);
+      const kind = byTransform === 'unknown' ? kindOfLiteral(initial) : byTransform;
+      return { name, source, kind, signal, initial };
+    })
+    .filter(nameable);
 }
 
 function scopingOf(value: unknown): Declared['scoping'] {
@@ -129,17 +151,29 @@ const queriesOf = (value: unknown): { name: string; first: boolean }[] =>
  * component, so a list matches nothing (`[]`) and a first match is none (`null`). A view query
  * fills from the component's own template, so it is left out.
  */
-function declaredMembers(data: Record<string, unknown>, body: string): ClassMembers {
+function declaredMembers(
+  data: Record<string, unknown>,
+  body: string,
+  scope: ModuleScope,
+): ClassMembers {
   const contents = queriesOf(data.queries);
   const queried = new Set([...contents, ...queriesOf(data.viewQueries)].map((one) => one.name));
-  const members = membersOf(body, queried);
+  const members = membersOf(body, queried, scope);
   const empty = contents.map(({ name, first }) => [name, first ? 'null' : '[]'] as const);
   return { ...members, states: { ...members.states, ...Object.fromEntries(empty) } };
 }
 
-/** Every declaration of one module's text. `offered` are the names the entry points export. */
-function declarationsOf(file: string, text: string, offered: ReadonlySet<string>): Declared[] {
+/**
+ * Every declaration of one module's text. `offered` are the names the entry points export, and
+ * `provided` what a root provider gives.
+ */
+function declarationsOf(
+  { file, text }: Module,
+  offered: ReadonlySet<string>,
+  provided: ReadonlySet<string>,
+): Declared[] {
   const found: Declared[] = [];
+  const scope = { constants: constantsOf(text), provided };
   for (const kind of ['component', 'directive'] as const) {
     const call = DECLARE[kind];
     for (let at = text.indexOf(call); at >= 0; at = text.indexOf(call, at + call.length)) {
@@ -158,11 +192,10 @@ function declarationsOf(file: string, text: string, offered: ReadonlySet<string>
         file,
         selector: stringOf(data.selector).replace(/\s+/g, ' ').trim(),
         minVersion: stringOf(data.minVersion),
-        inputs: inputsOf(data.inputs, body),
-        outputs: Object.entries(strings(data.outputs)).map(([key, source]) => ({
-          name: key,
-          source,
-        })),
+        inputs: inputsOf(data.inputs, body, scope.constants),
+        outputs: Object.entries(strings(data.outputs))
+          .map(([key, source]) => ({ name: key, source }))
+          .filter(nameable),
         host: {
           attributes: strings(host.attributes),
           properties: strings(host.properties),
@@ -177,7 +210,7 @@ function declarationsOf(file: string, text: string, offered: ReadonlySet<string>
           ? data.styles.filter((each): each is string => typeof each === 'string')
           : [],
         scoping: kind === 'component' ? scopingOf(data.encapsulation) : 'none',
-        ...declaredMembers(data, body),
+        ...declaredMembers(data, body, scope),
         base: head?.[1] ?? null,
         exported: offered.has(className),
         bodies: [body],
@@ -233,25 +266,27 @@ function modulesOf(source: PackageSource): Module[] {
 
 /**
  * The names the package offers: what the `export { … }` lines of its entry points list. A module
- * whose name starts with `_` is a chunk the entry points share, not an entry point.
+ * whose name starts with `_` is a chunk the entry points share, not an entry point. A local export
+ * offers its class (`export { A as B }` is `A`); one from a chunk offers the name it gives
+ * (`export { a as B } from './chunk'` is `B`).
  */
 function offeredBy(modules: Module[]): Set<string> {
   const offered = new Set<string>();
   for (const { file, text } of modules) {
     if (file.startsWith('fesm2022/_')) continue;
-    for (const [, list] of text.matchAll(/^export \{([^}]*)\}/gm))
+    for (const [, list, from] of text.matchAll(/^export \{([^}]*)\}( from )?/gm))
       for (const one of (list ?? '').split(',')) {
-        const local = one.trim().split(/\s+as\s+/)[0];
-        if (local) offered.add(local);
+        const names = one.trim().split(/\s+as\s+/);
+        const name = from === undefined ? names[0] : names.at(-1);
+        if (name) offered.add(name);
       }
   }
   return offered;
 }
 
-function declaredIn(source: PackageSource): Declared[] {
-  const modules = modulesOf(source);
+function declaredIn(modules: Module[], provided: ReadonlySet<string>): Declared[] {
   const offered = offeredBy(modules);
-  return modules.flatMap(({ file, text }) => declarationsOf(file, text, offered));
+  return modules.flatMap((module) => declarationsOf(module, offered, provided));
 }
 
 /** True when a module of the package holds a component or directive declaration. */
@@ -266,8 +301,12 @@ export function holdsDeclarations(source: PackageSource): boolean {
  * classes extend classes of, or whose directives its templates use: read for those only.
  */
 export function readPackage(source: PackageSource, bases: PackageSource[]): AngularPackage {
-  const own = declaredIn(source);
-  const based = bases.flatMap(declaredIn);
+  const ownModules = modulesOf(source);
+  const baseModules = bases.map(modulesOf);
+  // What a root provider of the package or of a base gives, a class of either injects.
+  const provided = providedOf([ownModules, ...baseModules].flat().map(({ text }) => text));
+  const own = declaredIn(ownModules, provided);
+  const based = baseModules.flatMap((modules) => declaredIn(modules, provided));
   const byName = new Map([...based, ...own].map((each) => [each.className, each] as const));
   const whole = (each: Declared): Declared => inherited(each, byName, new Set([each.className]));
   return {

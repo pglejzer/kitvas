@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { KitCompileView } from '../../../src/cli/commands/kit/kit-compile.ts';
@@ -89,6 +90,17 @@ test('`kit compile --names` writes only the named components and what they use',
   assert.ok(!data.changed.some((path) => path.startsWith('components/Button.')));
   // The answer still counts the whole package.
   assert.deepEqual(data.counts, COUNTS);
+});
+
+test('`kit compile --names` with a name the kit lacks answers an error that names it', async () => {
+  const cwd = packageProject();
+  const h = kitCli(cwd, fakeCompiler(handCompiled()));
+  assert.equal(await h.run('compile', KIT_ID, '--names', 'Chip, Chekbox', '--json'), 8);
+  assert.deepEqual(h.failure(), {
+    code: 'KIT_COMPONENT_NOT_FOUND',
+    message: 'Kit "ng" has no component "Chekbox".',
+  });
+  assert.equal(existsSync(join(projectKitsDir(cwd), KIT_ID, 'components')), false);
 });
 
 test('`kit compile` of a kit that is not a package code kit is KIT_SOURCE_INVALID', async () => {

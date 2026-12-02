@@ -5,16 +5,20 @@ import {
   categoryOf,
   compiledEntry,
   dropFailed,
+  filledFrom,
   styleLists,
+  valueCounts,
 } from '../../../src/kit/domain/compiled-entry.ts';
 import { ComponentSchema } from '../../../src/kit/domain/contract.ts';
 import {
   compiledOf,
   component,
   example,
+  fillMarker,
   handCompiled,
   handComponent,
   KIT_FOLDER,
+  valuesSkeleton,
 } from './fixtures.ts';
 
 type Extra = Partial<CompiledComponent>;
@@ -190,6 +194,23 @@ test('project styles are the own sheet and the used ones, once each', () => {
   );
 });
 
+test('project styles add the sheets that style what its originals draw, after the used ones, once each', () => {
+  const group = component('Group', { uses: ['Option'], styledBy: ['List', 'Option', 'Mark'] });
+  const compiled = compiledOf([
+    group,
+    component('Option'),
+    component('List'),
+    component('Mark'),
+    component('Panel'),
+  ]);
+  assert.deepEqual(compiledEntry(compiled, group, KIT_FOLDER)?.project?.styles, [
+    '.kitvas/kits/ng/components/Group.css',
+    '.kitvas/kits/ng/components/Option.css',
+    '.kitvas/kits/ng/components/List.css',
+    '.kitvas/kits/ng/components/Mark.css',
+  ]);
+});
+
 /** The component a kit file belongs to: `Button` for `components/Button.tsx` and `originals/Button.1.html`. */
 const ownerOf = (path: string): string | undefined =>
   /^(?:components|originals)\/([^./]+)\./.exec(path)?.[1];
@@ -266,4 +287,59 @@ test("the base tailor's own style entries keep their order, and the compiled she
       ],
     },
   );
+});
+
+const valuesText = (members: Record<string, unknown>): string =>
+  JSON.stringify({ Default: members }, null, 2);
+
+test('a values file counts only its fill markers as open', () => {
+  assert.deepEqual(valueCounts(valuesText({ _a: fillMarker('_a'), _b: fillMarker('_b') })), {
+    members: 2,
+    open: 2,
+  });
+  assert.deepEqual(valueCounts(valuesText({ _a: fillMarker('_a'), _b: false })), {
+    members: 2,
+    open: 1,
+  });
+});
+
+test('a member given null, an object or a list is filled, an object with the fill key and another key too', () => {
+  assert.deepEqual(valueCounts(valuesText({ _a: null })), { members: 1, open: 0 });
+  assert.deepEqual(
+    valueCounts(
+      valuesText({
+        _tracker: { errorState: false },
+        _sizes: [10, 50],
+        _both: { $fill: 'a value', level: 2 },
+      }),
+    ),
+    { members: 3, open: 0 },
+  );
+});
+
+test('a member the fresh skeleton names and the file lacks is added as its fill marker', () => {
+  const fresh = valuesSkeleton({ Default: ['_a', '_b'], Small: ['_c'] });
+  const disk = valuesText({ _a: true });
+  const parsed: unknown = JSON.parse(filledFrom(fresh, disk));
+  assert.deepEqual(parsed, {
+    Default: { _a: true, _b: fillMarker('_b') },
+    Small: { _c: fillMarker('_c') },
+  });
+});
+
+test('a member the file gives null stays null when the fresh skeleton names it', () => {
+  const fresh = valuesSkeleton({ Default: ['_a', '_b'] });
+  const disk = valuesText({ _a: null, _b: [] });
+  const parsed: unknown = JSON.parse(filledFrom(fresh, disk));
+  assert.deepEqual(parsed, { Default: { _a: null, _b: [] } });
+});
+
+test('a member and an example the fresh skeleton does not name are left out', () => {
+  const fresh = valuesSkeleton({ Default: ['_a'] });
+  const disk = JSON.stringify({
+    Default: { _a: true, _gone: fillMarker('_gone') },
+    Old: { _b: 1 },
+  });
+  const parsed: unknown = JSON.parse(filledFrom(fresh, disk));
+  assert.deepEqual(parsed, { Default: { _a: true } });
 });

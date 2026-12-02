@@ -6,8 +6,9 @@
 // read as this file's import by the guard that keeps src/compile free of packages.
 const HEAD = [
   '// Written by the compiler on every run; do not edit.',
-  "import { Fragment, createElement } from 'react';",
+  "import { Fragment, createElement, useLayoutEffect, useRef, useState } from 'react';",
   "import type { CSSProperties, ElementType, ReactElement, ReactNode } from 'react';",
+  "import { createPortal } from 'react-dom';",
 ];
 
 /** The shared helpers' file, written once into each compiled kit. */
@@ -24,6 +25,45 @@ export function el(tag: string, given: Record<string, unknown> | null, ...childr
   if (VOID.has(tag)) return createElement(tag, given);
   if (tag === 'textarea') return createElement(tag, { ...given, defaultValue: children.map(text).join('') });
   return createElement(tag, given?.contentEditable ? { ...given, suppressContentEditableWarning: true } : given, ...children);
+}
+
+/**
+ * An element HTML moves out of the table part it stands in (\`refused\`). React draws only a template
+ * there, and the element stands beside it, made here, with what React draws inside it: React owns
+ * only that inside, so a later render or an unmount never meets a node moved under it.
+ */
+export function beside(refused: boolean, tag: string, given: Record<string, unknown> | null, ...children: ReactNode[]): ReactElement {
+  return refused ? createElement(Beside, { tag, given }, ...children) : el(tag, given, ...children);
+}
+
+/** The attribute each of React's names of one is. */
+const ATTRIBUTE: Record<string, string> = { className: 'class', htmlFor: 'for' };
+
+function Beside({ tag, given, children }: { tag: string; given: Record<string, unknown> | null; children?: ReactNode }): ReactElement {
+  const anchor = useRef<HTMLTemplateElement>(null);
+  const [made, setMade] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const at = anchor.current;
+    if (at === null) return undefined;
+    const element = at.ownerDocument.createElement(tag);
+    setMade(element);
+    return () => element.remove();
+  }, [tag]);
+  // On each render: beside the template, with the attributes of this render only.
+  useLayoutEffect(() => {
+    const at = anchor.current;
+    if (made === null || at === null) return;
+    if (made.nextSibling !== at) at.before(made);
+    for (const name of made.getAttributeNames()) made.removeAttribute(name);
+    for (const [name, value] of Object.entries(given ?? {})) {
+      if (name === 'style' && typeof value === 'object' && value !== null) {
+        for (const [key, one] of Object.entries(value))
+          made.style.setProperty(key.startsWith('--') ? key : key.replace(/[A-Z]/g, (letter) => '-' + letter.toLowerCase()), String(one));
+      } else if (value !== null && value !== undefined && value !== false && typeof value !== 'function')
+        made.setAttribute(ATTRIBUTE[name] ?? name, value === true ? '' : String(value));
+    }
+  });
+  return frag(null, createElement('template', { ref: anchor }), made === null ? null : createPortal(children, made));
 }
 
 /** Another component of the kit, with the values the source binds on it. */

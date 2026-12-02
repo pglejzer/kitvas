@@ -5,72 +5,23 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { angularPackage } from '../../../../src/compile/domain/front/angular/front.ts';
 import {
   type Declared,
   readPackage,
 } from '../../../../src/compile/domain/front/angular/read-package.ts';
-import { type Ir, type IrComponent, stateOf } from '../../../../src/compile/domain/ir.ts';
+import { type IrComponent, stateOf } from '../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
-import type { PackageSource } from '../../../../src/compile/ports/source.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
+import {
+  componentIn,
+  declaration,
+  drawn,
+  irOfPackage,
+  packageOf,
+} from '../../helpers/inline-package.ts';
 import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
-import { parser } from '../../helpers/tiny-ir.ts';
 
 after(stopDrawing);
-
-/** A package of one module, `fesm2022/<name>.mjs`, of the classes given and their exports. */
-function packageOf(name: string, classes: string[], exported: string[]): PackageSource {
-  const files: Record<string, string> = {
-    'package.json': JSON.stringify({ name, version: '1.0.0' }),
-    [`fesm2022/${name}.mjs`]: [...classes, `export { ${exported.join(', ')} };`, ''].join('\n'),
-  };
-  return {
-    name,
-    version: '1.0.0',
-    list: (folder) => (folder === 'fesm2022' ? [`${name}.mjs`] : []),
-    read: (path) => files[path],
-  };
-}
-
-/** One class and its declaration: `members` are lines of its body, `fields` entries as text. */
-function declaration(
-  head: string,
-  kind: 'Component' | 'Directive',
-  fields: string[],
-  members: string[] = [],
-): string {
-  const type = /class ([\w$]+)/.exec(head)?.[1] ?? '';
-  return [
-    `${head} {`,
-    ...members.map((one) => `  ${one}`),
-    `  static ɵ${kind === 'Component' ? 'cmp' : 'dir'} = i0.ɵɵngDeclare${kind}({`,
-    '    minVersion: "14.0.0",',
-    '    version: "22.0.0",',
-    `    type: ${type},`,
-    '    isStandalone: true,',
-    ...fields.map((one) => `    ${one},`),
-    ...(kind === 'Component' ? ['    encapsulation: i0.ViewEncapsulation.None,'] : []),
-    '    ngImport: i0',
-    '  });',
-    '}',
-  ].join('\n');
-}
-
-/** A component's selector, template and sheet, as entries of its declaration. */
-const drawn = (selector: string, template: string, css = ''): string[] => [
-  `selector: ${JSON.stringify(selector)}`,
-  `template: ${JSON.stringify(template)}`,
-  `styles: ${JSON.stringify(css === '' ? [] : [css])}`,
-];
-
-const irOfPackage = (source: PackageSource): Ir => angularPackage.ir({ source, bases: [] }, parser);
-
-function named(ir: Ir, name: string): IrComponent {
-  const found = ir.components.find((component) => component.name === name);
-  assert.ok(found, `${name} is in the IR`);
-  return found;
-}
 
 /** The template's top level: an element as `tag.class`, any other node as its kind. */
 const topLevel = (component: IrComponent): string[] =>
@@ -120,13 +71,13 @@ const PANELS = packageOf(
 
 test('a template made only of parts its class draws elsewhere, given no value, is drawn in place', () => {
   const ir = irOfPackage(PANELS);
-  const popover = named(ir, 'Popover');
+  const popover = componentIn(ir, 'Popover');
   assert.deepEqual(topLevel(popover), ['div.wd-popover-panel']);
   assert.ok(
     popover.slots.some((slot) => slot.name === null),
     'its content goes in the panel',
   );
-  assert.deepEqual(topLevel(named(ir, 'Sheet')), ['section.wd-sheet-body'], 'named or not');
+  assert.deepEqual(topLevel(componentIn(ir, 'Sheet')), ['section.wd-sheet-body'], 'named or not');
   const [atRest] = componentOf(describeIr(ir, noValues), 'Popover').examples;
   assert.equal(atRest?.notCompared, null);
   assert.match(atRest?.original ?? '', /<div class="wd-popover-panel">Popover<\/div>/);
@@ -134,8 +85,8 @@ test('a template made only of parts its class draws elsewhere, given no value, i
 
 test('a part given a value, or one beside what the template draws, stays a part', () => {
   const ir = irOfPackage(PANELS);
-  assert.deepEqual(topLevel(named(ir, 'Suggest')), ['fragment']);
-  assert.deepEqual(topLevel(named(ir, 'Tabs')), ['div.wd-tabs', 'fragment']);
+  assert.deepEqual(topLevel(componentIn(ir, 'Suggest')), ['fragment']);
+  assert.deepEqual(topLevel(componentIn(ir, 'Tabs')), ['div.wd-tabs', 'fragment']);
 });
 
 const TABS = packageOf(
@@ -170,7 +121,7 @@ const TABS = packageOf(
 // Rule 11 reads the sheets that style the host where it stands, another component's too.
 test('a class styled only in the sheet of another component that styles the host is look, and kept in the original', () => {
   const ir = irOfPackage(TABS);
-  const link = named(ir, 'TabLink');
+  const link = componentIn(ir, 'TabLink');
   assert.ok(
     link.open.some((entry) => entry.name === '_active' && entry.readBy === 'class' && entry.look),
     'the class is seen',
@@ -237,7 +188,7 @@ test("a content query is a state, empty at rest: a list, a first match, a signal
 test('a component whose open reads are content queries is no look', () => {
   const ir = irOfPackage(ITEMS);
   for (const name of ['Item', 'ChipSet']) {
-    const component = named(ir, name);
+    const component = componentIn(ir, name);
     assert.equal(stateOf(component), 'behaviour', name);
     assert.ok(component.open.length > 0, `${name} leaves how its queries change open`);
     assert.ok(

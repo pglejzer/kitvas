@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { VERIFY_FILE, type VerifyFile } from '../../../src/checks/index.ts';
+import { VERIFY_FILE, VERIFY_ONLY_FILE, type VerifyFile } from '../../../src/checks/index.ts';
 import type { KitBriefView } from '../../../src/cli/commands/kit/kit-brief.ts';
 import type { Compiled } from '../../../src/compile/index.ts';
 import { loadKit } from '../../../src/kit/index.ts';
@@ -15,6 +15,7 @@ import {
   kitDir,
   kitText,
   packageProject,
+  TABLE_WHY,
   writeKitFile,
 } from '../../kit/compile/fixtures.ts';
 import { layeredStore, writeText } from '../../kit/helpers/project-kit.ts';
@@ -30,13 +31,13 @@ async function compiledProject(...later: (Compiled | undefined)[]) {
   return { cwd, h };
 }
 
-/** Writes the kit's verify.json for the kit as it is on disk now, with these issues. */
-function verifyNow(cwd: string, issues: VerifyFile['issues']): void {
-  const file: VerifyFile = {
+/** A verify's answer for the kit as it is on disk now, made at `at`, with these issues. */
+function answerNow(cwd: string, at: string, issues: VerifyFile['issues']): VerifyFile {
+  return {
     schemaVersion: 3,
     kit: KIT_ID,
     hash: loadKit(layeredStore(cwd), KIT_ID).hash,
-    at: '2026-12-02T10:00:00.000Z',
+    at,
     valid: issues.length === 0,
     steps: {
       schema: 'passed',
@@ -50,7 +51,18 @@ function verifyNow(cwd: string, issues: VerifyFile['issues']): void {
     issues,
     notes: [],
   };
+}
+
+/** Writes the kit's verify.json for the kit as it is on disk now, with these issues. */
+function verifyNow(cwd: string, issues: VerifyFile['issues']): void {
+  const file = answerNow(cwd, '2026-12-02T10:00:00.000Z', issues);
   writeText(join(catalogDir(cwd, KIT_ID), VERIFY_FILE), JSON.stringify(file));
+}
+
+/** Writes the record of a later run of the components `only`, for the kit as it is on disk now. */
+function verifyPartNow(cwd: string, only: string[], issues: VerifyFile['issues']): void {
+  const file: VerifyFile = { ...answerNow(cwd, '2026-12-02T11:00:00.000Z', issues), only };
+  writeText(join(catalogDir(cwd, KIT_ID), VERIFY_ONLY_FILE), JSON.stringify(file));
 }
 
 const briefOf = (data: unknown): KitBriefView => data as KitBriefView;
@@ -64,9 +76,29 @@ test('`kit brief <id> --json` answers the briefs, the passing and the not compil
     id: KIT_ID,
     briefs: [{ path, names: ['Checkbox', 'Chip'], members: 3 }],
     passing: null,
-    notCompiled: ['Table'],
+    notCompiled: [{ name: 'Table', why: TABLE_WHY }],
   });
   assert.ok(existsSync(path));
+});
+
+test('`kit brief` reads the run of a part of the kit beside the whole run: the newer speaks for what it ran', async () => {
+  const { cwd, h } = await compiledProject();
+  verifyNow(cwd, []);
+  verifyPartNow(
+    cwd,
+    ['Checkbox'],
+    [
+      {
+        step: 'original',
+        path: 'components.1.examples.0',
+        key: 'kitIssue.exportMissing',
+        params: { name: 'Checkbox', from: '@acme/ng' },
+      },
+    ],
+  );
+  assert.equal(await h.run('brief', KIT_ID, '--json'), 0);
+  assert.deepEqual(briefOf(h.data()).passing, ['Button']);
+  assert.ok(kitText(cwd, 'briefs/1.md').includes('"Checkbox" is not exported by "@acme/ng".'));
 });
 
 test('`kit brief` reads a fresh verify: the passing components, and each issue as its sentence', async () => {
@@ -134,9 +166,34 @@ test('`kit brief` of a kit that is not a package code kit, or of a package no fr
   });
 });
 
+test('`kit brief --names` with a name the kit lacks answers an error that names it', async () => {
+  const { cwd, h } = await compiledProject();
+  assert.equal(await h.run('brief', KIT_ID, '--names', 'Chip, Chekbox', '--json'), 8);
+  assert.deepEqual(h.failure(), {
+    code: 'KIT_COMPONENT_NOT_FOUND',
+    message: 'Kit "ng" has no component "Chekbox".',
+  });
+  assert.equal(existsSync(join(kitDir(cwd), 'briefs')), false);
+});
+
 test('`kit brief` needs a kit id', async () => {
   const { h } = await compiledProject();
   assert.equal(await h.run('brief', '--json'), 2);
   assert.equal(h.failure().code, 'USAGE');
   assert.match(h.failure().message, /kit brief needs a kit id/);
+});
+
+test('`kit brief` hands an agent no advice of the verify, and keeps its component out of the passing', async () => {
+  const { cwd, h } = await compiledProject();
+  verifyNow(cwd, [
+    {
+      step: 'original',
+      path: 'components.1.examples.0',
+      key: 'kitIssue.originalNotCompared',
+      params: { key: 'Checkbox.1' },
+    },
+  ]);
+  assert.equal(await h.run('brief', KIT_ID, '--json'), 0);
+  assert.deepEqual(briefOf(h.data()).passing, ['Button']);
+  assert.ok(!kitText(cwd, 'briefs/1.md').includes('is not compared with its original'));
 });

@@ -182,6 +182,37 @@ test('a measure that throws or fails is an issue, not a crash', async () => {
   assert.equal(failed.result.issues[0]?.key, 'kitIssue.originalUnreadable');
 });
 
+/** The measure's answer for a page whose example draws nothing where it stands. */
+const DRAWS_NOTHING = { state: 'empty' } as const;
+
+test('an original that draws nothing where it stands is not compared, with its reason, and is no unreadable page', async () => {
+  const { result, measure } = await run({
+    measure: fakeMeasure((input) => (input.search === '' ? DRAWS_NOTHING : measured({}))),
+  });
+  assert.deepEqual(result.issues, [
+    {
+      step: 'original',
+      path: 'components.0.examples.0',
+      key: 'kitIssue.originalNotCompared',
+      params: { key: 'Button.1' },
+    },
+  ]);
+  assert.equal(result.state, 'passed', 'advice: the example is not compared, nothing failed');
+  assert.deepEqual(result.originals, []);
+  assert.equal(measure.asked.length, 1, 'the copy is not measured');
+});
+
+test('a copy that draws nothing beside an original that draws is a failure, not advice', async () => {
+  const { result } = await run({
+    measure: fakeMeasure((input) => (input.search === '' ? measured({}) : DRAWS_NOTHING)),
+  });
+  assert.equal(result.state, 'failed');
+  assert.equal(
+    result.issues.some((issue) => issue.key === 'kitIssue.originalNotCompared'),
+    false,
+  );
+});
+
 test('a page that cannot read a style is partial', async () => {
   const partial = await run({ measure: sides({ unread: ['::ng-deep .x'] }, {}) });
   assert.deepEqual(partial.result, {

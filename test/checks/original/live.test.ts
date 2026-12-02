@@ -6,8 +6,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/playwright-browser.ts';
 import { createTscChecker } from '../../../src/checks/adapters/tsc-checker.ts';
+import { originalPage } from '../../../src/checks/domain/kit/original-page.ts';
 import {
   type BrowserSession,
   lookScore,
@@ -19,11 +21,14 @@ import {
   type VerifyFile,
   verifyKit,
 } from '../../../src/checks/index.ts';
+import { describeIr } from '../../../src/compile/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { createLayeredKitStore } from '../../../src/kit/adapters/layered-store.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import { KitvasError, PLUGIN_ROOT, projectKitsDir } from '../../../src/shared/index.ts';
+import { componentOf, irOf, noValues } from '../../compile/fixtures/ir.ts';
+import { TINY_BODY } from '../../compile/fixtures/ir-in-place.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
 import { builtinKits } from '../../helpers/kit/kits.ts';
 import { type FixtureName, fixtureProject, removeFixture } from '../../helpers/kit/projects.ts';
@@ -395,7 +400,8 @@ async function measureOf(session: BrowserSession, page: string): Promise<Measure
     shot: page.replace(/\.html$/, '.png'),
     controls: 4,
   });
-  if (report.state !== 'measured') assert.fail(report.error);
+  if (report.state === 'empty') assert.fail('the page draws nothing');
+  if (report.state === 'failed') assert.fail(report.error);
   return report;
 }
 
@@ -512,5 +518,59 @@ test('text on a layer draws like text in the page', async (t) => {
     );
     const score = lookScore(plain.pixels, quiet(plain.pixels, layered.pixels, ORIGINAL_NOISE));
     assert.equal(score.score, 100, JSON.stringify(score));
+  });
+});
+
+test('a page whose example draws nothing where it stands is told apart from a page that could not be read', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const root = '<div id="root"><wd-blank class="wd-blank"><span>Blank</span></wd-blank></div>';
+    const empty = '<div id="root"><wd-blank class="wd-blank"></wd-blank></div>';
+    const ask = (page: string): Promise<MeasureReport> => {
+      assert.ok(session.measure, 'this session measures');
+      const shot = page.replace(/\.html$/, '.png');
+      return session.measure({ page, search: '', width: 1280, height: 900, shot, controls: 4 });
+    };
+    // An element of its own tag with nothing in it, and one its sheet hides where it stands.
+    const pages = [
+      writePage(join(dir, 'empty.html'), '', empty),
+      writePage(join(dir, 'shut.html'), 'wd-blank { display: none; }', root),
+    ];
+    for (const page of pages) {
+      const report = await ask(page);
+      assert.equal(report.state, 'empty', `${page}: ${JSON.stringify(report)}`);
+    }
+    // The same element with a box is measured.
+    const boxed = writePage(join(dir, 'boxed.html'), 'wd-blank { display: block; }', root);
+    assert.equal((await measureOf(session, boxed)).frames[0]?.state, 'rest');
+  });
+});
+
+test('an element its source draws in a table part stands there on the original page', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const { examples } = componentOf(describeIr(irOf([TINY_BODY]), noValues), 'TinyBody');
+    const markup = examples.find((one) => one.title === 'tag: tbody')?.original;
+    assert.ok(markup, 'the example in a table body has its original');
+    const css = [...TINY_BODY.styles, 'td { height: 20px; background: rgb(200, 220, 240); }'];
+    const page = join(dir, 'body.html');
+    writeFileSync(
+      page,
+      originalPage({
+        markup,
+        styles: [{ css: css.join('\n'), scope: undefined }],
+        base: `${pathToFileURL(dir).href}/`,
+        frame: '',
+        shell: undefined,
+      }),
+    );
+    const nodes = (await measureOf(session, page)).frames[0]?.facts.nodes ?? [];
+    const cell = nodes.find((node) => node.tag === 'td');
+    const label = nodes.find((node) => node.tag === 'span');
+    assert.ok(cell && label, `the cell and the label are drawn: ${nodes.map((node) => node.tag)}`);
+    // After the parent's row inside the body, never moved out before the table.
+    const [, top = 0] = label.box;
+    const [, cellTop = 0, , cellHeight = 0] = cell.box;
+    assert.ok(top >= cellTop + cellHeight, `label at ${label.box}, cell at ${cell.box}`);
   });
 });

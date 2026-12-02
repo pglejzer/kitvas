@@ -12,7 +12,16 @@ import type {
 import type { IrBinding, IrComponent, IrListener, IrNode } from '../../ir.ts';
 import { childLists } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
-import { miss, part, quoted, type Reading, toExpr, type Use } from './names.ts';
+import {
+  miss,
+  part,
+  quoted,
+  type Reading,
+  type Scope,
+  toExpr,
+  type Use,
+  withNames,
+} from './names.ts';
 
 /** What the package's selectors make of an element of a template. */
 export type Matchers = {
@@ -35,7 +44,7 @@ type Walk = {
 };
 
 const LOOP_LOCALS = ['$index', '$first', '$last', '$even', '$odd', '$count'];
-const NO_LOCALS: ReadonlySet<string> = new Set();
+const NO_LOCALS: Scope = new Map();
 /** A host is read on its own: none of its attributes is a component, a directive or an outlet. */
 const NO_MATCHERS: Matchers = {
   componentOf: () => null,
@@ -112,11 +121,12 @@ function bindingOf(
     if (input.name === 'class' || input.name === 'style')
       return { target: input.name, name: '', value: value(at(input.name)) };
     // A property the element does not have belongs to a directive on it. One its host does not
-    // read changes the directive's behaviour only, never the look at rest (rule 3).
+    // read changes the directive's behaviour only, never the look at rest (rule 3). It is listed
+    // as `[name]`, which no member of the class can be named.
     const own = isComponent || walk.reading.tools.registry.hasProperty(tag, input.name, []);
     const directive = !own && walk.matchers.directiveInput(tag, names, input.name) === 'behaviour';
     const by = directive ? 'directive' : 'property';
-    if (!own) miss(walk.reading, input.name, source, at(by, input.name));
+    if (!own) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
     return { target: 'property', name: input.name, value: value(at(by, input.name)) };
   });
 }
@@ -126,7 +136,7 @@ function listenerOf(walk: Walk, output: TmplAstBoundEvent, use: Omit<Use, 'readB
   const { source } = sourced(walk, output.handler);
   const event = output.target ? `${output.target}:${output.name}` : output.name;
   return part(walk.reading, () => {
-    const at: Use = { ...use, readBy: 'listener', locals: new Set([...use.locals, '$event']) };
+    const at: Use = { ...use, readBy: 'listener', locals: withNames(use.locals, ['$event']) };
     if (output.type !== ParsedEventType.Regular) {
       miss(walk.reading, event, source, at);
       return { event, handler: { kind: 'unknown', source } };
@@ -150,6 +160,30 @@ function outletSlot(walk: Walk, tag: string, attributes: string[], more: number)
   return [plain(walk, { kind: 'slot', name: null, fallback: [] })];
 }
 
+/**
+ * An outlet bound to a member of the class (`<ng-template [portalOutlet]="_header">`) draws the
+ * node the member holds, which the class builds: the member is open and look. Its one input is a
+ * directive's attribute whose class injects ViewContainerRef, and `others` (what else is on it)
+ * is 0. Null for anything else, an outlet bound to a literal too.
+ */
+function memberOutlet(
+  walk: Walk,
+  tag: string,
+  inputs: TmplAstBoundAttribute[],
+  others: number,
+  use: Omit<Use, 'readBy'>,
+): IrNode[] | null {
+  const [input] = inputs;
+  if (input === undefined || inputs.length !== 1 || others > 0) return null;
+  const { PropertyRead, ImplicitReceiver } = walk.parser;
+  const { inner, source } = sourced(walk, input.value);
+  const member = inner instanceof PropertyRead && inner.receiver instanceof ImplicitReceiver;
+  if (!member || !walk.matchers.outlet(tag, input.name)) return null;
+  const read: Use = { ...use, readBy: 'text' };
+  const expr = part(walk.reading, () => toExpr(input.value, source, walk.reading, read));
+  return [{ kind: 'outlet', expr }];
+}
+
 /** The fragment a `[ngTemplateOutlet]` names, when it is one of the template's own. */
 function fragmentName(walk: Walk, outlet: TmplAstBoundAttribute): string | null {
   const { PropertyRead, ImplicitReceiver } = walk.parser;
@@ -158,12 +192,7 @@ function fragmentName(walk: Walk, outlet: TmplAstBoundAttribute): string | null 
   return own && walk.fragments.has(inner.name) ? inner.name : null;
 }
 
-function containerOf(
-  walk: Walk,
-  node: TmplAstElement,
-  locals: ReadonlySet<string>,
-  where: string,
-): IrNode[] {
+function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: string): IrNode[] {
   const outlet = node.inputs.find((input) => input.name === 'ngTemplateOutlet');
   const drawn = outlet === undefined ? null : fragmentName(walk, outlet);
   if (drawn !== null && node.inputs.length === 1 && node.attributes.length === 0)
@@ -174,11 +203,14 @@ function containerOf(
   const attributes = node.attributes.map((each) => each.name);
   const more =
     node.inputs.length + node.outputs.length + node.references.length + node.children.length;
-  const slot = outletSlot(walk, 'ng-container', attributes, more);
-  return slot ?? [unknownNode(walk, node, { where, locals, readBy: 'property' })];
+  const others = more - node.inputs.length + attributes.length;
+  const placed =
+    outletSlot(walk, 'ng-container', attributes, more) ??
+    memberOutlet(walk, 'ng-container', node.inputs, others, { where, locals });
+  return placed ?? [unknownNode(walk, node, { where, locals, readBy: 'property' })];
 }
 
-function elementOf(walk: Walk, node: TmplAstElement, locals: ReadonlySet<string>): IrNode[] {
+function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const tag = tagOf(node.name);
   const attributes = Object.fromEntries(
     node.attributes.map((each) => [each.name, each.value] as const),
@@ -211,17 +243,15 @@ function slotName(select: string, taken: Slots): string {
   return name;
 }
 
-function templateOf(
-  walk: Walk,
-  node: TmplAstTemplate,
-  locals: ReadonlySet<string>,
-  where: string,
-): IrNode[] {
+function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: string): IrNode[] {
   const bound = node.templateAttrs.length + node.inputs.length;
   // `<ng-template #name>` is a fragment the template draws by name. One with no name is a part
   // its class draws somewhere else (a menu's panel, a tab's body).
   if (node.tagName === 'ng-template' && bound + node.attributes.length === 0) {
-    const inner = new Set([...locals, ...node.variables.map((variable) => variable.name)]);
+    const inner = withNames(
+      locals,
+      node.variables.map((variable) => variable.name),
+    );
     const children = nodesOf(walk, node.children, inner, where);
     return [plain(walk, { kind: 'fragment', name: node.references[0]?.name ?? '', children })];
   }
@@ -236,8 +266,11 @@ function templateOf(
   if (node.tagName === 'ng-template' && node.references.length === 0) {
     const attributes = node.attributes.map((each) => each.name);
     const more = bound + node.outputs.length + node.variables.length + node.children.length;
-    const slot = outletSlot(walk, 'ng-template', attributes, more);
-    if (slot !== null) return slot;
+    const others = more - node.inputs.length + attributes.length;
+    const placed =
+      outletSlot(walk, 'ng-template', attributes, more) ??
+      memberOutlet(walk, 'ng-template', node.inputs, others, { where, locals });
+    if (placed !== null) return placed;
   }
   return [unknownNode(walk, node, { where, locals, readBy: 'property' })];
 }
@@ -260,15 +293,18 @@ function textOf(walk: Walk, value: AST, use: Use): IrNode[] {
   });
 }
 
-function nodesOf(
-  walk: Walk,
-  nodes: TmplAstNode[],
-  locals: ReadonlySet<string>,
-  where: string,
-): IrNode[] {
+function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string): IrNode[] {
   const parser = walk.parser;
+  let locals = outer;
   return nodes.flatMap((node): IrNode[] => {
     const use = { where, locals };
+    if (node instanceof parser.TmplAstLetDeclaration) {
+      // The name is read as its expression from here on, in this block and the blocks inside it.
+      const at: Use = { ...use, readBy: 'condition' };
+      const value = part(walk.reading, () => toExpr(node.value, '', walk.reading, at));
+      locals = new Map([...locals, [node.name, value]]);
+      return [];
+    }
     if (node instanceof parser.TmplAstText)
       return node.value.trim() === '' ? [] : [plain(walk, { kind: 'text', value: node.value })];
     if (node instanceof parser.TmplAstBoundText)
@@ -297,14 +333,20 @@ function nodesOf(
       return [{ kind: 'if', branches }];
     }
     if (node instanceof parser.TmplAstForLoopBlock) {
-      const names = node.contextVariables.map((each) => each.name);
-      const inner = new Set([...locals, node.item.name, ...LOOP_LOCALS, ...names]);
+      // The loop's own values under their own names are listed too: only another name is kept.
+      const named = Object.fromEntries(
+        node.contextVariables
+          .filter((each) => each.name !== each.value)
+          .map((each) => [each.name, each.value]),
+      );
+      const inner = withNames(locals, [node.item.name, ...LOOP_LOCALS, ...Object.keys(named)]);
       const at: Use = { ...use, readBy: 'list' };
       return [
         {
           kind: 'for',
           item: node.item.name,
           of: part(walk.reading, () => toExpr(node.expression, '', walk.reading, at)),
+          named,
           children: nodesOf(walk, node.children, inner, where),
           empty: node.empty === null ? [] : nodesOf(walk, node.empty.children, locals, where),
         },
@@ -442,7 +484,7 @@ export function readHost(
     miss(reading, 'host', attributes.join(' '), { ...use, readBy: 'property' });
     return { bound: [], listeners: [] };
   }
-  const walk: Walk = { reading, parser, matchers: NO_MATCHERS, slots: [], fragments: NO_LOCALS };
+  const walk: Walk = { reading, parser, matchers: NO_MATCHERS, slots: [], fragments: new Set() };
   const names = element.attributes.map((each) => each.name);
   return {
     bound: element.inputs.map((input) => bindingOf(walk, input, tag, names, false, use)),

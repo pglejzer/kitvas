@@ -3,7 +3,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readVerifyFile, VERIFY_FILE } from '../../../checks/index.ts';
+import { isAdvice, readVerifyFile, VERIFY_FILE, VERIFY_ONLY_FILE } from '../../../checks/index.ts';
 import { type BriefReport, briefKit } from '../../../kit/index.ts';
 import { catalogDir, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
@@ -17,22 +17,25 @@ export async function briefView(
   ctx: CommandContext,
   id: string,
 ): Promise<KitBriefView> {
-  /** The kit's last verify, each issue as its sentence. */
-  const verified = (kitId: string) => {
-    let text: string | undefined;
-    try {
-      text = readFileSync(join(catalogDir(ctx.cwd, kitId), VERIFY_FILE), 'utf8');
-    } catch {
-      return undefined;
-    }
-    const file = readVerifyFile(text);
-    if (file === undefined) return undefined;
-    const issues = file.issues.map((issue) => ({
-      path: issue.path,
-      message: ctx.t(issue.key, issue.params),
-    }));
-    return { hash: file.hash, issues };
-  };
+  /** The kit's last whole verify and last run of named components, each issue as its sentence. */
+  const verified = (kitId: string) =>
+    [VERIFY_FILE, VERIFY_ONLY_FILE].flatMap((name) => {
+      let text: string;
+      try {
+        text = readFileSync(join(catalogDir(ctx.cwd, kitId), name), 'utf8');
+      } catch {
+        return [];
+      }
+      const file = readVerifyFile(text);
+      if (file === undefined) return [];
+      const issues = file.issues.map((issue) => ({
+        path: issue.path,
+        message: ctx.t(issue.key, issue.params),
+        advice: isAdvice(issue.key),
+      }));
+      const only = file.only === undefined ? {} : { only: file.only };
+      return [{ hash: file.hash, at: file.at, ...only, issues }];
+    });
   const { kits, kitWriter, compiler } = deps;
   const report = await briefKit({ kits, kitWriter, compiler, verified }, id, chosenNames(ctx));
   return { view: 'brief', id, ...report };

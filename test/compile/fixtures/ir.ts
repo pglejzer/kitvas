@@ -158,6 +158,7 @@ export const PANEL = component('Panel', {
         kind: 'for',
         item: 'item',
         of: prop('items'),
+        named: {},
         children: [element('li', 'wd-panel-item', [{ kind: 'value', expr: local('item') }])],
         empty: [element('li', 'wd-panel-empty', [text('Nothing yet')])],
       },
@@ -506,5 +507,22 @@ export function componentOf(compiled: Compiled, name: string): CompiledComponent
   return found;
 }
 
-/** The builders above, for the fixtures of other shapes (`ir-in-place.ts`). */
-export { CHILDREN, component, element, input, prop, property, slot };
+/** The builders above, for the fixtures of other shapes (`ir-in-place.ts`, `ir-values.ts`). */
+export {
+  attribute,
+  CHILDREN,
+  call,
+  classOn,
+  component,
+  element,
+  input,
+  literal,
+  local,
+  member,
+  method,
+  open,
+  prop,
+  property,
+  slot,
+  text,
+};

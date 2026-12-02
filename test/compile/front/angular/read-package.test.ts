@@ -1,6 +1,7 @@
 // The Angular front end's reading of a package's declarations as text: what a class member is when
 // the component stands alone (rules 2, 4, 8 and 9), what a class inherits from a base class of
-// another package, and that reading a declaration runs none of its code.
+// another package, which inputs and outputs it keeps, what the entry points offer, and that reading
+// a declaration runs none of its code.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -11,6 +12,7 @@ import {
 import { HOST_TAG } from '../../../../src/compile/domain/ir.ts';
 import type { PackageSource } from '../../../../src/compile/ports/source.ts';
 import { folderSource, TINY, TINY_BASE } from '../../helpers/folder-source.ts';
+import { declaration, drawn, modulesOf, packageOf } from '../../helpers/inline-package.ts';
 
 const tiny = readPackage(folderSource(TINY), [folderSource(TINY_BASE)]);
 
@@ -21,18 +23,8 @@ function declared(className: string, from = tiny): Declared {
 }
 
 /** A package of one module, `fesm2022/<name>.mjs`, whose text is `module`. */
-function inline(name: string, module: string): PackageSource {
-  const files: Record<string, string> = {
-    'package.json': `{ "name": "${name}", "version": "1.0.0" }`,
-    [`fesm2022/${name}.mjs`]: module,
-  };
-  return {
-    name,
-    version: '1.0.0',
-    list: (folder) => (folder === 'fesm2022' ? [`${name}.mjs`] : []),
-    read: (path) => files[path],
-  };
-}
+const inline = (name: string, module: string): PackageSource =>
+  modulesOf(name, { [`${name}.mjs`]: module });
 
 /** The text of one component declaration of the class `type`; `extra` is one more line of it. */
 const declare = (type: string, extra = ''): string =>
@@ -124,12 +116,16 @@ test("an input's first value is read from the field or the constructor, never fr
   assert.equal(first('shape'), "'round'");
 });
 
-test('a member that only returns is folded, one that reads a bare name is not', () => {
-  // `_arc` reads `Math` and `_inset` a constant of the module: neither is a name of the class.
-  assert.deepEqual(declared('TinyDial').returns, {
-    _big: { expression: '(this.radius > 5)', call: false },
-    _tone: { expression: "(this.size === 'large') ? ('L') : ('S')", call: true },
-  });
+test('a member that only returns is folded', () => {
+  // What a member that reads `Math` or a constant of the module folds to: `names.test.ts`.
+  const { _big, _tone } = declared('TinyDial').returns;
+  assert.deepEqual(
+    { _big, _tone },
+    {
+      _big: { expression: '(this.radius > 5)', call: false },
+      _tone: { expression: "(this.size === 'large') ? ('L') : ('S')", call: true },
+    },
+  );
 });
 
 test('the folded members read the same with CRLF line ends', () => {
@@ -160,8 +156,86 @@ test('a name of the package that is no valid pattern is read as text', () => {
     found.declared.map((one) => one.className),
     ['Good'],
   );
+  // The input's name is no identifier, so it is left out; reading it throws nothing.
   assert.deepEqual(
     found.declared[0]?.inputs.map((input) => input.name),
-    ['a(b'],
+    [],
   );
+});
+
+const NAMED = packageOf(
+  'wd-named',
+  [
+    declaration('class TinyNamed', 'Component', [
+      ...drawn('wd-named', '<span class="wd-named"></span>'),
+      'inputs: { "a b": "ab", ariaLabel: ["aria-label", "ariaLabel"], size: "size" }',
+      'outputs: { toggled: "toggle now", itemChange: "item-change", changed: "changed" }',
+    ]),
+  ],
+  ['TinyNamed'],
+);
+
+test('an input or an output whose name cannot stand in code is left out', () => {
+  // An input's member `a b`, and an output whose name holds a space, would end as a prop no code
+  // can name.
+  const named = declared('TinyNamed', readPackage(NAMED, []));
+  assert.deepEqual(
+    named.inputs.map((input) => input.name),
+    ['ariaLabel', 'size'],
+  );
+  assert.deepEqual(
+    named.outputs.map((output) => output.source),
+    ['item-change', 'changed'],
+  );
+});
+
+test('an input whose public name has a dash, and an output named with a dash, are kept', () => {
+  const named = declared('TinyNamed', readPackage(NAMED, []));
+  assert.equal(named.inputs.find((input) => input.name === 'ariaLabel')?.source, 'aria-label');
+  assert.ok(named.outputs.some((output) => output.source === 'item-change'));
+});
+
+/** An entry point that re-exports two classes of a chunk under their names, and a local alias. */
+const CHIPS = modulesOf('wd-chips', {
+  'wd-chips.mjs': [
+    "export { a as TinyChip, b as TinyChipSet } from './_wd-chips-chunk.mjs';",
+    declaration(
+      'class TinyInner',
+      'Component',
+      drawn('wd-inner', '<span class="wd-inner"></span>'),
+    ),
+    'export { TinyInner as TinyOuter };',
+    '',
+  ].join('\n'),
+  '_wd-chips-chunk.mjs': [
+    declaration(
+      'class TinyChip',
+      'Component',
+      drawn('wd-chip', '<span class="wd-chip"><ng-content></ng-content></span>'),
+    ),
+    declaration(
+      'class TinyChipSet',
+      'Component',
+      drawn('wd-chip-set', '<div class="wd-chip-set"><ng-content></ng-content></div>'),
+    ),
+    declaration(
+      'class TinyHidden',
+      'Component',
+      drawn('wd-hidden', '<span class="wd-hidden"></span>'),
+    ),
+    'export { TinyChip as a, TinyChipSet as b, TinyHidden as c };',
+    '',
+  ].join('\n'),
+});
+
+test('a class an entry point re-exports from a chunk under another name is offered', () => {
+  const chips = readPackage(CHIPS, []);
+  assert.equal(declared('TinyChip', chips).exported, true);
+  assert.equal(declared('TinyChipSet', chips).exported, true);
+});
+
+test('a local export under another name offers its class, and what only a chunk exports is not offered', () => {
+  const chips = readPackage(CHIPS, []);
+  assert.equal(declared('TinyInner', chips).exported, true);
+  assert.equal(declared('TinyHidden', chips).exported, false);
 });

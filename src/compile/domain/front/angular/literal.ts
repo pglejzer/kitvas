@@ -2,6 +2,8 @@
 // numbers and the keywords are values. Any other expression (a name, a member chain, a call, a
 // function) is a marker that keeps its text. A spread, a computed key or a method is left out.
 
+import { QUOTES, quoteEnd, stringOf } from '../../string-literal.ts';
+
 /** An expression that is no data, by its text: `i0.ViewEncapsulation.None`, `booleanAttribute`. */
 export type Marker = { readonly $ref: string };
 
@@ -12,7 +14,6 @@ export const isMarker = (value: unknown): value is Marker =>
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value) && !isMarker(value);
 
-const QUOTES = '"\'`';
 const CLOSE: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 const KEYWORDS = new Map<string, unknown>([
   ['true', true],
@@ -23,19 +24,6 @@ const KEYWORDS = new Map<string, unknown>([
 const NUMBER = /^-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 /** An entry's key: a name or a quoted text, and the colon after it. */
 const KEY = /^([\w$]+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*(:)?/;
-const ESCAPE = /\\(?:u\{([\da-f]+)\}|u([\da-f]{4})|x([\da-f]{2})|([\s\S]))/gi;
-const SIMPLE: Record<string, string> = { n: '\n', r: '\r', t: '\t' };
-
-/** The index of the quote that closes the one at `at`; -1 when none does. */
-function quoteEnd(text: string, at: number): number {
-  const quote = text.charAt(at);
-  for (let i = at + 1; i < text.length; i += 1) {
-    const c = text.charAt(i);
-    if (c === '\\') i += 1;
-    else if (c === quote) return i;
-  }
-  return -1;
-}
 
 /** `text` with each comment outside a string a space; '' when a string or a comment never ends. */
 function uncommented(text: string): string {
@@ -95,28 +83,6 @@ function itemsOf(text: string): string[] | null {
   } while (text.charAt(end) === ',');
   const closes = end === text.length - 1 && text.charAt(end) === CLOSE[text.charAt(0)];
   return closes ? items : null;
-}
-
-/** The value of a string literal that is the whole of `text`; null when it is no plain string. */
-function stringOf(text: string): string | null {
-  const quote = text.charAt(0);
-  if (text.length < 2 || !QUOTES.includes(quote)) return null;
-  if (quoteEnd(text, 0) !== text.length - 1) return null;
-  const body = text.slice(1, -1);
-  // A backtick string with a substitution is code.
-  if (quote === '`' && /\$\{/.test(body)) return null;
-  const decoded = (
-    _all: string,
-    braced: string | undefined,
-    four: string | undefined,
-    two: string | undefined,
-    one: string | undefined,
-  ): string => {
-    const code = braced ?? four ?? two;
-    if (code !== undefined) return String.fromCodePoint(Number.parseInt(code, 16));
-    return SIMPLE[one ?? ''] ?? one ?? '';
-  };
-  return body.replace(ESCAPE, decoded);
 }
 
 /** One `key: value` entry or a shorthand name; none for a spread, a computed key or a method. */

@@ -1,12 +1,41 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { BriefPart } from '../../../src/kit/domain/brief-text.ts';
 import { briefText } from '../../../src/kit/domain/brief-text.ts';
-import { handComponent, PACKAGE, VERSION, valuesSkeleton } from './fixtures.ts';
+import { fillMarker, handComponent, PACKAGE, VERSION, valuesSkeleton } from './fixtures.ts';
 
 const PROJECT = '/work/app';
 const PACKAGE_DIR = `${PROJECT}/node_modules/@acme/ng`;
 const DIR = '/work/app/.kitvas/kits/ng';
 const WIDER = 'The copy is 4 px wider than its original.';
+
+/** The brief of these parts, the first of the kit. */
+const briefOf = (parts: BriefPart[]): string =>
+  briefText({
+    n: 1,
+    packageDir: PACKAGE_DIR,
+    dir: DIR,
+    source: { package: PACKAGE, version: VERSION },
+    parts,
+  });
+
+/** The brief of Checkbox and of Chip, whose values file is as the compiler leaves it. */
+const handBrief = (): string =>
+  briefOf([
+    { component: handComponent('Checkbox'), values: undefined, issues: [] },
+    {
+      component: handComponent('Chip'),
+      values: valuesSkeleton({ Default: ['_hasFocus'] }),
+      issues: [],
+    },
+  ]);
+
+/** The bullets of the brief's rules, in order. */
+const rulesOf = (text: string): string[] =>
+  text
+    .slice(text.indexOf('## Rules'))
+    .split('\n')
+    .filter((line) => line.startsWith('- '));
 
 test('a brief names each member, its definition and the files to fill', () => {
   const checkbox = handComponent('Checkbox');
@@ -84,4 +113,79 @@ test('a package installed above the project is named where it is', () => {
   assert.ok(!above.includes('/work/apps/web/node_modules'), above);
   const windows = brief(String.raw`C:\work\node_modules\@acme\ng`);
   assert.ok(windows.includes('C:/work/node_modules/@acme/ng/fesm2022/checkbox.mjs'), windows);
+});
+
+test('a brief lists the members a values file still holds a fill marker for, never one given a value', () => {
+  const values = JSON.stringify(
+    {
+      Default: {
+        _hasFocus: fillMarker('_hasFocus'),
+        _ripple: null,
+        _tracker: { $fill: 'a field', errorState: false },
+      },
+    },
+    null,
+    2,
+  );
+  const text = briefOf([{ component: handComponent('Chip'), values, issues: [] }]);
+  assert.ok(text.includes('- `Default`: `_hasFocus`'), text);
+  // `null` is a value, and so is an object that holds more than the marker's key.
+  assert.ok(!text.includes('`_ripple`'), text);
+  assert.ok(!text.includes('`_tracker`'), text);
+});
+
+test('a brief says what a value may be: null, an object or a list, and what a called member returns', () => {
+  const rules = rulesOf(handBrief());
+  const values = rules.filter((line) => line.includes('$fill') || line.includes('values file'));
+  const said = values.join('\n');
+  assert.ok(said.includes('`$fill`'), said);
+  for (const word of ['`null`', 'object', 'list'])
+    assert.ok(said.includes(word), `${word}\n${said}`);
+  assert.ok(
+    rules.some((line) => /\b(called|method)\b[^.\n]*\b(returns|result)\b/.test(line)),
+    rules.join('\n'),
+  );
+});
+
+test("a brief says a member that changes no look keeps the source's value, even where an original lacks it", () => {
+  const text = handBrief();
+  const line = text.split('\n').find((one) => one.includes('even where'));
+  assert.ok(line, text);
+  for (const word of ['source', 'original', 'look'])
+    assert.ok(line.includes(word), `${word}: ${line}`);
+});
+
+test('a brief lets an agent Write a skeleton whole and asks it to Read and Edit a file with earlier work', () => {
+  const text = handBrief();
+  const lines = text.split('\n');
+  const writes = lines.filter((line) => /\bWrite\b/.test(line));
+  assert.ok(
+    writes.some((line) => line.includes('`$fill`')),
+    `a values file of markers only:\n${writes.join('\n')}`,
+  );
+  assert.ok(
+    writes.some((line) => line.includes('SKELETON')),
+    `a behaviour file with its first line:\n${writes.join('\n')}`,
+  );
+  assert.ok(
+    lines.some(
+      (line) => line.includes('earlier work') && line.includes('Read') && line.includes('Edit'),
+    ),
+    text,
+  );
+});
+
+test('the progress line is the first of the rules', () => {
+  const [first = ''] = rulesOf(handBrief());
+  assert.ok(first.includes(`${DIR}/briefs/progress-1.json`), first);
+});
+
+test('a brief asks no filling of a values file whose every member has a value, and still names it', () => {
+  const values = JSON.stringify({ Default: { _hasFocus: false } }, null, 2);
+  const issues = [{ path: 'components.2.examples.0', message: WIDER }];
+  const text = briefOf([{ component: handComponent('Chip'), values, issues }]);
+  const file = `\`${DIR}/components/Chip.values.json\``;
+  assert.ok(!text.includes(`Fill ${file}`), text);
+  assert.ok(text.includes(`${file} gives every member a value`), text);
+  assert.ok(text.includes(WIDER), text);
 });

@@ -65,6 +65,7 @@ export function component(name: string, extra: Partial<CompiledComponent> = {}):
     definitions: [],
     sheet: `components/${name}.css`,
     uses: [],
+    styledBy: [],
     file: 'fesm2022/acme-ng.mjs',
     ...extra,
   };
@@ -106,12 +107,17 @@ export const behaviourSkeleton = (name: string, members: string[]): string =>
     '',
   ].join('\n');
 
-/** The skeleton of a values file: each example's title with a null for each member. */
+/** The marker the skeleton writes for a member not filled yet. */
+export const fillMarker = (member: string): { $fill: string } => ({
+  $fill: `${member} as the view reads it`,
+});
+
+/** The skeleton of a values file: each example's title with a fill marker for each member. */
 export const valuesSkeleton = (examples: Record<string, string[]>): string => {
   const shape = Object.fromEntries(
     Object.entries(examples).map(([title, members]) => [
       title,
-      Object.fromEntries(members.map((member) => [member, null])),
+      Object.fromEntries(members.map((member) => [member, fillMarker(member)])),
     ]),
   );
   return `${JSON.stringify(shape, null, 2)}\n`;
