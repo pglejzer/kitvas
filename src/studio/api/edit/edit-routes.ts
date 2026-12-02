@@ -175,6 +175,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
       const raw = liveCodeFindings({
         files,
         catalog: kit.kit.components,
+        helpers: new Set(kit.kit.helpers.map((helper) => helper.name)),
         iconPackage: iconPackageOf(kit.kit),
         tokens: new Set(kit.tokens.map((token) => cssVarName(token.path))),
         sizes: kit.tokens.flatMap((token) =>

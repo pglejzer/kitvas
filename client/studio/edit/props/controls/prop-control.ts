@@ -16,6 +16,8 @@ export type PropFacts = {
   type: string;
   /** An enum's or union's values, in the catalog's order. */
   values?: readonly string[] | undefined;
+  /** An enum that takes any other value of its kind too. */
+  open?: boolean | undefined;
   /** The prop as the tag writes it; left out when the tag does not write it. */
   written?: WrittenProp | undefined;
 };
@@ -35,8 +37,10 @@ export function controlOf(prop: PropFacts): PropControl {
     const options = [...(prop.values ?? [])];
     if (options.length === 0) return { kind: 'static' };
     const kind = options.length <= MAX_CHIPS ? 'chips' : 'list';
-    // A union takes any other value too: the values are choices, not all there is.
-    return prop.type === 'union' ? { kind, options, free: true } : { kind, options };
+    // A union or an open enum takes any other value too: the values are choices, not all there is.
+    return prop.type === 'union' || prop.open === true
+      ? { kind, options, free: true }
+      : { kind, options };
   }
   if (prop.type === 'boolean') return { kind: 'switch' };
   if (prop.type === 'string' || prop.type === 'number') return { kind: 'field', type: prop.type };

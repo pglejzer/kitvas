@@ -91,6 +91,8 @@ function layoutOf(view: TagView, text: string | undefined): Layout {
 function literalFits(prop: CatalogProp, value: PropValue): boolean {
   switch (prop.type) {
     case 'enum':
+      // An open enum takes any value of its kind besides the ones it names.
+      if (prop.open === true) return value.kind === 'string' || value.kind === 'number';
       if (value.kind !== 'string') return false;
       return prop.values === undefined || prop.values.includes(value.value);
     case 'string':

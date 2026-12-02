@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { editState, tokenOptions, versionTailwind } from '../../../src/edit/app/edit-state.ts';
+import {
+  editState,
+  kitIcons,
+  kitNames,
+  tokenOptions,
+  versionTailwind,
+} from '../../../src/edit/app/edit-state.ts';
 import { themeOrDefault, utilityOverrides } from '../../../src/edit/domain/style/utilities.ts';
 import { loadKit } from '../../../src/kit/index.ts';
 import type { TailwindTheme } from '../../../src/shared/index.ts';
@@ -103,4 +109,40 @@ test('no board file: the state has no thing and no ETag for it', () => {
   const state = editState({ drafts: store, kits: builtinKits(), etag }, 'shop');
   assert.deepEqual(state.things, []);
   assert.equal(BOARD in state.etags, false);
+});
+
+test("the kit's names hold its helpers, and its icons are those its examples take from its package", () => {
+  const base = loadKit(builtinKits(), 'kitvas-ui');
+  const button = base.kit.components.find((component) => component.name === 'Button');
+  assert.ok(button);
+  const example = {
+    title: 'Settings',
+    code: '<Button><GearGlyph /></Button>',
+    imports: ['Button', 'GearGlyph', 'notify'],
+  };
+  const kit = {
+    ...base.kit,
+    components: [{ ...button, examples: [example] }],
+    helpers: [
+      {
+        name: 'notify',
+        import: { from: '@acme/ui', name: 'notify' },
+        kind: 'function' as const,
+        description: 'Shows a short note.',
+      },
+    ],
+    icons: {
+      source: 'package' as const,
+      package: '@acme/glyphs',
+      pattern: 'named-import' as const,
+      importPath: '@acme/glyphs',
+      searchable: true,
+    },
+  };
+  const loaded = { ...base, kit };
+  assert.ok(kitNames(loaded).has('notify'));
+  assert.ok(!kitNames(loaded).has('GearGlyph'));
+  assert.deepEqual(kitIcons(loaded), { from: '@acme/glyphs', names: new Set(['GearGlyph']) });
+  // The kitvas UI kit draws its icons with its own component: no package to import from.
+  assert.equal(kitIcons(base), null);
 });

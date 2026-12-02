@@ -12,6 +12,8 @@ import {
 import {
   cssVarName,
   formatTokenValue,
+  iconImports,
+  iconPackageOf,
   type KitComponent,
   type KitStore,
   type LoadedKit,
@@ -62,10 +64,28 @@ export function editKit(kits: KitStore, id: string): LoadedKit | null {
 
 /** The component names of a kit (the project's additions and the icon component included). */
 export function kitNames(loaded: LoadedKit | null): ReadonlySet<string> {
-  const names = new Set(loaded?.kit.components.map((component) => component.name) ?? []);
+  const names = new Set([
+    ...(loaded?.kit.components.map((component) => component.name) ?? []),
+    ...(loaded?.kit.helpers.map((helper) => helper.name) ?? []),
+  ]);
   const icons = loaded?.kit.icons;
   if (icons?.source === 'component') names.add(icons.component);
   return names;
+}
+
+/**
+ * The icons the kit's own examples import by name from its icon package, and that package: what an
+ * inserted example needs imported besides `@kit`. Null for a kit whose icons come from no package.
+ */
+export function kitIcons(
+  loaded: LoadedKit | null,
+): { from: string; names: ReadonlySet<string> } | null {
+  const from = loaded === null ? null : iconPackageOf(loaded.kit);
+  if (loaded === null || from === null) return null;
+  const names = loaded.kit.components.flatMap((component) =>
+    component.examples.flatMap((example) => iconImports(loaded.kit, example.imports)),
+  );
+  return { from, names: new Set(names) };
 }
 
 /** `Card.Header` is the part `Header` of `Card`: the catalog entry is `Card`. */
@@ -91,20 +111,24 @@ export function tokenOptions(
   const aliases = tailwind?.aliases ?? {};
   return (
     kit.tokens
-      .map((token): TokenOption => {
+      .flatMap((token): TokenOption[] => {
+        // The editor writes no shadow and no easing, so their tokens are offered nowhere.
+        if (token.type === 'shadow' || token.type === 'cubicBezier') return [];
         const path = token.path.join('.');
         const mapped = Object.hasOwn(cssVarMap, path) ? cssVarMap[path] : undefined;
         const aliased = mapped !== undefined && Object.hasOwn(aliases, mapped);
         const native = aliased ? aliases[mapped] : mapped;
         const utility = native === undefined ? undefined : themeKeyOf(native);
-        return {
-          var: cssVarName(token.path),
-          path,
-          type: token.type,
-          css: formatTokenValue(token),
-          added: added.has(path),
-          ...(utility === undefined ? {} : { utility }),
-        };
+        return [
+          {
+            var: cssVarName(token.path),
+            path,
+            type: token.type,
+            css: formatTokenValue(token),
+            added: added.has(path),
+            ...(utility === undefined ? {} : { utility }),
+          },
+        ];
       })
       // A name too long for an edit operation could never be written, so it is not offered.
       .filter((option) => TOKEN_VAR.test(option.var))

@@ -197,19 +197,36 @@ type PropRow = {
 
 /** One prop's control, by `controlOf`: chips, a list, a switch, a text or a number field. */
 function propControl(prop: PropRow, control: PropControl): HTMLElement {
+  const { raw } = prop;
   const choices = choiceControl(prop, control);
   if (!('free' in control)) return choices;
-  // A union takes any other value too: a free field after its choices, holding a value off the list.
-  const { name, raw, set } = prop;
+  // A union or an open enum takes any other value too: "Custom…" opens a field after the choices.
   const own = typeof raw === 'string' && !control.options.includes(raw) ? raw : '';
-  const typed = textControl({
-    label: text('props.custom.label', { property: name }),
-    value: own,
-    onCommit: (value) => set({ kind: 'string', value }),
-  });
   const both = el('div', 'props-union');
-  both.append(choices, typed);
+  both.append(choices, customField(prop, own));
   return both;
+}
+
+/** "Custom…" and the typed field it opens, open at once when the value in force is off the list. */
+function customField(prop: PropRow, own: string): HTMLElement {
+  const typed = textControl({
+    label: text('props.custom.label', { property: prop.name }),
+    value: own,
+    onCommit: (value) => prop.set({ kind: 'string', value }),
+  });
+  typed.hidden = own === '';
+  const button = el('button', 'k-btn props-act', text('props.custom'));
+  button.type = 'button';
+  button.dataset.control = 'custom';
+  button.setAttribute('aria-expanded', String(own !== ''));
+  button.addEventListener('click', () => {
+    typed.hidden = !typed.hidden;
+    button.setAttribute('aria-expanded', String(!typed.hidden));
+    if (!typed.hidden) typed.focus();
+  });
+  const root = el('div', 'props-union');
+  root.append(button, typed);
+  return root;
 }
 
 function choiceControl(prop: PropRow, control: PropControl): HTMLElement {
@@ -275,7 +292,7 @@ export function propRows(env: Env): HTMLElement[] {
     const written = single ? inspected.props.find((prop) => prop.name === name) : undefined;
     const shared = single ? undefined : sharedProp(views, name);
     const kind = def?.type ?? (written?.kind === 'literal' ? written.value.kind : 'other');
-    const control = controlOf({ type: kind, values: def?.values, written });
+    const control = controlOf({ type: kind, values: def?.values, open: def?.open, written });
     if (!written && !EDITABLE.has(kind) && control.kind === 'static') continue;
     if (!single && def === undefined) continue;
     const key = `prop:${name}`;

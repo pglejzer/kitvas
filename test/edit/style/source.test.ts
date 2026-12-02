@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tokenOptions } from '../../../src/edit/app/edit-state.ts';
 import {
   PROP_FOR,
   type SourceInput,
@@ -21,9 +22,7 @@ import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 type Component = NonNullable<SourceInput['component']>;
 
 const base = requireKit(createFolderKitStore(join(PLUGIN_ROOT, 'kits')), 'kitvas-ui');
-const baseGroups = tokenGroupsOf(
-  base.tokens.map((token) => ({ path: token.path.join('.'), type: token.type })),
-);
+const baseGroups = tokenGroupsOf(tokenOptions(base));
 
 /** A kitvas UI catalog component as the kit loads it, so its type is checked against the input too. */
 function baseComponent(name: string): Component {

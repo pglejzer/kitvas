@@ -117,6 +117,57 @@ test('at All widths, Default the props are edited and no line says they are lock
   assert.deepEqual(rowKeys(rows), ['prop:variant', 'prop:size']);
 });
 
+const CHIP: Inspect = {
+  ...BUTTON,
+  tag: 'Chip',
+  props: [],
+  component: {
+    name: 'Chip',
+    takesClassName: true,
+    props: [
+      { name: 'size', type: 'enum', values: ['sm', 'md'], open: true },
+      { name: 'tags', type: 'union', values: ['a', 'b'] },
+      { name: 'ranges', type: 'array' },
+    ],
+  },
+} as unknown as Inspect;
+
+const ANY: StyleContext = { width: null, state: null, option: null };
+
+test('an open enum and a union with values have a row, written or not; an unwritten array has none', () => {
+  const rows = drawn(envAt(ANY, CHIP));
+  assert.deepEqual(rowKeys(rows), ['prop:size', 'prop:tags']);
+});
+
+test('an array prop the tag writes shows it as code and no Custom…', () => {
+  const written: Inspect = {
+    ...CHIP,
+    props: [{ name: 'ranges', kind: 'expr', source: ' [1, 2] ' }],
+  };
+  const rows = drawn(envAt(ANY, written));
+  const row = rows.find((one) => one.dataset.row === 'prop:ranges');
+  assert.ok(row);
+  assert.equal(
+    seen(row).some((one) => one.startsWith('props.custom')),
+    false,
+  );
+});
+
+test('an open enum shows Custom…; a closed enum does not', () => {
+  const rows = drawn(envAt(ANY, CHIP));
+  const row = rows.find((one) => one.dataset.row === 'prop:size');
+  assert.ok(row);
+  assert.equal(
+    seen(row).some((one) => one.startsWith('props.custom')),
+    true,
+  );
+  const closed = drawn(envAt({ width: null, state: null, option: null }));
+  assert.equal(
+    closed.flatMap(seen).some((one) => one.startsWith('props.custom')),
+    false,
+  );
+});
+
 test('an element without a prop has no line at any width', () => {
   const div: Inspect = { ...BUTTON, tag: 'div', component: null, props: [], text: null };
   assert.deepEqual(drawn(envAt(AT_1280, div)), []);

@@ -157,6 +157,7 @@ export const InspectSchema = z.strictObject({
           name: z.string(),
           type: z.string(),
           values: z.array(z.string()).optional(),
+          open: z.boolean().optional(),
           default: z.union([z.string(), z.number(), z.boolean()]).optional(),
         }),
       ),
