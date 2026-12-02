@@ -1,5 +1,6 @@
 // Public API of the shared module.
 
+export * from './async/pool.ts';
 export * from './deps/deps.ts';
 export * from './deps/zod.ts';
 export * from './env/host.ts';
