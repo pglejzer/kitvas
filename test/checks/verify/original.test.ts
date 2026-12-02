@@ -293,6 +293,52 @@ test('an example that stands in a page the component is not always on is a findi
   assert.deepEqual(alone.result.issues, []);
 });
 
+test('a package code kit reads no project texts', async () => {
+  const loaded = codeLoaded((json) => {
+    json.source = {
+      type: 'code',
+      package: '@acme/ng',
+      version: '3.1.0',
+      styles: ['src/app.css'],
+      urls: [],
+    };
+    const [button] = json.components as {
+      examples: { around?: unknown }[];
+      project: unknown;
+    }[];
+    if (!button?.examples[0]) return;
+    button.project = { package: '@acme/ng', name: 'app-button', styles: ['src/button.css'] };
+    button.examples[0].around = [{ tag: 'div', attributes: { class: 'profile-page' } }];
+  });
+  const fs = memoryFs();
+  fs.writeText(join(loaded.dir, 'originals', 'Button.1.html'), ORIGINAL_MARKUP);
+  // A page of the project that uses the tag elsewhere: a kit of a folder would name it (W42).
+  fs.writeText(
+    join(PROJECT, 'src', 'components', 'article.html'),
+    '<div class="article-page"><app-button></app-button></div>',
+  );
+  const listed: string[] = [];
+  const result = await originalStep({
+    loaded,
+    build: catalog({ shown: ['Button.1'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(fakeBundler(), loaded.kit),
+    measure: fakeMeasure().measure,
+    projectStyles: fakeStyles().styles,
+    fs: {
+      ...fs,
+      listFiles: (dir) => {
+        listed.push(dir);
+        return fs.listFiles(dir);
+      },
+    },
+  });
+  assert.deepEqual(listed, []);
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.state, 'passed');
+  assert.equal(result.originals.length, 1);
+});
+
 test('frames that do not match', async () => {
   const measure = fakeMeasure((input) =>
     measured({

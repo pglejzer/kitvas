@@ -41,10 +41,12 @@ export function projectIssues(files: ProjectFiles, loaded: LoadedKit): KitIssue[
     }
   };
 
-  if (kit.source.type === 'repo' || kit.source.type === 'code') {
-    checkPath(kit.source.path, 'source.path');
+  // A `repo` kit names a folder, an `npm` kit a package, a `code` kit one of the two.
+  const { source } = kit;
+  if ('path' in source && source.path !== undefined) checkPath(source.path, 'source.path');
+  if ('package' in source && source.package !== undefined) {
+    checkPackage(source.package, 'source.package');
   }
-  if (kit.source.type === 'npm') checkPackage(kit.source.package, 'source.package');
   const tailwind = kit.runtime.styles.tailwind;
   if (tailwind) checkPath(tailwind.entry, 'runtime.styles.tailwind.entry');
   for (const target of importTargets(kit)) {

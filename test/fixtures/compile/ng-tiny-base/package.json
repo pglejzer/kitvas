@@ -1,0 +1,11 @@
+{
+  "name": "ng-tiny-base",
+  "version": "1.0.0",
+  "type": "module",
+  "module": "./fesm2022/ng-tiny-base.mjs",
+  "exports": {
+    ".": {
+      "default": "./fesm2022/ng-tiny-base.mjs"
+    }
+  }
+}

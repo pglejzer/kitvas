@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitWriter } from '../../src/kit/adapters/folder-writer.ts';
 import { createProjectFiles } from '../../src/kit/adapters/project-files.ts';
-import { loadKit, type NewKitDeps, newKit } from '../../src/kit/index.ts';
+import { loadKit, type NewKitDeps, newCompiledKit, newKit } from '../../src/kit/index.ts';
+import type { KitCompiler } from '../../src/kit/ports/kit-compiler.ts';
 import { KitvasError, projectKitsDir } from '../../src/shared/index.ts';
+import { fakeCompiler, handCompiled, PACKAGE, VERSION } from './compile/fixtures.ts';
 import {
   type FakePackage,
   layeredStore,
@@ -193,4 +195,75 @@ test('Tailwind 2 is refused for the project folder and for packages that use it'
 
   const v4 = tempProject({ 'src/ds/Button.tsx': '' }, { tailwindcss: { version: '4.3.5' } });
   assert.equal(newKit(deps(v4), 'firma', { type: 'repo', value: 'src/ds' }).id, 'firma');
+});
+
+const compiledDeps = (project: string, compiler: KitCompiler) => ({
+  ...deps(project),
+  compiler,
+  project,
+});
+
+const NG = { type: 'code', value: PACKAGE, package: true } as const;
+
+test('a package code kit is compiled at once', async () => {
+  const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiler = fakeCompiler(handCompiled());
+  const created = await newCompiledKit(compiledDeps(project, compiler), 'ng', NG);
+  const dir = join(projectKitsDir(project), 'ng');
+
+  const source = { type: 'code', package: PACKAGE, version: VERSION, styles: [], urls: [] };
+  assert.equal(created.id, 'ng');
+  assert.equal(created.path, dir);
+  assert.deepEqual(created.source, source);
+  assert.deepEqual(created.skipped, []);
+  assert.deepEqual(created.compiled.counts, { done: 1, behaviour: 1, look: 1, notCompiled: 1 });
+  assert.ok(compiler.calls.length > 0);
+  for (const call of compiler.calls) assert.deepEqual([call.project, call.pkg], [project, PACKAGE]);
+
+  const kit = readKitJson(project, 'ng') as { source: unknown; components: { name: string }[] };
+  assert.deepEqual(kit.source, {
+    ...source,
+    styles: ['.kitvas/kits/ng/styles/compiled/Typography.css'],
+  });
+  assert.deepEqual(
+    kit.components.map((component) => component.name),
+    ['Button', 'Checkbox', 'Chip'],
+  );
+  assert.equal(readFileSync(join(dir, 'json', 'tokens.json'), 'utf8'), '{}\n');
+  assert.ok(existsSync(join(dir, 'components', 'Button.tsx')));
+  // Compiled whole, the kit loads with no contract issue.
+  assert.deepEqual(loadKit(layeredStore(project), 'ng').issues, []);
+});
+
+test('code:npm: naming a package no front end reads is refused before any file is written', async () => {
+  const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
+  await assert.rejects(
+    async () => newCompiledKit(compiledDeps(project, fakeCompiler(undefined)), 'ng', NG),
+    fails('KIT_SOURCE_INVALID', {
+      detail:
+        'kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.',
+    }),
+  );
+  assert.equal(existsSync(join(projectKitsDir(project), 'ng')), false);
+});
+
+test('a code package that is not installed, or no package name, is refused before the compile', async () => {
+  const project = tempProject({}, REACT);
+  const compiler = fakeCompiler(handCompiled());
+  await assert.rejects(
+    async () => newCompiledKit(compiledDeps(project, compiler), 'ng', NG),
+    fails('KIT_PACKAGE_MISSING', { name: PACKAGE }),
+  );
+  await assert.rejects(
+    async () =>
+      newCompiledKit(compiledDeps(project, compiler), 'ng', { ...NG, value: 'Not A Package' }),
+    fails('KIT_SOURCE_INVALID'),
+  );
+  // An id that is taken is refused as for any other source.
+  await assert.rejects(
+    async () => newCompiledKit(compiledDeps(project, compiler), 'tiny', NG),
+    fails('KIT_EXISTS', { id: 'tiny', where: 'built-in' }),
+  );
+  assert.deepEqual(compiler.calls, []);
+  assert.equal(existsSync(join(projectKitsDir(project), 'ng')), false);
 });

@@ -1,5 +1,7 @@
 // Public API of the kit module. Adapters are wired in src/main.ts, not exported here.
 
+export { type BriefKitDeps, type BriefReport, briefKit } from './app/brief-kit.ts';
+export { type CompileKitDeps, type CompileReport, compileKit } from './app/compile-kit.ts';
 export * from './app/craft-add.ts';
 export * from './app/describe.ts';
 export * from './app/detect.ts';
@@ -24,6 +26,7 @@ export * from './domain/rules.ts';
 export * from './domain/sources.ts';
 export * from './domain/themes.ts';
 export * from './domain/tokens.ts';
+export type * from './ports/kit-compiler.ts';
 export type * from './ports/kit-store.ts';
 export type * from './ports/kit-writer.ts';
 export type * from './ports/project-files.ts';

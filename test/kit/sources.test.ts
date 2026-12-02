@@ -376,6 +376,39 @@ test('code:<folder> is a source flag', () => {
   assert.equal(parseSourceFlag('code:./'), undefined);
 });
 
+test('code:npm: names a package', () => {
+  assert.deepEqual(parseSourceFlag('code:npm:@acme/ng'), {
+    type: 'code',
+    value: '@acme/ng',
+    package: true,
+  });
+  // A package name is kept as written, as after npm:.
+  assert.deepEqual(parseSourceFlag(' code:npm: @acme/ng/core '), {
+    type: 'code',
+    value: '@acme/ng/core',
+    package: true,
+  });
+  assert.equal(parseSourceFlag('code:npm:'), undefined);
+  // A folder of the project is still a folder, whatever its name.
+  assert.deepEqual(parseSourceFlag('code:src/npm'), { type: 'code', value: 'src/npm' });
+});
+
+test('a package code kit imports its own files and has no source issue', () => {
+  const kit = kitOf({
+    ...webKitJson(),
+    source: { type: 'code', package: '@acme/ng', version: '3.1.0' },
+  });
+  assert.deepEqual(kit.source, {
+    type: 'code',
+    package: '@acme/ng',
+    version: '3.1.0',
+    styles: [],
+    urls: [],
+  });
+  assert.deepEqual(sourceIssues(kit), []);
+  assert.equal(componentKind(kit, 'components/Button'), 'kit');
+});
+
 test('a code kit may import a project style file, and nothing else of the project', () => {
   const raw = codeKitJson();
   const runtime = raw.runtime as { styles: { imports: string[] }; providers?: unknown };

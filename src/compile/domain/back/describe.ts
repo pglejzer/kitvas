@@ -1,0 +1,313 @@
+// The back end's answer for a package: each component of its IR as plain data for the kit, and the
+// files of the components its users can reach, as text.
+
+import type { Ir, IrComponent, IrNode, IrOpen, IrState } from '../ir.ts';
+import { stateOf } from '../ir.ts';
+import { behaviourOf } from './behaviour.ts';
+import type { Example } from './examples.ts';
+import { examplesOf, openValues } from './examples.ts';
+import type { Catalog } from './names.ts';
+import { childLists, eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
+import { literal } from './original.ts';
+import { RUNTIME } from './runtime.ts';
+import { takesChildren, viewOf } from './view.ts';
+
+/** The first line of a behaviour skeleton nobody filled: a file that starts with it is written again. */
+export const SKELETON =
+  '// SKELETON: not filled yet. Remove this line when every member is written.';
+
+/** A file of the kit, by its path from the kit's folder. */
+export type CompiledFile = { path: string; text: string };
+
+export type CompiledProp = {
+  name: string;
+  type: 'boolean' | 'number' | 'string' | 'enum' | 'node' | 'callback';
+  values?: string[];
+  default?: string | number | boolean;
+};
+
+export type CompiledExample = {
+  title: string;
+  code: string;
+  imports: string[];
+  /** The original's markup, or null with the reason in `notCompared`. */
+  original: string | null;
+  notCompared: string | null;
+};
+
+/** An open member, once for each way it is read. */
+export type CompiledOpen = {
+  name: string;
+  readBy: IrOpen['readBy'];
+  where: string;
+  look: boolean;
+  called: boolean;
+  rest?: string | number | boolean | null;
+  source: string;
+};
+
+export type CompiledComponent = {
+  name: string;
+  selector: string;
+  exported: boolean;
+  state: IrState;
+  /** The IR's reason it is not compiled; null when it is. */
+  why: string | null;
+  /** The template nodes and bindings written with nothing open, of all; 1 when it has none. */
+  share: number;
+  /** `role`: the host's static `role` attribute. */
+  host: { tags: string[]; role: string | null };
+  /** The input, select, textarea and button elements its template draws. */
+  controls: string[];
+  /** The source scopes its sheet to it. */
+  scoped: boolean;
+  props: CompiledProp[];
+  /** Two-way pairs (W38): the entry's `state`. */
+  pairs: { value: string; onChange: string }[];
+  examples: CompiledExample[];
+  /** The titles of the examples the cap of three left out. */
+  leftOut: string[];
+  open: CompiledOpen[];
+  definitions: { name: string; text: string }[];
+  /** `components/<Name>.css` when it has a sheet of its own. */
+  sheet: string | null;
+  /** The components it draws or takes a sheet from, and theirs, each once. */
+  uses: string[];
+  /** The declaration's file in the package, for grouping. */
+  file: string;
+};
+
+export type Compiled = {
+  source: { package: string; version: string };
+  components: CompiledComponent[];
+  /** Sorted by path. */
+  files: CompiledFile[];
+  /** `styles/compiled/<Name>.css` of each sheet-only declaration, in IR order. */
+  sheets: string[];
+  skipped: { name: string; why: string }[];
+};
+
+const cssOf = (component: IrComponent): string => component.styles.join('\n').trim();
+
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A part with no sheet of its own is styled by the sheets that name its host's classes. */
+function ownersOf(component: IrComponent, all: IrComponent[]): IrComponent[] {
+  if (component.host.classes.length === 0) return [];
+  const tests = component.host.classes.map((name) => new RegExp(`\\.${escaped(name)}(?![\\w-])`));
+  return all
+    .filter((other) => other !== component && tests.some((test) => test.test(cssOf(other))))
+    .slice(0, 3);
+}
+
+const CONTROLS = new Set(['input', 'select', 'textarea', 'button']);
+
+function controlsOf(list: IrNode[], into: string[] = []): string[] {
+  for (const node of list) {
+    if (
+      (node.kind === 'element' || node.kind === 'component') &&
+      CONTROLS.has(node.tag) &&
+      !into.includes(node.tag)
+    )
+      into.push(node.tag);
+    for (const children of childLists(node)) controlsOf(children, into);
+  }
+  return into;
+}
+
+/** The props of the kit's entry: the inputs, the tag, the slots, the children and the events. */
+function propsOf(component: IrComponent): CompiledProp[] {
+  const names = propNames(component);
+  const look = lookProps(component);
+  const inputs = component.props.flatMap((prop): CompiledProp[] => {
+    const name = names.get(prop.name) ?? prop.name;
+    const initial = literal(prop.initial);
+    const compared = [...(look.get(prop.name) ?? [])];
+    if (prop.kind === 'boolean') {
+      const first = typeof initial === 'boolean' ? { default: initial } : {};
+      return [{ name, type: 'boolean', ...first }];
+    }
+    if (prop.kind === 'number') {
+      const first = typeof initial === 'number' ? { default: initial } : {};
+      return [{ name, type: 'number', ...first }];
+    }
+    const first = typeof initial === 'string' ? { default: initial } : {};
+    if (compared.length > 0) {
+      const values = [...new Set([...(typeof initial === 'string' ? [initial] : []), ...compared])];
+      return [{ name, type: 'enum', values, ...first }];
+    }
+    // A value of a kind the source does not say, compared with nothing: not offered to the editor.
+    return prop.kind === 'string' ? [{ name, type: 'string', ...first }] : [];
+  });
+  const tags = component.host.tags;
+  const tag: CompiledProp[] =
+    tags.length > 1 ? [{ name: 'tag', type: 'enum', values: tags, default: tags[0] ?? 'div' }] : [];
+  const slots = component.slots.flatMap((slot): CompiledProp[] =>
+    slot.name === null ? [] : [{ name: slotProp(slot.name), type: 'node' }],
+  );
+  const children: CompiledProp[] = takesChildren(component)
+    ? [{ name: 'children', type: 'node' }]
+    : [];
+  const events = component.events.map(
+    (event): CompiledProp => ({ name: eventName(event.source), type: 'callback' }),
+  );
+  return [...inputs, ...tag, ...slots, ...children, ...events];
+}
+
+function pairsOf(component: IrComponent): CompiledComponent['pairs'] {
+  const names = propNames(component);
+  return component.state.flatMap(({ prop, event }) => {
+    const output = component.events.find((one) => one.name === event);
+    const value = names.get(prop);
+    return output === undefined || value === undefined
+      ? []
+      : [{ value, onChange: eventName(output.source) }];
+  });
+}
+
+function openOf(component: IrComponent): CompiledOpen[] {
+  const members = openMembers(component);
+  return component.open.map((entry) => {
+    const known = members.get(entry.name);
+    return {
+      name: entry.name,
+      readBy: entry.readBy,
+      where: entry.where,
+      look: entry.look,
+      called: known?.called ?? false,
+      ...(known?.rest === undefined ? {} : { rest: known.rest }),
+      source: entry.source,
+    };
+  });
+}
+
+/** The values file's skeleton: a null for each open member each example reads; null for none. */
+function valuesSkeleton(examples: Example[]): string | null {
+  const waiting = examples.filter((example) => example.read.length > 0);
+  if (waiting.length === 0) return null;
+  const skeleton = Object.fromEntries(
+    waiting.map((example) => [
+      example.title,
+      Object.fromEntries(example.read.map((member) => [member, null])),
+    ]),
+  );
+  return `${JSON.stringify(skeleton, null, 2)}\n`;
+}
+
+/**
+ * An IR as the kit's data and files. Each component its users can reach (the exported ones and
+ * what they draw or take a sheet from) gets its view, sheet, behaviour skeleton, and, when it is
+ * exported, its values skeleton and originals; `values` gives the text of a values file.
+ */
+export function describeIr(ir: Ir, values: (name: string) => string | undefined): Compiled {
+  const byName = new Map<string, IrComponent>();
+  for (const component of ir.components)
+    if (!byName.has(component.name)) byName.set(component.name, component);
+  const all = [...byName.values()];
+  // One that was not compiled has no view: a component that draws it draws its element as it is.
+  const catalog: Catalog = {
+    component(name) {
+      const found = byName.get(name);
+      return found === undefined || stateOf(found) === 'not-compiled' ? undefined : found;
+    },
+  };
+
+  const views = new Map<string, string>();
+  const parts = new Map<string, IrComponent[]>();
+  for (const component of all) {
+    if (stateOf(component) === 'not-compiled') continue;
+    const own = cssOf(component) !== '';
+    const owners = own ? [] : ownersOf(component, all);
+    const sheets = own ? [`${component.name}.css`] : owners.map((owner) => `${owner.name}.css`);
+    const from = `${ir.source.package} ${ir.source.version}, ${component.origin.file}`;
+    const view = viewOf(component, catalog, sheets, from);
+    views.set(component.name, view.code);
+    parts.set(component.name, [...view.draws.flatMap((name) => byName.get(name) ?? []), ...owners]);
+  }
+  const usesOf = (component: IrComponent): string[] => {
+    const found: string[] = [];
+    const visit = (one: IrComponent): void => {
+      for (const part of parts.get(one.name) ?? []) {
+        if (part.name === component.name || found.includes(part.name)) continue;
+        found.push(part.name);
+        visit(part);
+      }
+    };
+    visit(component);
+    return found;
+  };
+
+  const reached = new Set(
+    all.filter((one) => one.exported).flatMap((one) => [one.name, ...usesOf(one)]),
+  );
+  const files = new Map<string, string>([['components/compiled.ts', RUNTIME]]);
+  const components = all.map((component): CompiledComponent => {
+    const name = component.name;
+    const state = stateOf(component);
+    const css = cssOf(component);
+    const shown =
+      component.exported && state !== 'not-compiled'
+        ? examplesOf(component, catalog, openValues(values(name)))
+        : { examples: [], leftOut: [] };
+    if (reached.has(name)) {
+      if (css !== '') files.set(`components/${name}.css`, `${css}\n`);
+      const view = views.get(name);
+      if (view !== undefined) files.set(`components/${name}.tsx`, view);
+      const behaviour = state === 'not-compiled' ? null : behaviourOf(component);
+      if (behaviour !== null)
+        files.set(`components/${name}.behaviour.ts`, `${SKELETON}\n${behaviour}`);
+      const skeleton = valuesSkeleton(shown.examples);
+      if (skeleton !== null) files.set(`components/${name}.values.json`, skeleton);
+      shown.examples.forEach((example, index) => {
+        if (example.original !== null)
+          files.set(`originals/${name}.${index + 1}.html`, `${example.original}\n`);
+      });
+    }
+    const { parts: counted, written } = component.counts;
+    return {
+      name,
+      selector: component.selector,
+      exported: component.exported,
+      state,
+      why:
+        component.why ??
+        (state === 'not-compiled'
+          ? 'its whole template is one part the compiler cannot read'
+          : null),
+      share: counted === 0 ? 1 : written / counted,
+      host: { tags: component.host.tags, role: component.host.attributes.role ?? null },
+      controls: controlsOf(component.template),
+      scoped: component.scoping !== 'none',
+      props: propsOf(component),
+      pairs: pairsOf(component),
+      examples: shown.examples.map(({ title, code, original, notCompared }) => ({
+        title,
+        code,
+        imports: [name],
+        original,
+        notCompared,
+      })),
+      leftOut: shown.leftOut,
+      open: openOf(component),
+      definitions: component.definitions,
+      sheet: css === '' ? null : `components/${name}.css`,
+      uses: usesOf(component),
+      file: component.origin.file,
+    };
+  });
+
+  const sheets = ir.sheets.map((sheet) => {
+    const path = `styles/compiled/${sheet.name}.css`;
+    files.set(path, `${sheet.css.trim()}\n`);
+    return path;
+  });
+  return {
+    source: ir.source,
+    components,
+    files: [...files]
+      .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))
+      .map(([path, text]) => ({ path, text })),
+    sheets,
+    skipped: ir.skipped,
+  };
+}

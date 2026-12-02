@@ -1,0 +1,139 @@
+// The component IR: a front end writes it from one technology, the back end reads it and writes
+// React. It names no technology: no word of the source is in a field or a value, other than in
+// `source` and `definitions` texts.
+
+export const IR_VERSION = 1;
+/** The name an expression reads the host element's tag by (lower case): `$tag === 'a'`. */
+export const HOST_TAG = '$tag';
+
+export type Ir = {
+  version: 1;
+  source: { package: string; version: string };
+  components: IrComponent[];
+  /** The styles of a declaration with nothing to draw (a style loader): every page loads them. */
+  sheets: { name: string; css: string }[];
+  skipped: { name: string; why: string }[];
+};
+
+export type IrComponent = {
+  name: string;
+  selector: string;
+  origin: { file: string; kind: 'component' | 'directive' };
+  /** The source offers it to its users (in Angular: an entry point's export list). */
+  exported: boolean;
+  /** Why it is not compiled (a parse error's first line, or both versions); null when it is. */
+  why: string | null;
+  host: {
+    tags: string[];
+    classes: string[];
+    attributes: Record<string, string>;
+    bound: IrBinding[];
+    listeners: IrListener[];
+  };
+  props: {
+    name: string;
+    source: string;
+    kind: 'boolean' | 'number' | 'string' | 'unknown';
+    required: boolean;
+    initial: string | null;
+  }[];
+  events: { name: string; source: string }[];
+  /** Two-way pairs (W38): one value bound both ways. */
+  state: { prop: string; event: string }[];
+  slots: { name: string | null; select: string | null }[];
+  template: IrNode[];
+  styles: string[];
+  scoping: 'none' | 'emulated' | 'shadow';
+  open: IrOpen[];
+  /** Each open member's definition in its class or a base, at most 40 lines, in open order. */
+  definitions: { name: string; text: string }[];
+  /** For the compiled share: template nodes and bindings in all, and those written with nothing open. */
+  counts: { parts: number; written: number };
+};
+
+export type IrBinding = {
+  target: 'class' | 'attribute' | 'style' | 'property';
+  name: string;
+  value: IrExpr;
+};
+
+export type IrListener = { event: string; handler: IrExpr };
+
+type IrElement = {
+  tag: string;
+  attributes: Record<string, string>;
+  bound: IrBinding[];
+  listeners: IrListener[];
+  children: IrNode[];
+};
+
+export type IrNode =
+  | ({ kind: 'element' } & IrElement)
+  | ({ kind: 'component'; name: string } & IrElement)
+  | { kind: 'text'; value: string }
+  | { kind: 'value'; expr: IrExpr }
+  | { kind: 'if'; branches: { test: IrExpr | null; children: IrNode[] }[] }
+  | { kind: 'for'; item: string; of: IrExpr; children: IrNode[]; empty: IrNode[] }
+  | { kind: 'switch'; on: IrExpr; cases: { test: IrExpr | null; children: IrNode[] }[] }
+  | { kind: 'slot'; name: string | null; fallback: IrNode[] }
+  | { kind: 'fragment'; name: string; children: IrNode[] }
+  | { kind: 'draw'; fragment: string }
+  | { kind: 'unknown'; source: string };
+
+export type IrExpr =
+  | { kind: 'literal'; value: string | number | boolean | null }
+  /**
+   * `tag` is the tag the component's own element is drawn with. `rest` is the value at rest of an
+   * open member that is state: known, while how it changes is not.
+   */
+  | {
+      kind: 'read';
+      from: 'prop' | 'event' | 'local' | 'open' | 'tag';
+      name: string;
+      rest?: string | number | boolean | null;
+    }
+  | { kind: 'member'; object: IrExpr; name: string }
+  | { kind: 'call'; callee: IrExpr; args: IrExpr[] }
+  | { kind: 'unary'; op: string; arg: IrExpr }
+  | { kind: 'binary'; op: string; left: IrExpr; right: IrExpr }
+  | { kind: 'conditional'; test: IrExpr; yes: IrExpr; no: IrExpr }
+  | { kind: 'unknown'; source: string };
+
+/** A name the template or the host reads that is no prop, event or local of the component. */
+export type IrOpen = {
+  name: string;
+  source: string;
+  where: string;
+  /** The class or the attribute the binding sets (rule 11); null for any other read. */
+  sets: string | null;
+  readBy:
+    | 'class'
+    | 'attribute'
+    | 'style'
+    | 'property'
+    | 'condition'
+    | 'list'
+    | 'text'
+    | 'listener'
+    | 'directive';
+  /**
+   * False for `readBy: 'listener'` and `'directive'` (an input of a directive on the element that
+   * its host does not read): both change behaviour, never the look at rest. Also false (rule 11)
+   * for a binding of a class or an attribute that no sheet of the component names.
+   */
+  look: boolean;
+};
+
+/**
+ * done: nothing open. behaviour: every open entry has `look` false. look: one has `look` true.
+ * not-compiled: it has a `why`, or its template is one part the front end could not read.
+ */
+export type IrState = 'done' | 'behaviour' | 'look' | 'not-compiled';
+
+export function stateOf(component: IrComponent): IrState {
+  const [root, ...others] = component.template;
+  if (component.why !== null || (root?.kind === 'unknown' && others.length === 0))
+    return 'not-compiled';
+  if (component.open.length === 0) return 'done';
+  return component.open.some((entry) => entry.look) ? 'look' : 'behaviour';
+}

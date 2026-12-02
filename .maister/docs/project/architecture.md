@@ -27,6 +27,11 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 - **Location**: `src/kit/`, `kits/kitvas-ui/`
 - **Purpose**: the kit contract, tokens and themes, project kits and written kits; the built-in kit.
 
+### Compiler
+
+- **Location**: `src/compile/`
+- **Purpose**: turns an installed component package into an IR and the IR into kit files (ADR 0112). It imports nothing outside its folder and no package at run time; `src/kit/` hands it the package's files and the parser.
+
 ### Drafts
 
 - **Location**: `src/drafts/`

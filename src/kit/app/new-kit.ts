@@ -5,9 +5,11 @@ import { KitvasError } from '../../shared/index.ts';
 import { type Kit, KitSchema, type KitSource, PROJECT_PATH } from '../domain/contract.ts';
 import { GENERATED_ENTRY, generatedEntry } from '../domain/generated-entry.ts';
 import { isPackageSpecifier, majorVersion, packageOf, type SourceFlag } from '../domain/sources.ts';
+import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
+import { type CompileReport, compileInstalled, compileKit } from './compile-kit.ts';
 import {
   copyImages,
   type ImagePlan,
@@ -52,16 +54,25 @@ function refuseTaken(deps: NewKitDeps, id: string): void {
 
 type ProjectFlag = SourceFlag & { type: 'npm' | 'repo' };
 
+/** The installed package a specifier names. KIT_SOURCE_INVALID, KIT_PACKAGE_MISSING. */
+function installedPackage(
+  files: ProjectSetup,
+  specifier: string,
+): { name: string; version: string } {
+  if (!isPackageSpecifier(specifier)) {
+    throw new KitvasError('KIT_SOURCE_INVALID', {
+      detail: `"${specifier}" is not an npm package name`,
+    });
+  }
+  const name = packageOf(specifier);
+  const version = files.packageVersion(name);
+  if (version === undefined) throw new KitvasError('KIT_PACKAGE_MISSING', { name });
+  return { name, version };
+}
+
 function resolveSource(files: ProjectSetup, from: ProjectFlag): ProjectSource {
   if (from.type === 'npm') {
-    if (!isPackageSpecifier(from.value)) {
-      throw new KitvasError('KIT_SOURCE_INVALID', {
-        detail: `"${from.value}" is not an npm package name`,
-      });
-    }
-    const name = packageOf(from.value);
-    const version = files.packageVersion(name);
-    if (version === undefined) throw new KitvasError('KIT_PACKAGE_MISSING', { name });
+    const { name, version } = installedPackage(files, from.value);
     return { type: 'npm', package: name, version };
   }
   const path = from.value;
@@ -111,7 +122,8 @@ function skeleton(id: string, source: ProjectSource, files: ProjectSetup): Kit {
     schemaVersion: 1,
     id,
     name: id,
-    version: source.type === 'npm' ? source.version : '0.0.0',
+    // The installed version of an npm package or a compiled one.
+    version: ('version' in source ? source.version : undefined) ?? '0.0.0',
     source,
     framework: 'react',
     runtime: {
@@ -130,13 +142,8 @@ function skeleton(id: string, source: ProjectSource, files: ProjectSetup): Kit {
   };
 }
 
-/**
- * Creates `<project>/.kitvas/kits/<id>/` with kit.json, an empty json/tokens.json and
- * generated/kit.ts. Refuses an id that is taken (KIT_EXISTS), a package that is not installed
- * (KIT_PACKAGE_MISSING) and a folder that does not exist or leads outside the project, or a source
- * styled with Tailwind 2 or older (KIT_SOURCE_INVALID). What it writes is not validated: it is a skeleton.
- */
-export function newKit(deps: NewKitDeps, id: string, from: SourceFlag): NewKit {
+/** A kit id the contract takes and no kit has. KIT_INVALID, KIT_EXISTS. */
+function refuseId(deps: NewKitDeps, id: string): void {
   const checked = KitSchema.shape.id.safeParse(id);
   if (!checked.success) {
     throw new KitvasError('KIT_INVALID', {
@@ -145,6 +152,25 @@ export function newKit(deps: NewKitDeps, id: string, from: SourceFlag): NewKit {
     });
   }
   refuseTaken(deps, id);
+}
+
+/** Writes the skeleton: the token file, the entry, then kit.json, which makes the folder a kit. */
+function writeSkeleton(deps: NewKitDeps, kit: Kit, images: ImagePlan | undefined): void {
+  deps.kitWriter.writeText(kit.id, 'json/tokens.json', '{}\n');
+  if (images) copyImages(deps.kitWriter, deps.files, kit.id, images);
+  deps.kitWriter.writeText(kit.id, GENERATED_ENTRY, generatedEntry(kit).text);
+  // kit.json goes last: until it exists, the folder is not a kit.
+  deps.kitWriter.writeText(kit.id, 'kit.json', `${JSON.stringify(kit, null, 2)}\n`);
+}
+
+/**
+ * Creates `<project>/.kitvas/kits/<id>/` with kit.json, an empty json/tokens.json and
+ * generated/kit.ts. Refuses an id that is taken (KIT_EXISTS), a package that is not installed
+ * (KIT_PACKAGE_MISSING) and a folder that does not exist or leads outside the project, or a source
+ * styled with Tailwind 2 or older (KIT_SOURCE_INVALID). What it writes is not validated: it is a skeleton.
+ */
+export function newKit(deps: NewKitDeps, id: string, from: SourceFlag): NewKit {
+  refuseId(deps, id);
   let source: ProjectSource;
   let images: ImagePlan | undefined;
   if (from.type === 'npm' || from.type === 'repo') {
@@ -154,11 +180,31 @@ export function newKit(deps: NewKitDeps, id: string, from: SourceFlag): NewKit {
     ({ source, images } = resolveWrittenSource(deps.files, from));
   }
 
-  const kit = skeleton(id, source, deps.files);
-  deps.kitWriter.writeText(id, 'json/tokens.json', '{}\n');
-  if (images) copyImages(deps.kitWriter, deps.files, id, images);
-  deps.kitWriter.writeText(id, GENERATED_ENTRY, generatedEntry(kit).text);
-  // kit.json goes last: until it exists, the folder is not a kit.
-  deps.kitWriter.writeText(id, 'kit.json', `${JSON.stringify(kit, null, 2)}\n`);
+  writeSkeleton(deps, skeleton(id, source, deps.files), images);
   return { id, path: join(deps.kitsDir, id), source, skipped: images?.skipped ?? [] };
+}
+
+export type NewCompiledKitDeps = NewKitDeps & { compiler: KitCompiler; project: string };
+
+/**
+ * `kit new --from code:npm:<package>`: the kit of an installed package, compiled at once (ADR
+ * 0112). Refuses a taken id (KIT_EXISTS), no package name (KIT_SOURCE_INVALID), a package that is
+ * not installed (KIT_PACKAGE_MISSING) and one no front end reads (KIT_SOURCE_INVALID), each
+ * before any file is written.
+ */
+export async function newCompiledKit(
+  deps: NewCompiledKitDeps,
+  id: string,
+  from: SourceFlag,
+): Promise<NewKit & { compiled: CompileReport }> {
+  refuseId(deps, id);
+  const { name, version } = installedPackage(deps.files, from.value);
+  // Compiled once, before the folder exists: a package no front end reads leaves nothing behind.
+  const compiled = await compileInstalled(deps.compiler, deps.project, name, () => undefined);
+  const source: ProjectSource = { type: 'code', package: name, version, styles: [], urls: [] };
+  writeSkeleton(deps, skeleton(id, source, deps.files), undefined);
+  const once: KitCompiler = { compile: () => Promise.resolve(compiled) };
+  const { kits, kitWriter } = deps;
+  const report = await compileKit({ kits, kitWriter, compiler: once }, id);
+  return { id, path: join(deps.kitsDir, id), source, skipped: [], compiled: report };
 }

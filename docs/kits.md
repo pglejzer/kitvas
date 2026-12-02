@@ -6,6 +6,7 @@ kitvas can learn from:
 
 - an npm package (public or private) or a folder of your own components, with Tailwind 3 and 4 supported;
 - the code of your components, in any technology (`kitvas kit new <id> --from code:<folder>`);
+- an installed component package of another technology (`kitvas kit new <id> --from code:npm:<package>`): kitvas compiles its components with no agent (`kitvas kit compile`), and `kitvas kit brief` hands agents only the members it left open;
 - a Figma file, read through your own Figma MCP;
 - a website, or screenshots.
 

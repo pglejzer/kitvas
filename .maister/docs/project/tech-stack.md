@@ -71,16 +71,17 @@ Biome 2.6.6 (`biome.json`): the recommended rules, `noExplicitAny` as an error, 
 
 ## Key Dependencies
 
-| Package                        | Version | Used for                                           |
-| ------------------------------ | ------- | -------------------------------------------------- |
-| react, react-dom               | 19.3.1  | the prototypes and the kit runtime                 |
-| esbuild                        | 0.28.2  | bundling drafts                                    |
-| sass-embedded                  | 1.108.1 | SCSS                                               |
-| playwright-core                | 1.65.0  | the checks in a real browser                       |
-| axe-core                       | 4.14.0  | accessibility findings                             |
-| zod                            | 4.6.7   | validation, loaded only through `src/shared/deps/` |
-| @fontsource-variable/figtree   | 5.3.0   | the studio's font                                  |
-| tailwindcss, @tailwindcss/node | 4.3.5   | Tailwind 4 kits (dev)                              |
+| Package                        | Version | Used for                                                               |
+| ------------------------------ | ------- | ---------------------------------------------------------------------- |
+| react, react-dom               | 19.3.1  | the prototypes and the kit runtime                                     |
+| esbuild                        | 0.28.2  | bundling drafts                                                        |
+| sass-embedded                  | 1.108.1 | SCSS                                                                   |
+| playwright-core                | 1.65.0  | the checks in a real browser                                           |
+| axe-core                       | 4.14.0  | accessibility findings                                                 |
+| zod                            | 4.6.7   | validation, loaded only through `src/shared/deps/`                     |
+| @angular/compiler              | 22.3.0  | the parser of Angular packages, loaded only when a front end reads one |
+| @fontsource-variable/figtree   | 5.3.0   | the studio's font                                                      |
+| tailwindcss, @tailwindcss/node | 4.3.5   | Tailwind 4 kits (dev)                                                  |
 
 A new dependency takes an exact version, at least 14 days old unless it fixes a vulnerability, and a clean `npm audit`.
 

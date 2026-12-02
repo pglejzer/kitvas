@@ -12,12 +12,15 @@
       "!kits/kitvas-ui/tsx/display/icon-paths.ts",
       "!kits/kitvas-ui/scss/core/_studio.scss",
       "!.playwright-mcp",
+      "!.token-optimizer-audit-*",
       "!.claude/settings.local.json",
       "!test/fixtures/projects/acme-templates/src",
       "!test/fixtures/projects/acme-sfc/src",
       "!test/fixtures/projects/acme-partials/src",
       "!test/fixtures/projects/acme-twcode/src",
-      "!test/fixtures/projects/**/originals"
+      "!test/fixtures/compile",
+      "!test/fixtures/projects/**/originals",
+      "!.maister/*"
     ]
   },
   "formatter": {

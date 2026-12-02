@@ -337,10 +337,16 @@ export const KitSchema = z.strictObject({
     }),
     /** Written by an agent from images the person gave, copied into `source/images/`. */
     z.strictObject({ type: z.literal('images') }),
-    /** Written by an agent from the code of a project folder, in any technology. */
+    /**
+     * Written by an agent from the code of a project folder, in any technology (`path`), or
+     * compiled from an installed package, with the version installed when it was compiled
+     * (`package`, `version`): exactly one of the two (`kitIssue.codeSourceOneOf`).
+     */
     z.strictObject({
       type: z.literal('code'),
-      path: projectPath,
+      path: projectPath.optional(),
+      package: packageName.optional(),
+      version: text.optional(),
       /** Style files drawn with every original, in order: the project's or an installed package's. */
       styles: z.array(relPath).max(12).default([]),
       shell: shellSchema.optional(),

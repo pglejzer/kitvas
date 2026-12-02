@@ -1,0 +1,326 @@
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { Compiled } from '../../../src/compile/index.ts';
+import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
+import { compileKit } from '../../../src/kit/app/compile-kit.ts';
+import { compiledEntry } from '../../../src/kit/domain/compiled-entry.ts';
+import { entrySource, loadKit } from '../../../src/kit/index.ts';
+import { KitvasError, projectKitsDir } from '../../../src/shared/index.ts';
+import {
+  type Json,
+  layeredStore,
+  npmKitJson,
+  tempProject,
+  writeProjectKit,
+} from '../helpers/project-kit.ts';
+import {
+  asJson,
+  behaviourSkeleton,
+  compileDeps,
+  describedCompiled,
+  fakeCompiler,
+  handCompiled,
+  KIT_FOLDER,
+  KIT_ID,
+  kitDir,
+  kitText,
+  PACKAGE,
+  packageKitJson,
+  packageProject,
+  readKit,
+  recording,
+  replaceFiles,
+  TABLE_WHY,
+  VERSION,
+  valuesSkeleton,
+  writeKitFile,
+} from './fixtures.ts';
+
+const ONLY_PACKAGE = 'kitvas compiles the kit of an installed package only.';
+const NO_FRONT_END =
+  'kitvas compiles Angular packages so far. A folder of your project still works: code:<folder>.';
+
+const refused =
+  (detail: string) =>
+  (error: unknown): boolean => {
+    assert.ok(error instanceof KitvasError, String(error));
+    assert.equal(error.code, 'KIT_SOURCE_INVALID');
+    assert.equal(error.params.detail, detail);
+    return true;
+  };
+
+/** What the compiled kit's kit.json holds for each component with an entry, in IR order. */
+const entriesOf = (compiled: Compiled): unknown[] =>
+  compiled.components.flatMap((one) => {
+    const entry = compiledEntry(compiled, one, KIT_FOLDER);
+    return entry === undefined ? [] : [asJson(entry)];
+  });
+
+const SELECT_FAILED = {
+  name: 'Select',
+  why: 'its view does not parse: Expected ";" but found "{"',
+};
+
+test('a package code kit gets an entry for each exported compiled component, in IR order', async () => {
+  const project = packageProject();
+  const compiled = handCompiled();
+  const compiler = fakeCompiler({ ...compiled, failed: [SELECT_FAILED] });
+  const report = await compileKit(compileDeps(project, compiler), KIT_ID);
+
+  assert.deepEqual(
+    compiler.calls.map((call) => [call.project, call.pkg]),
+    [[project, PACKAGE]],
+  );
+  assert.deepEqual(report, {
+    package: PACKAGE,
+    version: VERSION,
+    counts: { done: 1, behaviour: 1, look: 1, notCompiled: 1 },
+    share: 0.75,
+    components: [
+      { name: 'Button', state: 'done', share: 1, entry: true },
+      { name: 'Ripple', state: 'done', share: 1, entry: false },
+      { name: 'Checkbox', state: 'behaviour', share: 0.75, entry: true },
+      { name: 'Chip', state: 'look', share: 0.5, entry: true },
+      { name: 'Table', state: 'not-compiled', share: 0, entry: false },
+    ],
+    changed: compiled.files.map((file) => file.path),
+    notCompiled: [{ name: 'Table', why: TABLE_WHY }],
+    failed: [SELECT_FAILED],
+    skipped: [{ name: 'AcmeBase', why: 'a base class with no selector' }],
+    leftOut: [{ name: 'Button', titles: ['Disabled'] }],
+  });
+
+  for (const file of compiled.files)
+    assert.equal(kitText(project, file.path), file.text, file.path);
+  const kit = readKit(project);
+  assert.deepEqual(
+    kit.components.map((entry) => entry.name),
+    ['Button', 'Checkbox', 'Chip'],
+  );
+  assert.deepEqual(kit.components, entriesOf(compiled));
+  assert.deepEqual(kit.runtime.styles.files, ['styles/compiled/Typography.css']);
+  assert.deepEqual(kit.source.styles, ['.kitvas/kits/ng/styles/compiled/Typography.css']);
+
+  const loaded = loadKit(layeredStore(project), KIT_ID);
+  assert.deepEqual(loaded.issues, []);
+  assert.equal(kitText(project, 'generated/kit.ts'), entrySource(loaded)?.text);
+});
+
+test('a second compile of the same package writes nothing', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler(handCompiled());
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  const seen = recording(createFolderKitWriter(projectKitsDir(project)));
+  const again = await compileKit(compileDeps(project, compiler, seen.writer), KIT_ID);
+  assert.deepEqual(again.changed, []);
+  assert.deepEqual(seen.written, []);
+  assert.deepEqual(seen.removed, []);
+});
+
+const FILLED_BEHAVIOUR = [
+  'export function useCheckbox() {',
+  "  return { _inputId: 'acme-checkbox-1-input', _onInputClick: () => undefined };",
+  '}',
+  '',
+].join('\n');
+const FILLED_VALUES = '{\n  "Default": {\n    "_hasFocus": false\n  }\n}\n';
+
+/** The description after the package gained a member: each skeleton names `_extra` too. */
+const withExtraMember = (compiled: Compiled): Compiled =>
+  replaceFiles(compiled, {
+    'components/Checkbox.behaviour.ts': behaviourSkeleton('Checkbox', [
+      '_inputId',
+      '_onInputClick',
+      '_extra',
+    ]),
+    'components/Chip.behaviour.ts': behaviourSkeleton('Chip', ['_hasFocus', '_extra']),
+    'components/Chip.values.json': valuesSkeleton({ Default: ['_hasFocus', '_extra'] }),
+  });
+
+test('a second kit compile after an agent filled the behaviour or the values keeps both byte for byte', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler(handCompiled(), withExtraMember(handCompiled()));
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  writeKitFile(project, 'components/Checkbox.behaviour.ts', FILLED_BEHAVIOUR);
+  writeKitFile(project, 'components/Chip.values.json', FILLED_VALUES);
+
+  const report = await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.equal(kitText(project, 'components/Checkbox.behaviour.ts'), FILLED_BEHAVIOUR);
+  assert.equal(kitText(project, 'components/Chip.values.json'), FILLED_VALUES);
+  // Chip's behaviour was never filled, so its skeleton follows the members.
+  assert.deepEqual(report.changed, ['components/Chip.behaviour.ts']);
+  // The compiler reads the values the agent filled, and nothing for a component without them.
+  assert.equal(compiler.calls[1]?.values('Chip'), FILLED_VALUES);
+  assert.equal(compiler.calls[1]?.values('Button'), undefined);
+});
+
+test('a skeleton is written again when the members changed', async () => {
+  const project = packageProject();
+  const later = withExtraMember(handCompiled());
+  const compiler = fakeCompiler(handCompiled(), later);
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  const report = await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.deepEqual(report.changed, [
+    'components/Checkbox.behaviour.ts',
+    'components/Chip.behaviour.ts',
+    'components/Chip.values.json',
+  ]);
+  for (const path of report.changed) {
+    assert.equal(kitText(project, path), later.files.find((file) => file.path === path)?.text);
+  }
+});
+
+test("the base tailor's own style entries survive kit compile in their order", async () => {
+  const runtime = packageKitJson().runtime as Json;
+  const project = packageProject(
+    packageKitJson({
+      source: {
+        type: 'code',
+        package: PACKAGE,
+        version: VERSION,
+        styles: [
+          'node_modules/@acme/ng/prebuilt-themes/azure.css',
+          '.kitvas/kits/ng/styles/compiled/Old.css',
+          'src/styles.css',
+        ],
+        urls: [],
+      },
+      runtime: {
+        ...runtime,
+        styles: {
+          files: ['styles/page.css', 'styles/compiled/Old.css', 'styles/fonts.css'],
+          generated: 'none',
+          imports: [],
+        },
+      },
+    }),
+    {
+      'styles/page.css': 'body { margin: 0; }\n',
+      'styles/fonts.css': '.acme-icon { font-family: serif; }\n',
+      'styles/compiled/Old.css': '.acme-old { display: none; }\n',
+    },
+  );
+  // A second run finds its own sheets in the lists and keeps the order all the same.
+  for (const run of [1, 2]) {
+    await compileKit(compileDeps(project, fakeCompiler(handCompiled())), KIT_ID);
+    const kit = readKit(project);
+    assert.deepEqual(
+      kit.runtime.styles.files,
+      ['styles/page.css', 'styles/fonts.css', 'styles/compiled/Typography.css'],
+      `run ${run}`,
+    );
+    assert.deepEqual(
+      kit.source.styles,
+      [
+        'node_modules/@acme/ng/prebuilt-themes/azure.css',
+        'src/styles.css',
+        '.kitvas/kits/ng/styles/compiled/Typography.css',
+      ],
+      `run ${run}`,
+    );
+  }
+  assert.equal(kitText(project, 'styles/page.css'), 'body { margin: 0; }\n');
+});
+
+test("entries are replaced by name, new ones follow in IR order, and the base tailor's own entries stay", async () => {
+  const table = {
+    name: 'Table',
+    category: 'display',
+    description: 'Written by the base tailor from the package.',
+    import: { from: 'components/Table', name: 'Table' },
+    props: [],
+  };
+  const older = {
+    name: 'Checkbox',
+    category: 'display',
+    description: 'Written by an older compile.',
+    import: { from: 'components/Checkbox', name: 'Checkbox' },
+    props: [],
+  };
+  const project = packageProject(packageKitJson({ components: [table, older] }));
+  const compiled = handCompiled();
+  await compileKit(compileDeps(project, fakeCompiler(compiled)), KIT_ID);
+  const [button, checkbox, chip] = entriesOf(compiled);
+  assert.deepEqual(readKit(project).components, [table, checkbox, button, chip]);
+});
+
+test('with names only those components and what they use are written, and the answer counts all', async () => {
+  const project = packageProject();
+  const report = await compileKit(compileDeps(project, fakeCompiler(handCompiled())), KIT_ID, [
+    'Checkbox',
+  ]);
+  assert.deepEqual(report.changed, [
+    'components/Checkbox.behaviour.ts',
+    'components/Checkbox.css',
+    'components/Checkbox.tsx',
+    'components/Ripple.css',
+    'components/Ripple.tsx',
+    'components/compiled.ts',
+    'originals/Checkbox.1.html',
+    'styles/compiled/Typography.css',
+  ]);
+  assert.equal(existsSync(join(kitDir(project), 'components', 'Button.tsx')), false);
+  assert.deepEqual(
+    readKit(project).components.map((entry) => entry.name),
+    ['Checkbox'],
+  );
+  assert.deepEqual(report.counts, { done: 1, behaviour: 1, look: 1, notCompiled: 1 });
+  assert.deepEqual(
+    report.components.map((one) => one.name),
+    ['Button', 'Ripple', 'Checkbox', 'Chip', 'Table'],
+  );
+});
+
+test('kit compile refuses a kit that is not a package code kit, and one that is not there', async () => {
+  const folder = packageProject(
+    packageKitJson({ source: { type: 'code', path: 'src/app', styles: [], urls: [] } }),
+  );
+  const npm = tempProject();
+  writeProjectKit(npm, npmKitJson());
+  const compiler = fakeCompiler(handCompiled());
+  await assert.rejects(
+    () => compileKit(compileDeps(folder, compiler), KIT_ID),
+    refused(ONLY_PACKAGE),
+  );
+  await assert.rejects(() => compileKit(compileDeps(npm, compiler), 'acme'), refused(ONLY_PACKAGE));
+  await assert.rejects(
+    () => compileKit(compileDeps(folder, compiler), 'tiny'),
+    refused(ONLY_PACKAGE),
+  );
+  await assert.rejects(
+    () => compileKit(compileDeps(folder, compiler), 'nope'),
+    (error: unknown) => error instanceof KitvasError && error.code === 'KIT_NOT_FOUND',
+  );
+  assert.deepEqual(compiler.calls, []);
+});
+
+test('a package no front end reads is refused and nothing is written', async () => {
+  const project = packageProject();
+  const before = kitText(project, 'kit.json');
+  await assert.rejects(
+    () => compileKit(compileDeps(project, fakeCompiler(undefined)), KIT_ID),
+    refused(NO_FRONT_END),
+  );
+  assert.equal(kitText(project, 'kit.json'), before);
+  assert.equal(existsSync(join(kitDir(project), 'components')), false);
+});
+
+test('a description made by the back end becomes a kit that loads with no issue', async () => {
+  const project = packageProject();
+  const compiled = describedCompiled();
+  const report = await compileKit(compileDeps(project, fakeCompiler(compiled)), KIT_ID);
+  assert.deepEqual(compiled.sheets, ['styles/compiled/AcmeTypography.css']);
+  assert.deepEqual(
+    report.changed,
+    compiled.files.map((file) => file.path),
+  );
+  const kit = readKit(project);
+  assert.deepEqual(
+    kit.components.map((entry) => entry.name),
+    ['Badge'],
+  );
+  assert.deepEqual(kit.runtime.styles.files, compiled.sheets);
+  assert.deepEqual(loadKit(layeredStore(project), KIT_ID).issues, []);
+});

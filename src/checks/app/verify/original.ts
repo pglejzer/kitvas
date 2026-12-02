@@ -109,11 +109,14 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   const issues: VerifyIssue[] = [];
   const originals: OriginalEntry[] = [];
   const drawn: Drawn[] = [];
-  // The project's files under the kit's source, read once, for the pages a component is used on (W42).
+  // The project's files under the kit's source, read once, for the pages a component is used on
+  // (W42). A compiled package has no folder of the project: no page of it is read.
   let texts: { file: string; text: string }[] | undefined;
   const projectTexts = () => {
-    texts ??= input.fs.listFiles(join(project, ...source.path.split('/'))).map((rel) => {
-      const file = posix.join(source.path, rel);
+    const folder = source.path;
+    if (folder === undefined) return [];
+    texts ??= input.fs.listFiles(join(project, ...folder.split('/'))).map((rel) => {
+      const file = posix.join(folder, rel);
       return { file, text: input.fs.readText(join(project, ...file.split('/'))) ?? '' };
     });
     return texts;

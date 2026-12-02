@@ -23,7 +23,13 @@ export function sourceLine(source: KitSource): { key: string; params: Record<str
     case 'images':
       return { key: 'studio.kit.source.images', params: {} };
     case 'code':
-      return { key: 'studio.kit.source.code', params: { path: source.path } };
+      // A compiled package reads as the package it came from.
+      return source.package === undefined
+        ? { key: 'studio.kit.source.code', params: { path: source.path ?? '' } }
+        : {
+            key: 'studio.kit.source.npm',
+            params: { name: source.package, version: source.version ?? '' },
+          };
   }
 }
 
@@ -43,7 +49,7 @@ export function sourceNoun(t: Translate, source: KitSource): string {
     case 'images':
       return t('studio.added.source.images');
     case 'code':
-      return source.path;
+      return source.package ?? source.path ?? '';
   }
 }
 

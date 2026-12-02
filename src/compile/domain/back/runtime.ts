@@ -1,0 +1,119 @@
+// The text of `components/compiled.ts`: the few helpers every compiled view reads. They hold the
+// source's own rules for a bound class, attribute, property, style and text, so a view is only the
+// source's elements.
+
+// The file's imports are strings of their own: a line of this file that starts with `import` is
+// read as this file's import by the guard that keeps src/compile free of packages.
+const HEAD = [
+  '// Written by the compiler on every run; do not edit.',
+  "import { Fragment, createElement } from 'react';",
+  "import type { CSSProperties, ElementType, ReactElement, ReactNode } from 'react';",
+];
+
+/** The shared helpers' file, written once into each compiled kit. */
+export const RUNTIME = `${HEAD.join('\n')}
+
+/** The tags that hold nothing: what the source puts inside one is not drawn. */
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+
+/** An element by its tag, a custom one too. */
+export function el(tag: string, given: Record<string, unknown> | null, ...children: ReactNode[]): ReactElement {
+  return VOID.has(tag) ? createElement(tag, given) : createElement(tag, given, ...children);
+}
+
+/** Another component of the kit, with the values the source binds on it. */
+export function part<P>(component: (props: P) => ReactNode, given: Record<string, unknown>, ...children: ReactNode[]): ReactElement {
+  return createElement(component as ElementType, given, ...children);
+}
+
+export function frag(key: number | null, ...children: ReactNode[]): ReactElement {
+  return createElement(Fragment, key === null ? null : { key }, ...children);
+}
+
+/** The class names that hold. */
+export function cx(...parts: unknown[]): string {
+  return parts.filter((one): one is string => typeof one === 'string' && one !== '').join(' ');
+}
+
+/** A class bound to a value: there while the value holds. */
+export const when = (value: unknown, name: string): string => (value ? name : '');
+
+/** The attributes that are on by being there: in a page any text switches one on, \`false\` too. */
+const SWITCHES = new Set(['disabled', 'checked', 'readOnly', 'required', 'multiple', 'selected', 'hidden', 'inert', 'open', 'autoFocus', 'noValidate']);
+
+/** Bound attributes: null and undefined leave the attribute out, anything else is its text. */
+export function attrs(bound: Record<string, unknown>): Record<string, string | boolean> {
+  const out: Record<string, string | boolean> = {};
+  for (const [name, value] of Object.entries(bound))
+    if (value !== null && value !== undefined) out[name] = SWITCHES.has(name) ? true : String(value);
+  return out;
+}
+
+/** The names the source's own table gives a bound property. */
+const PROPERTY: Record<string, string> = { for: 'htmlFor', class: 'className', readonly: 'readOnly', tabindex: 'tabIndex' };
+
+/**
+ * Bound properties of the element; \`ariaLabel\` is the attribute \`aria-label\`. A name the element
+ * does not have is an input of a directive on it, which draws nothing here.
+ */
+export function props(tag: string, bound: Record<string, unknown>): Record<string, unknown> {
+  const element = document.createElement(tag);
+  const out: Record<string, unknown> = {};
+  for (const [given, value] of Object.entries(bound)) {
+    if (value === null || value === undefined) continue;
+    const name = PROPERTY[given] ?? given;
+    if (/^aria[A-Z]/.test(name)) out[\`aria-\${name.slice(4).toLowerCase()}\`] = value;
+    else if (name in element) out[name] = value;
+  }
+  return out;
+}
+
+/** Bound styles, by their CSS names. */
+export function styles(bound: Record<string, unknown>): CSSProperties {
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(bound))
+    if (value !== null && value !== undefined)
+      out[name.startsWith('--') ? name : name.replace(/-(\\w)/g, (_all, letter: string) => letter.toUpperCase())] = String(value);
+  return out as CSSProperties;
+}
+
+/** A value written into text: null and undefined are nothing. */
+export const text = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
+
+export const get = (object: unknown, name: string): unknown =>
+  object === null || object === undefined ? undefined : (object as Record<string, unknown>)[name];
+
+export const call = (fn: unknown, ...args: unknown[]): unknown =>
+  typeof fn === 'function' ? (fn as (...given: unknown[]) => unknown)(...args) : undefined;
+
+/** A method called on its receiver; undefined when the receiver has no such method. */
+export const send = (object: unknown, name: string, ...args: unknown[]): unknown => {
+  const method = get(object, name);
+  return typeof method === 'function' ? (method as (...given: unknown[]) => unknown).apply(object, args) : undefined;
+};
+
+export const list = (value: unknown): unknown[] =>
+  Array.isArray(value) ? value : value === null || value === undefined ? [] : Array.from(value as Iterable<unknown>);
+
+export const add = (a: unknown, b: unknown): unknown => (a as string) + (b as string);
+
+/** The source's loose comparison: null and undefined are the same, a number and its text too. */
+export const loose = (a: unknown, b: unknown): boolean =>
+  a === b ||
+  ((a === null || a === undefined) && (b === null || b === undefined)) ||
+  ((typeof a === 'number' || typeof b === 'number') && a !== null && b !== null && a !== undefined && b !== undefined && Number(a) === Number(b));
+
+export function math(op: string, a: unknown, b: unknown): unknown {
+  const x = a as number;
+  const y = b as number;
+  if (op === '-') return x - y;
+  if (op === '*') return x * y;
+  if (op === '/') return x / y;
+  if (op === '%') return x % y;
+  if (op === '<') return x < y;
+  if (op === '>') return x > y;
+  if (op === '<=') return x <= y;
+  if (op === '>=') return x >= y;
+  return undefined;
+}
+`;

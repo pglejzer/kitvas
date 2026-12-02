@@ -1,0 +1,9 @@
+// Public API of the compile module: the IR, the back end's description of a package and the
+// compile use case. Nothing here imports outside src/compile.
+
+// The compile use case and its ports.
+export * from './app/compile.ts';
+// The IR and the back end.
+export * from './domain/back/describe.ts';
+export * from './domain/ir.ts';
+export type * from './ports/source.ts';

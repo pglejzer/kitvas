@@ -60,6 +60,7 @@ function harness(options: Options = {}) {
     scan: options.scan ?? (() => Promise.reject(new Error('scan is not used here'))),
     crop: options.crop ?? (() => Promise.reject(new Error('crop is not used here'))),
     previews: () => Promise.reject(new Error('previews is not used here')),
+    compiler: { compile: () => Promise.reject(new Error('compile is not used here')) },
   });
   const run = (...argv: string[]) => runCli(['kit', ...argv], [command], io);
   const last = (lines: string[]): unknown => JSON.parse(lines.at(-1) ?? '');

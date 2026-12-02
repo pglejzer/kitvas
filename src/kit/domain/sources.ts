@@ -209,6 +209,15 @@ function importIssueKey(kit: Kit): string {
 function codeKitIssues(kit: Kit): KitIssue[] {
   const issues: KitIssue[] = [];
   const isCode = kit.source.type === 'code';
+  if (kit.source.type === 'code') {
+    // A folder, or an installed package with its version: exactly one of the two.
+    const { path, package: name, version } = kit.source;
+    const folder = path !== undefined && name === undefined && version === undefined;
+    const installed = path === undefined && name !== undefined && version !== undefined;
+    if (!folder && !installed) {
+      issues.push({ path: 'source', key: 'kitIssue.codeSourceOneOf', params: {} });
+    }
+  }
   for (const component of kit.components) {
     const { project } = component;
     if (project !== undefined && !isCode) {
@@ -252,15 +261,16 @@ export function sourceIssues(kit: Kit): KitIssue[] {
   return issues;
 }
 
-/** What `kit new --from` names. */
+/** What `kit new --from` names; `package` marks the installed package of `code:npm:<package>`. */
 export type SourceFlag = {
   type: 'npm' | 'repo' | 'figma' | 'web' | 'images' | 'code';
   value: string;
+  package?: true;
 };
 
 /**
- * `npm:<package>`, `repo:<folder>`, `figma:<url>`, `web:<url>`, `images:<folder>` or
- * `code:<folder>`. A folder may
+ * `npm:<package>`, `repo:<folder>`, `figma:<url>`, `web:<url>`, `images:<folder>`,
+ * `code:<folder>` or `code:npm:<package>`. A folder may
  * be written with backslashes, a leading `./` or a trailing slash; it comes back with forward
  * slashes and without them. A package name and a URL are kept as written. `undefined` for any
  * other shape.
@@ -270,6 +280,10 @@ export function parseSourceFlag(text: string | undefined): SourceFlag | undefine
   const type = match?.[1];
   const value = match?.[2]?.trim();
   if (!value) return undefined;
+  if (type === 'code' && value.startsWith('npm:')) {
+    const name = value.slice('npm:'.length).trim();
+    return name ? { type, value: name, package: true } : undefined;
+  }
   if (type === 'npm' || type === 'figma' || type === 'web') return { type, value };
   if (type !== 'repo' && type !== 'images' && type !== 'code') return undefined;
   const path = value

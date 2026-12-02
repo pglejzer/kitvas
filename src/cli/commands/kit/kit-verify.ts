@@ -18,6 +18,13 @@ export type KitVerifyView = { view: 'verify' } & Omit<VerifyFile, 'issues'> & {
     issues: (VerifyIssue & { message: string })[];
   };
 
+/** The component names of a flag such as `--only Button, Card`; [] when it is absent. */
+export const namesOf = (flag: string | undefined): string[] =>
+  (flag ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+
 export async function verifyView(
   deps: KitDeps,
   ctx: CommandContext,
@@ -25,14 +32,9 @@ export async function verifyView(
 ): Promise<KitVerifyView> {
   // verifyKit writes generated/kit.ts itself once the schema step passes; loading the kit
   // here first would turn a kit.json that fails the schema into an error instead of a report.
-  const names = (flag: string | undefined): string[] =>
-    (flag ?? '')
-      .split(',')
-      .map((name) => name.trim())
-      .filter((name) => name !== '');
-  const only = names(ctx.flags.only);
+  const only = namesOf(ctx.flags.only);
   const file = await deps.verify(ctx.cwd, id, only.length > 0 ? only : undefined);
-  const current = names(ctx.flags.current);
+  const current = namesOf(ctx.flags.current);
   try {
     recordOrigins(
       { kits: deps.kits, kitWriter: deps.kitWriter, files: deps.projectFiles(ctx.cwd) },

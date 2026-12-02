@@ -57,6 +57,7 @@ import { createNodeProbes } from './handoff/adapters/node-probes.ts';
 import { compareHandoff, writeBrief } from './handoff/index.ts';
 import { createFolderKitStore } from './kit/adapters/folder-store.ts';
 import { createFolderKitWriter } from './kit/adapters/folder-writer.ts';
+import { createKitCompiler } from './kit/adapters/kit-compiler.ts';
 import { createLayeredKitStore } from './kit/adapters/layered-store.ts';
 import { createProjectFiles } from './kit/adapters/project-files.ts';
 import { type KitStore, outdatedComponents } from './kit/index.ts';
@@ -413,6 +414,7 @@ export function main(argv: string[]): Promise<number> {
       scan,
       crop,
       previews,
+      compiler: createKitCompiler(),
     }),
     createDraftCommand({ ...drafts, studio: { lifecycle: studio.lifecycle } }),
     createCraftCommand({ ...drafts, kitWriter, start: craftStart }),
