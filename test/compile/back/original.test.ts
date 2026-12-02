@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import type { CompiledComponent } from '../../../src/compile/domain/back/describe.ts';
 import type { IrComponent } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
-import { componentOf, FIELD, HINT, irOf, METER, noValues } from '../fixtures/ir.ts';
+import { BUTTON, componentOf, FIELD, HINT, irOf, LOOP, METER, noValues } from '../fixtures/ir.ts';
 
 const described = (
   component: IrComponent,
@@ -41,6 +41,17 @@ test('filled values give the original', () => {
     assert.match(example.original ?? '', /^<div [^>]*class="wd-meter"/);
     assert.doesNotMatch(example.original ?? '', /\bwd-meter-lit\b/);
   }
+});
+
+test("one example's error leaves that example without an original and the rest compile", () => {
+  // `_open` true makes the fragment draw itself without end.
+  const values = (name: string) =>
+    name === 'Loop' ? '{ "At rest": { "_open": true } }' : undefined;
+  const compiled = describeIr(irOf([LOOP, BUTTON]), values);
+  const [atRest] = componentOf(compiled, 'Loop').examples;
+  assert.equal(atRest?.original, null);
+  assert.ok((atRest?.notCompared ?? '') !== '', 'a reason is given');
+  assert.ok(componentOf(compiled, 'Button').examples.every((one) => one.original !== null));
 });
 
 // Rule 5: a method of a text that reads it and changes nothing is called at rest.

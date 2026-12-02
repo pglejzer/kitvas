@@ -32,7 +32,7 @@ export function behaviourOf(component: IrComponent): string | null {
     ];
   });
   return [
-    `// The members of ${name} (${component.origin.file}) the compiler could not read from the source.`,
+    `// The members of ${name} (${component.origin.file.replace(/\s+/g, ' ')}) the compiler could not read from the source.`,
     `import type { ${name}Props } from './${name}';`,
     '',
     `export function use${name}(props: ${name}Props) {`,

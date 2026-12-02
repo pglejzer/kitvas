@@ -11,6 +11,7 @@ import {
   fileOwner,
   isPublic,
   type KitCompiled,
+  memberNames,
   styleLists,
   valueCounts,
 } from '../domain/compiled-entry.ts';
@@ -103,9 +104,14 @@ function withUses(compiled: Compiled, names: readonly string[]): Set<string> {
   return chosen;
 }
 
-/** An agent's file is kept: a behaviour file without the skeleton's line, values not all null. */
-function filled(path: string, text: string): boolean {
-  if (path.endsWith('.behaviour.ts')) return !isSkeleton(text);
+/**
+ * An agent's file is kept: a behaviour file without the skeleton's line, or with it and the
+ * members the fresh skeleton names (written in part); values not all null.
+ */
+function filled(path: string, text: string, fresh: string): boolean {
+  if (path.endsWith('.behaviour.ts')) {
+    return !isSkeleton(text) || memberNames(text).join() === memberNames(fresh).join();
+  }
   if (!path.endsWith('.values.json')) return false;
   const counts = valueCounts(text);
   return counts === undefined || counts.open < counts.members;
@@ -198,7 +204,8 @@ export async function compileKit(
     const owner = fileOwner(file.path);
     if (owner !== undefined && all.has(owner) && !chosen.has(owner)) continue;
     const current = deps.kitWriter.readText(id, file.path);
-    if (current === file.text || (current !== undefined && filled(file.path, current))) continue;
+    if (current === file.text || (current !== undefined && filled(file.path, current, file.text)))
+      continue;
     deps.kitWriter.writeText(id, file.path, file.text);
     changed.push(file.path);
   }

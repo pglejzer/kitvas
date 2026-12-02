@@ -14,6 +14,7 @@ import {
   CHIP,
   componentOf,
   irOf,
+  LEVEL,
   noValues,
   PANEL,
   ROW,
@@ -103,11 +104,31 @@ test('an outlet as the default slot is drawn alike in the copy and the original'
   assert.match(first?.copy ?? '', /^<div [^>]*role="row"[^>]*>Row<\/div>$/);
 });
 
-test('a class and an id whose members are open with look false are drawn in neither the copy nor the original', async () => {
-  for (const one of await drawnAlike('Chip', [CHIP])) {
-    for (const markup of [one.copy, one.original]) {
-      assert.doesNotMatch(markup, /wd-chip-animating/);
-      assert.doesNotMatch(markup, /\sid=/);
-    }
+test('a class and an id whose members are open with look false are left out of the original, and the view still reads them', () => {
+  const compiled = describeIr(irOf([CHIP]), noValues);
+  const view = compiled.files.find((file) => file.path === 'components/Chip.tsx')?.text ?? '';
+  // The copy writes both once the behaviour file gives them a value; the original never does.
+  assert.match(view, /self\._animating/);
+  assert.match(view, /self\._uid/);
+  const { examples } = componentOf(compiled, 'Chip');
+  assert.ok(examples.length > 0);
+  for (const { original } of examples) {
+    assert.ok(original !== null, 'the example has an original');
+    assert.doesNotMatch(original, /wd-chip-animating/);
+    assert.doesNotMatch(original, /\sid=/);
   }
+});
+
+test('a unary plus is a number in the copy as in the original', async () => {
+  const [first] = await drawnAlike('Level', [LEVEL]);
+  assert.match(first?.copy ?? '', /aria-valuenow="5"/);
+});
+
+test("a package's version with a line break stays in the view's first comment", () => {
+  const source = { package: 'tiny-widgets', version: "1.0.0\nfetch('/x');//" };
+  const ir = { ...irOf([BUTTON]), source };
+  const view = describeIr(ir, noValues).files.find((file) => file.path === 'components/Button.tsx');
+  const lines = (view?.text ?? '').split('\n');
+  assert.match(lines[0] ?? '', /^\/\/ Compiled from tiny-widgets 1\.0\.0/);
+  assert.equal(lines[1], "import type { HTMLAttributes, ReactNode } from 'react';");
 });

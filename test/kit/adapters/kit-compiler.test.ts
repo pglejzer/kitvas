@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createKitCompiler } from '../../../src/kit/adapters/kit-compiler.ts';
+import { brokenViews, createKitCompiler } from '../../../src/kit/adapters/kit-compiler.ts';
 import { TINY, TINY_BASE } from '../../compile/helpers/folder-source.ts';
 import { tempDir } from '../../helpers/tmp.ts';
+import { compiledOf, component, replaceFiles } from '../compile/fixtures.ts';
 
 const warnings: string[] = [];
 process.on('warning', (warning) => warnings.push(warning.name));
@@ -48,4 +49,13 @@ test('a package installed above the project is found and its folder carried out'
   assert.ok(compiled !== undefined);
   assert.ok(compiled.components.length > 0);
   assert.equal(compiled.dir, tiny);
+});
+test('a view that does not parse is left out with the error itself, not the header', async () => {
+  const compiled = replaceFiles(compiledOf([component('Select')]), {
+    'components/Select.tsx': 'export function Select( {',
+  });
+  const broken = await brokenViews(compiled);
+  const why = broken.get('Select') ?? '';
+  assert.ok(!why.startsWith('Transform failed'), why);
+  assert.match(why.split('\n')[0] ?? '', /Expected/);
 });

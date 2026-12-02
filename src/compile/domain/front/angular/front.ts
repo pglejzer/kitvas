@@ -4,10 +4,9 @@
 // template the parser refuses, is not compiled and says why.
 
 import type { Ir, IrComponent, IrOpen } from '../../ir.ts';
-import { IR_VERSION } from '../../ir.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
-import { definitionOf } from './members.ts';
+import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
 import { type Declared, holdsDeclarations, readPackage } from './read-package.ts';
 import { readSheets } from './sheets.ts';
@@ -64,7 +63,7 @@ function matchersOf(components: Declared[], directives: Declared[]): Matchers {
       for (const declared of matching(tag, attributes)) {
         const input = declared.inputs.find((one) => one.source === name);
         if (input === undefined) continue;
-        const read = new RegExp(`(?<![\\w$.])${input.name.replace(/\$/g, '\\$')}(?![\\w$])`);
+        const read = new RegExp(`(?<![\\w$.])${pattern(input.name)}(?![\\w$])`);
         const shown = Object.values(declared.host.properties).some((value) => read.test(value));
         return shown ? 'look' : 'behaviour';
       }
@@ -146,11 +145,10 @@ function componentOf(context: Context, declared: Declared): IrComponent {
       bound: read.bound,
       listeners: read.listeners,
     },
-    props: declared.inputs.map(({ name, source, kind, required, initial }) => ({
+    props: declared.inputs.map(({ name, source, kind, initial }) => ({
       name,
       source,
       kind,
-      required,
       initial,
     })),
     events: declared.outputs,
@@ -185,7 +183,6 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     ),
   };
   return {
-    version: IR_VERSION,
     source: { package: pkg.name, version: pkg.version },
     components: drawn.map((one) => componentOf(context, one)),
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),

@@ -194,7 +194,6 @@ function value(env: Env, expr: IrExpr): unknown {
   if (expr.kind === 'unary') {
     const arg = value(env, expr.arg);
     if (expr.op === '!') return !arg;
-    if (expr.op === 'typeof') return typeof arg;
     return expr.op === '-' ? -Number(arg) : Number(arg);
   }
   if (expr.kind === 'conditional') return value(env, value(env, expr.test) ? expr.yes : expr.no);
@@ -473,8 +472,10 @@ export function originalOf(
   try {
     html = rootHtml(component, filled, catalog, open, { classes: [], attributes: [] });
   } catch (error) {
-    if (!(error instanceof NotCompared)) throw error;
-    notCompared = error.message;
+    // A fragment that draws itself, or a call out of range, is this example's failure alone.
+    if (error instanceof RangeError) notCompared = 'a part draws itself or a value is out of range';
+    else if (error instanceof NotCompared) notCompared = error.message;
+    else throw error;
   }
   const missing = open.read.some((name) => (given[name] ?? null) === null);
   if (missing) return { html: null, notCompared: NOT_FILLED, read: open.read };

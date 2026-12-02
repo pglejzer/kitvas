@@ -99,7 +99,9 @@ export const behaviourSkeleton = (name: string, members: string[]): string =>
   [
     SKELETON,
     `export function use${name}() {`,
-    `  return { ${members.map((member) => `${member}: undefined`).join(', ')} };`,
+    '  return {',
+    ...members.map((member) => `    ${member}: undefined,`),
+    '  };',
     '}',
     '',
   ].join('\n');
@@ -309,7 +311,6 @@ export function handComponent(name: string): CompiledComponent {
 /** A hand IR of `@acme/ng`: one done component with a default slot, and one style loader. */
 function handIr(): Ir {
   return {
-    version: 1,
     source: { package: PACKAGE, version: VERSION },
     components: [
       {

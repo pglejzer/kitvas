@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { Compiled } from '../../../src/compile/index.ts';
+import type { Compiled, CompiledOpen } from '../../../src/compile/index.ts';
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { type BriefKitDeps, briefKit } from '../../../src/kit/app/brief-kit.ts';
 import { compileKit } from '../../../src/kit/app/compile-kit.ts';
@@ -12,9 +12,11 @@ import { projectKitsDir } from '../../../src/shared/index.ts';
 import { layeredStore } from '../helpers/project-kit.ts';
 import {
   behaviourMember,
+  behaviourSkeleton,
   compileDeps,
   compiledOf,
   component,
+  example,
   fakeCompiler,
   handCompiled,
   KIT_ID,
@@ -22,6 +24,7 @@ import {
   kitText,
   packageProject,
   recording,
+  replaceFiles,
   writeKitFile,
 } from './fixtures.ts';
 
@@ -185,4 +188,75 @@ test('names choose the components to brief, a filled one too', async () => {
   const dir = kitDir(project).replaceAll('\\', '/');
   assert.ok(text.includes(`${dir}/components/Checkbox.behaviour.ts`), text);
   assert.ok(text.includes(`${dir}/briefs/progress-1.json`), text);
+});
+/** An open member that changes the look. */
+const lookMember = (name: string): CompiledOpen => ({
+  name,
+  readBy: 'class',
+  where: `span.${name}`,
+  look: true,
+  called: false,
+  source: `this.${name}`,
+});
+
+test('a member an example reads only after another is filled is offered in a brief', async () => {
+  const chip = (members: string[]) =>
+    component('Chip', {
+      state: 'look',
+      share: 0.5,
+      examples: [example('Chip', 'Default', '<Chip>Tag</Chip>', null)],
+      open: members.map(lookMember),
+    });
+  const project = packageProject();
+  // The first compile reads only _a; once _a has a value the example reads _b too.
+  const compiler = fakeCompiler(compiledOf([chip(['_a'])]), compiledOf([chip(['_a', '_b'])]));
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  writeKitFile(
+    project,
+    'components/Chip.values.json',
+    '{\n  "Default": {\n    "_a": true\n  }\n}\n',
+  );
+  // The behaviour file is filled: its first line is gone.
+  writeKitFile(
+    project,
+    'components/Chip.behaviour.ts',
+    behaviourSkeleton('Chip', ['_a', '_b']).split('\n').slice(1).join('\n'),
+  );
+
+  const report = await briefKit(briefDeps(project, compiler), KIT_ID);
+  assert.deepEqual(namesOf(report), [['Chip']]);
+  const text = kitText(project, 'briefs/1.md');
+  assert.ok(text.includes('- `Default`: `_b`'), text);
+  assert.ok(!text.includes('- `Default`: `_a`'), text);
+});
+
+test('a brief counts and lists only the keys of the behaviour file', async () => {
+  const compiled = replaceFiles(
+    compiledOf([
+      component('Radio', {
+        state: 'behaviour',
+        share: 0.5,
+        open: [behaviourMember('_id'), behaviourMember('matRippleTrigger')],
+      }),
+    ]),
+    { 'components/Radio.behaviour.ts': behaviourSkeleton('Radio', ['_id']) },
+  );
+  const { project, compiler } = await compiledKit(compiled);
+  const report = await briefKit(briefDeps(project, compiler), KIT_ID);
+
+  assert.equal(report.briefs[0]?.members, 1);
+  const text = kitText(project, 'briefs/1.md');
+  assert.ok(!text.includes('matRippleTrigger'), text);
+  assert.ok(text.includes('"total":1'), text);
+});
+
+test('a component left out as failed is handed on with the ones the compiler could not read', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler({
+    ...compiledOf([]),
+    failed: [{ name: 'Select', why: 'its view does not parse: Expected ";"' }],
+  });
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  const report = await briefKit(briefDeps(project, compiler), KIT_ID);
+  assert.ok(report.notCompiled.includes('Select'), report.notCompiled.join());
 });

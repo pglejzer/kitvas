@@ -4,7 +4,13 @@
 import { join } from 'node:path';
 import type { CompiledComponent } from '../../compile/index.ts';
 import { type BriefPart, briefText } from '../domain/brief-text.ts';
-import { compiledEntry, isPublic, valueCounts } from '../domain/compiled-entry.ts';
+import {
+  compiledEntry,
+  isPublic,
+  memberNames,
+  valueCounts,
+  withMissing,
+} from '../domain/compiled-entry.ts';
 import { type CompileKitDeps, compilePackageKit, isSkeleton, kitFolderOf } from './compile-kit.ts';
 import { loadKit } from './load-kit.ts';
 
@@ -85,11 +91,20 @@ export async function briefKit(
     deps.kitWriter.readText(id, path) ?? compiledText.get(path);
   const issues = freshIssues(deps, id);
 
-  const withEntry = compiled.components.filter(
-    (one) => compiledEntry(compiled, one, kitFolder) !== undefined,
-  );
-  const valuesOf = (one: CompiledComponent): string | undefined =>
-    textOf(`components/${one.name}.values.json`);
+  // Only the keys of the behaviour file are members an agent can write.
+  const onlyMembers = (one: CompiledComponent): CompiledComponent => {
+    const keys = memberNames(compiledText.get(`components/${one.name}.behaviour.ts`) ?? '');
+    return { ...one, open: one.open.filter((entry) => keys.includes(entry.name)) };
+  };
+  const withEntry = compiled.components
+    .filter((one) => compiledEntry(compiled, one, kitFolder) !== undefined)
+    .map(onlyMembers);
+  // The file as the agent left it, with each member the fresh skeleton names and it lacks as null.
+  const valuesOf = (one: CompiledComponent): string | undefined => {
+    const path = `components/${one.name}.values.json`;
+    const disk = deps.kitWriter.readText(id, path);
+    return disk === undefined ? compiledText.get(path) : withMissing(compiledText.get(path), disk);
+  };
   const isOpen = (one: CompiledComponent): boolean => {
     const behaviour = textOf(`components/${one.name}.behaviour.ts`);
     const values = valuesOf(one);
@@ -141,5 +156,10 @@ export async function briefKit(
   const notCompiled = compiled.components
     .filter((one) => isPublic(one) && one.state === 'not-compiled')
     .map((one) => one.name);
-  return { briefs, passing, notCompiled };
+  // A component left out as failed has no view either: it goes to the same hand-written flow.
+  return {
+    briefs,
+    passing,
+    notCompiled: [...notCompiled, ...compiled.failed.map((one) => one.name)],
+  };
 }

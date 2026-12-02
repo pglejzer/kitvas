@@ -130,6 +130,34 @@ export function compiledEntry(
   };
 }
 
+/** The names a behaviour file returns: its lines `    <name>: …` at the skeleton's indent. */
+export const memberNames = (text: string): string[] =>
+  [...text.matchAll(/^ {4}([A-Za-z_$][\w$]*): /gm)].map((match) => match[1] ?? '');
+
+/**
+ * A values file with every example and member of the fresh skeleton the file lacks added as null;
+ * what the file holds stays. The file on disk is never changed: this is how a brief reads it.
+ */
+export function withMissing(fresh: string | undefined, disk: string): string {
+  let a: unknown;
+  let b: unknown;
+  try {
+    a = fresh === undefined ? undefined : JSON.parse(fresh);
+    b = JSON.parse(disk);
+  } catch {
+    return disk;
+  }
+  if (!isRecord(a) || !isRecord(b)) return disk;
+  const merged: Record<string, unknown> = { ...b };
+  for (const [title, members] of Object.entries(a)) {
+    if (!isRecord(members)) continue;
+    const have = isRecord(b[title]) ? b[title] : {};
+    const open = Object.fromEntries(Object.keys(members).map((key) => [key, null]));
+    merged[title] = { ...open, ...have };
+  }
+  return JSON.stringify(merged, null, 2);
+}
+
 const firstLine = (text: string): string => text.split('\n')[0]?.trim() ?? '';
 
 /**

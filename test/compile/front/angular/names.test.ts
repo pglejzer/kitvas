@@ -43,6 +43,12 @@ test("a class only another component's sheet styles is not this one's look", () 
   assert.deepEqual(spinner, [{ name: '_quiet', readBy: 'class', look: true }]);
 });
 
+test("a getter's bare names are no members of the class", () => {
+  // `_arc` reads `Math`, `_inset` a constant of the module: each stays one open member by its own name.
+  const dial = opened(named('TinyDial'));
+  assert.deepEqual(dial.map(({ name }) => name).sort(), ['_arc', '_inset']);
+});
+
 test('a bound SVG attribute stays look', () => {
   const icon = opened(named('TinyIcon'));
   assert.deepEqual(icon, [{ name: '_path', readBy: 'attribute', look: true }]);

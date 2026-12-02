@@ -156,6 +156,22 @@ test('a second kit compile after an agent filled the behaviour or the values kee
   assert.equal(compiler.calls[1]?.values('Button'), undefined);
 });
 
+test('a behaviour file with some members written survives a second compile', async () => {
+  const project = packageProject();
+  const compiler = fakeCompiler(handCompiled());
+  await compileKit(compileDeps(project, compiler), KIT_ID);
+  // The agent wrote one member and the first line is still there.
+  const partial = kitText(project, 'components/Checkbox.behaviour.ts').replace(
+    '_inputId: undefined',
+    "_inputId: 'acme-checkbox-1-input'",
+  );
+  writeKitFile(project, 'components/Checkbox.behaviour.ts', partial);
+
+  const report = await compileKit(compileDeps(project, compiler), KIT_ID);
+  assert.equal(kitText(project, 'components/Checkbox.behaviour.ts'), partial);
+  assert.deepEqual(report.changed, []);
+});
+
 test('a skeleton is written again when the members changed', async () => {
   const project = packageProject();
   const later = withExtraMember(handCompiled());

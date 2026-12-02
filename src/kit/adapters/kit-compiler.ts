@@ -11,7 +11,13 @@ import {
   type PackageSource,
   type Parsers,
 } from '../../compile/index.ts';
-import { defaultDepRoots, KitvasError, loadDep, packageDirFrom } from '../../shared/index.ts';
+import {
+  defaultDepRoots,
+  isRecord,
+  KitvasError,
+  loadDep,
+  packageDirFrom,
+} from '../../shared/index.ts';
 import { dropFailed } from '../domain/compiled-entry.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
@@ -75,8 +81,19 @@ function installed(
     : { source: folderSource(dir, name, version), dir };
 }
 
+/** esbuild's own error with its place (`1:11: Expected …`), else the failure's message. */
+function parseError(error: unknown): string {
+  const first = isRecord(error) && Array.isArray(error.errors) ? error.errors[0] : undefined;
+  if (isRecord(first) && typeof first.text === 'string') {
+    const place = isRecord(first.location) ? first.location : undefined;
+    const at = place === undefined ? '' : `${place.line}:${place.column}: `;
+    return at + first.text;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** Each view that does not parse, with the parser's message. esbuild loads on the first call. */
-async function brokenViews(compiled: Compiled): Promise<Map<string, string>> {
+export async function brokenViews(compiled: Compiled): Promise<Map<string, string>> {
   const broken = new Map<string, string>();
   const { transform } = await loadDep<Esbuild>('esbuild', defaultDepRoots());
   for (const file of compiled.files) {
@@ -85,7 +102,7 @@ async function brokenViews(compiled: Compiled): Promise<Map<string, string>> {
     try {
       await transform(file.text, { loader: 'tsx', logLevel: 'silent' });
     } catch (error) {
-      broken.set(name, error instanceof Error ? error.message : String(error));
+      broken.set(name, parseError(error));
     }
   }
   return broken;

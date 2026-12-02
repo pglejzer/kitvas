@@ -5,7 +5,7 @@
 
 import type { PackageSource } from '../../source.ts';
 import { isMarker, isRecord, readLiteral } from './literal.ts';
-import { balancedAt, type ClassMembers, initialOf, membersOf } from './members.ts';
+import { balancedAt, type ClassMembers, initialOf, membersOf, pattern } from './members.ts';
 
 export type DeclaredInput = {
   /** The class member a template reads. */
@@ -13,7 +13,6 @@ export type DeclaredInput = {
   /** The name a parent writes. */
   source: string;
   kind: 'boolean' | 'number' | 'string' | 'unknown';
-  required: boolean;
   /** A signal input is read by a call with no argument. */
   signal: boolean;
   initial: string | null;
@@ -61,6 +60,8 @@ const DECLARE = {
 /** `inject(ViewContainerRef)` in a field, or the token in a factory's `deps`. */
 const VIEW_CONTAINER = /\b(?:inject\(|token: )(?:[\w$]+\.)?ViewContainerRef\b/;
 
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
 const stringOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** The entries of a record whose values are texts. */
@@ -91,7 +92,6 @@ function inputsOf(value: unknown, body: string): DeclaredInput[] {
     const initial = initialOf(body, name);
     let source = name;
     let transform: unknown = null;
-    let required = false;
     let signal = false;
     if (typeof spec === 'string') source = spec;
     else if (Array.isArray(spec)) {
@@ -100,12 +100,11 @@ function inputsOf(value: unknown, body: string): DeclaredInput[] {
     } else if (isRecord(spec)) {
       if (typeof spec.publicName === 'string') source = spec.publicName;
       transform = spec.transformFunction ?? null;
-      required = spec.isRequired === true;
       signal = spec.isSignal === true;
     }
     const byTransform = transformKind(transform);
     const kind = byTransform === 'unknown' ? kindOfLiteral(initial) : byTransform;
-    return { name, source, kind, required, signal, initial };
+    return { name, source, kind, signal, initial };
   });
 }
 
@@ -131,9 +130,11 @@ function declarationsOf(file: string, text: string, offered: ReadonlySet<string>
     for (let at = text.indexOf(call); at >= 0; at = text.indexOf(call, at + call.length)) {
       const data = readLiteral(balancedAt(text, text.indexOf('{', at)));
       const className = isMarker(data.type) ? data.type.$ref : '';
-      if (className === '') continue;
-      const name = className.replace(/\$/g, '\\$');
-      const head = new RegExp(`\\bclass ${name}(?: extends ([\\w$]+))? \\{`).exec(text);
+      // The name is a file name and an identifier of the kit: only a class name is kept.
+      if (!IDENTIFIER.test(className)) continue;
+      const head = new RegExp(`\\bclass ${pattern(className)}(?: extends ([\\w$]+))? \\{`).exec(
+        text,
+      );
       const body = head ? balancedAt(text, head.index + head[0].length - 1) : '';
       const host: Record<string, unknown> = isRecord(data.host) ? data.host : {};
       const queried = new Set([...queryNames(data.queries), ...queryNames(data.viewQueries)]);

@@ -13,7 +13,7 @@ import type {
   IrNode,
   IrOpen,
 } from '../../../src/compile/domain/ir.ts';
-import { HOST_TAG, IR_VERSION } from '../../../src/compile/domain/ir.ts';
+import { HOST_TAG } from '../../../src/compile/domain/ir.ts';
 
 type Value = string | number | boolean | null;
 type Prop = IrComponent['props'][number];
@@ -73,7 +73,6 @@ const input = (name: string, kind: Prop['kind'], initial: string | null = null):
   name,
   source: name,
   kind,
-  required: false,
   initial,
 });
 type Seen = { sets?: string; where?: string; source?: string };
@@ -424,6 +423,29 @@ export const NOTICE = component('Notice', {
   counts: { parts: 7, written: 4 },
 });
 
+/** A unary plus: the text '5' reads as the number 5. */
+export const LEVEL = component('Level', {
+  host: {
+    classes: ['wd-level'],
+    bound: [attribute('aria-valuenow', { kind: 'unary', op: '+', arg: prop('value') })],
+  },
+  props: [input('value', 'string', "'5'")],
+});
+
+/** A fragment that draws itself while `_open` holds. */
+export const LOOP = component('Loop', {
+  host: { classes: ['wd-loop'] },
+  template: [
+    {
+      kind: 'fragment',
+      name: 'node',
+      children: [when(open('_open'), [{ kind: 'draw', fragment: 'node' }])],
+    },
+    { kind: 'draw', fragment: 'node' },
+  ],
+  open: [member('_open', 'condition', true, { source: '_open = false' })],
+});
+
 /** A template the front end could not read. */
 export const BROKEN = component('Broken', {
   host: { classes: ['wd-broken'] },
@@ -468,7 +490,6 @@ export const EVERY = [
 ];
 
 export const irOf = (components: IrComponent[], sheets: Ir['sheets'] = []): Ir => ({
-  version: IR_VERSION,
   source: { package: 'tiny-widgets', version: '1.0.0' },
   components,
   sheets,

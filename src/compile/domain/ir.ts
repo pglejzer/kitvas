@@ -2,12 +2,10 @@
 // React. It names no technology: no word of the source is in a field or a value, other than in
 // `source` and `definitions` texts.
 
-export const IR_VERSION = 1;
 /** The name an expression reads the host element's tag by (lower case): `$tag === 'a'`. */
 export const HOST_TAG = '$tag';
 
 export type Ir = {
-  version: 1;
   source: { package: string; version: string };
   components: IrComponent[];
   /** The styles of a declaration with nothing to draw (a style loader): every page loads them. */
@@ -34,7 +32,6 @@ export type IrComponent = {
     name: string;
     source: string;
     kind: 'boolean' | 'number' | 'string' | 'unknown';
-    required: boolean;
     initial: string | null;
   }[];
   events: { name: string; source: string }[];

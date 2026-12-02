@@ -4,6 +4,7 @@ import { TinyBase, TinyCellHost } from 'ng-tiny-base';
 
 const TINY_GROUP = new InjectionToken('tiny-group');
 const TINY_IDS = new InjectionToken('tiny-ids');
+const TINY_STEP = 4;
 
 class TinyGroupItem {
   _group = inject(TINY_GROUP, {
@@ -474,6 +475,48 @@ class TinyChart {
   });
 }
 
+class TinyDial {
+  size;
+  shape;
+  radius = 10;
+  constructor() {
+    this.shape = inject(TINY_IDS).shape || 'round';
+  }
+  _wake() {
+    this.size = 'large';
+  }
+  get _big() {
+    return this.radius > 5;
+  }
+  _tone() {
+    if (this.size === 'large') {
+      return 'L';
+    }
+    return 'S';
+  }
+  _inset() {
+    return this.radius - TINY_STEP;
+  }
+  _arc() {
+    return 2 * Math.PI * this.radius;
+  }
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: "14.0.0",
+    version: "22.3.0",
+    type: TinyDial,
+    isStandalone: true,
+    selector: "tiny-dial",
+    inputs: {
+      size: "size",
+      shape: "shape"
+    },
+    ngImport: i0,
+    template: "<svg class=\"tiny-dial-svg\" viewBox=\"0 0 10 10\"><circle class=\"tiny-dial-arc\" [attr.r]=\"_inset()\" [attr.stroke-dasharray]=\"_arc()\" [class.tiny-dial-big]=\"_big\"></circle></svg>",
+    styles: [".tiny-dial-svg {\n  width: 20px;\n}\n.tiny-dial-big {\n  stroke-width: 2px;\n}\n"],
+    encapsulation: i0.ViewEncapsulation.None
+  });
+}
+
 class _TinyCommonStyles {
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: "14.0.0",
@@ -531,4 +574,4 @@ class _TinyHidden {
   });
 }
 
-export { TINY_GROUP, TinyBar, TinyBroken, TinyButton, TinyCard, TinyChart, TinyField, TinyFooterOutlet, TinyFuture, TinyGroupItem, TinyIcon, TinyInput, TinyLink, TinyMenu, TinyPanel, TinyPortalOutlet, TinyRipple, TinyRow, TinySpinner, TinyTab, TinyTag, TinyToggle, _TinyCommonStyles };
+export { TINY_GROUP, TinyBar, TinyBroken, TinyButton, TinyCard, TinyChart, TinyDial, TinyField, TinyFooterOutlet, TinyFuture, TinyGroupItem, TinyIcon, TinyInput, TinyLink, TinyMenu, TinyPanel, TinyPortalOutlet, TinyRipple, TinyRow, TinySpinner, TinyTab, TinyTag, TinyToggle, _TinyCommonStyles };

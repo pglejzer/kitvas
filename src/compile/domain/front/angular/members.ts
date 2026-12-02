@@ -24,8 +24,8 @@ const WHOLE_LITERAL = /^(?:true|false|null|-?\d+(?:\.\d+)?|'[^']*'|"[^"]*")$/;
 /** Rule 1: an optional inject stands alone as `null`. */
 const OPTIONAL_INJECT = /^inject\([\w$.]+, \{ optional: true \}\)$/;
 
-/** A member's name as a pattern. */
-const pattern = (name: string): string => name.replace(/\$/g, '\\$');
+/** A name of the package as a pattern that matches it as it is. */
+export const pattern = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** The text of a balanced `{…}` that starts at `at`, skipping string literals. */
 export function balancedAt(text: string, at: number): string {
@@ -54,8 +54,11 @@ export function initialOf(body: string, name: string): string | null {
   const value = signal ? (signal[1] ?? '').trim() : text;
   if (WHOLE_LITERAL.test(value)) return value;
   // A field the constructor fills: `this.size = config?.size || 'medium';`. With nothing
-  // injected the literal after the last `??` or `||` is what the field starts with.
-  const set = new RegExp(`^\\s+this\\.${pattern(name)} = ([^;\\n]+);$`, 'm').exec(body);
+  // injected the literal after the last `??` or `||` is what the field starts with. Another
+  // method's assignment (a hook that runs after the first draw) does not count.
+  const set = new RegExp(`^ {4}this\\.${pattern(name)} = ([^;\\n]+);$`, 'm').exec(
+    constructorOf(body).ctorBody,
+  );
   const last =
     (set?.[1] ?? '')
       .split(/\?\?|\|\|/)
@@ -90,10 +93,7 @@ const withLocals = (text: string, locals: ReadonlyMap<string, string>): string =
   text.replace(/(?<![\w$.])[A-Za-z_$][\w$]*/g, (word) => locals.get(word) ?? word);
 
 /** True when `text` reads no name: only literals, members of them and operators are left. */
-const closed = (text: string): boolean =>
-  [...text.replace(/'[^']*'|"[^"]*"/g, "''").matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].every(
-    ([word]) => ['true', 'false', 'null'].includes(word),
-  );
+const closed = (text: string): boolean => !readsOther(text, ['true', 'false', 'null']);
 
 /** The class's constructor body, and the class without it; '' when it has none. */
 function constructorOf(body: string): { ctorBody: string; outside: string } {
@@ -190,13 +190,24 @@ function tagTestsOf(body: string): ClassMembers['returns'] {
   return found;
 }
 
+/** True when `text` reads a name other than `allowed`, a name after a dot, or in a string. */
+const readsOther = (text: string, allowed: string[]): boolean =>
+  [...text.replace(/'[^']*'|"[^"]*"/g, "''").matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/g)].some(
+    ([word]) => !allowed.includes(word),
+  );
+
+/** A local or a global: neither `this` nor a keyword value. */
+const readsBareName = (text: string): boolean =>
+  readsOther(text, ['this', 'true', 'false', 'null', 'undefined']);
+
 /**
  * `if (a) { return b; } return c;` is `(a) ? (b) : (c)`: a body of such lines only. Anything else
- * (a statement, a loop, a local) is not read.
+ * (a statement, a loop, a local, a name that is no member such as `Math` or a constant of the
+ * module) is not read.
  */
 function returnsOf(body: string): ClassMembers['returns'] {
   const found: ClassMembers['returns'] = {};
-  const members = body.matchAll(/^ {2}(get )?([\w$]+)\(\) \{\n([\s\S]*?)\n {2}\}$/gm);
+  const members = body.matchAll(/^ {2}(get )?([\w$]+)\(\) \{\r?\n([\s\S]*?)\r?\n {2}\}$/gm);
   for (const [, getter, name, inner] of members) {
     if (name === undefined || inner === undefined) continue;
     const lines = inner.split('\n').map((line) => line.trim());
@@ -216,7 +227,7 @@ function returnsOf(body: string): ClassMembers['returns'] {
         at += 3;
       }
     }
-    if (simple && expression !== '' && !expression.endsWith(': '))
+    if (simple && expression !== '' && !expression.endsWith(': ') && !readsBareName(expression))
       found[name] = { expression, call: getter === undefined };
   }
   return found;

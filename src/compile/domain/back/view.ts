@@ -23,8 +23,6 @@ type Emit = {
   catalog: Catalog;
   /** Names of the components the view draws. */
   draws: Set<string>;
-  /** What the view could not wire. */
-  left: string[];
 };
 
 const quote = (value: string): string => JSON.stringify(value);
@@ -75,8 +73,10 @@ function js(emit: Emit, expr: IrExpr): string {
   if (expr.kind === 'call') return call(emit, expr);
   if (expr.kind === 'unary') {
     if (expr.op === '!') return `!${test(emit, expr.arg)}`;
-    if (expr.op === 'typeof') return `typeof ${js(emit, expr.arg)}`;
-    return `math('-', 0, ${js(emit, expr.arg)})`;
+    // `-x` is `0 - x`; `+x` is `1 * x`, a number as `Number(x)` is.
+    return expr.op === '-'
+      ? `math('-', 0, ${js(emit, expr.arg)})`
+      : `math('*', 1, ${js(emit, expr.arg)})`;
   }
   if (expr.kind === 'binary') {
     const left = js(emit, expr.left);
@@ -151,9 +151,8 @@ function fields(
     if (binding.target !== 'property') continue;
     const prop = nestedProp(binding.name);
     if (prop !== undefined) out.push(`${key(prop)}: ${js(emit, binding.value)}`);
-    else if (directiveInput(emit, binding))
-      emit.left.push(`[${binding.name}] on <${item.tag}>: an input of a directive`);
-    else properties.push(`${key(binding.name)}: ${js(emit, binding.value)}`);
+    else if (!directiveInput(emit, binding))
+      properties.push(`${key(binding.name)}: ${js(emit, binding.value)}`);
   }
   if (properties.length > 0) out.push(`...props(${quote(item.tag)}, { ${properties.join(', ')} })`);
 
@@ -166,9 +165,7 @@ function fields(
   for (const listener of item.listeners) {
     const output = nested?.events.find((one) => one.source === listener.event);
     const handler = output === undefined ? reactEvent(listener.event) : eventName(output.source);
-    if (handler === null)
-      emit.left.push(`(${listener.event}) on <${item.tag}>: no handler prop for it`);
-    else
+    if (handler !== null)
       out.push(`${handler}: ($event: unknown) => {\n      ${js(emit, listener.handler)};\n    }`);
   }
   return out;
@@ -264,10 +261,7 @@ function nodes(emit: Emit, list: IrNode[], pad: string): string[] {
     if (node.kind === 'draw') return [`$${node.fragment}()`];
     // A fragment is defined above the return; one without a name is drawn by the class, not here.
     if (node.kind === 'fragment') return [];
-    if (node.kind === 'unknown') {
-      emit.left.push(`not read: ${aside(node.source)}`);
-      return [`null /* not read: ${aside(node.source)} */`];
-    }
+    if (node.kind === 'unknown') return [`null /* not read: ${aside(node.source)} */`];
     if (node.kind === 'if') {
       const closed = node.branches.some((branch) => branch.test === null);
       const chain = node.branches
@@ -337,7 +331,7 @@ const HELPERS = [
   'math',
 ];
 
-export type View = { code: string; draws: string[]; left: string[] };
+export type View = { code: string; draws: string[] };
 
 /** Whether a component takes what stands inside its element: a default slot, or a directive. */
 export const takesChildren = (component: IrComponent): boolean =>
@@ -362,7 +356,6 @@ export function viewOf(
     open: openMembers(component),
     catalog,
     draws: new Set(),
-    left: [],
   };
   const tags = component.host.tags;
   const slots = component.slots.flatMap((slot) =>
@@ -429,7 +422,7 @@ export function viewOf(
   const unusedChildren = !takesChildren(component) && !body.includes('children');
 
   const code = [
-    `// Compiled from ${source}. Written again on every run: change the source, or ${name}.behaviour.ts.`,
+    `// Compiled from ${source.replace(/\s+/g, ' ')}. Written again on every run: change the source, or ${name}.behaviour.ts.`,
     "import type { HTMLAttributes, ReactNode } from 'react';",
     ...[...emit.draws].sort().map((drawnName) => `import { ${drawnName} } from './${drawnName}';`),
     ...(emit.open.size > 0 ? [`import { use${name} } from './${name}.behaviour';`] : []),
@@ -447,5 +440,5 @@ export function viewOf(
     '}',
     '',
   ].join('\n');
-  return { code, draws: [...emit.draws].sort(), left: emit.left };
+  return { code, draws: [...emit.draws].sort() };
 }

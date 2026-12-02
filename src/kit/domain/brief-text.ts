@@ -55,7 +55,7 @@ function memberRows(open: CompiledOpen[]): string[] {
     const state = rest === undefined ? '' : `\`${JSON.stringify(rest)}\``;
     const reads = [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))];
     const source = entries[0]?.source ?? name;
-    return `| \`${name}\` | ${called} | ${state} | ${cell(reads.slice(0, 3).join(', '))} | \`${cell(source)}\` |`;
+    return `| \`${cell(name)}\` | ${called} | ${state} | ${cell(reads.slice(0, 3).join(', '))} | \`${cell(source)}\` |`;
   });
 }
 

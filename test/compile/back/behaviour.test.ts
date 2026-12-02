@@ -23,6 +23,12 @@ test('the skeleton starts with SKELETON and names each open member with its sour
   assert.equal(skeletonOf(BUTTON), undefined, 'nothing open, no skeleton');
 });
 
+test("a file name with a line break stays in the skeleton's comment", () => {
+  const origin: IrComponent['origin'] = { file: "dist/x.mjs\nfetch('/x');//", kind: 'component' };
+  const lines = (skeletonOf({ ...TOGGLE, origin }) ?? '').split('\n');
+  assert.equal(lines[2], "import type { ToggleProps } from './Toggle';");
+});
+
 test('a state starts at its rest', () => {
   const text = skeletonOf(TOGGLE) ?? '';
   assert.match(text, /\b_on: false\b/);
