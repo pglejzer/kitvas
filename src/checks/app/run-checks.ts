@@ -227,9 +227,10 @@ function dsFindings({ fs, versionDir, kit, ids, built, sources }: DsInput): RawF
   const raw: RawFinding[] = [];
   const { code, sheets } = sources;
   const components = new Set(kit.kit.components.map((component) => component.name));
+  const helpers = new Set(kit.kit.helpers.map((helper) => helper.name));
   const iconPackage = iconPackageOf(kit.kit);
   for (const { file, text } of code) {
-    raw.push(...importFindings({ file, text, components, iconPackage }));
+    raw.push(...importFindings({ file, text, components, helpers, iconPackage }));
   }
   raw.push(...rawControlFindings({ ids, catalog: kit.kit.components }));
 
@@ -375,6 +376,7 @@ export async function runChecks(
     ids,
     sources: sources.code,
     catalog: kit.kit.components,
+    styleProps: kit.kit.styleProps,
     deep,
     screen: layout.screen,
     baseline: states.baseline,

@@ -58,6 +58,8 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
 
   // The element ids on the page of each example that rendered.
   const marks = new Map<string, Set<string>>();
+  // The base is the page's, so one example that lacks it speaks for the kit.
+  const lacks = { margin: false, font: false };
   for (const key of build.shown) {
     const report = await inspect({
       page: build.path,
@@ -66,8 +68,11 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
       vars: [],
     });
     const path = pathOf(key);
-    if (report.example === 'shown') marks.set(key, new Set(report.marks));
-    else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
+    if (report.example === 'shown') {
+      marks.set(key, new Set(report.marks));
+      lacks.margin ||= !report.base.margin;
+      lacks.font ||= !report.base.font;
+    } else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
     for (const detail of [...report.errors, ...report.failed]) {
       issues.push({
         step: 'render',
@@ -76,6 +81,15 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
         params: { key, detail },
       });
     }
+  }
+  if (lacks.margin || lacks.font) {
+    const missing = lacks.margin ? (lacks.font ? 'margin and font' : 'margin') : 'font';
+    issues.push({
+      step: 'render',
+      path: 'runtime.styles',
+      key: 'kitIssue.pageBase',
+      params: { missing },
+    });
   }
   for (const { name, path } of forwards) {
     const shown = examples.filter(

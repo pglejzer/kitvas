@@ -179,6 +179,71 @@ test('a record of a part gives no usage finding; an unknown top-level component 
   assert.deepEqual(run('Toolbar'), [['ds/not-in-catalog', { name: 'Toolbar' }]]);
 });
 
+const SYSTEM: CatalogComponent[] = [
+  {
+    name: 'Chip',
+    category: 'display',
+    styling: ['className', 'styleProps'],
+    polymorphic: { prop: 'as', child: 'asChild' },
+    props: [
+      { name: 'size', type: 'enum', values: ['sm', 'md', 'lg'], open: true },
+      { name: 'tone', type: 'enum', values: ['plain', 'loud'] },
+      { name: 'cols', type: 'number', responsive: true },
+      { name: 'ranges', type: 'array' },
+    ],
+  },
+  {
+    name: 'Scope',
+    category: 'layout',
+    styling: [],
+    props: [],
+  },
+];
+
+const systemFindings = (
+  component: string,
+  props: Record<string, string | number | boolean | null>,
+): unknown[] =>
+  usageFindings({
+    usage: [{ id: 'sections/Hero:section/Button', component, props }],
+    catalog: SYSTEM,
+    styleProps: ['mt', 'px'],
+    ids: IDS,
+    sources: [],
+    state: 'filled',
+    width: 1280,
+  } as Parameters<typeof usageFindings>[0]).map((finding) => [
+    finding.rule,
+    finding.message.params,
+  ]);
+
+test('an open enum takes a value that is no listed value; a closed one does not', () => {
+  assert.deepEqual(systemFindings('Chip', { size: 36 }), []);
+  assert.deepEqual(systemFindings('Chip', { size: '100%' }), []);
+  assert.deepEqual(systemFindings('Chip', { tone: '100%' }), [
+    ['ds/bad-value', { component: 'Chip', prop: 'tone', value: '100%', values: 'plain, loud' }],
+  ]);
+});
+
+test('a kit style prop is known on a component that takes style props only', () => {
+  assert.deepEqual(systemFindings('Chip', { mt: 'md', px: 4 }), []);
+  assert.deepEqual(systemFindings('Scope', { mt: 'md' }), [
+    ['ds/unknown-prop', { component: 'Scope', prop: 'mt' }],
+  ]);
+});
+
+test('asChild on a component whose polymorphic child is asChild is not unknown', () => {
+  assert.deepEqual(systemFindings('Chip', { asChild: true, as: 'a' }), []);
+  assert.deepEqual(systemFindings('Scope', { asChild: true }), [
+    ['ds/unknown-prop', { component: 'Scope', prop: 'asChild' }],
+  ]);
+});
+
+test('a responsive prop’s { base: 1, sm: 2 } and an array literal are no bad value', () => {
+  // The runtime records an object or an array as `null`.
+  assert.deepEqual(systemFindings('Chip', { cols: null, ranges: null }), []);
+});
+
 test('the prop a kit names as polymorphic is known without being listed in props', () => {
   const catalog: CatalogComponent[] = [
     {

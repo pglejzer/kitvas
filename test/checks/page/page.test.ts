@@ -5,6 +5,7 @@ import {
   a11yFindings,
   buildPath,
   consoleText,
+  formatConsole,
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
@@ -196,4 +197,30 @@ test("a console message loses React's format string and the lines of its stack",
   assert.equal(consoleText(react), 'ReferenceError: value is not defined');
   assert.equal(consoleText('Failed to load resource: 404'), 'Failed to load resource: 404');
   assert.equal(consoleText('Key "%s" is used twice'), 'Key "%s" is used twice');
+});
+
+test("a warning's %s are filled in order and extra arguments follow after a space", () => {
+  assert.equal(
+    formatConsole('Invalid %s `%s` supplied to `%s`.', ['prop', 'size', 'Select']),
+    'Invalid prop `size` supplied to `Select`.',
+  );
+  assert.equal(formatConsole('Warning: %s', ['first', 'second', 3]), 'Warning: first second 3');
+  assert.equal(formatConsole('%d of %i, ratio %f', [4, 9, 0.5]), '4 of 9, ratio 0.5');
+  assert.equal(formatConsole('%o and %O', ['one', 'two']), 'one and two');
+});
+
+test('a %c and the style argument it takes are dropped', () => {
+  assert.equal(formatConsole('%cbold%c plain', ['font-weight: 700', '']), 'bold plain');
+  assert.equal(formatConsole('%cTag%c %s', ['color: red', '', 'text']), 'Tag text');
+});
+
+test('a message with no arguments, or fewer than its placeholders, is left as written', () => {
+  assert.equal(formatConsole('Failed to load: 100% sure', []), 'Failed to load: 100% sure');
+  assert.equal(formatConsole('%s then %s', ['one']), 'one then %s');
+  assert.equal(formatConsole('plain', []), 'plain');
+});
+
+test('the console text keeps no stack lines after the arguments are filled in', () => {
+  const filled = formatConsole('%s\n    at Select (file:///w/build/js/index.js:1:1)', ['Boom']);
+  assert.equal(consoleText(filled), 'Boom');
 });

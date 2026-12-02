@@ -55,6 +55,10 @@ export type SectionContext = {
     icons: string[];
     /** The module a section imports the kit's icons from by name (`lucide-react`); null for none. */
     iconPackage: string | null;
+    /** What a section imports from `@kit` besides the components: functions, hooks and parts. */
+    helpers: { name: string; kind: string; description: string }[];
+    /** The props every component with `styleProps` in its `styling` takes, listed once here. */
+    styleProps: string[];
   };
   /** The text of the layout's `## shared` block; `''` when there is none. */
   shared: string;
@@ -160,6 +164,8 @@ export function sectionContext(
       references,
       icons,
       iconPackage: iconPackageOf(kit.kit),
+      helpers: kit.kit.helpers.map(({ name, kind, description }) => ({ name, kind, description })),
+      styleProps: kit.kit.styleProps,
     },
     // An element id starts with its file: `sections/Hero:section/Button`.
     locked: lockedIdsNow(store, slug, version).filter((id) =>

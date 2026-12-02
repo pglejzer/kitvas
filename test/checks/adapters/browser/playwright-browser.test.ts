@@ -116,6 +116,69 @@ test('a use that leaves the page keeps the usage read before it', {
   );
 });
 
+const VARS = ['--c-hex', '--c-rgb', '--c-short', '--c-lch', '--shadow-two', '--ease-out'];
+
+/** One look at a fixture page as a kit's catalog page; undefined without a browser. */
+async function inspect(file: string, vars: string[] = []) {
+  if (session?.inspect === undefined) return undefined;
+  return session.inspect({ page: join(PAGES, file), search: '', width: 1280, height: 800, vars });
+}
+
+test('a translucent colour is read back exactly, in hex and in rgb(); oklch still reads', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-base.html', VARS);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.equal(report.colors['--c-hex'], '#818b981f');
+  assert.equal(report.colors['--c-rgb'], '#16211e1f');
+  assert.equal(report.colors['--c-short'], '#1f232826');
+  assert.match(report.colors['--c-lch'] ?? '', /^#[0-9a-f]{6}$/);
+  assert.equal(report.colors['--shadow-two'], null);
+});
+
+test('a shadow and an easing curve are read as the browser normalises them', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-base.html', VARS);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const shadow = report.shadows['--shadow-two'] ?? '';
+  assert.match(shadow, /rgba\(0, 0, 0, 0\.2\) 0px 1px 2px 0px/);
+  assert.match(shadow, /inset/);
+  assert.equal(report.easings['--ease-out'], 'cubic-bezier(0.4, 0, 0.2, 1)');
+  // A colour is neither.
+  assert.equal(report.shadows['--c-hex'], null);
+  assert.equal(report.easings['--c-hex'], null);
+  assert.equal(report.shadows['--ease-out'], null);
+});
+
+test('a console error written as a format string is reported with its arguments filled in', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-no-base.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(report.errors, ['Invalid prop `size` supplied to `Select`.']);
+});
+
+test("the catalog's own body rule is not the kit's margin; a page sheet that sets it is", {
+  timeout: TEST_MS,
+}, async (t) => {
+  const without = await inspect('page-no-base.html');
+  if (without === undefined) return t.skip(NO_BROWSER);
+  assert.equal(without.base.margin, false);
+  const sheet = await inspect('page-base.html');
+  assert.equal(sheet?.base.margin, true);
+});
+
+test("text with the font a blank iframe's body has is no base; a sheet that sets a font is", {
+  timeout: TEST_MS,
+}, async (t) => {
+  const without = await inspect('page-no-base.html');
+  if (without === undefined) return t.skip(NO_BROWSER);
+  assert.equal(without.base.font, false);
+  const sheet = await inspect('page-base.html');
+  assert.equal(sheet?.base.font, true);
+});
+
 test('the forms and views passes run only when the visit asks, and say what their caps left out', {
   timeout: TEST_MS,
 }, async (t) => {

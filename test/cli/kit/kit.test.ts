@@ -132,6 +132,22 @@ test('show reports a kit by id', async () => {
   assert.match(h.out.at(-1) ?? '', /Gaps \(no data from the source\): 1/);
 });
 
+test('show names each gap and a gap of reason part shows its label', async () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson() as { gaps: { path: string; reason: string }[] };
+  kit.gaps = [
+    { path: 'Provider', reason: 'part' },
+    { path: 'Button.props.sx', reason: 'unsupported' },
+  ];
+  writeText(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const h = harness({ root });
+  await h.run('show', 'tiny');
+  const text = h.out.at(-1) ?? '';
+  assert.match(text, /Gaps \(no data from the source\): 2/);
+  assert.match(text, /^ {2}Provider {2}part, never used alone$/m);
+  assert.match(text, /^ {2}Button\.props\.sx {2}unsupported$/m);
+});
+
 test('show lists the themes with their attributes and what the project added', async () => {
   const cwd = tempProject();
   const additions = join(cwd, '.kitvas', 'additions', 'tiny');

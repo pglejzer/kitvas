@@ -77,6 +77,19 @@ export type InspectReport = {
    * `calc()` (`calc(var(--radius) - 2px)`) be compared with the kit's px.
    */
   lengths: Record<string, number | null>;
+  /**
+   * Each asked variable as the browser writes a `box-shadow` (colours as `rgb()`, lengths in px);
+   * `null` when its value is no shadow.
+   */
+  shadows: Record<string, string | null>;
+  /** Each asked variable as the browser writes a `transition-timing-function`; `null` when it is none. */
+  easings: Record<string, string | null>;
+  /**
+   * What the page keeps of a base. `margin`: some sheet of the page other than the catalog's own
+   * `body` rule sets the body's margin. `font`: text in the example's root has another font than
+   * a blank frame's body has.
+   */
+  base: { margin: boolean; font: boolean };
 };
 
 /**

@@ -1,0 +1,5 @@
+/* The page the components stand on (W9a): the source's own reset. */
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}

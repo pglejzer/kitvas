@@ -156,7 +156,13 @@ function renderView(data: KitView, t: Translate): string {
         const list = kit.outdated.map((item) => `${item.name} (${t(`kits.show.${item.reason}`)})`);
         lines.push(t('kits.show.outdated', { list: list.join(', ') }));
       }
-      if (kit.gaps.length > 0) lines.push(t('kits.show.gaps', { count: kit.gaps.length }));
+      if (kit.gaps.length > 0) {
+        lines.push(t('kits.show.gaps', { count: kit.gaps.length }));
+        for (const gap of kit.gaps) {
+          const reason = gap.reason === 'part' ? t('kits.show.gapPart') : gap.reason;
+          lines.push(`  ${gap.path}  ${reason}`);
+        }
+      }
       if (kit.issues > 0) lines.push(t('kits.show.issues', { count: kit.issues, id: kit.id }));
       return lines.join('\n');
     }

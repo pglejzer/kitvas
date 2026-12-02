@@ -9,6 +9,7 @@ import {
   type AxeViolation,
   CARD_PICTURE,
   consoleText,
+  formatConsole,
   type PageReport,
 } from '../../domain/page/page.ts';
 import type { UsageRecord } from '../../domain/page/usage.ts';
@@ -31,10 +32,12 @@ import { measurePage } from '../layers/playwright-measure.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
+import { readBase } from './playwright-base.ts';
 import { finishEntrances, settle } from './settle.ts';
 
 type Playwright = typeof import('playwright-core');
 type PlaywrightBrowser = import('playwright-core').Browser;
+type ConsoleMessage = import('playwright-core').ConsoleMessage;
 
 export type PlaywrightOptions = {
   roots: string[];
@@ -163,7 +166,9 @@ function readExampleMark(): 'shown' | 'failed' | null {
  * canvas pixel is sRGB whatever the notation was, so oklch, hsl and named colours all come back as
  * hex; a hidden probe's width turns a `calc()` into px.
  */
-function readVars(names: string[]): Pick<InspectReport, 'vars' | 'colors' | 'lengths'> {
+function readVars(
+  names: string[],
+): Pick<InspectReport, 'vars' | 'colors' | 'lengths' | 'shadows' | 'easings'> {
   const holder = document.querySelector('#root > *') ?? document.documentElement;
   const style = getComputedStyle(holder);
   const canvas = document.createElement('canvas');
@@ -171,9 +176,27 @@ function readVars(names: string[]): Pick<InspectReport, 'vars' | 'colors' | 'len
   canvas.height = 1;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   const pair = (channel: number): string => channel.toString(16).padStart(2, '0');
+  const probe = document.createElement('div');
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;box-sizing:content-box;padding:0;border:0';
+  holder.appendChild(probe);
   const paint = (value: string): string | null => {
     // A value that is no colour would leave the fill style as it was and paint that instead.
-    if (!context || value === '' || !CSS.supports('color', value)) return null;
+    if (value === '' || !CSS.supports('color', value)) return null;
+    // The browser's own computed colour keeps the alpha it was given: a canvas pixel premultiplies
+    // it and moves the channels of a translucent colour. Only a colour space it does not write as
+    // `rgb()` is painted.
+    probe.style.color = '';
+    probe.style.color = value;
+    const computed = /^rgba?\(([^)]*)\)$/.exec(getComputedStyle(probe).color);
+    const parts = computed?.[1]?.split(/[\s,/]+/).filter((part) => part !== '') ?? [];
+    if (parts.length >= 3) {
+      const [red = 0, green = 0, blue = 0, alpha = 1] = parts.map(Number);
+      const opaque = `#${pair(red)}${pair(green)}${pair(blue)}`;
+      const level = Math.round(alpha * 255);
+      return level < 255 ? `${opaque}${pair(level)}` : opaque;
+    }
+    if (!context) return null;
     context.clearRect(0, 0, 1, 1);
     context.fillStyle = value;
     context.fillRect(0, 0, 1, 1);
@@ -181,10 +204,14 @@ function readVars(names: string[]): Pick<InspectReport, 'vars' | 'colors' | 'len
     const opaque = `#${pair(red)}${pair(green)}${pair(blue)}`;
     return alpha < 255 ? `${opaque}${pair(alpha)}` : opaque;
   };
-  const probe = document.createElement('div');
-  probe.style.cssText =
-    'position:absolute;visibility:hidden;box-sizing:content-box;padding:0;border:0';
-  holder.appendChild(probe);
+  /** The value as the browser computes `property`; null when the property does not take it. */
+  const normalise = (property: 'boxShadow' | 'transitionTimingFunction', value: string) => {
+    const name = property === 'boxShadow' ? 'box-shadow' : 'transition-timing-function';
+    if (value === '' || !CSS.supports(name, value)) return null;
+    probe.style[property] = '';
+    probe.style[property] = value;
+    return getComputedStyle(probe)[property];
+  };
   const measure = (value: string): number | null => {
     if (value === '' || !CSS.supports('width', value)) return null;
     probe.style.width = value;
@@ -194,14 +221,46 @@ function readVars(names: string[]): Pick<InspectReport, 'vars' | 'colors' | 'len
   const vars: Record<string, string> = {};
   const colors: Record<string, string | null> = {};
   const lengths: Record<string, number | null> = {};
+  const shadows: Record<string, string | null> = {};
+  const easings: Record<string, string | null> = {};
   for (const name of names) {
     const value = style.getPropertyValue(name).trim();
     vars[name] = value;
     colors[name] = paint(value);
     lengths[name] = measure(value);
+    shadows[name] = normalise('boxShadow', value);
+    easings[name] = normalise('transitionTimingFunction', value);
   }
   probe.remove();
-  return { vars, colors, lengths };
+  return { vars, colors, lengths, shadows, easings };
+}
+
+/** Runs in the page: one console argument as text. */
+function argumentText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Error) return String(value);
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    return String(value);
+  }
+}
+
+/**
+ * A console message as a person reads it. One written as a format string (`%s`, `%d`, `%i`, `%f`,
+ * `%o`, `%O`, `%c`) is filled in from its arguments, because the browser's text keeps the format
+ * string whole.
+ */
+async function consoleLine(message: ConsoleMessage): Promise<string> {
+  const text = message.text();
+  if (!/%[sdifoOc]/.test(text)) return consoleText(text);
+  try {
+    const values = await Promise.all(message.args().map((arg) => arg.evaluate(argumentText)));
+    const [first, ...rest] = values;
+    return first === undefined ? consoleText(text) : consoleText(formatConsole(first, rest));
+  } catch {
+    return consoleText(text);
+  }
 }
 
 /**
@@ -271,13 +330,17 @@ function createSession(
         leftOut: { forms: 0, views: 0 },
       };
       let listening = true;
+      // Messages are written one after another, in the order they came, once their text is read.
+      let written: Promise<void> = Promise.resolve();
       try {
         const page = await context.newPage();
         page.setDefaultTimeout(PAGE_TIMEOUT_MS);
         page.on('console', (message) => {
           const type = message.type();
           if (listening && (type === 'error' || type === 'warning')) {
-            report.console.push({ type, text: consoleText(message.text()) });
+            written = written.then(async () => {
+              report.console.push({ type, text: await consoleLine(message) });
+            });
           }
         });
         page.on('pageerror', (error) => report.pageErrors.push(error.message));
@@ -332,6 +395,7 @@ function createSession(
         }
         return report;
       } finally {
+        await written;
         await context.close();
       }
     },
@@ -348,12 +412,20 @@ function createSession(
         vars: Object.fromEntries(vars.map((name) => [name, ''])),
         colors: Object.fromEntries(vars.map((name) => [name, null])),
         lengths: Object.fromEntries(vars.map((name) => [name, null])),
+        shadows: Object.fromEntries(vars.map((name) => [name, null])),
+        easings: Object.fromEntries(vars.map((name) => [name, null])),
+        base: { margin: true, font: true },
       };
+      let written: Promise<void> = Promise.resolve();
       try {
         const page = await context.newPage();
         page.setDefaultTimeout(PAGE_TIMEOUT_MS);
         page.on('console', (message) => {
-          if (message.type() === 'error') report.errors.push(consoleText(message.text()));
+          if (message.type() === 'error') {
+            written = written.then(async () => {
+              report.errors.push(await consoleLine(message));
+            });
+          }
         });
         page.on('pageerror', (error) => report.errors.push(error.message));
         page.on('requestfailed', (request) => {
@@ -370,8 +442,10 @@ function createSession(
         report.example = await page.evaluate(readExampleMark);
         report.marks = await page.evaluate(readMarks);
         if (vars.length > 0) Object.assign(report, await page.evaluate(readVars, vars));
+        report.base = await readBase(page);
         return report;
       } finally {
+        await written;
         await context.close();
       }
     },

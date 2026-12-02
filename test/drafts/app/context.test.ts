@@ -139,6 +139,42 @@ test('a kit whose icons come from a package names that package to the maker', ()
   assert.equal(context.kit.iconPackage, 'lucide-react');
 });
 
+test('the context lists helpers and style props once, never per component', () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson() as Record<string, unknown> & {
+    components: Record<string, unknown>[];
+  };
+  kit.helpers = [
+    {
+      name: 'notify',
+      import: { from: 'tiny-helpers', name: 'notify' },
+      kind: 'function',
+      description: 'Shows a short message.',
+    },
+  ];
+  kit.styleProps = ['mt', 'px'];
+  for (const component of kit.components) component.styling = ['className', 'styleProps'];
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  assert.deepEqual(context.kit.helpers, [
+    { name: 'notify', kind: 'function', description: 'Shows a short message.' },
+  ]);
+  assert.deepEqual(context.kit.styleProps, ['mt', 'px']);
+  for (const component of context.kit.components) {
+    assert.equal(JSON.stringify(component).includes('"mt"'), false);
+  }
+});
+
+test('a kit with no helpers and no style props gives empty lists', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, kits, 'shop', 'hero', NO_FILES);
+  assert.deepEqual(context.kit.helpers, []);
+  assert.deepEqual(context.kit.styleProps, []);
+});
+
 test('references list only the images of the section components that exist', () => {
   const root = copyKit('tiny');
   const kit = tinyKitJson() as { components: { examples?: Record<string, unknown>[] }[] };

@@ -92,6 +92,20 @@ const SAMPLE = [
   '*/',
 ].join('\n');
 
+test('a helper the kit lists is no unknown import from @kit; any other name still is', () => {
+  const findings = importFindings({
+    file: FILE,
+    text: "import { Button, notification, ghost } from '@kit';\n",
+    components: new Set(['Button']),
+    helpers: new Set(['notification']),
+    iconPackage: null,
+  } as Parameters<typeof importFindings>[0]);
+  assert.deepEqual(
+    findings.map((finding) => [finding.rule, finding.message.params]),
+    [['ds/not-in-catalog', { name: 'ghost' }]],
+  );
+});
+
 test('an import line inside a template string or a block comment is no import of the draft', () => {
   const findings = importFindings({
     file: FILE,

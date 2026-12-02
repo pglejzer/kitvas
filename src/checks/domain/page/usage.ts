@@ -24,15 +24,20 @@ export type CatalogComponent = {
     required?: boolean | undefined;
     /** The value the component uses when the prop is not passed. */
     default?: string | number | boolean | undefined;
+    /** An enum that takes any other value of its kind too. */
+    open?: boolean | undefined;
+    responsive?: boolean | undefined;
   }[];
   styling: string[];
-  /** The prop that names the element the component renders (`as`, `component`); the kit need not list it in `props` too. */
-  polymorphic?: { prop: string } | undefined;
+  /** The prop that names the element the component renders (`as`, `component`) and the boolean prop that hands drawing to the only child; the kit need not list them in `props` too. */
+  polymorphic?: { prop?: string | undefined; child?: string | undefined } | undefined;
 };
 
 export type UsageInput = {
   usage: UsageRecord[];
   catalog: CatalogComponent[];
+  /** The props every component whose `styling` holds `'styleProps'` takes. */
+  styleProps?: readonly string[] | undefined;
   ids: IdEntry[];
   /** The draft's TSX files: an element's opening tag says which props it writes by name. */
   sources: SourceFile[];
@@ -93,6 +98,7 @@ function namedProps(text: string, offset: number): Set<string> | null {
 export function usageFindings({
   usage,
   catalog,
+  styleProps = [],
   ids,
   sources,
   state,
@@ -136,7 +142,8 @@ export function usageFindings({
       const prop = known.get(name);
       if (!prop) {
         if (entry.styling.includes(name) || OPEN_PROP.test(name)) continue;
-        if (entry.polymorphic?.prop === name) continue;
+        if (entry.polymorphic?.prop === name || entry.polymorphic?.child === name) continue;
+        if (entry.styling.includes('styleProps') && styleProps.includes(name)) continue;
         if (written !== null && !written.has(name)) continue;
         report(
           'ds/unknown-prop',
@@ -148,6 +155,7 @@ export function usageFindings({
       const comparable = value !== null && typeof value !== 'boolean';
       if (
         prop.type === 'enum' &&
+        !prop.open &&
         prop.values &&
         comparable &&
         !prop.values.includes(String(value))

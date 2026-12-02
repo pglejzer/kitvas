@@ -41,6 +41,8 @@ export type BrowserInput = {
   /** The draft's code files: the usage rule reads an element's opening tag in them. */
   sources: SourceFile[];
   catalog: CatalogComponent[];
+  /** The kit's style props, which a component with `styleProps` in its `styling` takes. */
+  styleProps?: readonly string[];
   /** `kitvas check --deep`: the stress passes and the deep widths. */
   deep: boolean;
   /** The layout's `Screen:` kind; null when it has none. */
@@ -350,6 +352,7 @@ function pageFindings(report: PageReport, seen: Seen, input: BrowserInput): RawF
     ...usageFindings({
       usage: report.usage,
       catalog: input.catalog,
+      styleProps: input.styleProps,
       ids: input.ids,
       sources: input.sources,
       state: seen.state,

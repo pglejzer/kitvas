@@ -12,3 +12,9 @@
 .tiny-icon {
   display: inline-block;
 }
+
+// The page the components stand on, as a system's base sheet sets it: its own margin and font.
+body {
+  margin: 8px;
+  font-family: system-ui, sans-serif;
+}

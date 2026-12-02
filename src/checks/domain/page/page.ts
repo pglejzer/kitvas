@@ -105,6 +105,31 @@ export function consoleText(text: string): string {
     .trim();
 }
 
+/**
+ * A console message the way the browser writes it from its first argument and the rest: `%s`, `%d`,
+ * `%i`, `%f`, `%o` and `%O` take the next argument, `%c` takes one and writes nothing, and what no
+ * placeholder took follows after a space. A placeholder with no argument left stays as written.
+ */
+export function formatConsole(first: string, rest: unknown[]): string {
+  const args = [...rest];
+  const filled = first.replace(/%([sdifoOc])/g, (whole, kind: string) => {
+    if (args.length === 0) return whole;
+    const value = args.shift();
+    switch (kind) {
+      case 'c':
+        return '';
+      case 'd':
+      case 'i':
+        return String(Math.trunc(Number(value)));
+      case 'f':
+        return String(Number(value));
+      default:
+        return String(value);
+    }
+  });
+  return [filled, ...args.map(String)].join(' ');
+}
+
 export function a11yFindings(violations: AxeViolation[], seen: Seen): RawFinding[] {
   return violations.flatMap((violation) =>
     violation.nodes

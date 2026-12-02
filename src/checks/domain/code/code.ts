@@ -11,6 +11,8 @@ export type ImportInput = {
   text: string;
   /** Names of the kit's catalog components. */
   components: ReadonlySet<string>;
+  /** Names of the kit's helpers, which `@kit` re-exports beside the components. */
+  helpers?: ReadonlySet<string> | undefined;
   /** The module the kit's icons are imported from by name (`iconPackageOf`); null for none. */
   iconPackage: string | null;
 };
@@ -63,7 +65,13 @@ function dsFinding(
   };
 }
 
-export function importFindings({ file, text, components, iconPackage }: ImportInput): RawFinding[] {
+export function importFindings({
+  file,
+  text,
+  components,
+  helpers,
+  iconPackage,
+}: ImportInput): RawFinding[] {
   const findings: RawFinding[] = [];
   // Lines of a comment or a string (a code sample) are no imports; the masked text has the same
   // offsets, with the strings blank, so each source is read back from the text itself.
@@ -108,7 +116,7 @@ export function importFindings({ file, text, components, iconPackage }: ImportIn
       offset += part.length + 1;
       if (!spec || spec.startsWith('type ')) continue;
       const name = spec.split(/\s+as\s+/)[0] ?? '';
-      if (components.has(name)) continue;
+      if (components.has(name) || helpers?.has(name)) continue;
       findings.push(
         dsFinding(
           file,

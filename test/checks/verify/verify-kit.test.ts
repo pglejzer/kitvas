@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tokensStep } from '../../../src/checks/app/verify/tokens.ts';
 import {
   type Browser,
   readVerifyFile,
@@ -11,18 +12,21 @@ import {
   verifyKit,
 } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
-import { loadKit } from '../../../src/kit/index.ts';
+import { type FlatToken, loadKit } from '../../../src/kit/index.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
 import { catalogDir, KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, FIXTURE_KITS, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 import { keptLog } from '../fixes/support.ts';
 import {
+  acmeLoaded,
   bundleError,
+  catalog,
   type FakeBundler,
   fakeBrowser,
   fakeBundler,
   fakeChecker,
+  fakeInspector,
   fakeStyles,
   lineOf,
   tscMessage,
@@ -352,6 +356,86 @@ test('`only` with a name the kit lacks throws and opens no browser', async () =>
   assert.equal(browser.opened, 0);
 });
 
+const pageBaseIssues = async (answers: Parameters<typeof fakeBrowser>[0]) => {
+  const shop = workshop({ browser: fakeBrowser(answers) });
+  const file = await verifyKit(shop.deps, 'tiny', shop.project);
+  return file.issues.filter((issue) => issue.key === 'kitIssue.pageBase');
+};
+
+test('a kit whose page keeps the browser margin or font is named once, with what is missing', async () => {
+  const missing = (margin: boolean, font: boolean) => ({ base: { margin, font } });
+  // Two examples see the same page: one issue, not two.
+  const both = await pageBaseIssues({
+    '?example=Button.1': missing(false, false),
+    '?example=Icon.1': missing(false, false),
+  });
+  assert.deepEqual(
+    both.map((issue) => [issue.step, issue.params]),
+    [['render', { missing: 'margin and font' }]],
+  );
+  const margin = await pageBaseIssues({ '?example=Button.1': missing(false, true) });
+  assert.deepEqual(
+    margin.map((issue) => issue.params),
+    [{ missing: 'margin' }],
+  );
+  const font = await pageBaseIssues({ '?example=Button.1': missing(true, false) });
+  assert.deepEqual(
+    font.map((issue) => issue.params),
+    [{ missing: 'font' }],
+  );
+});
+
+test('a kit whose base sheet sets the margin and the font has no pageBase issue', async () => {
+  assert.deepEqual(await pageBaseIssues({}), []);
+  assert.deepEqual(
+    await pageBaseIssues({ '?example=Button.1': { base: { margin: true, font: true } } }),
+    [],
+  );
+});
+
+const SHADOW_TOKEN: FlatToken = {
+  path: ['shadow', 'card'],
+  type: 'shadow',
+  value: [
+    {
+      color: { colorSpace: 'srgb', components: [0, 0, 0], alpha: 0.2 },
+      offsetX: { value: 0, unit: 'px' },
+      offsetY: { value: 1, unit: 'px' },
+      blur: { value: 2, unit: 'px' },
+      spread: { value: 0, unit: 'px' },
+    },
+  ],
+};
+
+test('a shadow variable that matches its token gives no tokens issue; one that differs does', async () => {
+  const loaded = acmeLoaded(undefined, {
+    tokens: [SHADOW_TOKEN],
+    cssVarMap: { 'shadow.card': '--acme-shadow' },
+  });
+  const read = (shadow: string) =>
+    fakeInspector({
+      '': {
+        vars: { '--acme-shadow': '0 1px 2px rgb(0 0 0 / 0.2)' },
+        shadows: { '--acme-shadow': shadow },
+      },
+    });
+  const same = await tokensStep({
+    loaded,
+    build: catalog(),
+    inspect: read('rgba(0, 0, 0, 0.2) 0px 1px 2px 0px').inspect,
+  });
+  assert.deepEqual(same, { state: 'passed', issues: [] });
+  const other = await tokensStep({
+    loaded,
+    build: catalog(),
+    inspect: read('rgba(0, 0, 0, 0.2) 0px 1px 4px 0px').inspect,
+  });
+  assert.deepEqual(
+    other.issues.map((issue) => [issue.path, issue.key]),
+    [['tokens.shadow.card', 'kitIssue.tokenMismatch']],
+  );
+});
+
 test('a run of named components records no fix', async () => {
   const root = twoExamples();
   const shop = workshop({
@@ -392,4 +476,47 @@ test('a run of named components records no fix', async () => {
       lines: ['-  "description": "Shows an icon.",', '+  "description": "Shows one icon.",'],
     },
   ]);
+});
+
+test('an example that names a helper and an icon of the package is typed with their imports', async () => {
+  const root = copyKit('tiny');
+  const json = tinyKitJson();
+  json.helpers = [
+    {
+      name: 'formatLabel',
+      import: { from: '@kit', name: 'formatLabel' },
+      kind: 'function',
+      description: 'Writes a label in capitals.',
+    },
+  ];
+  json.icons = {
+    source: 'package',
+    package: '@acme/glyphs',
+    pattern: 'named-import',
+    importPath: '@acme/glyphs',
+    searchable: false,
+  };
+  const [button] = json.components as { examples?: unknown }[];
+  if (button) {
+    button.examples = [
+      {
+        title: 'Settings',
+        code: '<Button>\n  <GearGlyph /> {formatLabel("settings")}\n</Button>',
+        imports: ['Button', 'formatLabel', 'GearGlyph'],
+      },
+    ];
+  }
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json));
+  let text = '';
+  const types = fakeChecker((input) => {
+    text = readFileSync(input.entry, 'utf8');
+    return [];
+  });
+  const shop = workshop({ kitsRoot: root, types });
+  const file = await verifyKit(shop.deps, 'tiny', shop.project);
+  assert.deepEqual(file.issues, []);
+  assert.equal(file.steps.types, 'passed');
+  // The helper comes from the kit's entry, the icon from the package, as in the catalog.
+  assert.ok(text.includes('import { formatLabel } from "@kit";\n'), text);
+  assert.ok(text.includes('import { GearGlyph } from "@acme/glyphs";\n'), text);
 });

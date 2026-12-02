@@ -3,6 +3,7 @@
 // `var(--kit-…)` of its components names a token of the kit.
 
 import {
+  cssVarProperty,
   type FlatToken,
   formatTokenValue,
   type LoadedKit,
@@ -11,6 +12,7 @@ import {
 import type { CatalogReport } from '../../../render/index.ts';
 import { nativeVariable } from '../../../shared/index.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
+import { compareMotion } from '../../domain/kit/motion-compare.ts';
 import {
   colorHex,
   compareToken,
@@ -46,27 +48,37 @@ export async function tokensStep({ loaded, build, inspect }: TokensInput): Promi
   }
 
   // The first example puts the kit's providers on the page; a variable set on `:root` can be read
-  // without any example.
+  // without any example. The browser reads each by its property, without a sheet's escaping.
   const first = build.shown[0];
   const report = await inspect({
     page: build.path,
     search: first === undefined ? '' : exampleSearch(first),
     ...EXAMPLE_VIEWPORT,
-    vars: mappedVariables(loaded),
+    vars: mappedVariables(loaded).map(cssVarProperty),
   });
 
   const tokens = new Map(loaded.tokens.map((token) => [token.path.join('.'), token]));
   const issues: VerifyIssue[] = [];
   for (const [name, value] of mapped) {
-    const variable = nativeVariable(value);
+    const variable = cssVarProperty(nativeVariable(value));
     const token = tokens.get(name);
     // A map entry without a token is a `schema` issue.
     if (!token) continue;
-    const verdict = compareToken(expectedOf(token), {
-      value: report.vars[variable] ?? '',
-      color: report.colors[variable] ?? null,
-      length: report.lengths[variable] ?? null,
-    });
+    // A shadow or an easing is held to the browser's own writing of it, not to the variable's text.
+    const motion =
+      token.type === 'shadow'
+        ? report.shadows[variable]
+        : token.type === 'cubicBezier'
+          ? report.easings[variable]
+          : undefined;
+    const verdict =
+      token.type === 'shadow' || token.type === 'cubicBezier'
+        ? compareMotion(expectedOf(token), motion ?? report.vars[variable] ?? '')
+        : compareToken(expectedOf(token), {
+            value: report.vars[variable] ?? '',
+            color: report.colors[variable] ?? null,
+            length: report.lengths[variable] ?? null,
+          });
     if (verdict.result === 'same') continue;
     const path = `tokens.${name}`;
     if (verdict.result === 'unread') {
