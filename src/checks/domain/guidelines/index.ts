@@ -11,6 +11,7 @@ import { REWORK_GUIDELINES } from './rework.ts';
 import { SOURCE_GUIDELINES } from './source.ts';
 import type { Guideline } from './types.ts';
 import { UI_EDGES_GUIDELINES } from './ui-edges.ts';
+import { UI_FONT_GUIDELINES } from './ui-fonts.ts';
 import { UI_LAYOUT_GUIDELINES } from './ui-layout.ts';
 import { UI_LOOK_GUIDELINES } from './ui-look.ts';
 import { UI_NARROW_GUIDELINES } from './ui-narrow.ts';
@@ -37,6 +38,7 @@ export const GUIDELINES: readonly Guideline[] = [
   ...UI_WIDE_GUIDELINES,
   ...UI_NARROW_GUIDELINES,
   ...UI_EDGES_GUIDELINES,
+  ...UI_FONT_GUIDELINES,
   ...UI_TABLES_GUIDELINES,
   ...UX_FORMS_GUIDELINES,
   ...UX_FLOW_GUIDELINES,

@@ -270,6 +270,8 @@ export type PageFacts = {
   pressLeft: { node: number; name: string; unused: number } | null;
   /** Fields the browser refuses once their form is filled; empty when the pass did not run or failed. */
   refused: { node: number; name: string; constraint: Refusal }[];
+  /** The first family of a text element's computed font that the page cannot draw, each once. */
+  missingFonts: string[];
 };
 
 export type DeepFacts = {

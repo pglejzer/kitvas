@@ -39,7 +39,7 @@ test('gives one section everything it needs and nothing else', () => {
     context.kit.components.map((component) => component.name),
     ['Button', 'Icon'],
   );
-  assert.equal(context.kit.tokens.length, 8);
+  assert.equal(context.kit.tokens.length, 9);
   assert.deepEqual(context.kit.references, []);
   assert.equal(context.shared, '');
   assert.deepEqual(context.kit.icons, ['check', 'close']);

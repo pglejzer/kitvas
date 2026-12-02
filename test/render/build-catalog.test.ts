@@ -8,7 +8,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { CANDIDATES } from '../../src/checks/adapters/browser/playwright-browser.ts';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { loadKit } from '../../src/kit/index.ts';
 import {
@@ -19,9 +21,10 @@ import {
   type CatalogReport,
   readCatalogStamp,
 } from '../../src/render/index.ts';
-import { KitvasError } from '../../src/shared/index.ts';
+import { KitvasError, loadDep, PLUGIN_ROOT } from '../../src/shared/index.ts';
+import { NO_BROWSER } from '../checks/adapters/site.ts';
 import { renderTools } from '../helpers/draft/render.ts';
-import { builtinKits, copyKit, tinyKitJson } from '../helpers/kit/kits.ts';
+import { builtinKits, copyKit, themedTiny, tinyKitJson } from '../helpers/kit/kits.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
 type Example = { title: string; code: string; imports: string[]; reference?: string };
@@ -468,6 +471,175 @@ test('a kit with no icon package keeps unknownImport', async () => {
       (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
     );
     assert.equal(existsSync(shop.dir), false);
+  } finally {
+    await shop.close();
+  }
+});
+
+// The catalog page in a theme (ADR 0083, ADR 0106), read in a real browser. Skips without one.
+
+const BROWSER_MS = 120_000;
+
+type Playwright = typeof import('playwright-core');
+type PlaywrightBrowser = import('playwright-core').Browser;
+
+let launched: Promise<PlaywrightBrowser | undefined> | undefined;
+
+/** The browser of this file, started by the first test that asks; undefined without one. */
+function browserOnce(): Promise<PlaywrightBrowser | undefined> {
+  launched ??= (async () => {
+    const { chromium } = await loadDep<Playwright>('playwright-core', [PLUGIN_ROOT]);
+    for (const { channel } of CANDIDATES) {
+      try {
+        return await chromium.launch(channel ? { channel, headless: true } : { headless: true });
+      } catch {
+        // Not on this machine: try the next one.
+      }
+    }
+    return undefined;
+  })();
+  return launched;
+}
+
+after(async () => {
+  await (await launched)?.close();
+});
+
+/** The tiny kit's ink, `#1d2025`, and its dark theme's, `#cccccc`, as the browser paints them. */
+const LIGHT_INK = 'rgb(29, 32, 37)';
+const DARK_INK = 'rgb(204, 204, 204)';
+
+/** A provider of the kit copy: it writes the scheme it is given on a wrapper of the example. */
+const SCHEME_PROVIDER = [
+  '',
+  "export function Scheme({ mode, children }: { mode?: string; children?: import('react').ReactNode }) {",
+  "  return createElement('div', { 'data-mode': mode }, children);",
+  '}',
+  '',
+].join('\n');
+
+/**
+ * The tiny kit with themes: `light` (the default), `dark` (a token file and the attribute
+ * `data-tiny-scheme`) and `dim` (neither). Its provider `Scheme` takes `mode="light"`, and `dark`
+ * and `dim` from its props per theme.
+ */
+function themedKit(): string {
+  const root = themedTiny();
+  appendFileSync(join(root, 'tiny', 'tsx', 'index.ts'), SCHEME_PROVIDER);
+  changeKit(root, (json) => {
+    const tokens = json.tokens as { themes: { list: Record<string, unknown>[] } };
+    tokens.themes.list.push({ id: 'dim', label: 'Dim' });
+    (json.runtime as Record<string, unknown>).providers = [
+      {
+        import: { from: '@kit', name: 'Scheme' },
+        props: { mode: 'light' },
+        themes: { dark: { props: { mode: 'dark' } }, dim: { props: { mode: 'dim' } } },
+      },
+    ];
+  });
+  return root;
+}
+
+type Shown = {
+  example: string | null;
+  /** The root's value of the option `theme`. */
+  opt: string | null;
+  /** The dark theme's attribute on `<html>` and on `<body>`. */
+  root: string | null;
+  body: string | null;
+  /** The button's colour: the kit's `--kit-color-ink` where the button stands. */
+  ink: string;
+  /** What the provider was given. */
+  mode: string | null;
+};
+
+/** What the catalog page at `search` shows. */
+async function look(browser: PlaywrightBrowser, page: string, search: string): Promise<Shown> {
+  const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  try {
+    const tab = await context.newPage();
+    await tab.goto(`${pathToFileURL(page).href}${search}`, { waitUntil: 'load' });
+    return await tab.evaluate((): Shown => {
+      const html = document.documentElement;
+      const button = document.querySelector('.tiny-button');
+      return {
+        example: html.getAttribute('data-example'),
+        opt: html.getAttribute('data-opt-theme'),
+        root: html.getAttribute('data-tiny-scheme'),
+        body: document.body.getAttribute('data-tiny-scheme'),
+        ink: button === null ? '' : getComputedStyle(button).color,
+        mode: document.querySelector('[data-mode]')?.getAttribute('data-mode') ?? null,
+      };
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+/** The default theme as the page shows it, with the provider's own props. */
+const LIGHT: Shown = {
+  example: 'shown',
+  opt: 'light',
+  root: null,
+  body: null,
+  ink: LIGHT_INK,
+  mode: 'light',
+};
+
+test('the catalog page shows the example in the theme its address names', {
+  timeout: BROWSER_MS,
+}, async (t) => {
+  const browser = await browserOnce();
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const shop = workshop(themedKit());
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    // The theme's values, its attributes on both elements, and its provider props.
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dark'), {
+      example: 'shown',
+      opt: 'dark',
+      root: 'dark',
+      body: 'dark',
+      ink: DARK_INK,
+      mode: 'dark',
+    });
+    // The same page with no theme in its address shows the default.
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1'), LIGHT);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('an id the kit lacks shows the default theme', { timeout: BROWSER_MS }, async (t) => {
+  const browser = await browserOnce();
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const shop = workshop(themedKit());
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=sepia'), LIGHT);
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=light'), LIGHT);
+  } finally {
+    await shop.close();
+  }
+});
+
+test("a theme's provider props reach the example", { timeout: BROWSER_MS }, async (t) => {
+  const browser = await browserOnce();
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const shop = workshop(themedKit());
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    // `dim` has no token file and no attributes: only its provider props tell it from the default.
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dim'), {
+      ...LIGHT,
+      opt: 'dim',
+      mode: 'dim',
+    });
+    const dark = await look(browser, report.path, '?example=Button.1&opt-theme=dark');
+    assert.equal(dark.mode, 'dark');
   } finally {
     await shop.close();
   }

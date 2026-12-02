@@ -31,8 +31,8 @@ export type MountInput = {
   shared: readonly SharedValue[];
   /**
    * The kit's themes (`LoadedKit.themes.list`): the runtime puts the `attributes` of the theme that
-   * shows on the body (ADR 0083). Only a version with the option `theme` hands them over, and only
-   * the themes that have some, so every other entry stays as it was.
+   * shows on the root and the body (ADR 0114). Only a version with the option `theme` hands them
+   * over, and only the themes that have some, so every other entry stays as it was.
    */
   themes: readonly { id: string; attributes: Readonly<Record<string, string>> }[];
   /**

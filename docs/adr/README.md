@@ -28,7 +28,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0019](0019-element-ids-from-compiled-jsx.md) | Element ids from compiled JSX | 2026-11-22 | accepted |
 | [0020](0020-checks-and-findings.md) | Checks and findings | 2026-11-22 | accepted |
 | [0021](0021-browser-checks.md) | Browser checks | 2026-11-22 | accepted |
-| [0022](0022-studio-server.md) | Studio server | 2026-11-22 | accepted |
+| [0022](0022-studio-server.md) | Studio server | 2026-11-22 | accepted, changed in part by ADR 0113 |
 | [0023](0023-studio-process.md) | Studio process | 2026-11-22 | accepted |
 | [0024](0024-studio-events-and-jobs.md) | Studio events and jobs | 2026-11-22 | accepted |
 | [0025](0025-shared-browser.md) | One shared browser for check jobs | 2026-11-22 | accepted |
@@ -89,7 +89,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0080](0080-client-imports-pure-src.md) | The client imports values from package-free files of `src/` | 2026-11-26 | accepted |
 | [0081](0081-learn-a-whole-package.md) | Learning a whole package: the schema as a file, the exports read from the package, fragments merged by kitvas | 2026-11-26 | accepted |
 | [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted |
-| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0106 |
+| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0114 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
 | [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0109 |
 | [0086](0086-shared-values.md) | Sections share what a person chose through shared values, held by the bundle's entry | 2026-11-26 | accepted, changed in part by ADR 0088 |
@@ -116,3 +116,5 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
 | [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
+| [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
+| [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |

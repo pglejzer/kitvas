@@ -11,7 +11,7 @@
 // shorthand of a block answers for the properties it holds as one of the rule's own body does
 // (ADR 0070).
 
-import { type DraftOption, MAX_VALUES, optionSelector } from '../../../shared/index.ts';
+import { type DraftOption, optionSelector } from '../../../shared/index.ts';
 import {
   type ContextOption,
   STYLE_STATES,
@@ -101,7 +101,8 @@ function optionRank(option: ContextOption | null, list: readonly DraftOption[]):
   if (option === null) return 0;
   const at = list.findIndex((one) => one.id === option.id);
   const value = list[at]?.values.findIndex((one) => one.id === option.value) ?? -1;
-  return at < 0 || value < 0 ? Number.MAX_SAFE_INTEGER : at * MAX_VALUES + value;
+  const stride = Math.max(...list.map((one) => one.values.length));
+  return at < 0 || value < 0 ? Number.MAX_SAFE_INTEGER : at * stride + value;
 }
 
 /**

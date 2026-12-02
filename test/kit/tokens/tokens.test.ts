@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { flattenTokens } from '../../src/kit/domain/tokens.ts';
+import { flattenTokens } from '../../../src/kit/domain/tokens.ts';
 
 const INK = { colorSpace: 'srgb', components: [0.114, 0.125, 0.145] };
 
@@ -75,6 +75,39 @@ test('checks value shapes', () => {
       'kitIssue.tokenUnknownType',
       'kitIssue.tokenAliasCycle',
     ],
+  );
+});
+
+test('a colour token in oklch is read as sRGB with its hex', () => {
+  const { tokens, issues } = flattenTokens({
+    color: {
+      $type: 'color',
+      paper: { $value: { colorSpace: 'oklch', components: [1, 0, 0] } },
+      night: { $value: { colorSpace: 'oklch', components: [0, 0, 'none'], alpha: 0.5 } },
+      grass: { $value: { colorSpace: 'hsl', components: [120, 100, 25] } },
+      alias: { $value: '{color.paper}' },
+    },
+  });
+  assert.deepEqual(issues, []);
+  const read = (name: string) => {
+    const token = tokens.find((one) => one.path.join('.') === `color.${name}`);
+    assert.ok(token && token.type === 'color', name);
+    return token.value;
+  };
+  assert.equal(read('paper').colorSpace, 'srgb');
+  assert.equal(read('paper').hex, '#ffffff');
+  for (const channel of read('paper').components) assert.ok(Math.abs(channel - 1) < 1e-6);
+  assert.equal(read('night').hex, '#000000');
+  assert.equal(read('night').alpha, 0.5);
+  assert.equal(read('grass').hex, '#008000');
+  assert.equal(read('alias').hex, '#ffffff');
+  const refused = flattenTokens({
+    bad: { $type: 'color', $value: { colorSpace: 'oklch', components: [0.5, -0.1, 20] } },
+  });
+  assert.deepEqual(refused.tokens, []);
+  assert.deepEqual(
+    refused.issues.map((issue) => issue.key),
+    ['kitIssue.tokenShape'],
   );
 });
 

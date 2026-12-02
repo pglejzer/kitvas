@@ -123,11 +123,11 @@ test('show reports a kit by id', async () => {
   assert.equal(await h.run('show', 'tiny', '--json'), 0);
   const { kit } = h.data('show');
   assert.equal(kit.components.length, 2);
-  assert.equal(kit.tokens, 8);
+  assert.equal(kit.tokens, 9);
   assert.equal(kit.icons, 2);
   assert.match(kit.hash, /^[0-9a-f]{64}$/);
   await h.run('show', 'tiny');
-  assert.match(h.out.at(-1) ?? '', /^Tiny 1\.0\.0 \(tiny\)\n2 components, 8 tokens, 2 icons\n/);
+  assert.match(h.out.at(-1) ?? '', /^Tiny 1\.0\.0 \(tiny\)\n2 components, 9 tokens, 2 icons\n/);
   assert.match(h.out.at(-1) ?? '', /Button\s+action\s+Starts an action\./);
   assert.match(h.out.at(-1) ?? '', /Gaps \(no data from the source\): 1/);
 });
@@ -167,7 +167,7 @@ test('show lists the themes with their attributes and what the project added', a
     ],
   });
   assert.deepEqual(kit.addedTokens, ['color.brandSoft']);
-  assert.equal(kit.tokens, 9);
+  assert.equal(kit.tokens, 10);
   assert.equal(kit.issues, 0);
 
   await h.run('show', 'tiny');

@@ -40,6 +40,7 @@ export function issueSeen(issue: VerifyIssue, names: readonly string[]): Seen {
     param('element'),
     param('property'),
     param('name'),
+    param('theme'),
   ].join('|');
   const index = /(?:^|\.)components\.(\d+)/.exec(issue.path)?.[1];
   const property = param('property');

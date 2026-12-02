@@ -56,6 +56,7 @@ test('a catalog that did not build fails render with the build errors', async ()
     inspect: inspector.inspect,
     bundler: fakeBundler(),
     forwards: [],
+    tokens: [],
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -83,13 +84,22 @@ test('every shown example is opened at 1280 by 800 and passes when it shows clea
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    tokens: [],
   });
   assert.deepEqual(result, { state: 'passed', issues: [] });
+  const opened = (search: string) => ({
+    page: PAGE,
+    search,
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
   assert.deepEqual(inspector.asked, [
-    { page: PAGE, search: '?example=Button.1', width: 1280, height: 800, vars: [] },
-    { page: PAGE, search: '?example=Button.2', width: 1280, height: 800, vars: [] },
-    { page: PAGE, search: '?example=TextField.1', width: 1280, height: 800, vars: [] },
-    { page: PAGE, search: '?example=Badge.1', width: 1280, height: 800, vars: [] },
+    opened('?example=Button.1'),
+    opened('?example=Button.2'),
+    opened('?example=TextField.1'),
+    opened('?example=Badge.1'),
   ]);
 });
 
@@ -117,6 +127,7 @@ test('a component whose element id reaches no page of its examples is reported o
       // Written in no example: nothing to say.
       { name: 'Bad', path: 'components.3' },
     ],
+    tokens: [],
   });
   assert.deepEqual(
     result.issues.filter((issue) => issue.key === 'kitIssue.restNotForwarded'),
@@ -148,6 +159,7 @@ test('an example that does not show, errors or fails a request is reported at it
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    tokens: [],
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -199,6 +211,7 @@ test('an example the build left out is reported unless types already did', async
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    tokens: [],
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -266,6 +279,7 @@ test('mapped tokens that match what the browser reads pass, read inside the firs
       width: 1280,
       height: 800,
       vars: ['--acme-color-ink', '--acme-color-accent', '--acme-space-2', '--acme-font'],
+      fonts: [],
     },
   ]);
 });

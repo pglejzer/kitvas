@@ -8,9 +8,9 @@ import {
   readCssVarMap,
   tokenSheet,
   unknownTokenVars,
-} from '../../src/kit/domain/css-vars.ts';
-import { type FlatToken, flattenTokens } from '../../src/kit/domain/tokens.ts';
-import { PLUGIN_ROOT } from '../../src/shared/index.ts';
+} from '../../../src/kit/domain/css-vars.ts';
+import { type FlatToken, flattenTokens } from '../../../src/kit/domain/tokens.ts';
+import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 
 const file = join(PLUGIN_ROOT, 'test', 'fixtures', 'kits', 'tiny', 'json', 'tokens.json');
 const { tokens } = flattenTokens(JSON.parse(readFileSync(file, 'utf8')));
@@ -32,6 +32,7 @@ test('values are written as CSS', () => {
     '#1d2025',
     '#1d2025',
     'rgb(0 0 0 / 0.5)',
+    '#ffffff',
     '8px',
     '0px',
     'Inter, "Segoe UI", sans-serif',
@@ -64,6 +65,7 @@ test('a kit without a map or themes has every token under :root', () => {
       '  --kit-color-ink: #1d2025;',
       '  --kit-color-accent: #1d2025;',
       '  --kit-color-veil: rgb(0 0 0 / 0.5);',
+      '  --kit-color-paper: #ffffff;',
       '  --kit-space-sm: 8px;',
       '  --kit-space-none: 0px;',
       '  --kit-font-body: Inter, "Segoe UI", sans-serif;',
@@ -83,11 +85,12 @@ test('a mapped token follows the system variable on :root and body, else its own
     'font.body': '--brand-font',
   };
   assert.equal(
-    sheet(tokens.slice(0, 4), map),
+    sheet(tokens.slice(0, 5), map),
     [
       ':root {',
       '  --kit-color-accent: #1d2025;',
       '  --kit-color-veil: rgb(0 0 0 / 0.5);',
+      '  --kit-color-paper: #ffffff;',
       '  --kit-space-sm: 8px;',
       '}',
       // A var() is worked out where it is declared: a theme's attributes are on the body. A

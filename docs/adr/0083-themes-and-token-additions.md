@@ -1,6 +1,6 @@
 # 0083. Themes are token sets of the kit; the project adds tokens and theme values
 
-Date: 2026-11-26. Status: accepted, changed in part by ADR 0106. Changes ADR 0046 in part (what the additions layer holds). Plan 25.
+Date: 2026-11-26. Status: accepted, changed in part by ADR 0114. ADR 0106 changed it in part before. Changes ADR 0046 in part (what the additions layer holds). Plan 25.
 
 ## Context
 

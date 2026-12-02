@@ -131,6 +131,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       inspect,
       bundler,
       forwards,
+      tokens: loaded.tokens,
     });
     const tokens = await tokensStep({ loaded, build: whole, inspect });
     // Each skipped step names its reason once.

@@ -91,6 +91,21 @@ test('an issue is the same problem when only its numbers changed', () => {
   assert.equal(a.id, b.id);
 });
 
+test('a token wrong in two themes is two problems', () => {
+  const inTheme = (theme: string): Seen =>
+    issueSeen(
+      issue({
+        step: 'tokens',
+        path: 'tokens.color.ink',
+        key: 'kitIssue.tokenMismatchTheme',
+        params: { token: 'color.ink', expected: '#e6e6e6', actual: '#333333', theme },
+      }),
+      [],
+    );
+  assert.notEqual(inTheme('dark').id, inTheme('dim').id);
+  assert.equal(inTheme('dark').id, inTheme('dark').id);
+});
+
 test('an issue names its component and its property', () => {
   const names = ['A', 'B', 'Card'];
   const withProperty = issueSeen(

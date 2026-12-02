@@ -101,6 +101,7 @@ export function page(nodes: FactNode[], part: Partial<PageFacts> = {}): PageFact
     press: [],
     pressLeft: null,
     refused: [],
+    missingFonts: [],
     ...part,
   };
 }

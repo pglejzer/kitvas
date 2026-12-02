@@ -125,6 +125,40 @@ export function scopedCss(css: string, name: string): string {
 export const sheetCss = ({ css, scope }: OriginalStyle): string =>
   scope === undefined ? css : scopedCss(css, scope);
 
+/**
+ * The loader of `data-kv-prop-<name>="<JSON primitive>"` (a property the app sets from script, such
+ * as `indeterminate`): once the page has loaded it sets `element[<camelCase name>]` and takes the
+ * attribute off. A value that is no JSON string, number or boolean is skipped. Only the page
+ * kitvas writes holds it, never a fragment (`originalIssue` refuses a script).
+ */
+const PROPERTY_LOADER = `<script>
+(function () {
+  var prefix = 'data-kv-prop-';
+  function apply() {
+    var all = document.querySelectorAll('*');
+    for (var i = 0; i < all.length; i += 1) {
+      var element = all[i];
+      var names = element.getAttributeNames();
+      for (var j = 0; j < names.length; j += 1) {
+        var name = names[j];
+        if (name.indexOf(prefix) !== 0) continue;
+        var raw = element.getAttribute(name);
+        element.removeAttribute(name);
+        var value;
+        try { value = JSON.parse(raw); } catch (error) { continue; }
+        var kind = typeof value;
+        if (kind !== 'string' && kind !== 'number' && kind !== 'boolean') continue;
+        element[name.slice(prefix.length).replace(/-([a-z0-9])/g, function (all, letter) {
+          return letter.toUpperCase();
+        })] = value;
+      }
+    }
+  }
+  if (document.readyState === 'complete') apply();
+  else window.addEventListener('load', apply);
+})();
+</script>`;
+
 const escapeAttribute = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
@@ -165,6 +199,7 @@ export function originalPage({
     `<base href="${escapeAttribute(base)}">`,
     ...styles.map((style) => sheet(sheetCss(style))),
     sheet(frame),
+    PROPERTY_LOADER,
     '</head>',
     `<body${attributesOf(shell?.body ?? {})}>`,
     ...wrappers.map((wrapper) => wrapper.open),

@@ -3,7 +3,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { KitvasError, loadDep, OPTION_PARAM, resolveDep } from '../../../shared/index.ts';
+import {
+  KitvasError,
+  loadDep,
+  OPTION_PARAM,
+  resolveDep,
+  THEME_OPTION,
+} from '../../../shared/index.ts';
 import {
   AXE_TAGS,
   type AxeViolation,
@@ -31,8 +37,10 @@ import { walkLayers } from '../layers/playwright-layers.ts';
 import { measurePage } from '../layers/playwright-measure.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
+import { drawnFonts } from './font-draws.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
 import { readBase } from './playwright-base.ts';
+import { readVars } from './playwright-vars.ts';
 import { finishEntrances, settle } from './settle.ts';
 
 type Playwright = typeof import('playwright-core');
@@ -158,81 +166,6 @@ function readMarks(): string[] {
 function readExampleMark(): 'shown' | 'failed' | null {
   const mark = document.documentElement.dataset.example;
   return mark === 'shown' || mark === 'failed' ? mark : null;
-}
-
-/**
- * Runs in the page: each variable's computed value inside the kit's providers (the first element
- * in `#root`, else `:root`), that value as the browser paints it and as the width it lays out. A
- * canvas pixel is sRGB whatever the notation was, so oklch, hsl and named colours all come back as
- * hex; a hidden probe's width turns a `calc()` into px.
- */
-function readVars(
-  names: string[],
-): Pick<InspectReport, 'vars' | 'colors' | 'lengths' | 'shadows' | 'easings'> {
-  const holder = document.querySelector('#root > *') ?? document.documentElement;
-  const style = getComputedStyle(holder);
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  const pair = (channel: number): string => channel.toString(16).padStart(2, '0');
-  const probe = document.createElement('div');
-  probe.style.cssText =
-    'position:absolute;visibility:hidden;box-sizing:content-box;padding:0;border:0';
-  holder.appendChild(probe);
-  const paint = (value: string): string | null => {
-    // A value that is no colour would leave the fill style as it was and paint that instead.
-    if (value === '' || !CSS.supports('color', value)) return null;
-    // The browser's own computed colour keeps the alpha it was given: a canvas pixel premultiplies
-    // it and moves the channels of a translucent colour. Only a colour space it does not write as
-    // `rgb()` is painted.
-    probe.style.color = '';
-    probe.style.color = value;
-    const computed = /^rgba?\(([^)]*)\)$/.exec(getComputedStyle(probe).color);
-    const parts = computed?.[1]?.split(/[\s,/]+/).filter((part) => part !== '') ?? [];
-    if (parts.length >= 3) {
-      const [red = 0, green = 0, blue = 0, alpha = 1] = parts.map(Number);
-      const opaque = `#${pair(red)}${pair(green)}${pair(blue)}`;
-      const level = Math.round(alpha * 255);
-      return level < 255 ? `${opaque}${pair(level)}` : opaque;
-    }
-    if (!context) return null;
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = value;
-    context.fillRect(0, 0, 1, 1);
-    const [red = 0, green = 0, blue = 0, alpha = 255] = context.getImageData(0, 0, 1, 1).data;
-    const opaque = `#${pair(red)}${pair(green)}${pair(blue)}`;
-    return alpha < 255 ? `${opaque}${pair(alpha)}` : opaque;
-  };
-  /** The value as the browser computes `property`; null when the property does not take it. */
-  const normalise = (property: 'boxShadow' | 'transitionTimingFunction', value: string) => {
-    const name = property === 'boxShadow' ? 'box-shadow' : 'transition-timing-function';
-    if (value === '' || !CSS.supports(name, value)) return null;
-    probe.style[property] = '';
-    probe.style[property] = value;
-    return getComputedStyle(probe)[property];
-  };
-  const measure = (value: string): number | null => {
-    if (value === '' || !CSS.supports('width', value)) return null;
-    probe.style.width = value;
-    const px = Number.parseFloat(getComputedStyle(probe).width);
-    return Number.isFinite(px) ? px : null;
-  };
-  const vars: Record<string, string> = {};
-  const colors: Record<string, string | null> = {};
-  const lengths: Record<string, number | null> = {};
-  const shadows: Record<string, string | null> = {};
-  const easings: Record<string, string | null> = {};
-  for (const name of names) {
-    const value = style.getPropertyValue(name).trim();
-    vars[name] = value;
-    colors[name] = paint(value);
-    lengths[name] = measure(value);
-    shadows[name] = normalise('boxShadow', value);
-    easings[name] = normalise('transitionTimingFunction', value);
-  }
-  probe.remove();
-  return { vars, colors, lengths, shadows, easings };
 }
 
 /** Runs in the page: one console argument as text. */
@@ -399,7 +332,8 @@ function createSession(
         await context.close();
       }
     },
-    async inspect({ page: file, search, width, height, vars }: Inspect): Promise<InspectReport> {
+    async inspect(input: Inspect): Promise<InspectReport> {
+      const { page: file, search, theme, width, height, vars, fonts } = input;
       const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: 1,
@@ -415,6 +349,7 @@ function createSession(
         shadows: Object.fromEntries(vars.map((name) => [name, null])),
         easings: Object.fromEntries(vars.map((name) => [name, null])),
         base: { margin: true, font: true },
+        fonts: {},
       };
       let written: Promise<void> = Promise.resolve();
       try {
@@ -432,8 +367,13 @@ function createSession(
           report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
         });
 
+        // A theme of the kit, as a draft's address names it (ADR 0114).
+        const themed =
+          theme === undefined
+            ? ''
+            : `${search === '' ? '?' : '&'}${OPTION_PARAM}${THEME_OPTION}=${encodeURIComponent(theme)}`;
         try {
-          await page.goto(`${pathToFileURL(file).href}${search}`, { waitUntil: 'load' });
+          await page.goto(`${pathToFileURL(file).href}${search}${themed}`, { waitUntil: 'load' });
         } catch (cause) {
           report.errors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
@@ -443,6 +383,7 @@ function createSession(
         report.marks = await page.evaluate(readMarks);
         if (vars.length > 0) Object.assign(report, await page.evaluate(readVars, vars));
         report.base = await readBase(page);
+        if (fonts.length > 0) report.fonts = await drawnFonts(page, fonts);
         return report;
       } finally {
         await written;

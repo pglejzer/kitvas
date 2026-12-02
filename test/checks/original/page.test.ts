@@ -171,6 +171,87 @@ test("an example's page stands inside the shell and around the root", () => {
   );
 });
 
+type FakeElement = Record<string, unknown> & {
+  attributes: { name: string; value: string }[];
+  removeAttribute(name: string): void;
+  getAttribute(name: string): string | null;
+  getAttributeNames(): string[];
+};
+
+function fakeElement(attributes: Record<string, string>): FakeElement {
+  const element: FakeElement = {
+    attributes: Object.entries(attributes).map(([name, value]) => ({ name, value })),
+    removeAttribute(name) {
+      element.attributes = element.attributes.filter((one) => one.name !== name);
+    },
+    getAttribute: (name) => element.attributes.find((one) => one.name === name)?.value ?? null,
+    getAttributeNames: () => element.attributes.map((one) => one.name),
+  };
+  return element;
+}
+
+/** Runs the page's own script against elements that stand in for a loaded page. */
+function loadPage(page: string, elements: FakeElement[]): void {
+  const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1];
+  assert.ok(script !== undefined, 'the page has a loader script');
+  const now = (_name: string, handler: () => void): void => handler();
+  const doc = {
+    readyState: 'complete',
+    querySelectorAll: () => elements,
+    addEventListener: now,
+  };
+  const win = { addEventListener: now, requestAnimationFrame: (handler: () => void) => handler() };
+  new Function('document', 'window', script)(doc, win);
+}
+
+const PROPS_MARKUP =
+  '<input data-kv-scope="Field" data-kv-prop-default-value="&quot;hi&quot;" data-kv-prop-indeterminate="true" data-kv-prop-max="3">';
+
+test('a named DOM property is set before the page is measured, and its attribute is gone', () => {
+  assert.equal(originalIssue(PROPS_MARKUP), undefined);
+  const page = originalPage({
+    markup: PROPS_MARKUP,
+    styles: [],
+    base: 'file:///p/',
+    frame: FRAME,
+    shell: undefined,
+  });
+  const input = fakeElement({
+    'data-kv-scope': 'Field',
+    'data-kv-prop-default-value': '"hi"',
+    'data-kv-prop-indeterminate': 'true',
+    'data-kv-prop-max': '3',
+  });
+  loadPage(page, [input]);
+  assert.equal(input.defaultValue, 'hi');
+  assert.equal(input.indeterminate, true);
+  assert.equal(input.max, 3);
+  assert.deepEqual(input.getAttributeNames(), ['data-kv-scope']);
+});
+
+test('a value that is no JSON primitive is skipped', () => {
+  const page = originalPage({
+    markup: '<input data-kv-prop-list="{}">',
+    styles: [],
+    base: 'file:///p/',
+    frame: FRAME,
+    shell: undefined,
+  });
+  const input = fakeElement({
+    'data-kv-prop-list': '{"a":1}',
+    'data-kv-prop-nothing': 'null',
+    'data-kv-prop-many': '[1,2]',
+    'data-kv-prop-bad': 'oops',
+    'data-kv-prop-ok': '"yes"',
+  });
+  loadPage(page, [input]);
+  assert.equal(input.list, undefined);
+  assert.equal(input.nothing, undefined);
+  assert.equal(input.many, undefined);
+  assert.equal(input.bad, undefined);
+  assert.equal(input.ok, 'yes');
+});
+
 test('a page without a shell is a plain page', () => {
   const page = originalPage({
     markup: BUTTON,

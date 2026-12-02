@@ -1,13 +1,14 @@
 // Design tokens in the DTCG 2025.10 format: nested groups, `$value`, inherited `$type`, `{alias}`.
 
 import { isRecord, z } from '../../shared/index.ts';
+import { hslToSrgb, oklchToSrgb } from './color-space.ts';
 import type { KitIssue } from './issues.ts';
 
 const channel = z.number().min(0).max(1);
 const measure = (units: [string, ...string[]]) =>
   z.strictObject({ value: z.number(), unit: z.enum(units) });
 
-const color = z.strictObject({
+const srgb = z.strictObject({
   colorSpace: z.literal('srgb'),
   components: z.tuple([channel, channel, channel]),
   alpha: channel.optional(),
@@ -16,6 +17,29 @@ const color = z.strictObject({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
 });
+const percent = z.number().min(0).max(100);
+/** OKLCH and HSL are read as sRGB, clipped to 0..1, so every reader of a colour keeps one space. */
+const oklch = z
+  .strictObject({
+    colorSpace: z.literal('oklch'),
+    components: z.tuple([channel, z.number().min(0), z.union([z.number(), z.literal('none')])]),
+    alpha: channel.optional(),
+  })
+  .transform(({ components: [l, c, h], alpha }) => ({
+    colorSpace: 'srgb' as const,
+    ...oklchToSrgb(l, c, h, alpha),
+  }));
+const hsl = z
+  .strictObject({
+    colorSpace: z.literal('hsl'),
+    components: z.tuple([z.number(), percent, percent]),
+    alpha: channel.optional(),
+  })
+  .transform(({ components: [h, s, l], alpha }) => ({
+    colorSpace: 'srgb' as const,
+    ...hslToSrgb(h, s, l, alpha),
+  }));
+const color = z.union([srgb, oklch, hsl]);
 const dimension = measure(['px', 'rem']);
 
 /** One layer of a shadow; `inset` draws it inside the box. */

@@ -18,7 +18,7 @@ export type KitTheme = {
   label: string;
   /** The theme, or one of its values, comes from the project's additions. */
   added: boolean;
-  /** Set on `<body>` while the theme shows; `{}` for the default theme. */
+  /** Set on `<html>` and `<body>` while the theme shows (ADR 0114); `{}` for the default theme. */
   attributes: Record<string, string>;
 };
 

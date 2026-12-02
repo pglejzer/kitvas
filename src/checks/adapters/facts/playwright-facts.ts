@@ -3,12 +3,14 @@
 // (`playwright-facts-walk.ts`) keeps its element list on the page as `window.__KITVAS_NODES__`, so
 // axe and the passes after it name the same nodes by the same indexes. Text blocks
 // (`playwright-facts-text.ts`) and controls (`playwright-facts-controls.ts`) are read over that
-// list, then the fixed and sticky bars one viewport down, and the absolute elements that escape
-// their scroll box (`playwright-facts-escapes.ts`).
+// list, then the fixed and sticky bars one viewport down, the absolute elements that escape their
+// scroll box (`playwright-facts-escapes.ts`), and the fonts its text asks for and cannot draw
+// (`playwright-facts-fonts.ts`).
 
 import { FACTS_NODE_CAP, type FixedBar, type PageFacts } from '../../domain/page/facts.ts';
 import { readControls } from './playwright-facts-controls.ts';
 import { readEscapes } from './playwright-facts-escapes.ts';
+import { readMissingFonts } from './playwright-facts-fonts.ts';
 import { readTexts } from './playwright-facts-text.ts';
 import { type FactsRoot, type FactsWindow, walkNodes } from './playwright-facts-walk.ts';
 import { SLACK } from './playwright-passes.ts';
@@ -77,9 +79,10 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     node.action = control.action;
     node.image = control.image;
   }
-  // The bars and the escapes are facts a page can do without; they never cost the rest.
+  // The bars, the escapes and the fonts are facts a page can do without; they never cost the rest.
   const fixed = await page.evaluate(readFixed).catch((): FixedBar[] => []);
   const escapes = await page.evaluate(readEscapes, SLACK).catch((): PageFacts['escapes'] => []);
+  const missingFonts = await readMissingFonts(page).catch((): string[] => []);
   return {
     ...walked,
     fixed,
@@ -91,5 +94,6 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     press: [],
     pressLeft: null,
     refused: [],
+    missingFonts,
   };
 }

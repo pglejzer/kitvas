@@ -265,7 +265,7 @@ const themeSchema = z.strictObject({
   label: text,
   /** Only the tokens whose values differ from the base, at its paths. The default theme has none. */
   file: relPath.optional(),
-  /** Set on `<body>` while the theme shows. The default theme has none. */
+  /** Set on `<html>` and `<body>` while the theme shows (ADR 0114). The default theme has none. */
   attributes: z.record(z.string().regex(THEME_ATTRIBUTE), z.string()).optional(),
 });
 

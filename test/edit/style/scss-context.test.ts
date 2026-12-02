@@ -13,12 +13,15 @@ import {
 } from '../../../src/edit/domain/style/apply-scss.ts';
 import {
   type ApplyResult,
+  type ContextOption,
   type EditOp,
   inverse,
   type RuleView,
   type StyleContext,
   type StyleValue,
 } from '../../../src/edit/index.ts';
+
+import type { DraftOption } from '../../../src/shared/index.ts';
 
 const ID = 'sections/Pricing:section/Stack';
 const PLAIN: ScssOptions = { force: false };
@@ -516,6 +519,45 @@ test('a keyword or an image is checked in a context as in the base', () => {
   });
   const contents = { ...flex, value: { raw: 'contents', mark: false as const } };
   assert.deepEqual(applyScss(BASE, contents, PLAIN), { refused: 'invalid' });
+});
+
+test('the ninth value of an option sorts after the eighth', () => {
+  const themes = Array.from({ length: 9 }, (_, index) => ({ id: `t${index}`, label: `t${index}` }));
+  const options: DraftOption[] = [
+    { id: 'theme', label: 'Theme', default: 't0', values: themes },
+    {
+      id: 'cards',
+      label: 'Cards',
+      default: 'plain',
+      values: [
+        { id: 'plain', label: 'Plain' },
+        { id: 'filled', label: 'Filled' },
+      ],
+    },
+  ];
+  const source = lines(
+    '.card {',
+    '  gap: var(--kit-space-md);',
+    '',
+    '  [data-opt-theme="t7"] & {',
+    '    gap: var(--kit-space-sm);',
+    '  }',
+    '',
+    '  [data-opt-cards="filled"] & {',
+    '    gap: var(--kit-space-sm);',
+    '  }',
+    '}',
+  );
+  const ninth: ContextOption = { id: 'theme', value: 't8' };
+  const op = set({ width: null, state: null, option: ninth }, 'gap', token('space-xs'), null, {
+    newBlock: true,
+  });
+  const text = textOf(applyScss(source, op, { ...KIT, versionOptions: () => options }));
+  const eighth = text.indexOf('[data-opt-theme="t7"]');
+  const added = text.indexOf('[data-opt-theme="t8"]');
+  const cards = text.indexOf('[data-opt-cards="filled"]');
+  assert.ok(eighth !== -1 && added !== -1 && cards !== -1);
+  assert.ok(eighth < added && added < cards, text);
 });
 
 test('an op with the base context is the op of stage 4a', () => {

@@ -46,7 +46,10 @@ function kitName(type: unknown): string | undefined {
     // A part of an export (`Menu.Item`) is named after it; a value that is an export keeps its name.
     for (const [name, value] of exports) {
       if (typeof value !== 'function' && (typeof value !== 'object' || value === null)) continue;
-      for (const [part, inner] of Object.entries(value)) {
+      // Data properties only: a design system may define an accessor (a warning) on a component.
+      for (const [part, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+        if (!descriptor.enumerable || !('value' in descriptor)) continue;
+        const inner: unknown = descriptor.value;
         const isComponent =
           typeof inner === 'function' || (typeof inner === 'object' && inner !== null);
         if (/^[A-Z]/.test(part) && isComponent) kitNames.set(inner, `${name}.${part}`);

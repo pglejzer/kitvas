@@ -5,8 +5,11 @@
 // `exampleFunction` through the bundler's transform may be given to `catalogMountSource`. The
 // examples take the kit's components and helpers from `@kit`, and the icons of the kit's icon
 // package from that package by name. A kit with an icon component also gets the icon sheet
-// (`icon-sheet.ts`) under its own key.
+// (`icon-sheet.ts`) under its own key. A kit with themes shows the theme `?opt-theme=<id>` names
+// (ADR 0114): `kitvas-example` writes its choice and attributes on the page, and the render gives
+// the providers that theme's props (ADR 0106).
 
+import type { DraftOption } from '../../shared/index.ts';
 import { ICON_SHEET_KEY, type IconSheet, iconSheetSource } from './icon-sheet.ts';
 import { type MountProvider, providerSource } from './provider-source.ts';
 import { readSites } from './sites.ts';
@@ -54,6 +57,13 @@ export function catalogMarks(
   return marks;
 }
 
+/** A kit's themes for its catalog page: as the option `theme`, and what each one sets. */
+export type CatalogThemes = {
+  option: DraftOption;
+  /** Theme id to its attributes; only the themes that have some. */
+  attributes: Readonly<Record<string, Readonly<Record<string, string>>>>;
+};
+
 export type CatalogMountInput = {
   providers: MountProvider[];
   /**
@@ -66,6 +76,8 @@ export type CatalogMountInput = {
   examples: CatalogExample[];
   /** The kit's icons on one grid, shown for `?example=kitvas-icons`; absent without icons. */
   sheet?: IconSheet | undefined;
+  /** The kit's themes; absent for a kit without any. */
+  themes?: CatalogThemes | undefined;
 };
 
 /**
@@ -111,8 +123,10 @@ export function catalogMountSource({
   icons,
   examples,
   sheet,
+  themes,
 }: CatalogMountInput): string {
-  const { imports, open, close } = providerSource(providers);
+  // The render is handed the theme that shows, so a provider takes that theme's props.
+  const { imports, open, close } = providerSource(providers, themes ? 'theme' : undefined);
   const iconImport =
     icons === undefined || icons.names.length === 0
       ? []
@@ -160,9 +174,10 @@ export function catalogMountSource({
     '}',
     '',
     `const EXAMPLES: [string, () => unknown][] = [${entries.join(', ')}];`,
+    ...(themes ? [`const THEMES = ${JSON.stringify(themes)};`] : []),
     "const element = document.getElementById('root');",
     'const root = element ? createRoot(element) : undefined;',
-    'const render = (key: string): boolean => {',
+    'const render = (key: string, theme?: string): boolean => {',
     '  const entry = EXAMPLES.find((candidate) => candidate[0] === key);',
     '  if (!root || !entry) return false;',
     '  const KitvasShown = entry[1];',
@@ -174,7 +189,7 @@ export function catalogMountSource({
     '  }',
     '  return !failed;',
     '};',
-    `startExample({ keys: ${JSON.stringify(keys)}, render });`,
+    `startExample({ keys: ${JSON.stringify(keys)}, render${themes ? ', themes: THEMES' : ''} });`,
     '',
   );
   return lines.join('\n');

@@ -12,10 +12,11 @@ import {
   syncGeneratedEntry,
   tokenSheet,
 } from '../../kit/index.ts';
-import { type Issue, PLUGIN_ROOT } from '../../shared/index.ts';
+import { type Issue, PLUGIN_ROOT, THEME_OPTION } from '../../shared/index.ts';
 import {
   CATALOG_ENTRY,
   type CatalogExample,
+  type CatalogThemes,
   catalogCss,
   catalogMarks,
   catalogMountSource,
@@ -88,15 +89,34 @@ export type CatalogReport = {
  * Bump when the shape of the catalog output changes, so old outputs are rebuilt (6: element ids of
  * the examples; 7: Tailwind 4 classes read whole and the fonts of its sheet inlined; 8: a mapped
  * token keeps its own value where the system has no variable, and a provider's theme modules are
- * imported; 9: element ids are read from an entry with an element on line 1000, 2000 and so on).
+ * imported; 9: element ids are read from an entry with an element on line 1000, 2000 and so on;
+ * 10: the page shows the theme its address names).
  */
-const CATALOG_FORMAT = 9;
+const CATALOG_FORMAT = 10;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');
 
 /** Inside the catalog folder: the examples alone, where a utility build reads their class names. */
 const EXAMPLES_SOURCE = join('build', 'json', 'examples.tsx');
+
+/** The kit's themes as the option `theme` and what each one sets; none for a kit without themes. */
+function catalogThemes({ themes }: LoadedKit): CatalogThemes | undefined {
+  if (themes.list.length === 0) return undefined;
+  return {
+    option: {
+      id: THEME_OPTION,
+      label: THEME_OPTION,
+      default: themes.default,
+      values: themes.list.map((theme) => ({ id: theme.id, label: theme.label })),
+    },
+    attributes: Object.fromEntries(
+      themes.list
+        .filter((theme) => Object.keys(theme.attributes).length > 0)
+        .map((theme): [string, Record<string, string>] => [theme.id, theme.attributes]),
+    ),
+  };
+}
 
 /** The disk and the runtime files are all a key needs; the bundler and the styles are not. */
 export type CatalogKeyDeps = Pick<CatalogDeps, 'kits' | 'fs' | 'runtimeFiles'>;
@@ -208,6 +228,7 @@ export async function buildCatalog(
     icons: iconPackage === null ? undefined : { from: iconPackage, names: iconImports(kit, named) },
     examples,
     sheet,
+    themes: catalogThemes(loaded),
   });
   // Every kit component written in an example gets an element id, as in a draft (W10).
   const compiled = await bundler.transform(source, CATALOG_ENTRY);

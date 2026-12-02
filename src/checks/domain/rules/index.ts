@@ -4,6 +4,7 @@ import { A11Y_RULES } from './a11y.ts';
 import { A11Y_STATE_RULES } from './a11y-states.ts';
 import type { StatesRule, VisitRule } from './types.ts';
 import { UI_EDGES_RULES } from './ui-edges.ts';
+import { UI_FONT_RULES } from './ui-fonts.ts';
 import { UI_LAYOUT_RULES } from './ui-layout.ts';
 import { UI_LOOK_RULES } from './ui-look.ts';
 import { UI_NARROW_RULES } from './ui-narrow.ts';
@@ -27,6 +28,7 @@ export const VISIT_RULES: readonly VisitRule[] = [
   ...UI_WIDE_RULES,
   ...UI_NARROW_RULES,
   ...UI_EDGES_RULES,
+  ...UI_FONT_RULES,
   ...UI_TABLES_RULES,
   ...UI_LOOK_RULES,
   ...UX_FORMS_RULES,

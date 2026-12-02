@@ -138,6 +138,8 @@ test('with a browser all steps run: one build, one session, every example opened
       width: 1280,
       height: 800,
       vars: [],
+      // The first family of the kit's font token, asked on the first page.
+      fonts: ['Inter'],
     },
   ]);
   assert.deepEqual(
@@ -209,7 +211,11 @@ test('failed steps make the kit invalid; the later steps still run', async () =>
   const types = fakeChecker((input) => {
     const text = readFileSync(input.entry, 'utf8');
     return [
-      tscMessage('build/json/kit-types.tsx', lineOf(text, 'variant={"plain"}'), 'Not a variant.'),
+      tscMessage(
+        'build/json/kit-types.tsx',
+        lineOf(text, '["variant"] = "plain";'),
+        'Not a variant.',
+      ),
     ];
   });
   const shop = workshop({ browser, types });

@@ -186,7 +186,7 @@ export function main(argv: string[]): Promise<number> {
           'frame/drag/slots/slots.ts',
           'frame/page/snapshot.ts',
           'frame/page/swap.ts',
-          'frame/page/theme-body.ts',
+          'frame/page/theme-attributes.ts',
           'frame/page/thing.ts',
           'frame/refresh/prologue.ts',
           'frame/refresh/refresh.ts',

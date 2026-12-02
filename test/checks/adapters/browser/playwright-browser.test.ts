@@ -121,7 +121,14 @@ const VARS = ['--c-hex', '--c-rgb', '--c-short', '--c-lch', '--shadow-two', '--e
 /** One look at a fixture page as a kit's catalog page; undefined without a browser. */
 async function inspect(file: string, vars: string[] = []) {
   if (session?.inspect === undefined) return undefined;
-  return session.inspect({ page: join(PAGES, file), search: '', width: 1280, height: 800, vars });
+  return session.inspect({
+    page: join(PAGES, file),
+    search: '',
+    width: 1280,
+    height: 800,
+    vars,
+    fonts: [],
+  });
 }
 
 test('a translucent colour is read back exactly, in hex and in rgb(); oklch still reads', {

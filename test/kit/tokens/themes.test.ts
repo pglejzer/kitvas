@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
+import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import {
   type FlatToken,
   flattenTokens,
@@ -16,9 +16,9 @@ import {
   listKits,
   loadKit,
   parseKit,
-} from '../../src/kit/index.ts';
-import { FIXTURE_KITS, srgb, themedTiny, tinyKitJson } from '../helpers/kit/kits.ts';
-import { additionsProject, star, starFile } from './helpers/additions.ts';
+} from '../../../src/kit/index.ts';
+import { FIXTURE_KITS, srgb, themedTiny, tinyKitJson } from '../../helpers/kit/kits.ts';
+import { additionsProject, star, starFile } from '../helpers/additions.ts';
 import {
   ACME_MAP,
   ACME_TOKENS,
@@ -27,7 +27,7 @@ import {
   tempProject,
   writeProjectKit,
   writeText,
-} from './helpers/project-kit.ts';
+} from '../helpers/project-kit.ts';
 
 const AT = '.kitvas/additions/tiny';
 const DARK = 'json/tokens.dark.json';
@@ -65,7 +65,7 @@ test('the default theme is the base; a theme file holds what differs, and an ali
     ['color.ink', '#cccccc'],
     ['color.accent', '#cccccc'],
   ]);
-  assert.equal(loaded.tokens.length, 8);
+  assert.equal(loaded.tokens.length, 9);
   assert.equal(formatTokenValue(loaded.tokens[0] as FlatToken), '#1d2025');
   assert.deepEqual(loaded.addedTokens, []);
 });
@@ -218,7 +218,7 @@ test('the project adds tokens: a new path joins the kit, a path or a group the k
     { path: file, key: 'kitIssue.additionTokenTaken', params: { path: 'motion', file } },
   ]);
   assert.deepEqual(loaded.addedTokens, ['color.brandSoft', 'space.huge']);
-  assert.equal(loaded.tokens.length, 10);
+  assert.equal(loaded.tokens.length, 11);
   const byPath = new Map(values(loaded.tokens));
   // The kit's own value stays; a new token may point at one of the kit's and keeps its group's type.
   assert.equal(byPath.get('color.ink'), '#1d2025');
@@ -319,7 +319,7 @@ test('a malformed addition is an issue that names it; the kit, its components an
     },
   ]);
   assert.deepEqual(loaded.additions, ['Star']);
-  assert.equal(loaded.tokens.length, 8);
+  assert.equal(loaded.tokens.length, 9);
   assert.deepEqual(loaded.themes.list, []);
   assert.deepEqual(loadKit(shop.kits, 'acme').issues, []);
   assert.deepEqual(

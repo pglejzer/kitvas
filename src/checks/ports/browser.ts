@@ -49,10 +49,14 @@ export type Inspect = {
   page: string;
   /** The query, `?example=Button.1`. */
   search: string;
+  /** A theme of the kit to open the page in: the address gets `opt-theme=<id>` (ADR 0114). */
+  theme?: string;
   width: number;
   height: number;
   /** Custom properties to read, computed on the first element inside `#root` (or `:root`). */
   vars: string[];
+  /** Font families to ask the page about, once its fonts are ready. */
+  fonts: string[];
 };
 
 export type InspectReport = {
@@ -90,6 +94,11 @@ export type InspectReport = {
    * a blank frame's body has.
    */
   base: { margin: boolean; font: boolean };
+  /**
+   * Each asked family: whether the page draws it (a face it loaded or one installed on the machine,
+   * and a generic family always). One that could not be read counts as drawn.
+   */
+  fonts: Record<string, boolean>;
 };
 
 /**

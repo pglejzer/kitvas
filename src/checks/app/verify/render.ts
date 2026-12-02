@@ -1,6 +1,9 @@
 // Step `render`: every example of the built catalog shows in the browser without an error, and in
-// a written kit every component puts the element id kitvas hands it on the page (W10).
+// a written kit every component puts the element id kitvas hands it on the page (W10). The page
+// draws the first family of each font token: one that is neither loaded nor installed falls back
+// to another font in every draft.
 
+import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
@@ -24,11 +27,22 @@ export type RenderInput = {
   bundler: Bundler;
   /** The components that must put the props they do not name on their root: a written kit's, by place. */
   forwards: { name: string; path: string }[];
+  /** The kit's tokens, for the families of its font tokens. */
+  tokens: readonly FlatToken[];
 };
 
 /** True when the example's code writes the component as an element: `<Button`, not `<ButtonGroup`. */
 const writes = (code: string, name: string): boolean =>
   new RegExp(`<${name}(?![\\w$.])`).test(code);
+
+/** The first family of each font token, with the token's path. */
+function firstFamilies(tokens: readonly FlatToken[]): { token: string; family: string }[] {
+  return tokens.flatMap((token) => {
+    if (token.type !== 'fontFamily') return [];
+    const [family] = [token.value].flat();
+    return family === undefined ? [] : [{ token: token.path.join('.'), family }];
+  });
+}
 
 export async function renderStep(input: RenderInput): Promise<StepResult> {
   const { build, dir, examples, reported, inspect, bundler, forwards } = input;
@@ -60,13 +74,18 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
   const marks = new Map<string, Set<string>>();
   // The base is the page's, so one example that lacks it speaks for the kit.
   const lacks = { margin: false, font: false };
-  for (const key of build.shown) {
+  // The fonts are the page's too: the first example's page is asked about each family once.
+  const fonts = firstFamilies(input.tokens);
+  let drawn: Record<string, boolean> = {};
+  for (const [index, key] of build.shown.entries()) {
     const report = await inspect({
       page: build.path,
       search: exampleSearch(key),
       ...EXAMPLE_VIEWPORT,
       vars: [],
+      fonts: index === 0 ? [...new Set(fonts.map((font) => font.family))] : [],
     });
+    if (index === 0) drawn = report.fonts;
     const path = pathOf(key);
     if (report.example === 'shown') {
       marks.set(key, new Set(report.marks));
@@ -89,6 +108,16 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
       path: 'runtime.styles',
       key: 'kitIssue.pageBase',
       params: { missing },
+    });
+  }
+  // A family the page did not answer for counts as drawn: a failed read never blames the kit.
+  for (const { token, family } of fonts) {
+    if (drawn[family] !== false) continue;
+    issues.push({
+      step: 'render',
+      path: `tokens.${token}`,
+      key: 'kitIssue.fontMissing',
+      params: { family, token },
     });
   }
   for (const { name, path } of forwards) {
