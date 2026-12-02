@@ -122,6 +122,8 @@ function skeleton(id: string, source: ProjectSource, files: ProjectSetup): Kit {
       clientOnly: false,
     },
     tokens: { file: 'json/tokens.json', format: 'dtcg-2025.10' },
+    helpers: [],
+    styleProps: [],
     // The contract needs at least one component: `kit check` says so until the learner adds them.
     components: [],
     gaps: [],

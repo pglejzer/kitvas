@@ -115,3 +115,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted |
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
+| [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |

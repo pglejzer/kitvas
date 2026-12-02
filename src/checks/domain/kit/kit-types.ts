@@ -25,6 +25,21 @@ export type TypesComponent = {
   props: TypesProp[];
 };
 
+/**
+ * A name the examples take besides the components: a helper of the kit, or an icon of the kit's
+ * icon package.
+ */
+export type TypesName = {
+  name: string;
+  /** The module the file imports it from: `@kit`, or the icon package. */
+  module: string;
+  /** The place in kit.json its import answers for: `helpers.0.import`, or the example naming it. */
+  path: string;
+  /** For the message: the name it has in its module, and that module as kit.json names it. */
+  exported: string;
+  from: string;
+};
+
 export type TypesExample = {
   /** `Button.1`. */
   key: string;
@@ -36,7 +51,7 @@ export type TypesExample = {
 
 /**
  * What a line of the file stands for.
- * - `import`: the component's import from `@kit`.
+ * - `import`: the import of a component or a helper from `@kit`, or of an icon from its package.
  * - `value`: the attribute of one enum value. `value-tag`: the tag of that same use, where tsc
  *   reports a use that matches no overload.
  * - `baseline`: the tag of the use with only the required props. `fill`: one of its props.
@@ -59,6 +74,7 @@ export type KitTypesFile = {
 };
 
 const COMPONENT = /^[A-Z][A-Za-z0-9]*$/;
+const NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 /** A JSX attribute name: an identifier, hyphens allowed inside (`aria-label`). */
 const ATTRIBUTE = /^[A-Za-z_$][A-Za-z0-9_$]*(?:-[A-Za-z0-9_$]+)*$/;
 /**
@@ -95,6 +111,7 @@ function placeholder(prop: TypesProp): string | undefined {
 export function kitTypesSource(
   components: TypesComponent[],
   examples: TypesExample[],
+  names: TypesName[] = [],
 ): KitTypesFile {
   const lines: string[] = [];
   const targets: Record<number, TypesTarget> = {};
@@ -114,6 +131,16 @@ export function kitTypesSource(
       component: component.name,
       exported: component.exported,
       from: component.from,
+    });
+  }
+  for (const { name, module, path, exported, from } of names) {
+    if (!NAME.test(name)) continue;
+    add(`import { ${name} } from ${JSON.stringify(module)};`, {
+      kind: 'import',
+      path,
+      component: name,
+      exported,
+      from,
     });
   }
   add('');

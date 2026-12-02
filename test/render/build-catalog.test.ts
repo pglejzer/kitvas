@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { loadKit } from '../../src/kit/index.ts';
@@ -336,5 +343,132 @@ test('the kitvas UI kit builds: every example is shown or skipped, none fails th
   } finally {
     await tools.bundler.dispose();
     await tools.styles.dispose();
+  }
+});
+
+/** Changes the kit.json of the tiny copy under `root`. */
+function changeKit(root: string, change: (json: Record<string, unknown>) => void): void {
+  const file = join(root, 'tiny', 'kit.json');
+  const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  change(json);
+  writeFileSync(file, JSON.stringify(json, null, 2));
+}
+
+/** A tiny kit copy whose entry exports the helper `formatLabel` and whose kit.json names it. */
+function kitWithHelper(buttonExamples: Example[]): string {
+  const root = kitWith(buttonExamples);
+  appendFileSync(
+    join(root, 'tiny', 'tsx', 'index.ts'),
+    '\nexport function formatLabel(text: string): string {\n  return text.toUpperCase();\n}\n',
+  );
+  changeKit(root, (json) => {
+    json.helpers = [
+      {
+        name: 'formatLabel',
+        import: { from: '@kit', name: 'formatLabel' },
+        kind: 'function',
+        description: 'Writes a label in capitals.',
+      },
+    ];
+  });
+  return root;
+}
+
+/** The icon package `@acme/glyphs` with two icons, where the bundler finds it from `dir`. */
+function glyphPackage(dir: string): void {
+  const folder = join(dirname(dir), 'node_modules', '@acme', 'glyphs');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, 'package.json'),
+    '{ "name": "@acme/glyphs", "version": "1.0.0", "main": "index.js" }\n',
+  );
+  writeFileSync(
+    join(folder, 'index.js'),
+    [
+      "export const GearGlyph = () => 'gear-glyph-drawn';",
+      "export const SpareGlyph = () => 'spare-glyph-drawn';",
+      '',
+    ].join('\n'),
+  );
+}
+
+test('an example that names a helper gets it from the kit', async () => {
+  const shop = workshop(
+    kitWithHelper([
+      {
+        title: 'Label',
+        code: '<Button>{formatLabel("save")}</Button>',
+        imports: ['Button', 'formatLabel'],
+      },
+    ]),
+  );
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(report.shown, ['Button.1']);
+    // The entry takes the helper out of the kit's exports, as it takes the components.
+    assert.match(shop.read('js', 'index.js'), /\{[^{}]*\bformatLabel\b[^{}]*\}\s*=\s*[\w$]+;/);
+  } finally {
+    await shop.close();
+  }
+});
+
+test("an example that names an icon of the kit's package imports it from the package", async () => {
+  const root = kitWith([
+    {
+      title: 'Settings',
+      code: '<Button>\n  <GearGlyph /> Settings\n</Button>',
+      imports: ['Button', 'GearGlyph'],
+    },
+  ]);
+  changeKit(root, (json) => {
+    json.icons = {
+      source: 'package',
+      package: '@acme/glyphs',
+      pattern: 'named-import',
+      importPath: '@acme/glyphs',
+      searchable: false,
+    };
+  });
+  const shop = workshop(root);
+  glyphPackage(shop.dir);
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(report.shown, ['Button.1']);
+    const js = shop.read('js', 'index.js');
+    assert.ok(js.includes('gear-glyph-drawn'));
+    // Imported by name: the package's other icons stay out of the bundle.
+    assert.equal(js.includes('spare-glyph-drawn'), false);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a kit with no icon package keeps unknownImport', async () => {
+  const root = kitWithHelper([
+    {
+      title: 'Settings',
+      code: '<Button>\n  <GearGlyph /> {formatLabel("settings")}\n</Button>',
+      imports: ['Button', 'formatLabel', 'GearGlyph'],
+    },
+  ]);
+  // The helper is known; the icon is not, since this kit's icons are its own component.
+  assert.deepEqual(loadKit(createFolderKitStore(root), 'tiny').issues, [
+    {
+      path: 'components.Button.examples',
+      key: 'kitIssue.unknownImport',
+      params: { component: 'Button', name: 'GearGlyph' },
+    },
+  ]);
+  const shop = workshop(root);
+  try {
+    await assert.rejects(
+      shop.build(),
+      (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
+    );
+    assert.equal(existsSync(shop.dir), false);
+  } finally {
+    await shop.close();
   }
 });

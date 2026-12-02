@@ -3,6 +3,8 @@
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
 import {
+  iconImports,
+  iconPackageOf,
   type KitStore,
   type KitWriter,
   type LoadedKit,
@@ -172,6 +174,7 @@ export async function buildCatalog(
   // Each example is compiled alone, in the same wrapper the entry uses, so one that does not
   // parse is left out instead of failing the whole bundle.
   const examples: CatalogExample[] = [];
+  const named: string[] = [];
   const references = new Map<string, string>();
   const skipped: string[] = [];
   for (const component of kit.components) {
@@ -184,6 +187,7 @@ export async function buildCatalog(
       if (parsed === undefined) skipped.push(exampleId);
       else {
         examples.push({ key: exampleId, code: example.code });
+        named.push(...example.imports);
         if (example.reference !== undefined) references.set(exampleId, example.reference);
       }
     }
@@ -197,9 +201,11 @@ export async function buildCatalog(
 
   const { runtime } = kit;
   const components = kit.components.map((component) => component.name);
+  const iconPackage = iconPackageOf(kit);
   const source = catalogMountSource({
     providers: mountProviders(fs, loaded),
-    components,
+    components: [...components, ...kit.helpers.map((helper) => helper.name)],
+    icons: iconPackage === null ? undefined : { from: iconPackage, names: iconImports(kit, named) },
     examples,
     sheet,
   });

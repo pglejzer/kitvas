@@ -26,8 +26,8 @@ export type ImportProbe = {
   lines: Record<number, number>;
 };
 
-/** The name a component has in its module: `default`, `import.name`, or its own name. */
-export const importedName = (component: KitComponent): string =>
+/** The name a component or a helper has in its module: `default`, `import.name`, or its own. */
+export const importedName = (component: Pick<KitComponent, 'name' | 'import'>): string =>
   component.import.default === true ? 'default' : (component.import.name ?? component.name);
 
 /** The project's additions of a kit: their names, and the folder their imports start from. */

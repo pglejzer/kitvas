@@ -68,6 +68,8 @@ function variableOf(token: FlatToken): Pick<FigmaVariable, 'type' | 'value'> | u
     case 'fontFamily':
       return { type: 'STRING', value: [token.value].flat()[0] ?? '' };
     case 'duration':
+    case 'shadow':
+    case 'cubicBezier':
       return undefined;
   }
 }
@@ -75,7 +77,7 @@ function variableOf(token: FlatToken): Pick<FigmaVariable, 'type' | 'value'> | u
 /**
  * The kit's tokens as Figma variables: colours, dimensions (in px), numbers, font families and font
  * weights, each named by its path (`color/ink`) with its `--kit-*` name as the web code syntax.
- * Durations have no use in a layout and are left out. `bound` says, per variable name, the
+ * Durations, shadows and easings are no variable's type and are left out. `bound` says, per variable name, the
  * properties the draft bound it to; they decide its scopes.
  */
 export function figmaVariables(

@@ -69,6 +69,8 @@ test('an npm kit gets the installed versions, an empty token file and its entry'
     tokens: { file: 'json/tokens.json', format: 'dtcg-2025.10' },
     components: [],
     gaps: [],
+    helpers: [],
+    styleProps: [],
   });
   assert.equal(readFileSync(join(dir, 'json', 'tokens.json'), 'utf8'), '{}\n');
   assert.equal(

@@ -2,18 +2,16 @@
 // Pure rules shared by the kit checks, the generated entry and the builds, so all of them read a
 // target the same way.
 
-import { KIT_PATH, type Kit, PACKAGE_SPECIFIER, PROJECT_PATH } from './contract.ts';
+import { IDENTIFIER, KIT_PATH, type Kit, PACKAGE_SPECIFIER, PROJECT_PATH } from './contract.ts';
 import type { KitIssue } from './issues.ts';
 
-/** A JavaScript name: what a provider import or a binding may name. */
-export const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 /** A JSX prop name: a JavaScript name, or words joined by `-` (`data-theme`, `aria-label`). */
 const PROP_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*(?:-[A-Za-z0-9_$]+)*$/;
 
 /** `kit`: a file of the written kit's own `components/` folder. */
 export type TargetKind = 'package' | 'project' | 'kit';
 
-/** `@mui/material/Button` -> `@mui/material`, `clsx/lite` -> `clsx`. */
+/** `@acme/ui/Button` -> `@acme/ui`, `tiny-lib/lite` -> `tiny-lib`. */
 export function packageOf(specifier: string): string {
   return specifier
     .split('/')
@@ -118,15 +116,24 @@ function providerSets(provider: Provider, at: string): PropSet[] {
   ];
 }
 
-/** Every module a project kit imports, in kit.json order; [] for a built-in kit. */
+/**
+ * Every module a project kit imports, in kit.json order (a helper's import is read as a
+ * component's); [] for a built-in kit.
+ */
 export function importTargets(kit: Kit): ImportTarget[] {
   if (!isProjectKit(kit)) return [];
-  const targets: ImportTarget[] = kit.components.map((component) => ({
-    at: `components.${component.name}.import.from`,
-    label: component.name,
-    from: component.import.from,
-    kind: componentKind(kit, component.import.from),
-  }));
+  const named = (group: string, name: string, from: string): ImportTarget => ({
+    at: `${group}.${name}.import.from`,
+    label: name,
+    from,
+    kind: componentKind(kit, from),
+  });
+  const targets = [
+    ...kit.components.map((component) =>
+      named('components', component.name, component.import.from),
+    ),
+    ...kit.helpers.map((helper) => named('helpers', helper.name, helper.import.from)),
+  ];
   for (const [index, provider] of kit.runtime.providers.entries()) {
     const at = `runtime.providers.${index}`;
     const { from } = provider.import;

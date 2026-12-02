@@ -18,6 +18,14 @@ To set one up:
 
 What craft adds goes to `.kitvas/additions/<kit-id>/`, next to the kit, never into the kit's package.
 
+## What a kit holds besides components
+
+- `helpers`: what the system's components need in use and is not a component, such as a function, a hook, an imperative API or a date library. A draft imports a helper from `@kit` by its name, as it imports a component (ADR 0111).
+- `styleProps`: the props every component takes for styling, written once. A component that takes them lists `styleProps` in its `styling`.
+- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
+- Tokens may also be shadows (`shadow`) and easing curves (`cubicBezier`). A kit keeps up to six breakpoints.
+- A component that only its parent uses is a gap with the reason `part`.
+
 ## A kit from code in any technology
 
 Drafts are written in React. When your components are written in anything else, `/kitvas:learn` reads their code as text and writes each one again in React, with your own names and values. Nothing of your project is built or run.

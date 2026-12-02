@@ -2,8 +2,10 @@
 // time into #root when the studio's frame asks for it (`?example=<key>`). `kitvas-example`
 // (client/frame/page/example.ts) reads the key and reports the page's height to the studio.
 // Example code comes from kit.json and is inserted as JSX text, so only code that already passed
-// `exampleFunction` through the bundler's transform may be given to `catalogMountSource`. A kit with
-// icons also gets the icon sheet (`icon-sheet.ts`) under its own key.
+// `exampleFunction` through the bundler's transform may be given to `catalogMountSource`. The
+// examples take the kit's components and helpers from `@kit`, and the icons of the kit's icon
+// package from that package by name. A kit with an icon component also gets the icon sheet
+// (`icon-sheet.ts`) under its own key.
 
 import { ICON_SHEET_KEY, type IconSheet, iconSheetSource } from './icon-sheet.ts';
 import { type MountProvider, providerSource } from './provider-source.ts';
@@ -54,8 +56,13 @@ export function catalogMarks(
 
 export type CatalogMountInput = {
   providers: MountProvider[];
-  /** Every component name of the catalog; a name the kit does not export is not a bundle error. */
+  /**
+   * Every name the examples take from `@kit`: the catalog's components, then the kit's helpers. A
+   * name the kit does not export is not a bundle error.
+   */
   components: string[];
+  /** The names the examples take from the kit's icon package (`from`), each by name. */
+  icons?: { from: string; names: string[] } | undefined;
   examples: CatalogExample[];
   /** The kit's icons on one grid, shown for `?example=kitvas-icons`; absent without icons. */
   sheet?: IconSheet | undefined;
@@ -101,10 +108,15 @@ export function examplesSource(examples: CatalogExample[]): string {
 export function catalogMountSource({
   providers,
   components,
+  icons,
   examples,
   sheet,
 }: CatalogMountInput): string {
   const { imports, open, close } = providerSource(providers);
+  const iconImport =
+    icons === undefined || icons.names.length === 0
+      ? []
+      : [`import { ${icons.names.join(', ')} } from ${JSON.stringify(icons.from)};`];
   const names = examples.map((_, index) => `KitvasExample${index}`);
   const entries = examples.map(
     (example, index) => `[${JSON.stringify(example.key)}, ${names[index]}]`,
@@ -121,6 +133,7 @@ export function catalogMountSource({
     "import * as Kit from '@kit';",
     "import { Component as ReactComponent } from 'react';",
     ...imports,
+    ...iconImport,
     '',
   ];
   // The entry is only bundled, never type-checked: the types below just keep the text valid TSX.
