@@ -15,12 +15,20 @@ All notable changes to this project are documented here. The format follows [Kee
 - A kit can name the package its icons come from (shadcn/ui's `lucide-react`), and a draft in that kit imports its icons by name from it. The learner writes it for a system whose components import their icons from one package. Until now such a kit had no icons at all: a draft could use only the icons inside the kit's components, and an import of the icon package was reported as a foreign import.
 
 - A kit holds what its design system offers besides components (ADR 0111): helpers (a function, a hook, an imperative API, a date library) that a draft imports from `@kit` as it imports a component; the style props every component takes, written once; a prop that names some values and takes any other of its kind; a list as a prop's value; a component that takes both a prop for its element and one that hands drawing to its child; shadow and easing tokens; up to six breakpoints; and a gap for a part that only its parent uses.
+- A draft may show its own prototypes in a frame: a page's `<iframe>` of a file of the studio's prototype origin loads and runs, and a frame of any other site stays blank (ADR 0113). The per-start key in every address keeps other sites out.
+- `kit verify` compares each theme's token file in that theme: the catalog draws an example in the theme its address names, and a token wrong only in dark is found.
+- A font the machine has not got and the kit does not load is reported: `kit verify` `render` names the token (`fontMissing`), and `check` gives `ui/font-missing` for text drawn in a fallback font.
+- A kit's colour token may be written in `oklch` or `hsl`, as the design system writes it.
+- In a `code` kit's original, `data-kv-prop-<name>` sets a DOM property kitvas cannot write as an attribute (an indeterminate checkbox), so the original shows the state its copy shows.
 
 ### Changed
 
 - The start page shows every draft in one grid, newest first, with a menu that narrows it to one kit; each card's kit name does the same. A card shows a small picture that the check takes, in place of a live page, so the page no longer runs every draft and stays short however many kits the project has. A draft checked before this version shows "No picture yet" until its next check (ADR 0107).
 
 - Agents read only the rules a run needs. The rules of the learner, the tailor and the maker, and the learn, compose and handoff skills, are split into a core and parts read only when they apply: tokens and themes, Tailwind, the project's files, a repeat round, options, a rework, the Figma or the code hand-off. An agent that learns one group of a whole package reads half of what it read before.
+- A theme's attributes go on `<html>` and on `<body>`, so a system whose dark selector sits on the root draws its dark theme (ADR 0114).
+- The kitvas UI kit's measure is 448 px, about 66 characters of running text, in place of 640 px; its Dialog keeps 640 px through its own size token.
+- The `theme` option of a version may hold every theme of the kit, past six; every other option keeps two to six values.
 
 ### Fixed
 
@@ -37,6 +45,18 @@ All notable changes to this project are documented here. The format follows [Kee
 - A `code` kit's `source.styles` may name a style file of an installed package (`node_modules/<package>/<file>.css`), and a style path may name a scoped package. An original then loads the same fonts and icons as its copy.
 
 - `kit verify` reads a translucent colour back exactly and shows a React warning with its arguments filled in, and it names a kit whose page keeps the browser's margin or font, so drafts of it no longer get serif text and a white strip at the edges. The checks take a value of an open prop and a kit's style props as valid. The editor offers an open prop's values with Custom…, keeps such a value when a component is replaced, and an example put in from the Insert pane brings the imports of its helpers and icons.
+- A draft of a design system with accessor exports (Ant Design's `ConfigProvider.SizeContext`) no longer gets a deprecation warning as its console error: kitvas reads only data properties of the kit's exports.
+- `kit verify` `types` judges a prop's value by the prop's own type, so an enum or a union value of a component no longer fails.
+- `ux/protected` finds a name that holds an invisible character, such as the word joiner that keeps a link's icon with its last word.
+- `ui/edge-gap` reads only the text a person sees: text in a sideways scroll box or behind an ellipsis, and text a fraction of a pixel inside 16 px, are no longer reported.
+- `ui/section-edges` takes a section whose content sits on a filled panel to start at the panel.
+- `a11y/text-spacing` no longer reports text the wider spacing moved out of view inside a scroll box, such as an older chat message: a person scrolls to it.
+- The learner looks a library up in context7 whether context7 is installed as its own server or as the Claude Code plugin. Until now it reached only the server, and with the plugin alone it learned a package from its files with no word about it.
+- `a11y/focus-visible` sees a focus look a design system shows only after a key press, such as MUI's ripple: the check no longer takes the focus off and back before it compares the pixels.
+- `a11y/focus-contrast` reads a ring drawn inside a button against the light rim the button draws between ring and fill, as Primer's primary button does, not against the fill.
+- `a11y/control-contrast` sees a field's edge that its wrapper draws, such as Material's notched outline, not only a border on the field itself.
+- A prop a component's catalog does not list but the kit's types accept, such as `maxLength` on a text area, is a review, not a fix; one the types refuse stays a fix.
+- `ui/sticky-gap` no longer reports a short sticky column beside the content, such as "On this page", where nothing scrolls through the gap.
 
 ## [1.2.0] - 2026-11-29
 

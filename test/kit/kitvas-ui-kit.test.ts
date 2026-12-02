@@ -357,3 +357,14 @@ test('the accent as text would fail on a ground in some theme, so the kit never 
   const value = contrastRatio(accent.hex, canvas.hex);
   assert.ok(value !== null && value < TEXT, `the accent on the canvas is ${value?.toFixed(2)}`);
 });
+
+test('the measure holds about 66 characters of running text, and a Dialog keeps its own width', () => {
+  const tokens: unknown = JSON.parse(read('json', 'tokens.json'));
+  const size = (name: string): unknown =>
+    (tokens as { size: Record<string, { $value: unknown }> }).size[name]?.$value;
+  assert.deepEqual(size('measure'), { value: 448, unit: 'px' });
+  assert.deepEqual(size('dialog'), { value: 640, unit: 'px' });
+  const sheet = read('scss', 'overlay', '_dialog.scss');
+  assert.match(sheet, /width: min\(var\(--kit-size-dialog\),/);
+  assert.doesNotMatch(sheet, /--kit-size-measure/);
+});

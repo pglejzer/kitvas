@@ -37,8 +37,7 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 
 - R-COMPOSE-15: Show something for every state in `states` of the context. A state that shows nothing is a `runtime/blank` finding.
 - R-COMPOSE-16: Choose by the `state` prop, for example `state === 'empty'`. Do not read the address, storage or a timer.
-- R-COMPOSE-17: An empty state says what is missing and what to do. A loading state says that it is loading. An error state says what went wrong and offers a way on.
-- R-COMPOSE-18: The default state shows real content from the brief: real names, numbers and sentences. No lorem ipsum, no "Item 1".
+- R-COMPOSE-18: The default state shows real content from the brief: real names, numbers and sentences (R-COMPOSE-34).
 
 ## Project kits and Tailwind
 
@@ -59,7 +58,7 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 - R-COMPOSE-23: Text and its background keep a 4.5 to 1 contrast. Pick text and background tokens that are meant to go together.
 - R-COMPOSE-24: Interactive elements are at least 24 px wide and tall, and keep a visible focus ring. Do not remove outlines.
 - R-COMPOSE-25: Status is never shown by colour alone: add text or an icon.
-- R-COMPOSE-26: Images are files in the version's `v<n>/src/img` folder, referred to as `../img/<file>` from a section's styles. No remote addresses.
+- R-COMPOSE-26: Images are files in `v<n>/src/img`, never remote. A background or a decoration is `url(../img/<file>)` in the section's styles; a picture that comes from data (a gallery, avatars) may be `<img src="../img/<file>" loading="lazy">`.
 
 ## UI and UX
 
