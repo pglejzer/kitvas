@@ -9,6 +9,11 @@ export type CommandContext = {
   positionals: string[];
   flags: Flags;
   t: Translate;
+  /**
+   * A line on stderr, for progress: stdout holds only the answer. Dropped with --json, since an
+   * agent reads its shell's stderr too.
+   */
+  err(text: string): void;
 };
 
 export type Command = {

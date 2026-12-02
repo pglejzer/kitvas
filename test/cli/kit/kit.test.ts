@@ -587,6 +587,37 @@ test('verify needs the workspace', async () => {
   assert.equal(called, false);
 });
 
+test('verify tells a person its progress on stderr, a line per page done; with --json it stays quiet', async () => {
+  const h = harness({
+    cwd: tempProject(),
+    verify: (_project, _id, _only, progress) => {
+      progress?.('render', 1, 2);
+      progress?.('render', 2, 2);
+      progress?.('original', 1, 1);
+      return Promise.resolve(PASSED);
+    },
+  });
+  const lines = ['render 1/2', 'render 2/2', 'original 1/1'];
+  // An agent reads --json through its shell, stderr included: a line per page would fill its context.
+  assert.equal(await h.run('verify', 'acme', '--json'), 0);
+  assert.deepEqual(h.err, []);
+  assert.deepEqual(
+    h.out.map((line): unknown => JSON.parse(line)),
+    [{ ok: true, data: { view: 'verify', ...PASSED } }],
+  );
+  assert.equal(await h.run('verify', 'acme'), 0);
+  assert.deepEqual(h.err, lines);
+  assert.equal(h.out.length, 2);
+  assert.equal(
+    h.out.at(-1),
+    [
+      'Kit "acme" passed: schema, imports, types.',
+      'Not run: render, tokens.',
+      'render, look, original and the tokens of a kit from a package or a folder need Chrome, Edge or Chromium; none was found. Run "kitvas browser install".',
+    ].join('\n'),
+  );
+});
+
 test('an unknown sub-command is a usage error', async () => {
   const h = harness();
   assert.equal(await h.run('nope'), 2);

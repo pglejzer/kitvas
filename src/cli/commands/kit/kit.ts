@@ -4,7 +4,13 @@
 // screenshots into one (`kit-images.ts`), and say what changed in the project (`kit-detect.ts`).
 
 import { join } from 'node:path';
-import type { CropResult, PreviewsResult, ScanResult, VerifyFile } from '../../../checks/index.ts';
+import type {
+  CropResult,
+  PreviewsResult,
+  ScanResult,
+  VerifyFile,
+  VerifyProgress,
+} from '../../../checks/index.ts';
 import {
   type CompileReport,
   findComponent,
@@ -258,8 +264,13 @@ export type KitDeps = {
   projectFiles(project: string): ProjectSetup;
   /** `render` is called once per catalog build, so the bundler and Sass only start when needed. */
   render(): RenderTools;
-  /** `kit verify`: the checks module's verifyKit, with its tools. */
-  verify(project: string, id: string, only?: readonly string[]): Promise<VerifyFile>;
+  /** `kit verify`: the checks module's verifyKit, with its tools; `progress` hears each page. */
+  verify(
+    project: string,
+    id: string,
+    only?: readonly string[],
+    progress?: VerifyProgress,
+  ): Promise<VerifyFile>;
   /** `kit scan`: the checks module's scanKit, with its browser and address lookup. */
   scan(
     project: string,

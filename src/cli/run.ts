@@ -59,6 +59,7 @@ export async function runCli(argv: string[], commands: Command[], io: Io): Promi
       positionals: args.positionals,
       flags: args.flags,
       t,
+      err: json ? () => undefined : io.err,
     });
     io.out(json ? JSON.stringify({ ok: true, data }) : command.render(data, t));
     const failure = command.failure?.(data);

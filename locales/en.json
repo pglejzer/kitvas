@@ -70,6 +70,7 @@
   "kits.verify.skipped": "Not run: {steps}.",
   "kits.verify.only": "Only {names} went through render, look and original. The record of the kit is its last whole run.",
   "kits.verify.advice": "Advice:",
+  "kits.verify.progress": "{step} {done}/{total}",
   "kits.verify.noBrowser": "render, look, original and the tokens of a kit from a package or a folder need Chrome, Edge or Chromium; none was found. Run \"kitvas browser install\".",
   "kits.verify.noTokenMap": "tokens was not run: the kit maps no token onto a variable of a design system, so there is nothing to compare.",
   "kits.verify.noPage": "tokens was not run: the catalog page did not build.",

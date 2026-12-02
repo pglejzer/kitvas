@@ -7,6 +7,7 @@ import {
   VERIFY_STEPS,
   type VerifyFile,
   type VerifyIssue,
+  type VerifyProgress,
 } from '../../../checks/index.ts';
 import { recordOrigins } from '../../../kit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
@@ -33,7 +34,10 @@ export async function verifyView(
   // verifyKit writes generated/kit.ts itself once the schema step passes; loading the kit
   // here first would turn a kit.json that fails the schema into an error instead of a report.
   const only = namesOf(ctx.flags.only);
-  const file = await deps.verify(ctx.cwd, id, only.length > 0 ? only : undefined);
+  // A line on stderr for each page done: stdout keeps the answer alone.
+  const progress: VerifyProgress = (step, done, total) =>
+    ctx.err(ctx.t('kits.verify.progress', { step, done, total }));
+  const file = await deps.verify(ctx.cwd, id, only.length > 0 ? only : undefined, progress);
   const current = namesOf(ctx.flags.current);
   try {
     recordOrigins(
