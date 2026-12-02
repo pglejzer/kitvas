@@ -13,7 +13,7 @@ import {
 import { NON_TEXT_TYPES } from '../guidelines/ux-forms.ts';
 import type { FactNode, PageFacts } from '../page/facts.ts';
 import { contrast, parseColour } from './colour.ts';
-import { cutByScroller } from './geometry.ts';
+import { ancestorsOf, cutByScroller } from './geometry.ts';
 import { type At, ruleFinding, type VisitRule } from './types.ts';
 
 /** Elements that may scroll sideways at 320 px: data tables, code, media. */
@@ -70,6 +70,46 @@ function isWithin(nodes: readonly FactNode[], node: number, ancestor: number): b
 function groundOfParent(facts: PageFacts, node: FactNode): string {
   const parent = node.parent >= 0 ? facts.nodes[node.parent] : undefined;
   return parent ? parent.style.ground : OPAQUE_WHITE;
+}
+
+/**
+ * Whether a field's edge reads on the ground around it: the field's own border, or a line the
+ * wrapper that holds it alone draws around it (a notched outline, an underline), up to
+ * `frameLevels` levels up.
+ */
+function drawnEdge(facts: PageFacts, index: number, around: string): boolean {
+  const { ratio, frameLevels } = A11Y_CONTROL_CONTRAST.thresholds;
+  const edge = (at: number): boolean => {
+    const node = facts.nodes[at];
+    return (
+      node !== undefined &&
+      !node.hidden &&
+      Math.max(...node.style.border) > 0 &&
+      node.style.borderColor !== '' &&
+      contrast(node.style.borderColor, around) >= ratio
+    );
+  };
+  if (edge(index)) return true;
+  const isField = (at: number): boolean => {
+    const node = facts.nodes[at];
+    return (
+      node !== undefined &&
+      (node.field !== null || (node.role !== null && CONTROL_ROLES.has(node.role)))
+    );
+  };
+  const inside = (at: number, holder: number): boolean => ancestorsOf(facts, at).includes(holder);
+  let frame = index;
+  for (let level = 0; level < frameLevels; level += 1) {
+    const up = facts.nodes[frame]?.parent ?? -1;
+    if (up < 0) break;
+    const fields = facts.nodes.filter((_, at) => at !== index && isField(at) && inside(at, up));
+    if (fields.length > 0) break;
+    frame = up;
+  }
+  if (frame === index) return false;
+  return facts.nodes.some(
+    (_, at) => at !== index && (at === frame || inside(at, frame)) && edge(at),
+  );
 }
 
 const reflow: VisitRule = {
@@ -209,10 +249,7 @@ const controlContrast: VisitRule = {
         node.field !== null && ['checkbox', 'radio'].includes(node.field.type) && !custom;
       if (nativeToggle && widest <= 0) return;
       const around = groundOfParent(facts, node);
-      const borderLow =
-        widest <= 0 ||
-        node.style.borderColor === '' ||
-        contrast(node.style.borderColor, around) < ratio;
+      const borderLow = !drawnEdge(facts, index, around);
       const fillLow = contrast(node.style.background, around) < ratio;
       if (!borderLow || !fillLow) return;
       const named = node.field?.label === 'visible';

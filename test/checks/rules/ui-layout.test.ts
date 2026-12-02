@@ -237,6 +237,39 @@ test('edge-gap is silent at 16 px, for blocks without text, at other widths, and
   assert.deepEqual(run('ui/edge-gap', []), []);
 });
 
+test('edge-gap reads only the text a person sees: a sideways scroll box hides what runs past it', () => {
+  // A code line in a scroll box, and a pre that scrolls itself: their text runs past the screen.
+  const scroller = node({ box: [16, 0, 358, 100], style: { overflowX: 'auto' } });
+  const line = node({
+    ks: 'a:p/0',
+    parent: 0,
+    box: [32, 10, 326, 20],
+    text: textIn('/kitvas:compose a pricing page', [32, 10, 434, 20]),
+  });
+  const pre = node({
+    ks: 'a:pre/0',
+    box: [17, 200, 356, 60],
+    style: { overflowX: 'auto' },
+    text: textIn('$ claude plugin install', [41, 200, 358, 60]),
+  });
+  assert.deepEqual(run('ui/edge-gap', [scroller, line, pre]), []);
+  // The same line with nothing that clips it does run past the screen.
+  const loose = node({
+    ks: 'a:p/1',
+    box: [32, 10, 326, 20],
+    text: textIn('/kitvas:compose a pricing page', [32, 10, 434, 20]),
+  });
+  assert.deepEqual(
+    run('ui/edge-gap', [loose]).map((one) => one.element),
+    ['a:p/1'],
+  );
+});
+
+test('edge-gap holds text that starts within a pixel of 16 px to be at 16 px', () => {
+  const close = node({ box: [16, 0, 358, 20], text: textIn('Nothing', [15.7, 0, 232, 20]) });
+  assert.deepEqual(run('ui/edge-gap', [close]), []);
+});
+
 function column(x: number, count: number): FactNode[] {
   return Array.from({ length: count }, (_, row) =>
     node({ box: [x, 100 + row * 40, 200, 20], text: text('Line') }),

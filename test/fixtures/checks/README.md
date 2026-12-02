@@ -9,6 +9,7 @@ Small pages that `test/checks/adapters/facts/playwright-facts.test.ts` and `test
 - `reflow.html`: at 320 px, `#inner` inside `#outer` is past the edge (the deepest is named); a wide table in an `overflow-x: auto` wrapper and a wide fixed bar are exempt. Nothing is past the edge at 390.
 - `spacing.html`: `#tight`, a fixed-height button with its overflow hidden, is cut off once the WCAG 1.4.12 override makes its line taller; `#roomy` grows with it; `#cut` is cut off before the override already, so it is nothing new.
 - `focus-cap.html`: 70 buttons, more than the walk presses Tab.
+- `focus-keyboard.html`: one button whose focus look is a child a script adds only when a key moved the focus (as a ripple of a design system), and takes away on blur.
 - `focus-cycle.html`: a focus trap of three buttons: the browser's own ring, `#plain` with no indicator at all, and `#ringed` with a shadow ring. Tab on the last goes back to the first.
 - `good.html`: a link, a heading, a paragraph and a labelled field with a submit button, all fitting at 320 px with the browser's own focus rings: no reflow, spacing, hidden or uncovered problem.
 - `throws.html`: hit testing (`document.elementsFromPoint`) throws once a button has focus, so the focus pass fails part way while the facts, axe and the other passes still work.

@@ -20,6 +20,14 @@
       .pair { position: relative; width: 320px; height: 80px; }
       #note { font-size: 16px; line-height: 20px; }
       #caption { position: absolute; left: 0; top: 40px; font-size: 16px; line-height: 20px; }
+      /*
+        A chat: a box that hides its overflow holds a scroller kept at its end. The two messages fill
+        its 60 px; with the override they need 72, so the older one moves up out of view, where a
+        person scrolls to it. It is not cut.
+      */
+      .chat { width: 320px; height: 60px; overflow: hidden; margin-bottom: 24px; }
+      .chat-scroll { height: 100%; overflow-y: auto; display: flex; flex-direction: column-reverse; }
+      .chat-scroll div { flex: none; font-size: 16px; line-height: 20px; }
     </style>
   </head>
   <body>
@@ -28,6 +36,12 @@
         <div id="cut-box" class="cut-box" data-ks="sections/Notes:main/box">
           <p id="cut-text" data-ks="sections/Notes:main/box/p">Two lines at this spacing,<br />and cut off once it grows.</p>
           <span id="offscreen" class="offscreen" data-ks="sections/Notes:main/box/span">Read by screen readers only</span>
+        </div>
+        <div class="chat" data-ks="sections/Notes:main/chat">
+          <div id="chat-scroll" class="chat-scroll" data-ks="sections/Notes:main/chat/scroll">
+            <div id="newer" data-ks="sections/Notes:main/chat/scroll/newer">The newer message<br />of two lines</div>
+            <div id="older" data-ks="sections/Notes:main/chat/scroll/older">The older message</div>
+          </div>
         </div>
         <div class="pair" data-ks="sections/Notes:main/pair">
           <div id="note" data-ks="sections/Notes:main/pair/note">A note of two lines<br />that grows into the caption.</div>

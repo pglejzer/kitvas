@@ -279,6 +279,27 @@ test('control-contrast is fix without a visible label and review with one', () =
   assert.equal(run('a11y/control-contrast', visit(labeled))[0]?.severity, 'review');
 });
 
+test('control-contrast reads an edge the wrapper of one field draws around it, as a notched outline', () => {
+  // A form field: the wrapper holds the input's box and three outline pieces beside it.
+  const outlined = (colour: string, second = false) =>
+    page([
+      node(),
+      node({ ks: 'wrap', parent: 0 }),
+      node({ ks: 'infix', parent: 1 }),
+      node({ ks: 'f', tag: 'input', parent: 2, field: field({ label: 'none' }) }),
+      node({ parent: 1, style: { border: [1, 0, 1, 1], borderColor: colour } }),
+      node({ parent: 1, style: { border: [1, 0, 1, 0], borderColor: colour } }),
+      node({ parent: 1, style: { border: [1, 1, 1, 0], borderColor: colour } }),
+      ...(second
+        ? [node({ ks: 'g', tag: 'input', parent: 1, field: field({ label: 'none' }) })]
+        : []),
+    ]);
+  assert.deepEqual(run('a11y/control-contrast', visit(outlined('#79747eff'))), []);
+  // A faint outline is still a finding; so is a wrapper that holds two fields: its lines are no one's.
+  assert.equal(run('a11y/control-contrast', visit(outlined('#e0e0e0ff'))).length, 1);
+  assert.equal(run('a11y/control-contrast', visit(outlined('#79747eff', true))).length, 2);
+});
+
 test('control-contrast stays silent for a dark border or a strong fill', () => {
   const border = page([
     node(),

@@ -5,7 +5,7 @@
 import type { RawFinding } from '../findings/finding.ts';
 import { UI_FAINT_DIVIDER, UI_SECTION_EDGES, UI_STICKY_GAP } from '../guidelines/ui-edges.ts';
 import { contrast } from './colour.ts';
-import { ancestorsOf } from './geometry.ts';
+import { ancestorsOf, cuesOf } from './geometry.ts';
 import type { VisitRule } from './types.ts';
 import { ruleFinding } from './types.ts';
 
@@ -42,6 +42,18 @@ const sectionEdges: VisitRule = {
       const section = [index, ...ancestorsOf(input.facts, index)].find((at) => sections.has(at));
       if (section === undefined) return;
       const left = Math.round(node.text.range[0]);
+      edges.set(section, Math.min(edges.get(section) ?? left, left));
+    });
+    // A filled or framed box is where a person sees its section's content start; a band from edge
+    // to edge is the section's ground.
+    const width = input.facts.viewport[0];
+    nodes.forEach((node, index) => {
+      const cues = cuesOf(input.facts, index);
+      if (cues === null || (!cues.border && !cues.shadow && !cues.fill)) return;
+      if (node.box[0] <= slack && node.box[0] + node.box[2] >= width - slack) return;
+      const section = ancestorsOf(input.facts, index).find((at) => sections.has(at));
+      if (section === undefined || !edges.has(section)) return;
+      const left = Math.round(node.box[0]);
       edges.set(section, Math.min(edges.get(section) ?? left, left));
     });
     if (edges.size < minSections) return [];
@@ -81,6 +93,17 @@ const stickyGap: VisitRule = {
       if (box === undefined || box[2] <= box[3]) continue;
       const above = bars.filter((other) => other.top < bar.top);
       if (above.length === 0) continue;
+      // Content scrolls through the gap only when the bar's own block holds some under it, across
+      // its width: a short column beside the content has none.
+      const { nodes } = input.facts;
+      const block = nodes[bar.node]?.parent ?? -1;
+      const passes = nodes.some((other, index) => {
+        if (index === bar.node || other.hidden || other.box[1] < box[1]) return false;
+        if (other.box[0] >= box[0] + box[2] || other.box[0] + other.box[2] <= box[0]) return false;
+        const up = ancestorsOf(input.facts, index);
+        return !up.includes(bar.node) && (block < 0 || up.includes(block));
+      });
+      if (!passes) continue;
       const bottom = Math.max(...above.map((other) => other.top + other.height));
       const gap = bar.top - bottom;
       if (gap <= minGap || gap > maxGap) continue;

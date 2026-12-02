@@ -30,16 +30,23 @@ export const InventoryItemSchema = z.strictObject({
 
 export type InventoryItem = Zod.infer<typeof InventoryItemSchema>;
 
-/** Text as it is compared between a page and a version: case, spacing, quotes and dashes folded. */
+/**
+ * Text as it is compared between a page and a version: case, spacing, quotes and dashes folded,
+ * invisible format characters dropped.
+ */
 export function normalise(text: string): string {
-  return text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[‘’‚‛′]/g, "'")
-    .replace(/[“”„‟″]/g, '"')
-    .replace(/[‐-―−]/g, '-')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    text
+      .normalize('NFKC')
+      // Invisible format characters (a word joiner, a soft hyphen) are never heard or read.
+      .replace(/\p{Cf}/gu, '')
+      .toLowerCase()
+      .replace(/[‘’‚‛′]/g, "'")
+      .replace(/[“”„‟″]/g, '"')
+      .replace(/[‐-―−]/g, '-')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 /** Currency symbols as escapes, and the codes a price may carry. */

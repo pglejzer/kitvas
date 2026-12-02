@@ -143,18 +143,33 @@ export function readSpacing({ blocks, slack }: SpacingInput): SpacingRead {
     cutters.set(element, cutter);
     return cutter;
   };
-  /** Some of the text lies past what the element, or an ancestor, cuts its overflow to. */
+  const scrolls = (value: string): boolean => value === 'auto' || value === 'scroll';
+  /**
+   * Some of the text lies past what the element, or an ancestor, cuts its overflow to. Above a
+   * scroll box, an axis it scrolls is no longer cut: text out of its view is scrolled to.
+   */
   const cutOff = (element: Element, rects: DOMRect[]): boolean => {
+    let acrossCut = true;
+    let downCut = true;
     for (let up: Element | null = element; up !== null; up = up.parentElement) {
       if (up === document.body) return false;
       const cutter = cutterOf(up);
-      if (cutter === null) continue;
-      const past = rects.some(
-        (rect) =>
-          (cutter.x && (rect.right > cutter.right + slack || rect.left < cutter.left - slack)) ||
-          (cutter.y && (rect.bottom > cutter.bottom + slack || rect.top < cutter.top - slack)),
-      );
-      if (past) return true;
+      if (cutter !== null) {
+        const past = rects.some(
+          (rect) =>
+            (acrossCut &&
+              cutter.x &&
+              (rect.right > cutter.right + slack || rect.left < cutter.left - slack)) ||
+            (downCut &&
+              cutter.y &&
+              (rect.bottom > cutter.bottom + slack || rect.top < cutter.top - slack)),
+        );
+        if (past) return true;
+      }
+      const style = getComputedStyle(up);
+      if (scrolls(style.overflowX)) acrossCut = false;
+      if (scrolls(style.overflowY)) downCut = false;
+      if (!acrossCut && !downCut) return false;
     }
     return false;
   };

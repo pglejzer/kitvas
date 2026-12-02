@@ -190,6 +190,26 @@ const headingGap: VisitRule = {
   },
 };
 
+/**
+ * Where a text node's text starts and ends across the page, as a person sees it: its own range,
+ * not the padded box of its element, cut by itself and by every ancestor that clips sideways (a
+ * scroll box, an ellipsis), since what runs past those is hidden or scrolled to.
+ */
+function shownSpan(input: VisitInput, index: number): [number, number] {
+  const { nodes } = input.facts;
+  const own = nodes[index];
+  const range = own?.text?.range ?? own?.box ?? [0, 0, 0, 0];
+  let left = range[0];
+  let right = range[0] + range[2];
+  for (const position of [index, ...ancestorsOf(input.facts, index)]) {
+    const clipper = nodes[position];
+    if (!clipper || clipper.style.overflowX === 'visible') continue;
+    left = Math.max(left, clipper.box[0]);
+    right = Math.min(right, clipper.box[0] + clipper.box[2]);
+  }
+  return [left, right];
+}
+
 const edgeGap: VisitRule = {
   id: UI_EDGE_GAP.id,
   run(input) {
@@ -201,12 +221,11 @@ const edgeGap: VisitRule = {
     const found: RawFinding[] = [];
     for (const index of textNodes(facts)) {
       if (cutByScroller(facts, index)) continue;
-      // Where the text starts, not the padded box of its element.
-      const own = facts.nodes[index];
-      const box = own?.text?.range ?? own?.box ?? [0, 0, 0, 0];
-      const gap = Math.min(box[0], facts.viewport[0] - (box[0] + box[2]));
+      const [left, right] = shownSpan(input, index);
+      // Whole pixels: text a fraction of a pixel inside the limit sits at it.
+      const gap = Math.round(Math.min(left, facts.viewport[0] - right));
       if (gap >= minGap) continue;
-      found.push(at(input, UI_EDGE_GAP.id, index, UI_EDGE_GAP.key, {}, { gap: Math.round(gap) }));
+      found.push(at(input, UI_EDGE_GAP.id, index, UI_EDGE_GAP.key, {}, { gap }));
     }
     return found.slice(0, maxReported);
   },

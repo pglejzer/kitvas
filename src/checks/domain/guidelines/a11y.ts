@@ -85,7 +85,8 @@ export const A11Y_CONTROL_CONTRAST = {
   mode: 'auto',
   severity: 'mixed',
   basis: 'source',
-  thresholds: { ratio: 3 },
+  // frameLevels: how far up a wrapper that holds the field alone may draw its edge.
+  thresholds: { ratio: 3, frameLevels: 3 },
   sources: [
     { name: 'WCAG 1.4.11 Non-text Contrast', url: `${WCAG}/non-text-contrast.html` },
     {

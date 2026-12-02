@@ -38,6 +38,35 @@ test('section-edges: a section at 40 px among two at 32 px is reported with both
   assert.deepEqual(found[0]?.hint.params, { edge: 40, usual: 32 });
 });
 
+/** A third section whose paragraph, at 56 px, sits on a filled box spanning `box`. */
+function onPanel(box: [number, number, number, number]): FactNode[] {
+  return [
+    node({ tag: 'section', ks: 'sections/S2:section', box: [0, 600, 1280, 280] }),
+    node({
+      tag: 'div',
+      parent: 4,
+      ks: 'sections/S2:section/div',
+      box,
+      style: { background: '#f4f5f7ff', ground: '#f4f5f7ff' },
+    }),
+    node({
+      tag: 'p',
+      parent: 5,
+      ks: 'sections/S2:section/div/p',
+      box: [56, 640, 600, 60],
+      text: { ...text('Some text of the section', 2, 20), range: [56, 640, 600, 60] },
+    }),
+  ];
+}
+
+test('section-edges: a section whose content sits on a filled panel starts at the panel', () => {
+  const nodes = [...section(0, 32), ...section(1, 32), ...onPanel([32, 620, 1216, 240])];
+  assert.deepEqual(run('ui/section-edges', nodes), []);
+  // A band from edge to edge is the section's ground, not its edge: the text still counts.
+  const band = [...section(0, 32), ...section(1, 32), ...onPanel([0, 620, 1280, 240])];
+  assert.equal(run('ui/section-edges', band).length, 1);
+});
+
 test('section-edges: sections that all start at 32 px give nothing', () => {
   const nodes = [...section(0, 32), ...section(1, 32), ...section(2, 32)];
   assert.deepEqual(run('ui/section-edges', nodes), []);
@@ -65,6 +94,7 @@ test('sticky-gap: a bar at 76 under one 57 tall is reported with the 19 px', () 
   const nodes = [
     node({ tag: 'header', ks: 'sections/Bars:header' }),
     node({ tag: 'div', ks: 'sections/Bars:div' }),
+    node({ tag: 'p', box: [0, 200, 1280, 20], text: text('A row that scrolls under the bars') }),
   ];
   const found = run('ui/sticky-gap', nodes, [bar(0, 0, 57), bar(1, 76, 40)]);
   assert.equal(found.length, 1);
@@ -102,12 +132,26 @@ test('sticky-gap: a wide toolbar 19 px under the top bar is reported when it is 
   const nodes = [
     node({ tag: 'header', box: [0, 0, 1280, 57] }),
     node({ tag: 'div', ks: 'sections/Bars:div', box: [240, 76, 800, 40] }),
+    node({ tag: 'p', box: [240, 140, 800, 20], text: text('A row that scrolls under the bars') }),
   ];
   const fixed: FixedBar[] = [bar(0, 0, 57), { node: 1, edge: 'other', height: 40, top: 76 }];
   assert.deepEqual(
     run('ui/sticky-gap', nodes, fixed).map((finding) => finding.hint.params),
     [{ gap: 19 }],
   );
+});
+
+test('sticky-gap: a short sticky column beside the content is no bar: nothing scrolls through its gap', () => {
+  // A docs page: the top bar, then a grid of the article and an "On this page" column.
+  const nodes = [
+    node({ tag: 'header', box: [0, 0, 1280, 57] }),
+    node({ tag: 'div', box: [0, 57, 1280, 2000] }),
+    node({ tag: 'p', parent: 1, box: [320, 120, 640, 400], text: text('The article') }),
+    node({ tag: 'aside', parent: 1, ks: 'sections/Docs:aside', box: [992, 76, 200, 40] }),
+    node({ tag: 'footer', box: [0, 2057, 1280, 200], text: text('The footer') }),
+  ];
+  const fixed: FixedBar[] = [bar(0, 0, 57), { node: 3, edge: 'other', height: 40, top: 76 }];
+  assert.deepEqual(run('ui/sticky-gap', nodes, fixed), []);
 });
 
 /** A full-width block of the page at `top` whose one paragraph starts at `left`. */

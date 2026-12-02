@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Focus shown by a script only after a key press</title>
+    <style>
+      body { margin: 0; padding: 16px; font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      button { position: relative; padding: 8px 16px; border: 0; background: #e5e7eb; outline: none; font-size: 16px; }
+      .ripple { position: absolute; inset: 0; background: rgba(29, 78, 216, 0.4); }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Keys:main">
+        <button id="keyed" type="button" data-ks="sections/Keys:main/keyed">Keyed</button>
+      </main>
+    </div>
+    <script>
+      // As a design system does: the focus look is a child the script adds only when a key moved the
+      // focus, and takes away on blur. A focus a script gives shows nothing.
+      let byKey = false;
+      document.addEventListener('keydown', () => { byKey = true; }, true);
+      document.addEventListener('pointerdown', () => { byKey = false; }, true);
+      const button = document.getElementById('keyed');
+      button.addEventListener('focus', () => {
+        if (byKey) {
+          const ripple = document.createElement('span');
+          ripple.className = 'ripple';
+          button.append(ripple);
+        }
+        byKey = false;
+      });
+      button.addEventListener('blur', () => { button.querySelector('.ripple')?.remove(); });
+    </script>
+  </body>
+</html>

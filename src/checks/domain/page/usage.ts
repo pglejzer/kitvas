@@ -181,3 +181,24 @@ export function usageFindings({
   }
   return findings;
 }
+
+/**
+ * A prop the catalog lacks that the kit's types accept is outside the catalog, not wrong: a review.
+ * The types refuse it when a type message of the same file names it.
+ */
+export function acceptedByTypes(findings: RawFinding[]): RawFinding[] {
+  const refusals = findings
+    .filter((finding) => finding.rule.startsWith('types/'))
+    .map((finding) => ({ file: finding.file, text: String(finding.message.params.text ?? '') }));
+  return findings.map((finding) => {
+    if (finding.rule !== 'ds/unknown-prop' || finding.severity !== 'fix') return finding;
+    const prop = `'${String(finding.message.params.prop ?? '')}'`;
+    if (refusals.some((one) => one.file === finding.file && one.text.includes(prop)))
+      return finding;
+    return {
+      ...finding,
+      severity: 'review',
+      hint: { key: 'checkHint.unknownPropTyped', params: finding.hint.params },
+    };
+  });
+}

@@ -72,3 +72,11 @@ test('a ring drawn inside the box is read against the control, one outside again
   assert.equal(read.inside, '#d0d7deff');
   assert.equal(read.outside, '#1f2328ff');
 });
+
+test('a ring drawn inside the box over a light inset rim is read against the rim, not the fill', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await walk();
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  assert.equal(grounds(facts).rimmed, '#ffffffff');
+});

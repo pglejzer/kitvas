@@ -370,6 +370,7 @@
   "checkRule.uiLongNumber": "When the number here grows to {number}, it is cut off or runs past the edge of the screen.",
   "checkRule.uiLongText": "When the text here is {factor} times longer, it is cut off or runs past the edge of the screen.",
   "checkHint.unknownProp": "Use the props that \"kitvas kit component {component}\" lists.",
+  "checkHint.unknownPropTyped": "The kit's types accept it, so it works, but the catalog does not list it. Prefer the props that \"kitvas kit component {component}\" lists, or keep it where the design system documents it.",
   "checkHint.badValue": "Use one of the listed values.",
   "checkHint.missingProp": "Add it; \"kitvas kit component {component}\" says what it takes.",
   "checkHint.console": "The browser reported this while showing the page; fix its cause in the draft.",
