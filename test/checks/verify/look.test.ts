@@ -34,7 +34,7 @@ async function run(
   build = catalog({ shown: ['Button.1'] }),
 ) {
   const examples = await parseExamples(fakeBundler(), loaded.kit);
-  return lookStep({ loaded, build, dir: ACME_CATALOG, examples, capture });
+  return lookStep({ loaded, build, dir: ACME_CATALOG, examples, capture, limit: 1 });
 }
 
 const NO_ICON_REFERENCE = {
@@ -153,6 +153,7 @@ test('a kit that is not written, or a catalog that did not build, is skipped', a
       dir: ACME_CATALOG,
       examples,
       capture: shop.capture,
+      limit: 1,
     }),
     skipped,
   );

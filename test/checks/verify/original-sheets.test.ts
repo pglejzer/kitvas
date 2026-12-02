@@ -35,6 +35,7 @@ async function run(answers: Record<string, ProjectStyleResult>) {
     measure: fakeMeasure().measure,
     projectStyles: styles.styles,
     fs,
+    limit: 1,
   });
   return { result, fs, styles };
 }

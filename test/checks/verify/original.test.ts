@@ -68,6 +68,7 @@ async function run(options: Options = {}) {
     measure: measure.measure,
     projectStyles: styles.styles,
     fs,
+    limit: 1,
   });
   return { result, fs, measure, styles };
 }
@@ -161,6 +162,7 @@ test('a compile that throws is advice too', async () => {
       throw new Error('boom');
     },
     fs,
+    limit: 1,
   });
   assert.equal(result.state, 'passed');
   assert.equal(result.issues[0]?.key, 'kitIssue.originalNotDrawn');
@@ -332,6 +334,7 @@ test('a package code kit reads no project texts', async () => {
         return fs.listFiles(dir);
       },
     },
+    limit: 1,
   });
   assert.deepEqual(listed, []);
   assert.deepEqual(result.issues, []);

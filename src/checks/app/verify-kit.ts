@@ -20,6 +20,7 @@ import {
   VERIFY_FILE,
   type VerifyFile,
   type VerifyIssue,
+  type VerifyStep,
 } from '../domain/kit/kit-verify.ts';
 import type { Browser } from '../ports/browser.ts';
 import type { FixLog } from '../ports/fix-log.ts';
@@ -31,9 +32,12 @@ import { isWritten, lookStep } from './verify/look.ts';
 import { originalStep } from './verify/original.ts';
 import { renderStep } from './verify/render.ts';
 import { schemaStep } from './verify/schema.ts';
-import { SKIPPED, type StepResult } from './verify/step.ts';
+import { type Pages, SKIPPED, type StepResult } from './verify/step.ts';
 import { mappedVariables, tokensStep, writtenTokensStep } from './verify/tokens.ts';
 import { typesStep } from './verify/types.ts';
+
+/** Told after each example of `render` and each component of `look` and `original`. */
+export type VerifyProgress = (step: VerifyStep, done: number, total: number) => void;
 
 export type VerifyDeps = {
   kits: KitStore;
@@ -53,6 +57,9 @@ export type VerifyDeps = {
   projectStyles: ProjectStyles;
   /** Without one, `render`, `tokens` and `look` are skipped with a note. */
   browser?: Browser | undefined;
+  /** The most pages `render`, `look` and `original` keep open at once; the answer is the same. */
+  pages: number;
+  progress?: VerifyProgress | undefined;
   /** Where the problems a whole run fixed are kept (ADR 0110); without one, none are. */
   fixLog?: FixLog | undefined;
   now(): Date;
@@ -117,6 +124,10 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       skipped: whole.skipped.filter(named),
     };
     const { bundler } = deps.render;
+    const pages = (step: VerifyStep): Pages => ({
+      limit: deps.pages,
+      progress: (done, total) => deps.progress?.(step, done, total),
+    });
     // A written kit's components are kitvas's to fix, so each must hand on its element id (W10).
     const forwards = isWritten(loaded)
       ? loaded.kit.components
@@ -132,6 +143,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       bundler,
       forwards,
       tokens: loaded.tokens,
+      ...pages('render'),
     });
     const tokens = await tokensStep({ loaded, build: whole, inspect });
     // Each skipped step names its reason once.
@@ -171,6 +183,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
         dir,
         examples,
         capture: (input) => capture.call(session, input),
+        ...pages('look'),
       });
     } else {
       notes.push('kits.verify.noBrowser');
@@ -187,6 +200,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
           measure: (input) => measure.call(session, input),
           projectStyles: deps.projectStyles,
           fs: deps.render.fs,
+          ...pages('original'),
         });
       } else {
         notes.push('kits.verify.originalNoBrowser');

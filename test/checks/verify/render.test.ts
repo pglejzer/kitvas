@@ -32,6 +32,7 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
     bundler,
     forwards: [],
     tokens,
+    limit: 1,
   });
   return { result, asked: inspector.asked };
 }

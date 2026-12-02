@@ -28,6 +28,7 @@ async function verify(project: string, kitId: string): Promise<VerifyFile> {
     projectStyles: projectStylesOf(tools),
     render: tools,
     types: createTscChecker({ roots: [PLUGIN_ROOT] }),
+    pages: 1,
     now: () => new Date('2026-11-27T10:00:00.000Z'),
   };
   try {

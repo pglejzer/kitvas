@@ -57,6 +57,7 @@ test('a catalog that did not build fails render with the build errors', async ()
     bundler: fakeBundler(),
     forwards: [],
     tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -85,6 +86,7 @@ test('every shown example is opened at 1280 by 800 and passes when it shows clea
     bundler,
     forwards: [],
     tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, { state: 'passed', issues: [] });
   const opened = (search: string) => ({
@@ -128,6 +130,7 @@ test('a component whose element id reaches no page of its examples is reported o
       { name: 'Bad', path: 'components.3' },
     ],
     tokens: [],
+    limit: 1,
   });
   assert.deepEqual(
     result.issues.filter((issue) => issue.key === 'kitIssue.restNotForwarded'),
@@ -160,6 +163,7 @@ test('an example that does not show, errors or fails a request is reported at it
     bundler,
     forwards: [],
     tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -212,6 +216,7 @@ test('an example the build left out is reported unless types already did', async
     bundler,
     forwards: [],
     tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, {
     state: 'failed',

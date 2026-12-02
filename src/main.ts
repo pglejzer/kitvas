@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, release } from 'node:os';
+import { availableParallelism, homedir, release } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createBrowserInstaller } from './checks/adapters/browser/browser-installer.ts';
 import { createPlaywrightBrowser } from './checks/adapters/browser/playwright-browser.ts';
@@ -21,6 +21,7 @@ import {
   scanKit,
   startCraft,
   startRework,
+  type VerifyProgress,
   verifyKit,
 } from './checks/index.ts';
 import {
@@ -225,7 +226,12 @@ export function main(argv: string[]): Promise<number> {
       ...(shared ? { shared } : {}),
     });
   const types = () => createTscChecker({ roots: defaultDepRoots() });
-  const verify = async (project: string, id: string, only?: readonly string[]) => {
+  const verify = async (
+    project: string,
+    id: string,
+    only?: readonly string[],
+    progress?: VerifyProgress,
+  ) => {
     const tools = render();
     try {
       return await verifyKit(
@@ -244,6 +250,9 @@ export function main(argv: string[]): Promise<number> {
           }),
           types: types(),
           browser: browser(),
+          // Pages open side by side, one core left for the rest of the machine.
+          pages: Math.max(1, Math.min(8, availableParallelism() - 1)),
+          progress,
           // The problems a whole run fixed, kept in the project's `.kitvas/` (ADR 0110).
           fixLog: createFileFixLog(workspaceDir(project)),
           now: () => new Date(),

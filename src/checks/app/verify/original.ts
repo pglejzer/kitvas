@@ -1,11 +1,13 @@
 // Step `original`: each example of a `code` kit that names an original is drawn from the project's
 // own markup and compiled styles, and the copy's page and the original's page are measured and
 // compared in numbers (ADR 0093). Never throws: what cannot be drawn is advice, what cannot be
-// measured is an issue. A failed step makes `valid` false but never blocks a draft.
+// measured is an issue. A failed step makes `valid` false but never blocks a draft. A few
+// components are compared at once (`Pages`), the examples of one after another; the answer is put
+// together in the kit's order.
 
 import { join, posix, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { LoadedKit } from '../../../kit/index.ts';
+import type { KitComponent, LoadedKit } from '../../../kit/index.ts';
 import {
   type BuildFs,
   CATALOG_BODY_RULE,
@@ -37,7 +39,7 @@ import {
 import type { Measure, MeasuredFrame, MeasureReport } from '../../ports/browser.ts';
 import type { ParsedExample } from './example-parse.ts';
 import { exampleSearch } from './render.ts';
-import { SKIPPED, type StepResult } from './step.ts';
+import { eachPage, type Pages, SKIPPED, type StepResult } from './step.ts';
 
 /** The most controls whose three states are read. */
 export const CONTROLS_MAX = 4;
@@ -48,7 +50,7 @@ const HEIGHT = 900;
 /** The part of a browser session this step uses. */
 export type Measurer = (input: Measure) => Promise<MeasureReport>;
 
-export type OriginalInput = {
+export type OriginalInput = Pages & {
   loaded: LoadedKit;
   /** The catalog build made for this run. */
   build: CatalogReport;
@@ -61,6 +63,9 @@ export type OriginalInput = {
 };
 
 export type OriginalResult = StepResult & { originals: OriginalEntry[]; drawn: Drawn[] };
+
+/** What one component adds to the answer. */
+type Part = Omit<OriginalResult, 'state'>;
 
 const ADVICE = new Set([
   'kitIssue.originalNotDrawn',
@@ -106,9 +111,6 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
     return result;
   };
 
-  const issues: VerifyIssue[] = [];
-  const originals: OriginalEntry[] = [];
-  const drawn: Drawn[] = [];
   // The project's files under the kit's source, read once, for the pages a component is used on
   // (W42). A compiled package has no folder of the project: no page of it is read.
   let texts: { file: string; text: string }[] | undefined;
@@ -125,7 +127,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
     from?.name === undefined ? [] : [{ name: from.name, files: from.files ?? [] }],
   );
 
-  for (const [index, component] of kit.components.entries()) {
+  /** One component's examples, one after another: a style it cannot draw ends its run. */
+  const oneComponent = async (component: KitComponent, index: number): Promise<Part> => {
     const found: VerifyIssue[] = [];
     const entries: OriginalEntry[] = [];
     let why: Drawn['why'] | undefined;
@@ -376,16 +379,22 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       entries.push(...there);
     }
 
-    if (why === undefined) {
-      issues.push(...found);
-      originals.push(...entries);
-    } else {
-      // No numbers for a component that was not drawn as the app draws it: only the advice.
-      issues.push(...found.filter((issue) => ADVICE.has(issue.key)));
-      drawn.push({ component: component.name, why });
-    }
-  }
+    if (why === undefined) return { issues: found, originals: entries, drawn: [] };
+    // No numbers for a component that was not drawn as the app draws it: only the advice.
+    return {
+      issues: found.filter((issue) => ADVICE.has(issue.key)),
+      originals: [],
+      drawn: [{ component: component.name, why }],
+    };
+  };
 
+  const parts = await eachPage(kit.components, input, oneComponent);
+  const issues = parts.flatMap((part) => part.issues);
   const failed = issues.some((issue) => !ADVICE.has(issue.key));
-  return { state: failed ? 'failed' : 'passed', issues, originals, drawn };
+  return {
+    state: failed ? 'failed' : 'passed',
+    issues,
+    originals: parts.flatMap((part) => part.originals),
+    drawn: parts.flatMap((part) => part.drawn),
+  };
 }

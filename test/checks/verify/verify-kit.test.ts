@@ -71,6 +71,7 @@ function workshop(options: Options = {}) {
     },
     types: options.types ?? fakeChecker(),
     browser: options.browser,
+    pages: 1,
     now: () => new Date(AT),
   };
   const saved = (kitId: string) => {
@@ -350,6 +351,44 @@ test('twin: without `only` both components are opened and the answer is saved', 
   );
   assert.equal(file.only, undefined);
   assert.deepEqual(shop.saved('tiny'), file);
+});
+
+test('render keeps `pages` pages open at once and tells each example done', async () => {
+  const inspector = fakeInspector();
+  let running = 0;
+  let most = 0;
+  const browser: Browser = {
+    async open() {
+      return {
+        name: 'fake',
+        async visit() {
+          throw new Error('kit verify never visits a draft');
+        },
+        async inspect(input) {
+          running += 1;
+          most = Math.max(most, running);
+          await new Promise((resolve) => setImmediate(resolve));
+          running -= 1;
+          return inspector.inspect(input);
+        },
+        async close() {},
+      };
+    },
+  };
+  const shop = workshop({ kitsRoot: twoExamples(), browser });
+  const told: [string, number, number][] = [];
+  shop.deps.pages = 2;
+  shop.deps.progress = (step, done, total) => {
+    told.push([step, done, total]);
+  };
+  const file = await verifyKit(shop.deps, 'tiny', shop.project);
+  assert.equal(file.steps.render, 'passed');
+  assert.equal(most, 2);
+  // The tiny kit is not a written kit: `look` and `original` do not run, so only `render` tells.
+  assert.deepEqual(told, [
+    ['render', 1, 2],
+    ['render', 2, 2],
+  ]);
 });
 
 test('`only` with a name the kit lacks throws and opens no browser', async () => {

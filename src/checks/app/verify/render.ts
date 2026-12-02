@@ -1,20 +1,28 @@
 // Step `render`: every example of the built catalog shows in the browser without an error, and in
 // a written kit every component puts the element id kitvas hands it on the page (W10). The page
 // draws the first family of each font token: one that is neither loaded nor installed falls back
-// to another font in every draft.
+// to another font in every draft. A few examples are open at once (`Pages`); their reports are
+// read in the catalog's order.
 
 import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
-import { buildErrorText, type Inspector, type StepResult, toolIssue } from './step.ts';
+import {
+  buildErrorText,
+  eachPage,
+  type Inspector,
+  type Pages,
+  type StepResult,
+  toolIssue,
+} from './step.ts';
 
 /** The desktop viewport of the checks. */
 export const EXAMPLE_VIEWPORT = { width: 1280, height: 800 };
 
 export const exampleSearch = (key: string): string => `?example=${encodeURIComponent(key)}`;
 
-export type RenderInput = {
+export type RenderInput = Pages & {
   /** The catalog build made for this run. */
   build: CatalogReport;
   /** The kit's catalog folder. */
@@ -76,16 +84,18 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
   const lacks = { margin: false, font: false };
   // The fonts are the page's too: the first example's page is asked about each family once.
   const fonts = firstFamilies(input.tokens);
-  let drawn: Record<string, boolean> = {};
-  for (const [index, key] of build.shown.entries()) {
-    const report = await inspect({
+  const pages = await eachPage(build.shown, input, async (key, index) => ({
+    key,
+    report: await inspect({
       page: build.path,
       search: exampleSearch(key),
       ...EXAMPLE_VIEWPORT,
       vars: [],
       fonts: index === 0 ? [...new Set(fonts.map((font) => font.family))] : [],
-    });
-    if (index === 0) drawn = report.fonts;
+    }),
+  }));
+  const drawn: Record<string, boolean> = pages[0]?.report.fonts ?? {};
+  for (const { key, report } of pages) {
     const path = pathOf(key);
     if (report.example === 'shown') {
       marks.set(key, new Set(report.marks));
