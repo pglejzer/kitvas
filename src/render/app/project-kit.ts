@@ -3,7 +3,13 @@
 
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
-import { ADDITION_FILES, isWrittenKit, type LoadedKit, PROJECT_PATH } from '../../kit/index.ts';
+import {
+  ADDITION_FILES,
+  isOwnPackageStyle,
+  isWrittenKit,
+  type LoadedKit,
+  PROJECT_PATH,
+} from '../../kit/index.ts';
 import { ENV_FILES, packageDirFrom, TAILWIND_FILE, type TailwindFile } from '../../shared/index.ts';
 import { CANDIDATE_LIMITS } from '../domain/candidates.ts';
 import type { MountBinding, MountProvider } from '../domain/provider-source.ts';
@@ -101,11 +107,14 @@ export function projectInputs(fs: BuildFs, loaded: LoadedKit): { dirs: string[];
     : { dirs: added, files: [join(dir, 'package.json'), ...files] };
 }
 
-/** The files of the project that kit.json's providers, bindings and style imports point at. */
+/**
+ * The files of the project that kit.json's providers, bindings and style imports point at, a style
+ * file of the package a `code` kit was compiled from included.
+ */
 function namedFiles(fs: BuildFs, loaded: LoadedKit): string[] {
-  const { project } = loaded;
+  const { project, kit } = loaded;
   if (project === undefined) return [];
-  const { providers, styles } = loaded.kit.runtime;
+  const { providers, styles } = kit.runtime;
   const bound = (bindings: Record<string, { from: string }>): string[] =>
     Object.values(bindings).map((binding) => binding.from);
   const froms = [
@@ -115,7 +124,7 @@ function namedFiles(fs: BuildFs, loaded: LoadedKit): string[] {
       ...Object.values(provider.themes ?? {}).flatMap((set) => bound(set.bindings)),
     ]),
     ...styles.imports,
-  ].filter((from) => PROJECT_PATH.test(from));
+  ].filter((from) => PROJECT_PATH.test(from) || isOwnPackageStyle(kit, from));
   const found = froms.flatMap((from) => {
     const base = inProject(project, from);
     const file = MODULE_ENDINGS.map((ending) => base + ending).find(

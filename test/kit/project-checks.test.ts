@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createProjectFiles } from '../../src/kit/adapters/project-files.ts';
 import {
   type Kit,
   type LoadedKit,
@@ -8,7 +9,13 @@ import {
   projectIssues,
 } from '../../src/kit/index.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
-import { type Json, npmKitJson, repoKitJson, webKitJson } from './helpers/project-kit.ts';
+import {
+  type Json,
+  npmKitJson,
+  repoKitJson,
+  tempProject,
+  webKitJson,
+} from './helpers/project-kit.ts';
 
 type Disk = {
   /** Project paths and where they really are. */
@@ -150,6 +157,19 @@ test("a package code kit's package is checked as an npm kit's is", () => {
   assert.deepEqual(projectIssues(fakeFiles(npmMoved), loadedOf(npmKitJson())), []);
   const moved = { packages: { '@acme/ng': '3.2.0', react: '19.3.1' } };
   assert.deepEqual(projectIssues(fakeFiles(moved), loadedOf(compiled)), []);
+});
+
+test("a compiled kit's installed style file of its own package is no issue on disk", () => {
+  const theme = 'node_modules/@acme/ng/prebuilt/indigo.css';
+  const compiled: Json = {
+    ...webKitJson(),
+    id: 'ng',
+    source: { type: 'code', package: '@acme/ng', version: '3.1.0' },
+  };
+  (compiled.runtime as { styles: { imports: string[] } }).styles.imports = [theme];
+  // The project on disk, read by the real adapter, as `kit verify` reads it before any other step.
+  const project = tempProject({ [theme]: ':root {}\n' }, { '@acme/ng': { version: '3.1.0' } });
+  assert.deepEqual(projectIssues(createProjectFiles(project), loadedOf(compiled)), []);
 });
 
 test('imports that fit no shape are left to the source rules', () => {

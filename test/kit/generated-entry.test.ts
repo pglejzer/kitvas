@@ -138,6 +138,27 @@ test("a code kit imports the project's style files it names, before its own comp
   );
 });
 
+test("a compiled kit imports its own package's style file from the project's node_modules", () => {
+  const raw = webKitJson();
+  raw.source = { type: 'code', package: '@acme/ng', version: '3.1.0' };
+  (raw.runtime as { styles: { imports: string[] } }).styles.imports = [
+    'node_modules/@acme/ng/prebuilt/indigo.css',
+    'node_modules/@acme/other/theme.css',
+  ];
+  // From `.kitvas/kits/<id>/generated/`, four folders up is the project; another package's file is
+  // left out, as any import that fits no rule.
+  assert.equal(
+    generatedEntry(kitOf(raw)).text,
+    [
+      HEADER,
+      'import "../../../../node_modules/@acme/ng/prebuilt/indigo.css";',
+      'export { Button } from "../components/Button";',
+      'export { Card } from "../components/Card";',
+      '',
+    ].join('\n'),
+  );
+});
+
 test('names are quoted unless plain, and imports that do not fit are left out', () => {
   const raw = npmKitJson();
   const base = { category: 'display', description: 'x.', props: [] };

@@ -435,3 +435,61 @@ test('a code kit may import a project style file, and nothing else of the projec
   (web.runtime as { styles: { imports: string[] } }).styles.imports = ['src/styles/icons.css'];
   assert.equal(sourceIssues(kitOf(web)).length, 1);
 });
+
+const COMPILED_SOURCE: Json = { type: 'code', package: '@acme/ng', version: '3.1.0' };
+
+/** The web kit with this source and these style imports. */
+function withStyles(imports: string[], source: Json = COMPILED_SOURCE): Kit {
+  const raw: Json = { ...webKitJson(), source };
+  (raw.runtime as { styles: { imports: string[] } }).styles.imports = imports;
+  return kitOf(raw);
+}
+
+test('a compiled kit may import a style file of its own package, by its path in node_modules', () => {
+  const kit = withStyles(['node_modules/@acme/ng/prebuilt/indigo.css', 'components/base.css']);
+  // A file of the project, as `source.styles` names it: the copies take it from the same place.
+  assert.deepEqual(
+    importTargets(kit)
+      .filter((target) => target.at.startsWith('runtime.styles'))
+      .map((target) => [target.at, target.kind]),
+    [
+      ['runtime.styles.imports.0', 'project'],
+      ['runtime.styles.imports.1', 'kit'],
+    ],
+  );
+  assert.deepEqual(sourceIssues(kit), []);
+  const unscoped = { type: 'code', package: 'acme-ng', version: '1.0.0' };
+  assert.deepEqual(sourceIssues(withStyles(['node_modules/acme-ng/theme.css'], unscoped)), []);
+});
+
+/** The one issue of a written kit whose first style import fits none of its rules. */
+const notKitPath = (from: string) => [
+  {
+    path: 'runtime.styles.imports.0',
+    key: 'kitIssue.importNotKitPath',
+    params: { component: 'runtime.styles.imports', from },
+  },
+];
+
+test('any other node_modules path in a style import stays refused, in every written kit', () => {
+  for (const from of [
+    // Another package's file, and one whose name only starts with the kit's package.
+    'node_modules/@acme/other/theme.css',
+    'node_modules/@acme/ng-extra/theme.css',
+    // Out of the package, or above the project.
+    'node_modules/@acme/ng/../other/theme.css',
+    '../node_modules/@acme/ng/theme.css',
+    'node_modules\\@acme\\ng\\theme.css',
+    // No style file.
+    'node_modules/@acme/ng/index.js',
+  ]) {
+    assert.deepEqual(sourceIssues(withStyles([from])), notKitPath(from), from);
+  }
+  const own = 'node_modules/@acme/ng/prebuilt/indigo.css';
+  // A code kit written from a folder of the project has no package of its own.
+  const folder = withStyles([own], { type: 'code', path: 'src/app/ui' });
+  assert.deepEqual(sourceIssues(folder), notKitPath(own));
+  // Nor has a written kit of any other source.
+  const web = withStyles([own], { type: 'web', urls: ['https://example.com/'] });
+  assert.deepEqual(sourceIssues(web), notKitPath(own));
+});

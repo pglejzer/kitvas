@@ -2,7 +2,13 @@
 // `kit check` and in the schema step of `kit verify`.
 
 import type { KitIssue } from '../domain/issues.ts';
-import { importTargets, isProjectKit, majorVersion, packageOf } from '../domain/sources.ts';
+import {
+  importTargets,
+  isOwnPackageStyle,
+  isProjectKit,
+  majorVersion,
+  packageOf,
+} from '../domain/sources.ts';
 import type { ProjectFiles } from '../ports/project-files.ts';
 import { type LoadedKit, ownKit } from './load-kit.ts';
 
@@ -49,9 +55,13 @@ export function projectIssues(files: ProjectFiles, loaded: LoadedKit): KitIssue[
   }
   const tailwind = kit.runtime.styles.tailwind;
   if (tailwind) checkPath(tailwind.entry, 'runtime.styles.tailwind.entry');
+  // A style file of the package a kit was compiled from is not looked for: the package is checked
+  // above, and the bundle of the `imports` step names a file that is not there.
   for (const target of importTargets(kit)) {
-    if (target.kind === 'project') checkPath(target.from, target.at);
-    else if (target.kind === 'package') checkPackage(target.from, target.at);
+    if (target.kind === 'package') checkPackage(target.from, target.at);
+    else if (target.kind === 'project' && !isOwnPackageStyle(kit, target.from)) {
+      checkPath(target.from, target.at);
+    }
   }
 
   const react = files.packageVersion('react');

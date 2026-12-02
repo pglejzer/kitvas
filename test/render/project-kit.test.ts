@@ -114,6 +114,38 @@ test('twin: a package a binding or a style import names is no project file; an u
   assert.deepEqual(projectInputs(fs, loaded), projectInputs(fs, loaded));
 });
 
+const OWN_THEME = 'node_modules/@acme/ui/prebuilt/indigo.css';
+const OTHER_THEME = 'node_modules/@acme/other/theme.css';
+
+/**
+ * A kit compiled from the installed `@acme/ui` (or one of this `source`) whose copies import a
+ * style file of that package and one of another, in a temp project that has both files.
+ */
+function kitImportingPackageStyles(
+  source: Record<string, unknown> = { type: 'code', package: '@acme/ui', version: '1.2.0' },
+) {
+  const project = tempProject([], { [OWN_THEME]: ':root {}\n', [OTHER_THEME]: ':root {}\n' });
+  const loaded = acmeLoaded((json) => {
+    json.source = source;
+    const runtime = json.runtime as Record<string, unknown>;
+    runtime.providers = [];
+    runtime.styles = { files: [], generated: 'none', imports: [OWN_THEME, OTHER_THEME] };
+  });
+  return { project, loaded: { ...loaded, project } };
+}
+
+test("a compiled kit's style file of its own package counts for the build; another package's does not", () => {
+  const { project, loaded } = kitImportingPackageStyles();
+  const files = projectInputs(fs, loaded).files.map(slashed);
+  const inProject = (relPath: string): string => slashed(join(project, ...relPath.split('/')));
+  assert.ok(files.includes(inProject(OWN_THEME)), files.join('\n'));
+  assert.ok(!files.includes(inProject(OTHER_THEME)));
+  // A code kit written from a folder has no package: nothing of node_modules counts for it.
+  const folder = kitImportingPackageStyles({ type: 'code', path: 'src/app/ui' });
+  const named = projectInputs(fs, folder.loaded).files.map(slashed);
+  assert.ok(!named.some((file) => file.includes('/node_modules/')), named.join('\n'));
+});
+
 test('sheets join in order without empty ones; file lists compare in order', () => {
   assert.equal(
     joinSheets([':root {}\n', '', '  \n', '.a {}', '.b {}']),

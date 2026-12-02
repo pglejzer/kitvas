@@ -165,11 +165,32 @@ export function importTargets(kit: Kit): ImportTarget[] {
   return targets;
 }
 
-/** A style import: as any module, and in a `code` kit a style file of the project too. */
+const NODE_MODULES = 'node_modules/';
+
+/**
+ * A style file of the package a `code` kit was compiled from, named as `source.styles` names one:
+ * `node_modules/<package>/<path>.css`, the package by its exact name, no `.` or `..` segment.
+ */
+export function isOwnPackageStyle(kit: Kit, from: string): boolean {
+  const { source } = kit;
+  if (source.type !== 'code' || source.package === undefined) return false;
+  const inside = from.slice(NODE_MODULES.length);
+  return (
+    from.startsWith(NODE_MODULES) &&
+    from.endsWith('.css') &&
+    isPackageSpecifier(inside) &&
+    packageOf(inside) === source.package
+  );
+}
+
+/**
+ * A style import: as any module, and in a `code` kit a style file of the project too, or of the
+ * package it was compiled from, which the copies' bundle takes from the project's `node_modules`.
+ */
 export function styleKind(kit: Kit, from: string): TargetKind | undefined {
   const kind = moduleKind(kit, from);
-  if (kind === undefined && kit.source.type === 'code' && PROJECT_PATH.test(from)) return 'project';
-  return kind;
+  if (kind !== undefined || kit.source.type !== 'code') return kind;
+  return PROJECT_PATH.test(from) || isOwnPackageStyle(kit, from) ? 'project' : undefined;
 }
 
 /**
