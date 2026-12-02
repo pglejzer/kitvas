@@ -8,6 +8,7 @@ import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';
 import type { Example } from './examples.ts';
 import { examplesOf, fillMarker, openValues } from './examples.ts';
+import { type Drawn, type Measured, measuredOf, namedIn, unbound } from './measured.ts';
 import type { CompiledMount } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
@@ -236,9 +237,16 @@ function valuesSkeleton(component: IrComponent, examples: Example[]): string | n
 /**
  * An IR as the kit's data and files. Each component its users can reach (the exported ones and
  * what they draw or take a sheet from) gets its view, sheet, behaviour skeleton, and, when it is
- * exported, its values skeleton and originals; `values` gives the text of a values file.
+ * exported, its values skeleton and originals; `values` gives the text of a values file, and
+ * `drawn` what the package drew of each example (its index from 0), none before a run. What the
+ * package drew the same in every example of a component goes into its view and skeleton; never
+ * into its mounts.
  */
-export function describeIr(ir: Ir, values: (name: string) => string | undefined): Compiled {
+export function describeIr(
+  ir: Ir,
+  values: (name: string) => string | undefined,
+  drawn?: (component: string, index: number) => Drawn | undefined,
+): Compiled {
   const byName = new Map<string, IrComponent>();
   for (const component of ir.components)
     if (!byName.has(component.name)) byName.set(component.name, component);
@@ -254,6 +262,21 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
     owners: (component) => owners.get(component.name) ?? [],
   };
 
+  // The examples come first: what the package drew of them gives the facts of views and skeletons.
+  const named = namedIn([...all.map(cssOf), ...ir.sheets.map((sheet) => sheet.css)].join('\n'));
+  const shown = new Map<string, { examples: Example[]; leftOut: string[] }>();
+  const measured = new Map<string, Measured>();
+  for (const component of all) {
+    const name = component.name;
+    if (!component.exported || stateOf(component) === 'not-compiled') continue;
+    const theirs = (index: number): Drawn | undefined => drawn?.(name, index);
+    const own = examplesOf(component, catalog, openValues(values(name)), byName, theirs);
+    shown.set(name, own);
+    const each = own.examples.map(({ traced }, index) => ({ traced, drawn: theirs(index) }));
+    const facts = unbound(measuredOf(each, named), component);
+    if (facts !== undefined) measured.set(name, facts);
+  }
+
   const views = new Map<string, string>();
   const draws = new Map<string, IrComponent[]>();
   for (const component of all) {
@@ -266,6 +289,7 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
       catalog,
       sheets.map((one) => `${one.name}.css`),
       from,
+      measured.get(component.name)?.nodes ?? [],
     );
     views.set(component.name, view.code);
     draws.set(
@@ -300,10 +324,10 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
   };
   for (const one of all) if (one.exported) reach(one);
   const styledBy = (component: IrComponent, examples: Example[]): string[] => {
-    const drawn = drawnIn(examples.map((example) => example.original ?? '').join(''));
+    const host = drawnIn(examples.map((example) => example.original ?? '').join(''));
     return selectors
       .filter(
-        ({ one, heads }) => one !== component && reached.has(one.name) && stylesHost(heads, drawn),
+        ({ one, heads }) => one !== component && reached.has(one.name) && stylesHost(heads, host),
       )
       .map(({ one }) => one.name);
   };
@@ -312,20 +336,19 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
     const name = component.name;
     const state = stateOf(component);
     const css = cssOf(component);
-    const shown =
-      component.exported && state !== 'not-compiled'
-        ? examplesOf(component, catalog, openValues(values(name)), byName)
-        : { examples: [], leftOut: [] };
+    const own = shown.get(name) ?? { examples: [], leftOut: [] };
+    const facts = measured.get(name);
     if (reached.has(name)) {
       if (css !== '') files.set(`components/${name}.css`, `${css}\n`);
       const view = views.get(name);
       if (view !== undefined) files.set(`components/${name}.tsx`, view);
-      const behaviour = state === 'not-compiled' ? null : behaviourOf(component);
+      const behaviour =
+        state === 'not-compiled' ? null : behaviourOf(component, facts?.members ?? {});
       if (behaviour !== null)
         files.set(`components/${name}.behaviour.ts`, `${SKELETON}\n${behaviour}`);
-      const skeleton = valuesSkeleton(component, shown.examples);
+      const skeleton = valuesSkeleton(component, own.examples);
       if (skeleton !== null) files.set(`components/${name}.values.json`, skeleton);
-      shown.examples.forEach((example, index) => {
+      own.examples.forEach((example, index) => {
         if (example.original !== null)
           files.set(`originals/${name}.${index + 1}.html`, `${example.original}\n`);
       });
@@ -347,7 +370,7 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
       scoped: component.scoping !== 'none',
       props: propsOf(component),
       pairs: pairsOf(component),
-      examples: shown.examples.map(({ title, code, original, notCompared, mount }) => ({
+      examples: own.examples.map(({ title, code, original, notCompared, mount }) => ({
         title,
         code,
         imports: [name],
@@ -355,12 +378,12 @@ export function describeIr(ir: Ir, values: (name: string) => string | undefined)
         notCompared,
         mount,
       })),
-      leftOut: shown.leftOut,
+      leftOut: own.leftOut,
       open: openOf(component),
       definitions: component.definitions,
       sheet: css === '' ? null : `components/${name}.css`,
       uses: usesOf(component),
-      styledBy: styledBy(component, shown.examples),
+      styledBy: styledBy(component, own.examples),
       file: component.origin.file,
     };
   });

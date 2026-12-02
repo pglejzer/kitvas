@@ -40,8 +40,8 @@ function referenceLines(reference: ReferenceReport, t: Translate): string[] {
 }
 
 /**
- * The counts, the files removed, what the package's own render gave, then each component not
- * compiled and each left out, with why.
+ * The counts, the files removed, what the package's own render gave and how many copies took what
+ * it drew at rest, then each component not compiled and each left out, with why.
  */
 export function renderCompile(id: string, report: CompileReport, t: Translate): string {
   return [
@@ -61,6 +61,7 @@ export function renderCompile(id: string, report: CompileReport, t: Translate): 
           }),
         ]),
     ...referenceLines(report.reference, t),
+    ...(report.measured === 0 ? [] : [t('kits.compile.measured', { measured: report.measured })]),
     ...report.notCompiled.map((one) => t('kits.compile.notCompiled', one)),
     ...report.failed.map((one) => t('kits.compile.failed', one)),
   ].join('\n');

@@ -6,6 +6,7 @@
 import type { IrComponent } from '../ir.ts';
 import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
+import type { Drawn } from './measured.ts';
 import { type CompiledMount, mountOf } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { lookProps, propNames } from './names.ts';
@@ -28,6 +29,11 @@ export type Example = {
   /** The open members its original reads that have no value at rest. */
   read: string[];
   mount: CompiledMount;
+  /**
+   * Its original drawn with what the package's instance held, each element with its place; null
+   * when the package did not draw it, or the compiler could not.
+   */
+  traced: string | null;
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -72,12 +78,16 @@ const label = (name: string): string =>
 
 type Variant = { title: string; values: Record<string, string | boolean>; tag: string | null };
 
-/** At most three examples, and the titles of those the cap left out. */
+/**
+ * At most three examples, and the titles of those the cap left out; `drawn` gives what the
+ * package drew of each, by its index.
+ */
 export function examplesOf(
   component: IrComponent,
   catalog: Catalog,
   given: OpenValues | null,
   all: ReadonlyMap<string, IrComponent>,
+  drawn: (index: number) => Drawn | undefined,
 ): { examples: Example[]; leftOut: string[] } {
   const name = component.name;
   const names = propNames(component);
@@ -103,7 +113,7 @@ export function examplesOf(
     if (prop.kind === 'boolean' && initial !== true)
       variants.push({ title: shown, values: { [prop.name]: true }, tag: null });
   }
-  const examples = variants.slice(0, MOST).map(({ title, values, tag }): Example => {
+  const examples = variants.slice(0, MOST).map(({ title, values, tag }, index): Example => {
     const props = [
       ...(tag === null ? [] : [` tag=${JSON.stringify(tag)}`]),
       // In braces a value is a JavaScript string: a quote or a backslash in it stays the value.
@@ -114,7 +124,7 @@ export function examplesOf(
     ].join('');
     const shownAs = tag ?? component.host.tags[0] ?? 'div';
     const filled: Filled = { values, tag, children: escapeText(text), slots: {} };
-    const original = originalOf(component, filled, catalog, given?.[title] ?? {});
+    const original = originalOf(component, filled, catalog, given?.[title] ?? {}, false);
     // The text stands in the parts each place of the default slot needs; the original held it
     // there. Places that need different parts can hold no one text.
     const [place = inHost ? shownAs : ''] = original.places;
@@ -124,6 +134,7 @@ export function examplesOf(
     const element =
       content === '' ? `<${name}${props} />` : `<${name}${props}>${content}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
+    const theirs = drawn(index);
     return {
       title,
       code: placed(shownAs, element),
@@ -135,6 +146,10 @@ export function examplesOf(
           : original.notCompared,
       read: split ? [] : original.read,
       mount: mountOf(component, { tag, values, text: content }, all),
+      traced:
+        theirs === undefined || split
+          ? null
+          : originalOf(component, filled, catalog, theirs.values, true).html,
     };
   });
   return { examples, leftOut: variants.slice(MOST).map((variant) => variant.title) };

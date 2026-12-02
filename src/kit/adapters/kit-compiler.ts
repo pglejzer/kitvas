@@ -110,7 +110,7 @@ export async function brokenViews(compiled: Compiled): Promise<Map<string, strin
 
 export function createKitCompiler(): KitCompiler {
   return {
-    async compile(project, pkg, values) {
+    async compile(project, pkg, values, drawn) {
       const files = createProjectFiles(project);
       const main = installed(project, files, pkg);
       if (main === undefined) throw new KitvasError('KIT_PACKAGE_MISSING', { name: pkg });
@@ -123,6 +123,7 @@ export function createKitCompiler(): KitCompiler {
         bases,
         parsers: PARSERS,
         values,
+        drawn,
       });
       if (compiled === undefined) return undefined;
       return { ...dropFailed(compiled, await brokenViews(compiled)), dir: main.dir };

@@ -1,7 +1,7 @@
 // The package's own render in a compiled kit: what a run is asked, the originals it gives, and the
 // record of which original of each example the package drew and which the compiler did.
 
-import type { CompiledExample } from '../../compile/index.ts';
+import type { CompiledExample, Drawn } from '../../compile/index.ts';
 import { isRecord } from '../../shared/index.ts';
 import type { ReferenceRequest, ReferenceRun } from '../index.ts';
 import type { KitCompiled } from './compiled-entry.ts';
@@ -194,4 +194,28 @@ export function withReference(
   };
   const sheet = run.state === 'ran' ? run.css : kept.read(PACKAGE_SHEET);
   return { compiled: withOriginals(compiled, drawn), record, sheet };
+}
+
+/**
+ * What the package drew of each example, by component and index from 0, as `withReference` left
+ * the kit: the original, and what the instance held. Undefined when it drew no component whole:
+ * every example of it, and at least one.
+ */
+export function drawnOf(
+  compiled: KitCompiled,
+  record: ReferenceRecord | undefined,
+): ((component: string, index: number) => Drawn | undefined) | undefined {
+  const drawn = new Map<string, Drawn>();
+  for (const { key, example } of keyed(compiled)) {
+    const entry = record?.examples[key];
+    if (entry?.by === 'package' && example.original !== null) {
+      drawn.set(key, { html: example.original, values: entry.values });
+    }
+  }
+  const whole = compiled.components.some(
+    (one) =>
+      one.examples.length > 0 &&
+      one.examples.every((_example, index) => drawn.has(exampleKey(one.name, index))),
+  );
+  return whole ? (component, index) => drawn.get(exampleKey(component, index)) : undefined;
 }

@@ -172,6 +172,19 @@ export function childLists(node: IrNode): IrNode[][] {
   return [];
 }
 
+/** The place of each node of a template, in its order from 1: 0 is the component's host. */
+export function placesOf(component: IrComponent): Map<IrNode, number> {
+  const places = new Map<IrNode, number>();
+  const walk = (list: IrNode[]): void => {
+    for (const node of list) {
+      places.set(node, places.size + 1);
+      for (const children of childLists(node)) walk(children);
+    }
+  };
+  walk(component.template);
+  return places;
+}
+
 export function stateOf(component: IrComponent): IrState {
   const [root, ...others] = component.template;
   if (component.why !== null || (root?.kind === 'unknown' && others.length === 0))

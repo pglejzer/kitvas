@@ -14,6 +14,7 @@ import {
   handCompiled,
   PACKAGE,
   VERSION,
+  withFacts,
 } from './compile/fixtures.ts';
 import {
   type FakePackage,
@@ -293,4 +294,15 @@ test('a new kit of a package asks the reference in its first compile, and its an
   const dir = join(projectKitsDir(project), 'ng');
   assert.ok(existsSync(join(dir, 'reference.json')));
   assert.ok(existsSync(join(dir, 'originals', 'package.css')));
+});
+
+test('a new kit of a package takes the facts of its run in its first compile', async () => {
+  const project = tempProject({}, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiled = handCompiled();
+  const compiler = fakeCompiler({ read: compiled, measured: withFacts(compiled, ['Button']) });
+  const deps = { ...compiledDeps(project, compiler), reference: fakeReference(drawAll(compiled)) };
+  const created = await newCompiledKit(deps, 'ng', NG);
+  // The pass with the package's drawing is the package's compiler too, never the first answer again.
+  assert.equal(compiler.calls.filter((call) => call.drawn !== undefined).length, 1);
+  assert.equal(created.compiled.measured, 1);
 });

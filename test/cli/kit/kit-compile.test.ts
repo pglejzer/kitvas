@@ -20,6 +20,7 @@ import {
   TABLE_WHY,
   VERSION,
   withCompiledViews,
+  withFacts,
 } from '../../kit/compile/fixtures.ts';
 import { tempProject } from '../../kit/helpers/project-kit.ts';
 
@@ -45,6 +46,7 @@ test('`kit compile <id> --json` answers the compile report', async () => {
     'failed',
     'id',
     'leftOut',
+    'measured',
     'notCompiled',
     'package',
     'reference',
@@ -209,6 +211,22 @@ test('--json holds the reference report', async () => {
     drawn: 3,
     refused: [{ key: 'Chip.1', why: 'Chip needs a value.' }],
   });
+});
+
+test('the answer says how many components take what the package drew at rest', async () => {
+  const compiled = withCompiledViews(handCompiled());
+  const facts = { read: compiled, measured: withFacts(compiled, ['Button', 'Chip']) };
+  const h = kitCli(packageProject(), fakeCompiler(facts), fakeReference(drawAll(compiled)));
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  assert.deepEqual(afterCounts(h.out), [
+    "The package itself drew 4 example(s) in the check's browser.",
+    '2 component(s) take what the package drew at rest into their copy.',
+    `Table was not compiled: ${TABLE_WHY}`,
+  ]);
+
+  const json = kitCli(packageProject(), fakeCompiler(facts), fakeReference(drawAll(compiled)));
+  assert.equal(await json.run('compile', KIT_ID, '--json'), 0);
+  assert.equal((json.data() as KitCompileView).measured, 2);
 });
 
 test('the answer names each file a whole compile removed, and says nothing when it removed none', async () => {

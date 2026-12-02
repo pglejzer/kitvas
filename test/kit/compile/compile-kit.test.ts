@@ -107,6 +107,7 @@ test('a package code kit gets an entry for each exported compiled component, in 
     skipped: [{ name: 'AcmeBase', why: 'a base class with no selector' }],
     leftOut: [{ name: 'Button', titles: ['Disabled'] }],
     reference: { state: 'not-run', why: 'no browser' },
+    measured: 0,
   });
 
   for (const file of compiled.files)

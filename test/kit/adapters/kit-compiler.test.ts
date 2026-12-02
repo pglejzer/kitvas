@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { SCOPE_MARK } from '../../../src/compile/domain/back/original.ts';
+import type { Drawn } from '../../../src/compile/index.ts';
 import { brokenViews, createKitCompiler } from '../../../src/kit/adapters/kit-compiler.ts';
 import { TINY, TINY_BASE } from '../../compile/helpers/folder-source.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -50,6 +52,31 @@ test('a package installed above the project is found and its folder carried out'
   assert.ok(compiled.components.length > 0);
   assert.equal(compiled.dir, tiny);
 });
+
+test("the package's drawing reaches the back end through the compiler", async () => {
+  const project = tempDir('kitvas-compiler-');
+  installFixtures(join(project, 'node_modules'));
+  const compiler = createKitCompiler();
+  const first = await compiler.compile(project, 'ng-tiny', () => undefined);
+  assert.ok(first !== undefined);
+  // A component the compiler drew whole: the package draws each example with one attribute more.
+  const whole = first.components.find(
+    (one) => one.examples.length > 0 && one.examples.every((each) => each.original !== null),
+  );
+  assert.ok(whole !== undefined, 'the fixture has a component the compiler drew whole');
+  const mark = `${SCOPE_MARK}="${whole.name}"`;
+  const drawn = (name: string, index: number): Drawn | undefined => {
+    const original = name === whole.name ? whole.examples[index]?.original : null;
+    return typeof original === 'string'
+      ? { html: original.replace(mark, `${mark} aria-roledescription="tiny"`), values: {} }
+      : undefined;
+  };
+
+  const second = await compiler.compile(project, 'ng-tiny', () => undefined, drawn);
+  const view = second?.files.find((file) => file.path === `components/${whole.name}.tsx`);
+  assert.match(view?.text ?? '', /aria-roledescription/);
+});
+
 test('a view that does not parse is left out with the error itself, not the header', async () => {
   const compiled = replaceFiles(compiledOf([component('Select')]), {
     'components/Select.tsx': 'export function Select( {',

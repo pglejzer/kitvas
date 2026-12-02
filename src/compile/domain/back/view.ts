@@ -2,9 +2,10 @@
 // props, slots, `...rest` on the root, and each open member read from the behaviour file.
 
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
-import { childLists } from '../ir.ts';
+import { childLists, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
+import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
 import {
   eventName,
@@ -24,7 +25,12 @@ type Emit = {
   catalog: Catalog;
   /** Names of the components the view draws. */
   draws: Set<string>;
+  /** What the package's own render held on an element beyond the source: the root, or a node. */
+  fact: (item: Bound) => Measured['nodes'][number] | undefined;
 };
+
+/** Before each class or attribute a fact gives. */
+const MEASURED = "/* Measured in the package's own render. */";
 
 const quote = (value: string): string => JSON.stringify(value);
 const key = (name: string): string => (IDENTIFIER.test(name) ? name : quote(name));
@@ -121,6 +127,7 @@ function fields(
   extra: { classes: string[] },
 ): string[] {
   const out: string[] = [];
+  const fact = emit.fact(item);
   const classes = [
     ...(item.attributes.class ? [quote(item.attributes.class)] : []),
     ...item.bound
@@ -130,6 +137,7 @@ function fields(
           ? js(emit, binding.value)
           : `when(${js(emit, binding.value)}, ${quote(binding.name)})`,
       ),
+    ...(fact?.classes ?? []).map((name) => `${MEASURED} ${quote(name)}`),
     ...extra.classes,
   ];
   if (classes.length > 0) out.push(`className: cx(${classes.join(', ')})`);
@@ -150,6 +158,8 @@ function fields(
   for (const binding of item.bound)
     if (binding.target === 'attribute')
       attributes.push(`${key(reactAttribute(item.tag, binding.name))}: ${js(emit, binding.value)}`);
+  for (const [name, value] of Object.entries<string>(fact?.attributes ?? {}))
+    attributes.push(`${MEASURED} ${key(reactAttribute(item.tag, name))}: ${quote(value)}`);
   if (attributes.length > 0) out.push(`...attrs({ ${attributes.join(', ')} })`);
 
   const properties: string[] = [];
@@ -367,16 +377,26 @@ export const takesChildren = (component: IrComponent): boolean =>
 
 /**
  * The view of a component, named by its IR name; `sheets` are the style files it loads
- * (`Card.css`), `source` where it was compiled from. The root's tag is the selector's own; a
- * selector with several, or with none, makes it the prop `tag`.
+ * (`Card.css`), `source` where it was compiled from, `measured` the facts of the package's own
+ * render by place. The root's tag is the selector's own; a selector with several, or with none,
+ * makes it the prop `tag`.
  */
 export function viewOf(
   component: IrComponent,
   catalog: Catalog,
   sheets: string[],
   source: string,
+  measured: Measured['nodes'],
 ): View {
   const name = component.name;
+  const tags = component.host.tags;
+  const root: Bound = {
+    tag: tags[0] ?? 'div',
+    attributes: component.host.attributes,
+    bound: component.host.bound,
+    listeners: component.host.listeners,
+  };
+  const places = new Map<object, number>([[root, 0], ...placesOf(component)]);
   const emit: Emit = {
     component,
     props: propNames(component),
@@ -384,18 +404,12 @@ export function viewOf(
     open: openMembers(component),
     catalog,
     draws: new Set(),
+    fact: (item) => measured.find((fact) => fact.at === places.get(item)),
   };
-  const tags = component.host.tags;
   const slots = component.slots.flatMap((slot) =>
     slot.name === null ? [] : [slotProp(slot.name)],
   );
 
-  const root: Bound = {
-    tag: tags[0] ?? 'div',
-    attributes: component.host.attributes,
-    bound: component.host.bound,
-    listeners: component.host.listeners,
-  };
   const given = fields(emit, root, undefined, {
     classes: [...component.host.classes.map(quote), 'className'],
   });

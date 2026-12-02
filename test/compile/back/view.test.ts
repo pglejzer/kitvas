@@ -4,6 +4,9 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import type { Compiled } from '../../../src/compile/domain/back/describe.ts';
+import type { Drawn as PackageDrawing } from '../../../src/compile/domain/back/measured.ts';
+import { SCOPE_MARK } from '../../../src/compile/domain/back/original.ts';
 import type { IrComponent, IrExpr, IrOpen } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
 import {
@@ -11,9 +14,11 @@ import {
   BUTTON,
   CARD,
   CARD_TITLE,
+  CHILDREN,
   CHIP,
   component,
   componentOf,
+  EVERY,
   element,
   input,
   irOf,
@@ -23,6 +28,7 @@ import {
   prop,
   property,
   ROW,
+  slot,
   TOGGLE,
   TOOLBAR,
 } from '../fixtures/ir.ts';
@@ -231,4 +237,111 @@ test('a loop inside a loop, each naming its own values, is drawn alike in the co
   );
   const copy = await drawCopy({ ...compiled, files }, 'Grid', atRest);
   assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
+});
+
+/** A list item: its text stands in an element of its own. */
+const ITEM = component('Item', {
+  host: { tags: ['li'], classes: ['wd-item'] },
+  slots: CHILDREN,
+  template: [element('span', 'wd-item-text', [slot()])],
+  styles: ['.wd-item { display: flex; }'],
+});
+
+/** The package's drawing of Item: a class more on its host and on its text's element. */
+const ITEM_DRAWN = `<li ${SCOPE_MARK}="Item" class="wd-item wd-item-one-line"><span class="wd-item-text wd-item-title">Item</span></li>`;
+
+const drawnItem = (name: string): PackageDrawing | undefined =>
+  name === 'Item' ? { html: `${ITEM_DRAWN}\n`, values: {} } : undefined;
+
+/** The text of the view of `name`. */
+const viewText = (compiled: Compiled, name: string): string =>
+  compiled.files.find((file) => file.path === `components/${name}.tsx`)?.text ?? '';
+
+test('the view writes a measured class on its node, with a comment', async () => {
+  const compiled = describeIr(irOf([ITEM]), noValues, drawnItem);
+  assert.match(viewText(compiled, 'Item'), /measured in the package's own render/i);
+  const { examples } = componentOf(compiled, 'Item');
+  assert.ok(examples.length > 0, 'Item has examples');
+  for (const example of examples) {
+    const copy = await drawCopy(compiled, 'Item', example);
+    assert.ok(sameMarkup(copy, ITEM_DRAWN), `copy:    ${copy}\npackage: ${ITEM_DRAWN}`);
+  }
+});
+
+test("a compile without the package's drawing writes today's view", () => {
+  const today = describeIr(irOf([...EVERY, ITEM]), noValues);
+  assert.deepEqual(
+    describeIr(irOf([...EVERY, ITEM]), noValues, () => undefined),
+    today,
+    'a package that drew nothing changes nothing',
+  );
+  assert.ok(today.files.every((file) => !/measured in the package's own render/i.test(file.text)));
+  const measured = describeIr(irOf([...EVERY, ITEM]), noValues, drawnItem);
+  assert.notEqual(viewText(measured, 'Item'), viewText(today, 'Item'));
+  assert.equal(
+    viewText(measured, 'Button'),
+    viewText(today, 'Button'),
+    'a component the package did not draw keeps its view',
+  );
+});
+
+/** The package's drawing of each example of Button: a class more on its host in every one. */
+const BUTTON_DRAWN = [
+  `<button ${SCOPE_MARK}="Button" wdbutton="" class="wd-button wd-button-base">Button</button>`,
+  `<a ${SCOPE_MARK}="Button" wdbutton="" class="wd-button wd-button-base">Button</a>`,
+  `<button ${SCOPE_MARK}="Button" wdbutton="" class="wd-button wd-raised wd-button-base">Button</button>`,
+];
+
+test("a fact never changes an example's mount", () => {
+  const drawn = (name: string, index: number): PackageDrawing | undefined => {
+    const html = name === 'Button' ? BUTTON_DRAWN[index] : undefined;
+    return html === undefined ? undefined : { html: `${html}\n`, values: {} };
+  };
+  const plain = componentOf(describeIr(irOf([BUTTON]), noValues), 'Button');
+  const withButton = describeIr(irOf([BUTTON]), noValues, drawn);
+  const measured = componentOf(withButton, 'Button');
+  assert.deepEqual(
+    plain.examples.map((example) => example.title),
+    ['At rest', 'tag: a', 'raised'],
+  );
+  assert.match(viewText(withButton, 'Button'), /measured in the package's own render/i);
+  assert.deepEqual(
+    measured.examples.map((example) => example.mount),
+    plain.examples.map((example) => example.mount),
+  );
+});
+
+/** A switch whose host binds a class and an attribute to members left open, out of its original. */
+const SWITCH = component('Switch', {
+  host: {
+    tags: ['span'],
+    classes: ['wd-switch'],
+    bound: [
+      { target: 'class', name: 'wd-on', value: openRead('_on') },
+      { target: 'attribute', name: 'aria-checked', value: openRead('_checked') },
+    ],
+  },
+  open: [
+    { name: '_on', source: '_on', where: 'host', sets: 'wd-on', readBy: 'class', look: false },
+    {
+      name: '_checked',
+      source: '_checked',
+      where: 'host',
+      sets: 'aria-checked',
+      readBy: 'attribute',
+      look: false,
+    },
+  ],
+});
+
+/** The package's drawing of Switch: both bound names held, and a role nothing binds. */
+const SWITCH_DRAWN = `<span ${SCOPE_MARK}="Switch" class="wd-switch wd-on" aria-checked="true" role="switch"></span>`;
+
+test('a class or an attribute the node binds is no fact: its binding decides it', () => {
+  const drawn = (name: string): PackageDrawing | undefined =>
+    name === 'Switch' ? { html: `${SWITCH_DRAWN}\n`, values: {} } : undefined;
+  const view = viewText(describeIr(irOf([SWITCH]), noValues, drawn), 'Switch');
+  assert.match(view, /Measured in the package's own render\. \*\/ role: "switch"/);
+  assert.doesNotMatch(view, /Measured in the package's own render\. \*\/ "wd-on"/);
+  assert.equal(view.match(/"aria-checked":/g)?.length, 1, view);
 });

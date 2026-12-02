@@ -209,7 +209,13 @@ export async function newCompiledKit(
   const compiled = await compileInstalled(deps.compiler, deps.project, name, () => undefined);
   const source: ProjectSource = { type: 'code', package: name, version, styles: [], urls: [] };
   writeSkeleton(deps, skeleton(id, source, deps.files), undefined);
-  const once: KitCompiler = { compile: () => Promise.resolve(compiled) };
+  // The first pass is the answer above; a pass with the package's drawing is the compiler's own.
+  const once: KitCompiler = {
+    compile: (project, pkg, values, drawn) =>
+      drawn === undefined
+        ? Promise.resolve(compiled)
+        : deps.compiler.compile(project, pkg, values, drawn),
+  };
   const { kits, kitWriter, reference } = deps;
   const report = await compileKit({ kits, kitWriter, compiler: once, reference }, id);
   return { id, path: join(deps.kitsDir, id), source, skipped: [], compiled: report };

@@ -13,6 +13,7 @@ import {
   type CompiledFile,
   type CompiledMount,
   type CompiledOpen,
+  type Drawn,
   describeIr,
   type Ir,
   SKELETON,
@@ -336,7 +337,7 @@ export function handComponent(name: string): CompiledComponent {
 }
 
 /** A hand IR of `@acme/ng`: one done component with a default slot, and one style loader. */
-function handIr(): Ir {
+export function handIr(): Ir {
   return {
     source: { package: PACKAGE, version: VERSION },
     technology: 'angular',
@@ -376,28 +377,41 @@ function handIr(): Ir {
 /** What the back end makes of the hand IR. */
 export const describedCompiled = (): Compiled => describeIr(handIr(), () => undefined);
 
-/** What one call of the fake compiler was handed. */
+/** What one call of the fake compiler was handed; `drawn` only in a pass after the run. */
 export type CompileCall = {
   project: string;
   pkg: string;
   values: (name: string) => string | undefined;
+  drawn: ((component: string, index: number) => Drawn | undefined) | undefined;
 };
 
+/** A compile's two answers: as read from the source, and with what the package drew at rest. */
+export type Passes = { read: Compiled; measured: Compiled };
+
 /**
- * A compiler that hands out `results` one call each, the last one again for every later call;
- * `undefined` is a package no front end reads. A description without `failed` gets none.
+ * A compiler that hands out `results` one for each compile without the package's drawing, the
+ * last one again for every later one; `undefined` is a package no front end reads. A compile with
+ * the drawing answers as the compile before it, `measured` for `Passes`. A description without
+ * `failed` gets none.
  */
 export function fakeCompiler(
-  ...results: (Compiled | KitCompiled | undefined)[]
+  ...results: (Compiled | KitCompiled | Passes | undefined)[]
 ): KitCompiler & { calls: CompileCall[] } {
   const calls: CompileCall[] = [];
   return {
     calls,
-    compile(project, pkg, values) {
-      calls.push({ project, pkg, values });
-      const result = results[Math.min(calls.length, results.length) - 1];
+    compile(project, pkg, values, drawn) {
+      calls.push({ project, pkg, values, drawn });
+      const read = calls.filter((call) => call.drawn === undefined).length;
+      const result = results[Math.min(Math.max(read, 1), results.length) - 1];
+      const answer =
+        result === undefined || !('measured' in result)
+          ? result
+          : drawn === undefined
+            ? result.read
+            : result.measured;
       const dir = join(project, 'node_modules', ...pkg.split('/'));
-      return Promise.resolve(result === undefined ? undefined : { failed: [], dir, ...result });
+      return Promise.resolve(answer === undefined ? undefined : { failed: [], dir, ...answer });
     },
   };
 }
@@ -607,4 +621,21 @@ export function laterRelease(
     { sheets: hand.sheets, skipped: hand.skipped },
   );
   return withCompiledViews({ ...later, source: { package: PACKAGE, version } });
+}
+
+/** The line a pass with the package's drawing adds to the view of a component that took a fact. */
+export const MEASURED_LINE = "// A class measured in the package's own render.";
+
+/**
+ * The description as a pass with the package's drawing gives it: each of `names` took a fact, so
+ * its view ends with `MEASURED_LINE`.
+ */
+export function withFacts(compiled: Compiled, names: readonly string[]): Compiled {
+  const views = compiled.files.filter((file) =>
+    names.some((name) => file.path === `components/${name}.tsx`),
+  );
+  return replaceFiles(
+    compiled,
+    Object.fromEntries(views.map((file) => [file.path, `${file.text}${MEASURED_LINE}\n`])),
+  );
 }

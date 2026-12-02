@@ -3,7 +3,7 @@
 // gets the compiled entries and sheets beside the base tailor's own.
 
 import { relative } from 'node:path';
-import { type Compiled, type IrState, SKELETON } from '../../compile/index.ts';
+import { type Compiled, type Drawn, type IrState, SKELETON } from '../../compile/index.ts';
 import { isRecord, KitvasError } from '../../shared/index.ts';
 import {
   compiledEntry,
@@ -17,6 +17,7 @@ import {
 } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit, parseKitSource } from '../domain/contract.ts';
 import {
+  drawnOf,
   PACKAGE_SHEET,
   parseReference,
   REFERENCE_FILE,
@@ -63,6 +64,11 @@ export type CompileReport = {
   /** Examples the cap left out, by component. */
   leftOut: { name: string; titles: string[] }[];
   reference: ReferenceReport;
+  /**
+   * The components the package offers whose copy now holds a fact of its own render, apart from
+   * `counts`: of those written, a file the pass with its drawing changed that the kit took.
+   */
+  measured: number;
 };
 
 /** The run with no `reference` dep: kitvas has no browser to start the package in. */
@@ -84,10 +90,14 @@ const COUNTED = {
 /** A behaviour file still as the compiler left it: no agent has written its members. */
 export const isSkeleton = (text: string): boolean => text.startsWith(SKELETON);
 
-/** A package `code` kit of the project, compiled in memory. KIT_NOT_FOUND, KIT_SOURCE_INVALID. */
+/**
+ * A package `code` kit of the project, compiled in memory; `drawn` what the package drew of each
+ * example, for a compile after a run. KIT_NOT_FOUND, KIT_SOURCE_INVALID.
+ */
 export async function compilePackageKit(
   deps: CompileKitDeps,
   id: string,
+  drawn?: (component: string, index: number) => Drawn | undefined,
 ): Promise<{ files: KitFiles; project: string; compiled: KitCompiled }> {
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
@@ -96,9 +106,9 @@ export async function compilePackageKit(
   if (project === undefined || source.type !== 'code' || source.package === undefined) {
     throw refuse(ONLY_PACKAGE);
   }
-  const compiled = await compileInstalled(deps.compiler, project, source.package, (name) =>
-    deps.kitWriter.readText(id, `components/${name}.values.json`),
-  );
+  const values = (name: string): string | undefined =>
+    deps.kitWriter.readText(id, `components/${name}.values.json`);
+  const compiled = await compileInstalled(deps.compiler, project, source.package, values, drawn);
   return { files, project, compiled };
 }
 
@@ -108,8 +118,9 @@ export async function compileInstalled(
   project: string,
   pkg: string,
   values: (name: string) => string | undefined,
+  drawn?: (component: string, index: number) => Drawn | undefined,
 ): Promise<KitCompiled> {
-  const compiled = await compiler.compile(project, pkg, values);
+  const compiled = await compiler.compile(project, pkg, values, drawn);
   if (compiled === undefined) throw refuse(NO_FRONT_END);
   return compiled;
 }
@@ -280,7 +291,7 @@ function namedRecord(
 function report(
   compiled: KitCompiled,
   kitFolder: string,
-  files: { changed: string[]; removed: string[] },
+  files: { changed: string[]; removed: string[]; took: Set<string> },
   reference: ReferenceReport,
 ): CompileReport {
   const offered = compiled.components.filter(isPublic);
@@ -311,14 +322,17 @@ function report(
       .filter((one) => one.leftOut.length > 0)
       .map((one) => ({ name: one.name, titles: one.leftOut })),
     reference,
+    measured: offered.filter((one) => files.took.has(one.name)).length,
   };
 }
 
 /**
  * Compiles the installed package of kit `id` and writes its files and kit.json, each only when its
- * text changed. With `names`, only those components and the ones they draw are written; the
- * answer still counts the whole package. KIT_NOT_FOUND; KIT_SOURCE_INVALID for a kit that is no
- * package `code` kit, and for a package no front end reads, before anything is written.
+ * text changed; when the package's own render drew a component whole, the answer of a second
+ * pass with what it drew is written. With `names`, only those components and the ones they draw
+ * are written; the answer still counts the whole package. KIT_NOT_FOUND; KIT_SOURCE_INVALID for a
+ * kit that is no package `code` kit, and for a package no front end reads, before anything is
+ * written.
  */
 export async function compileKit(
   deps: CompileKitDeps,
@@ -335,7 +349,15 @@ export async function compileKit(
       : await deps.reference.run(requestOf(fresh, project, strings(recordOf(raw.source).styles)));
   const kitRecord = parseReference(deps.kitWriter.readText(id, REFERENCE_FILE));
   const read = (path: string): string | undefined => deps.kitWriter.readText(id, path);
-  const referenced = withReference(fresh, run, { record: kitRecord, read });
+  const kit = { record: kitRecord, read };
+  const first = withReference(fresh, run, kit);
+  // The package drew a component whole: the compiler reads its facts at rest in a second pass,
+  // from what the kit now holds of the run. The run is not asked again.
+  const drawn = drawnOf(first.compiled, first.record);
+  const referenced =
+    drawn === undefined
+      ? first
+      : withReference((await compilePackageKit(deps, id, drawn)).compiled, run, kit);
   const { compiled } = referenced;
   const kitFolder = kitFolderOf(files, project);
   const all = new Set(compiled.components.map((one) => one.name));
@@ -358,12 +380,19 @@ export async function compileKit(
   for (const path of removed) deps.kitWriter.remove(id, path);
 
   const changed: string[] = [];
+  const took = new Set<string>();
+  const unmeasured = new Map(first.compiled.files.map((file) => [file.path, file.text]));
   for (const file of compiled.files) {
     const owner = fileOwner(file.path);
     if (owner !== undefined && all.has(owner) && !chosen.has(owner)) continue;
     const current = deps.kitWriter.readText(id, file.path);
-    if (current === file.text || (current !== undefined && filled(file.path, current, file.text)))
-      continue;
+    // A behaviour skeleton as the first pass writes it is the compiler's own too: one written
+    // before a run gave facts takes them. A measured skeleton whose facts change in a later
+    // release is kept, as any skeleton with the members the fresh one names is.
+    const firstPass = file.path.endsWith('.behaviour.ts') && current === unmeasured.get(file.path);
+    const keep = current !== undefined && !firstPass && filled(file.path, current, file.text);
+    if (owner !== undefined && !keep && file.text !== unmeasured.get(file.path)) took.add(owner);
+    if (current === file.text || keep) continue;
     deps.kitWriter.writeText(id, file.path, file.text);
     changed.push(file.path);
   }
@@ -398,6 +427,6 @@ export async function compileKit(
   if (hasComponents) {
     syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
   }
-  const written = { changed, removed };
+  const written = { changed, removed, took };
   return report(compiled, kitFolder, written, referenceReport(run, referenced.record));
 }

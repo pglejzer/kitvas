@@ -9,9 +9,13 @@ const aside = (text: string): string =>
 
 /**
  * The skeleton of a component's open members, below its first line (`SKELETON`, which the
- * description puts above it); null when it has none.
+ * description puts above it); null when it has none. A `measured` member starts at the value the
+ * package's own render held in every example; a member the view calls returns it.
  */
-export function behaviourOf(component: IrComponent): string | null {
+export function behaviourOf(
+  component: IrComponent,
+  measured: Record<string, unknown>,
+): string | null {
   const members = openMembers(component);
   if (members.size === 0) return null;
   const name = component.name;
@@ -20,14 +24,17 @@ export function behaviourOf(component: IrComponent): string | null {
     const read = [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))]
       .slice(0, 3)
       .join(', ');
+    const held = Object.hasOwn(measured, member);
+    const at = held ? JSON.stringify(measured[member]) : undefined;
     // A state starts at its value at rest: the look is right, only how it changes is left to write.
     const value = called
-      ? '(..._args: unknown[]): unknown => undefined'
-      : `${rest === undefined ? 'undefined' : JSON.stringify(rest)} as unknown`;
-    const state = rest === undefined ? '' : ' A state, at rest as here.';
+      ? `(..._args: unknown[]): unknown => ${at === undefined ? 'undefined' : `(${at})`}`
+      : `${at ?? (rest === undefined ? 'undefined' : JSON.stringify(rest))} as unknown`;
+    const note = held ? "Measured in the package's own render, the same in every example. " : '';
+    const state = rest === undefined || held ? '' : ' A state, at rest as here.';
     const source = aside(entries[0]?.source ?? member);
     return [
-      `    /** Read by ${aside(read)}.${state} In the source: ${source} */`,
+      `    /** ${note}Read by ${aside(read)}.${state} In the source: ${source} */`,
       `    ${member}: ${value},`,
     ];
   });

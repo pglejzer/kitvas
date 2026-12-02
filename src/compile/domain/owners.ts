@@ -11,15 +11,23 @@ export type Head = { tag: string | null; classes: string[] };
 
 const CLASS = /\.((?:\\.|[\w-])+)/g;
 
-/** The first compound of each selector of each rule of `css`; at-rule preludes are left out. */
-export function headsOf(css: string): Head[] {
+/** The selector list of each rule of `css`, its strings emptied; at-rule preludes are left out. */
+export function selectorsOf(css: string): string[] {
   const bare = css
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+  return [...bare.matchAll(/([^{};]*)\{/g)].flatMap(([, prelude = '']) => {
+    const selectors = prelude.trim();
+    return selectors === '' || selectors.startsWith('@') ? [] : [selectors];
+  });
+}
+
+/** The first compound of each selector of each rule of `css`; at-rule preludes are left out. */
+export function headsOf(css: string): Head[] {
   const heads: Head[] = [];
-  for (const [, prelude = ''] of bare.matchAll(/([^{};]*)\{/g)) {
-    let flat = prelude.trim().replace(/\[[^\]]*\]/g, '');
-    if (flat === '' || flat.startsWith('@')) continue;
+  for (const selectors of selectorsOf(css)) {
+    let flat = selectors.replace(/\[[^\]]*\]/g, '');
+    if (flat === '') continue;
     while (/\([^()]*\)/.test(flat)) flat = flat.replace(/\([^()]*\)/g, '');
     for (const selector of flat.split(',')) {
       const first = selector.trim().split(/[\s>+~]+/)[0] ?? '';
