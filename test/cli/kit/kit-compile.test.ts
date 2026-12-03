@@ -45,6 +45,7 @@ test('`kit compile <id> --json` answers the compile report', async () => {
     'counts',
     'failed',
     'id',
+    'inPlace',
     'leftOut',
     'measured',
     'notCompiled',

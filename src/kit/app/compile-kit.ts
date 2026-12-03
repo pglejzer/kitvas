@@ -63,6 +63,11 @@ export type CompileReport = {
   skipped: { name: string; why: string }[];
   /** Examples the cap left out, by component. */
   leftOut: { name: string; titles: string[] }[];
+  /**
+   * The components the package offers that draw only when opened and that nothing opens: their
+   * parts are drawn where they stand.
+   */
+  inPlace: string[];
   reference: ReferenceReport;
   /**
    * The components the package offers whose copy now holds a fact of its own render, apart from
@@ -321,6 +326,7 @@ function report(
     leftOut: offered
       .filter((one) => one.leftOut.length > 0)
       .map((one) => ({ name: one.name, titles: one.leftOut })),
+    inPlace: offered.filter((one) => one.inPlace === true).map((one) => one.name),
     reference,
     measured: offered.filter((one) => files.took.has(one.name)).length,
   };

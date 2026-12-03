@@ -57,6 +57,7 @@
   "kits.compile.notRun": "The package was not run in the check's browser: {why}.",
   "kits.compile.measured": "{measured} component(s) take what the package drew at rest into their copy.",
   "kits.compile.notCompiled": "{name} was not compiled: {why}",
+  "kits.compile.inPlace": "{name} draws only when opened and nothing in the package opens it: its parts are drawn where it stands.",
   "kits.compile.failed": "{name} was left out: {why}",
   "kits.brief.ok": "Wrote {count} brief(s) for kit \"{id}\":",
   "kits.brief.line": "{path}: {names} ({members} member(s))",

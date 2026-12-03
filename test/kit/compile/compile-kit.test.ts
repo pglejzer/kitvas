@@ -106,6 +106,7 @@ test('a package code kit gets an entry for each exported compiled component, in 
     failed: [SELECT_FAILED],
     skipped: [{ name: 'AcmeBase', why: 'a base class with no selector' }],
     leftOut: [{ name: 'Button', titles: ['Disabled'] }],
+    inPlace: [],
     reference: { state: 'not-run', why: 'no browser' },
     measured: 0,
   });
