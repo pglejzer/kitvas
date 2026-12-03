@@ -2,7 +2,7 @@
 // view reads each one from it, so the file is the whole of what is left to write by hand.
 
 import type { IrComponent } from '../ir.ts';
-import { openMembers } from './names.ts';
+import { callKey, callSets, openMembers } from './names.ts';
 
 const aside = (text: string): string =>
   text.replace(/\s+/g, ' ').replaceAll('*/', '* /').slice(0, 100);
@@ -10,7 +10,8 @@ const aside = (text: string): string =>
 /**
  * The skeleton of a component's open members, below its first line (`SKELETON`, which the
  * description puts above it); null when it has none. A `measured` member starts at the value the
- * package's own render held in every example; a member the view calls returns it.
+ * package's own render held in every example; a member the view calls returns it, and one it calls
+ * with several sets of arguments returns the value held for each set, by its arguments.
  */
 export function behaviourOf(
   component: IrComponent,
@@ -19,17 +20,27 @@ export function behaviourOf(
   const members = openMembers(component);
   if (members.size === 0) return null;
   const name = component.name;
+  const calls = callSets(component);
   const lines = [...members].flatMap(([member, { called, rest }]) => {
     const entries = component.open.filter((entry) => entry.name === member);
     const read = [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))]
       .slice(0, 3)
       .join(', ');
-    const held = Object.hasOwn(measured, member);
-    const at = held ? JSON.stringify(measured[member]) : undefined;
+    // Called with several sets of arguments, it holds a value for each set, under its call.
+    const sets = calls.get(member) ?? [];
+    const keys = sets.length > 1 ? sets.map((set) => callKey(member, set)) : [member];
+    const held = keys.every((key) => Object.hasOwn(measured, key));
+    const answers = Object.fromEntries(
+      sets.map((set, index) => [JSON.stringify(set), measured[keys[index] ?? member]]),
+    );
+    const at = held ? JSON.stringify(keys.length > 1 ? answers : measured[member]) : undefined;
+    const byArgs = `(${at} as Record<string, unknown>)[JSON.stringify(args)]`;
     // A state starts at its value at rest: the look is right, only how it changes is left to write.
-    const value = called
-      ? `(..._args: unknown[]): unknown => ${at === undefined ? 'undefined' : `(${at})`}`
-      : `${at ?? (rest === undefined ? 'undefined' : JSON.stringify(rest))} as unknown`;
+    const value = !called
+      ? `${at ?? (rest === undefined ? 'undefined' : JSON.stringify(rest))} as unknown`
+      : at !== undefined && keys.length > 1
+        ? `(...args: unknown[]): unknown => ${byArgs}`
+        : `(..._args: unknown[]): unknown => ${at === undefined ? 'undefined' : `(${at})`}`;
     const note = held ? "Measured in the package's own render, the same in every example. " : '';
     const state = rest === undefined || held ? '' : ' A state, at rest as here.';
     const source = aside(entries[0]?.source ?? member);

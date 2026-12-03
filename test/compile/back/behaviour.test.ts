@@ -9,7 +9,7 @@ import { SCOPE_MARK } from '../../../src/compile/domain/back/original.ts';
 import type { IrComponent } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
 import { BUTTON, componentOf, irOf, noValues, TOGGLE } from '../fixtures/ir.ts';
-import { FLOAT } from '../fixtures/ir-values.ts';
+import { FLOAT, FORWARD } from '../fixtures/ir-values.ts';
 import { drawCopy, sameMarkup, stopDrawing } from '../helpers/parity.ts';
 
 after(stopDrawing);
@@ -89,5 +89,21 @@ test('a measured member the view calls is a function that returns it', async () 
   assert.ok(atRest !== undefined, 'Float has an example');
   // The copy calls each one as the view does, with no agent, and draws what the package drew.
   const copy = await drawCopy(compiled, 'Float', atRest);
+  assert.ok(sameMarkup(copy, html), `copy:    ${copy}\npackage: ${html}`);
+});
+
+test('a measured member the view calls with two sets of arguments answers each set with its own value', async () => {
+  // The package answered the first call true and the second false, so the element the second one
+  // decides is not there. Its running code also put a class on the host that no binding names:
+  // it is a fact only when the compiler's drawing with the package's values answers each set as
+  // the package did, and so draws the same elements.
+  const html = `<div class="wd-forward wd-forward-touched wd-forward-ready" ${SCOPE_MARK}="Forward"></div>`;
+  const values = { '_forwards("touched")': true, '_forwards("dirty")': false };
+  const compiled = describeIr(irOf([FORWARD]), noValues, drewOne('Forward', html, values));
+  assert.match(lineAbove(skeletonIn(compiled, 'Forward') ?? '', '_forwards'), MEASURED);
+  const [atRest] = componentOf(compiled, 'Forward').examples;
+  assert.ok(atRest !== undefined, 'Forward has an example');
+  // The skeleton returns by its arguments, and the view holds the class: the copy is the package's.
+  const copy = await drawCopy(compiled, 'Forward', atRest);
   assert.ok(sameMarkup(copy, html), `copy:    ${copy}\npackage: ${html}`);
 });

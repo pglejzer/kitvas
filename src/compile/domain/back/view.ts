@@ -1,106 +1,27 @@
 // An IR component as `components/<Name>.tsx`: the source's elements in the source's order (W37),
-// props, slots, `...rest` on the root, and each open member read from the behaviour file.
+// props, slots, `...rest` on the root, and each open member read from the behaviour file. Opened,
+// a component a trigger opens draws its parts in place of its root, the first taking what the root
+// is given, and what the package's instance held once opened answers ahead of the behaviour file.
+// What the calls read is written by `view-script.ts`.
 
-import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
-import { childLists, placesOf } from '../ir.ts';
+import type { IrBinding, IrComponent, IrNode } from '../ir.ts';
+import { childLists, OPEN_PROP, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
 import {
   eventName,
-  IDENTIFIER,
   openMembers,
   propNames,
   reactAttribute,
   reactEvent,
   slotProp,
 } from './names.ts';
+import { aside, type Bound, type Emit, js, key, quote, test } from './view-script.ts';
 
-type Emit = {
-  component: IrComponent;
-  props: Map<string, string>;
-  events: Map<string, string>;
-  open: Map<string, { called: boolean }>;
-  catalog: Catalog;
-  /** Names of the components the view draws. */
-  draws: Set<string>;
-  /** What the package's own render held on an element beyond the source: the root, or a node. */
-  fact: (item: Bound) => Measured['nodes'][number] | undefined;
-};
-
-/** Before each class or attribute a fact gives. */
-const MEASURED = "/* Measured in the package's own render. */";
-
-const quote = (value: string): string => JSON.stringify(value);
-const key = (name: string): string => (IDENTIFIER.test(name) ? name : quote(name));
-const aside = (text: string): string =>
-  text.replace(/\s+/g, ' ').replaceAll('*/', '* /').slice(0, 80);
-
-/** An expression as a test: a literal is cast so the checker does not call the branch dead. */
-const test = (emit: Emit, expr: IrExpr): string =>
-  expr.kind === 'literal' ? `(${js(emit, expr)} as unknown)` : js(emit, expr);
-
-function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
-  if (expr.from === 'prop') return emit.props.get(expr.name) ?? 'undefined';
-  if (expr.from === 'event') return emit.events.get(expr.name) ?? 'undefined';
-  if (expr.from === 'local') return expr.name;
-  if (expr.from === 'tag') {
-    const tags = emit.component.host.tags;
-    return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
-  }
-  return emit.open.has(expr.name)
-    ? `self.${expr.name}`
-    : `undefined /* open: ${aside(expr.name)} */`;
-}
-
-function call(emit: Emit, expr: Extract<IrExpr, { kind: 'call' }>): string {
-  const args = expr.args.map((arg) => js(emit, arg));
-  const callee = expr.callee;
-  // `changed.emit(value)` calls the callback prop.
-  if (
-    callee.kind === 'member' &&
-    callee.name === 'emit' &&
-    callee.object.kind === 'read' &&
-    callee.object.from === 'event'
-  )
-    return `${js(emit, callee.object)}?.(${args.join(', ')})`;
-  if (callee.kind === 'read' && callee.from === 'open' && emit.open.has(callee.name))
-    return `self.${callee.name}(${args.join(', ')})`;
-  // A method keeps its receiver: `position.indexOf('below')` is called on `position`.
-  if (callee.kind === 'member')
-    return `send(${[js(emit, callee.object), quote(callee.name), ...args].join(', ')})`;
-  return `call(${[js(emit, callee), ...args].join(', ')})`;
-}
-
-function js(emit: Emit, expr: IrExpr): string {
-  if (expr.kind === 'literal') return JSON.stringify(expr.value);
-  if (expr.kind === 'read') return read(emit, expr);
-  if (expr.kind === 'member') return `get(${js(emit, expr.object)}, ${quote(expr.name)})`;
-  if (expr.kind === 'call') return call(emit, expr);
-  if (expr.kind === 'unary') {
-    if (expr.op === '!') return `!${test(emit, expr.arg)}`;
-    // `-x` is `0 - x`; `+x` is `1 * x`, a number as `Number(x)` is.
-    return expr.op === '-'
-      ? `math('-', 0, ${js(emit, expr.arg)})`
-      : `math('*', 1, ${js(emit, expr.arg)})`;
-  }
-  if (expr.kind === 'binary') {
-    const left = js(emit, expr.left);
-    const right = js(emit, expr.right);
-    if (expr.op === '&&' || expr.op === '||' || expr.op === '??')
-      return `((${left} as unknown) ${expr.op} ${right})`;
-    if (expr.op === '===' || expr.op === '!==')
-      return `((${left} as unknown) ${expr.op} (${right} as unknown))`;
-    if (expr.op === '==') return `loose(${left}, ${right})`;
-    if (expr.op === '!=') return `!loose(${left}, ${right})`;
-    if (expr.op === '+') return `add(${left}, ${right})`;
-    return `math(${quote(expr.op)}, ${left}, ${right})`;
-  }
-  if (expr.kind === 'conditional')
-    return `(${test(emit, expr.test)} ? ${js(emit, expr.yes)} : ${js(emit, expr.no)})`;
-  return `undefined /* not read: ${aside(expr.source)} */`;
-}
+/** The note in the copy's code before what the package's own render measured: a fact, a default. */
+export const MEASURED_NOTE = "/* Measured in the package's own render. */";
 
 /**
  * Whether the front end left this binding open as an input of a directive it does not know: an
@@ -112,14 +33,11 @@ const directiveInput = (emit: Emit, binding: IrBinding): boolean =>
     (entry) => entry.name === `[${binding.name}]` && entry.readBy === 'property',
   );
 
-type Bound = {
-  tag: string;
-  attributes: Record<string, string>;
-  bound: IrBinding[];
-  listeners: IrListener[];
-};
-
-/** The fields of an element's props object; `extra.classes` go after the element's own. */
+/**
+ * The fields of an element's props object; `extra.classes` go after the element's own. The part
+ * drawn in place of the host (`emit.host`) takes what the host is given: the rest first, and
+ * `className` after its own classes.
+ */
 function fields(
   emit: Emit,
   item: Bound,
@@ -128,6 +46,10 @@ function fields(
 ): string[] {
   const out: string[] = [];
   const fact = emit.fact(item);
+  // What the package's code adds once open stands only while the open state holds.
+  const shown = emit.opened(item);
+  const open = emit.props.get(OPEN_PROP) ?? OPEN_PROP;
+  const standsFor = item === emit.host;
   const classes = [
     ...(item.attributes.class ? [quote(item.attributes.class)] : []),
     ...item.bound
@@ -137,8 +59,10 @@ function fields(
           ? js(emit, binding.value)
           : `when(${js(emit, binding.value)}, ${quote(binding.name)})`,
       ),
-    ...(fact?.classes ?? []).map((name) => `${MEASURED} ${quote(name)}`),
+    ...(fact?.classes ?? []).map((name) => `${MEASURED_NOTE} ${quote(name)}`),
+    ...(shown?.classes ?? []).map((name) => `${MEASURED_NOTE} when(${open}, ${quote(name)})`),
     ...extra.classes,
+    ...(standsFor ? ['className'] : []),
   ];
   if (classes.length > 0) out.push(`className: cx(${classes.join(', ')})`);
 
@@ -159,7 +83,11 @@ function fields(
     if (binding.target === 'attribute')
       attributes.push(`${key(reactAttribute(item.tag, binding.name))}: ${js(emit, binding.value)}`);
   for (const [name, value] of Object.entries<string>(fact?.attributes ?? {}))
-    attributes.push(`${MEASURED} ${key(reactAttribute(item.tag, name))}: ${quote(value)}`);
+    attributes.push(`${MEASURED_NOTE} ${key(reactAttribute(item.tag, name))}: ${quote(value)}`);
+  for (const [name, value] of Object.entries<string>(shown?.attributes ?? {}))
+    attributes.push(
+      `${MEASURED_NOTE} ${key(reactAttribute(item.tag, name))}: ${open} ? ${quote(value)} : undefined`,
+    );
   if (attributes.length > 0) out.push(`...attrs({ ${attributes.join(', ')} })`);
 
   const properties: string[] = [];
@@ -184,7 +112,7 @@ function fields(
     if (handler !== null)
       out.push(`${handler}: ($event: unknown) => {\n      ${js(emit, listener.handler)};\n    }`);
   }
-  return out;
+  return standsFor ? ['...rest', ...out] : out;
 }
 
 /** Several children as one value. */
@@ -376,17 +304,48 @@ export const takesChildren = (component: IrComponent): boolean =>
   component.slots.some((slot) => slot.name === null) || component.origin.kind === 'directive';
 
 /**
+ * The line that reads the behaviour of `name`. While `open` holds, what the package's instance
+ * held once opened (`opened`, by member) answers ahead of it, each value marked as measured: a
+ * kept answer of a state at rest cannot draw the open state otherwise than the package does.
+ */
+function selfOf(name: string, open: string, opened: Record<string, unknown>): string[] {
+  const hook = `use${name}(given)`;
+  const answers = Object.entries(opened).map(
+    ([member, value]) => `${MEASURED_NOTE} ${key(member)}: ${JSON.stringify(value)}`,
+  );
+  if (answers.length === 0) return [`  const self = ${hook};`];
+  return [
+    '  const self = {',
+    `    ...${hook},`,
+    `    ...(${open} ? { ${answers.join(', ')} } : {}),`,
+    '  };',
+  ];
+}
+
+/**
+ * The parts a component a trigger opens draws when open (`stand.trigger`: its template is those
+ * parts inside a test of the open state); null for any other component.
+ */
+function openedParts(component: IrComponent): IrNode[] | null {
+  const [shut] = component.template;
+  if (!component.stand.trigger || shut?.kind !== 'if') return null;
+  return shut.branches[0]?.children ?? [];
+}
+
+/**
  * The view of a component, named by its IR name; `sheets` are the style files it loads
  * (`Card.css`), `source` where it was compiled from, `measured` the facts of the package's own
- * render by place. The root's tag is the selector's own; a selector with several, or with none,
- * makes it the prop `tag`.
+ * render by place (those of its open state drawn only while open), `opened` what its instance held
+ * once opened (`openedOf`). The root's tag is the selector's own; a selector with several, or with
+ * none, makes it the prop `tag`.
  */
 export function viewOf(
   component: IrComponent,
   catalog: Catalog,
   sheets: string[],
   source: string,
-  measured: Measured['nodes'],
+  measured: Measured | undefined,
+  opened: Record<string, unknown>,
 ): View {
   const name = component.name;
   const tags = component.host.tags;
@@ -404,7 +363,9 @@ export function viewOf(
     open: openMembers(component),
     catalog,
     draws: new Set(),
-    fact: (item) => measured.find((fact) => fact.at === places.get(item)),
+    fact: (item) => measured?.nodes.find((fact) => fact.at === places.get(item)),
+    opened: (item) => measured?.opened?.find((fact) => fact.at === places.get(item)),
+    host: null,
   };
   const slots = component.slots.flatMap((slot) =>
     slot.name === null ? [] : [slotProp(slot.name)],
@@ -419,11 +380,17 @@ export function viewOf(
   );
   // A selector with no tag of its own stands as a block, or as the tag it is given: a table part too.
   const standsAs = tags.length === 0 ? ['div', ...TABLE_PARTS] : tags;
+  // Opened, it draws its parts in place of its element, which the package's sheet may hide, the
+  // first taking what the element is given; shut, its element holds none of them.
+  const parts = openedParts(component);
+  const shown = parts && nodes({ ...emit, host: parts[0] ?? null }, parts, '    ', []);
+  const open = emit.props.get(OPEN_PROP) ?? OPEN_PROP;
+  const whenOpen = shown ? [`  if (${open}) return ${group(shown)};`] : [];
   // A directive has no template: what stands inside its element is its content.
   const children =
     component.origin.kind === 'directive'
       ? ['children']
-      : nodes(emit, component.template, '    ', standsAs);
+      : nodes(emit, parts ? [] : component.template, '    ', standsAs);
 
   const tagType = tags.length === 0 ? 'string' : tags.map(quote).join(' | ');
   const own = [
@@ -457,8 +424,9 @@ export function viewOf(
   const tagValue = tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   const drawn = children.length > 0 ? `\n    ${children.join(',\n    ')},` : '';
   const body = [
-    ...(emit.open.size > 0 ? [`  const self = use${name}(given);`] : []),
+    ...(emit.open.size > 0 ? selfOf(name, open, opened) : []),
     ...defined,
+    ...whenOpen,
     `  return el(\n    ${tagValue},\n    { ...rest, ${given.join(', ')} },${drawn}\n  );`,
   ].join('\n');
   // A helper call stands at the start, after a character no name holds, or after a spread's dots.

@@ -311,10 +311,13 @@ export const ACTION = component('Action', {
   counts: { parts: 4, written: 4 },
 });
 
-/** An outlet: the parent's content is drawn where it stands, as the default slot. */
+/**
+ * An outlet: what the parent builds is drawn where it stands, as the default slot; what stands
+ * inside the element is never drawn there.
+ */
 export const ROW = component('Row', {
   host: { classes: ['wd-row'], attributes: { role: 'row' } },
-  slots: CHILDREN,
+  slots: [{ name: null, select: null, outlet: true }],
   template: [slot()],
 });
 
@@ -552,4 +555,5 @@ export {
   property,
   slot,
   text,
+  when,
 };

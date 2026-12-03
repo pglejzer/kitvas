@@ -1,7 +1,8 @@
 // What the Angular front end draws where a component stands. A template made only of parts its
-// class draws elsewhere, with no value given to them, is drawn in place; a part given a value stays
-// a part. A content query, its class's or its base's, is empty at rest: an example projects only
-// text, so the copy and the original draw the state with nothing projected.
+// class draws elsewhere, with no value given to them, is drawn in place: the variables a part takes
+// from its context are no value given. A part beside what the template draws stays a part. A
+// content query, its class's or its base's, is empty at rest: an example projects only text, so
+// the copy and the original draw the state with nothing projected.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -78,14 +79,21 @@ test('a template made only of parts its class draws elsewhere, given no value, i
     'its content goes in the panel',
   );
   assert.deepEqual(topLevel(componentIn(ir, 'Sheet')), ['section.wd-sheet-body'], 'named or not');
+  const suggest = componentIn(ir, 'Suggest');
+  assert.deepEqual(
+    topLevel(suggest),
+    ['div.wd-suggest-panel'],
+    'one that takes its context variables',
+  );
+  // Those come from the context its class draws it with: drawn in place, nothing gives them.
+  assert.doesNotMatch(JSON.stringify(suggest.template), /"from":"local"/);
   const [atRest] = componentOf(describeIr(ir, noValues), 'Popover').examples;
   assert.equal(atRest?.notCompared, null);
   assert.match(atRest?.original ?? '', /<div class="wd-popover-panel">Popover<\/div>/);
 });
 
-test('a part given a value, or one beside what the template draws, stays a part', () => {
+test('a part beside what the template draws stays a part', () => {
   const ir = irOfPackage(PANELS);
-  assert.deepEqual(topLevel(componentIn(ir, 'Suggest')), ['fragment']);
   assert.deepEqual(topLevel(componentIn(ir, 'Tabs')), ['div.wd-tabs', 'fragment']);
 });
 

@@ -1,10 +1,11 @@
 // The Angular front end's reading of a template: an input of a directive on an element (rule 3),
-// an outlet that draws the parent's content (rule 10), and an outlet that draws what a member of
-// the class holds.
+// an outlet that draws the parent's content (rule 10), an outlet that draws what a member of the
+// class holds, the static host classes and attributes of a directive on an element, and a binding
+// written in an attribute's spelling.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { childLists, type IrNode } from '../../../../src/compile/domain/ir.ts';
+import { childLists, type IrExpr, type IrNode } from '../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {
@@ -36,11 +37,13 @@ test("an input of a directive on an element is not written as the element's prop
   assert.doesNotMatch(view?.text ?? '', /tinyRippleCentered/);
 });
 
-test('a bare outlet that injects ViewContainerRef is the default slot, ngTemplateOutlet-like ones with an input are not', () => {
+test('a bare outlet that injects ViewContainerRef is the default slot marked as an outlet, ngTemplateOutlet-like ones with an input are not', () => {
   // TinyRow: a directive of the base package, on an ng-container with nothing else on it.
   const row = named('TinyRow');
   assert.deepEqual(row.template, [{ kind: 'slot', name: null, fallback: [] }]);
-  assert.deepEqual(row.slots, [{ name: null, select: null }]);
+  assert.deepEqual(row.slots, [{ name: null, select: null, outlet: true }]);
+  // A default slot drawn by `<ng-content>` is no outlet.
+  assert.deepEqual(named('TinyButton').slots, [{ name: null, select: null }]);
   // TinyPanel: an outlet with its input bound, and one named like an outlet that injects nothing.
   const panel = named('TinyPanel');
   assert.deepEqual(panel.slots, []);
@@ -50,6 +53,15 @@ test('a bare outlet that injects ViewContainerRef is the default slot, ngTemplat
     root.children.map((child) => child.kind),
     ['unknown', 'unknown'],
   );
+});
+
+test("an example of a component whose default slot is an outlet puts nothing inside its element, as the package draws nothing there without its parent's parts", () => {
+  const [atRest] = componentOf(describeIr(tinyIr, noValues), 'TinyRow').examples;
+  assert.ok(atRest !== undefined, 'TinyRow has an example');
+  assert.match(atRest.code, /^<TinyRow\s*\/>$/);
+  assert.match(atRest.mount.markup, /^<tiny-row [^>]*><\/tiny-row>$/);
+  assert.match(atRest.original ?? '', /^<tiny-row [^>]*><\/tiny-row>$/);
+  assert.equal(atRest.notCompared, null);
 });
 
 /** An outlet directive, and two components that bind it to a member: in a template, a container. */
@@ -217,4 +229,85 @@ test('a name a template declares for a value is read as that value wherever it i
     const original = example.original ?? '';
     assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
   }
+});
+
+/**
+ * A directive with static host classes and a static host attribute, one of its classes bound by
+ * its host too; a component whose template puts it on two elements and on a component.
+ */
+const LABELS = packageOf(
+  'wd-labels',
+  [
+    declaration(
+      'class WdLabel',
+      'Directive',
+      [
+        'selector: "[wdLabel]"',
+        'host: { attributes: { role: "note" }, properties: { "class.wd-label--on": "on", "class.wd-label--quiet": "false" }, classAttribute: "wd-label wd-label--base wd-label--quiet" }',
+      ],
+      ['on = false;'],
+    ),
+    declaration('class WdChip', 'Component', drawn('wd-chip', '<ng-content></ng-content>')),
+    declaration(
+      'class WdToast',
+      'Component',
+      drawn(
+        'wd-toast',
+        '<div class="wd-toast-text wd-label" wdLabel>Saved</div><span wdLabel role="status">Undo</span><wd-chip class="wd-toast-chip" wdLabel>New</wd-chip>',
+        '.wd-label { display: block; }',
+      ),
+    ),
+  ],
+  ['WdLabel', 'WdChip', 'WdToast'],
+);
+
+test("an element takes the static host classes and attributes of each directive it matches, after its own and once each; the host's bindings stay out", () => {
+  const [text, undo, chip] = componentIn(irOfPackage(LABELS), 'WdToast').template;
+  assert.ok(text?.kind === 'element' && undo?.kind === 'element' && chip?.kind === 'component');
+  // `wd-label` is the element's own already; `wd-label--quiet` is the host's binding to decide.
+  assert.equal(text.attributes.class, 'wd-toast-text wd-label wd-label--base');
+  assert.equal(text.attributes.role, 'note');
+  // The element's own attribute stands.
+  assert.equal(undo.attributes.class, 'wd-label wd-label--base');
+  assert.equal(undo.attributes.role, 'status');
+  // A component's node passes them in its class.
+  assert.equal(chip.name, 'WdChip');
+  assert.equal(chip.attributes.class, 'wd-toast-chip wd-label wd-label--base');
+});
+
+/** Bindings written in an attribute's spelling: on the host of a custom element, and on an input. */
+const SPELLED = packageOf(
+  'wd-spelled',
+  [
+    declaration(
+      'class WdNode',
+      'Component',
+      [
+        ...drawn(
+          'wd-node',
+          '<input class="wd-node-name" [readonly]="locked" [aria-labelledby]="labelId">',
+        ),
+        'inputs: { focusIndex: "focusIndex", locked: "locked", labelId: "labelId" }',
+        'host: { properties: { "tabindex": "focusIndex" } }',
+      ],
+      ['focusIndex = 0;', 'locked = false;', 'labelId = "";'],
+    ),
+  ],
+  ['WdNode'],
+);
+
+test("a property binding in an attribute's spelling is the DOM property it maps to, on the host and in a template; an aria one is its attribute", () => {
+  const node = componentIn(irOfPackage(SPELLED), 'WdNode');
+  const prop = (name: string): IrExpr => ({ kind: 'read', from: 'prop', name });
+  assert.deepEqual(node.host.bound, [
+    { target: 'property', name: 'tabIndex', value: prop('focusIndex') },
+  ]);
+  const [field] = node.template;
+  assert.ok(field?.kind === 'element');
+  assert.deepEqual(field.bound, [
+    { target: 'property', name: 'readOnly', value: prop('locked') },
+    { target: 'attribute', name: 'aria-labelledby', value: prop('labelId') },
+  ]);
+  // No binding is left open as a property the element lacks.
+  assert.deepEqual(opened(node), []);
 });

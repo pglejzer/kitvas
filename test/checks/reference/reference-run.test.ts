@@ -42,13 +42,13 @@ const EXAMPLES: ReferenceExample[] = [
     key: 'TinyButton.1',
     markup: '<button wd-button data-kv-scope="TinyButton">Save</button>',
     imports: [button],
-    reads: [{ member: 'tone', fields: [], args: null }],
+    reads: [{ member: 'tone', fields: [], args: null, as: 'tone' }],
   },
   {
     key: 'TinyButton.2',
     markup: `<button wd-button data-kv-scope="TinyButton" [tone]="'quiet'">Save</button>`,
     imports: [button],
-    reads: [{ member: 'tone', fields: [], args: null }],
+    reads: [{ member: 'tone', fields: [], args: null, as: 'tone' }],
   },
   {
     key: 'TinyListItem.1',

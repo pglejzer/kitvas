@@ -5,6 +5,16 @@
 /** The attribute on the root of every kit component in an original; its value is the name. */
 export const SCOPE_MARK = 'data-kv-scope';
 /**
+ * The attribute on the element a run of the package presses to open the example's component: the
+ * directive that opens it, in a compiled kit's mount.
+ */
+export const PRESS_MARK = 'data-kv-press';
+/**
+ * The attribute on the component a run of the package opens by calling its own method, in a
+ * compiled kit's mount; its value is the method.
+ */
+export const OPEN_MARK = 'data-kv-open';
+/**
  * The attribute on what a component passes into a nested one (a Vue slot's content, what Angular
  * projects); its value is the name of the component that passes it.
  */

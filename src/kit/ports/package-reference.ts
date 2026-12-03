@@ -3,10 +3,10 @@
 
 import type { CompiledMount } from '../../compile/index.ts';
 
-/** One example to mount, under its key (`<Name>.<n>`). */
+/** One example to mount, under its key (`<Name>.<n>`); `service` only for one a service draws. */
 export type ReferenceExample = { key: string } & Pick<
   CompiledMount,
-  'markup' | 'imports' | 'reads'
+  'markup' | 'imports' | 'reads' | 'service'
 >;
 
 export type ReferenceRequest = {

@@ -43,7 +43,10 @@ const chipExample = (title: string): CompiledExample => {
   const each = example('Chip', title, '<Chip>Tag</Chip>', null);
   return {
     ...each,
-    mount: { ...each.mount, reads: [{ member: '_hasFocus', fields: [], args: [] }] },
+    mount: {
+      ...each.mount,
+      reads: [{ member: '_hasFocus', fields: [], args: [], as: '_hasFocus' }],
+    },
   };
 };
 

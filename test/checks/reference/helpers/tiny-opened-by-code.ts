@@ -1,0 +1,185 @@
+// An invented published package whose components only its own code opens, for the reference run.
+// A picker's template draws nothing: its method `open`, which throws until a field has registered
+// it, draws a panel in a pane at the end of the page, and a press of the field does nothing. A
+// toaster, a service, draws a shell in a pane holding a text it is given, or a component it is
+// given. A list of choices holds objects that keep a date beside the label the view draws. Built as
+// `tiny-package.ts` builds its package: the framework's own declarations, the framework linked
+// from kitvas's node_modules.
+
+import { tempProject } from '../../../render/helpers/temp-project.ts';
+import { BESIDE, factory, frameworkVersion, STARTED } from './tiny-package.ts';
+
+export const OPENERS = '@tiny/openers';
+
+/** The package's entry points, as the compiler lists them. */
+export const OPENERS_ENTRIES = [`${OPENERS}/widgets`];
+
+/** What the picker throws when it is opened before a field registers it. */
+export const NO_FIELD = 'wd-picker has no field';
+
+/** The component declaration of `name`: its selector, template and the entries of `more`. */
+const declared = (
+  name: string,
+  version: string,
+  selector: string,
+  template: string,
+  more = '',
+): string => `${factory(name, version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: ${name},
+    isStandalone: true,
+    selector: '${selector}',${more}
+    ngImport: i0,
+    template: '${template}',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });`;
+
+/** The one module: the picker with its panel and field, the toaster with its parts, the choices. */
+const widgets = (version: string): string => `import * as i0 from '@angular/core';
+import { ApplicationRef, EnvironmentInjector, createComponent, inject } from '@angular/core';
+
+/** Puts an element in a pane of its own at the end of the page, as an overlay does. */
+function inPane(element) {
+  const pane = document.createElement('div');
+  pane.className = 'wd-overlay';
+  pane.appendChild(element);
+  document.body.appendChild(pane);
+}
+
+/** Draws what \`made\` holds, attached to the application so it stays drawn. */
+function drawn(app, made) {
+  app.attachView(made.hostView);
+  made.changeDetectorRef.detectChanges();
+}
+
+class TinyPickerPanel {
+  picker = null;
+  ${declared('TinyPickerPanel', version, 'wd-picker-panel', '<div class="wd-picker-panel__grid">{{ picker.label }}</div>')}
+}
+
+class TinyPicker {
+  label = 'May';
+  opened = false;
+  field = null;
+  app = inject(ApplicationRef);
+  injector = inject(EnvironmentInjector);
+  register(field) {
+    this.field = field;
+  }
+  open() {
+    if (this.field === null) throw new Error('${NO_FIELD}');
+    const panel = createComponent(TinyPickerPanel, { environmentInjector: this.injector });
+    panel.instance.picker = this;
+    inPane(panel.location.nativeElement);
+    drawn(this.app, panel);
+    this.opened = true;
+  }
+  ${declared('TinyPicker', version, 'wd-picker', '')}
+}
+
+class TinyPickerField {
+  set picker(picker) {
+    picker?.register(this);
+  }
+  ${factory('TinyPickerField', version, 'Directive')}
+  static ɵdir = i0.ɵɵngDeclareDirective({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyPickerField,
+    isStandalone: true,
+    selector: 'input[wdPickerFor]',
+    inputs: { picker: ['wdPickerFor', 'picker'] },
+    ngImport: i0,
+  });
+}
+
+class TinyToastShell {
+  shown = false;
+  ${declared(
+    'TinyToastShell',
+    version,
+    'wd-toast-shell',
+    '<div class="wd-toast-shell__surface"><ng-content></ng-content></div>',
+    "\n    host: { properties: { 'class.wd-toast-shell--shown': 'shown' }, classAttribute: 'wd-toast-shell' },",
+  )}
+}
+
+class TinyToastText {
+  message = '';
+  ${declared('TinyToastText', version, 'wd-toast-text', '<span class="wd-toast-text__label">{{ message }}</span>')}
+}
+
+class TinyToaster {
+  app = inject(ApplicationRef);
+  injector = inject(EnvironmentInjector);
+  show(message) {
+    return this.attach(TinyToastText, message);
+  }
+  showFrom(component) {
+    return this.attach(component, null);
+  }
+  attach(component, message) {
+    const content = createComponent(component, { environmentInjector: this.injector });
+    if (message !== null) content.instance.message = message;
+    const shell = createComponent(TinyToastShell, {
+      environmentInjector: this.injector,
+      projectableNodes: [[content.location.nativeElement]],
+    });
+    shell.instance.shown = true;
+    inPane(shell.location.nativeElement);
+    drawn(this.app, content);
+    drawn(this.app, shell);
+    return { instance: content.instance, shell: shell.instance };
+  }
+  ${factory('TinyToaster', version, 'Injectable')}
+  static ɵprov = i0.ɵɵngDeclareInjectable({
+    minVersion: '12.0.0',
+    version: '${version}',
+    ngImport: i0,
+    type: TinyToaster,
+    providedIn: 'root',
+  });
+}
+
+class TinyChoices {
+  _choices = [9, 10].map((hour) => ({ value: new Date(2026, 0, 1, hour), label: hour + ':00' }));
+  ${declared(
+    'TinyChoices',
+    version,
+    'wd-choices',
+    '@for (choice of _choices; track choice.value) {<span class="wd-choice">{{ choice.label }}</span>}',
+  )}
+}
+
+export { TinyChoices, TinyPicker, TinyPickerField, TinyPickerPanel, TinyToastShell, TinyToastText, TinyToaster };
+`;
+
+/** The package's files by their path in the project, forward slashes. */
+function packageFiles(): Record<string, string> {
+  const at = `node_modules/${OPENERS}`;
+  const version = frameworkVersion();
+  const manifest = {
+    name: OPENERS,
+    version: '1.0.0',
+    type: 'module',
+    sideEffects: false,
+    exports: {
+      './package.json': { default: './package.json' },
+      './widgets': { default: './fesm2022/widgets.mjs' },
+    },
+    peerDependencies: { '@angular/core': version },
+  };
+  return {
+    [`${at}/package.json`]: `${JSON.stringify(manifest, null, 2)}\n`,
+    [`${at}/fesm2022/widgets.mjs`]: widgets(version),
+  };
+}
+
+/**
+ * A new project with the invented package installed and the framework's packages linked beside
+ * it. Removed by `removeProject` of `tiny-package.ts`, which unlinks the same packages first.
+ */
+export const openersProject = (): string => tempProject([...STARTED, ...BESIDE], packageFiles());

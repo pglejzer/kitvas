@@ -218,6 +218,51 @@ test("a brief holds each open member's measured value for each example", () => {
   }
 });
 
+/** A read of `_forwards` with one argument, under its call: the member is called with two sets. */
+const forwards = (arg: string) => ({
+  member: '_forwards',
+  fields: [],
+  args: [arg],
+  as: `_forwards(${JSON.stringify(arg)})`,
+});
+
+/** Chip with one member the view calls with two sets of arguments, each asked under its call. */
+function forwardsChip(): BriefPart['component'] {
+  const chip = handComponent('Chip');
+  const [first] = chip.examples;
+  assert.ok(first, 'Chip has an example');
+  return {
+    ...chip,
+    open: [
+      {
+        name: '_forwards',
+        readBy: 'class',
+        where: 'host',
+        look: true,
+        called: true,
+        source: '_forwards(state) { return this.control.state === state; }',
+      },
+    ],
+    examples: [
+      { ...first, mount: { ...first.mount, reads: [forwards('touched'), forwards('dirty')] } },
+    ],
+  };
+}
+
+test('a brief lists the measured value of each set of arguments a member is called with, under its member', () => {
+  const drawn = { Default: { '_forwards("touched")': true, '_forwards("dirty")': false } };
+  const text = briefOf([{ component: forwardsChip(), values: undefined, issues: [], drawn }]);
+  const lines = text.split('\n');
+  // Each call with its own value, in the order the view reads them.
+  const touched = lines.indexOf('- `Default`: `_forwards("touched")` = true');
+  assert.ok(touched >= 0, text);
+  assert.equal(lines[touched + 1], '- `Default`: `_forwards("dirty")` = false', text);
+  assert.ok(
+    rulesOf(text).some((line) => line.includes('measured')),
+    'the rule that says measured values are data',
+  );
+});
+
 test('a brief of a component the package did not draw is the one of today', () => {
   const component = handComponent('Chip');
   const values = valuesSkeleton({ Default: ['_hasFocus'] });

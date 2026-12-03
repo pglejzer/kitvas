@@ -15,6 +15,7 @@ import {
   method,
   open,
   text,
+  when,
 } from './ir.ts';
 
 /** `object.name`: a field of a value. */
@@ -128,7 +129,12 @@ export const FLOAT = component('Float', {
   styles: ['.wd-float-up { padding-top: 8px; }\n.wd-float-ready { opacity: 1; }'],
 });
 
-/** One method of the class called with two different arguments in the same example. */
+const FORWARDS_SOURCE = '_forwards(state) { return this.states.has(state); }';
+
+/**
+ * One method of the class called with two sets of literal arguments in the same example: each set
+ * binds a class on the host, and the second one also decides whether an element stands.
+ */
 export const FORWARD = component('Forward', {
   host: {
     classes: ['wd-forward'],
@@ -137,18 +143,19 @@ export const FORWARD = component('Forward', {
       classOn('wd-forward-dirty', call(open('_forwards'), literal('dirty'))),
     ],
   },
-  template: [element('span', 'wd-forward-mark')],
+  template: [when(call(open('_forwards'), literal('dirty')), [element('span', 'wd-forward-mark')])],
   open: [
     member('_forwards', 'class', true, {
       sets: 'wd-forward-touched',
       where: 'host',
-      source: '_forwards(state) { return this.states.has(state); }',
+      source: FORWARDS_SOURCE,
     }),
     member('_forwards', 'class', true, {
       sets: 'wd-forward-dirty',
       where: 'host',
-      source: '_forwards(state) { return this.states.has(state); }',
+      source: FORWARDS_SOURCE,
     }),
+    member('_forwards', 'condition', true, { source: FORWARDS_SOURCE }),
   ],
   styles: ['.wd-forward-touched { outline: 1px solid; }\n.wd-forward-dirty { color: #222; }'],
 });

@@ -2,10 +2,13 @@
 // 7), what a member that reads a constant of the module or Math folds to, a literal's escapes, and
 // when a binding of a class or an attribute changes the look (rule 11: the component's own sheets,
 // the package's shared ones and another component's that styles its host can see it; any other
-// component's sheet never).
+// component's sheet never), and a field set before the first draw from the element's tag or from an
+// attribute it holds (rule 2).
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import type { Compiled } from '../../../../src/compile/domain/back/describe.ts';
+import { HOST_TAG, type IrExpr } from '../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {
@@ -295,4 +298,135 @@ test('a constant whose literal holds an escape is read as the source reads it', 
 test('a bound SVG attribute stays look', () => {
   const icon = opened(named('TinyIcon'));
   assert.deepEqual(icon, [{ name: '_path', readBy: 'attribute', look: true }]);
+});
+
+const CHIP_SHEET =
+  '.wd-chip-standard { display: inline-flex; }\n.wd-chip-plain { display: inline; }';
+
+/**
+ * Rule 2 before the first draw. TinyChip is plain on its plain tag or with the plain attribute: its
+ * first hook tests both, by a name a field holds and by the tag a field injects; TinyChipOption
+ * inherits the hook and names another tag. TinyKnob's constructor asks for an attribute that one
+ * tag's opening carries.
+ */
+const CHIPS = packageOf(
+  'wd-chips',
+  [
+    declaration(
+      'class TinyChip',
+      'Component',
+      [
+        ...drawn(
+          'wd-plain-chip, [wd-plain-chip], wd-chip, [wd-chip]',
+          '<span class="wd-chip-label"><ng-content></ng-content></span>',
+          CHIP_SHEET,
+        ),
+        'host: { properties: { "class.wd-chip-standard": "!_isPlain", "class.wd-chip-plain": "_isPlain" }, classAttribute: "wd-chip" }',
+      ],
+      [
+        '_elementRef = inject(ElementRef);',
+        '_tagName = inject(HOST_TAG_NAME);',
+        '_isPlain = false;',
+        "plainName = 'wd-plain-chip';",
+        'ngOnInit() {',
+        '  this._isPlain = this._elementRef.nativeElement.hasAttribute(this.plainName) || this._tagName.toLowerCase() === this.plainName;',
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyChipOption extends TinyChip',
+      'Component',
+      drawn(
+        'wd-plain-option, [wd-plain-option], wd-option, [wd-option]',
+        '<span class="wd-chip-label"><ng-content></ng-content></span>',
+        CHIP_SHEET,
+      ),
+      ["plainName = 'wd-plain-option';"],
+    ),
+    declaration(
+      'class TinyKnob',
+      'Component',
+      [
+        ...drawn(
+          'wd-knob, span[wd-knob-end]',
+          '<i class="wd-knob-dot"></i>',
+          '.wd-knob-end { margin-left: auto; }',
+        ),
+        'host: { properties: { "class.wd-knob-end": "_isEnd" }, classAttribute: "wd-knob" }',
+      ],
+      [
+        '_host = inject(ElementRef).nativeElement;',
+        '_isEnd = false;',
+        'constructor() {',
+        "  this._isEnd = this._host.hasAttribute('wd-knob-end');",
+        '}',
+      ],
+    ),
+  ],
+  ['TinyChip', 'TinyChipOption', 'TinyKnob'],
+);
+
+/** `$tag === '<tag>'`: a test of the tag the element is drawn with. */
+const tagIs = (tag: string): IrExpr => ({
+  kind: 'binary',
+  op: '===',
+  left: { kind: 'read', from: 'tag', name: HOST_TAG },
+  right: { kind: 'literal', value: tag },
+});
+
+test('a field set before the first draw from the tag or from an attribute the element holds reads the tag, and a subclass reads its own name for it', () => {
+  // The first hook runs once before the first draw, as the constructor does: the field is never
+  // drawn with its first value. No tag's opening carries the plain attribute, so only the plain tag
+  // makes a chip plain; the knob's end attribute stands in the opening of the span alone.
+  const ir = irOfPackage(CHIPS);
+  for (const name of ['TinyChip', 'TinyChipOption', 'TinyKnob'])
+    assert.deepEqual(opened(componentIn(ir, name)), [], `${name} has nothing open`);
+  const bound = (name: string, sets: string): IrExpr | undefined => {
+    const { host } = componentIn(ir, name);
+    return host.bound.find((one) => one.target === 'class' && one.name === sets)?.value;
+  };
+  assert.deepEqual(bound('TinyChip', 'wd-chip-plain'), tagIs('wd-plain-chip'));
+  assert.deepEqual(bound('TinyChip', 'wd-chip-standard'), {
+    kind: 'unary',
+    op: '!',
+    arg: tagIs('wd-plain-chip'),
+  });
+  assert.deepEqual(bound('TinyChipOption', 'wd-chip-plain'), tagIs('wd-plain-option'));
+  assert.deepEqual(bound('TinyKnob', 'wd-knob-end'), tagIs('span'));
+});
+
+/** Each example of `name` with its original, drawn alike by the copy: its original by title. */
+async function drawnAlike(compiled: Compiled, name: string): Promise<Map<string, string>> {
+  const originals = new Map<string, string>();
+  for (const example of componentOf(compiled, name).examples) {
+    assert.equal(example.notCompared, null, `${name}, "${example.title}" is compared`);
+    const original = example.original ?? '';
+    const copy = await drawCopy(compiled, name, example);
+    assert.ok(
+      sameMarkup(copy, original),
+      `${name}, "${example.title}":\ncopy:     ${copy}\noriginal: ${original}`,
+    );
+    originals.set(example.title, original);
+  }
+  return originals;
+}
+
+test('the plain tag draws the plain look and the other tag the standard one, alike in the copy and the original', async () => {
+  const compiled = describeIr(irOfPackage(CHIPS), noValues);
+  const chips: [string, string, string][] = [
+    ['TinyChip', 'wd-plain-chip', 'wd-chip'],
+    ['TinyChipOption', 'wd-plain-option', 'wd-option'],
+  ];
+  for (const [name, plain, standard] of chips) {
+    const originals = await drawnAlike(compiled, name);
+    const atRest = originals.get('At rest') ?? '';
+    const other = originals.get(`tag: ${standard}`) ?? '';
+    assert.match(atRest, new RegExp(`^<${plain} [^>]*class="[^"]*wd-chip-plain`));
+    assert.doesNotMatch(atRest, /wd-chip-standard/);
+    assert.match(other, new RegExp(`^<${standard} [^>]*class="[^"]*wd-chip-standard`));
+    assert.doesNotMatch(other, /wd-chip-plain/);
+  }
+  const knobs = await drawnAlike(compiled, 'TinyKnob');
+  assert.doesNotMatch(knobs.get('At rest') ?? '', /wd-knob-end/);
+  assert.match(knobs.get('tag: span') ?? '', /^<span [^>]*class="[^"]*wd-knob-end/);
 });

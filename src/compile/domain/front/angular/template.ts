@@ -9,8 +9,7 @@ import type {
   TmplAstNode,
   TmplAstTemplate,
 } from '@angular/compiler';
-import type { IrBinding, IrComponent, IrListener, IrNode } from '../../ir.ts';
-import { childLists } from '../../ir.ts';
+import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import {
   miss,
@@ -22,6 +21,10 @@ import {
   type Use,
   withNames,
 } from './names.ts';
+import { inPlace, onlyParts } from './parts.ts';
+
+/** The static classes and attributes the hosts of the directives on an element give it. */
+type HostStatics = { classes: string[]; attributes: Record<string, string> };
 
 /** What the package's selectors make of an element of a template. */
 export type Matchers = {
@@ -31,6 +34,11 @@ export type Matchers = {
   directiveInput(tag: string, attributes: string[], name: string): 'look' | 'behaviour' | null;
   /** Rule 10: a directive matched by the attribute `name` whose class injects ViewContainerRef. */
   outlet(tag: string, name: string): boolean;
+  /**
+   * The static host classes and attributes of the directives an element matches, once each, but
+   * one their host binds too: that binding decides it, and host bindings stay out.
+   */
+  hostOf(tag: string, attributes: string[]): HostStatics;
 };
 
 type Slots = IrComponent['slots'];
@@ -45,11 +53,14 @@ type Walk = {
 
 const LOOP_LOCALS = ['$index', '$first', '$last', '$even', '$odd', '$count'];
 const NO_LOCALS: Scope = new Map();
+/** What a part's context variable is where the compiler draws the part: nothing gives it a value. */
+const NO_VALUE: IrExpr = { kind: 'literal', value: null };
 /** A host is read on its own: none of its attributes is a component, a directive or an outlet. */
 const NO_MATCHERS: Matchers = {
   componentOf: () => null,
   directiveInput: () => null,
   outlet: () => false,
+  hostOf: () => ({ classes: [], attributes: {} }),
 };
 
 function sourceOf(node: TmplAstNode): string {
@@ -120,14 +131,22 @@ function bindingOf(
     // `[class]="…"` and `[style]="…"` set the whole value.
     if (input.name === 'class' || input.name === 'style')
       return { target: input.name, name: '', value: value(at(input.name)) };
+    // The framework sets an `[aria-*]` property of an element as its attribute.
+    if (!isComponent && input.name.startsWith('aria-'))
+      return { target: 'attribute', name: input.name, value: value(at('attribute', input.name)) };
+    // An attribute's spelling stands for the DOM property the registry maps it to (`tabindex` is
+    // `tabIndex`), the name the IR keeps; a component's input keeps the name its parent writes.
     // A property the element does not have belongs to a directive on it. One its host does not
     // read changes the directive's behaviour only, never the look at rest (rule 3). It is listed
     // as `[name]`, which no member of the class can be named.
-    const own = isComponent || walk.reading.tools.registry.hasProperty(tag, input.name, []);
+    const { registry } = walk.reading.tools;
+    const mapped = registry.getMappedPropName(input.name);
+    const own = isComponent || registry.hasProperty(tag, mapped, []);
     const directive = !own && walk.matchers.directiveInput(tag, names, input.name) === 'behaviour';
     const by = directive ? 'directive' : 'property';
     if (!own) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
-    return { target: 'property', name: input.name, value: value(at(by, input.name)) };
+    const name = isComponent || !own ? input.name : mapped;
+    return { target: 'property', name, value: value(at(by, input.name)) };
   });
 }
 
@@ -147,16 +166,17 @@ function listenerOf(walk: Walk, output: TmplAstBoundEvent, use: Omit<Use, 'readB
 
 /**
  * Rule 10: an outlet with nothing else on it (`<ng-container cellOutlet>`, a nameless
- * `<ng-template portalOutlet>`) is where the parent's content is drawn: the default slot. It is a
- * directive's attribute, no input of it is bound there, and its class injects ViewContainerRef.
- * Null for anything else.
+ * `<ng-template portalOutlet>`) is where the parent's content is drawn: the default slot, marked
+ * as an outlet, as what stands inside the element is never drawn there. It is a directive's
+ * attribute, no input of it is bound there, and its class injects ViewContainerRef. Null for
+ * anything else.
  */
 function outletSlot(walk: Walk, tag: string, attributes: string[], more: number): IrNode[] | null {
   const [only] = attributes;
   if (more > 0 || attributes.length !== 1 || only === undefined) return null;
   if (!walk.matchers.outlet(tag, only)) return null;
   if (!walk.slots.some((slot) => slot.select === null))
-    walk.slots.push({ name: null, select: null });
+    walk.slots.push({ name: null, select: null, outlet: true });
   return [plain(walk, { kind: 'slot', name: null, fallback: [] })];
 }
 
@@ -210,6 +230,19 @@ function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: str
   return placed ?? [unknownNode(walk, node, { where, locals, readBy: 'property' })];
 }
 
+/**
+ * An element's own attributes with what the hosts of its directives give it: each attribute it
+ * lacks, and the classes after its own class, once each.
+ */
+function withHost(attributes: Record<string, string>, host: HostStatics): Record<string, string> {
+  const joined = { ...attributes };
+  for (const [name, value] of Object.entries(host.attributes)) joined[name] ??= value;
+  const own = (attributes.class ?? '').split(/\s+/).filter(Boolean);
+  const added = host.classes.filter((name) => !own.includes(name));
+  if (added.length > 0) joined.class = [...own, ...added].join(' ');
+  return joined;
+}
+
 function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const tag = tagOf(node.name);
   const attributes = Object.fromEntries(
@@ -223,7 +256,7 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const component = walk.matchers.componentOf(tag, names);
   const element = plain(walk, {
     tag,
-    attributes,
+    attributes: withHost(attributes, walk.matchers.hostOf(tag, names)),
     bound: node.inputs.map((input) => bindingOf(walk, input, tag, names, component !== null, use)),
     listeners: node.outputs.map((output) => listenerOf(walk, output, use)),
     children: nodesOf(walk, node.children, locals, where),
@@ -248,10 +281,11 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
   // `<ng-template #name>` is a fragment the template draws by name. One with no name is a part
   // its class draws somewhere else (a menu's panel, a tab's body).
   if (node.tagName === 'ng-template' && bound + node.attributes.length === 0) {
-    const inner = withNames(
-      locals,
-      node.variables.map((variable) => variable.name),
-    );
+    // Its variables come from the context its class draws it with; drawn here, it has none.
+    const inner: Scope = new Map([
+      ...locals,
+      ...node.variables.map((variable): [string, IrExpr] => [variable.name, NO_VALUE]),
+    ]);
     const children = nodesOf(walk, node.children, inner, where);
     return [plain(walk, { kind: 'fragment', name: node.references[0]?.name ?? '', children })];
   }
@@ -406,61 +440,29 @@ function parse(
   }
 }
 
-/** A template's nodes and slots. One the parser refuses is one unknown part, with `why`. */
+/**
+ * A template's nodes and slots, and whether it is only parts (`onlyParts`), which are then drawn
+ * where the component stands. One the parser refuses is one unknown part, with `why`.
+ */
 export function readTemplate(
   template: string,
   reading: Reading,
   matchers: Matchers,
-): { nodes: IrNode[]; slots: Slots; why: string | null } {
+): { nodes: IrNode[]; slots: Slots; why: string | null; parts: boolean } {
   const { parser } = reading.tools;
   const { nodes, why } = parse(parser, template);
   if (why !== null) {
     reading.parts += 1;
     reading.misses += 1;
     const first = why.split('\n')[0] ?? why;
-    return { nodes: [{ kind: 'unknown', source: template }], slots: [], why: first };
+    return { nodes: [{ kind: 'unknown', source: template }], slots: [], why: first, parts: false };
   }
   const fragments = new Set<string>();
   fragmentNames(parser, nodes, fragments);
   const walk: Walk = { reading, parser, matchers, slots: [], fragments };
   const read = nodesOf(walk, nodes, NO_LOCALS, 'template');
-  return { nodes: onlyParts(parser, nodes) ? inPlace(read) : read, slots: walk.slots, why: null };
-}
-
-/**
- * True when the whole template is `<ng-template>`s given no value: parts its class draws somewhere
- * else (a panel, a row of actions). They are all the component has to show.
- */
-function onlyParts(parser: AngularParser, nodes: TmplAstNode[]): boolean {
-  const given = (node: TmplAstTemplate): number =>
-    node.variables.length + node.templateAttrs.length + node.inputs.length + node.attributes.length;
-  const parts = nodes.filter(
-    (node) => !(node instanceof parser.TmplAstText && node.value.trim() === ''),
-  );
-  return (
-    parts.length > 0 &&
-    parts.every(
-      (node) =>
-        node instanceof parser.TmplAstTemplate &&
-        node.tagName === 'ng-template' &&
-        given(node) === 0,
-    )
-  );
-}
-
-/** The parts the template never draws by name, drawn where the component stands. */
-function inPlace(nodes: IrNode[]): IrNode[] {
-  const drawn = new Set<string>();
-  const visit = (list: IrNode[]): void => {
-    for (const node of list) {
-      if (node.kind === 'draw') drawn.add(node.fragment);
-      for (const children of childLists(node)) visit(children);
-    }
-  };
-  visit(nodes);
-  return nodes.flatMap((node) =>
-    node.kind === 'fragment' && !drawn.has(node.name) ? node.children : [node],
-  );
+  const parts = onlyParts(parser, nodes);
+  return { nodes: parts ? inPlace(read) : read, slots: walk.slots, why: null, parts };
 }
 
 /** The host's bound properties and listeners, read as the attributes of one element. */

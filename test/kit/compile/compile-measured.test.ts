@@ -5,7 +5,13 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type Compiled, describeIr } from '../../../src/compile/index.ts';
+import {
+  type Compiled,
+  describeIr,
+  type Ir,
+  type IrComponent,
+  type IrExpr,
+} from '../../../src/compile/index.ts';
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { compileKit } from '../../../src/kit/app/compile-kit.ts';
 import { REFERENCE_FILE, type ReferenceRun } from '../../../src/kit/index.ts';
@@ -170,11 +176,11 @@ const BADGE_RUN: ReferenceRun = {
   css: PACKAGE_CSS,
 };
 
-/** The back end over the hand IR, with the values and the drawing each pass is handed. */
-const irCompiler = (): KitCompiler => ({
+/** The back end over an IR, with the values and the drawing each pass is handed. */
+const irCompiler = (ir: Ir): KitCompiler => ({
   compile: (project, pkg, values, drawn) =>
     Promise.resolve({
-      ...describeIr(handIr(), values, drawn),
+      ...describeIr(ir, values, drawn),
       failed: [],
       dir: join(project, 'node_modules', ...pkg.split('/')),
     }),
@@ -196,14 +202,17 @@ function kitFiles(project: string): Record<string, string> {
 test('a compile whose run could not happen takes its facts from the originals the kit keeps, and writes the same copy', async () => {
   const project = packageProject();
   const reference = fakeReference(BADGE_RUN);
-  const ran = await compileKit(compileDeps(project, irCompiler(), undefined, reference), KIT_ID);
+  const ran = await compileKit(
+    compileDeps(project, irCompiler(handIr()), undefined, reference),
+    KIT_ID,
+  );
   assert.equal(ran.measured, 1);
   const view = kitText(project, 'components/Badge.tsx');
   assert.match(view, /acme-badge-filled/, 'the fact is in the copy');
   const before = kitFiles(project);
 
   // A compile with no browser: the kit's record and originals stand for the run.
-  const kept = await compileKit(compileDeps(project, irCompiler()), KIT_ID);
+  const kept = await compileKit(compileDeps(project, irCompiler(handIr())), KIT_ID);
   assert.deepEqual(kept.reference, { state: 'kept', why: 'no browser', drawn: 1 });
   assert.equal(kept.measured, 1);
   assert.deepEqual(kept.changed, []);
@@ -213,13 +222,13 @@ test('a compile whose run could not happen takes its facts from the originals th
 test('two whole compiles with facts give the same bytes', async () => {
   const project = packageProject();
   const reference = fakeReference(BADGE_RUN);
-  await compileKit(compileDeps(project, irCompiler(), undefined, reference), KIT_ID);
+  await compileKit(compileDeps(project, irCompiler(handIr()), undefined, reference), KIT_ID);
   assert.match(kitText(project, 'components/Badge.tsx'), /acme-badge-filled/);
   const before = kitFiles(project);
 
   const seen = recording(createFolderKitWriter(projectKitsDir(project)));
   const again = await compileKit(
-    compileDeps(project, irCompiler(), seen.writer, reference),
+    compileDeps(project, irCompiler(handIr()), seen.writer, reference),
     KIT_ID,
   );
   assert.deepEqual(again.changed, []);
@@ -244,4 +253,75 @@ test('a component whose one fact went to a filled behaviour file is not counted'
   writeKitFile(project, 'components/Chip.behaviour.ts', FILLED_CHIP);
   const deps = compileDeps(project, fakeCompiler(onlyChip), undefined, fakeReference(run));
   assert.equal((await compileKit(deps, KIT_ID)).measured, 0, 'a filled one keeps its own');
+});
+
+/** `tone === 'filled'`: what Badge's host class compares. */
+const FILLED: IrExpr = {
+  kind: 'binary',
+  op: '===',
+  left: { kind: 'read', from: 'prop', name: 'tone' },
+  right: { kind: 'literal', value: 'filled' },
+};
+
+/**
+ * The hand IR with a prop on Badge whose source starts it with no value: the package sets it at
+ * run time. Badge's examples are at rest, which leaves it, and `tone: filled`, which sets it.
+ */
+function tonedIr(): Ir {
+  const ir = handIr();
+  return {
+    ...ir,
+    components: ir.components.map(
+      (one): IrComponent => ({
+        ...one,
+        host: {
+          ...one.host,
+          bound: [{ target: 'class', name: 'acme-badge-filled', value: FILLED }],
+        },
+        props: [{ name: 'tone', source: 'tone', kind: 'string', initial: null }],
+        stand: { ...one.stand, gives: { tone: [' [tone]="', '"'] } },
+      }),
+    ),
+  };
+}
+
+/** The package's own render of Badge, as it sets the prop and as an example sets it alike. */
+const FILLED_HTML =
+  '<acme-badge data-kv-scope="Badge" class="acme-badge acme-badge-filled">Badge</acme-badge>';
+
+/** The line of a view that takes its props, each with its default. */
+const propsLine = (view: string): string => {
+  const line = view.split('\n').find((one) => one.startsWith('  const { '));
+  return line ?? '';
+};
+
+test("a prop the package sets at run time becomes the copy's default, and the report counts it", async () => {
+  const project = packageProject();
+  const reference = fakeReference({
+    state: 'ran',
+    examples: [
+      { key: 'Badge.1', state: 'drawn', html: FILLED_HTML, values: { tone: 'filled' } },
+      { key: 'Badge.2', state: 'drawn', html: FILLED_HTML, values: {} },
+    ],
+    css: PACKAGE_CSS,
+  });
+  const report = await compileKit(
+    compileDeps(project, irCompiler(tonedIr()), undefined, reference),
+    KIT_ID,
+  );
+  // The run asked the prop of the example that leaves it, under its own name, and of no other.
+  assert.deepEqual(
+    reference.requests[0]?.examples.map((each) => each.reads),
+    [[{ member: 'tone', fields: [], args: null, as: 'tone' }], []],
+  );
+  const view = kitText(project, 'components/Badge.tsx');
+  const line = propsLine(view);
+  assert.match(line, /\btone = [^=]*?\bfilled\b/, line);
+  assert.match(line, /measured in the package's own render/i, line);
+  assert.equal(report.measured, 1);
+
+  // A compile with no browser: the kit's record stands for the run, and the copy stays.
+  const kept = await compileKit(compileDeps(project, irCompiler(tonedIr())), KIT_ID);
+  assert.equal(kept.measured, 1);
+  assert.equal(kitText(project, 'components/Badge.tsx'), view);
 });

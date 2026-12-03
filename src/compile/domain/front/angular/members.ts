@@ -104,9 +104,9 @@ function startOf(
   const given = signal ? (signal[1] ?? '').trim() : text;
   const value = constants.get(given) ?? given;
   if (WHOLE_LITERAL.test(value)) return value;
-  // A field the constructor fills: `this.size = config?.size || 'medium';`. With nothing
-  // injected the literal after the last `??` or `||` is what the field starts with. Another
-  // method's assignment (a hook that runs after the first draw) does not count.
+  // A field the constructor or the first hook fills: `this.size = config?.size || 'medium';`.
+  // With nothing injected the literal after the last `??` or `||` is what the field starts with.
+  // Another method's assignment (a hook that runs after the first draw) does not count.
   const set = new RegExp(`^ {4}this\\.${pattern(name)} = ([^;\\n]+);$`, 'm').exec(
     constructorOf(body).ctorBody,
   );
@@ -168,11 +168,25 @@ const withLocals = (text: string, locals: ReadonlyMap<string, string>): string =
 /** True when `text` reads no name: only literals, members of them and operators are left. */
 const closed = (text: string): boolean => !readsOther(text, ['true', 'false', 'null']);
 
-/** The class's constructor body, and the class without it; '' when it has none. */
+/** A statement that sets a field, alone on its line at a method's own level. */
+const SETS_FIELD = /^ {4}this\.[\w$]+ = [^;\n]+;\r?$/;
+
+/**
+ * What runs before the first draw, and the class without it: the constructor's body ('' when it has
+ * none), then what the first hook (`ngOnInit`, called once before the first draw) sets at its own
+ * level. What the hook sets in a branch or a callback, and any later hook, runs after.
+ */
 function constructorOf(body: string): { ctorBody: string; outside: string } {
   const start = body.search(/^ {2}constructor\(/m);
-  const ctorBody = start === -1 ? '' : balancedAt(body, body.indexOf('{', start));
-  return { ctorBody, outside: ctorBody === '' ? body : body.replace(ctorBody, '') };
+  const ctor = start === -1 ? '' : balancedAt(body, body.indexOf('{', start));
+  let outside = ctor === '' ? body : body.replace(ctor, '');
+  const hook = outside.search(/^ {2}ngOnInit\(\) \{\r?$/m);
+  const block = hook === -1 ? '' : balancedAt(outside, outside.indexOf('{', hook));
+  const lines = block.split('\n');
+  const early = lines.filter((line) => SETS_FIELD.test(line));
+  if (early.length > 0)
+    outside = outside.replace(block, lines.filter((line) => !SETS_FIELD.test(line)).join('\n'));
+  return { ctorBody: [ctor, ...early].join('\n'), outside };
 }
 
 const assignedIn = (text: string, name: string): boolean =>
@@ -180,7 +194,7 @@ const assignedIn = (text: string, name: string): boolean =>
 
 /**
  * Each field whose value at rest is known: a literal or a standalone value (`_size = 'medium';`),
- * set again in the constructor only to the same known value. One no other line assigns is a
+ * set again before the first draw only to the same known value. One no other line assigns is a
  * constant (rule 1). One another line assigns is state (rule 4): it is drawn at rest with that
  * value, and how it changes is left open. A signal starts at its first argument (rule 8). A field
  * its class never sets, and no query fills, is set by another class: standing alone it is unset
@@ -223,7 +237,7 @@ function restOf(
 }
 
 /**
- * Rule 7: a field the constructor's body sets once, with no other line assigning it, to an
+ * Rule 7: a field set once before the first draw, with no other line assigning it, to an
  * expression that reads nothing but known locals (`this._inert = parent?.inert ?? false;` with
  * `parent` null): it returns that expression, which the reading works out at rest.
  */
@@ -241,28 +255,64 @@ function setOnceOf(body: string, provided: ReadonlySet<string>): ClassMembers['r
   return found;
 }
 
+/** The name an expression asks by whether the element holds an attribute at rest: `$has('x')`. */
+export const HOST_HAS = '$has';
+
+/** The reads of the element's tag a class makes before the first draw. */
+type TagReads = {
+  /** Locals that hold the tag in lower case. */
+  lowered: ReadonlySet<string>;
+  /** `this.<field>` for each field that injects the tag. */
+  injected: ReadonlySet<string>;
+};
+
 /**
- * Rule 2: a field the constructor sets once from its own element's tag and no other line assigns
- * (`this._isAnchor = element.tagName === 'A';`, or `nodeName === 'textarea'` after
- * `const nodeName = element.nodeName.toLowerCase();`): it returns a test of the tag it is drawn
- * with.
+ * One part of a rule-2 test, as a test of the tag the element is drawn with; null when it is none.
+ * A tag read compared with a literal (`element.tagName === 'A'`), or, read in lower case, with a
+ * member (`this._tag.toLowerCase() === this.plainName`); or an attribute asked
+ * (`element.hasAttribute('x')`).
+ */
+function testOf(part: string, reads: TagReads): string | null {
+  const asked = /^[\w$.]+\.hasAttribute\(('[\w-]+'|this\.[\w$]+)\)$/.exec(part)?.[1];
+  if (asked !== undefined) return `${HOST_HAS}(${asked})`;
+  const compared = /^([\w$.]+?)(\.toLowerCase\(\))? === ('[\w-]+'|this\.[\w$]+)$/.exec(part);
+  if (compared === null) return null;
+  const [, read = '', lower, than = ''] = compared;
+  const tag =
+    /\.(?:tagName|nodeName)$/.test(read) || reads.lowered.has(read) || reads.injected.has(read);
+  if (!tag) return null;
+  if (than.startsWith("'")) return `${HOST_TAG} === ${than.toLowerCase()}`;
+  return lower !== undefined || reads.lowered.has(read) ? `${HOST_TAG} === ${than}` : null;
+}
+
+/**
+ * Rule 2: a field set once before the first draw from its own element and no other line assigns,
+ * to one test of its tag or an attribute or to several joined by `||`
+ * (`this._isAnchor = element.tagName === 'A';`, `nodeName === 'textarea'` after
+ * `const nodeName = element.nodeName.toLowerCase();`, `el.hasAttribute(this.plainName) || …`): it
+ * returns that test of the element it is drawn as.
  */
 function tagTestsOf(body: string): ClassMembers['returns'] {
   const found: ClassMembers['returns'] = {};
   const { ctorBody, outside } = constructorOf(body);
-  const lowered = new Set(
-    [...ctorBody.matchAll(/const ([\w$]+) = [\w$.]+\.(?:tagName|nodeName)\.toLowerCase\(\);/g)].map(
-      ([, local]) => local,
+  const reads: TagReads = {
+    lowered: new Set(
+      [
+        ...ctorBody.matchAll(/const ([\w$]+) = [\w$.]+\.(?:tagName|nodeName)\.toLowerCase\(\);/g),
+      ].map(([, local = '']) => local),
     ),
-  );
-  const tests = ctorBody.matchAll(
-    /this\.([\w$]+) = ([\w$.]+?)(\.toLowerCase\(\))? === '([\w-]+)';/g,
-  );
-  for (const [, name, read, , tag] of tests) {
-    if (name === undefined || read === undefined || tag === undefined) continue;
+    injected: new Set(
+      [...body.matchAll(/^ {2}([\w$]+) = inject\((?:[\w$]+\.)?HOST_TAG_NAME\);\r?$/gm)].map(
+        ([, field = '']) => `this.${field}`,
+      ),
+    ),
+  };
+  for (const [, name, value] of ctorBody.matchAll(/this\.([\w$]+) = ([^;\n]+);/g)) {
+    if (name === undefined || value === undefined) continue;
     if (assignedIn(outside, name) || ctorBody.split(`this.${name} =`).length !== 2) continue;
-    if (!/\.(?:tagName|nodeName)$/.test(read) && !lowered.has(read)) continue;
-    found[name] = { expression: `${HOST_TAG} === '${tag.toLowerCase()}'`, call: false };
+    const tests = value.split(' || ').map((part) => testOf(part.trim(), reads));
+    if (tests.every((test) => test !== null))
+      found[name] = { expression: tests.join(' || '), call: false };
   }
   return found;
 }

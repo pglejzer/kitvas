@@ -1,29 +1,61 @@
 // How the source's own markup stands a component, for a run of the real package: its opening tag
-// for each host tag, the binding that gives each input a script literal, and the component of the
-// package it must stand in. Read from the source only: nothing of the package runs.
+// for each host tag, the attributes its element holds there, the binding that gives each input a
+// script literal, the component of the package it must stand in, and what a parent of the package
+// gives it: the definition and the list it draws its part from, what its class throws without
+// when it starts, and the part its content query asks for when what it holds changes the drawing.
+// Read from the source only: nothing of the package runs.
 
 import type { IrComponent } from '../../ir.ts';
+import { alternatives } from '../../selector.ts';
+import { pattern } from './members.ts';
 import type { Declared } from './read-package.ts';
+import { holdsList, startsOf } from './starts.ts';
+import { type Declarations, memberType } from './trigger.ts';
+
+/** The selector's alternative for `tag`, else its first with no tag; '' when it has neither. */
+function ownOf(selector: string, tag: string): string {
+  const asked = selector
+    .replace(/:not\([^)]*\)/g, '')
+    .split(',')
+    .map((one) => one.trim());
+  return (
+    asked.find((one) => /^[A-Za-z][\w-]*/.exec(one)?.[0].toLowerCase() === tag) ??
+    asked.find((one) => !/^[A-Za-z]/.test(one)) ??
+    ''
+  );
+}
+
+/** The host tags a stand opens: a `div` when there is none. */
+const shownTags = (tags: string[]): string[] => (tags.length === 0 ? ['div'] : tags);
 
 /**
  * The opening tag of `tag` with what the selector's alternative for it asks, as written (the
  * source's attribute names keep their case): a class, an attribute and its value.
  */
 function opening(selector: string, tag: string): string {
-  const asked = selector
-    .replace(/:not\([^)]*\)/g, '')
-    .split(',')
-    .map((one) => one.trim());
-  const own =
-    asked.find((one) => /^[A-Za-z][\w-]*/.exec(one)?.[0].toLowerCase() === tag) ??
-    asked.find((one) => !/^[A-Za-z]/.test(one)) ??
-    '';
+  const own = ownOf(selector, tag);
   const classes = [...own.matchAll(/\.([\w-]+)/g)].map(([, name = '']) => name);
   const attributes = [...own.matchAll(/\[([\w-]+)(?:=["']?([^\]"']*)["']?)?\]/g)].map(
     ([, name = '', value]) => (value === undefined ? ` ${name}` : ` ${name}="${value}"`),
   );
   const marked = classes.length === 0 ? '' : ` class="${classes.join(' ')}"`;
   return `<${tag}${marked}${attributes.join('')}`;
+}
+
+/**
+ * For each host tag the stand opens, the attributes its element holds at rest, in lower case as
+ * HTML compares them: those its opening asks for, and the host's own.
+ */
+export function attributesAtRest(declared: Declared, tags: string[]): Map<string, Set<string>> {
+  const own = Object.keys(declared.host.attributes);
+  return new Map(
+    shownTags(tags).map((tag): [string, Set<string>] => {
+      const asked = [...ownOf(declared.selector, tag).matchAll(/\[([\w-]+)/g)].map(
+        ([, name = '']) => name,
+      );
+      return [tag, new Set([...asked, ...own].map((name) => name.toLowerCase()))];
+    }),
+  );
 }
 
 /** What a class takes, not as optional: `inject(X)` and a factory's `{ token: X }`, in order. */
@@ -59,15 +91,93 @@ function insideOf(declared: Declared, all: readonly Declared[]): string | null {
   return null;
 }
 
-/** The stand of `declared` on its host `tags`, among every declaration of the package, in order. */
+/** A class that takes its element's template: a definition another class draws a part from. */
+const TAKES_TEMPLATE = /\b(?:inject\(|token: )(?:[\w$]+\.)?TemplateRef\b/;
+
+type Defines = NonNullable<IrComponent['stand']['defines']>;
+
+/**
+ * A component whose content query asks for a definition draws a part from it for each item of a
+ * list. The package's own definition (the directive asked for, or one that extends or
+ * gives it, whose class takes its element's template); the first of the package's declarations
+ * with a tag that takes the component (its class, or a token it gives); and the first input whose
+ * declared type is a list, or a union one member of which is. Null unless all three are found.
+ */
+function definesOf(
+  declared: Declared,
+  all: readonly Declared[],
+  declarations: Declarations,
+): Defines | null {
+  const asked = new Set(declared.queries.flatMap(({ predicate }) => predicate ?? []));
+  const definition = all.find(
+    (one) =>
+      one.kind === 'directive' &&
+      [one.className, one.base ?? '', ...one.provides].some((name) => asked.has(name)) &&
+      TAKES_TEMPLATE.test(one.bodies.join('\n')),
+  );
+  const taken = new Set([declared.className, ...declared.provides]);
+  const part = all.find(
+    (one) =>
+      one.className !== declared.className &&
+      alternatives(one.selector).some((alternative) => alternative.tag !== null) &&
+      takenBy(one).some((token) => taken.has(token)),
+  );
+  const data = declared.inputs.find((input) => {
+    const type = memberType(declared.className, input.name, declarations);
+    return type !== null && holdsList(type);
+  });
+  if (definition === undefined || part === undefined || data === undefined) return null;
+  return { definition: definition.className, part: part.className, data: data.name };
+}
+
+/** An assignment of the class's code, `this.member = value;`, as the members are read. */
+const ASSIGNED = /\bthis\.([\w$]+) = ([^;]+);/g;
+
+/**
+ * The first component of the package a content query of `declared` asks for, whose class sets a
+ * member its drawing reads (`read`) from what that query holds: the parts then change how it
+ * draws. Null when none.
+ */
+function asksOf(
+  declared: Declared,
+  all: readonly Declared[],
+  read: ReadonlySet<string>,
+): string | null {
+  const assigned = [...declared.bodies.join('\n').matchAll(ASSIGNED)];
+  for (const { name, predicate } of declared.queries) {
+    const part = all.find(
+      (one) =>
+        one.kind === 'component' &&
+        one.className !== declared.className &&
+        one.className === predicate,
+    );
+    const from = new RegExp(`\\bthis\\.${pattern(name)}(?![\\w$])`);
+    const feeds = assigned.some(
+      ([, member = '', value = '']) => read.has(member) && from.test(value),
+    );
+    if (part !== undefined && feeds) return part.className;
+  }
+  return null;
+}
+
+/**
+ * The stand of `declared` on its host `tags`, among every declaration of the package, in order,
+ * with the types the package's declaration files give its members and the members its drawing
+ * reads (`read`). What a parent of the package gives it is there only when there is some.
+ */
 export function standOf(
   declared: Declared,
   tags: string[],
   all: readonly Declared[],
+  declarations: Declarations,
+  read: ReadonlySet<string>,
 ): IrComponent['stand'] {
+  const defines = definesOf(declared, all, declarations);
+  const starts = startsOf(declared, declarations);
+  const asks = asksOf(declared, all, read);
   return {
     from: declared.from,
-    opens: (tags.length === 0 ? ['div'] : tags).map((tag) => opening(declared.selector, tag)),
+    opens: shownTags(tags).map((tag) => opening(declared.selector, tag)),
     gives: Object.fromEntries(
       declared.inputs.map((input): [string, [string, string]] => [
         input.name,
@@ -75,5 +185,8 @@ export function standOf(
       ]),
     ),
     inside: insideOf(declared, all),
+    ...(defines === null ? {} : { defines }),
+    ...(Object.keys(starts).length === 0 ? {} : { starts }),
+    ...(asks === null ? {} : { asks }),
   };
 }

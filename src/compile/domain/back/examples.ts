@@ -3,13 +3,13 @@
 // package, and, where nothing it reads is a guess, its original. A table part stands in the table
 // HTML keeps it in, on both sides.
 
-import type { IrComponent } from '../ir.ts';
+import { type IrComponent, OPEN_PROP } from '../ir.ts';
 import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
-import type { Drawn } from './measured.ts';
-import { type CompiledMount, mountOf } from './mount.ts';
+import { type Drawn, type Measuring, measuredProps } from './measured.ts';
+import { type CompiledMount, type Given, mountOf, partsGiven, partsHeld } from './mount.ts';
 import type { Catalog } from './names.ts';
-import { lookProps, propNames } from './names.ts';
+import { label, lookProps, propNames, slotProp } from './names.ts';
 import type { Filled } from './original.ts';
 import { escapeText, NOT_FILLED, originalOf } from './original.ts';
 import { takesChildren } from './view.ts';
@@ -23,6 +23,11 @@ export type OpenValues = Record<string, Record<string, unknown>>;
 export type Example = {
   title: string;
   code: string;
+  /**
+   * The components the code names: the component, then each part its content is made of, then the
+   * part a parent gives it.
+   */
+  imports: string[];
   /** The original's HTML, or null with the reason it could not be written. */
   original: string | null;
   notCompared: string | null;
@@ -72,32 +77,17 @@ export function openValues(text: string | undefined): OpenValues | null {
   return values;
 }
 
-/** `CardHeader` reads as `Card header`. */
-const label = (name: string): string =>
-  name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
-
 type Variant = { title: string; values: Record<string, string | boolean>; tag: string | null };
 
 /**
- * At most three examples, and the titles of those the cap left out; `drawn` gives what the
- * package drew of each, by its index.
+ * Every example a component's look asks for, in order: at rest, each other tag of its host, then
+ * each value a prop is compared with and each boolean prop. The open state a service draws a
+ * component in counts as read: the service draws it so. The first three are its examples.
  */
-export function examplesOf(
-  component: IrComponent,
-  catalog: Catalog,
-  given: OpenValues | null,
-  all: ReadonlyMap<string, IrComponent>,
-  drawn: (index: number) => Drawn | undefined,
-): { examples: Example[]; leftOut: string[] } {
-  const name = component.name;
+function variantsOf(component: IrComponent): Variant[] {
   const names = propNames(component);
   const look = lookProps(component);
-  const text = takesChildren(component) ? label(name) : '';
-  // Where the text stands when the original did not get as far as the slot: in the host itself,
-  // as a directive's content or the template's own slot.
-  const inHost =
-    component.origin.kind === 'directive' ||
-    component.template.some((node) => node.kind === 'slot' && node.name === null);
+  if (component.stand.service !== undefined && !look.has(OPEN_PROP)) look.set(OPEN_PROP, new Set());
   const variants: Variant[] = [
     { title: 'At rest', values: {}, tag: null },
     ...component.host.tags.slice(1).map((tag) => ({ title: `tag: ${tag}`, values: {}, tag })),
@@ -113,6 +103,94 @@ export function examplesOf(
     if (prop.kind === 'boolean' && initial !== true)
       variants.push({ title: shown, values: { [prop.name]: true }, tag: null });
   }
+  return variants;
+}
+
+/**
+ * The examples a component's copy is measured by (`measuredProps`, `openedOf`): what each sets,
+ * and what the package drew of it; `drawn` gives that by the example's index.
+ */
+export function measuredBy(
+  component: IrComponent,
+  drawn: (index: number) => Drawn | undefined,
+): Measuring[] {
+  const shown = variantsOf(component).slice(0, MOST);
+  return shown.map(({ values }, index) => ({ set: values, drawn: drawn(index) }));
+}
+
+/**
+ * The component as every drawing of it draws it (its own originals, its view, and the originals of
+ * the others that draw it): each prop starts at what the package's render gave it where its
+ * examples leave it (`measuredProps`). `drawn` gives what the package drew of each, by its index.
+ */
+export function copyOf(
+  component: IrComponent,
+  drawn: (index: number) => Drawn | undefined,
+): IrComponent {
+  return measuredProps(component, measuredBy(component, drawn));
+}
+
+/** The parts a parent gives, as the code names each with its text, and as their originals draw. */
+function partsOf({ part, texts }: Given, catalog: Catalog): { code: string; html: string } {
+  const own = catalog.component(part.name) ?? part;
+  const drawn = (text: string): string => {
+    const filled: Filled = { values: {}, tag: null, children: escapeText(text), slots: {} };
+    return originalOf(own, filled, catalog, {}, false).html ?? '';
+  };
+  return {
+    code: texts.map((text) => `<${part.name}>${text}</${part.name}>`).join(''),
+    html: texts.map(drawn).join(''),
+  };
+}
+
+/**
+ * At most three examples, and the titles of those the cap left out; `drawn` gives what the
+ * package drew of each, by its index. The originals draw the component as the catalog gives it
+ * (`copyOf`); the code and the mounts stay as the source makes them. A component whose content is
+ * made of its parts (`partsHeld`) holds each, at rest, in its slot. One a parent of the package
+ * fills with three of a part (`partsGiven`) holds them in place of its text, each with its own.
+ */
+export function examplesOf(
+  component: IrComponent,
+  catalog: Catalog,
+  given: OpenValues | null,
+  all: ReadonlyMap<string, IrComponent>,
+  drawn: (index: number) => Drawn | undefined,
+): { examples: Example[]; leftOut: string[] } {
+  const name = component.name;
+  const names = propNames(component);
+  // An outlet draws what the parent builds there, never what stands inside the element.
+  const outlet = component.slots.some((slot) => slot.outlet === true);
+  const byParent = partsGiven(component, all);
+  const takes = takesChildren(component);
+  // The part a parent's definition draws holds what that parent gives the first of it: the run
+  // finds that one (`mountOf`).
+  const parent = all.get(component.stand.within ?? '');
+  const fromParent = parent === undefined ? null : partsGiven(parent, all);
+  const first = fromParent?.part.name === name ? fromParent.texts[0] : undefined;
+  const text = takes && !outlet && byParent === null ? (first ?? label(name)) : '';
+  // The open example of one a service draws holds the text the run hands the service, as the
+  // service draws it there, in an outlet too.
+  const served = component.stand.service !== undefined && takes && byParent === null;
+  const textOf = (values: Variant['values']): string =>
+    served && values[OPEN_PROP] === true ? label(name) : text;
+  // Where the text stands when the original did not get as far as the slot: in the host itself,
+  // as a directive's content or the template's own slot.
+  const inHost =
+    component.origin.kind === 'directive' ||
+    component.template.some((node) => node.kind === 'slot' && node.name === null);
+  const variants = variantsOf(component);
+  const copy = catalog.component(name) ?? component;
+  const holds = partsHeld(component, all);
+  // Each part as its own original draws it at rest.
+  const rest: Filled = { values: {}, tag: null, children: '', slots: {} };
+  const slots = Object.fromEntries(
+    holds.map(({ slot, part }): [string, string] => {
+      const own = originalOf(catalog.component(part.name) ?? part, rest, catalog, {}, false);
+      return [slot, own.html ?? ''];
+    }),
+  );
+  const parts = byParent === null ? null : partsOf(byParent, catalog);
   const examples = variants.slice(0, MOST).map(({ title, values, tag }, index): Example => {
     const props = [
       ...(tag === null ? [] : [` tag=${JSON.stringify(tag)}`]),
@@ -121,23 +199,31 @@ export function examplesOf(
         ([member, value]) =>
           ` ${names.get(member) ?? member}${value === true ? '' : `={${JSON.stringify(value)}}`}`,
       ),
+      ...holds.map(({ slot, part }) => ` ${slotProp(slot)}={<${part.name} />}`),
     ].join('');
     const shownAs = tag ?? component.host.tags[0] ?? 'div';
-    const filled: Filled = { values, tag, children: escapeText(text), slots: {} };
-    const original = originalOf(component, filled, catalog, given?.[title] ?? {}, false);
+    const own = textOf(values);
+    const filled: Filled = { values, tag, children: parts?.html ?? escapeText(own), slots };
+    const original = originalOf(copy, filled, catalog, given?.[title] ?? {}, false);
     // The text stands in the parts each place of the default slot needs; the original held it
     // there. Places that need different parts can hold no one text.
     const [place = inHost ? shownAs : ''] = original.places;
     const split = new Set(original.places.map((one) => held(one, ''))).size > 1;
-    // The package's own markup holds the same content as the copy.
-    const content = text === '' || split ? '' : held(place, text);
-    const element =
-      content === '' ? `<${name}${props} />` : `<${name}${props}>${content}</${name}>`;
+    // The package's own markup holds the same content as the copy; `mountOf` writes the parts a
+    // parent gives.
+    const content = own === '' || split ? '' : held(place, own);
+    const shown = parts?.code ?? content;
+    const element = shown === '' ? `<${name}${props} />` : `<${name}${props}>${shown}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
     return {
       title,
       code: placed(shownAs, element),
+      imports: [
+        name,
+        ...holds.map(({ part }) => part.name),
+        ...(byParent === null ? [] : [byParent.part.name]),
+      ],
       original: split || original.html === null ? null : placed(shownAs, original.html),
       notCompared: split
         ? 'its content stands where it needs different parts'
@@ -149,7 +235,7 @@ export function examplesOf(
       traced:
         theirs === undefined || split
           ? null
-          : originalOf(component, filled, catalog, theirs.values, true).html,
+          : originalOf(copy, filled, catalog, theirs.values, true).html,
     };
   });
   return { examples, leftOut: variants.slice(MOST).map((variant) => variant.title) };

@@ -2,16 +2,16 @@
 // files of the components its users can reach, as text.
 
 import type { Ir, IrComponent, IrNode, IrOpen, IrState, Rest } from '../ir.ts';
-import { childLists, stateOf } from '../ir.ts';
+import { childLists, OPEN_PROP, stateOf } from '../ir.ts';
 import { type Head, type Host, headsOf, stylesHost } from '../owners.ts';
 import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';
 import type { Example } from './examples.ts';
-import { examplesOf, fillMarker, openValues } from './examples.ts';
-import { type Drawn, type Measured, measuredOf, namedIn, unbound } from './measured.ts';
+import { copyOf, examplesOf, fillMarker, measuredBy, openValues } from './examples.ts';
+import { type Drawn, type Measured, measuredOf, namedIn, openedOf, unbound } from './measured.ts';
 import type { CompiledMount } from './mount.ts';
 import type { Catalog } from './names.ts';
-import { eventName, lookProps, openMembers, propNames, slotProp } from './names.ts';
+import { eventName, lookProps, memberOfKey, openMembers, propNames, slotProp } from './names.ts';
 import { RUNTIME } from './runtime.ts';
 import { takesChildren, viewOf } from './view.ts';
 
@@ -90,6 +90,11 @@ export type CompiledComponent = {
   styledBy: string[];
   /** The declaration's file in the package, for grouping. */
   file: string;
+  /**
+   * It draws only when opened and nothing in the package opens it, so its parts are drawn where it
+   * stands (`stand.trigger` null); absent for every other component.
+   */
+  inPlace?: true;
 };
 
 export type Compiled = {
@@ -210,9 +215,12 @@ function openOf(component: IrComponent): CompiledOpen[] {
   });
 }
 
-/** How the view reads an open member: each way, as `<read by> at <where>`. */
+/**
+ * How the view reads the open member a name of the values file stands for (a call's name stands for
+ * its member): each way, as `<read by> at <where>`.
+ */
 function howRead(component: IrComponent, name: string): string {
-  const entries = component.open.filter((entry) => entry.name === name);
+  const entries = component.open.filter((entry) => entry.name === memberOfKey(name));
   return [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))].join(', ');
 }
 
@@ -239,8 +247,9 @@ function valuesSkeleton(component: IrComponent, examples: Example[]): string | n
  * what they draw or take a sheet from) gets its view, sheet, behaviour skeleton, and, when it is
  * exported, its values skeleton and originals; `values` gives the text of a values file, and
  * `drawn` what the package drew of each example (its index from 0), none before a run. What the
- * package drew the same in every example of a component goes into its view and skeleton; never
- * into its mounts.
+ * package drew the same in every example of a component goes into its view and skeleton, a prop's
+ * value where the examples leave it into the copy's default, and what its instance held once
+ * opened into its view's open state; never into its mounts.
  */
 export function describeIr(
   ir: Ir,
@@ -253,10 +262,21 @@ export function describeIr(
   const all = [...byName.values()];
   const selectors = all.map((one): Sheet => ({ one, heads: headsOf(cssOf(one)) }));
   const owners = ownersOf(all, selectors);
+  // A prop the package's render gave a default where the examples leave it starts there in every
+  // drawing of its component: its view, its own originals and those of the others that draw it.
+  // What its instance held once opened answers in its view's open state.
+  const copies = new Map<string, IrComponent>();
+  const opened = new Map<string, Record<string, unknown>>();
+  for (const component of all) {
+    if (!component.exported || stateOf(component) === 'not-compiled') continue;
+    const theirs = (index: number): Drawn | undefined => drawn?.(component.name, index);
+    copies.set(component.name, copyOf(component, theirs));
+    opened.set(component.name, openedOf(component, measuredBy(component, theirs)));
+  }
   // One that was not compiled has no view: a component that draws it draws its element as it is.
   const catalog: Catalog = {
     component(name) {
-      const found = byName.get(name);
+      const found = copies.get(name) ?? byName.get(name);
       return found === undefined || stateOf(found) === 'not-compiled' ? undefined : found;
     },
     owners: (component) => owners.get(component.name) ?? [],
@@ -272,7 +292,11 @@ export function describeIr(
     const theirs = (index: number): Drawn | undefined => drawn?.(name, index);
     const own = examplesOf(component, catalog, openValues(values(name)), byName, theirs);
     shown.set(name, own);
-    const each = own.examples.map(({ traced }, index) => ({ traced, drawn: theirs(index) }));
+    const each = measuredBy(component, theirs).map(({ set, drawn: one }, index) => ({
+      traced: own.examples[index]?.traced ?? null,
+      drawn: one,
+      open: set[OPEN_PROP] === true,
+    }));
     const facts = unbound(measuredOf(each, named), component);
     if (facts !== undefined) measured.set(name, facts);
   }
@@ -285,11 +309,12 @@ export function describeIr(
     const sheets = [...(cssOf(component) === '' ? [] : [component]), ...catalog.owners(component)];
     const from = `${ir.source.package} ${ir.source.version}, ${component.origin.file}`;
     const view = viewOf(
-      component,
+      copies.get(component.name) ?? component,
       catalog,
       sheets.map((one) => `${one.name}.css`),
       from,
-      measured.get(component.name)?.nodes ?? [],
+      measured.get(component.name),
+      opened.get(component.name) ?? {},
     );
     views.set(component.name, view.code);
     draws.set(
@@ -368,12 +393,12 @@ export function describeIr(
       host: { tags: component.host.tags, role: component.host.attributes.role ?? null },
       controls: controlsOf(component.template),
       scoped: component.scoping !== 'none',
-      props: propsOf(component),
+      props: propsOf(copies.get(name) ?? component),
       pairs: pairsOf(component),
-      examples: own.examples.map(({ title, code, original, notCompared, mount }) => ({
+      examples: own.examples.map(({ title, code, imports, original, notCompared, mount }) => ({
         title,
         code,
-        imports: [name],
+        imports,
         original,
         notCompared,
         mount,
@@ -385,6 +410,7 @@ export function describeIr(
       uses: usesOf(component),
       styledBy: styledBy(component, own.examples),
       file: component.origin.file,
+      ...(component.stand.trigger === null ? { inPlace: true as const } : {}),
     };
   });
 

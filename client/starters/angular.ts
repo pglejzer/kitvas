@@ -1,11 +1,13 @@
 // The starter of an Angular package, bundled with the package's entry points and run in one
-// offline page: it starts the framework once, mounts each example in the source's own markup and
-// hands back what the package drew, as data. The framework is the project's own, handed in beside
-// the package's modules: this file takes only types from it.
+// offline page: it starts the framework once, mounts each example in the source's own markup,
+// opens each one that stands with a trigger marked for pressing or a component marked with the
+// method to call, hands each example a service draws to that service, and hands back what the
+// package drew, as data. The framework is the project's own, handed in beside the package's
+// modules: this file takes only types from it.
 
 import type * as Core from '@angular/core';
 import type * as Platform from '@angular/platform-browser';
-import { SCOPE_MARK } from '../../src/checks/domain/kit/original-page.ts';
+import { OPEN_MARK, PRESS_MARK, SCOPE_MARK } from '../../src/checks/domain/kit/original-page.ts';
 import type {
   ReferenceDrawn,
   ReferenceExample,
@@ -21,7 +23,10 @@ type Read = ReferenceExample['reads'][number];
  * Where an example stands and the class its values are read from, or the package's own words
  * when it did not mount.
  */
-type Stood = { host: Element; type: Core.Type<object> | undefined } | { why: string };
+type Stood = Standing | { why: string };
+type Standing = { host: Element; type: Core.Type<object> | undefined };
+/** The page's framework, its application, and the host of every example. */
+type Page = { core: typeof Core; app: Core.ApplicationRef; hosts: Element[] };
 
 /** How long the framework's stable signal is waited for. */
 const STABLE_MS = 5000;
@@ -30,7 +35,12 @@ const WHY_MAX = 200;
 const DEPTH = 4;
 /** The attributes the framework writes only for a person who debugs. */
 const DEBUG = 'ng-reflect-';
-const NO_ROOT = `the example drew no element with ${SCOPE_MARK}`;
+const DREW_NOTHING = 'pressing its trigger drew nothing';
+const OPENED_NOTHING = 'opening it drew nothing';
+const NO_PART = 'the package drew no element of the component';
+const NO_METHOD = 'the package has no such method to open it with';
+/** The segment of a field's path that stands for each item of a list. */
+const EACH = '[]';
 /** A member that is no data: it gets no entry. */
 const NONE = Symbol('none');
 
@@ -101,25 +111,36 @@ function dataOf(value: unknown, depth: number): unknown {
   return data;
 }
 
-/** Only the asked fields of an object that is no data as a whole, each nested by its path. */
-function pickedOf(value: object, fields: string[][]): Record<string, unknown> {
-  const picked: Record<string, unknown> = {};
-  for (const path of fields) {
-    let at: unknown = value;
-    for (const name of path) at = isRecord(at) ? at[name] : undefined;
-    const leaf = dataOf(at, DEPTH);
-    const last = path.at(-1);
-    if (leaf === NONE || last === undefined) continue;
-    let into = picked;
-    for (const name of path.slice(0, -1)) {
-      const held = into[name];
-      const inner = isRecord(held) ? held : {};
-      into[name] = inner;
-      into = inner;
-    }
-    into[last] = leaf;
+/**
+ * The asked fields of a value, each nested by its path (`paths`): a field that is no data is left
+ * out, and one the value lacks is null. `[]` in a path stands for each item of a list: the list
+ * keeps each item picked so, and a path without it asks nothing of a list. NONE when nothing is.
+ */
+function fieldsIn(value: unknown, paths: string[][]): unknown {
+  if (paths.some((path) => path.length === 0)) return dataOf(value, DEPTH);
+  if (Array.isArray(value)) {
+    const each = paths.flatMap(([first, ...rest]) => (first === EACH ? [rest] : []));
+    if (each.length === 0) return NONE;
+    const items = Array.from(value, (item: unknown) => fieldsIn(item, each));
+    return items.map((item) => (item === NONE ? null : item));
   }
-  return picked;
+  const record = isRecord(value) ? value : {};
+  const picked: Record<string, unknown> = {};
+  for (const name of new Set(paths.map(([first = '']) => first))) {
+    const rest = paths.flatMap(([first, ...more]) => (first === name ? [more] : []));
+    const inner = fieldsIn(record[name], rest);
+    if (inner !== NONE) picked[name] = inner;
+  }
+  return Object.keys(picked).length === 0 ? NONE : picked;
+}
+
+/**
+ * Only the asked fields of a value that is no data as a whole (`fieldsIn`); an object with none
+ * that is data is an object with nothing in it.
+ */
+function pickedOf(value: object, fields: string[][]): unknown {
+  const picked = fieldsIn(value, fields);
+  return picked === NONE && !Array.isArray(value) ? {} : picked;
 }
 
 /** One member of the instance as data; NONE when it is none. */
@@ -141,7 +162,7 @@ function memberOf(core: typeof Core, instance: object, { member, fields, args }:
   }
 }
 
-/** Each value asked of the component that stands on the root, by its member. */
+/** Each value asked of the component that stands on the root, by the name it is asked under. */
 function valuesOf(
   core: typeof Core,
   type: Core.Type<object> | undefined,
@@ -158,26 +179,254 @@ function valuesOf(
   if (!instance) return values;
   for (const read of reads) {
     const value = memberOf(core, instance, read);
-    if (value !== NONE) values[read.member] = value;
+    if (value !== NONE) values[read.as] = value;
   }
   return values;
 }
 
-/** The root's markup without the attributes written only for debugging. */
-function markupOf(root: Element): string {
+/**
+ * The root's markup without the attributes written only for debugging. Each input and option holds
+ * its live state as its attribute (`checked`, `selected`): a property binding sets only the
+ * property, and the markup is written from the attributes. `unwrapped`, an element inside the
+ * root, stands as what it holds.
+ */
+function markupOf(root: Element, unwrapped?: Element): string {
   const copy = root.cloneNode(true) as Element;
-  for (const element of [copy, ...copy.querySelectorAll('*')]) {
+  // The copy's elements stand in the same order as the live ones.
+  const live = [root, ...root.querySelectorAll('*')];
+  const copied = [copy, ...copy.querySelectorAll('*')];
+  for (const [at, element] of copied.entries()) {
     for (const name of element.getAttributeNames()) {
       if (name.startsWith(DEBUG)) element.removeAttribute(name);
     }
+    const own = live[at];
+    if (own instanceof HTMLInputElement) element.toggleAttribute('checked', own.checked);
+    else if (own instanceof HTMLOptionElement) element.toggleAttribute('selected', own.selected);
   }
+  const inner = unwrapped === undefined ? undefined : copied[live.indexOf(unwrapped)];
+  if (inner !== undefined && inner !== copy) inner.replaceWith(...inner.childNodes);
   return copy.outerHTML;
+}
+
+/** Markup with the scope mark of `name` on its first element. */
+const withMark = (html: string, name: string): string =>
+  html.replace(/^<[^\s/>]+/, (tag) => `${tag} ${SCOPE_MARK}="${name}"`);
+
+/** Waits for the page to settle: the framework's stable signal, at most STABLE_MS, then a frame. */
+async function settle(app: Core.ApplicationRef): Promise<void> {
+  const waited = new Promise((resolve) => setTimeout(resolve, STABLE_MS));
+  await Promise.race([app.whenStable(), waited]);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** The example a press opens: its host, its component's element and the trigger pressed. */
+type Pressed = { host: Element; root: Element; trigger: Element };
+
+/**
+ * What a press drew: the outermost elements new since `before` that a template of the package drew,
+ * wherever the package put them (at the end of the page, or beside the trigger in the example), but
+ * in no other example, the component's own element or the trigger. A pane the package's code made
+ * around them has no component that draws it, so it is left out.
+ */
+function drawnBy(page: Page, before: Set<Element>, pressed: Pressed): Element[] {
+  const others = page.hosts.filter((host) => host !== pressed.host);
+  const pressDrew = (one: Element): boolean => {
+    if (before.has(one) || pressed.root.contains(one) || pressed.trigger.contains(one)) {
+      return false;
+    }
+    if (others.some((host) => host.contains(one))) return false;
+    const owner: unknown = page.core.getDebugNode(one)?.componentInstance;
+    return owner !== undefined && owner !== null;
+  };
+  const fresh = [...document.body.querySelectorAll('*')].filter(pressDrew);
+  const kept = new Set(fresh);
+  return fresh.filter((one) => {
+    for (let up = one.parentElement; up !== null; up = up.parentElement) {
+      if (kept.has(up)) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * What an example drew at rest, read on its root, or why it drew nothing. One with no root is a
+ * part another component draws, found in what its example drew (`partOf`); when that one stands to
+ * be opened, opening finds it again (`calledOf`, `pressedOf`).
+ */
+function drawnOf(page: Page, example: ReferenceExample, stood: Stood): ReferenceDrawn {
+  const { key, reads } = example;
+  if ('why' in stood) return { key, state: 'refused', why: stood.why };
+  const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
+  if (root === null) return partOf(page, example, [stood.type, undefined], [new Set(), stood.host]);
+  const values = valuesOf(page.core, stood.type, root, reads);
+  return { key, state: 'drawn', html: markupOf(root), values };
+}
+
+/**
+ * What opening an example drew since `before`, `trigger` being what opened it. With a root, what
+ * opening its component drew (`drawnBy`), in order, the first element carrying its mark: the
+ * component's own element stays out, as its sheet may hide it where it stands; its values are read
+ * once opened, and `why` refuses it when it drew nothing. With none, the example is of a part
+ * another component's opening draws, found in what it drew (`partOf`).
+ */
+function openedOf(
+  page: Page,
+  example: ReferenceExample,
+  stood: Standing,
+  [before, trigger]: [Set<Element>, Element],
+  why: string,
+): ReferenceDrawn {
+  const { key, reads } = example;
+  const { host, type } = stood;
+  const root = host.querySelector(`[${SCOPE_MARK}]`);
+  if (root === null) return partOf(page, example, [type, undefined], [before, host]);
+  const drawn = drawnBy(page, before, { host, root, trigger });
+  if (drawn.length === 0) return { key, state: 'refused', why };
+  const [first = '', ...others] = drawn.map((one) => markupOf(one));
+  const html = [withMark(first, root.getAttribute(SCOPE_MARK) ?? ''), ...others].join('');
+  return { key, state: 'drawn', html, values: valuesOf(page.core, type, root, reads) };
+}
+
+/**
+ * An example opened as a person opens it: its trigger focused, then clicked; its original is what
+ * the press drew (`openedOf`).
+ */
+async function pressedOf(
+  page: Page,
+  example: ReferenceExample,
+  stood: Standing,
+  trigger: HTMLElement,
+): Promise<ReferenceDrawn> {
+  const before = new Set(document.body.querySelectorAll('*'));
+  trigger.focus();
+  trigger.click();
+  await settle(page.app);
+  return openedOf(page, example, stood, [before, trigger], DREW_NOTHING);
+}
+
+/** Whether the element holds an instance of `type`, or stands inside one that does. */
+function holds(page: Page, one: Element, type: Core.Type<object>): boolean {
+  try {
+    return Boolean(page.core.getDebugNode(one)?.injector.get(type, null, { optional: true }));
+  } catch {
+    // An element the framework cannot answer for holds none.
+    return false;
+  }
+}
+
+/**
+ * The outermost element new since `before`, in no example but `host`'s (null: in none), that holds
+ * an instance of `type`: the first in the page's order, as one inside it comes after it.
+ */
+function partIn(
+  page: Page,
+  before: Set<Element>,
+  host: Element | null,
+  type: Standing['type'],
+): Element | undefined {
+  const others = page.hosts.filter((one) => one !== host);
+  return [...document.body.querySelectorAll('*')].find(
+    (one) =>
+      !before.has(one) &&
+      !others.some((other) => other.contains(one)) &&
+      type !== undefined &&
+      holds(page, one, type),
+  );
+}
+
+/**
+ * A part's own element in what opening drew, marked as the component the example is of (its first
+ * import), with what the run made for it (`made`) standing as what it holds; its values are read
+ * on its own instance.
+ */
+function partOf(
+  page: Page,
+  { key, imports, reads }: ReferenceExample,
+  [type, made]: [Standing['type'], Core.Type<object> | undefined],
+  [before, host]: [Set<Element>, Element | null],
+): ReferenceDrawn {
+  const part = partIn(page, before, host, type);
+  if (part === undefined) return { key, state: 'refused', why: NO_PART };
+  const holder =
+    made === undefined
+      ? undefined
+      : [...part.querySelectorAll('*')].find(
+          (one) => page.core.getDebugNode(one)?.componentInstance instanceof made,
+        );
+  const html = withMark(markupOf(part, holder), imports[0]?.name ?? '');
+  return { key, state: 'drawn', html, values: valuesOf(page.core, type, part, reads) };
+}
+
+/** Calls the method `method` of `instance` with `args`; false when it has none. */
+function called(instance: unknown, method: string, args: unknown[]): boolean {
+  const own: unknown = isRecord(instance) ? instance[method] : undefined;
+  if (typeof own !== 'function') return false;
+  Reflect.apply(own, instance, args);
+  return true;
+}
+
+/**
+ * An example opened as the package's own code opens it: the method the mark names called on the
+ * marked component, a throw refused with its first line; its original is what the call drew
+ * (`openedOf`).
+ */
+async function calledOf(
+  page: Page,
+  example: ReferenceExample,
+  stood: Standing,
+  marked: Element,
+): Promise<ReferenceDrawn> {
+  const { key } = example;
+  const before = new Set(document.body.querySelectorAll('*'));
+  try {
+    const instance: unknown = page.core.getDebugNode(marked)?.componentInstance;
+    if (!called(instance, marked.getAttribute(OPEN_MARK) ?? '', []))
+      return { key, state: 'refused', why: NO_METHOD };
+  } catch (cause) {
+    return { key, state: 'refused', why: firstLine(cause) };
+  }
+  await settle(page.app);
+  return openedOf(page, example, stood, [before, marked], OPENED_NOTHING);
+}
+
+/**
+ * An example a service draws: the service's method given the example's markup, as text or as the
+ * template of a component the run makes for it, a throw refused with its first line. Its original
+ * is the component's own element in what the service drew (`partOf`), the made component standing
+ * as what it holds.
+ */
+async function servedOf(
+  page: Page,
+  modules: Modules,
+  example: ReferenceExample,
+  service: NonNullable<ReferenceExample['service']>,
+): Promise<ReferenceDrawn> {
+  const { key, markup, imports } = example;
+  const own = imports[0];
+  const type = own && (modules[own.from]?.[own.name] as Core.Type<object> | undefined);
+  const before = new Set(document.body.querySelectorAll('*'));
+  let made: Core.Type<object> | undefined;
+  try {
+    const token = modules[service.from]?.[service.name] as Core.Type<object>;
+    const instance: unknown = page.app.injector.get(token);
+    if (service.gives === 'content')
+      made = page.core.Component({ standalone: true, template: markup })(class {});
+    if (!called(instance, service.method, [made ?? markup]))
+      return { key, state: 'refused', why: NO_METHOD };
+  } catch (cause) {
+    return { key, state: 'refused', why: firstLine(cause) };
+  }
+  await settle(page.app);
+  return partOf(page, example, [type, made], [before, null]);
 }
 
 /**
  * Starts the framework once with what the package's own provider functions give, mounts every
- * example in order, waits once for the page to settle and reads each root. `framework` and
- * `modules` are the page's modules by the name they are imported under.
+ * example a service does not draw, in order, waits once for the page to settle and reads each root.
+ * Then it opens, one at a time, so what opening draws is that example's: each example a service
+ * draws through the service, each that stands with a component marked with a method by calling it,
+ * and each that stands with a trigger marked for pressing by pressing it. `framework` and `modules`
+ * are the page's modules by the name they are imported under.
  */
 export async function start(
   framework: Modules,
@@ -191,19 +440,33 @@ export async function start(
   const app = await platform.createApplication({ providers: packageProviders(modules) });
   const mounted = input.examples.map((example) => ({
     example,
-    stood: mount(core, app, modules, example),
+    stood: example.service === undefined ? mount(core, app, modules, example) : null,
   }));
-  const waited = new Promise((resolve) => setTimeout(resolve, STABLE_MS));
-  await Promise.race([app.whenStable(), waited]);
-  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await settle(app);
+  const page: Page = {
+    core,
+    app,
+    hosts: mounted.flatMap(({ stood }) => (stood === null || 'why' in stood ? [] : [stood.host])),
+  };
 
-  const examples = mounted.map(({ example: { key, reads }, stood }): ReferenceDrawn => {
-    if ('why' in stood) return { key, state: 'refused', why: stood.why };
-    const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
-    if (root === null) return { key, state: 'refused', why: NO_ROOT };
-    const values = valuesOf(core, stood.type, root, reads);
-    return { key, state: 'drawn', html: markupOf(root), values };
-  });
+  // An example a service draws stands nowhere: what it drew is read once the service drew it.
+  const examples = mounted.map(
+    ({ example, stood }): ReferenceDrawn =>
+      stood === null
+        ? { key: example.key, state: 'refused', why: NO_PART }
+        : drawnOf(page, example, stood),
+  );
+  for (const [at, { example, stood }] of mounted.entries()) {
+    // One at a time: the next one starts from what this one drew.
+    if (example.service !== undefined)
+      examples[at] = await servedOf(page, modules, example, example.service);
+    if (stood === null || 'why' in stood) continue;
+    const marked = stood.host.querySelector(`[${OPEN_MARK}]`);
+    const trigger = stood.host.querySelector(`[${PRESS_MARK}]`);
+    if (marked !== null) examples[at] = await calledOf(page, example, stood, marked);
+    else if (trigger instanceof HTMLElement)
+      examples[at] = await pressedOf(page, example, stood, trigger);
+  }
   const sheets = [...document.querySelectorAll('style')].filter((sheet) => !before.has(sheet));
   return { examples, css: sheets.map((sheet) => sheet.textContent ?? '').join('\n') };
 }

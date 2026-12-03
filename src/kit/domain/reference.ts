@@ -77,11 +77,12 @@ export function requestOf(
     technology: compiled.reference.technology,
     entries: compiled.reference.entries,
     styles,
-    examples: keyed(compiled).map(({ key, example }) => ({
+    examples: keyed(compiled).map(({ key, example: { mount } }) => ({
       key,
-      markup: example.mount.markup,
-      imports: example.mount.imports,
-      reads: example.mount.reads,
+      markup: mount.markup,
+      imports: mount.imports,
+      reads: mount.reads,
+      ...(mount.service === undefined ? {} : { service: mount.service }),
     })),
   };
 }

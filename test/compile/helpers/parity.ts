@@ -31,6 +31,8 @@ const NAMESPACE = 'compiled';
 
 /** The properties every element of a page has: a view asks its element which bound names it holds. */
 const ON_EVERY_ELEMENT = { id: '', title: '', lang: '', dir: '', hidden: false, tabIndex: -1 };
+/** What a fresh element of a tag holds beyond those, as far as a test asks it. */
+const ON_TAG: Record<string, Record<string, unknown>> = { input: { indeterminate: false } };
 
 /** The globals a CommonJS bundle reads, and the page's document as far as a view asks it. */
 type Box = {
@@ -94,7 +96,7 @@ export async function drawCopy(
       if (!PACKAGES.has(id)) throw new Error(`The copy imports ${id}, which the test lacks`);
       return PACKAGES.get(id);
     },
-    document: { createElement: () => ({ ...ON_EVERY_ELEMENT }) },
+    document: { createElement: (tag) => ({ ...ON_EVERY_ELEMENT, ...ON_TAG[tag] }) },
   };
   runInNewContext(built.outputFiles[0]?.text ?? '', box);
   const drawn = box.module.exports.default;

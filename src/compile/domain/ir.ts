@@ -5,6 +5,13 @@
 /** The name an expression reads the host element's tag by (lower case): `$tag === 'a'`. */
 export const HOST_TAG = '$tag';
 
+/**
+ * The prop a component a trigger opens gains (`stand.trigger`): true draws the parts its template
+ * holds. A component a service draws gains it too (`stand.service`): true is the state the service
+ * draws it in. It is no input of the package, so no stand gives it.
+ */
+export const OPEN_PROP = 'open';
+
 export type Ir = {
   source: { package: string; version: string };
   /** The front end that read the package. */
@@ -41,7 +48,12 @@ export type IrComponent = {
   events: { name: string; source: string }[];
   /** Two-way pairs (W38): one value bound both ways. */
   state: { prop: string; event: string }[];
-  slots: { name: string | null; select: string | null }[];
+  /**
+   * The default slot (`name` null) and the named ones. `outlet`: the default slot is an outlet
+   * (rule 10), which draws what the parent builds there; what stands inside the element is never
+   * drawn there.
+   */
+  slots: { name: string | null; select: string | null; outlet?: true }[];
   template: IrNode[];
   styles: string[];
   scoping: 'none' | 'emulated' | 'shadow';
@@ -66,6 +78,45 @@ export type IrComponent = {
     gives: Record<string, [string, string]>;
     /** The component of the package it must stand in, by name; null when it stands alone. */
     inside: string | null;
+    /**
+     * Only for a component whose template is parts it draws somewhere else: the directive of the
+     * package a person opens it with, by name, and the prop of that directive that takes it; null
+     * when none does, so its parts are drawn where it stands.
+     */
+    trigger?: { name: string; input: string } | null;
+    /**
+     * Only for a component that has a trigger and whose class declares a method named like the
+     * open state that asks for no argument: that method's name. The run calls it once the trigger
+     * stands, and presses nothing.
+     */
+    call?: string;
+    /**
+     * Only for a component no template draws and the code of another component's class does: the
+     * first such component that has an open state, by name. The run opens that one, and finds this
+     * one in what opening drew.
+     */
+    within?: string;
+    /**
+     * Only for a component a service of the package draws: the service, by name, the module that
+     * offers it, its method that draws the component, and what the method is given: the example's
+     * text, or the example's content as a component of the run.
+     */
+    service?: { name: string; from: string; method: string; gives: 'text' | 'content' };
+    /**
+     * Only for a component that draws a part for each item of a list, from a definition its content
+     * holds: that directive, the part it holds, and the prop the list is given by, each by name.
+     */
+    defines?: { definition: string; part: string; data: string };
+    /**
+     * Only for a component whose class throws when it starts without a prop: that prop, by name,
+     * with the script literal it is given.
+     */
+    starts?: Record<string, string>;
+    /**
+     * Only for a component whose content query asks for a component of the package, and whose class
+     * sets a member its drawing reads from what that query holds: that component's name.
+     */
+    asks?: string;
   };
 };
 

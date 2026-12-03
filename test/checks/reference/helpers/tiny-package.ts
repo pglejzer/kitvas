@@ -22,7 +22,7 @@ export const STARTED = [
 ];
 
 /** What those packages ask of a project. */
-const BESIDE = ['rxjs', 'tslib'];
+export const BESIDE = ['rxjs', 'tslib'];
 
 /** The sheet of the kit the project holds (`source.styles`): Sass, so it must be compiled. */
 export const TINY_SHEET = 'src/theme.scss';
@@ -33,25 +33,33 @@ export const TINY_GAP = '12px';
 /** What `TinyCrumb` throws when it stands alone: a first line over 200 characters, then a second. */
 export const CRUMB_WORDS = `wd-crumb must stand in a wd-crumbs: ${'put it inside one. '.repeat(12)}\nRead the guide of crumbs.`;
 
-const frameworkVersion = (): string => {
+/** The version of the framework kitvas's node_modules hold, which the packages declare. */
+export const frameworkVersion = (): string => {
   const file = join(PLUGIN_ROOT, 'node_modules', ...'@angular/core'.split('/'), 'package.json');
-  const json = JSON.parse(readFileSync(file, 'utf8'));
+  const json: unknown = JSON.parse(readFileSync(file, 'utf8'));
   if (typeof json !== 'object' || json === null || !('version' in json)) return '';
   return typeof json.version === 'string' ? json.version : '';
 };
 
-/** The factory declaration every component class carries. */
-const factory = (name: string, version: string): string =>
+/** The factory declaration a class of `kind` carries: the invented packages' classes share it. */
+export const factory = (
+  name: string,
+  version: string,
+  kind: 'Component' | 'Directive' | 'Injectable',
+): string =>
   `static ɵfac = i0.ɵɵngDeclareFactory({
     minVersion: '12.0.0',
     version: '${version}',
     ngImport: i0,
     type: ${name},
     deps: [],
-    target: i0.ɵɵFactoryTarget.Component,
+    target: i0.ɵɵFactoryTarget.${kind},
   });`;
 
-/** A button with a text input and a class only its running code sets, and a part with a scoped sheet. */
+/**
+ * A button with a text input and a class only its running code sets, a part with a scoped sheet,
+ * and a choice whose radio and option a property binding checks and selects.
+ */
 const button = (version: string): string => String.raw`import * as i0 from '@angular/core';
 import { ElementRef, inject, input } from '@angular/core';
 
@@ -60,7 +68,7 @@ class TinyButton {
   constructor() {
     inject(ElementRef).nativeElement.classList.add('wd-button--ready');
   }
-  ${factory('TinyButton', version)}
+  ${factory('TinyButton', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '17.1.0',
     version: '${version}',
@@ -88,7 +96,7 @@ class TinyButton {
 }
 
 class TinyBadge {
-  ${factory('TinyBadge', version)}
+  ${factory('TinyBadge', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
     version: '${version}',
@@ -103,7 +111,25 @@ class TinyBadge {
   });
 }
 
-export { TinyBadge, TinyButton };
+class TinyChoice {
+  picked = true;
+  ${factory('TinyChoice', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyChoice,
+    isStandalone: true,
+    selector: 'wd-choice',
+    host: { classAttribute: 'wd-choice' },
+    ngImport: i0,
+    template:
+      '<input type="radio" class="wd-choice__radio" [checked]="picked"><select class="wd-choice__size"><option>Small</option><option [selected]="picked">Large</option></select>',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
+export { TinyBadge, TinyButton, TinyChoice };
 `;
 
 /** A part that needs its parent, and a component that throws its own words when it stands alone. */
@@ -112,7 +138,7 @@ import { InjectionToken, inject } from '@angular/core';
 
 class TinyList {
   tone = 'calm';
-  ${factory('TinyList', version)}
+  ${factory('TinyList', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
     version: '${version}',
@@ -129,7 +155,7 @@ class TinyList {
 
 class TinyListItem {
   list = inject(TinyList);
-  ${factory('TinyListItem', version)}
+  ${factory('TinyListItem', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
     version: '${version}',
@@ -155,7 +181,7 @@ class TinyCrumb {
       throw new Error(${JSON.stringify(CRUMB_WORDS)});
     }
   }
-  ${factory('TinyCrumb', version)}
+  ${factory('TinyCrumb', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
     version: '${version}',
@@ -174,9 +200,10 @@ export { TINY_CRUMBS, TinyCrumb, TinyList, TinyListItem };
 `;
 
 /**
- * A component that needs what a provider function with no argument gives. A second such function
- * turns on the attributes the framework writes for debugging, and a third takes an argument, so
- * it is no function to call at the start.
+ * A component that needs what a provider function with no argument gives, and has an input its
+ * constructor sets from those options. A second such function turns on the attributes the
+ * framework writes for debugging, and a third takes an argument, so it is no function to call at
+ * the start.
  */
 const hint = (version: string): string => `import * as i0 from '@angular/core';
 import {
@@ -204,13 +231,18 @@ function provideTinyTone(tone) {
 class TinyHint {
   settings = inject(TINY_SETTINGS);
   toned = inject(TINY_TONE, { optional: true }) !== null;
-  ${factory('TinyHint', version)}
+  size;
+  constructor() {
+    this.size = this.settings.size;
+  }
+  ${factory('TinyHint', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
     version: '${version}',
     type: TinyHint,
     isStandalone: true,
     selector: 'wd-hint',
+    inputs: { size: 'size' },
     host: {
       properties: {
         'class.wd-hint--small': 'settings.size === "small"',
@@ -236,8 +268,9 @@ export {
 `;
 
 /**
- * A component with members of every kind a read may meet, one of them measured in the page, and a
- * component that asks the network and keeps the framework waiting for the answer.
+ * A component with members of every kind a read may meet, one of them measured in the page and one
+ * a method its template calls with two sets of arguments, and a component that asks the network
+ * and keeps the framework waiting for the answer.
  */
 const gauge = (version: string): string => String.raw`import * as i0 from '@angular/core';
 import { PendingTasks, inject, input, signal } from '@angular/core';
@@ -271,7 +304,7 @@ class TinyGauge {
   floats(which) {
     return which === 'label' && this.level > 2;
   }
-  ${factory('TinyGauge', version)}
+  ${factory('TinyGauge', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '14.0.0',
     version: '${version}',
@@ -281,7 +314,7 @@ class TinyGauge {
     host: { classAttribute: 'wd-gauge' },
     ngImport: i0,
     template:
-      "<span class=\"wd-gauge__label\" [class.wd-gauge__label--floats]=\"floats('label')\">{{ label() }}</span>",
+      "<span class=\"wd-gauge__label\" [class.wd-gauge__label--floats]=\"floats('label')\" [class.wd-gauge__label--hint]=\"floats('hint')\">{{ label() }}</span>",
     isInline: true,
     encapsulation: i0.ViewEncapsulation.None,
   });
@@ -301,7 +334,7 @@ class TinyPing {
       }
     });
   }
-  ${factory('TinyPing', version)}
+  ${factory('TinyPing', version, 'Component')}
   static ɵcmp = i0.ɵɵngDeclareComponent({
     minVersion: '17.1.0',
     version: '${version}',

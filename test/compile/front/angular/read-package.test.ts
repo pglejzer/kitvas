@@ -65,6 +65,34 @@ test('a field nothing sets or queries is an unset state', () => {
   assert.equal(tab.states._body, undefined);
 });
 
+test('a field the first hook sets before the first draw is no state at its first value, and one a later hook sets is', () => {
+  // The framework calls `ngOnInit` once before the first draw, as it does the constructor;
+  // `ngAfterViewInit` runs after it.
+  const module = [
+    declaration(
+      'class TinyEarly',
+      'Component',
+      drawn('wd-early', '<span class="wd-early"></span>'),
+      [
+        '_early = false;',
+        '_late = false;',
+        'ngOnInit() {',
+        '  this._early = this.compute();',
+        '}',
+        'ngAfterViewInit() {',
+        '  this._late = this.compute();',
+        '}',
+      ],
+    ),
+    'export { TinyEarly };',
+    '',
+  ].join('\n');
+  const early = declared('TinyEarly', readPackage(inline('wd-early', module), []));
+  assert.equal(early.states._early, undefined);
+  assert.equal(early.constants._early, undefined);
+  assert.equal(early.states._late, 'false');
+});
+
 test('inputs a class inherits from a base are its inputs', () => {
   const kinds = (one: Declared) => one.inputs.map(({ name, kind }) => ({ name, kind }));
   assert.deepEqual(kinds(declared('TinyCard')), [

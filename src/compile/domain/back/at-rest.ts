@@ -4,6 +4,7 @@
 
 import type { IrComponent, IrExpr } from '../ir.ts';
 import { stringOf } from '../string-literal.ts';
+import { callKey, callSets } from './names.ts';
 
 /** A part of an example whose value would be a guess: the example has no original. */
 export class NotCompared extends Error {}
@@ -12,10 +13,10 @@ export class NotCompared extends Error {}
 export class NeverCompared extends NotCompared {}
 
 /**
- * The example's own open members: the values file's entries, the members read in the order read,
- * and the arguments each method of the class was called with.
+ * The example's own open members: the values file's entries, and the names read in the order read
+ * (a member's, or a call's when its member is called with several sets of arguments).
  */
-export type Open = { given: Record<string, unknown>; read: string[]; calls: Map<string, string> };
+export type Open = { given: Record<string, unknown>; read: string[] };
 
 /** What an expression is read in. */
 export type Scope = {
@@ -27,12 +28,16 @@ export type Scope = {
   open: Open | null;
 };
 
-/** A prop's first value, from its text in the source: a string's escapes read as the source does. */
+/**
+ * A prop's first value, from its text in the source: a string's escapes read as the source does. A
+ * block comment before it (the note a default the package's render measured has) is no part of it.
+ */
 export function literal(text: string | null): unknown {
   if (text === null) return undefined;
-  if (text === 'true' || text === 'false') return text === 'true';
-  if (text === 'null') return null;
-  return /^-?\d/.test(text) ? Number(text) : (stringOf(text) ?? text);
+  const bare = text.replace(/^\/\*[\s\S]*?\*\/\s*/, '');
+  if (bare === 'true' || bare === 'false') return bare === 'true';
+  if (bare === 'null') return null;
+  return /^-?\d/.test(bare) ? Number(bare) : (stringOf(bare) ?? bare);
 }
 
 function loose(a: unknown, b: unknown): boolean {
@@ -108,16 +113,17 @@ function argument(scope: Scope, name: string, arg: IrExpr): unknown {
 
 /**
  * A method of the class called at rest (`_floats('label')`): its entry is what it returns in this
- * example, so the example calls it with one set of arguments only.
+ * example. One the look calls with several sets of arguments has an entry for each call, under the
+ * call (`callKey`).
  */
 function method(scope: Scope, callee: Extract<IrExpr, { kind: 'read' }>, args: IrExpr[]): unknown {
+  const sets = callSets(scope.component).get(callee.name);
+  if ((sets?.length ?? 0) > 1) {
+    const values = args.map((arg) => argument(scope, callee.name, arg));
+    return member(scope, callKey(callee.name, values));
+  }
   const result = valueAtRest(scope, callee);
-  const key = JSON.stringify(args.map((arg) => argument(scope, callee.name, arg)));
-  const calls = scope.open?.calls;
-  if (calls === undefined) return result;
-  if ((calls.get(callee.name) ?? key) !== key)
-    throw new NeverCompared(`${callee.name} called with differing arguments`);
-  calls.set(callee.name, key);
+  for (const arg of args) argument(scope, callee.name, arg);
   return result;
 }
 

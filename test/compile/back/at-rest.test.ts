@@ -119,11 +119,46 @@ test('a method of the class called with an argument waits for its entry, and the
   assert.deepEqual(Object.keys(examples['At rest'] ?? {}).sort(), ['_floats', '_ready']);
 });
 
-test('one method called with differing arguments in one example leaves it not compared, with the reason', () => {
-  const atRest = atRestWith(FORWARD, { _forwards: true });
-  assert.equal(atRest.original, null);
-  assert.match(atRest.notCompared ?? '', /differing arguments/);
-  assert.ok((atRest.notCompared ?? '').includes('_forwards'), atRest.notCompared ?? '');
+/** The entries of Forward's two calls: each set of arguments under its call. */
+const TOUCHED = '_forwards("touched")';
+const DIRTY = '_forwards("dirty")';
+
+test('one method called with two sets of arguments takes the entry of each call as its result', () => {
+  const touched = atRestWith(FORWARD, { [TOUCHED]: true, [DIRTY]: false });
+  assert.equal(touched.notCompared, null);
+  const one = touched.original ?? '';
+  assert.match(one, /\bwd-forward-touched\b/);
+  assert.doesNotMatch(one, /\bwd-forward-dirty\b/);
+  assert.doesNotMatch(one, /\bwd-forward-mark\b/, 'the element the second call decides');
+
+  const dirty = atRestWith(FORWARD, { [TOUCHED]: false, [DIRTY]: true });
+  assert.equal(dirty.notCompared, null);
+  const other = dirty.original ?? '';
+  assert.doesNotMatch(other, /\bwd-forward-touched\b/);
+  assert.match(other, /\bwd-forward-dirty\b/);
+  assert.match(other, /<span class="wd-forward-mark"><\/span>/);
+});
+
+test('a method called with two sets of arguments waits for an entry of each, and the skeleton names each call', () => {
+  const compiled = describeIr(irOf([FORWARD]), noValues);
+  const [atRest] = componentOf(compiled, 'Forward').examples;
+  assert.equal(atRest?.original, null);
+  assert.equal(atRest?.notCompared, 'open values not filled');
+  const skeleton = compiled.files.find((file) => file.path === 'components/Forward.values.json');
+  assert.ok(skeleton, 'the values file is written');
+  const parsed: unknown = JSON.parse(skeleton.text);
+  const examples = parsed as Record<string, Record<string, unknown>>;
+  const entries = examples['At rest'] ?? {};
+  assert.deepEqual(Object.keys(entries).sort(), [DIRTY, TOUCHED]);
+  // Each holds the marker, saying how the view reads the member.
+  for (const entry of Object.values(entries)) {
+    const marker = entry as Record<string, unknown>;
+    assert.deepEqual(Object.keys(marker), ['$fill']);
+    assert.match(String(marker.$fill), /class at host/);
+  }
+  // One entry only, or the member's own name: a call still waits for its value.
+  assert.equal(atRestWith(FORWARD, { [TOUCHED]: true }).notCompared, 'open values not filled');
+  assert.equal(atRestWith(FORWARD, { _forwards: true }).notCompared, 'open values not filled');
 });
 
 test('a method called with an argument the original cannot read leaves the example not compared, with the reason', () => {
@@ -133,20 +168,13 @@ test('a method called with an argument the original cannot read leaves the examp
 });
 
 test('an example no value can make comparable keeps its reason, and the values file asks nothing of it', () => {
-  const cases: [IrComponent, RegExp][] = [
-    [FORWARD, /differing arguments/],
-    [UNWRAP, /argument|not read/],
-  ];
-  for (const [component, reason] of cases) {
-    const compiled = describeIr(irOf([component]), noValues);
-    const [atRest] = componentOf(compiled, component.name).examples;
-    assert.equal(atRest?.original, null, component.name);
-    assert.match(atRest?.notCompared ?? '', reason);
-    const path = `components/${component.name}.values.json`;
-    assert.equal(
-      compiled.files.some((file) => file.path === path),
-      false,
-      `${component.name}: no values file`,
-    );
-  }
+  const compiled = describeIr(irOf([UNWRAP]), noValues);
+  const [atRest] = componentOf(compiled, 'Unwrap').examples;
+  assert.equal(atRest?.original, null);
+  assert.match(atRest?.notCompared ?? '', /argument|not read/);
+  assert.equal(
+    compiled.files.some((file) => file.path === 'components/Unwrap.values.json'),
+    false,
+    'no values file',
+  );
 });

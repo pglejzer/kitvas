@@ -99,7 +99,9 @@ const PROPERTY: Record<string, string> = { for: 'htmlFor', class: 'className', r
 
 /**
  * Bound properties of the element; \`ariaLabel\` is the attribute \`aria-label\`. A name the element
- * does not have is an input of a directive on it, which draws nothing here.
+ * does not have is an input of a directive on it, which draws nothing here. \`false\` where a fresh
+ * element holds \`false\` already changes nothing and is left out, but for the switches React sets
+ * itself: React writes any other name as an attribute, and refuses a boolean there.
  */
 export function props(tag: string, bound: Record<string, unknown>): Record<string, unknown> {
   const element = document.createElement(tag);
@@ -107,8 +109,9 @@ export function props(tag: string, bound: Record<string, unknown>): Record<strin
   for (const [given, value] of Object.entries(bound)) {
     if (value === null || value === undefined) continue;
     const name = PROPERTY[given] ?? given;
+    const unchanged = value === false && !SWITCHES.has(name) && Reflect.get(element, name) === false;
     if (/^aria[A-Z]/.test(name)) out[\`aria-\${name.slice(4).toLowerCase()}\`] = value;
-    else if (name in element) out[name] = value;
+    else if (name in element && !unchanged) out[name] = value;
   }
   return out;
 }

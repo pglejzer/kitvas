@@ -111,9 +111,23 @@ test('a read of the host tag is drawn alike in the copy and the original', async
   assert.doesNotMatch(link?.copy ?? '', /type=/);
 });
 
-test('an outlet as the default slot is drawn alike in the copy and the original', async () => {
+test('an outlet as the default slot is drawn alike in the copy and the original, with nothing put inside its element', async () => {
+  // The package draws what the parent builds in an outlet, never what stands inside the element:
+  // an example puts nothing there, in its code, its mount and its original.
   const [first] = await drawnAlike('Row', [ROW]);
-  assert.match(first?.copy ?? '', /^<div [^>]*role="row"[^>]*>Row<\/div>$/);
+  assert.match(first?.copy ?? '', /^<div [^>]*role="row"[^>]*><\/div>$/);
+  const [atRest] = componentOf(describeIr(irOf([ROW]), noValues), 'Row').examples;
+  assert.match(atRest?.code ?? '', /^<Row\s*\/>$/);
+  assert.match(atRest?.mount.markup ?? '', /^<div [^>]*><\/div>$/);
+});
+
+test("the copy draws a draft's children where an outlet stands, for what the parent builds there", async () => {
+  const compiled = describeIr(irOf([ROW]), noValues);
+  const [atRest] = componentOf(compiled, 'Row').examples;
+  assert.ok(atRest !== undefined, 'Row has an example');
+  const cells = { ...atRest, code: '<Row><span className="wd-cell">Cell</span></Row>' };
+  const copy = await drawCopy(compiled, 'Row', cells);
+  assert.match(copy, /^<div [^>]*role="row"[^>]*><span class="wd-cell">Cell<\/span><\/div>$/);
 });
 
 test('a class and an id whose members are open with look false are left out of the original, and the view still reads them', () => {
@@ -194,6 +208,34 @@ test('a property that reads an open member of its own name is written by the vie
   const [atRest] = componentOf(compiled, 'Locked').examples;
   assert.equal(atRest?.notCompared, null);
   assert.match(atRest?.original ?? '', /<input [^>]*disabled=""/);
+});
+
+/** `<input type="checkbox" [indeterminate]="mixed">`: a property of the element with no attribute. */
+const MIXED = component('Mixed', {
+  host: { classes: ['wd-mixed'] },
+  props: [input('mixed', 'boolean', 'false')],
+  template: [
+    element('input', 'wd-mixed-box', [], {
+      attributes: { type: 'checkbox' },
+      bound: [property('indeterminate', prop('mixed'))],
+    }),
+  ],
+});
+
+test('a property with no attribute that a fresh element holds false already is left out of the copy at false, with no error, as the original draws nothing for it', async (t) => {
+  // React writes a name it does not know as an attribute, and says it refuses a boolean.
+  const errors = t.mock.method(console, 'error', () => undefined);
+  const compiled = describeIr(irOf([MIXED]), noValues);
+  const [atRest] = componentOf(compiled, 'Mixed').examples;
+  assert.ok(atRest !== undefined, 'Mixed has an example');
+  const copy = await drawCopy(compiled, 'Mixed', atRest);
+  assert.deepEqual(
+    errors.mock.calls.map((call) => String(call.arguments[0])),
+    [],
+  );
+  const original = atRest.original ?? '';
+  assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
+  assert.doesNotMatch(copy, /indeterminate/);
 });
 
 /** A first value whose literal, as the source writes it, holds an escape. */

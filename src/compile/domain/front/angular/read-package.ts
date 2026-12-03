@@ -52,6 +52,11 @@ export type Declared = ClassMembers & {
   from: string;
   /** The tokens and classes its own providers give, by name. */
   provides: string[];
+  /**
+   * Its content queries, its bases' too: the field each fills, and the class or token it asks for,
+   * by name; null for one that asks for a template's reference name.
+   */
+  queries: { name: string; predicate: string | null }[];
   /** The class's body, then each base class's: where an open member's definition is read. */
   bodies: string[];
   /** The class injects ViewContainerRef: it draws views where its element stands. */
@@ -64,14 +69,28 @@ export type AngularPackage = {
   declared: Declared[];
   /** The declarations of the base packages, for the directives an element matches. */
   based: Declared[];
+  /** The base packages' sheets its own code names: it loads them, as it does its own sheets. */
+  loads: Declared[];
   /** Every module its users may import, sorted. */
   entries: string[];
+  /**
+   * The text of each declaration file its entry points name, and of each file those take
+   * declarations from, in the manifest's order, then each base package's.
+   */
+  types: string[];
+  /** The classes others inject that its entry points offer, in the package's order. */
+  services: DeclaredService[];
 };
+
+/** A class others inject (a service), and the entry point that offers it. */
+export type DeclaredService = { className: string; from: string };
 
 const DECLARE = {
   component: 'ɵɵngDeclareComponent(',
   directive: 'ɵɵngDeclareDirective(',
 } as const;
+/** The calls that declare a class others inject. */
+const PROVIDE = ['ɵɵngDeclareInjectable(', 'ɵɵngDeclareService('] as const;
 /** `inject(ViewContainerRef)` in a field, or the token in a factory's `deps`. */
 const VIEW_CONTAINER = /\b(?:inject\(|token: )(?:[\w$]+\.)?ViewContainerRef\b/;
 
@@ -142,12 +161,24 @@ function scopingOf(value: unknown): Declared['scoping'] {
   return text.includes('Shadow') ? 'shadow' : 'emulated';
 }
 
-/** The fields a declaration's queries fill, and whether each keeps only its first match. */
-const queriesOf = (value: unknown): { name: string; first: boolean }[] =>
+/** The last name of an expression's text: `i1.Item` and `forwardRef(() => Item)` are `Item`. */
+const lastName = (text: string): string | null => /[\w$]+(?=[^\w$]*$)/.exec(text)?.[0] ?? null;
+
+/**
+ * The fields a declaration's queries fill, whether each keeps only its first match, and the class
+ * or token it asks for; null for a template's reference names.
+ */
+const queriesOf = (value: unknown): { name: string; first: boolean; predicate: string | null }[] =>
   Array.isArray(value)
     ? value.flatMap((query) =>
         isRecord(query) && typeof query.propertyName === 'string'
-          ? [{ name: query.propertyName, first: query.first === true }]
+          ? [
+              {
+                name: query.propertyName,
+                first: query.first === true,
+                predicate: isMarker(query.predicate) ? lastName(query.predicate.$ref) : null,
+              },
+            ]
           : [],
       )
     : [];
@@ -231,6 +262,7 @@ function declarationsOf(
         exported: offered.has(className),
         from: offered.get(className) ?? home,
         provides: givenBy(data.providers),
+        queries: queriesOf(data.queries).map(({ name, predicate }) => ({ name, predicate })),
         bodies: [body],
         viewContainer: VIEW_CONTAINER.test(body),
       });
@@ -266,6 +298,7 @@ function inherited(
     constants: { ...up.constants, ...own.constants },
     states: { ...up.states, ...own.states },
     returns: { ...up.returns, ...own.returns },
+    queries: merge(up.queries, own.queries),
     bodies: [...own.bodies, ...up.bodies],
     viewContainer: own.viewContainer || up.viewContainer,
   };
@@ -308,31 +341,98 @@ function offeredBy(
 }
 
 /**
+ * The manifest's `exports` entry points that are no test's, by name (`./button`); none when the
+ * manifest names none or does not parse.
+ */
+function exportsOf(source: PackageSource): [string, unknown][] {
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(source.read('package.json') ?? '{}');
+  } catch {
+    // A manifest that does not parse names no entry point.
+    return [];
+  }
+  const exports = isRecord(manifest) ? manifest.exports : undefined;
+  if (!isRecord(exports)) return [];
+  return Object.entries(exports).filter(
+    ([key]) => key.startsWith('.') && !key.split('/').includes('testing'),
+  );
+}
+
+/** A path the manifest names from the package's folder (`./x`) as a path of the source (`x`). */
+const ownPath = (path: string): string => path.replace(/^\.\//, '');
+
+/**
  * The module each entry point of the manifest's `exports` names, with the entry point's name
  * (`./button` of `@tiny/widgets` is `@tiny/widgets/button`). An entry for tests, and one that names
  * no module, are left out.
  */
 function entriesOf(source: PackageSource): Map<string, string> {
   const entries = new Map<string, string>();
-  let manifest: unknown;
-  try {
-    manifest = JSON.parse(source.read('package.json') ?? '{}');
-  } catch {
-    // A manifest that does not parse names no entry point.
-    return entries;
-  }
-  const exports = isRecord(manifest) ? manifest.exports : undefined;
-  if (!isRecord(exports)) return entries;
-  for (const [key, target] of Object.entries(exports)) {
+  for (const [key, target] of exportsOf(source)) {
     const file = isRecord(target) ? target.default : target;
-    if (!key.startsWith('.') || key.split('/').includes('testing')) continue;
     if (typeof file !== 'string' || !file.endsWith('.mjs')) continue;
-    entries.set(file.replace(/^\.\//, ''), `${source.name}${key.slice(1)}`);
+    entries.set(ownPath(file), `${source.name}${key.slice(1)}`);
   }
   return entries;
 }
 
+/**
+ * The declaration file a relative module path (`./x.js`, `../y`) names from the file `from`, as a
+ * path of the source.
+ */
+function declarationAt(from: string, path: string): string {
+  const parts = from.split('/').slice(0, -1);
+  for (const part of path.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part !== '.') parts.push(part);
+  }
+  return `${parts.join('/').replace(/\.(?:d\.ts|js|mjs)$/, '')}.d.ts`;
+}
+
+/**
+ * The text of each declaration file (`types`) the manifest's entry points name, and of each file
+ * of the package one of those takes declarations from by a relative path (`from './x.js'`),
+ * however far, once each: a build that shares types between entry points declares them there.
+ */
+function typesOf(source: PackageSource): string[] {
+  const named = exportsOf(source).flatMap(([, target]) =>
+    isRecord(target) && typeof target.types === 'string' ? [ownPath(target.types)] : [],
+  );
+  const seen = new Set<string>();
+  const texts: string[] = [];
+  const visit = (file: string): void => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const text = source.read(file);
+    if (text === undefined) return;
+    texts.push(text);
+    for (const [, path = ''] of text.matchAll(/\bfrom ['"](\.{1,2}\/[^'"]+)['"]/g))
+      visit(declarationAt(file, path));
+  };
+  for (const file of named) visit(file);
+  return texts;
+}
+
+/** The classes a module declares as others inject them that the entry points offer (`offered`). */
+function servicesOf({ text }: Module, offered: ReadonlyMap<string, string>): DeclaredService[] {
+  const found: { at: number; service: DeclaredService }[] = [];
+  for (const call of PROVIDE)
+    for (let at = text.indexOf(call); at >= 0; at = text.indexOf(call, at + call.length)) {
+      const data = readLiteral(balancedAt(text, text.indexOf('{', at)));
+      const className = isMarker(data.type) ? data.type.$ref : '';
+      const from = offered.get(className);
+      if (IDENTIFIER.test(className) && from !== undefined)
+        found.push({ at, service: { className, from } });
+    }
+  return found.sort((a, b) => a.at - b.at).map(({ service }) => service);
+}
+
 const byText = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
+
+/** A declaration with styles and nothing to draw: a sheet every page loads. */
+export const isSheet = (declared: Declared): boolean =>
+  (declared.template === null || declared.template.trim() === '') && declared.styles.length > 0;
 
 function declaredIn(
   source: PackageSource,
@@ -363,13 +463,24 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
   const based = bases.flatMap((base, at) => declaredIn(base, baseModules[at] ?? [], provided));
   const byName = new Map([...based, ...own].map((each) => [each.className, each] as const));
   const whole = (each: Declared): Declared => inherited(each, byName, new Set([each.className]));
+  const fromBases = based.map(whole);
+  const namedByOwn = (name: string): boolean => {
+    const named = new RegExp(`(?<![\\w$])${pattern(name)}(?![\\w$])`);
+    return ownModules.some(({ text }) => named.test(text));
+  };
   // A package whose manifest names no entry point is its own one.
   const entries = [...new Set(entriesOf(source).values())];
+  const offered = offeredBy(ownModules, entriesOf(source), source.name);
   return {
     name: source.name,
     version: source.version,
     declared: own.map(whole),
-    based: based.map(whole),
+    based: fromBases,
+    // A base's sheet the package's code names is one its code loads, as its own sheets.
+    loads: fromBases.filter((one) => isSheet(one) && namedByOwn(one.className)),
     entries: entries.length === 0 ? [source.name] : entries.sort(byText),
+    // A class may declare a member in a base package's class: its type is in that package's files.
+    types: [source, ...bases].flatMap(typesOf),
+    services: ownModules.flatMap((module) => servicesOf(module, offered)),
   };
 }

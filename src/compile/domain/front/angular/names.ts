@@ -7,7 +7,7 @@ import type { AST, DomElementSchemaRegistry } from '@angular/compiler';
 import { HOST_TAG, type IrExpr, type IrOpen, type Rest } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import { stringOf } from '../../string-literal.ts';
-import { pureMath } from './members.ts';
+import { HOST_HAS, pureMath } from './members.ts';
 import { type Sheets, seenBy } from './sheets.ts';
 
 /** The parser and its DOM schema, made once for a package. */
@@ -24,6 +24,8 @@ export type Members = {
   states: ReadonlyMap<string, string>;
   /** Members that only return an expression; `call` is false for a getter. */
   returns: ReadonlyMap<string, { expression: string; call: boolean }>;
+  /** For each host tag (a `div` when there is none), the attributes its element holds at rest. */
+  holds: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
 /** One component's reading: what resolves, and the tally of what did not. */
@@ -165,6 +167,29 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     return made;
   };
 
+  /**
+   * Rule 2: whether the element holds `attribute` at rest, by the tag it is drawn as: known when
+   * every host tag holds it or none does, else a test of the tags that do.
+   */
+  const holding = (attribute: string): IrExpr => {
+    const { holds } = reading.members;
+    const tags = [...holds]
+      .filter(([, names]) => names.has(attribute.toLowerCase()))
+      .map(([tag]) => tag);
+    if (tags.length === 0 || tags.length === holds.size)
+      return { kind: 'literal', value: tags.length > 0 };
+    return tags
+      .map(
+        (tag): IrExpr => ({
+          kind: 'binary',
+          op: '===',
+          left: { kind: 'read', from: 'tag', name: HOST_TAG },
+          right: { kind: 'literal', value: tag },
+        }),
+      )
+      .reduce((left, right) => ({ kind: 'binary', op: '||', left, right }));
+  };
+
   const name = (read: string): IrExpr => {
     const local = use.locals.get(read);
     if (local !== undefined) return local ?? { kind: 'read', from: 'local', name: read };
@@ -202,6 +227,20 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
       const callee = node.receiver;
       if (callee instanceof parser.PropertyRead && isMath(callee.receiver))
         return mathOf(callee.name, node.args.map(go)) ?? unknown(node);
+      // `$has(<name>)`, written by rule 2 for an attribute the element is asked for.
+      const [asked, ...more] = node.args;
+      if (
+        callee instanceof parser.PropertyRead &&
+        callee.name === HOST_HAS &&
+        own(callee.receiver) &&
+        asked !== undefined &&
+        more.length === 0
+      ) {
+        const attribute = fold(go(asked));
+        return attribute.kind === 'literal' && typeof attribute.value === 'string'
+          ? holding(attribute.value)
+          : unknown(node);
+      }
       // A call with no argument of a member of the class, not shadowed by a local.
       const bare =
         node.args.length === 0 &&

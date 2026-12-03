@@ -37,11 +37,16 @@ const browser = createPlaywrightBrowser({
 const STARTER = join(PLUGIN_ROOT, 'client', 'starters', 'angular.ts');
 
 type Read = ReferenceExample['reads'][number];
-const read = (member: string, fields: string[][] = [], args: Read['args'] = null): Read => ({
-  member,
-  fields,
-  args,
-});
+const read = (
+  member: string,
+  fields: string[][] = [],
+  args: Read['args'] = null,
+  as = member,
+): Read => ({ member, fields, args, as });
+
+/** Where the answer of each of `floats`'s two calls stands. */
+const FLOATS_LABEL = 'floats("label")';
+const FLOATS_HINT = 'floats("hint")';
 
 /** One example of `name`, the first class of `names`, each from the entry point `entry`. */
 function example(
@@ -74,6 +79,7 @@ const examplesOf = (address: string): ReferenceExample[] => [
     (mark) => `<button wd-button ${mark} [tone]="'quiet'">Save</button>`,
   ),
   example('TinyBadge.1', 'button', ['TinyBadge'], (mark) => `<wd-badge ${mark}>New</wd-badge>`),
+  example('TinyChoice.1', 'button', ['TinyChoice'], (mark) => `<wd-choice ${mark}></wd-choice>`),
   // A part stands in its parent; the mark is on the part.
   example(
     'TinyListItem.1',
@@ -82,7 +88,10 @@ const examplesOf = (address: string): ReferenceExample[] => [
     (mark) => `<wd-list><wd-list-item ${mark}>One</wd-list-item></wd-list>`,
   ),
   example('TinyCrumb.1', 'list', ['TinyCrumb'], (mark) => `<wd-crumb ${mark}>Home</wd-crumb>`),
-  example('TinyHint.1', 'hint', ['TinyHint'], (mark) => `<wd-hint ${mark}>Hint</wd-hint>`),
+  // The prop it leaves is read as an open member is.
+  example('TinyHint.1', 'hint', ['TinyHint'], (mark) => `<wd-hint ${mark}>Hint</wd-hint>`, [
+    read('size'),
+  ]),
   example('TinyGauge.1', 'gauge', ['TinyGauge'], (mark) => `<wd-gauge ${mark}></wd-gauge>`, [
     read('label'),
     read('level'),
@@ -94,7 +103,8 @@ const examplesOf = (address: string): ReferenceExample[] => [
     read('scale'),
     read('loop'),
     read('ratio'),
-    read('floats', [], ['label']),
+    read('floats', [], ['label'], FLOATS_LABEL),
+    read('floats', [], ['hint'], FLOATS_HINT),
   ]),
   example(
     'TinyPing.1',
@@ -262,6 +272,21 @@ test('a provider function with no argument is given at the start', async (t) => 
   assert.deepEqual(classesOf(rootTag(html)), ['wd-hint', 'wd-hint--small']);
 });
 
+test('a radio and an option a property binding checks and selects hold it in their markup', async (t) => {
+  const got = await live(t);
+  if (!got) return;
+
+  // `[checked]` and `[selected]` set the element's property, never its attribute: the markup holds
+  // the state the page shows, as a sheet's `:checked` reads it.
+  const { html } = drawn(got.ran, 'TinyChoice.1');
+  const radio = /<input\b[^>]*>/.exec(html)?.[0] ?? '';
+  assert.equal(attributesOf(radio).has('checked'), true, html);
+  const options = Array.from(html.matchAll(/<option\b[^>]*>/g), ([tag]) =>
+    attributesOf(tag).has('selected'),
+  );
+  assert.deepEqual(options, [false, true], html);
+});
+
 test('the style text of a scoped sheet comes back with the attribute the markup carries', async (t) => {
   const got = await live(t);
   if (!got) return;
@@ -299,7 +324,11 @@ test('a text, a number, a list and an asked field are read as data; a function, 
   const got = await live(t);
   if (!got) return;
 
-  const { floats: _floats, ...values } = drawn(got.ran, 'TinyGauge.1').values;
+  const {
+    [FLOATS_LABEL]: _label,
+    [FLOATS_HINT]: _hint,
+    ...values
+  } = drawn(got.ran, 'TinyGauge.1').values;
   assert.deepEqual(values, {
     // A text held in a signal, a number and a list.
     label: 'Speed',
@@ -314,12 +343,23 @@ test('a text, a number, a list and an asked field are read as data; a function, 
   });
 });
 
-test('a method the view calls at rest answers with its result', async (t) => {
+test('a method the view calls with two sets of arguments answers each set under its call', async (t) => {
   const got = await live(t);
   if (!got) return;
 
-  // `floats('label')` is true; called with no argument it would be false.
-  assert.equal(drawn(got.ran, 'TinyGauge.1').values.floats, true);
+  // `floats('label')` is true and `floats('hint')` false: each answer stands under its own call.
+  const { values } = drawn(got.ran, 'TinyGauge.1');
+  assert.equal(values[FLOATS_LABEL], true);
+  assert.equal(values[FLOATS_HINT], false);
+  assert.equal(Object.hasOwn(values, 'floats'), false, 'no answer under the bare name');
+});
+
+test('an input its constructor sets from the options the package provides is read at rest', async (t) => {
+  const got = await live(t);
+  if (!got) return;
+
+  // No example sets `size`: its value is what the running code gave it.
+  assert.deepEqual(drawn(got.ran, 'TinyHint.1').values, { size: 'small' });
 });
 
 test('two runs of the same request give the same bytes', async (t) => {

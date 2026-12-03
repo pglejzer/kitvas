@@ -3,7 +3,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { angularPackage } from '../../../../src/compile/domain/front/angular/front.ts';
 import { type IrComponent, stateOf } from '../../../../src/compile/domain/ir.ts';
+import { declaration, drawn, modulesOf, packageOf } from '../../helpers/inline-package.ts';
 import { named, parser, tinyIr } from '../../helpers/tiny-ir.ts';
 
 /** Why a component was not compiled. */
@@ -55,6 +57,40 @@ test('a declaration with only styles is a sheet', () => {
   assert.equal(
     tinyIr.components.some((one) => one.name === '_TinyCommonStyles'),
     false,
+  );
+});
+
+test("a base package's sheet the package's own code names is one of its sheets; one it does not name is not", () => {
+  const sheet = (name: string, css: string): string =>
+    declaration(`class ${name}`, 'Component', drawn('ng-component', '', css));
+  const base = modulesOf('wd-base', {
+    'wd-base.mjs': [
+      sheet('_HiddenLoader', '.wd-hidden { position: absolute; }'),
+      sheet('_ResetLoader', '.wd-reset { margin: 0; }'),
+      'export { _HiddenLoader, _ResetLoader };',
+      '',
+    ].join('\n'),
+  });
+  const source = packageOf(
+    'wd-badges',
+    [
+      "import { _HiddenLoader } from 'wd-base';",
+      declaration(
+        'class WdBadge',
+        'Component',
+        drawn('wd-badge', '<span class="wd-hidden">New</span>', '.wd-badge { display: flex; }'),
+        ['_styles = loadStyles(_HiddenLoader);'],
+      ),
+    ],
+    ['WdBadge'],
+  );
+  const ir = angularPackage.ir({ source, bases: [base] }, parser);
+  assert.deepEqual(ir.sheets, [
+    { name: '_HiddenLoader', css: '.wd-hidden { position: absolute; }' },
+  ]);
+  assert.deepEqual(
+    ir.components.map((one) => one.name),
+    ['WdBadge'],
   );
 });
 

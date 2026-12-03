@@ -7,12 +7,14 @@ import type { Ir, IrComponent, IrOpen } from '../../ir.ts';
 import { type Head, headsOf, stylesHost } from '../../owners.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
+import { openedByCode } from './by-code.ts';
 import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
-import { type Declared, holdsDeclarations, readPackage } from './read-package.ts';
+import { type Declared, holdsDeclarations, isSheet, readPackage } from './read-package.ts';
 import { readSheets } from './sheets.ts';
-import { standOf } from './stand.ts';
+import { attributesAtRest, standOf } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
+import { callOf, type Declarations, declarationsOf, opened, triggerOf } from './trigger.ts';
 
 /** The package the front end reads, and the packages its classes extend or its templates use. */
 export type FrontInput = { source: PackageSource; bases: PackageSource[] };
@@ -24,15 +26,19 @@ type Context = {
   /** The components that draw, each with its sheet's first compounds (`owners.ts`). */
   drawn: { declared: Declared; heads: Head[] }[];
   matchers: Matchers;
+  /**
+   * The package's own drawn declarations, in its order, and its declaration files, its bases' too:
+   * what opens a part, and the types of the members its stand gives.
+   */
+  triggers: { drawn: Declared[]; declarations: Declarations };
 };
 
-/** What reading a declaration's host and template gives. */
+/**
+ * What reading a declaration's host and template gives; `parts`: the template is only parts its
+ * class draws somewhere else.
+ */
 type Read = Pick<IrComponent, 'slots' | 'template' | 'open' | 'counts' | 'why'> &
-  Pick<IrComponent['host'], 'bound' | 'listeners'>;
-
-/** A declaration with styles and nothing to draw: a sheet every page loads. */
-const isSheet = (declared: Declared): boolean =>
-  (declared.template === null || declared.template.trim() === '') && declared.styles.length > 0;
+  Pick<IrComponent['host'], 'bound' | 'listeners'> & { parts: boolean };
 
 /** A version's major number; NaN when it names none. */
 const major = (version: string): number => Number.parseInt(version, 10);
@@ -74,6 +80,16 @@ function matchersOf(components: Declared[], directives: Declared[]): Matchers {
       return null;
     },
     outlet: (tag, name) => matching(tag, [name]).some((declared) => declared.viewContainer),
+    hostOf: (tag, attributes) => {
+      const found = matching(tag, attributes);
+      const bound = new Set(found.flatMap((declared) => Object.keys(declared.host.properties)));
+      const classes = new Set(found.flatMap((declared) => declared.host.classes));
+      const statics = found.flatMap((declared) => Object.entries(declared.host.attributes));
+      return {
+        classes: [...classes].filter((name) => !bound.has(`class.${name}`)),
+        attributes: Object.fromEntries(statics.filter(([name]) => !bound.has(`attr.${name}`))),
+      };
+    },
   };
 }
 
@@ -102,6 +118,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
       open: [],
       counts: { parts: 1, written: 0 },
       why,
+      parts: false,
     };
   }
   const own = (name: string): boolean => declared.inputs.some((input) => input.name === name);
@@ -113,6 +130,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
     constants: unlessInput(declared.constants),
     states: unlessInput(declared.states),
     returns: new Map(Object.entries(declared.returns)),
+    holds: attributesAtRest(declared, tags),
   };
   // Rule 11: the component's own styles, the package's sheets, and each other component's sheet
   // that styles the host where it stands.
@@ -129,7 +147,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
   const onHost = readHost(declared.host, tags[0] ?? 'div', reading);
   const read =
     declared.template === null
-      ? { nodes: [], slots: [], why: null }
+      ? { nodes: [], slots: [], why: null, parts: false }
       : readTemplate(declared.template, reading, context.matchers);
   return {
     ...onHost,
@@ -138,6 +156,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
     open: reading.open,
     counts: { parts: reading.parts, written: reading.written },
     why: read.why,
+    parts: read.parts,
   };
 }
 
@@ -145,7 +164,7 @@ function componentOf(context: Context, declared: Declared): IrComponent {
   const list = alternatives(declared.selector);
   const host = [...new Set(list.flatMap((one) => (one.tag === null ? [] : [one.tag])))];
   const read = readOf(context, declared, host);
-  return {
+  const made: IrComponent = {
     name: declared.className,
     selector: declared.selector,
     origin: { file: declared.file, kind: declared.kind },
@@ -180,14 +199,23 @@ function componentOf(context: Context, declared: Declared): IrComponent {
       declared,
       host,
       context.drawn.map((one) => one.declared),
+      context.triggers.declarations,
+      new Set(read.open.map((one) => one.name)),
     ),
   };
+  if (!read.parts) return made;
+  const { drawn, declarations } = context.triggers;
+  const call = callOf(declared.className, declarations);
+  return opened(made, triggerOf(declared, drawn, declarations, call !== undefined), call);
 }
 
-/** The package as the IR: its components, its sheets, and the base classes it skips. */
+/**
+ * The package as the IR: its components, its sheets (and its bases' its code loads), and the base
+ * classes it skips.
+ */
 function ir(input: FrontInput, parser: AngularParser): Ir {
   const pkg = readPackage(input.source, input.bases);
-  const sheets = pkg.declared.filter(isSheet);
+  const sheets = [...pkg.declared.filter(isSheet), ...pkg.loads];
   const drawn = pkg.declared.filter((one) => one.selector !== '' && !isSheet(one));
   const directives = [...pkg.declared, ...pkg.based].filter(
     (one) => one.kind === 'directive' && one.selector !== '',
@@ -200,12 +228,14 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
       drawn.filter((one) => one.kind === 'component'),
       directives,
     ),
+    triggers: { drawn, declarations: declarationsOf(pkg.types) },
   };
+  const made = drawn.map((one) => componentOf(context, one));
   return {
     source: { package: pkg.name, version: pkg.version },
     technology: 'angular',
     entries: pkg.entries,
-    components: drawn.map((one) => componentOf(context, one)),
+    components: openedByCode(made, drawn, pkg.services, context.triggers.declarations),
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),
     skipped: pkg.declared
       .filter((one) => one.selector === '' && !isSheet(one))

@@ -84,14 +84,24 @@ function valuesToFill(values: string, drawn: BriefPart['drawn']): string[] {
   });
 }
 
-/** What the package's render measured, for each open member in each example it drew. */
+/**
+ * What the package's render measured, for each open member in each example it drew. A value stands
+ * under the name the example's mount asked it by: a member called with several sets of arguments
+ * has one for each call, listed under the member.
+ */
 function measuredLines(part: BriefPart): string[] {
   const members = [...new Set(part.component.open.map((entry) => entry.name))];
-  return Object.entries(part.drawn).flatMap(([title, measured]) =>
-    members
-      .filter((member) => member in measured)
-      .map((member) => `- \`${title}\`: \`${member}\` = ${JSON.stringify(measured[member])}`),
-  );
+  return Object.entries(part.drawn).flatMap(([title, measured]) => {
+    const reads = part.component.examples.find((one) => one.title === title)?.mount.reads ?? [];
+    const asked = (member: string): string[] => {
+      const names = reads.filter((read) => read.member === member).map((read) => read.as);
+      return names.length === 0 ? [member] : names;
+    };
+    return members
+      .flatMap(asked)
+      .filter((name) => name in measured)
+      .map((name) => `- \`${title}\`: \`${name}\` = ${JSON.stringify(measured[name])}`);
+  });
 }
 
 function section(input: BriefInput, part: BriefPart, dir: string): string[] {

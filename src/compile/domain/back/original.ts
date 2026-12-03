@@ -3,7 +3,7 @@
 // judge's step `original` says so.
 
 import type { IrBinding, IrComponent, IrExpr, IrNode } from '../ir.ts';
-import { childLists, placesOf } from '../ir.ts';
+import { childLists, OPEN_PROP, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
 import { NeverCompared, NotCompared, type Open, type Scope, valueAtRest } from './at-rest.ts';
 import { held, inTemplate, refusedIn, shownNothing } from './in-place.ts';
@@ -72,8 +72,9 @@ export const VOID = new Set([
   'wbr',
 ]);
 /** The properties an element shows as an attribute. */
-const REFLECTED: Record<string, string> = {
+export const REFLECTED: Record<string, string> = {
   id: 'id',
+  htmlFor: 'for',
   tabIndex: 'tabindex',
   type: 'type',
   name: 'name',
@@ -150,8 +151,8 @@ function known(env: Env, binding: IrBinding): unknown {
   const given = (name: string): boolean => open !== null && Object.hasOwn(open.given, name);
   if (open === null || !opened(binding.value).every(given)) return undefined;
   try {
-    // On a record of its own: what it reads and calls asks nothing of the values file.
-    const apart = { ...open, read: [], calls: new Map(open.calls) };
+    // On a record of its own: what it reads asks nothing of the values file.
+    const apart = { ...open, read: [] };
     return valueAtRest({ ...env, open: apart }, binding.value);
   } catch (error) {
     if (error instanceof NotCompared || error instanceof RangeError) return undefined;
@@ -381,9 +382,18 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
     .join('');
 }
 
+/** The parts an opened component draws, the first element carrying the mark. */
+function openedHtml(component: IrComponent, inner: string): string {
+  const head = /^<[^\s/>]+/.exec(inner)?.[0];
+  if (head === undefined) throw new NotCompared('it draws nothing when opened');
+  return `${head}${attribute(SCOPE_MARK, component.name)}${inner.slice(head.length)}`;
+}
+
 /**
  * `places` collects where the example's own component draws its default slot, and `trace` gives
- * the place of each of its nodes in a traced drawing; null in another component.
+ * the place of each of its nodes in a traced drawing; null in another component. Opened, a
+ * component a trigger opens draws its parts where the trigger puts them, and its own element stays
+ * out: the package's sheet may hide it where it stands.
  */
 function rootHtml(
   component: IrComponent,
@@ -403,6 +413,9 @@ function rootHtml(
     component.origin.kind === 'directive'
       ? slotted(env, filled.children)
       : nodes(env, component.template, null);
+  if (component.stand.trigger && filled.values[OPEN_PROP] === true) {
+    return openedHtml(component, inner);
+  }
   const classes = [...component.host.classes, ...on.classes, ...extra.classes];
   // Only the example's own element: a part another draws is compared as it stands in it.
   const nothing =
@@ -431,7 +444,7 @@ export function originalOf(
   given: Record<string, unknown>,
   traced: boolean,
 ): Original {
-  const open: Open = { given, read: [], calls: new Map() };
+  const open: Open = { given, read: [] };
   const places: string[] = [];
   const trace = traced ? placesOf(component) : null;
   const root: Shown = { classes: [], attributes: traced ? [[PLACE_MARK, '0']] : [] };

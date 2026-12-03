@@ -48,6 +48,10 @@ export const eventName = (source: string): string =>
 /** The identifier a named slot is as a prop. */
 export const slotProp = (name: string): string => (RESERVED.has(name) ? `${name}Slot` : name);
 
+/** A component's name as the text an example puts in it: `CardHeader` reads as `Card header`. */
+export const label = (name: string): string =>
+  name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+
 const SVG = new Set([
   'svg',
   'g',
@@ -121,40 +125,53 @@ const EVENTS: Record<string, string> = {
 /** The React handler of a DOM event; null for one React has no prop for (a key filter, a window). */
 export const reactEvent = (event: string): string | null => EVENTS[event] ?? null;
 
+/** A loop of a template: each item of its list drawn by its children. */
+export type Loop = Extract<IrNode, { kind: 'for' }>;
+
+/** An expression of a component, how it is read, and the loops it stands in, the outermost first. */
+export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[] };
+
 /** Every expression of a component with how it is read: `look` is false inside a listener. */
-export function expressions(component: IrComponent): { expr: IrExpr; look: boolean }[] {
-  const found: { expr: IrExpr; look: boolean }[] = [];
-  const bound = (item: { bound: { value: IrExpr }[]; listeners: { handler: IrExpr }[] }): void => {
-    for (const binding of item.bound) found.push({ expr: binding.value, look: true });
-    for (const listener of item.listeners) found.push({ expr: listener.handler, look: false });
+export function expressions(component: IrComponent): Expression[] {
+  const found: Expression[] = [];
+  const bound = (
+    item: { bound: { value: IrExpr }[]; listeners: { handler: IrExpr }[] },
+    loops: readonly Loop[],
+  ): void => {
+    for (const binding of item.bound) found.push({ expr: binding.value, look: true, loops });
+    for (const listener of item.listeners)
+      found.push({ expr: listener.handler, look: false, loops });
   };
-  const walk = (nodes: IrNode[]): void => {
+  const walk = (nodes: IrNode[], loops: readonly Loop[]): void => {
+    const read = (expr: IrExpr): void => {
+      found.push({ expr, look: true, loops });
+    };
     for (const node of nodes) {
       if (node.kind === 'element' || node.kind === 'component') {
-        bound(node);
-        walk(node.children);
-      } else if (node.kind === 'value' || node.kind === 'outlet')
-        found.push({ expr: node.expr, look: true });
+        bound(node, loops);
+        walk(node.children, loops);
+      } else if (node.kind === 'value' || node.kind === 'outlet') read(node.expr);
       else if (node.kind === 'if')
         for (const branch of node.branches) {
-          if (branch.test !== null) found.push({ expr: branch.test, look: true });
-          walk(branch.children);
+          if (branch.test !== null) read(branch.test);
+          walk(branch.children, loops);
         }
       else if (node.kind === 'switch') {
-        found.push({ expr: node.on, look: true });
+        read(node.on);
         for (const one of node.cases) {
-          if (one.test !== null) found.push({ expr: one.test, look: true });
-          walk(one.children);
+          if (one.test !== null) read(one.test);
+          walk(one.children, loops);
         }
       } else if (node.kind === 'for') {
-        found.push({ expr: node.of, look: true });
-        walk([...node.children, ...node.empty]);
-      } else if (node.kind === 'slot') walk(node.fallback);
-      else if (node.kind === 'fragment') walk(node.children);
+        read(node.of);
+        walk(node.children, [...loops, node]);
+        walk(node.empty, loops);
+      } else if (node.kind === 'slot') walk(node.fallback, loops);
+      else if (node.kind === 'fragment') walk(node.children, loops);
     }
   };
-  bound(component.host);
-  walk(component.template);
+  bound(component.host, []);
+  walk(component.template, []);
   return found;
 }
 
@@ -196,6 +213,43 @@ export function openMembers(component: IrComponent): Map<string, OpenMember> {
       members.set(read.name, read.rest === undefined ? { called } : { called, rest: read.rest });
     });
   return members;
+}
+
+/**
+ * The name the value of a call is asked and filled under when its member is called with several sets
+ * of arguments: `_forwards("touched")`, each argument as JSON.
+ */
+export const callKey = (member: string, args: readonly unknown[]): string =>
+  `${member}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
+
+/** The open member a name of the values file stands for: a call's name starts with it. */
+export const memberOfKey = (key: string): string => key.split('(')[0] ?? key;
+
+/**
+ * For each open member the look calls: each set of arguments it is called with, once, in the order
+ * read; null for one called with an argument that is no literal, which no set can ask.
+ */
+export function callSets(component: IrComponent): Map<string, Rest[][] | null> {
+  const sets = new Map<string, Rest[][] | null>();
+  for (const { expr, look } of expressions(component)) {
+    if (!look) continue;
+    each(expr, (inner) => {
+      if (inner.kind !== 'call' || inner.callee.kind !== 'read' || inner.callee.from !== 'open')
+        return;
+      const name = inner.callee.name;
+      const known = sets.get(name);
+      if (known === null) return;
+      const args = inner.args.flatMap((arg) => (arg.kind === 'literal' ? [arg.value] : []));
+      if (args.length < inner.args.length) {
+        sets.set(name, null);
+        return;
+      }
+      const found = known ?? [];
+      if (!found.some((one) => JSON.stringify(one) === JSON.stringify(args))) found.push(args);
+      sets.set(name, found);
+    });
+  }
+  return sets;
 }
 
 /** For each prop a look expression reads: the string values it is compared with. */
