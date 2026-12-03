@@ -15,6 +15,7 @@ import type {
   StartOutput,
 } from '../../src/kit/ports/package-reference.ts';
 import { isRecord } from '../../src/shared/values/guards.ts';
+import { settle } from './settle.ts';
 
 /** Bundled modules by the name they are imported under. */
 type Modules = Record<string, Record<string, unknown>>;
@@ -28,8 +29,6 @@ type Standing = { host: Element; type: Core.Type<object> | undefined };
 /** The page's framework, its application, and the host of every example. */
 type Page = { core: typeof Core; app: Core.ApplicationRef; hosts: Element[] };
 
-/** How long the framework's stable signal is waited for. */
-const STABLE_MS = 5000;
 const WHY_MAX = 200;
 /** How many lists and objects a value may hold inside one another. */
 const DEPTH = 4;
@@ -212,13 +211,6 @@ function markupOf(root: Element, unwrapped?: Element): string {
 const withMark = (html: string, name: string): string =>
   html.replace(/^<[^\s/>]+/, (tag) => `${tag} ${SCOPE_MARK}="${name}"`);
 
-/** Waits for the page to settle: the framework's stable signal, at most STABLE_MS, then a frame. */
-async function settle(app: Core.ApplicationRef): Promise<void> {
-  const waited = new Promise((resolve) => setTimeout(resolve, STABLE_MS));
-  await Promise.race([app.whenStable(), waited]);
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-}
-
 /** The example a press opens: its host, its component's element and the trigger pressed. */
 type Pressed = { host: Element; root: Element; trigger: Element };
 
@@ -300,7 +292,7 @@ async function pressedOf(
   const before = new Set(document.body.querySelectorAll('*'));
   trigger.focus();
   trigger.click();
-  await settle(page.app);
+  await settle(page.app.whenStable());
   return openedOf(page, example, stood, [before, trigger], DREW_NOTHING);
 }
 
@@ -385,7 +377,7 @@ async function calledOf(
   } catch (cause) {
     return { key, state: 'refused', why: firstLine(cause) };
   }
-  await settle(page.app);
+  await settle(page.app.whenStable());
   return openedOf(page, example, stood, [before, marked], OPENED_NOTHING);
 }
 
@@ -416,7 +408,7 @@ async function servedOf(
   } catch (cause) {
     return { key, state: 'refused', why: firstLine(cause) };
   }
-  await settle(page.app);
+  await settle(page.app.whenStable());
   return partOf(page, example, [type, made], [before, null]);
 }
 
@@ -442,7 +434,7 @@ export async function start(
     example,
     stood: example.service === undefined ? mount(core, app, modules, example) : null,
   }));
-  await settle(app);
+  await settle(app.whenStable());
   const page: Page = {
     core,
     app,

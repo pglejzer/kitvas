@@ -14,6 +14,7 @@ import type { Catalog } from './names.ts';
 import { eventName, lookProps, memberOfKey, openMembers, propNames, slotProp } from './names.ts';
 import { RUNTIME } from './runtime.ts';
 import { takesChildren, viewOf } from './view.ts';
+import { withinOf } from './within.ts';
 
 /** The first line of a behaviour skeleton nobody filled: a file that starts with it is written again. */
 export const SKELETON =
@@ -249,7 +250,8 @@ function valuesSkeleton(component: IrComponent, examples: Example[]): string | n
  * `drawn` what the package drew of each example (its index from 0), none before a run. What the
  * package drew the same in every example of a component goes into its view and skeleton, a prop's
  * value where the examples leave it into the copy's default, and what its instance held once
- * opened into its view's open state; never into its mounts.
+ * opened into its view's open state; what it drew the same on the elements of a part it draws
+ * goes into the part's view, drawn there only inside it. Never into its mounts.
  */
 export function describeIr(
   ir: Ir,
@@ -286,6 +288,7 @@ export function describeIr(
   const named = namedIn([...all.map(cssOf), ...ir.sheets.map((sheet) => sheet.css)].join('\n'));
   const shown = new Map<string, { examples: Example[]; leftOut: string[] }>();
   const measured = new Map<string, Measured>();
+  const drawings: { component: IrComponent; each: (Drawn | undefined)[] }[] = [];
   for (const component of all) {
     const name = component.name;
     if (!component.exported || stateOf(component) === 'not-compiled') continue;
@@ -299,7 +302,12 @@ export function describeIr(
     }));
     const facts = unbound(measuredOf(each, named), component);
     if (facts !== undefined) measured.set(name, facts);
+    drawings.push({ component, each: each.map((one) => one.drawn) });
   }
+  // What each drew on the elements of its parts: last, as it goes beyond each part's own facts.
+  const within = drawings.flatMap(({ component, each }) =>
+    withinOf(component, each, catalog, named, measured),
+  );
 
   const views = new Map<string, string>();
   const draws = new Map<string, IrComponent[]>();
@@ -315,6 +323,7 @@ export function describeIr(
       from,
       measured.get(component.name),
       opened.get(component.name) ?? {},
+      within,
     );
     views.set(component.name, view.code);
     draws.set(

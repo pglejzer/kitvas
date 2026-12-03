@@ -1,6 +1,7 @@
-// An expression read at rest, for an original: a prop from the example's values or its first value,
-// a local, the host's tag, and an open member from the values file. A part whose value would be a
-// guess throws `NotCompared` with the reason; a part no value can make readable, `NeverCompared`.
+// An expression read at rest, for an original: a prop from the example's values or its first value
+// (the tag's, where it has one by the tag), a local, the host's tag, and an open member from the
+// values file. A part whose value would be a guess throws `NotCompared` with the reason; a part no
+// value can make readable, `NeverCompared`.
 
 import type { IrComponent, IrExpr } from '../ir.ts';
 import { stringOf } from '../string-literal.ts';
@@ -154,12 +155,14 @@ function call(scope: Scope, expr: Extract<IrExpr, { kind: 'call' }>): unknown {
 export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
   if (expr.kind === 'literal') return expr.value;
   if (expr.kind === 'read') {
+    const tag = scope.filled.tag ?? scope.component.host.tags[0] ?? 'div';
     if (expr.from === 'local') return scope.locals[expr.name];
     if (expr.from === 'event') return undefined;
-    if (expr.from === 'tag') return scope.filled.tag ?? scope.component.host.tags[0] ?? 'div';
+    if (expr.from === 'tag') return tag;
     if (expr.from === 'open') return expr.rest === undefined ? member(scope, expr.name) : expr.rest;
     if (expr.name in scope.filled.values) return scope.filled.values[expr.name];
-    return literal(scope.component.props.find((prop) => prop.name === expr.name)?.initial ?? null);
+    const prop = scope.component.props.find((one) => one.name === expr.name);
+    return literal(prop?.byTag?.[tag] ?? prop?.initial ?? null);
   }
   if (expr.kind === 'member') {
     const object = valueAtRest(scope, expr.object);

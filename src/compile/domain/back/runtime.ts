@@ -6,7 +6,7 @@
 // read as this file's import by the guard that keeps src/compile free of packages.
 const HEAD = [
   '// Written by the compiler on every run; do not edit.',
-  "import { Fragment, createElement, useLayoutEffect, useRef, useState } from 'react';",
+  "import { Children, Fragment, createElement, isValidElement, useLayoutEffect, useRef, useState } from 'react';",
   "import type { CSSProperties, ElementType, ReactElement, ReactNode } from 'react';",
   "import { createPortal } from 'react-dom';",
 ];
@@ -101,7 +101,8 @@ const PROPERTY: Record<string, string> = { for: 'htmlFor', class: 'className', r
  * Bound properties of the element; \`ariaLabel\` is the attribute \`aria-label\`. A name the element
  * does not have is an input of a directive on it, which draws nothing here. \`false\` where a fresh
  * element holds \`false\` already changes nothing and is left out, but for the switches React sets
- * itself: React writes any other name as an attribute, and refuses a boolean there.
+ * itself: React writes any other name as an attribute, and refuses a boolean there. A bound \`checked\`
+ * or \`value\` comes with an empty \`onChange\`.
  */
 export function props(tag: string, bound: Record<string, unknown>): Record<string, unknown> {
   const element = document.createElement(tag);
@@ -113,6 +114,9 @@ export function props(tag: string, bound: Record<string, unknown>): Record<strin
     if (/^aria[A-Z]/.test(name)) out[\`aria-\${name.slice(4).toLowerCase()}\`] = value;
     else if (name in element && !unchanged) out[name] = value;
   }
+  // A field whose state is bound has its change heard elsewhere: a handler of the view's own, spread
+  // after this, replaces the empty one that keeps React from calling the field read-only.
+  if ('checked' in out || 'value' in out) out.onChange = () => undefined;
   return out;
 }
 
@@ -142,6 +146,10 @@ export const send = (object: unknown, name: string, ...args: unknown[]): unknown
 
 export const list = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === null || value === undefined ? [] : Array.from(value as Iterable<unknown>);
+
+/** The props of each child that is an element of \`type\`: the parts a parent's code finds in it. */
+export const partsIn = (children: ReactNode, type: unknown): Record<string, unknown>[] =>
+  Children.toArray(children).flatMap((child) => (isValidElement(child) && child.type === type ? [child.props as Record<string, unknown>] : []));
 
 export const add = (a: unknown, b: unknown): unknown => (a as string) + (b as string);
 

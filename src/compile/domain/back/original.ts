@@ -7,7 +7,7 @@ import { childLists, OPEN_PROP, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
 import { NeverCompared, NotCompared, type Open, type Scope, valueAtRest } from './at-rest.ts';
 import { held, inTemplate, refusedIn, shownNothing } from './in-place.ts';
-import type { Catalog } from './names.ts';
+import { attributeValue, type Catalog } from './names.ts';
 import { nestedTag } from './view.ts';
 
 export type Filled = {
@@ -39,7 +39,8 @@ export const NOT_FILLED = 'open values not filled';
  * `parent`: the tag of the element the nodes stand in, null where another component puts them;
  * `places`: where the example's own component draws its default slot, null in a nested one;
  * `trace`: the place of each node of the example's own component in a traced drawing, null in
- * another drawing and in a nested one.
+ * another drawing and in a nested one; `item`: the index of the row the nodes are drawn for in
+ * their innermost loop, null outside a loop and in a fragment, which the copy draws apart from it.
  */
 type Env = Scope & {
   filled: Filled;
@@ -47,6 +48,7 @@ type Env = Scope & {
   parent: string | null;
   places: string[] | null;
   trace: ReadonlyMap<IrNode, number> | null;
+  item: number | null;
 };
 
 /** The attribute on a component's own root, in an original and in a mount; its value is the name. */
@@ -57,6 +59,9 @@ export const SCOPE_MARK = 'data-kv-scope';
  * draws; its value is the node's place (`placesOf`). In memory only: no kit file holds it.
  */
 export const PLACE_MARK = 'data-kv-at';
+
+/** Beside the place, on an element a loop draws: its row's index in the innermost loop. */
+export const ITEM_MARK = 'data-kv-item';
 
 /** The elements that have no closing tag. */
 export const VOID = new Set([
@@ -234,15 +239,14 @@ function nestedHtml(
   mark: [string, string][],
 ): string {
   const values: Record<string, unknown> = {};
-  const input = (source: string): string | undefined =>
-    nested.props.find((prop) => prop.source === source)?.name;
+  const input = (source: string) => nested.props.find((prop) => prop.source === source);
   for (const [name, text] of Object.entries(node.attributes)) {
     const prop = input(name);
-    if (prop !== undefined) values[prop] = text;
+    if (prop !== undefined) values[prop.name] = attributeValue(prop, text);
   }
   for (const binding of node.bound) {
     const prop = binding.target === 'property' ? input(binding.name) : undefined;
-    if (prop !== undefined) values[prop] = valueAtRest(env, binding.value);
+    if (prop !== undefined) values[prop.name] = valueAtRest(env, binding.value);
   }
   const attributes = Object.fromEntries(
     Object.entries(node.attributes).filter(([name]) => input(name) === undefined),
@@ -319,7 +323,7 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
       if (node.kind === 'draw') {
         const fragment = find(env.component.template, node.fragment);
         if (fragment === undefined) throw new NotCompared(`no fragment ${node.fragment}`);
-        return nodes(env, fragment, mark);
+        return nodes({ ...env, item: null }, fragment, mark);
       }
       if (node.kind === 'unknown') throw new NotCompared(`not read: ${node.source.slice(0, 60)}`);
       if (node.kind === 'if') {
@@ -356,7 +360,7 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
               ...own,
               ...Object.fromEntries(named),
             };
-            return nodes({ ...env, locals }, node.children, mark);
+            return nodes({ ...env, locals, item: index }, node.children, mark);
           })
           .join('');
       }
@@ -364,6 +368,7 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
       const marks: [string, string][] = mark === null ? [] : [['data-kv-slot', mark]];
       const at = env.trace?.get(node);
       if (at !== undefined) marks.push([PLACE_MARK, String(at)]);
+      if (at !== undefined && env.item !== null) marks.push([ITEM_MARK, String(env.item)]);
       const nested = node.kind === 'component' ? env.catalog.component(node.name) : undefined;
       if (nested !== undefined && node.kind === 'component')
         return nestedHtml(env, node, nested, marks);
@@ -405,7 +410,17 @@ function rootHtml(
   trace: ReadonlyMap<IrNode, number> | null,
 ): string {
   const tag = filled.tag ?? component.host.tags[0] ?? 'div';
-  const env: Env = { component, filled, locals: {}, catalog, open, parent: tag, places, trace };
+  const env: Env = {
+    component,
+    filled,
+    locals: {},
+    catalog,
+    open,
+    parent: tag,
+    places,
+    trace,
+    item: null,
+  };
   const { attributes, bound } = component.host;
   const on = shownOn(env, { attributes, bound }, () => false);
   // A directive has no template: what stands inside its element is its content.

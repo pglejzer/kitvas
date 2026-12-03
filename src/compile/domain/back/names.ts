@@ -48,6 +48,15 @@ export const eventName = (source: string): string =>
 /** The identifier a named slot is as a prop. */
 export const slotProp = (name: string): string => (RESERVED.has(name) ? `${name}Slot` : name);
 
+/**
+ * What a plain attribute of a template gives the input of a nested component it names: its text,
+ * and to a boolean input true, unless the text is `false`, as the source reads the attribute.
+ */
+export const attributeValue = (
+  input: IrComponent['props'][number],
+  text: string,
+): string | boolean => (input.kind === 'boolean' ? text !== 'false' : text);
+
 /** A component's name as the text an example puts in it: `CardHeader` reads as `Card header`. */
 export const label = (name: string): string =>
   name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
@@ -199,15 +208,18 @@ export type OpenMember = { called: boolean; rest?: Rest };
 export const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /**
- * The open members a view reads, with whether one is called and, for a state, its value at rest.
- * A name that is no identifier is no member.
+ * The open members a view reads from its behaviour, with whether one is called and, for a state,
+ * its value at rest. A name that is no identifier is no member, and the member the component's
+ * code fills with the parts it is given (`stand.queried`) is read from its children.
  */
 export function openMembers(component: IrComponent): Map<string, OpenMember> {
   const members = new Map<string, OpenMember>();
+  const kept = component.stand.queried?.member;
   for (const { expr } of expressions(component))
     each(expr, (inner) => {
       const read = inner.kind === 'call' ? inner.callee : inner;
       if (read.kind !== 'read' || read.from !== 'open' || !IDENTIFIER.test(read.name)) return;
+      if (read.name === kept) return;
       const known = members.get(read.name);
       const called = (known?.called ?? false) || inner.kind === 'call';
       members.set(read.name, read.rest === undefined ? { called } : { called, rest: read.rest });

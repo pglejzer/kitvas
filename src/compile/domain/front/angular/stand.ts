@@ -133,6 +133,22 @@ function definesOf(
 /** An assignment of the class's code, `this.member = value;`, as the members are read. */
 const ASSIGNED = /\bthis\.([\w$]+) = ([^;]+);/g;
 
+/** Each content query of `declared` that asks for another component of the package, in order. */
+function askedParts(
+  declared: Declared,
+  all: readonly Declared[],
+): { query: string; part: Declared }[] {
+  return declared.queries.flatMap(({ name, predicate }) => {
+    const part = all.find(
+      (one) =>
+        one.kind === 'component' &&
+        one.className !== declared.className &&
+        one.className === predicate,
+    );
+    return part === undefined ? [] : [{ query: name, part }];
+  });
+}
+
 /**
  * The first component of the package a content query of `declared` asks for, whose class sets a
  * member its drawing reads (`read`) from what that query holds: the parts then change how it
@@ -144,18 +160,40 @@ function asksOf(
   read: ReadonlySet<string>,
 ): string | null {
   const assigned = [...declared.bodies.join('\n').matchAll(ASSIGNED)];
-  for (const { name, predicate } of declared.queries) {
-    const part = all.find(
-      (one) =>
-        one.kind === 'component' &&
-        one.className !== declared.className &&
-        one.className === predicate,
-    );
-    const from = new RegExp(`\\bthis\\.${pattern(name)}(?![\\w$])`);
-    const feeds = assigned.some(
-      ([, member = '', value = '']) => read.has(member) && from.test(value),
-    );
-    if (part !== undefined && feeds) return part.className;
+  const found = askedParts(declared, all).find(({ query }) => {
+    const from = new RegExp(`\\bthis\\.${pattern(query)}(?![\\w$])`);
+    return assigned.some(([, member = '', value = '']) => read.has(member) && from.test(value));
+  });
+  return found?.part.className ?? null;
+}
+
+/** A template that opens with the component's content: `<ng-template><ng-content>`. */
+const CONTENT_FIRST = /^\s*<ng-template>\s*<ng-content\b/;
+
+/**
+ * The member the drawing of `declared` reads (`read`) that its code fills again with what a content
+ * query finds each time that changes (`this.<query>.changes…this.<member>.reset(`, in one
+ * statement), with the component of the package the query asks for. Its content is the part's
+ * member a view query fills with its first template when that template opens with the part's
+ * content; its index, the part's signal the code sets to the place of each part among them
+ * (`this.<member>.forEach((part, at) => part.<index>.set(at))`). Null when none.
+ */
+function queriedOf(
+  declared: Declared,
+  all: readonly Declared[],
+  read: ReadonlySet<string>,
+): NonNullable<IrComponent['stand']['queried']> | null {
+  const body = declared.bodies.join('\n');
+  for (const { query, part } of askedParts(declared, all)) {
+    const kept = new RegExp(
+      `\\bthis\\.${pattern(query)}\\.changes\\b[^;]*?\\bthis\\.([\\w$]+)\\.reset\\(`,
+    ).exec(body)?.[1];
+    if (kept === undefined || !read.has(kept)) continue;
+    const index = new RegExp(
+      `\\bthis\\.${pattern(kept)}\\.forEach\\(\\(([\\w$]+),\\s*([\\w$]+)\\)\\s*=>\\s*\\1\\.([\\w$]+)\\.set\\(\\2\\)`,
+    ).exec(body)?.[3];
+    const content = CONTENT_FIRST.test(part.template ?? '') ? part.firstTemplate : null;
+    return { member: kept, part: part.className, content, index: index ?? null };
   }
   return null;
 }
@@ -175,6 +213,7 @@ export function standOf(
   const defines = definesOf(declared, all, declarations);
   const starts = startsOf(declared, declarations);
   const asks = asksOf(declared, all, read);
+  const queried = queriedOf(declared, all, read);
   return {
     from: declared.from,
     opens: shownTags(tags).map((tag) => opening(declared.selector, tag)),
@@ -188,5 +227,6 @@ export function standOf(
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),
     ...(asks === null ? {} : { asks }),
+    ...(queried === null ? {} : { queried }),
   };
 }

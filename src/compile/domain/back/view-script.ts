@@ -2,9 +2,10 @@
 // view gives the component's props, events and open members.
 
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
+import { OPEN_PROP } from '../ir.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
-import { IDENTIFIER } from './names.ts';
+import { IDENTIFIER, propNames } from './names.ts';
 
 /** An element the view draws: the host, or a node of the template. */
 export type Bound = {
@@ -22,10 +23,25 @@ export type Emit = {
   catalog: Catalog;
   /** Names of the components the view draws. */
   draws: Set<string>;
-  /** What the package's own render held on an element beyond the source: the root, or a node. */
-  fact: (item: Bound) => Measured['nodes'][number] | undefined;
+  /**
+   * What the package's own render held on an element beyond the source: the root, or a node; and
+   * what only its elements at one index of a loop held.
+   */
+  fact: (item: Bound) => Measured['nodes'];
   /** What it held there beyond that once open: drawn only while the open state holds. */
-  opened: (item: Bound) => Measured['nodes'][number] | undefined;
+  opened: (item: Bound) => Measured['nodes'];
+  /**
+   * What the package's own render held on an element of this component where a parent drew it,
+   * with that parent's name: drawn only while that parent names itself (`PARENT`).
+   */
+  parents: (item: Bound) => { parent: string; fact: Measured['nodes'][number] }[];
+  /** The components this one draws that it names itself to (`PARENT`). */
+  hands: Set<string>;
+  /**
+   * The node the package's code moves once open, and the element node it then stands in as the
+   * last child; null when it moves none.
+   */
+  moved: { node: IrNode; into: IrNode } | null;
   /**
    * The part drawn in place of the host when the component is open (`stand.trigger`): it takes
    * what the host is given. Null for any other drawing.
@@ -33,10 +49,47 @@ export type Emit = {
   host: IrNode | null;
 };
 
+/** The prop a parent names itself to a part it draws by, so the part draws what it measured. */
+export const PARENT = 'kvParent';
+
+/** The view's name of the open state (`OPEN_PROP`). */
+export const opens = (emit: Emit): string => emit.props.get(OPEN_PROP) ?? OPEN_PROP;
+
 export const quote = (value: string): string => JSON.stringify(value);
 export const key = (name: string): string => (IDENTIFIER.test(name) ? name : quote(name));
 export const aside = (text: string): string =>
   text.replace(/\s+/g, ' ').replaceAll('*/', '* /').slice(0, 80);
+
+/** The view's local that holds the parts its component's code finds (`keptOf`). */
+const KEPT = '$kept';
+
+/**
+ * The line that reads the member the component's code fills with the parts its content query finds
+ * (`stand.queried`) from the children of the part's type it is given: each by the part's members,
+ * the part's default where a child leaves one, its own template of its content as the children it
+ * is given, and its index as its place among them. Null for any other component.
+ */
+export function keptOf(emit: Emit): string | null {
+  const { queried } = emit.component.stand;
+  const part = emit.catalog.component(queried?.part ?? '');
+  if (queried === undefined || part === undefined) return null;
+  emit.draws.add(part.name);
+  const names = propNames(part);
+  const given = part.props.map(({ name, initial }) => {
+    const local = names.get(name) ?? name;
+    return initial === null ? local : `${local} = ${initial}`;
+  });
+  const read = part.props.map(({ name }) => `${key(name)}: ${names.get(name) ?? name}`);
+  const { content, index } = queried;
+  const takes = content === null ? given : [...given, 'children'];
+  const more = [
+    ...(content === null ? [] : [`${key(content)}: children`]),
+    ...(index === null ? [] : [`${key(index)}: () => $index`]),
+  ];
+  const at = index === null ? '' : ', $index';
+  const each = `({ ${takes.join(', ')} }${at}) => ({ ${[...read, ...more].join(', ')} })`;
+  return `  const ${KEPT} = partsIn(children, ${part.name}).map(${each});`;
+}
 
 /** An expression as a test: a literal is cast so the checker does not call the branch dead. */
 export const test = (emit: Emit, expr: IrExpr): string =>
@@ -50,6 +103,7 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
     const tags = emit.component.host.tags;
     return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   }
+  if (expr.name === emit.component.stand.queried?.member) return KEPT;
   return emit.open.has(expr.name)
     ? `self.${expr.name}`
     : `undefined /* open: ${aside(expr.name)} */`;

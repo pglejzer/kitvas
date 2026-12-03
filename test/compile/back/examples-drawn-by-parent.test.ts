@@ -3,26 +3,36 @@
 // and its copy holds three of that part. An input the class throws without when it starts is given
 // the value its stand names, and is not read back. A component a trigger opens whose content query
 // asks for a part holds three of it in every example, in the run and in the copy alike; one nothing
-// opens gains nothing from its query.
+// opens gains nothing from its query. A component whose drawing reads the parts its content query
+// finds holds three of the part too, each text input it reads of a part holding that part's text,
+// and its copy reads them from the children of the part's type a draft gives it, however many.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import type { CompiledExample, CompiledMount } from '../../../src/compile/domain/back/describe.ts';
-import type { IrComponent } from '../../../src/compile/domain/ir.ts';
+import type { IrComponent, IrExpr } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
 import {
+  attribute,
   CHILDREN,
+  classOn,
   component,
   componentOf,
   ENTRY,
   element,
   input,
   irOf,
+  local,
+  member,
   noValues,
+  open,
   prop,
   slot,
   when,
 } from '../fixtures/ir.ts';
+import { drawCopy, sameMarkup, stopDrawing } from '../helpers/parity.ts';
+
+after(stopDrawing);
 
 /** The component with more of its stand, as the front end reads it from the package's source. */
 const standing = (made: IrComponent, more: Record<string, unknown>): IrComponent => ({
@@ -137,7 +147,73 @@ const TABS = standing(
   { asks: 'TabsTab' },
 );
 
-const PACKAGE = [TREE, TREE_ROW_DEF, TREE_ROW, GRID, PICK, PICK_FIELD, PICK_OPTION, TABS, TABS_TAB];
+/** A tab: its element draws nothing; the strip that holds it draws a label from what it is given. */
+const STRIP_TAB = component('StripTab', {
+  selector: 'wd-strip-tab',
+  host: { tags: ['wd-strip-tab'], attributes: { hidden: '' } },
+  props: [
+    input('label', 'string', "''"),
+    input('disabled', 'boolean', 'false'),
+    // A member the copy's prop names without its underscore: `hint`.
+    { name: '_hint', source: 'hint', kind: 'string', initial: "'none'" },
+  ],
+  slots: CHILDREN,
+  template: [slot()],
+});
+
+const field = (object: IrExpr, name: string): IrExpr => ({ kind: 'member', object, name });
+
+/**
+ * A strip whose drawing reads the tabs its code keeps, each time what its content query finds
+ * changes: a label for each, and how many there are.
+ */
+const STRIP = standing(
+  component('Strip', {
+    selector: 'wd-strip',
+    host: { tags: ['wd-strip'], classes: ['wd-strip'] },
+    template: [
+      element('div', 'wd-strip__labels', [
+        {
+          kind: 'for',
+          item: 'tab',
+          of: open('_tabs'),
+          named: {},
+          children: [
+            element(
+              'span',
+              'wd-strip__label',
+              [{ kind: 'value', expr: field(local('tab'), 'label') }],
+              {
+                bound: [
+                  classOn('wd-strip__label--off', field(local('tab'), 'disabled')),
+                  attribute('title', field(local('tab'), '_hint')),
+                  attribute('aria-setsize', field(open('_tabs'), 'length')),
+                ],
+              },
+            ),
+          ],
+          empty: [],
+        },
+      ]),
+    ],
+    open: [member('_tabs', 'list', true, { source: '_tabs = new QueryList()' })],
+  }),
+  { queried: { member: '_tabs', part: 'StripTab', content: null, index: null } },
+);
+
+const PACKAGE = [
+  TREE,
+  TREE_ROW_DEF,
+  TREE_ROW,
+  GRID,
+  PICK,
+  PICK_FIELD,
+  PICK_OPTION,
+  TABS,
+  TABS_TAB,
+  STRIP,
+  STRIP_TAB,
+];
 
 /** The example of `name` titled `title`, as the back end writes it from the package. */
 function exampleOf(name: string, title: string): CompiledExample {
@@ -246,4 +322,64 @@ test('a component a trigger opens whose content query asks for a part holds thre
   const tabs = exampleOf('Tabs', 'At rest');
   assert.equal(tabs.mount.markup, '<wd-tabs data-kv-scope="Tabs">Tabs</wd-tabs>');
   assert.equal(tabs.code, '<Tabs>Tabs</Tabs>');
+});
+
+test('a component whose drawing reads the parts its content query finds holds three of the part, in the run and in the copy alike', () => {
+  const strip = exampleOf('Strip', 'At rest');
+  // Each text input the strip reads of a tab holds the tab's text too; the flag keeps its default.
+  const tabs = [1, 2, 3]
+    .map((at) => {
+      const text = `Strip tab ${at}`;
+      return `<wd-strip-tab [label]="'${text}'" [hint]="'${text}'">${text}</wd-strip-tab>`;
+    })
+    .join('');
+  assert.equal(strip.mount.markup, `<wd-strip data-kv-scope="Strip">${tabs}</wd-strip>`);
+  // The component first, then the part it holds.
+  assert.deepEqual(strip.mount.imports, from('Strip', 'StripTab'));
+  const parts = [1, 2, 3]
+    .map((at) => `Strip tab ${at}`)
+    .map((text) => `<StripTab label="${text}" hint="${text}">${text}</StripTab>`)
+    .join('');
+  assert.equal(strip.code, `<Strip>${parts}</Strip>`);
+  assert.deepEqual(strip.imports, ['Strip', 'StripTab']);
+});
+
+test("its copy draws the text each part it holds is given where the strip reads it, as the package's run does", async () => {
+  const compiled = describeIr(irOf(PACKAGE), noValues);
+  const strip = componentOf(compiled, 'Strip').examples.find((one) => one.title === 'At rest');
+  assert.ok(strip, 'Strip has an example at rest');
+  const copy = await drawCopy(compiled, 'Strip', strip);
+  const label = (text: string): string =>
+    `<span class="wd-strip__label" title="${text}" aria-setsize="3">${text}</span>`;
+  const expected = [
+    '<wd-strip class="wd-strip"><div class="wd-strip__labels">',
+    ...[1, 2, 3].map((at) => label(`Strip tab ${at}`)),
+    '</div></wd-strip>',
+  ].join('');
+  assert.ok(sameMarkup(copy, expected), `copy:     ${copy}\nexpected: ${expected}`);
+});
+
+test("its copy reads the member from the children of the part's type: each child's props under the part's member names, the part's defaults where a child leaves one, and no other child", async () => {
+  const compiled = describeIr(irOf(PACKAGE), noValues);
+  const strip = componentOf(compiled, 'Strip').examples.find((one) => one.title === 'At rest');
+  assert.ok(strip, 'Strip has an example at rest');
+  // What a draft gives: two tabs, each leaving one value to its default, and an element of its own.
+  const code = [
+    '<Strip>',
+    '<StripTab label="One" hint="First">First body</StripTab>',
+    '<span>Not a tab</span>',
+    '<StripTab label="Two" disabled>Second body</StripTab>',
+    '</Strip>',
+  ].join('');
+  const given = { ...strip, code, imports: ['Strip', 'StripTab'] };
+  const copy = await drawCopy(compiled, 'Strip', given);
+  const label = (text: string, more: string, title: string): string =>
+    `<span class="wd-strip__label${more}" title="${title}" aria-setsize="2">${text}</span>`;
+  const expected = [
+    '<wd-strip class="wd-strip"><div class="wd-strip__labels">',
+    label('One', '', 'First'),
+    label('Two', ' wd-strip__label--off', 'none'),
+    '</div></wd-strip>',
+  ].join('');
+  assert.ok(sameMarkup(copy, expected), `copy:     ${copy}\nexpected: ${expected}`);
 });

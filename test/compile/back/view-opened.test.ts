@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { Compiled, CompiledExample } from '../../../src/compile/domain/back/describe.ts';
 import type { Drawn } from '../../../src/compile/domain/back/measured.ts';
-import { MEASURED_NOTE } from '../../../src/compile/domain/back/view.ts';
+import { MEASURED_NOTE } from '../../../src/compile/domain/back/view-fields.ts';
 import type { IrExpr } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
 import {

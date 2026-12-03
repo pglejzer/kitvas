@@ -180,10 +180,10 @@ test('comments and text are no elements: markups that differ only in them give f
   });
 });
 
-test('an attribute no sheet names is no fact, and role and an aria attribute are', () => {
+test('an attribute no sheet names is no fact, and role, a tab stop and an aria attribute are', () => {
   const mark = `${SCOPE_MARK}="Press"`;
   const traced = `<button class="wd-press" ${mark} ${at(0)}>Press</button>`;
-  // A directive's own attribute, a tab stop and a label that differs between the examples.
+  // A directive's own attribute, and a label that differs between the examples.
   const press = (label: string): Drawn =>
     drawn(
       `<button ${mark} class="wd-press" wdpress="" tabindex="0" role="button" aria-disabled="false" aria-label="${label}">Press</button>`,
@@ -194,7 +194,13 @@ test('an attribute no sheet names is no fact, and role and an aria attribute are
   ];
   assert.deepEqual(measuredOf(examples, NONE), {
     members: {},
-    nodes: [{ at: 0, classes: [], attributes: { role: 'button', 'aria-disabled': 'false' } }],
+    nodes: [
+      {
+        at: 0,
+        classes: [],
+        attributes: { tabindex: '0', role: 'button', 'aria-disabled': 'false' },
+      },
+    ],
   });
 });
 
@@ -278,7 +284,7 @@ const TAG = component('Tag', {
   ],
 });
 
-test('an element with no place of its own in the drawing gives no fact', () => {
+test("an element with no place of its own in the drawing gives the drawing's component no fact: its part draws it only inside that component", () => {
   // The bold element is Label's: it stands in Tag's drawing, and no node of Tag's template draws it.
   const html = [
     `<div ${SCOPE_MARK}="Tag" class="wd-tag wd-tag-flat">`,
@@ -287,8 +293,10 @@ test('an element with no place of its own in the drawing gives no fact', () => {
   ].join('');
   const given = (name: string): Drawn | undefined => (name === 'Tag' ? drawn(html) : undefined);
   const compiled = describeIr(irOf([TAG, LABEL]), noValues, given);
-  assert.match(viewText(compiled, 'Tag'), /wd-tag-flat/, "the host's class is a fact");
-  for (const file of compiled.files) assert.doesNotMatch(file.text, /wd-label-strong/, file.path);
+  const tag = viewText(compiled, 'Tag');
+  assert.match(tag, /wd-tag-flat/, "the host's class is a fact");
+  assert.doesNotMatch(tag, /wd-label-strong/, 'Tag draws no element of it');
+  assert.match(viewText(compiled, 'Label'), /when\(kvParent === "Tag", "wd-label-strong"\)/);
 });
 
 // A prop an example leaves has the value the package gives it at run time, which the source may not
@@ -419,16 +427,21 @@ test('a component that draws one whose default the package measured draws it wit
 });
 
 test('a prop whose value differs between the examples that leave it, or that the package drew in part or not at all, keeps the source default', () => {
-  // Two examples leave it (the root's two tags), and the package held another value in each.
-  const twoTags = component('Choice', {
+  // Two examples leave it on the same tag (at rest, and one that sets another prop), and the
+  // package held another value in each. A value that differs by the tag: `measured-by-tag.test.ts`.
+  const dense = component('Choice', {
     ...CHOICE_SHAPE,
-    host: { ...CHOICE_SHAPE.host, tags: ['div', 'span'] },
+    host: {
+      ...CHOICE_SHAPE.host,
+      bound: [...(CHOICE_SHAPE.host?.bound ?? []), classOn('wd-choice-dense', prop('dense'))],
+    },
+    props: [input('dense', 'boolean', 'false'), input('appearance', 'string')],
   });
-  const plain = describeIr(irOf([twoTags]), noValues);
+  const plain = describeIr(irOf([dense]), noValues);
   const own = componentOf(plain, 'Choice').examples;
   assert.deepEqual(
     own.map((one) => one.title),
-    ['At rest', 'tag: span', 'appearance: standard'],
+    ['At rest', 'dense', 'appearance: standard'],
   );
   // The package drew what the compiler draws: no class or attribute is a fact either.
   const read: Record<string, unknown>[] = [
@@ -438,7 +451,7 @@ test('a prop whose value differs between the examples that leave it, or that the
   ];
   const differ = (name: string, index: number): Drawn | undefined =>
     name === 'Choice' ? drawn(own[index]?.original ?? '', read[index]) : undefined;
-  const measured = describeIr(irOf([twoTags]), noValues, differ);
+  const measured = describeIr(irOf([dense]), noValues, differ);
   assert.doesNotMatch(propsLine(viewText(measured, 'Choice')), MEASURED);
   assert.deepEqual(measured.files, plain.files);
 

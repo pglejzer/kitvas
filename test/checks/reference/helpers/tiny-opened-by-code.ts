@@ -1,6 +1,7 @@
 // An invented published package whose components only its own code opens, for the reference run.
 // A picker's template draws nothing: its method `open`, which throws until a field has registered
-// it, draws a panel in a pane at the end of the page, and a press of the field does nothing. A
+// it, draws a panel in a pane at the end of the page that moves in and marks its grid in a timer
+// once drawn and while it moves, and a press of the field does nothing. A
 // toaster, a service, draws a shell in a pane holding a text it is given, or a component it is
 // given. A list of choices holds objects that keep a date beside the label the view draws. Built as
 // `tiny-package.ts` builds its package: the framework's own declarations, the framework linked
@@ -39,7 +40,7 @@ const declared = (
 
 /** The one module: the picker with its panel and field, the toaster with its parts, the choices. */
 const widgets = (version: string): string => `import * as i0 from '@angular/core';
-import { ApplicationRef, EnvironmentInjector, createComponent, inject } from '@angular/core';
+import { ApplicationRef, ElementRef, EnvironmentInjector, createComponent, inject } from '@angular/core';
 
 /** Puts an element in a pane of its own at the end of the page, as an overlay does. */
 function inPane(element) {
@@ -57,7 +58,23 @@ function drawn(app, made) {
 
 class TinyPickerPanel {
   picker = null;
-  ${declared('TinyPickerPanel', version, 'wd-picker-panel', '<div class="wd-picker-panel__grid">{{ picker.label }}</div>')}
+  element = inject(ElementRef);
+  ngAfterViewInit() {
+    const host = this.element.nativeElement;
+    const grid = host.firstElementChild;
+    // As a package marks the cell it focuses once drawn: in a timer the stable signal does not wait for.
+    setTimeout(() => grid.classList.add('wd-lit'), 30);
+    // As a package marks its panel while it moves in: from the animation's own events.
+    host.addEventListener('animationstart', () => grid.classList.add('wd-moving'));
+    host.addEventListener('animationend', () => grid.classList.remove('wd-moving'));
+  }
+  ${declared(
+    'TinyPickerPanel',
+    version,
+    'wd-picker-panel',
+    '<div class="wd-picker-panel__grid">{{ picker.label }}</div>',
+    "\n    styles: ['@keyframes wd-in { from { opacity: 0; } } wd-picker-panel { display: block; animation: wd-in 200ms; }'],",
+  )}
 }
 
 class TinyPicker {

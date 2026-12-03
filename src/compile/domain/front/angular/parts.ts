@@ -3,7 +3,7 @@
 
 import type { TmplAstNode, TmplAstTemplate } from '@angular/compiler';
 import type { IrNode } from '../../ir.ts';
-import { childLists } from '../../ir.ts';
+import { drawnFragments } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 
 /**
@@ -29,14 +29,7 @@ export function onlyParts(parser: AngularParser, nodes: TmplAstNode[]): boolean 
 
 /** The parts the template never draws by name, drawn where the component stands. */
 export function inPlace(nodes: IrNode[]): IrNode[] {
-  const drawn = new Set<string>();
-  const visit = (list: IrNode[]): void => {
-    for (const node of list) {
-      if (node.kind === 'draw') drawn.add(node.fragment);
-      for (const children of childLists(node)) visit(children);
-    }
-  };
-  visit(nodes);
+  const drawn = drawnFragments(nodes);
   return nodes.flatMap((node) =>
     node.kind === 'fragment' && !drawn.has(node.name) ? node.children : [node],
   );

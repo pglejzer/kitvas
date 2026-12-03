@@ -521,6 +521,31 @@ test('text on a layer draws like text in the page', async (t) => {
   });
 });
 
+test('an element clipped to nothing is no part of the picture', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.card { display: block; width: 240px; background: #e8e6ee; border-radius: 16px; }',
+      '.inside { padding: 16px; font: 14px/20px Arial, sans-serif; color: #1d2433; }',
+      // A focus trap's anchor at the card's edge: one pixel, one pixel above it, clipped away.
+      '.hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; }',
+      '.by-clip { clip: rect(0 0 0 0); }',
+      '.by-path { clip-path: inset(50%); }',
+    ].join('\n');
+    const card = (anchor: string) =>
+      `<div id="root"><div class="card">${anchor}<div class="inside">Pick a date</div></div></div>`;
+    const plain = await measureOf(session, writePage(join(dir, 'plain.html'), css, card('')));
+    for (const kind of ['by-clip', 'by-path']) {
+      const anchored = await measureOf(
+        session,
+        writePage(join(dir, `${kind}.html`), css, card(`<div class="hidden ${kind}"></div>`)),
+      );
+      const score = lookScore(plain.pixels, quiet(plain.pixels, anchored.pixels, ORIGINAL_NOISE));
+      assert.equal(score.score, 100, `${kind}: ${JSON.stringify(score)}`);
+    }
+  });
+});
+
 test('a page whose example draws nothing where it stands is told apart from a page that could not be read', async (t) => {
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-measure-');

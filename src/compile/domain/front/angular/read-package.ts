@@ -10,11 +10,10 @@ import {
   type ClassMembers,
   constantsOf,
   initialOf,
-  type ModuleScope,
-  membersOf,
   pattern,
   providedOf,
 } from './members.ts';
+import { declaredMembers, firstTemplateOf, queriesOf } from './queries.ts';
 
 export type DeclaredInput = {
   /** The class member a template reads. */
@@ -57,6 +56,8 @@ export type Declared = ClassMembers & {
    * by name; null for one that asks for a template's reference name.
    */
   queries: { name: string; predicate: string | null }[];
+  /** The field a view query fills with the first template of its own, its base's too; or null. */
+  firstTemplate: string | null;
   /** The class's body, then each base class's: where an open member's definition is read. */
   bodies: string[];
   /** The class injects ViewContainerRef: it draws views where its element stands. */
@@ -161,45 +162,6 @@ function scopingOf(value: unknown): Declared['scoping'] {
   return text.includes('Shadow') ? 'shadow' : 'emulated';
 }
 
-/** The last name of an expression's text: `i1.Item` and `forwardRef(() => Item)` are `Item`. */
-const lastName = (text: string): string | null => /[\w$]+(?=[^\w$]*$)/.exec(text)?.[0] ?? null;
-
-/**
- * The fields a declaration's queries fill, whether each keeps only its first match, and the class
- * or token it asks for; null for a template's reference names.
- */
-const queriesOf = (value: unknown): { name: string; first: boolean; predicate: string | null }[] =>
-  Array.isArray(value)
-    ? value.flatMap((query) =>
-        isRecord(query) && typeof query.propertyName === 'string'
-          ? [
-              {
-                name: query.propertyName,
-                first: query.first === true,
-                predicate: isMarker(query.predicate) ? lastName(query.predicate.$ref) : null,
-              },
-            ]
-          : [],
-      )
-    : [];
-
-/**
- * The class's members. A content query is a state empty at rest: an example puts only text in the
- * component, so a list matches nothing (`[]`) and a first match is none (`null`). A view query
- * fills from the component's own template, so it is left out.
- */
-function declaredMembers(
-  data: Record<string, unknown>,
-  body: string,
-  scope: ModuleScope,
-): ClassMembers {
-  const contents = queriesOf(data.queries);
-  const queried = new Set([...contents, ...queriesOf(data.viewQueries)].map((one) => one.name));
-  const members = membersOf(body, queried, scope);
-  const empty = contents.map(({ name, first }) => [name, first ? 'null' : '[]'] as const);
-  return { ...members, states: { ...members.states, ...Object.fromEntries(empty) } };
-}
-
 /** The tokens and classes a declaration's `providers` give: `{ provide: TOKEN, … }` or a class. */
 const givenBy = (value: unknown): string[] =>
   Array.isArray(value)
@@ -263,6 +225,7 @@ function declarationsOf(
         from: offered.get(className) ?? home,
         provides: givenBy(data.providers),
         queries: queriesOf(data.queries).map(({ name, predicate }) => ({ name, predicate })),
+        firstTemplate: firstTemplateOf(data.viewQueries),
         bodies: [body],
         viewContainer: VIEW_CONTAINER.test(body),
       });
@@ -299,6 +262,7 @@ function inherited(
     states: { ...up.states, ...own.states },
     returns: { ...up.returns, ...own.returns },
     queries: merge(up.queries, own.queries),
+    firstTemplate: own.firstTemplate ?? up.firstTemplate,
     bodies: [...own.bodies, ...up.bodies],
     viewContainer: own.viewContainer || up.viewContainer,
   };
@@ -430,9 +394,16 @@ function servicesOf({ text }: Module, offered: ReadonlyMap<string, string>): Dec
 
 const byText = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
 
-/** A declaration with styles and nothing to draw: a sheet every page loads. */
-export const isSheet = (declared: Declared): boolean =>
-  (declared.template === null || declared.template.trim() === '') && declared.styles.length > 0;
+/**
+ * A declaration with styles and nothing to draw: a sheet every page loads. One with something on
+ * its host or an input draws its own element, so it is a component.
+ */
+export const isSheet = ({ template, styles, host, inputs }: Declared): boolean =>
+  (template === null || template.trim() === '') &&
+  styles.length > 0 &&
+  inputs.length === 0 &&
+  host.classes.length === 0 &&
+  [host.attributes, host.properties, host.listeners].every((one) => Object.keys(one).length === 0);
 
 function declaredIn(
   source: PackageSource,
@@ -462,7 +433,13 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
   const own = declaredIn(source, ownModules, provided);
   const based = bases.flatMap((base, at) => declaredIn(base, baseModules[at] ?? [], provided));
   const byName = new Map([...based, ...own].map((each) => [each.className, each] as const));
-  const whole = (each: Declared): Declared => inherited(each, byName, new Set([each.className]));
+  const whole = (each: Declared): Declared => {
+    const merged = inherited(each, byName, new Set([each.className]));
+    const { classes, properties } = merged.host;
+    // A host class binding decides its class over the static list, a base's binding too.
+    const kept = classes.filter((name) => !(`class.${name}` in properties));
+    return { ...merged, host: { ...merged.host, classes: kept } };
+  };
   const fromBases = based.map(whole);
   const namedByOwn = (name: string): boolean => {
     const named = new RegExp(`(?<![\\w$])${pattern(name)}(?![\\w$])`);

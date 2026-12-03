@@ -32,7 +32,9 @@ const NAMESPACE = 'compiled';
 /** The properties every element of a page has: a view asks its element which bound names it holds. */
 const ON_EVERY_ELEMENT = { id: '', title: '', lang: '', dir: '', hidden: false, tabIndex: -1 };
 /** What a fresh element of a tag holds beyond those, as far as a test asks it. */
-const ON_TAG: Record<string, Record<string, unknown>> = { input: { indeterminate: false } };
+const ON_TAG: Record<string, Record<string, unknown>> = {
+  input: { indeterminate: false, checked: false },
+};
 
 /** The globals a CommonJS bundle reads, and the page's document as far as a view asks it. */
 type Box = {

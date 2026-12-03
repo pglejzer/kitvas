@@ -219,33 +219,43 @@ export function partsHeld(
 export type Given = {
   part: IrComponent;
   texts: string[];
+  /** The part's text inputs the component's drawing reads of each part: each is given its text. */
+  named: string[];
   /** The definition that draws the part for each item of a list; null: the parts stand as given. */
   definition: IrComponent | null;
 };
 
 /**
  * What a parent of the package fills `component` with, three of one part, each with its label
- * numbered: the part its definition draws for each item of its list (`defines`), or, for one a
- * trigger opens, the part its content query asks for (`asks`). Null for any other, and for one
- * whose part or definition is none of the package's components.
+ * numbered: the part its definition draws for each item of its list (`defines`), the part whose
+ * members its drawing reads (`queried`), or, for one a trigger opens, the part its content query
+ * asks for (`asks`). Null for any other, and for one whose part or definition is none of the
+ * package's components.
  */
 export function partsGiven(
   component: IrComponent,
   all: ReadonlyMap<string, IrComponent>,
 ): Given | null {
-  const { defines, asks, trigger } = component.stand;
+  const { defines, asks, trigger, queried } = component.stand;
   const definition = defines === undefined ? null : all.get(defines.definition);
-  const part = all.get(defines?.part ?? (trigger ? (asks ?? '') : ''));
+  const part = all.get(defines?.part ?? queried?.part ?? (trigger ? (asks ?? '') : ''));
   if (part === undefined || definition === undefined) return null;
-  return { part, texts: [1, 2, 3].map((at) => `${label(part.name)} ${at}`), definition };
+  const read = fieldsOf(component, 'open').get(queried?.member ?? '') ?? [];
+  const named = part.props.flatMap(({ name, kind }) =>
+    kind === 'string' && read.some((path) => path[0] === EACH && path[1] === name) ? [name] : [],
+  );
+  return { part, texts: [1, 2, 3].map((at) => `${label(part.name)} ${at}`), named, definition };
 }
 
 /**
  * The parts a parent gives, in the source's own markup: the definition on the part, which draws
- * it for each item of the list and hands it the item; else the three parts, each with its text.
+ * it for each item of the list and hands it the item; else the three parts, each with its text,
+ * in itself and in each input `named`.
  */
-function givenMarkup({ part, texts, definition }: Given): string {
-  if (definition === null) return texts.map((text) => elementOf(part, text)).join('');
+function givenMarkup({ part, texts, named, definition }: Given): string {
+  const inputs = (text: string): string =>
+    named.map((name) => part.stand.gives[name]?.join(scriptText(text)) ?? '').join('');
+  if (definition === null) return texts.map((text) => elementOf(part, text, inputs(text))).join('');
   const name = /\[([\w-]+)/.exec(definition.selector)?.[1] ?? '';
   return elementOf(part, `{{ ${ITEM} }}`, ` *${name}="let ${ITEM}"`);
 }

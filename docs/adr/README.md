@@ -124,4 +124,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0117](0117-a-partial-verify-keeps-its-own-record.md) | A partial verify keeps its own record | 2026-12-02 | accepted |
 | [0118](0118-an-original-stands-as-the-app-draws-it.md) | An original stands as the app draws it: the sheets that reach it, table parts, and nothing drawn | 2026-12-02 | accepted |
 | [0119](0119-a-compiled-kit-takes-its-originals-from-the-running-package.md) | A compiled kit takes its originals from the running package | 2026-12-02 | accepted |
-| [0120](0120-the-package-run-opens-what-its-code-opens-and-measures-more.md) | The package's run opens what its code opens, and measures more of each instance | 2026-12-03 | accepted |
+| [0120](0120-the-package-run-opens-what-its-code-opens-and-measures-more.md) | The package's run opens what its code opens, and measures more of each instance | 2026-12-03 | accepted, changed in part by ADR 0121 |
+| [0121](0121-a-copy-draws-what-one-item-of-a-list-holds-and-a-default-its-tag-sets.md) | A copy draws what one item of a list holds, and a default its element's tag sets | 2026-12-03 | accepted, changed in part by ADR 0123 |
+| [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
+| [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |

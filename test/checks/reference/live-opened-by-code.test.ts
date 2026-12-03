@@ -185,8 +185,13 @@ function unmarked(html: string, name: string): string {
   return html.replace(mark, '');
 }
 
-/** The panel the picker draws, with the label it reads of the picker. */
-const PANEL = '<wd-picker-panel><div class="wd-picker-panel__grid">May</div></wd-picker-panel>';
+/**
+ * The panel the picker draws, with the label it reads of the picker and the mark its code puts on
+ * the grid in a timer once drawn, and without the one it holds while it moves in: the page has
+ * settled only once the timer has run and the panel's animation has ended.
+ */
+const PANEL =
+  '<wd-picker-panel><div class="wd-picker-panel__grid wd-lit">May</div></wd-picker-panel>';
 
 test('a component marked with a method is opened by calling it, and its original is what the call drew', async (t) => {
   const ran = await live(t);

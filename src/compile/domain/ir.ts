@@ -44,6 +44,12 @@ export type IrComponent = {
     source: string;
     kind: 'boolean' | 'number' | 'string' | 'unknown';
     initial: string | null;
+    /**
+     * Only in a copy whose package started the prop at another value under each host tag: the text
+     * of that value, as `initial` holds one, by each host tag after the first; `initial` holds the
+     * first tag's.
+     */
+    byTag?: Record<string, string>;
   }[];
   events: { name: string; source: string }[];
   /** Two-way pairs (W38): one value bound both ways. */
@@ -117,6 +123,15 @@ export type IrComponent = {
      * sets a member its drawing reads from what that query holds: that component's name.
      */
     asks?: string;
+    /**
+     * Only for a component whose drawing reads a member its code fills, each time what it holds
+     * changes, with the parts a content query of it finds of a component of the package: that
+     * member, and that component, by name. It holds three of the part, and its copy reads the
+     * member from the children of the part's type that it is given. `content`: the part's member
+     * that holds its own template of what it is given, so its children; `index`: the part's member
+     * the component's code sets to its place among the parts. Each null when there is none.
+     */
+    queried?: { member: string; part: string; content: string | null; index: string | null };
   };
 };
 
@@ -155,7 +170,10 @@ export type IrNode =
   | { kind: 'slot'; name: string | null; fallback: IrNode[] }
   | { kind: 'fragment'; name: string; children: IrNode[] }
   | { kind: 'draw'; fragment: string }
-  /** Where the node a member holds is drawn: the class builds it, so it is open and look. */
+  /**
+   * Where the node a value holds is drawn: a member the class builds, so it is open and look, or a
+   * member of one of the template's own values (an item of a loop).
+   */
   | { kind: 'outlet'; expr: IrExpr }
   | { kind: 'unknown'; source: string };
 
@@ -221,6 +239,19 @@ export function childLists(node: IrNode): IrNode[][] {
   if (node.kind === 'for') return [node.children, node.empty];
   if (node.kind === 'slot') return [node.fallback];
   return [];
+}
+
+/** The names of the fragments a template draws by name, wherever it draws them. */
+export function drawnFragments(nodes: IrNode[]): Set<string> {
+  const drawn = new Set<string>();
+  const visit = (list: IrNode[]): void => {
+    for (const node of list) {
+      if (node.kind === 'draw') drawn.add(node.fragment);
+      for (const children of childLists(node)) visit(children);
+    }
+  };
+  visit(nodes);
+  return drawn;
 }
 
 /** The place of each node of a template, in its order from 1: 0 is the component's host. */

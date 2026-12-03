@@ -1,26 +1,48 @@
 // What the package's own render holds the same in every example of a component, beside the
 // compiler's own drawing of each: a member's value at rest, a prop's value where the examples leave
-// it, and a class or an attribute of an element both sides draw at the same place. Comments and
-// text are no elements; an element no node of the component draws (one of another component's
-// template, drawn in place) has no place. And what its instance held and its elements held once
-// opened, for the copy's open state.
+// it, and a class or an attribute of an element both sides draw at the same place, or that only
+// the elements a loop draws at one index hold there. Comments and text are no elements; an element
+// no node of the component draws (one of another component's template, drawn in place) has no
+// place. And what its instance held and its elements held once opened, for the copy's open state,
+// past the one element the package's code moved, if it moved one.
 
-import { type IrBinding, type IrComponent, OPEN_PROP, placesOf } from '../ir.ts';
+import { type IrBinding, type IrComponent, type IrNode, OPEN_PROP, placesOf } from '../ir.ts';
 import { selectorsOf } from '../owners.ts';
 import { alternatives } from '../selector.ts';
 import { literal } from './at-rest.ts';
+import { elementsOf, endOf, type Part, rootOf } from './markup.ts';
 import { openMembers } from './names.ts';
-import { PLACE_MARK, REFLECTED, SCOPE_MARK, VOID } from './original.ts';
-import { MEASURED_NOTE } from './view.ts';
+import { ITEM_MARK, PLACE_MARK, REFLECTED, SCOPE_MARK } from './original.ts';
+import { openedParts } from './view.ts';
+import { MEASURED_NOTE } from './view-fields.ts';
 
 /** What the package drew of one example: its original's text, and what its instance held. */
 export type Drawn = { html: string; values: Record<string, unknown> };
 
-/** An example a copy is measured by: what it sets, and what the package drew of it. */
-export type Measuring = { set: Record<string, unknown>; drawn: Drawn | undefined };
+/**
+ * An example a copy is measured by: what it sets, the host tag it is drawn with (null for the
+ * first), and what the package drew of it.
+ */
+export type Measuring = {
+  set: Record<string, unknown>;
+  tag: string | null;
+  drawn: Drawn | undefined;
+};
 
-/** What one element holds beyond the compiler's drawing of it, by the place of its node. */
-type Fact = { at: number; classes: string[]; attributes: Record<string, string> };
+/**
+ * What one element holds beyond the compiler's drawing of it, by the place of its node; `item`,
+ * when only the elements a loop draws at that index (in its innermost loop) hold it.
+ */
+export type Fact = {
+  at: number;
+  item?: number;
+  classes: string[];
+  attributes: Record<string, string>;
+};
+
+/** A fact's key among those of one example: its place, and its index when it is an item's. */
+export const keyOf = ({ at, item }: Fact): string =>
+  item === undefined ? `${at}` : `${at}:${item}`;
 
 /** The facts of one component, each the same in every example. */
 export type Measured = {
@@ -28,7 +50,7 @@ export type Measured = {
   members: Record<string, unknown>;
   /**
    * By the place of an IR node in the template's order (0 is the host): what its element holds
-   * beyond the compiler's drawing.
+   * beyond the compiler's drawing; with an `item`, what only its elements at that index hold.
    */
   nodes: Fact[];
   /**
@@ -36,67 +58,25 @@ export type Measured = {
    * `nodes`: what the package's code adds once it is open. Only when there is some.
    */
   opened?: Fact[];
+  /**
+   * Where the package's code moved one element once open, when the open example's elements pair
+   * only past that move. Only when it moved one.
+   */
+  moved?: Move;
 };
-
-/** An element of a markup: how deep it stands, its classes and its other attributes. */
-type Part = { tag: string; depth: number; classes: string[]; attributes: Map<string, string> };
-
-/** A comment, another `<!…>` part, a closing tag, or an opening tag with its attributes. */
-const TOKEN =
-  /<!--[\s\S]*?-->|<![^>]*>|<\/([A-Za-z][^\s/>]*)\s*>|<([A-Za-z][^\s/>]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*\/?>/g;
-const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
-/** The entities a serialized markup writes. */
-const ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  nbsp: String.fromCharCode(160),
-};
-
-const decoded = (text: string): string =>
-  text.replace(/&(amp|lt|gt|quot|nbsp);/g, (_all, name: string) => ENTITIES[name] ?? '');
-
-/** The elements of a serialized markup in its order; names are lower case. */
-function elementsOf(html: string): Part[] {
-  const elements: Part[] = [];
-  const open: string[] = [];
-  for (const [, closing, tag, text = ''] of html.matchAll(TOKEN)) {
-    if (closing !== undefined) {
-      const at = open.lastIndexOf(closing.toLowerCase());
-      if (at >= 0) open.length = at;
-    }
-    if (tag === undefined) continue;
-    const name = tag.toLowerCase();
-    const attributes = new Map<string, string>();
-    for (const [, key = '', double, single, bare] of text.matchAll(ATTRIBUTE))
-      attributes.set(key.toLowerCase(), decoded(double ?? single ?? bare ?? ''));
-    const classes = (attributes.get('class') ?? '').split(/\s+/).filter(Boolean);
-    attributes.delete('class');
-    elements.push({ tag: name, depth: open.length, classes, attributes });
-    if (!VOID.has(name)) open.push(name);
-  }
-  return elements;
-}
 
 /**
- * The first element of `html` whose `mark` is `value`, then every element inside it, each as deep
- * as it stands below it; [] for none.
+ * An element moved: the place of its node, and of the node whose element it then stands in as the
+ * last child.
  */
-function rootOf(html: string, mark: string, value: string): Part[] {
-  const elements = elementsOf(html);
-  const root = elements.findIndex((one) => one.attributes.get(mark) === value);
-  const depth = elements[root]?.depth;
-  if (depth === undefined) return [];
-  const end = elements.findIndex((one, index) => index > root && one.depth <= depth);
-  return elements
-    .slice(root, end < 0 ? undefined : end)
-    .map((one) => ({ ...one, depth: one.depth - depth }));
-}
+type Move = { at: number; into: number };
+
+/** The compiler's drawing of an example and the package's, each from the drawing's root. */
+type Scoped = { drawing: Part[]; own: Part[] };
 
 /** What both facts hold: the first one's classes in its order, and attributes of the same value. */
 const common = (one: Fact, other: Fact): Fact => ({
-  at: one.at,
+  ...one,
   classes: one.classes.filter((name) => other.classes.includes(name)),
   attributes: Object.fromEntries(
     Object.entries(one.attributes).filter(([name, value]) => other.attributes[name] === value),
@@ -104,21 +84,32 @@ const common = (one: Fact, other: Fact): Fact => ({
 });
 
 /**
- * By place, what the package's elements hold and the drawing's lack, the same on every element of
- * the place; undefined when the compiler could not draw it, or the two draw different elements.
+ * The compiler's drawing (`traced`) and the package's (`html`), each from the drawing's root: its
+ * first element, the host or the first part a component draws once opened. Undefined when the
+ * compiler could not draw it.
+ */
+function scopedOf(traced: string | null, html: string): Scoped | undefined {
+  if (traced === null) return undefined;
+  const scope = elementsOf(traced)[0]?.attributes.get(SCOPE_MARK);
+  if (scope === undefined) return undefined;
+  return { drawing: rootOf(traced, SCOPE_MARK, scope), own: rootOf(html, SCOPE_MARK, scope) };
+}
+
+/**
+ * By key (`keyOf`), what the package's elements hold and the drawing's lack, paired in order: by
+ * place, the same on every element of the place; by place and index, the same on its elements at
+ * that index and not held by some other element of the place (a value every element holds, each
+ * its own, is each one's data). Undefined when the compiler could not draw it, or the two draw
+ * different elements.
  */
 function factsOf(
-  traced: string | null,
-  html: string,
+  scoped: Scoped | undefined,
   counts: (attribute: string) => boolean,
-): Map<number, Fact> | undefined {
-  if (traced === null) return undefined;
-  const drawing = rootOf(traced, PLACE_MARK, '0');
-  const scope = drawing[0]?.attributes.get(SCOPE_MARK);
-  if (scope === undefined) return undefined;
-  const own = rootOf(html, SCOPE_MARK, scope);
+): Map<string, Fact> | undefined {
+  if (scoped === undefined) return undefined;
+  const { drawing, own } = scoped;
   if (own.length !== drawing.length) return undefined;
-  const facts = new Map<number, Fact>();
+  const byPlace = new Map<number, Fact[]>();
   for (const [index, one] of drawing.entries()) {
     const theirs = own[index];
     if (theirs === undefined || theirs.tag !== one.tag || theirs.depth !== one.depth) {
@@ -126,24 +117,82 @@ function factsOf(
     }
     const place = one.attributes.get(PLACE_MARK);
     if (place === undefined) continue;
+    const item = one.attributes.get(ITEM_MARK);
     const fact: Fact = {
       at: Number(place),
+      ...(item === undefined ? {} : { item: Number(item) }),
       classes: theirs.classes.filter((name) => !one.classes.includes(name)),
       attributes: Object.fromEntries(
         [...theirs.attributes].filter(([name]) => counts(name) && !one.attributes.has(name)),
       ),
     };
-    const before = facts.get(fact.at);
-    facts.set(fact.at, before === undefined ? fact : common(before, fact));
+    byPlace.set(fact.at, [...(byPlace.get(fact.at) ?? []), fact]);
+  }
+  const facts = new Map<string, Fact>();
+  for (const [at, list] of byPlace) {
+    const every = list.reduce(common);
+    const whole: Fact = { at, classes: every.classes, attributes: every.attributes };
+    facts.set(keyOf(whole), whole);
+    const lacked = (name: string): boolean =>
+      list.some((one) => !Object.hasOwn(one.attributes, name));
+    for (const item of new Set(list.flatMap((one) => one.item ?? []))) {
+      const there = list.filter((one) => one.item === item).reduce(common);
+      const fact: Fact = {
+        at,
+        item,
+        classes: there.classes.filter((name) => !every.classes.includes(name)),
+        attributes: Object.fromEntries(
+          Object.entries(there.attributes).filter(([name]) => lacked(name)),
+        ),
+      };
+      facts.set(keyOf(fact), fact);
+    }
   }
   return facts;
 }
 
-/** A fact of one example as every other holds it at its place; undefined where one has none. */
-function inAll(fact: Fact, others: Map<number, Fact>[]): Fact | undefined {
+/**
+ * The one move after which the package's elements pair with the drawing's (`factsOf`): an element
+ * drawn once, with all it holds, out of its place and in as the last child of another drawn once.
+ * Where several moves pair, the one after which each element holds the package's own text. With
+ * the facts it pairs; undefined when there is no such move, or more than one.
+ */
+function movedOf(
+  { drawing, own }: Scoped,
+  counts: (attribute: string) => boolean,
+): { moved: Move; facts: Map<string, Fact> } | undefined {
+  const once = (one: Part): boolean =>
+    one.attributes.has(PLACE_MARK) && !one.attributes.has(ITEM_MARK);
+  const place = (one: Part): number => Number(one.attributes.get(PLACE_MARK));
+  const texts = (list: Part[]): string => list.map((one) => one.text).join('\n');
+  const found: { moved: Move; facts: Map<string, Fact>; text: string }[] = [];
+  // A move keeps the count of elements: one the package drew more or less is no move.
+  if (own.length !== drawing.length) return undefined;
+  for (const [from, element] of drawing.entries()) {
+    if (!once(element)) continue;
+    const end = endOf(drawing, from);
+    const rest = [...drawing.slice(0, from), ...drawing.slice(end)];
+    for (const [to, into] of rest.entries()) {
+      if (!once(into)) continue;
+      const shift = into.depth + 1 - element.depth;
+      const moved = drawing.slice(from, end).map((one) => ({ ...one, depth: one.depth + shift }));
+      const after = endOf(rest, to);
+      const list = [...rest.slice(0, after), ...moved, ...rest.slice(after)];
+      const facts = factsOf({ drawing: list, own }, counts);
+      if (facts !== undefined)
+        found.push({ moved: { at: place(element), into: place(into) }, facts, text: texts(list) });
+    }
+  }
+  // Two elements of one tag that hold no element pair both ways: what each holds tells which moved.
+  const told = found.length > 1 ? found.filter(({ text }) => text === texts(own)) : found;
+  return told.length === 1 ? told[0] : undefined;
+}
+
+/** A fact of one example as every other holds it at its key; undefined where one has none. */
+function inAll(fact: Fact, others: Map<string, Fact>[]): Fact | undefined {
   let kept = fact;
   for (const one of others) {
-    const other = one.get(fact.at);
+    const other = one.get(keyOf(fact));
     if (other === undefined) return undefined;
     kept = common(kept, other);
   }
@@ -151,7 +200,7 @@ function inAll(fact: Fact, others: Map<number, Fact>[]): Fact | undefined {
 }
 
 /** The facts of the examples' elements, each the same in all; [] when one has none. */
-function nodesOf(each: (Map<number, Fact> | undefined)[]): Fact[] {
+export function nodesOf(each: (Map<string, Fact> | undefined)[]): Fact[] {
   const known = each.flatMap((one) => (one === undefined ? [] : [one]));
   const [facts, ...rest] = known;
   if (facts === undefined || known.length < each.length) return [];
@@ -162,16 +211,16 @@ function nodesOf(each: (Map<number, Fact> | undefined)[]): Fact[] {
   });
 }
 
-/** Each fact of one example beyond what `known` gives at its place; [] for none. */
-function beyond(facts: Map<number, Fact> | undefined, known: Fact[]): Fact[] {
+/** Each fact of one example beyond what `known` gives at its key; [] for none. */
+export function beyond(facts: Map<string, Fact> | undefined, known: Fact[]): Fact[] {
   return [...(facts?.values() ?? [])].flatMap((fact) => {
-    const given = known.find((one) => one.at === fact.at);
+    const given = known.find((one) => keyOf(one) === keyOf(fact));
     const classes = fact.classes.filter((name) => !given?.classes.includes(name));
     const attributes = Object.fromEntries(
       Object.entries(fact.attributes).filter(([name]) => given?.attributes[name] === undefined),
     );
     return classes.length > 0 || Object.keys(attributes).length > 0
-      ? [{ at: fact.at, classes, attributes }]
+      ? [{ ...fact, classes, attributes }]
       : [];
   });
 }
@@ -206,23 +255,33 @@ export function namedIn(css: string): (attribute: string) => boolean {
 }
 
 /**
+ * Whether an attribute is a fact: `named` says a sheet the compiler read names it, or it is `role`,
+ * `tabindex` (a tab stop decides focus) or `aria-*`; a mark of kitvas's own never is.
+ */
+export const counting =
+  (named: (attribute: string) => boolean) =>
+  (attribute: string): boolean =>
+    !attribute.startsWith('data-kv-') &&
+    (named(attribute) ||
+      attribute === 'role' ||
+      attribute === 'tabindex' ||
+      attribute.startsWith('aria-'));
+
+/**
  * The facts of one component from its examples: the compiler's drawing of each with its places
  * (`traced`, null when it could not draw it) beside the package's (`drawn`, undefined when the
- * package did not draw it). An attribute is a fact when `named` says a sheet the compiler read
- * names it, or it is `role` or `aria-*`; a mark of kitvas's own never is. A member, a class or an
+ * package did not draw it); an attribute as `counting` counts it. A member, a class or an
  * attribute is a fact only when the package drew every example, and a class or an attribute only
  * when every example draws the same elements on both sides. One the example that sets the open
  * state (`open`) holds beyond those, at a place the compiler draws, is a fact of the open state
- * (`opened`): that needs only the open example drawn by the package. Undefined when there is no
- * fact.
+ * (`opened`): that needs only the open example drawn by the package, its elements paired in order
+ * or past the one element its code moved (`movedOf`). Undefined when there is no fact.
  */
 export function measuredOf(
   examples: { traced: string | null; drawn: Drawn | undefined; open?: boolean }[],
   named: (attribute: string) => boolean,
 ): Measured | undefined {
-  const counts = (attribute: string): boolean =>
-    !attribute.startsWith('data-kv-') &&
-    (named(attribute) || attribute === 'role' || attribute.startsWith('aria-'));
+  const counts = counting(named);
   const pairs = examples.flatMap(({ traced, drawn }) =>
     drawn === undefined ? [] : [{ traced, drawn }],
   );
@@ -236,16 +295,22 @@ export function measuredOf(
           first.drawn.values,
           others.map(({ drawn }) => drawn.values),
         );
-  const nodes = nodesOf(whole.map(({ traced, drawn }) => factsOf(traced, drawn.html, counts)));
-  const open = examples.find((one) => one.open === true);
-  const opened = beyond(
-    open?.drawn === undefined ? undefined : factsOf(open.traced, open.drawn.html, counts),
-    nodes,
+  const nodes = nodesOf(
+    whole.map(({ traced, drawn }) => factsOf(scopedOf(traced, drawn.html), counts)),
   );
-  if (Object.keys(members).length === 0 && nodes.length === 0 && opened.length === 0) {
-    return undefined;
-  }
-  return { members, nodes, ...(opened.length === 0 ? {} : { opened }) };
+  const open = examples.find((one) => one.open === true);
+  const scoped = open?.drawn === undefined ? undefined : scopedOf(open.traced, open.drawn.html);
+  const inOrder = factsOf(scoped, counts);
+  const move = inOrder === undefined && scoped !== undefined ? movedOf(scoped, counts) : undefined;
+  const opened = beyond(inOrder ?? move?.facts, nodes);
+  const none = Object.keys(members).length === 0 && nodes.length === 0 && opened.length === 0;
+  if (none && move === undefined) return undefined;
+  return {
+    members,
+    nodes,
+    ...(opened.length === 0 ? {} : { opened }),
+    ...(move === undefined ? {} : { moved: move.moved }),
+  };
 }
 
 type Prop = IrComponent['props'][number];
@@ -256,23 +321,43 @@ const fits = (kind: Prop['kind'], value: unknown): boolean =>
     ? value === null || ['string', 'number', 'boolean'].includes(typeof value)
     : typeof value === kind;
 
+/** The one value of the prop's kind every example of `list` held; undefined when there is none. */
+const heldBy = (prop: Prop, list: Measuring[]): unknown => {
+  const held = list.map(({ drawn }) => drawn?.values[prop.name]);
+  const [value] = held;
+  return fits(prop.kind, value) && held.every((one) => one === value) ? value : undefined;
+};
+
+/** A measured default in the source's text, with the note before it. */
+const noted = (value: unknown): string => `${MEASURED_NOTE} ${JSON.stringify(value)}`;
+
 /**
  * `component` with the default the package's own render gave each prop, for its copy: when the
  * package drew every example, at least one leaves the prop (`set` holds what an example sets), and
- * each that leaves it held the same value, of the prop's kind. The default stands in the source's
- * text with a note before it. A value the source starts the prop at, and null where it starts none,
- * change nothing; the examples themselves stay as the source makes them.
+ * each that leaves it held the same value, of the prop's kind. A value the source starts the prop
+ * at, and null where it starts none, change nothing. Where they held different values, and each
+ * host tag has examples that leave the prop and held one value, the prop starts at its tag's
+ * (`byTag`). The examples themselves stay as the source makes them.
  */
 export function measuredProps(component: IrComponent, examples: Measuring[]): IrComponent {
   if (examples.some(({ drawn }) => drawn === undefined)) return component;
+  const tags = component.host.tags;
   const props = component.props.map((prop): Prop => {
-    const held = examples.flatMap(({ set, drawn }) =>
-      Object.hasOwn(set, prop.name) ? [] : [drawn?.values[prop.name]],
+    const leaving = examples.filter(({ set }) => !Object.hasOwn(set, prop.name));
+    const value = heldBy(prop, leaving);
+    if (value === (literal(prop.initial) ?? null)) return prop;
+    if (value !== undefined) return { ...prop, initial: noted(value) };
+    const each = tags.map((tag) =>
+      heldBy(
+        prop,
+        leaving.filter((one) => (one.tag ?? tags[0]) === tag),
+      ),
     );
-    const [value] = held;
-    const agreed = held.length > 0 && fits(prop.kind, value) && held.every((one) => one === value);
-    if (!agreed || value === (literal(prop.initial) ?? null)) return prop;
-    return { ...prop, initial: `${MEASURED_NOTE} ${JSON.stringify(value)}` };
+    if (each.length < 2 || each.includes(undefined)) return prop;
+    const byTag = Object.fromEntries(
+      tags.slice(1).map((tag, index): [string, string] => [tag, noted(each[index + 1])]),
+    );
+    return { ...prop, initial: noted(each[0]), byTag };
   });
   return { ...component, props };
 }
@@ -298,15 +383,22 @@ export function openedOf(component: IrComponent, examples: Measuring[]): Record<
 const decides = ({ target, name }: IrBinding): string =>
   target === 'property' ? (REFLECTED[name] ?? name.toLowerCase()) : name;
 
+/** The element nodes of `list` and of the elements in it: each drawn once wherever `list` is. */
+const drawnOnce = (list: IrNode[]): IrNode[] =>
+  list.flatMap((node) => (node.kind === 'element' ? [node, ...drawnOnce(node.children)] : []));
+
 /**
  * The facts, of the open state too, without a class or an attribute the node at their place binds:
- * its binding decides it, and a fact of the member it reads belongs in the skeleton. Undefined when
- * none is left.
+ * its binding decides it, and a fact of the member it reads belongs in the skeleton. The move only
+ * between element nodes drawn once wherever the component is (under no loop or condition but its
+ * open state's own): the copy would move one where the package never draws it. Refused, the open
+ * state's facts, paired past it, go with it. Undefined when none is left.
  */
 export function unbound(facts: Measured | undefined, component: IrComponent): Measured | undefined {
   if (facts === undefined) return undefined;
+  const places = placesOf(component);
   const bound = new Map<number, IrBinding[]>([[0, component.host.bound]]);
-  for (const [node, at] of placesOf(component)) if ('bound' in node) bound.set(at, node.bound);
+  for (const [node, at] of places) if ('bound' in node) bound.set(at, node.bound);
   const free = (list: Fact[]): Fact[] =>
     list.flatMap((fact) => {
       const binds = (name: string, targets: IrBinding['target'][]): boolean =>
@@ -318,12 +410,21 @@ export function unbound(facts: Measured | undefined, component: IrComponent): Me
         Object.entries(fact.attributes).filter(([name]) => !binds(name, ['attribute', 'property'])),
       );
       const kept = classes.length > 0 || Object.keys(attributes).length > 0;
-      return kept ? [{ at: fact.at, classes, attributes }] : [];
+      return kept ? [{ ...fact, classes, attributes }] : [];
     });
+  const once = new Set(
+    drawnOnce(openedParts(component) ?? component.template).map((node) => places.get(node)),
+  );
+  const { moved } = facts;
+  const move = moved && once.has(moved.at) && once.has(moved.into) ? moved : undefined;
   const nodes = free(facts.nodes);
-  const opened = free(facts.opened ?? []);
-  if (Object.keys(facts.members).length === 0 && nodes.length === 0 && opened.length === 0) {
-    return undefined;
-  }
-  return { members: facts.members, nodes, ...(opened.length === 0 ? {} : { opened }) };
+  const opened = moved === move ? free(facts.opened ?? []) : [];
+  const none = Object.keys(facts.members).length === 0 && nodes.length === 0 && opened.length === 0;
+  if (none && move === undefined) return undefined;
+  return {
+    members: facts.members,
+    nodes,
+    ...(opened.length === 0 ? {} : { opened }),
+    ...(move === undefined ? {} : { moved: move }),
+  };
 }

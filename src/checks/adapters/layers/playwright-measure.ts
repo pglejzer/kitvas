@@ -176,6 +176,8 @@ function unreadOf(probe: { selectors: string[]; declarations: [string, string][]
  * Runs in the page: the boxes of the root and of every element inside it that has a size, joined,
  * as `boundingBox` gives them, so content that floats out of its root (a floated button in a root
  * of no size) is the shot, wherever the empty root stands. The root's own box when none has one.
+ * An element clipped to nothing (text for screen readers, a focus trap's anchor) paints nothing,
+ * so its box, which may stand outside its parent, is no part of the shot.
  */
 function drawnBox(root: Element): { x: number; y: number; width: number; height: number } {
   const own = root.getBoundingClientRect();
@@ -183,6 +185,8 @@ function drawnBox(root: Element): { x: number; y: number; width: number; height:
   for (const element of [root, ...root.querySelectorAll('*')]) {
     const box = element.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) continue;
+    const { clip, clipPath } = getComputedStyle(element);
+    if (clip === 'rect(0px, 0px, 0px, 0px)' || clipPath === 'inset(50%)') continue;
     drawn = drawn
       ? [
           Math.min(drawn[0], box.left),

@@ -1,6 +1,6 @@
 # 0120. The package's run opens what its code opens, and measures more of each instance
 
-Date: 2026-12-03. Status: accepted. Changes ADR 0116 in part (a member called with different arguments is read once for each set, not refused). Builds on ADR 0119. Plan 45.
+Date: 2026-12-03. Status: accepted, changed in part by ADR 0121. Changes ADR 0116 in part (a member called with different arguments is read once for each set, not refused). Builds on ADR 0119. Plan 45.
 
 ## Context
 

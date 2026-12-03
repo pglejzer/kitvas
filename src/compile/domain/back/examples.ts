@@ -108,14 +108,14 @@ function variantsOf(component: IrComponent): Variant[] {
 
 /**
  * The examples a component's copy is measured by (`measuredProps`, `openedOf`): what each sets,
- * and what the package drew of it; `drawn` gives that by the example's index.
+ * its tag, and what the package drew of it; `drawn` gives that by the example's index.
  */
 export function measuredBy(
   component: IrComponent,
   drawn: (index: number) => Drawn | undefined,
 ): Measuring[] {
   const shown = variantsOf(component).slice(0, MOST);
-  return shown.map(({ values }, index) => ({ set: values, drawn: drawn(index) }));
+  return shown.map(({ values, tag }, index) => ({ set: values, tag, drawn: drawn(index) }));
 }
 
 /**
@@ -130,15 +130,22 @@ export function copyOf(
   return measuredProps(component, measuredBy(component, drawn));
 }
 
-/** The parts a parent gives, as the code names each with its text, and as their originals draw. */
-function partsOf({ part, texts }: Given, catalog: Catalog): { code: string; html: string } {
+/**
+ * The parts a parent gives, as the code names each with its text, in itself and in each input
+ * `named`, and as their originals draw.
+ */
+function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: string; html: string } {
   const own = catalog.component(part.name) ?? part;
+  const names = propNames(part);
   const drawn = (text: string): string => {
-    const filled: Filled = { values: {}, tag: null, children: escapeText(text), slots: {} };
+    const values = Object.fromEntries(named.map((name) => [name, text]));
+    const filled: Filled = { values, tag: null, children: escapeText(text), slots: {} };
     return originalOf(own, filled, catalog, {}, false).html ?? '';
   };
+  const props = (text: string): string =>
+    named.map((name) => ` ${names.get(name) ?? name}=${JSON.stringify(text)}`).join('');
   return {
-    code: texts.map((text) => `<${part.name}>${text}</${part.name}>`).join(''),
+    code: texts.map((text) => `<${part.name}${props(text)}>${text}</${part.name}>`).join(''),
     html: texts.map(drawn).join(''),
   };
 }
