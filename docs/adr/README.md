@@ -120,7 +120,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
 | [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |
 | [0115](0115-a-compiled-part-stands-on-the-sheets-that-style-it.md) | A compiled part stands on the sheets that style it | 2026-12-02 | accepted, changed in part by ADR 0118 |
-| [0116](0116-a-values-file-marks-what-is-not-filled.md) | A values file marks what is not filled, and any other JSON is a value | 2026-12-02 | accepted |
+| [0116](0116-a-values-file-marks-what-is-not-filled.md) | A values file marks what is not filled, and any other JSON is a value | 2026-12-02 | accepted, changed in part by ADR 0120 |
 | [0117](0117-a-partial-verify-keeps-its-own-record.md) | A partial verify keeps its own record | 2026-12-02 | accepted |
 | [0118](0118-an-original-stands-as-the-app-draws-it.md) | An original stands as the app draws it: the sheets that reach it, table parts, and nothing drawn | 2026-12-02 | accepted |
 | [0119](0119-a-compiled-kit-takes-its-originals-from-the-running-package.md) | A compiled kit takes its originals from the running package | 2026-12-02 | accepted |
+| [0120](0120-the-package-run-opens-what-its-code-opens-and-measures-more.md) | The package's run opens what its code opens, and measures more of each instance | 2026-12-03 | accepted |

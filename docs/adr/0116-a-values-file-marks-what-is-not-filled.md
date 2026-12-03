@@ -1,6 +1,6 @@
 # 0116. A values file marks what is not filled, and any other JSON is a value
 
-Date: 2026-12-02. Status: accepted. Plan 43.
+Date: 2026-12-02. Status: accepted, changed in part by ADR 0120. Plan 43.
 
 ## Context
 
