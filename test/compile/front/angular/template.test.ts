@@ -20,10 +20,67 @@ import { named, opened, tinyIr } from '../../helpers/tiny-ir.ts';
 
 after(stopDrawing);
 
-test("a directive input its host does not read is the directive's, one its host reads stays open", () => {
+test("an input of a directive its host reads is the directive's too, and the element holds the host's binding of it with the value the template binds", () => {
+  const toggle = named('TinyToggle');
+  assert.deepEqual(opened(toggle), []);
+  const [track] = toggle.template;
+  assert.ok(track?.kind === 'element', 'the track is an element');
+  const ripple = track.children.find((child) => child.kind === 'element');
+  assert.ok(ripple?.kind === 'element', 'the ripple is an element');
+  const checked: IrExpr = { kind: 'read', from: 'prop', name: 'checked' };
+  assert.deepEqual(ripple.bound, [
+    { target: 'class', name: 'tiny-ripple-centered', value: checked },
+  ]);
+  assert.deepEqual(ripple.directives, {
+    TinyRipple: { trigger: { kind: 'literal', value: null }, centered: checked },
+  });
+});
+
+/** A directive whose host binds a class to its input and to another member of its own. */
+const LAMP = packageOf(
+  'wd-lamp',
+  [
+    declaration(
+      'class TinyLit',
+      'Directive',
+      [
+        'selector: "[wd-lit]"',
+        'inputs: { lit: ["wdLit", "lit"] }',
+        'host: { properties: { "class.wd-lit-on": "lit && _ready" } }',
+      ],
+      ['lit = false;', '_ready = true;'],
+    ),
+    declaration(
+      'class TinyLamp',
+      'Component',
+      [
+        ...drawn(
+          'wd-lamp',
+          '<span class="wd-lamp-bulb" wd-lit [wdLit]="on"></span>',
+          '.wd-lit-on { color: gold; }',
+        ),
+        'inputs: { on: "on" }',
+      ],
+      ['on = false;'],
+    ),
+  ],
+  ['TinyLit', 'TinyLamp'],
+);
+
+test('an input of a directive whose host binding of it reads another member of the directive stays open', () => {
+  const lamp = componentIn(irOfPackage(LAMP), 'TinyLamp');
   // A directive's input is listed by a name no member of the class can have.
-  const toggle = opened(named('TinyToggle'));
-  assert.deepEqual(toggle, [{ name: '[tinyRippleCentered]', readBy: 'property', look: true }]);
+  assert.deepEqual(
+    opened(lamp).filter((entry) => entry.name.startsWith('[')),
+    [{ name: '[wdLit]', readBy: 'property', look: true }],
+  );
+  const [bulb] = lamp.template;
+  assert.ok(bulb?.kind === 'element', 'the bulb is an element');
+  assert.deepEqual(
+    bulb.bound.map((binding) => `${binding.target} ${binding.name}`),
+    ['property wdLit'],
+  );
+  assert.equal(bulb.directives, undefined);
 });
 
 test("an input of a directive on an element is not written as the element's property: one the directive's class takes is given to it there", () => {
@@ -31,12 +88,13 @@ test("an input of a directive on an element is not written as the element's prop
     (file) => file.path === 'components/TinyToggle.tsx',
   );
   assert.match(view?.text ?? '', /tiny-toggle-ripple/);
+  assert.match(view?.text ?? '', /tiny-ripple-centered/);
   assert.doesNotMatch(view?.text ?? '', /tinyRippleCentered/);
   // The toggle's class answers nothing: the directive stands in no instance of it.
   assert.match(view?.text ?? '', /^import \{ directed \} from '\.\/carried\/runtime';$/m);
   assert.match(
     view?.text ?? '',
-    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: null \} \}\)/,
+    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: null, centered: [^{}]*checked\b[^{}]* \} \}\)/,
   );
 });
 

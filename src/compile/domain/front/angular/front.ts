@@ -79,9 +79,11 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
         const input = declared.inputs.find((one) => one.source === name);
         if (input === undefined) continue;
         const read = new RegExp(`(?<![\\w$.])${pattern(input.name)}(?![\\w$])`);
-        const look = Object.values(declared.host.properties).some((value) => read.test(value));
+        const looks = Object.fromEntries(
+          Object.entries(declared.host.properties).filter(([, value]) => read.test(value)),
+        );
         const directive = drawn.includes(declared) ? declared.className : null;
-        return { look, member: input.name, directive };
+        return { looks, member: input.name, directive };
       }
       return null;
     },

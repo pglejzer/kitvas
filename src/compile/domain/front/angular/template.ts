@@ -11,8 +11,10 @@ import type {
 } from '@angular/compiler';
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
+import { type HostStatics, NO_MEMBERS, withHost } from './host.ts';
 import {
   miss,
+  newReading,
   part,
   quoted,
   type Reading,
@@ -20,6 +22,7 @@ import {
   toExpr,
   type Use,
   withNames,
+  written,
 } from './names.ts';
 import {
   contextOf,
@@ -30,24 +33,25 @@ import {
   outletSlot,
   outletSlots,
   plain,
+  slotName,
   sourced,
 } from './outlets.ts';
-import { inPlace, onlyParts } from './parts.ts';
+import { definitionsOnly, inPlace, onlyParts } from './parts.ts';
 
-/** The static classes and attributes the hosts of the directives on an element give it. */
-type HostStatics = { classes: string[]; attributes: Record<string, string> };
-
-type DirectiveInput = { look: boolean; member: string; directive: string | null };
-/** A binding to an input of a directive the package declares: the directive's, not the element's. */
-type Given = { directive: string; member: string; value: IrExpr };
+type DirectiveInput = { looks: Record<string, string>; member: string; directive: string | null };
+/**
+ * A binding to an input of a directive the package declares: the directive's, not the element's;
+ * `looks`, the bindings of the directive's host that read it, which the element holds.
+ */
+type Given = { directive: string; member: string; value: IrExpr; looks: IrBinding[] };
 
 /** What the package's selectors make of an element of a template. */
 export type Matchers = {
   /** The component an element is, by its tag and attribute names; null for a plain element. */
   componentOf(tag: string, attributes: string[]): string | null;
   /**
-   * The directive the element matches that has the input `name`: whether its host reads it, the
-   * input's member, and the directive's class when the package declares it (null for a base's).
+   * The directive the element matches that has the input `name`: its host's bindings that read it,
+   * the input's member, and the directive's class when the package declares it (null for a base's).
    */
   directiveInput(tag: string, attributes: string[], name: string): DirectiveInput | null;
   /** Rule 10: a directive matched by the attribute `name` whose class injects ViewContainerRef. */
@@ -128,8 +132,8 @@ function bindingOf(
           : styled,
       };
     }
-    if (input.type !== BindingType.Property) {
-      // An animation or a two-way binding: no place in the IR.
+    // An animation has no place in the IR; a two-way binding sets its value as a property does.
+    if (input.type !== BindingType.Property && input.type !== BindingType.TwoWay) {
       miss(walk.reading, input.name, source, at('property'));
       return { target: 'property', name: input.name, value: { kind: 'unknown', source } };
     }
@@ -142,22 +146,26 @@ function bindingOf(
     // An attribute's spelling stands for the DOM property the registry maps it to (`tabindex` is
     // `tabIndex`), the name the IR keeps; a component's input keeps the name its parent writes.
     // A property the element does not have belongs to a directive on it. One its host does not
-    // read changes the directive's behaviour only, never the look at rest (rule 3): the directive's
-    // when the package declares it, as the copy makes its class on the element; else listed as
-    // `[name]`, which no member of the class can be named.
+    // read changes the directive's behaviour only, never the look at rest (rule 3). When the
+    // package declares the directive, the input is its, as the copy makes its class on the element,
+    // and the element holds its host's bindings of it, read with the bound value in its place,
+    // unless they read another name. Else it is listed as `[name]`, which no member can be named.
     const { registry } = walk.reading.tools;
     const mapped = registry.getMappedPropName(input.name);
     const own = isComponent || registry.hasProperty(tag, mapped, []);
     const taken = own ? null : walk.matchers.directiveInput(tag, names, input.name);
-    const behaviour = taken?.look === false;
-    if (behaviour && taken.directive !== null) {
-      const given = value(at('directive', input.name));
-      return { directive: taken.directive, member: taken.member, value: given };
+    const by = taken !== null && Object.keys(taken.looks).length === 0 ? 'directive' : 'property';
+    const given = value(at(by, input.name));
+    if (taken !== null && taken.directive !== null) {
+      const alone = newReading(walk.reading.tools, NO_MEMBERS, walk.reading.sheets);
+      const host = { properties: taken.looks, listeners: {} };
+      const { bound } = readHost(host, tag, alone, new Map([[taken.member, given]]));
+      if (alone.misses === 0)
+        return { directive: taken.directive, member: taken.member, value: given, looks: bound };
     }
-    const by = behaviour ? 'directive' : 'property';
     if (!own) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
     const name = isComponent || !own ? input.name : mapped;
-    return { target: 'property', name, value: value(at(by, input.name)) };
+    return { target: 'property', name, value: given };
   });
 }
 
@@ -167,11 +175,11 @@ function listenerOf(walk: Walk, output: TmplAstBoundEvent, use: Omit<Use, 'readB
   const event = output.target ? `${output.target}:${output.name}` : output.name;
   return part(walk.reading, () => {
     const at: Use = { ...use, readBy: 'listener', locals: withNames(use.locals, ['$event']) };
-    if (output.type !== ParsedEventType.Regular) {
-      miss(walk.reading, event, source, at);
-      return { event, handler: { kind: 'unknown', source } };
-    }
-    return { event, handler: toExpr(output.handler, source, walk.reading, at) };
+    const read = (): IrExpr => toExpr(output.handler, source, walk.reading, at);
+    if (output.type === ParsedEventType.Regular) return { event, handler: read() };
+    if (output.type === ParsedEventType.TwoWay) return { event, handler: written(read()) };
+    miss(walk.reading, event, source, at);
+    return { event, handler: { kind: 'unknown', source } };
   });
 }
 
@@ -190,6 +198,7 @@ function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: str
   // A bare container only groups: its children stand in its place.
   if (node.inputs.length + node.attributes.length + node.outputs.length === 0)
     return nodesOf(walk, node.children, locals, where);
+  if (definitionsOnly(walk, node)) return plain(walk, []);
   const attributes = node.attributes.map((each) => each.name);
   const more =
     node.inputs.length + node.outputs.length + node.references.length + node.children.length;
@@ -198,19 +207,6 @@ function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: str
     outletSlot(walk, 'ng-container', attributes, more) ??
     heldOutlet(walk, 'ng-container', node.inputs, others, { where, locals });
   return placed ?? [unknownNode(walk, node, { where, locals, readBy: 'property' })];
-}
-
-/**
- * An element's own attributes with what the hosts of its directives give it: each attribute it
- * lacks, and the classes after its own class, once each.
- */
-function withHost(attributes: Record<string, string>, host: HostStatics): Record<string, string> {
-  const joined = { ...attributes };
-  for (const [name, value] of Object.entries(host.attributes)) joined[name] ??= value;
-  const own = (attributes.class ?? '').split(/\s+/).filter(Boolean);
-  const added = host.classes.filter((name) => !own.includes(name));
-  if (added.length > 0) joined.class = [...own, ...added].join(' ');
-  return joined;
 }
 
 function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
@@ -236,7 +232,7 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const element = plain(walk, {
     tag,
     attributes: withHost(attributes, walk.matchers.hostOf(tag, names)),
-    bound: read.flatMap((one) => ('directive' in one ? [] : [one])),
+    bound: read.flatMap((one) => ('directive' in one ? one.looks : [one])),
     listeners: node.outputs.map((output) => listenerOf(walk, output, use)),
     children: nodesOf(walk, node.children, locals, where),
     ...(ref === undefined ? {} : { ref }),
@@ -247,14 +243,6 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
       ? { kind: 'element', ...element }
       : { kind: 'component', name: component, ...element },
   ];
-}
-
-function slotName(select: string, taken: Slots): string {
-  const word = /[A-Za-z][\w-]*/.exec(select.replace(/^:not\([^)]*\)/, ''))?.[0] ?? 'slot';
-  const camel = word.replace(/-+(\w)/g, (_all, letter: string) => letter.toUpperCase());
-  let name = camel;
-  for (let n = 2; taken.some((slot) => slot.name === name); n += 1) name = `${camel}${n}`;
-  return name;
 }
 
 function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: string): IrNode[] {
@@ -459,11 +447,15 @@ export function readTemplate(
   return { nodes: parts ? inPlace(read) : read, slots: walk.slots, why: null, parts };
 }
 
-/** The host's bound properties and listeners, read as the attributes of one element. */
+/**
+ * The host's bound properties and listeners, read as the attributes of one element; `locals`, the
+ * names read as the values they are given.
+ */
 export function readHost(
   host: { properties: Record<string, string>; listeners: Record<string, string> },
   tag: string,
   reading: Reading,
+  locals: Scope = NO_LOCALS,
 ): { bound: IrBinding[]; listeners: IrListener[] } {
   const { parser } = reading.tools;
   const attributes = [
@@ -474,7 +466,7 @@ export function readHost(
   // property is still held against the host's own tag.
   const parsed = parser.parseTemplate(`<div ${attributes.join(' ')}></div>`, 'host.html', {});
   const element = parsed.errors?.length ? undefined : parsed.nodes[0];
-  const use = { where: 'host', locals: NO_LOCALS };
+  const use = { where: 'host', locals };
   if (!(element instanceof parser.TmplAstElement)) {
     reading.parts += 1;
     miss(reading, 'host', attributes.join(' '), { ...use, readBy: 'property' });

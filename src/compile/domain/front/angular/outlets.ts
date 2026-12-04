@@ -1,9 +1,10 @@
 // Where a template draws what it does not spell out in place: an outlet. The parent's content (rule
 // 10), the node a value holds, and the template's own `<ng-template #name>`, by its name or with a
-// context. With the two small helpers the walk of a template shares with them.
+// context. With the two small helpers the walk of a template shares with them, and the name of the
+// slot a parent's content is drawn in.
 
 import type { AST, TmplAstBoundAttribute, TmplAstElement, TmplAstNode } from '@angular/compiler';
-import type { IrExpr, IrNode } from '../../ir.ts';
+import type { IrComponent, IrExpr, IrNode } from '../../ir.ts';
 import { part, type Scope, toExpr, type Use } from './names.ts';
 import type { Walk } from './template.ts';
 
@@ -23,6 +24,15 @@ export function sourced(walk: Walk, ast: AST): { inner: AST; source: string } {
   return ast instanceof ASTWithSource
     ? { inner: ast.ast, source: ast.source ?? '' }
     : { inner: ast, source: '' };
+}
+
+/** The name of the slot `<ng-content select>` draws: its selector's first word, once in `taken`. */
+export function slotName(select: string, taken: IrComponent['slots']): string {
+  const word = /[A-Za-z][\w-]*/.exec(select.replace(/^:not\([^)]*\)/, ''))?.[0] ?? 'slot';
+  const camel = word.replace(/-+(\w)/g, (_all, letter: string) => letter.toUpperCase());
+  let name = camel;
+  for (let n = 2; taken.some((slot) => slot.name === name); n += 1) name = `${camel}${n}`;
+  return name;
 }
 
 type SlotNode = Extract<IrNode, { kind: 'slot' }>;
@@ -81,8 +91,9 @@ export function outletSlots(walk: Walk): void {
  * 0): a template outlet, or a directive's attribute whose class injects ViewContainerRef, bound to
  * a value: a member the class builds (`<ng-template [portalOutlet]="_header">`), so the member is
  * open and look; an input (`[ngTemplateOutlet]="prefix()"`); a member of one of the template's own
- * values (`[ngTemplateOutlet]="item.content"`). Null for anything else, an outlet bound to a
- * literal too.
+ * values (`[ngTemplateOutlet]="item.content"`). A template outlet may have its context too when
+ * its template is such a value, none of the template's own: the value is drawn, empty or not, and
+ * the context gives it nothing. Null for anything else, an outlet bound to a literal too.
  */
 export function heldOutlet(
   walk: Walk,
@@ -91,8 +102,11 @@ export function heldOutlet(
   others: number,
   use: Omit<Use, 'readBy'>,
 ): IrNode[] | null {
-  const [input] = inputs;
-  if (input === undefined || inputs.length !== 1 || others > 0) return null;
+  const context = inputs.find((each) => each.name === 'ngTemplateOutletContext');
+  const [input, more] = inputs.filter((each) => each !== context);
+  if (input === undefined || more !== undefined || others > 0) return null;
+  const given = input.name === 'ngTemplateOutlet' && fragmentName(walk, input) === null;
+  if (context !== undefined && !given) return null;
   const { inner, source } = sourced(walk, input.value);
   const outlet = input.name === 'ngTemplateOutlet' || walk.matchers.outlet(tag, input.name);
   if (!outlet || inner instanceof walk.parser.LiteralPrimitive) return null;
