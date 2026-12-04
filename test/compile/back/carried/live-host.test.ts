@@ -4,7 +4,8 @@
 // (and those of the class it extends), never what its own view draws, and what it writes on theirs
 // reaches them too. A class reaches what its own view draws through its view queries, and its
 // template reads an element or a copy by the name it gives it. A directive of the package an element
-// of the view makes runs its own code there. Needs Chrome, Edge or Chromium; skips
+// of the view makes runs its own code there, and what a part writes on its parent as it starts is
+// read there. Needs Chrome, Edge or Chromium; skips
 // when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -198,4 +199,55 @@ test('a directive of the package an element of the view makes does what its own 
   // The pad presses its face, the trigger it gives the wave.
   assert.match(await wave('<TinyPad press />'), /^<div class="wd-pad-wave wd-wave-on"/);
   assert.equal(await wave('<TinyPad press off />'), atRest);
+});
+
+test('a part that registers with its parent as it starts is read by the parent: the copies draw again once their classes have started', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-range',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { inject } from '@tiny/core';",
+          declaration(
+            'class TinyRange',
+            'Component',
+            drawn(
+              'wd-range',
+              '<span class="wd-range-sep" [class.wd-range-sep-hidden]="empty">-</span><ng-content></ng-content>',
+            ),
+            ['_first;', 'get empty() {', '  return this._first ? this._first.blank : false;', '}'],
+          ),
+          declaration(
+            'class TinyRangeEnd',
+            'Component',
+            drawn('wd-range-end', '<i class="wd-range-end-mark" [attr.data-at]="_at()"></i>'),
+            [
+              '_range = inject(TinyRange);',
+              'blank = true;',
+              'ngOnInit() {',
+              '  this._range._first = this;',
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyRange', 'TinyRangeEnd'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyRange').examples;
+  assert.ok(first, 'TinyRange has an example');
+  const range = await drawLive(page, compiled, 'TinyRange', {
+    ...first,
+    code: '<TinyRange><TinyRangeEnd /></TinyRange>',
+    imports: ['TinyRangeEnd'],
+  });
+  assert.match(range, /<span class="wd-range-sep wd-range-sep-hidden"/, range);
 });

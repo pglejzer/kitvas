@@ -412,6 +412,9 @@ export function useCarried(carried, tag, inputs, events) {
       for (const effect of holder.effects) effect();
       // Its code may write on the element of any copy: a part's too.
       for (const one of holders) mirror(one);
+      // And on the class of a copy drawn before it, as a part that registers with its parent: the
+      // copies draw again once, as the framework checks a view after its content has started.
+      changed();
     }
     return () => {
       holders.delete(holder);
