@@ -38,6 +38,8 @@ type Page = import('playwright-core').Page;
 
 /** As a visit waits for one page. */
 const PAGE_TIMEOUT_MS = 15_000;
+/** A whole measure: the load, the shot and a few controls take seconds. */
+export const MEASURE_TIMEOUT_MS = 60_000;
 /** Elements the facts walk indexes: an example is far smaller. */
 const WALK_CAP = LAYERS_NODE_CAP;
 const VISIT_CAP = LAYERS_NODE_CAP * 20;
@@ -67,6 +69,7 @@ const SAY = {
   failed: 'the example failed to render',
   tools: 'the page tools could not be set up',
   shot: 'the page could not be shot',
+  late: `the page did not answer within ${MEASURE_TIMEOUT_MS / 1000} s`,
 };
 
 /** Runs in the page: the fonts the page asked for, loaded, so lines break as they will. */
@@ -226,11 +229,7 @@ export async function measurePage(
   browser: PlaywrightBrowser,
   input: Measure,
 ): Promise<MeasureReport> {
-  const errors: string[] = [];
-  let context: PlaywrightContext | undefined;
-  let png: Uint8Array | undefined;
-  const frames: MeasuredFrame[] = [];
-  let unread: string[] = [];
+  let context: PlaywrightContext;
   try {
     context = await browser.newContext({
       viewport: { width: input.width, height: input.height },
@@ -239,85 +238,101 @@ export async function measurePage(
       // Nothing of an original may reach the network; a catalog page needs none.
       offline: true,
     });
-    const page = await context.newPage();
-    page.setDefaultTimeout(PAGE_TIMEOUT_MS);
-    page.on('pageerror', (error) => errors.push(error.message));
-    await page.goto(`${pathToFileURL(input.page).href}${input.search}`, { waitUntil: 'load' });
-    await page.addStyleTag({ content: FRAME });
+  } catch (cause) {
+    return { state: 'failed', error: firstLine(cause) };
+  }
+  // A page whose script never yields answers nothing: without a limit the run would wait for good.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<MeasureReport>((resolve) => {
+    timer = setTimeout(() => resolve({ state: 'failed', error: SAY.late }), MEASURE_TIMEOUT_MS);
+  });
+  const work = measureIn(browser, context, input).catch(
+    (cause: unknown): MeasureReport => ({ state: 'failed', error: firstLine(cause) }),
+  );
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+    await context.close().catch(() => undefined);
+  }
+}
+
+async function measureIn(
+  browser: PlaywrightBrowser,
+  context: PlaywrightContext,
+  input: Measure,
+): Promise<MeasureReport> {
+  const errors: string[] = [];
+  const frames: MeasuredFrame[] = [];
+  const page = await context.newPage();
+  page.setDefaultTimeout(PAGE_TIMEOUT_MS);
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`${pathToFileURL(input.page).href}${input.search}`, { waitUntil: 'load' });
+  await page.addStyleTag({ content: FRAME });
+  await page.evaluate(settle);
+  await page.evaluate(fontsReady);
+  const shown = await page.evaluate(rendered);
+  if (shown.mark === 'failed') return { state: 'failed', error: errors[0] ?? SAY.failed };
+  if (shown.count === 0) return { state: 'failed', error: errors[0] ?? SAY.empty };
+
+  // Before anything is read, and before the markup at rest is kept: the inline style is markup.
+  await page.evaluate(standRoots);
+  await page.evaluate(dropMarks);
+  await page.evaluate(walkNodes, { cap: WALK_CAP, root: 'draft' as const });
+  if (!(await page.evaluate(installLayerTools))) return { state: 'failed', error: SAY.tools };
+  // A state whose markup differs from rest's was set by the page's script, not by CSS (C6).
+  let atRest = '';
+  const read = async (state: MeasureState, control: number): Promise<void> => {
     await page.evaluate(settle);
-    await page.evaluate(fontsReady);
-    const shown = await page.evaluate(rendered);
-    if (shown.mark === 'failed') return { state: 'failed', error: errors[0] ?? SAY.failed };
-    if (shown.count === 0) return { state: 'failed', error: errors[0] ?? SAY.empty };
-
-    // Before anything is read, and before the markup at rest is kept: the inline style is markup.
-    await page.evaluate(standRoots);
-    await page.evaluate(dropMarks);
-    await page.evaluate(walkNodes, { cap: WALK_CAP, root: 'draft' as const });
-    if (!(await page.evaluate(installLayerTools))) return { state: 'failed', error: SAY.tools };
-    // A state whose markup differs from rest's was set by the page's script, not by CSS (C6).
-    let atRest = '';
-    const read = async (state: MeasureState, control: number): Promise<void> => {
-      await page.evaluate(settle);
-      const markup = await page.evaluate(rootMarkup);
-      if (state === 'rest') atRest = markup;
-      const raw = await page.evaluate(readLayers, {
-        cap: LAYERS_NODE_CAP,
-        visits: VISIT_CAP,
-        textMax: LAYER_TEXT_MAX,
-        svgMax: LAYER_SVG_MAX,
-      });
-      const { outlines, hosts } = await page.evaluate(readPlaced, input.search === '');
-      const scripted = markup !== atRest;
-      frames.push({ state, control, facts: layerFacts(raw), outlines, hosts, scripted });
-    };
-
-    // Motion off before anything is read, so a look is read where it ends, at rest too.
-    const controls = await page.evaluate(prepareStates, {
-      selector: CONTROLS,
-      cap: input.controls,
-      id: STYLE_ID,
+    const markup = await page.evaluate(rootMarkup);
+    if (state === 'rest') atRest = markup;
+    const raw = await page.evaluate(readLayers, {
+      cap: LAYERS_NODE_CAP,
+      visits: VISIT_CAP,
+      textMax: LAYER_TEXT_MAX,
+      svgMax: LAYER_SVG_MAX,
     });
-    await page.mouse.move(...AWAY);
-    // The shot comes before the markup at rest is kept: it hides the caret through each field's
-    // inline style and takes that back, which leaves an empty style attribute in the markup.
-    await page.evaluate(settle);
-    png = await shoot(page, input.shot);
-    await read('rest', -1);
+    const { outlines, hosts } = await page.evaluate(readPlaced, input.search === '');
+    const scripted = markup !== atRest;
+    frames.push({ state, control, facts: layerFacts(raw), outlines, hosts, scripted });
+  };
 
-    for (let at = 0; at < controls; at += 1) {
-      const point = await page.evaluate(aim, { at, middle: true });
-      if (point !== null) {
-        await page.mouse.move(point[0], point[1]);
-        await page.evaluate(settle);
-        if (await page.evaluate(hovered, at)) await read('hover', at);
-        // Pressed, never clicked: the pointer leaves before it is let go.
-        await page.mouse.down();
-        await read('active', at);
-        await page.mouse.move(...AWAY);
-        await page.mouse.up();
-        await page.evaluate(blurAll);
-      }
-      await page.keyboard.press('Shift');
-      if (await page.evaluate(focusControl, at)) await read('focus', at);
+  // Motion off before anything is read, so a look is read where it ends, at rest too.
+  const controls = await page.evaluate(prepareStates, {
+    selector: CONTROLS,
+    cap: input.controls,
+    id: STYLE_ID,
+  });
+  await page.mouse.move(...AWAY);
+  // The shot comes before the markup at rest is kept: it hides the caret through each field's
+  // inline style and takes that back, which leaves an empty style attribute in the markup.
+  await page.evaluate(settle);
+  const png = await shoot(page, input.shot);
+  await read('rest', -1);
+
+  for (let at = 0; at < controls; at += 1) {
+    const point = await page.evaluate(aim, { at, middle: true });
+    if (point !== null) {
+      await page.mouse.move(point[0], point[1]);
+      await page.evaluate(settle);
+      if (await page.evaluate(hovered, at)) await read('hover', at);
+      // Pressed, never clicked: the pointer leaves before it is let go.
+      await page.mouse.down();
+      await read('active', at);
+      await page.mouse.move(...AWAY);
+      await page.mouse.up();
       await page.evaluate(blurAll);
     }
-    await page.evaluate(endStates).catch(() => undefined);
-    if (input.probe !== undefined) unread = await page.evaluate(unreadOf, input.probe);
-  } catch (cause) {
-    return { state: 'failed', error: firstLine(cause) };
-  } finally {
-    await context?.close().catch(() => undefined);
+    await page.keyboard.press('Shift');
+    if (await page.evaluate(focusControl, at)) await read('focus', at);
+    await page.evaluate(blurAll);
   }
+  await page.evaluate(endStates).catch(() => undefined);
+  const unread = input.probe === undefined ? [] : await page.evaluate(unreadOf, input.probe);
   if (png === undefined) return { state: 'empty' };
-  const shot = png;
-  try {
-    const pixels = await inBlankPage(browser, (page) =>
-      decodeIn(page, shot, 'the screenshot', errors),
-    );
-    if (pixels === undefined) return { state: 'failed', error: errors[0] ?? SAY.shot };
-    return { state: 'measured', frames, pixels, unread };
-  } catch (cause) {
-    return { state: 'failed', error: firstLine(cause) };
-  }
+  const pixels = await inBlankPage(browser, (blank) =>
+    decodeIn(blank, png, 'the screenshot', errors),
+  );
+  if (pixels === undefined) return { state: 'failed', error: errors[0] ?? SAY.shot };
+  return { state: 'measured', frames, pixels, unread };
 }
