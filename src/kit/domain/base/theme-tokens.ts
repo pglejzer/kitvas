@@ -14,6 +14,8 @@ export type ThemeBase = {
   count: number;
   /** The page sheet: the body's margin and, when the sheet has a font family, its font. */
   page: string;
+  /** What it names of fonts: the first family of each font stack, and each weight, once each. */
+  fonts: { families: string[]; weights: number[] };
 };
 
 /** The start every name shares, cut after its last dash. */
@@ -66,6 +68,8 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
   const tokens: ThemeBase['tokens'] = {};
   const map: Record<string, string> = {};
   const families = new Map<string, string[]>();
+  const firsts = new Set<string>();
+  const weights = new Set<number>();
   for (const { name, value } of properties) {
     const typed = typedValue(name, value);
     if (typed === undefined) continue;
@@ -74,7 +78,9 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
     tokens[group] ??= { $type: typed.type };
     tokens[group][key] = { $value: typed.value };
     map[`${group}.${key}`] = name;
+    if (typed.type === 'fontWeight') weights.add(typed.value);
     if (typed.type === 'fontFamily') {
+      firsts.add(typed.value[0] ?? '');
       const same = typed.value.join(', ');
       families.set(same, [...(families.get(same) ?? []), name]);
     }
@@ -87,5 +93,6 @@ export function themeBase(properties: ThemeProperty[]): ThemeBase {
     prefix,
     count: Object.keys(map).length,
     page: pageSheet(commonest?.[0]),
+    fonts: { families: [...firsts].filter(Boolean), weights: [...weights] },
   };
 }

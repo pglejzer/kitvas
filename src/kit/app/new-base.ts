@@ -1,13 +1,16 @@
 // Use case: the base of a package kit, written by `kit new` itself before it compiles: the
-// package's theme sheet in the styles, its custom properties as tokens that follow it, and the page
-// sheet. A package with no theme sheet gets no base. `kit compile` never touches it.
+// package's theme sheet in the styles, its custom properties as tokens that follow it, the sheets
+// of the project's packages that load its fonts, and the page sheet. A package with no theme sheet
+// gets no base. `kit compile` never touches it.
 
+import { fontSheets, type StyleFile } from '../domain/base/font-sheets.ts';
 import { themeProperties } from '../domain/base/theme-sheet.ts';
 import { themeBase } from '../domain/base/theme-tokens.ts';
 import type { Kit } from '../domain/contract.ts';
-import { isPackageSpecifier } from '../domain/sources.ts';
+import { isPackageSpecifier, packageOf } from '../domain/sources.ts';
 import type { TextFile } from '../ports/kit-writer.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
+import { declaredPackages } from './detect.ts';
 
 /** What `kit new` says of the base: the theme sheet it took (null: the package has none), the tokens. */
 export type NewBase = { theme: string | null; tokens: number };
@@ -18,16 +21,32 @@ export type PackageBase = {
   report: NewBase;
   /** Files of the kit folder: the token file, and with a theme its map and the page sheet. */
   files: TextFile[];
-  /** `source.styles`: the theme sheet, then the page sheet. */
+  /** `source.styles`: the theme sheet, the font sheets, then the page sheet. */
   sourceStyles: string[];
-  /** `runtime.styles`: the page sheet, and the theme sheet imported. */
+  /** `runtime.styles`: the page sheet, and the theme sheet and the font sheets imported. */
   runtimeStyles: { files: string[]; imports: string[] };
+  /** `runtime.packages`: the packages the font sheets come from. */
+  packages: { name: string; version: string }[];
   cssVars: { prefix: string; map: string } | undefined;
 };
 
 const PAGE = 'styles/page.css';
 const MAP = 'json/css-var-map.json';
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+/**
+ * The style files, by import path, of each package the project depends on whose name holds the
+ * name of one of `families` (`Open Sans` as `open-sans`).
+ */
+function fontFiles(files: ProjectSetup, families: string[]): StyleFile[] {
+  const names = families.map((family) => family.toLowerCase().replace(/\s+/g, '-'));
+  return declaredPackages(files)
+    .filter((name) => names.some((one) => name.includes(one)))
+    .flatMap((name) =>
+      files.packageStyles(name).map(({ path, text }) => ({ path: `${name}/${path}`, text })),
+    )
+    .filter(({ path }) => isPackageSpecifier(path));
+}
 
 /**
  * The base of the installed package `pkg`: its first theme sheet by path (a `.css` file whose every
@@ -40,6 +59,12 @@ export function packageBase(files: ProjectSetup, pkg: string, kitFolder: string)
     if (properties === undefined) continue;
     const theme = `node_modules/${pkg}/${path}`;
     const base = themeBase(properties);
+    const { families, weights } = base.fonts;
+    const fonts = fontSheets(families, weights, fontFiles(files, families));
+    const packages = [...new Set(fonts.map(packageOf))].flatMap((name) => {
+      const version = files.packageVersion(name);
+      return version === undefined ? [] : [{ name, version }];
+    });
     return {
       report: { theme, tokens: base.count },
       files: [
@@ -47,8 +72,9 @@ export function packageBase(files: ProjectSetup, pkg: string, kitFolder: string)
         { path: MAP, text: json(base.map) },
         { path: PAGE, text: base.page },
       ],
-      sourceStyles: [theme, `${kitFolder}/${PAGE}`],
-      runtimeStyles: { files: [PAGE], imports: [theme] },
+      sourceStyles: [theme, ...fonts.map((font) => `node_modules/${font}`), `${kitFolder}/${PAGE}`],
+      runtimeStyles: { files: [PAGE], imports: [theme, ...fonts] },
+      packages,
       cssVars: { prefix: base.prefix, map: MAP },
     };
   }
@@ -57,13 +83,18 @@ export function packageBase(files: ProjectSetup, pkg: string, kitFolder: string)
     files: [EMPTY_TOKENS],
     sourceStyles: [],
     runtimeStyles: { files: [], imports: [] },
+    packages: [],
     cssVars: undefined,
   };
 }
 
-/** The skeleton with the base's styles and its map of tokens to the theme's properties. */
+/** The skeleton with the base's styles, their packages and its map of tokens to the theme's properties. */
 export const withBase = (kit: Kit, base: PackageBase): Kit => ({
   ...kit,
-  runtime: { ...kit.runtime, styles: { ...kit.runtime.styles, ...base.runtimeStyles } },
+  runtime: {
+    ...kit.runtime,
+    packages: [...kit.runtime.packages, ...base.packages],
+    styles: { ...kit.runtime.styles, ...base.runtimeStyles },
+  },
   tokens: { ...kit.tokens, ...(base.cssVars === undefined ? {} : { cssVars: base.cssVars }) },
 });

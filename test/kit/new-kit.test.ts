@@ -399,6 +399,50 @@ test('kit new writes the base of a package that ships theme sheets: the first on
   assert.deepEqual(reference.requests[0]?.styles, [theme, page]);
 });
 
+test('the base loads the theme font from a package the project declares, for the copies and the originals', async () => {
+  const face = (subset: string) =>
+    `@font-face {\n  font-family: 'Inter';\n  font-style: normal;\n  font-weight: 400;\n  src: url(./files/${subset}.woff2) format('woff2');\n}\n`;
+  const files = {
+    ...WITH_THEMES,
+    'package.json': JSON.stringify({ dependencies: { 'inter-faces': '1.0.0' } }),
+    'node_modules/inter-faces/400.css': face('latin') + face('ext'),
+    'node_modules/inter-faces/latin-400.css': face('latin'),
+    'node_modules/inter-unused/400.css': face('latin') + face('ext'),
+  };
+  const packages = {
+    [PACKAGE]: { version: VERSION },
+    'inter-faces': { version: '1.0.0' },
+    'inter-unused': { version: '1.0.0' },
+    ...REACT,
+  };
+  const project = tempProject(files, packages);
+  const reference = fakeReference(drawAll(handCompiled()));
+  await newCompiledKit(
+    { ...compiledDeps(project, fakeCompiler(handCompiled())), reference },
+    'ng',
+    NG,
+  );
+  const theme = `${PKG}/themes/a-light.css`;
+  const page = '.kitvas/kits/ng/styles/page.css';
+  const kit = readKitJson(project, 'ng') as {
+    source: { styles: string[] };
+    runtime: { packages: { name: string }[]; styles: { imports: string[] } };
+  };
+  assert.deepEqual(kit.runtime.styles.imports, [theme, 'inter-faces/400.css']);
+  assert.ok(kit.runtime.packages.some(({ name }) => name === 'inter-faces'));
+  assert.deepEqual(kit.source.styles.slice(0, 3), [
+    theme,
+    'node_modules/inter-faces/400.css',
+    page,
+  ]);
+  assert.deepEqual(reference.requests[0]?.styles, [
+    theme,
+    'node_modules/inter-faces/400.css',
+    page,
+  ]);
+  assert.deepEqual(loadKit(layeredStore(project), 'ng').issues, []);
+});
+
 test('kit new writes no base for a package that ships no theme sheet, and says so', async () => {
   const files = { [`${PKG}/base.css`]: PLAIN, [`${PKG}/themes/x.css`]: 'html { color: red; }' };
   const project = tempProject(files, { [PACKAGE]: { version: VERSION }, ...REACT });

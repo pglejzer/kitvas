@@ -119,8 +119,8 @@ function componentFolders(files: ProjectSetup): string[] {
   return found;
 }
 
-/** Known design-system packages the project depends on; a package.json that does not parse counts as none. */
-function knownPackages(files: ProjectSetup): string[] {
+/** The packages the project depends on; a package.json that does not parse counts as none. */
+export function declaredPackages(files: ProjectSetup): string[] {
   const bytes = files.readBytes('package.json');
   if (bytes === undefined) return [];
   let parsed: unknown;
@@ -130,12 +130,15 @@ function knownPackages(files: ProjectSetup): string[] {
     return [];
   }
   if (!isRecord(parsed)) return [];
-  const declared = new Set(
-    ['dependencies', 'devDependencies'].flatMap((field) => {
-      const value = parsed[field];
-      return isRecord(value) ? Object.keys(value) : [];
-    }),
-  );
+  return ['dependencies', 'devDependencies'].flatMap((field) => {
+    const value = parsed[field];
+    return isRecord(value) ? Object.keys(value) : [];
+  });
+}
+
+/** Known design-system packages the project depends on. */
+function knownPackages(files: ProjectSetup): string[] {
+  const declared = new Set(declaredPackages(files));
   return DESIGN_SYSTEM_PACKAGES.filter((name) => declared.has(name)).sort();
 }
 

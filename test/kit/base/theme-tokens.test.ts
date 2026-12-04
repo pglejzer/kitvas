@@ -114,6 +114,13 @@ test('the page sheet takes the font family most of the sheet shares', () => {
   assert.equal(base.page, 'body {\n  margin: 0;\n  font-family: var(--acme-body-font);\n}\n');
 });
 
+test('the fonts it names: the first family of each stack and each weight, once each', () => {
+  assert.deepEqual(themeBase(properties(SHEET)).fonts, {
+    families: ['Inter', 'Mono'],
+    weights: [700],
+  });
+});
+
 test('a sheet with no font family gets a page sheet with only the margin', () => {
   const base = themeBase(properties('html { --acme-primary: #fff; }'));
   assert.equal(base.page, 'body {\n  margin: 0;\n}\n');
