@@ -2,7 +2,7 @@
 // members that code answers, the component as left open without them, the view's part that reads
 // them, and the files the kit gets.
 
-import { CARRIED_RUNTIME, type Ir, type IrComponent, stateOf } from '../../ir.ts';
+import { CARRIED_RUNTIME, directivesIn, type Ir, type IrComponent, stateOf } from '../../ir.ts';
 import { memberValues } from '../behaviour.ts';
 import { eventName, openMembers, propNames } from '../names.ts';
 import { key } from '../view-script.ts';
@@ -63,22 +63,24 @@ export function carriedSelf(
 }
 
 /**
- * The lines of a view that carries its class: its class and the runtime's functions its `body`
- * calls, with `projected` when a slot of the view draws what the copy is given, and `refer` when the
- * template names an element.
+ * The lines of a view that carries its class, or makes a directive of the package on an element
+ * (`directed`): its carried file and the runtime's functions its `body` calls; none when it calls
+ * none.
  */
 export function carriedImports(name: string, body: string): string[] {
-  const used = ['projected', 'refer'].filter((one) => body.includes(`${one}(`));
+  const calls = ['asParent', 'carry', 'directed', 'projected', 'refer', 'useCarried'];
+  const used = calls.filter((one) => body.includes(`${one}(`));
+  if (used.length === 0) return [];
   return [
     `import $carried from './${name}.carried';`,
-    `import { ${['asParent', 'carry', ...used, 'useCarried'].join(', ')} } from './carried/runtime';`,
+    `import { ${used.join(', ')} } from './carried/runtime';`,
   ];
 }
 
 /**
  * The carried files of the kit: for each component its users reach (`reached`) that carries its
- * class, `<Name>.carried.js` and its types; then, when there is one, the runtime, its types and the
- * package's code they share (`Ir.carried`).
+ * class or whose view makes a directive of the package, `<Name>.carried.js` and its types; then,
+ * when there is one, the runtime, its types and the package's code they share (`Ir.carried`).
  */
 export function carriedFiles(ir: Ir, reached: ReadonlySet<string>): [string, string][] {
   const seen = new Set<string>();
@@ -88,7 +90,8 @@ export function carriedFiles(ir: Ir, reached: ReadonlySet<string>): [string, str
     seen.add(name);
     if (carried === undefined || !reached.has(name) || stateOf(component) === 'not-compiled')
       return [];
-    if (carriedMembers(component).size === 0) return [];
+    if (carriedMembers(component).size === 0 && directivesIn(component.template).length === 0)
+      return [];
     return [
       [`components/${name}.carried.js`, carried.text],
       [`components/${name}.carried.d.ts`, CARRIED_TYPES],

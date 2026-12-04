@@ -4,8 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { IrExpr } from '../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../src/compile/index.ts';
+import type { IrExpr } from '../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
 import {
   attribute,
   call,
@@ -19,8 +19,8 @@ import {
   noValues,
   open,
   prop,
-} from '../fixtures/ir.ts';
-import { drawCopy, sameMarkup, stopDrawing } from '../helpers/parity.ts';
+} from '../../fixtures/ir.ts';
+import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
 
 after(stopDrawing);
 

@@ -443,7 +443,7 @@ export function viewOf(
     "import type { HTMLAttributes, ReactNode } from 'react';",
     ...[...emit.draws].sort().map((drawnName) => `import { ${drawnName} } from './${drawnName}';`),
     ...(skeleton ? [`import { use${name} } from './${name}.behaviour';`] : []),
-    ...(carried === null ? [] : carriedImports(name, body)),
+    ...(component.carried === undefined ? [] : carriedImports(name, body)),
     `import { ${used.join(', ')} } from './compiled';`,
     ...sheets.map((sheet) => `import './${sheet}';`),
     '',

@@ -5,7 +5,8 @@
 // token nothing gives. A rail finds the knobs drawn inside it through its content queries: the
 // first by a token each knob gives as itself, all of them by their class. A shell draws a body of
 // its own unless it is given one, and counts the marks a query of the class it extends keeps. Views
-// holds classes that reach what their own views draw. The packages, the classes and their names are
+// holds classes that reach what their own views draw. A pad's view puts a directive of its package
+// on an element and binds that directive's inputs. The packages, the classes and their names are
 // invented.
 
 import { declaration, drawn, packageOf } from './inline-package.ts';
@@ -277,4 +278,75 @@ export const VIEWS = packageOf(
     ),
   ],
   ['TinyField', 'TinyFace', 'TinyDeck', 'TinyMenu', 'TinyToolbar'],
+);
+
+/**
+ * A pad whose view puts a wave on an element: a directive of the package, whose host reads none of
+ * its inputs, that marks its element once its trigger is pressed, unless it is off. The pad gives it
+ * its face (an element the template names) as the trigger and its own `off`, and once drawn presses
+ * the face when it is told to (`press`).
+ */
+export const PAD = packageOf(
+  'wd-pad',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, inject } from '@tiny/core';",
+    declaration(
+      'class TinyWave',
+      'Directive',
+      [
+        'selector: "[wd-wave]"',
+        'inputs: { trigger: ["wdWaveTrigger", "trigger"], disabled: ["wdWaveDisabled", "disabled"] }',
+      ],
+      [
+        '_elementRef = inject(ElementRef);',
+        'trigger;',
+        'disabled = false;',
+        '_watched;',
+        '_press = () => {',
+        "  if (!this.disabled) this._elementRef.nativeElement.classList.add('wd-wave-on');",
+        '};',
+        'ngOnInit() {',
+        '  this._watch();',
+        '}',
+        'ngOnChanges() {',
+        '  this._watch();',
+        '}',
+        '_watch() {',
+        '  const target = this.trigger ?? this._elementRef.nativeElement;',
+        '  if (target === this._watched) return;',
+        "  this._watched?.removeEventListener('pointerdown', this._press);",
+        '  this._watched = target;',
+        "  target.addEventListener('pointerdown', this._press);",
+        '}',
+        'ngOnDestroy() {',
+        "  this._watched?.removeEventListener('pointerdown', this._press);",
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyPad',
+      'Component',
+      [
+        ...drawn(
+          'wd-pad',
+          '<button class="wd-pad-face" type="button" #face></button><div class="wd-pad-wave" aria-hidden="true" wd-wave [wdWaveTrigger]="face" [wdWaveDisabled]="off"></div>',
+        ),
+        'inputs: { off: "off", press: "press" }',
+      ],
+      [
+        '_elementRef = inject(ElementRef);',
+        'off = false;',
+        'press = false;',
+        'ngAfterViewInit() {',
+        '  if (!this.press) return;',
+        '  setTimeout(() => {',
+        "    const face = this._elementRef.nativeElement.querySelector('.wd-pad-face');",
+        "    face.dispatchEvent(new Event('pointerdown'));",
+        '  }, 20);',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyWave', 'TinyPad'],
 );

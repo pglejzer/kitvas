@@ -12,6 +12,8 @@ export type Carried = {
   providers: (() => unknown)[];
   /** The classes of the package its class names: what something it builds may name to be drawn. */
   parts: readonly unknown[];
+  /** The classes of the directives of the package its view makes, by their names. */
+  directives: Record<string, unknown>;
 };
 
 /** The instance of a copy's carried class, kept across its renders; null when it did not start. */
@@ -33,6 +35,13 @@ export declare function refer(
   instance: object | null,
   name: string,
 ): ((node: Element | null) => void) | undefined;
+
+/** The mark of an element of the view that makes directives of the package, given their inputs. */
+export declare function directed(
+  carried: Carried,
+  instance: object | null,
+  bound: Record<string, Record<string, unknown>>,
+): (node: Element | null) => void;
 
 /** Each member of fallback as the instance answers it, or as fallback holds it when it cannot. */
 export declare function carry<T extends object>(instance: object | null, fallback: T): T;

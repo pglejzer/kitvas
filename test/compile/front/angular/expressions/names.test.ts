@@ -7,19 +7,19 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { Compiled } from '../../../../src/compile/domain/back/describe.ts';
-import { HOST_TAG, type IrExpr } from '../../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
+import type { Compiled } from '../../../../../src/compile/domain/back/describe.ts';
+import { HOST_TAG, type IrExpr } from '../../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
   drawn,
   irOfPackage,
   packageOf,
-} from '../../helpers/inline-package.ts';
-import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
-import { named, opened } from '../../helpers/tiny-ir.ts';
+} from '../../../helpers/inline-package.ts';
+import { drawCopy, sameMarkup, stopDrawing } from '../../../helpers/parity.ts';
+import { named, opened } from '../../../helpers/tiny-ir.ts';
 
 after(stopDrawing);
 

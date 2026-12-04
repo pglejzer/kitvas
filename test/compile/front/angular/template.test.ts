@@ -20,21 +20,24 @@ import { named, opened, tinyIr } from '../../helpers/tiny-ir.ts';
 
 after(stopDrawing);
 
-test('a directive input its host does not read is open as directive', () => {
+test("a directive input its host does not read is the directive's, one its host reads stays open", () => {
   // A directive's input is listed by a name no member of the class can have.
   const toggle = opened(named('TinyToggle'));
-  assert.deepEqual(toggle, [
-    { name: '[tinyRippleTrigger]', readBy: 'directive', look: false },
-    { name: '[tinyRippleCentered]', readBy: 'property', look: true },
-  ]);
+  assert.deepEqual(toggle, [{ name: '[tinyRippleCentered]', readBy: 'property', look: true }]);
 });
 
-test("an input of a directive on an element is not written as the element's property", () => {
+test("an input of a directive on an element is not written as the element's property: one the directive's class takes is given to it there", () => {
   const view = describeIr(tinyIr, noValues).files.find(
     (file) => file.path === 'components/TinyToggle.tsx',
   );
   assert.match(view?.text ?? '', /tiny-toggle-ripple/);
   assert.doesNotMatch(view?.text ?? '', /tinyRippleCentered/);
+  // The toggle's class answers nothing: the directive stands in no instance of it.
+  assert.match(view?.text ?? '', /^import \{ directed \} from '\.\/carried\/runtime';$/m);
+  assert.match(
+    view?.text ?? '',
+    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: null \} \}\)/,
+  );
 });
 
 test('a bare outlet that injects ViewContainerRef is the default slot marked as an outlet, ngTemplateOutlet-like ones with an input are not', () => {

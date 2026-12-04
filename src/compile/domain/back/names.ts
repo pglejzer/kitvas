@@ -144,12 +144,18 @@ export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[] }
 export function expressions(component: IrComponent): Expression[] {
   const found: Expression[] = [];
   const bound = (
-    item: { bound: { value: IrExpr }[]; listeners: { handler: IrExpr }[] },
+    item: {
+      bound: { value: IrExpr }[];
+      listeners: { handler: IrExpr }[];
+      directives?: Record<string, Record<string, IrExpr>>;
+    },
     loops: readonly Loop[],
   ): void => {
     for (const binding of item.bound) found.push({ expr: binding.value, look: true, loops });
     for (const listener of item.listeners)
       found.push({ expr: listener.handler, look: false, loops });
+    for (const inputs of Object.values(item.directives ?? {}))
+      for (const expr of Object.values(inputs)) found.push({ expr, look: false, loops });
   };
   const walk = (nodes: IrNode[], loops: readonly Loop[]): void => {
     const read = (expr: IrExpr): void => {

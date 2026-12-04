@@ -51,8 +51,12 @@ const byAttributes = (one: Alternative, tag: string, has: ReadonlySet<string>): 
   (one.tag === null || one.tag === tag.toLowerCase()) &&
   one.attributes.every((name) => has.has(name));
 
-/** What the package's selectors make of an element: its components, and the directives on it. */
-function matchersOf(components: Declared[], directives: Declared[]): Matchers {
+/**
+ * What the package's selectors make of an element: its components, and the directives on it.
+ * `drawn`: the package's own declarations; `directives` its bases' too.
+ */
+function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
+  const components = drawn.filter((one) => one.kind === 'component');
   const asked = directives.map((declared) => ({ declared, list: alternatives(declared.selector) }));
   const matching = (tag: string, attributes: string[]): Declared[] => {
     const has = new Set(attributes.map((name) => name.toLowerCase()));
@@ -75,8 +79,9 @@ function matchersOf(components: Declared[], directives: Declared[]): Matchers {
         const input = declared.inputs.find((one) => one.source === name);
         if (input === undefined) continue;
         const read = new RegExp(`(?<![\\w$.])${pattern(input.name)}(?![\\w$])`);
-        const shown = Object.values(declared.host.properties).some((value) => read.test(value));
-        return shown ? 'look' : 'behaviour';
+        const look = Object.values(declared.host.properties).some((value) => read.test(value));
+        const directive = drawn.includes(declared) ? declared.className : null;
+        return { look, member: input.name, directive };
       }
       return null;
     },
@@ -227,10 +232,7 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     tools: { parser, registry: new parser.DomElementSchemaRegistry() },
     shared: sheets.flatMap((one) => one.styles),
     drawn: drawn.map((declared) => ({ declared, heads: headsOf(declared.styles.join('\n')) })),
-    matchers: matchersOf(
-      drawn.filter((one) => one.kind === 'component'),
-      directives,
-    ),
+    matchers: matchersOf(drawn, directives),
     triggers: { drawn, declarations: declarationsOf(pkg.types) },
   };
   const made = drawn.map((one) => componentOf(context, one));

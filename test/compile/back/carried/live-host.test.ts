@@ -3,7 +3,8 @@
 // once drawn; and a class finds the copies drawn in its copy's content through its content queries
 // (and those of the class it extends), never what its own view draws, and what it writes on theirs
 // reaches them too. A class reaches what its own view draws through its view queries, and its
-// template reads an element or a copy by the name it gives it. Needs Chrome, Edge or Chromium; skips
+// template reads an element or a copy by the name it gives it. A directive of the package an element
+// of the view makes runs its own code there. Needs Chrome, Edge or Chromium; skips
 // when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER } from '../../../checks/adapters/site.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
+import { PAD, RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawLive, stopDrawing } from '../../helpers/parity.ts';
 
@@ -178,4 +179,23 @@ test('a template reads an element and a copy by the names it gives them, in a bi
   assert.match(button, / data-size="3"/, toolbar);
   // The class presses the button once drawn: its listener opens the menu.
   assert.match(toolbar, /<wd-menu[^>]* data-open="yes"/);
+});
+
+test('a directive of the package an element of the view makes does what its own code does: pressed on its trigger it marks the element, unless it is off, and at rest it adds nothing', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(PAD), noValues);
+  const [first] = componentOf(compiled, 'TinyPad').examples;
+  assert.ok(first, 'TinyPad has an example');
+  /** The wave's element in the pad drawn with `code`. */
+  const wave = async (code: string): Promise<string> => {
+    const pad = await drawLive(page, compiled, 'TinyPad', { ...first, code });
+    return /<div class="wd-pad-wave[^>]*><\/div>/.exec(pad)?.[0] ?? pad;
+  };
+  const atRest = await wave('<TinyPad />');
+  assert.match(atRest, /^<div class="wd-pad-wave" aria-hidden="true"[^>]*><\/div>$/);
+  assert.doesNotMatch(atRest, /wd-wave-on|trigger|disabled/i);
+  // The pad presses its face, the trigger it gives the wave.
+  assert.match(await wave('<TinyPad press />'), /^<div class="wd-pad-wave wd-wave-on"/);
+  assert.equal(await wave('<TinyPad press off />'), atRest);
 });

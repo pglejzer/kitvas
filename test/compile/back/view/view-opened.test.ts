@@ -8,11 +8,11 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { Compiled, CompiledExample } from '../../../src/compile/domain/back/describe.ts';
-import type { Drawn } from '../../../src/compile/domain/back/measured.ts';
-import { MEASURED_NOTE } from '../../../src/compile/domain/back/view-fields.ts';
-import type { IrExpr } from '../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../src/compile/index.ts';
+import type { Compiled, CompiledExample } from '../../../../src/compile/domain/back/describe.ts';
+import type { Drawn } from '../../../../src/compile/domain/back/measured.ts';
+import { MEASURED_NOTE } from '../../../../src/compile/domain/back/view-fields.ts';
+import type { IrExpr } from '../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
 import {
   CHILDREN,
   classOn,
@@ -29,8 +29,8 @@ import {
   prop,
   slot,
   when,
-} from '../fixtures/ir.ts';
-import { drawCopy, sameMarkup, stopDrawing } from '../helpers/parity.ts';
+} from '../../fixtures/ir.ts';
+import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
 
 after(stopDrawing);
 
@@ -161,7 +161,7 @@ const popupCompiled = describeIr(irOf([POPUP]), noValues, drawnOfPopup);
 
 /** A behaviour an agent filled and the kit keeps: each member answered as it stands at rest. */
 const KEPT = [
-  "import type { PopupProps } from './Popup';",
+  "import type { PopupProps } from '../Popup';",
   '',
   'export function usePopup(props: PopupProps) {',
   '  void props;',

@@ -37,12 +37,19 @@ import { inPlace, onlyParts } from './parts.ts';
 /** The static classes and attributes the hosts of the directives on an element give it. */
 type HostStatics = { classes: string[]; attributes: Record<string, string> };
 
+type DirectiveInput = { look: boolean; member: string; directive: string | null };
+/** A binding to an input of a directive the package declares: the directive's, not the element's. */
+type Given = { directive: string; member: string; value: IrExpr };
+
 /** What the package's selectors make of an element of a template. */
 export type Matchers = {
   /** The component an element is, by its tag and attribute names; null for a plain element. */
   componentOf(tag: string, attributes: string[]): string | null;
-  /** Whether a directive the element matches has the input `name`, and if its host reads it. */
-  directiveInput(tag: string, attributes: string[], name: string): 'look' | 'behaviour' | null;
+  /**
+   * The directive the element matches that has the input `name`: whether its host reads it, the
+   * input's member, and the directive's class when the package declares it (null for a base's).
+   */
+  directiveInput(tag: string, attributes: string[], name: string): DirectiveInput | null;
   /** Rule 10: a directive matched by the attribute `name` whose class injects ViewContainerRef. */
   outlet(tag: string, name: string): boolean;
   /**
@@ -98,10 +105,10 @@ function bindingOf(
   names: string[],
   isComponent: boolean,
   use: Omit<Use, 'readBy'>,
-): IrBinding {
+): IrBinding | Given {
   const { BindingType } = walk.parser;
   const { source } = sourced(walk, input.value);
-  return part(walk.reading, () => {
+  return part<IrBinding | Given>(walk.reading, () => {
     // `sets` is the class or the attribute the binding sets: rule 11 asks the sheets for it.
     const at = (readBy: Use['readBy'], sets?: string): Use =>
       sets === undefined ? { ...use, readBy } : { ...use, readBy, sets };
@@ -135,13 +142,19 @@ function bindingOf(
     // An attribute's spelling stands for the DOM property the registry maps it to (`tabindex` is
     // `tabIndex`), the name the IR keeps; a component's input keeps the name its parent writes.
     // A property the element does not have belongs to a directive on it. One its host does not
-    // read changes the directive's behaviour only, never the look at rest (rule 3). It is listed
-    // as `[name]`, which no member of the class can be named.
+    // read changes the directive's behaviour only, never the look at rest (rule 3): the directive's
+    // when the package declares it, as the copy makes its class on the element; else listed as
+    // `[name]`, which no member of the class can be named.
     const { registry } = walk.reading.tools;
     const mapped = registry.getMappedPropName(input.name);
     const own = isComponent || registry.hasProperty(tag, mapped, []);
-    const directive = !own && walk.matchers.directiveInput(tag, names, input.name) === 'behaviour';
-    const by = directive ? 'directive' : 'property';
+    const taken = own ? null : walk.matchers.directiveInput(tag, names, input.name);
+    const behaviour = taken?.look === false;
+    if (behaviour && taken.directive !== null) {
+      const given = value(at('directive', input.name));
+      return { directive: taken.directive, member: taken.member, value: given };
+    }
+    const by = behaviour ? 'directive' : 'property';
     if (!own) miss(walk.reading, `[${input.name}]`, source, at(by, input.name));
     const name = isComponent || !own ? input.name : mapped;
     return { target: 'property', name, value: value(at(by, input.name)) };
@@ -213,13 +226,21 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const component = walk.matchers.componentOf(tag, names);
   // The name the template gives the element itself (one with an export name reads a directive).
   const ref = node.references.find((one) => one.value === '')?.name;
+  const read = node.inputs.map((input) =>
+    bindingOf(walk, input, tag, names, component !== null, use),
+  );
+  const directives: Record<string, Record<string, IrExpr>> = {};
+  for (const one of read)
+    if ('directive' in one)
+      directives[one.directive] = { ...directives[one.directive], [one.member]: one.value };
   const element = plain(walk, {
     tag,
     attributes: withHost(attributes, walk.matchers.hostOf(tag, names)),
-    bound: node.inputs.map((input) => bindingOf(walk, input, tag, names, component !== null, use)),
+    bound: read.flatMap((one) => ('directive' in one ? [] : [one])),
     listeners: node.outputs.map((output) => listenerOf(walk, output, use)),
     children: nodesOf(walk, node.children, locals, where),
     ...(ref === undefined ? {} : { ref }),
+    ...(Object.keys(directives).length === 0 ? {} : { directives }),
   });
   return [
     component === null
@@ -470,7 +491,9 @@ export function readHost(
   };
   const names = element.attributes.map((each) => each.name);
   return {
-    bound: element.inputs.map((input) => bindingOf(walk, input, tag, names, false, use)),
+    bound: element.inputs
+      .map((input) => bindingOf(walk, input, tag, names, false, use))
+      .flatMap((one) => ('directive' in one ? [] : [one])),
     listeners: element.outputs.map((output) => listenerOf(walk, output, use)),
   };
 }

@@ -9,7 +9,7 @@ import type { Compiled } from '../../../../src/compile/domain/back/describe.ts';
 import { SCOPE_MARK } from '../../../../src/compile/domain/back/original.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { RAIL, STEPPER, STEPPER_MODULE, VIEWS } from '../../helpers/carried-package.ts';
+import { PAD, RAIL, STEPPER, STEPPER_MODULE, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
 
@@ -70,6 +70,21 @@ test('an element its template names is marked for the carried class, and the vie
   assert.match(view, /ref: refer\(\$made, "menu"\)/);
   assert.match(view, /send\(self\.menu, "open"\)/);
   assert.deepEqual(componentOf(compiled, 'TinyToolbar').open, []);
+});
+
+test('an element that makes a directive of the package makes its carried class there with the inputs the template binds, and writes none of them as a property', () => {
+  const compiled = describeIr(irOfPackage(PAD), noValues);
+  const view = fileIn(compiled, 'components/TinyPad.tsx') ?? '';
+  assert.match(
+    view,
+    /^import \{ asParent, carry, directed, refer, useCarried \} from '\.\/carried\/runtime';$/m,
+  );
+  assert.match(
+    view,
+    /ref: directed\(\$carried, \$made, \{ TinyWave: \{ trigger: [^,]+, disabled: [^}]+ \} \}\)/,
+  );
+  assert.doesNotMatch(view, /\.\.\.props\(|wdWave\w*:/);
+  assert.ok(fileIn(compiled, 'components/TinyPad.carried.js'), 'the pad carries its file');
 });
 
 test("the kit gets each carried class with its types, the runtime with its types, and the package's carried code", () => {

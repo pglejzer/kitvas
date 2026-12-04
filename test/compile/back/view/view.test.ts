@@ -4,11 +4,11 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { Compiled } from '../../../src/compile/domain/back/describe.ts';
-import type { Drawn as PackageDrawing } from '../../../src/compile/domain/back/measured.ts';
-import { SCOPE_MARK } from '../../../src/compile/domain/back/original.ts';
-import type { IrComponent, IrExpr, IrOpen } from '../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../src/compile/index.ts';
+import type { Compiled } from '../../../../src/compile/domain/back/describe.ts';
+import type { Drawn as PackageDrawing } from '../../../../src/compile/domain/back/measured.ts';
+import { SCOPE_MARK } from '../../../../src/compile/domain/back/original.ts';
+import type { IrComponent, IrExpr, IrOpen } from '../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
 import {
   ACTION,
   BUTTON,
@@ -31,9 +31,9 @@ import {
   slot,
   TOGGLE,
   TOOLBAR,
-} from '../fixtures/ir.ts';
-import { GRID } from '../fixtures/ir-values.ts';
-import { drawCopy, sameMarkup, stopDrawing } from '../helpers/parity.ts';
+} from '../../fixtures/ir.ts';
+import { GRID } from '../../fixtures/ir-values.ts';
+import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
 
 after(stopDrawing);
 

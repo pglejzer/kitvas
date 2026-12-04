@@ -9,6 +9,7 @@
 // signal stays, its value marked lost until it is set. What the kit could not carry is `$absent`:
 // using it throws.
 
+import { DIRECTIVES } from './directives.ts';
 import { ELEMENT } from './element.ts';
 import { QUERIES } from './queries.ts';
 import { VALUES } from './values.ts';
@@ -352,8 +353,8 @@ function connect(instance, events) {
   }
 }
 
-function started(carried, tag, inputs, redraw, parents) {
-  const host = typeof document === 'undefined' ? null : { nativeElement: document.createElement(tag) };
+function started(carried, element, inputs, redraw, parents) {
+  const host = element === null ? null : { nativeElement: element };
   const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, host: host?.nativeElement ?? null, node: null, forward: null, drawn: [], classes: new Set(), refs: new Map(), fresh: false };
   holder.attach = attacher(holder);
   register(carried.providers);
@@ -392,7 +393,7 @@ export function useCarried(carried, tag, inputs, events) {
   drawing = true;
   const parents = useContext(PARENTS);
   const content = useContext(CONTENT);
-  if (own.current === null) own.current = started(carried, tag, inputs, () => setTick((tick) => tick + 1), parents);
+  if (own.current === null) own.current = started(carried, typeof document === 'undefined' ? null : document.createElement(tag), inputs, () => setTick((tick) => tick + 1), parents);
   else if (own.current.instance !== null) giveInputs(own.current, inputs, false);
   const holder = own.current;
   if (holder.instance !== null) connect(holder.instance, events);
@@ -421,6 +422,8 @@ export function useCarried(carried, tag, inputs, events) {
 }
 
 ${ELEMENT}
+
+${DIRECTIVES}
 
 /** A class is made, never called: it is handed on as it is. */
 const isClass = (value) => Object.getOwnPropertyDescriptor(value, 'prototype')?.writable === false;

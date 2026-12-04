@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { angularPackage } from '../../../../../src/compile/domain/front/angular/front.ts';
 import type { IrNode } from '../../../../../src/compile/domain/ir.ts';
 import {
+  PAD,
   RAIL,
   STEPPER,
   STEPPER_EXPORTS,
@@ -249,6 +250,27 @@ test('the names a template gives its elements are kept on them, and a carried cl
     );
   assert.deepEqual(named(toolbar.template), ['button#trigger', 'wd-menu#menu']);
   assert.deepEqual([...(toolbar.carried?.members ?? [])].sort(), ['menu', 'trigger']);
+});
+
+test("the inputs a template binds of a directive its package declares are the directive's on the element, no longer open, and the copy's carried file holds the directive's class", () => {
+  const pad = componentIn(irOfPackage(PAD), 'TinyPad');
+  assert.deepEqual(
+    pad.open.filter((entry) => entry.name.startsWith('[')),
+    [],
+    'no input of the directive is open',
+  );
+  const [, wave] = pad.template;
+  assert.ok(wave?.kind === 'element', 'the wave is an element');
+  assert.deepEqual(wave.bound, []);
+  // By the directive's class, each input by its member's name.
+  assert.deepEqual(Object.keys(wave.directives ?? {}), ['TinyWave']);
+  assert.deepEqual(Object.keys(wave.directives?.TinyWave ?? {}), ['trigger', 'disabled']);
+  const text = pad.carried?.text ?? '';
+  assert.match(
+    text,
+    /^import \{ TinyWave as \$directive0 \} from '\.\/carried\/wd-pad\/fesm2022\/wd-pad\.js';$/m,
+  );
+  assert.match(text, /directives: \{ TinyWave: \$directive0 \}/);
 });
 
 test("the framework's list a class makes in its own code is carried as the runtime's list", () => {

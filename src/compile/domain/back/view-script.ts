@@ -14,6 +14,7 @@ export type Bound = {
   bound: IrBinding[];
   listeners: IrListener[];
   ref?: string;
+  directives?: Record<string, Record<string, IrExpr>>;
 };
 
 export type Emit = {

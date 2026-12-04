@@ -137,5 +137,17 @@ export function fields(
   // the template's reads by that name find it.
   if (item.ref !== undefined && carriedMembers(emit.component).size > 0)
     out.push(`ref: refer(${MADE}, ${quote(item.ref)})`);
+  // An element that makes directives of the package makes their carried classes, each given what
+  // the template binds to its inputs, inside the copy's instance when it carries its class.
+  if (item.directives !== undefined && emit.component.carried !== undefined) {
+    const made = carriedMembers(emit.component).size > 0 ? MADE : 'null';
+    const bound = Object.entries(item.directives).map(([name, inputs]) => {
+      const given = Object.entries(inputs).map(
+        ([input, value]) => `${key(input)}: ${js(emit, value)}`,
+      );
+      return `${key(name)}: { ${given.join(', ')} }`;
+    });
+    out.push(`ref: directed($carried, ${made}, { ${bound.join(', ')} })`);
+  }
   return standsFor ? ['...rest', ...out] : out;
 }

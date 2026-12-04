@@ -4,8 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isMarker, readLiteral } from '../../../../src/compile/domain/front/angular/literal.ts';
-import { isRecord } from '../../../../src/shared/index.ts';
+import { isMarker, readLiteral } from '../../../../../src/compile/domain/front/angular/literal.ts';
+import { isRecord } from '../../../../../src/shared/index.ts';
 
 /** A substitution of a backtick string, built in parts so this file holds none. */
 const HOLE = ['$', '{b}'].join('');

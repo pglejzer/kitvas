@@ -239,6 +239,12 @@ type IrElement = {
    * class's view queries find the element by it, and the template's expressions read it by it.
    */
   ref?: string;
+  /**
+   * Only when there is some: each directive the package declares that the element makes, by its
+   * class's name, with what the template binds to its inputs its host does not read, by the
+   * input's member. The copy makes the directive's carried class on the element.
+   */
+  directives?: Record<string, Record<string, IrExpr>>;
 };
 
 export type IrNode =
@@ -335,6 +341,15 @@ export function childLists(node: IrNode): IrNode[][] {
   if (node.kind === 'for') return [node.children, node.empty];
   if (node.kind === 'slot') return [node.fallback];
   return [];
+}
+
+/** The classes of the directives the elements of a template make (`directives`), once each. */
+export function directivesIn(nodes: IrNode[]): string[] {
+  const names = nodes.flatMap((node) => [
+    ...(node.kind === 'element' ? Object.keys(node.directives ?? {}) : []),
+    ...childLists(node).flatMap(directivesIn),
+  ]);
+  return [...new Set(names)];
 }
 
 /** The names of the fragments a template draws by name, wherever it draws them. */

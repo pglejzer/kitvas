@@ -5,15 +5,15 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { IrBinding, IrExpr } from '../../../../src/compile/domain/ir.ts';
+import type { IrBinding, IrExpr } from '../../../../../src/compile/domain/ir.ts';
 import {
   componentIn,
   declaration,
   drawn,
   irOfPackage,
   packageOf,
-} from '../../helpers/inline-package.ts';
-import { opened } from '../../helpers/tiny-ir.ts';
+} from '../../../helpers/inline-package.ts';
+import { opened } from '../../../helpers/tiny-ir.ts';
 
 const FORMS = packageOf(
   'wd-forms',

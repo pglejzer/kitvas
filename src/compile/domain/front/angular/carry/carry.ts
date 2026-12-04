@@ -10,10 +10,24 @@
 // package that is not read, one of the framework the runtime has no stand-in for) is `$absent`:
 // using it throws, and the runtime loses what the piece would have set.
 
-import { CARRIED_RUNTIME, childLists, type IrComponent, type IrNode } from '../../../ir.ts';
+import {
+  CARRIED_RUNTIME,
+  childLists,
+  directivesIn,
+  type IrComponent,
+  type IrNode,
+} from '../../../ir.ts';
 import type { PackageSource } from '../../../source.ts';
 import { entriesOf, modulesOf } from '../read-package.ts';
-import { CARRIED_NAMES, frameworkText } from './framework.ts';
+import {
+  type CarriedFile,
+  carriedText,
+  FRAMEWORK_PATH,
+  type Placed,
+  relative,
+  sharedFiles,
+} from './carried-file.ts';
+import { CARRIED_NAMES } from './framework.ts';
 import { type Declaration, type Module, readModule } from './module.ts';
 import {
   carriedClass,
@@ -27,11 +41,6 @@ import {
 } from './rewrite.ts';
 import { closing, ID, listed, masked, namesIn } from './script.ts';
 
-/** A carried file of the kit, by its path from the kit's folder. */
-type CarriedFile = { path: string; text: string };
-
-const FRAMEWORK_PATH = 'components/carried/framework.js';
-const ROOT_PATH = 'components/carried/root.js';
 /** The flag the framework's code reads to know it runs for development: off in a copy. */
 const DEV_FLAG = 'ngDevMode';
 const IDENTIFIER = new RegExp(`^${ID}$`, 'u');
@@ -107,16 +116,6 @@ function joined(file: string, spec: string): string {
     if (part === '..') parts.pop();
     else if (part !== '.') parts.push(part);
   return parts.join('/');
-}
-
-/** The import of the kit's file `to` from its file `from`. */
-function relative(from: string, to: string): string {
-  const at = from.split('/').slice(0, -1);
-  const target = to.split('/');
-  let same = 0;
-  while (same < at.length && same < target.length - 1 && at[same] === target[same]) same += 1;
-  const rest = target.slice(same).join('/');
-  return same === at.length ? `./${rest}` : `${'../'.repeat(at.length - same)}${rest}`;
 }
 
 /** The names a template gives its elements (`ref`), wherever they stand. */
@@ -302,8 +301,21 @@ export function carriedOf(
     });
   };
 
+  /** The directives of the package the component's view makes (`directivesIn`) that are classes. */
+  const directedOf = (component: IrComponent): IrComponent[] => {
+    const names = directivesIn(component.template);
+    return components.filter(
+      (one) =>
+        one.origin.kind === 'directive' &&
+        names.includes(one.name) &&
+        declarationOf(keyOf(0, one.origin.file), one.name)?.kind === 'class',
+    );
+  };
   const answered = components.map((component) => ({ component, members: membersOf(component) }));
-  const carrying = answered.filter(({ members }) => members.length > 0);
+  // A component is carried for the members its class answers, or the directives its view makes.
+  const carrying = answered.filter(
+    ({ component, members }) => members.length > 0 || directedOf(component).length > 0,
+  );
   if (carrying.length === 0) return { components, files: [] };
 
   // What each module keeps, from the classes of the components and the provider functions.
@@ -353,9 +365,13 @@ export function carriedOf(
     );
   };
   const parts = new Map(carrying.map(({ component }) => [component, partsOf(component)] as const));
+  const directed = new Map(
+    carrying.map(({ component }) => [component, directedOf(component)] as const),
+  );
   const provided: { key: string; name: string; call: boolean }[] = [];
   for (const { component } of carrying) keep(keyOf(0, component.origin.file), component.name);
-  for (const part of [...parts.values()].flat()) keep(keyOf(0, part.origin.file), part.name);
+  for (const one of [...parts.values(), ...directed.values()].flat())
+    keep(keyOf(0, one.origin.file), one.name);
   for (const file of new Set(packs[0]?.entries.values() ?? [])) {
     const module = readOf(keyOf(0, file))?.module;
     for (const name of [...(module?.exports.keys() ?? []), ...(module?.passes.keys() ?? [])]) {
@@ -452,45 +468,21 @@ export function carriedOf(
     return { path, text: lines.join('\n') };
   });
 
-  const rootImports = provided.map(
-    ({ key, name }, at) =>
-      `import { ${name} as $p${at} } from '${relative(ROOT_PATH, pathOf(key))}';`,
-  );
-  const given = provided.map(({ call }, at) => (call ? `() => $p${at}()` : `() => $p${at}`));
-  files.push(
-    { path: FRAMEWORK_PATH, text: frameworkText(relative(FRAMEWORK_PATH, CARRIED_RUNTIME)) },
-    {
-      path: ROOT_PATH,
-      text: [
-        "// Written by kitvas: what the root of every copy gives, the package's root classes, then what its provider functions give.",
-        ...rootImports,
-        '',
-        `export const providers = [${given.join(', ')}];`,
-        '',
-      ].join('\n'),
-    },
-  );
+  const shared = provided.map(({ key, name, call }) => ({ name, path: pathOf(key), call }));
+  files.push(...sharedFiles(shared));
 
   const byName = new Map(carrying.map(({ component, members }) => [component, members] as const));
+  const placed = (one: IrComponent): Placed => ({
+    name: one.name,
+    path: pathOf(keyOf(0, one.origin.file)),
+  });
   return {
     components: components.map((component) => {
       const members = byName.get(component);
       if (members === undefined) return component;
-      const own = `components/${component.name}.carried.js`;
       const named = parts.get(component) ?? [];
-      const text = [
-        `// The class of ${component.name} as its package wrote it, carried by kitvas: see carried/.`,
-        `import { ${component.name} as Made } from '${relative(own, pathOf(keyOf(0, component.origin.file)))}';`,
-        ...named.map(
-          (part, at) =>
-            `import { ${part.name} as $part${at} } from '${relative(own, pathOf(keyOf(0, part.origin.file)))}';`,
-        ),
-        `import { hooks } from '${relative(own, FRAMEWORK_PATH)}';`,
-        `import { providers } from '${relative(own, ROOT_PATH)}';`,
-        '',
-        `export default { make: () => new Made(), hooks, providers, parts: [${named.map((_part, at) => `$part${at}`).join(', ')}] };`,
-        '',
-      ].join('\n');
+      const made = directed.get(component) ?? [];
+      const text = carriedText(placed(component), named.map(placed), made.map(placed));
       return { ...component, carried: { members, text, parts: named.map((part) => part.name) } };
     }),
     files: files.sort((a, b) => (a.path < b.path ? -1 : Number(a.path > b.path))),
