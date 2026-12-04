@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added 2026-12-03. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 107 fixed (in group 00 and in no count below; all committed), and the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-04. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 137 fixed (in group 00 and in no count below; all committed), and the 3 known from before.
 
 Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. Nothing was moved, shortened or deleted there; only the ids were added to the headings. This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -25,7 +25,7 @@ Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where
 
 | Group | Findings | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- |
-| 00 Baseline, existing fixes and benchmarks | 0 (107 fixed, 3 known) | | | | |
+| 00 Baseline, existing fixes and benchmarks | 0 (137 fixed, 3 known) | | | | |
 | 01 Critical engine and security | 2 | 1 | 1 | | |
 | 02 Universal component IR and kit contract | 5 | 1 | 4 | | |
 | 03 Cross-framework compiler and learning engine | 8 | 4 | 1 | 2 | 1 |
@@ -238,6 +238,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-178 | What a class writes on its host and a listener it adds through the renderer reach the copy (ADR 0130) |
 | KB-179 | A directive matched by a bare attribute, a spread value and a part with no element of its own in a parent are carried |
 | KB-180 | Markup HTML refuses in a table part, a part with no element, the states file and a focus move are told right (ADR 0129) |
+| KB-181 | The package run starts an Angular that needs a zone library: the starter tells it to run without one |
+| KB-182 | A content query finds a part by its own class or the token it gives, never by a class it only extends (ADR 0131) |
 
 **Acceptance.**
 1. The eight fixes are committed with their tests green in the gate (the commit waits for the owner's word).

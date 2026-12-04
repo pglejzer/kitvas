@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-04):** 53 open · 135 fixed (15 wait for the commit) · 3 known from before.
+**Count (2026-12-04):** 53 open · 137 fixed · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -278,22 +278,6 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - Code: `ds/unknown-prop` in `src/checks/domain/code/`.
 - Fixed in code by plan 36 (2026-12-01): on an element whose opening tag spreads, only the props written by name are held to the catalog (`src/checks/domain/page/usage.ts`, with the draft's sources passed in `src/checks/app/browser-checks.ts` and `src/checks/app/run-checks.ts`). Tests: "props a render prop hands over and the draft spreads are not the maker’s", "twin: an unknown prop written by name beside a spread is still reported, the spread’s are not", "twin: with no spread on the tag every unknown prop is the maker’s" (`test/checks/page/usage.test.ts`); not closed: `repository-management-primer`, the draft of this entry, has no `ds/unknown-prop` in the lists of `.superpowers/sdd/plan-40/measure/summary.md`.
 
-### KB-075 · A `code` kit cannot be learned from an installed package of another technology
-
-- **Seen:** learning Angular Material 22.3.0 in kitvas-lab (2026-12-01).
-  - `kit new angular-material --from code:node_modules/@angular/material` gave `KIT_SOURCE_INVALID`: "is not a folder of the project (a path from its root, without "..")".
-  - `PROJECT_PATH` (`src/kit/domain/contract.ts:47`) refuses any path that holds `node_modules`, and the `npm` source is only for React packages.
-  - So a design system published as an Angular, Vue or Svelte package has no source kitvas accepts, though the goal is "any input" (the owner's founding premise).
-- **Worse:** the package does not ship each component's template and styles as files. In `fesm2022/*.mjs` they are strings inside `ɵɵngDeclareComponent({ template, styles })`.
-- **Lab workaround:**
-  - a script (`scratchpad/ng-extract.mjs`) wrote each component's template and CSS, an index of selectors, inputs and outputs, the prebuilt themes and the CDK overlay sheet to `kitvas-lab/sources/angular-material/`;
-  - then `kit new --from code:sources/angular-material` worked.
-- **Wanted:**
-  - a `code` source may name an installed package (`code:npm:@angular/material`), read in place and pinned to its version;
-  - for Angular, kitvas itself reads the compiled declarations (template, styles, selector, inputs, outputs) into the originals the tailor needs.
-- **Code:** `PROJECT_PATH` and the `code` source in `src/kit/domain/contract.ts`, `src/kit/app/new-written-kit.ts`, `reference/write-kit-code.md`.
-- **Fixed and closed by plan 38 (2026-12-02, committed 1bde9a6):** a `code` source names an installed package (`code:npm:<package>`, kept with its installed version), and kitvas reads the package's compiled declarations itself (`src/compile/`, `src/kit/adapters/kit-compiler.ts`, ADR 0112). Tests: "`kit new --from code:npm:` compiles the installed package into the kit at once" (`test/cli/kit/kit-compile.test.ts`), "a package code kit is compiled at once" (`test/kit/new-kit.test.ts`), "a code source with both path and package is an issue" (`test/kit/contract.test.ts`), "a compile gives the components, the package folder and no experimental warning" (`test/kit/adapters/kit-compiler.test.ts`). Its case run again in kitvas-lab: `kit new angular-material-c2 --from code:npm:@angular/material` (22.3.0) wrote 178 entries in 5 s with no extraction script (`.superpowers/sdd/plan-38/smoke-new.json`).
-
 ### KB-079 · Learning a whole design system as a `code` kit costs a large share of a weekly plan limit
 
 - **Seen:** learning Angular Material 22.3.0 in kitvas-lab (2026-12-01): 9 groups of about 12 components on Sonnet 5.5, before `kit merge`, `kit verify` and any fix round. Measured from the agents' transcripts (`scratchpad/ng-cost.mjs`), with group 4 still writing:
@@ -330,20 +314,6 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 
   Step 11 of the learn skill already "offer[s] to try again" when `schema`, `imports` or `types` failed. Wanted: the same offer after every capped loop.
 - **Code:** the skill files above (and `evals/` cases that read the round count, if any).
-
-### KB-081 · A written kit lists no `styling`, so every `className` on its components is a `fix` finding (fixed 2026-12-04)
-
-- **Seen:** `employee-management-angular-material` v1, check 1 (2026-12-01). It had 34 `ds/unknown-prop` fixes, all of the form `"className" is not a prop of Card` (and of Row, Cell, Button, Toolbar, Sidenav, TabGroup and others).
-- **Why:** every component of the `angular-material` kit takes `className` and merges it into its root's classes (`components/Card.tsx:12`, `:23`), but none of its 103 entries in `kit.json` lists `styling`.
-  - `usageFindings` lets a prop through only when it is in the entry's `styling`, or matches `OPEN_PROP` (`src/checks/domain/page/usage.ts:41`, `:75`).
-  - L11 of `reference/learn.md` asks a learner to list `styling`. `reference/write-kit.md` and `reference/write-kit-code.md` never say it, so a tailor's kit has none.
-  - `kit verify` does not compare a component's own props type with its entry.
-- **What it costs:** a maker who styles a kit card or row through `className` gets a fix for each. The editor also reads `styling` (`src/edit/app/inspect.ts:261`, `takesClassName`), so it treats these components as unable to take a class.
-- **Wanted:** the write-kit rules ask for `styling` the way L11 does. `kit verify` (step `types` or `schema`) names a component whose props type takes `className` or `style` while its entry lists no `styling`.
-- **Code:** `reference/write-kit.md`, `reference/write-kit-code.md`, `src/checks/domain/page/usage.ts`, `src/checks/app/verify-kit.ts`.
-- **Part fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-081a`:** every entry of a compiled kit lists `styling: ["className"]` (`src/kit/domain/compiled-entry.ts`). Test: "an entry lists className styling" (`test/kit/compile/compiled-entry.test.ts`); seen in kitvas-lab on `angular-material-c2`. Not closed: a kit a tailor writes (Figma, a website, images, a project's folder) still has no rule for `styling`, `kit verify` names no entry that lacks it, and the case's draft was not checked again.
-- **Fix (plan 45, ADR 0127):** `kit verify` measures whether each component takes a class (the class probe of the `render` step) and adds `className` to a project kit's kit.json when it does. A component whose class reaches no page is the issue `classNotTaken`. W10 asks a written component to join the given `className` to its root's classes. Lab copy of the agent-learned kit, 10 components: Tab and Datepicker got `className`; Input, Select, Checkbox, RadioGroup, SlideToggle, Slider, Chip and Step fail with `classNotTaken`. The compiled lab kit: all 180 entries take the class.
-- **Closed:** waits for the commit. Tests in `test/checks/verify/render.test.ts` ("a component takes a class when one of its shown examples shows it on the page", "a written kit's component whose class reaches no page is reported though its entry lists none"), `test/checks/verify/verify-kit.test.ts` ("an entry whose component takes a class gets className in kit.json, and nothing else changes") and `test/client/jsx-runtime.test.ts` ("with the class probe on, a component with an id also gets its id as a class").
 
 ### KB-083 · To consider: `ds/unknown-token` reads an SCSS-interpolated name as a token
 
@@ -498,6 +468,49 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Wanted:** the brief asks for what the work needs: either Write is allowed for a skeleton, or the reason for Edit is given; and the progress line is followed.
 - **Code:** `src/kit/app/brief-kit.ts` (the brief text).
 - **State after plan 43 (committed f8b4e41):** the brief's rules are rewritten and tested ("a brief lets an agent Write a skeleton whole and asks it to Read and Edit a file with earlier work", "the progress line is the first of the rules", `test/kit/compile/brief-text.test.ts`). In the lab every tailor Read and Edited a file with earlier work and wrote over none: the first half holds. Nearly all wrote the progress file once, at the end (five of the first six, and each of the next three): the second half does not hold, so the finding stays open for it.
+### KB-152 · A state a parent's code sets on one item of a list is not in the copy (open)
+
+- **Seen:** 2026-12-03, plan 45, run d4. The lab's date pickers (2), their content and the date range picker: one calendar cell holds `cdk-focused cdk-program-focused`, put there by the code that focuses the active cell once opened (look 99.6 to 99.8). The time picker: its first option holds the active class its key manager sets (look 99.1).
+- **Cause:** the measures of the open state are the opened component's own: its values, and the classes and attributes at a place of its own template where every element agrees. A class one item of a nested part's list holds, set by the parent's code, has no such place.
+- **Wanted:** a universal rule that draws it where the package drew it, without a list of known classes. Not decided.
+- **Round F (2026-12-03, ADR 0121):** the time picker's active option is drawn now. The date picker's focused cell is left: 13 differences, all the same cell's state layer (`#1919211f` in the original, none in the copy). The range picker's numbers no longer differ, because its original no longer shows the focus. The package does not show it every time, so the first step is to find out why.
+- **Why only sometimes (2026-12-03, found):** the package focuses the active cell in a timer it sets once the panel is drawn, and the focus watcher then puts its classes on the calendar's content. With no zone, the framework's stable signal does not wait for that timer, and the run read each opened example one frame after the signal: a race the timer won for one picker and lost for the other. Fixed in the run: the page has settled only once it stays unchanged for 50 ms after the signal (`settle` of the Angular starter; test "a component marked with a method is opened by calling it…" with a panel that marks its grid in a timer). What remains is the copy: it draws no focus classes the package's code puts on a nested part's element once opened.
+- **Round H (2026-12-03, ADR 0123):** a parent whose every example the package drew hands a part the marks its code put on the part's inner element, paired by tag and own static classes, and the part's copy draws them only inside that parent (`kvParent`). Test: `test/compile/back/opened/measured-within.test.ts`. Lab: the calendar's content holds `cdk-focused cdk-program-focused` inside the picker's content. The three examples still differ on the same cell, for a second cause: no cell of the copy is active (KB-167), and the sheet draws the state layer only on a cell that is both focused and active.
+
+### KB-153 · A part its parent draws from a member no input gives is not compared (open)
+
+- **Seen:** 2026-12-03, plan 45, run d4: the lab's tab, step and grid tile stay at the level `read`. The tab group and the stepper draw their children from members their own code fills (a query of children of a type), and the grid list lays its tiles out in code.
+- **Cause:** the run stands a part inside its parent only when the parent's code hands it to a call, a definition holds it, or a list input feeds it. None of those gives these parents their children.
+- **Wanted:** an idea, not decided: the copy's parent reads its children of a type, as the package's query does, so the part can stand inside it.
+- **Round F (2026-12-03):** the parents pass at the level `package`, but their compiled examples hold only text (KB-162). No tab, step or tile is compared anywhere.
+- **Round G (2026-12-03, ADR 0122):** the tab and the step are compared now, inside their parents, whose examples hold three of them; they keep the level `read` on their own, because their template is only a nameless template of their content. The grid tile stays a named limitation: the grid list lays its tiles out in code, from the count, the spans and the columns.
+
+### KB-156 · The stage-one end-to-end test runs out of time inside the whole gate (open)
+
+- **Seen:** 2026-12-03, plan 45, two runs of `npm run check`. The first ended on the file's 240 s timeout. The second ended on "version 1: layout, build and check are clean" with "kitvas build shop --json: stopped after 90104 ms". The file passes alone (9/9, 89 s). In the second run a 22 s `kit verify --only` of the lab ran beside it, and the gate's own browser tests ran 100 to 230 s each.
+- **Cause:** not found. The gate runs its heavy browser tests side by side, and this test's build has a 90 s cap of its own. Nobody has measured whether plan 45 made the gate heavier (its live reference tests) or the build slower.
+- **Wanted:** first measure the build's time in the gate, alone, and in the gate of the last commit. Then fix the cause (how many heavy tests run at once, or a step that got slower), never only a longer cap.
+- **Seen again (2026-12-03, rounds G and H):** the gate (1072 s, nothing else running) ended the file on its 240 s timeout at "kit build"; its two checked versions took 104 and 106 s there. Alone the file passed 9/9 in 94 s, the same two versions 34 and 35 s. Every other test of the gate passed (7226), coverage 94.12 %.
+
+### KB-162 · A container's compiled example holds no children, so it passes as an empty container (open)
+
+- **Seen:** 2026-12-03, plan 45, round F: the lab's tab group example is `<MatTabGroup>Mat tab group</MatTabGroup>`, and the grid list's is `<MatGridList>Mat grid list</MatGridList>`. Both pass at the level `package`, with no tab and no tile drawn on either side.
+- **Cause:** the compiler writes each component's example with text content. A parent that draws its children from a query of a type then has nothing to draw.
+- **Wanted:** a parent whose code queries children of a type gets an example that holds a few of them, so that both the package's run and the copy draw it the way it is used. Together with KB-153.
+- **Round G (2026-12-03, ADR 0122):** a parent whose code fills a member it draws from a content query of a package component gets three of them in its example, each with text for the inputs its drawing reads; the copy reads the member from its own children of that type, the part's content where the parent draws it and each part's place. A template the parent draws through an outlet with a context is drawn in place. Tests: `test/compile/front/angular/stand-queried.test.ts`, `context-outlet.test.ts`, `queried-items.test.ts` and `test/compile/back/examples-drawn-by-parent.test.ts`. Lab: the tab group and the stepper are compared with their parts and fail honestly (KB-165, KB-166); the stepper's look went from 20 to 99.7. Still open for the grid list, whose example holds only text.
+
+### KB-166 · The tab group's bodies draw nothing in the copy (open)
+
+- **Seen:** 2026-12-03, plan 45, round G: the lab's tab group, all three examples, 22 differences each (20 of them one shift: the copy's body wrapper is 0 px high, so the layer walk skips its root and pairs every element one off), look far.
+- **Cause:** the package's code gives each body its content, its active class and its position through a chain of different code shapes: a getter over a portal built in init, a part's directive that attaches it only while centred, a local made by a chained assignment, and a setter that computes a state through a method. Also, the label wrapper's code inserts the active tab's indicator elements, which no template draws, so the order pairing of the measures fails and the group takes no measured facts.
+- **Wanted:** no universal rule for the chain is known; the indicator elements may fall under the pairing on what an element is (KB-152, KB-164). Not decided.
+- **Still (2026-12-03, bare compile l13):** with the class code carried (ADR 0124), the tab group differs in 69 places, look far.
+
+### KB-169 · A part the package draws only inside its parent is compared alone in the catalog (open)
+
+- **Seen:** 2026-12-03, plan 45, the bare compile (l13): the lab's tab link, 5 differences. The package's run stands it in a nav bar given its panel; the copy's example stands alone, so its class finds no parent and draws no active state or ink bar.
+- **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
+- **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
 
 ## Fixed
 
@@ -1504,85 +1517,54 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Fix (plan 45):** a base package's sheet whose class name the package's own code names is one of the package's sheets (`loads` of `read-package.ts`). Test: "a base package's sheet the package's own code names is one of its sheets; one it does not name is not" (`test/compile/front/angular/front.test.ts`).
 - **Closed:** committed 26d025e (2026-12-03). Lab: the date pickers look 99.8 at 1280 px.
 
-### KB-152 · A state a parent's code sets on one item of a list is not in the copy (open)
-
-- **Seen:** 2026-12-03, plan 45, run d4. The lab's date pickers (2), their content and the date range picker: one calendar cell holds `cdk-focused cdk-program-focused`, put there by the code that focuses the active cell once opened (look 99.6 to 99.8). The time picker: its first option holds the active class its key manager sets (look 99.1).
-- **Cause:** the measures of the open state are the opened component's own: its values, and the classes and attributes at a place of its own template where every element agrees. A class one item of a nested part's list holds, set by the parent's code, has no such place.
-- **Wanted:** a universal rule that draws it where the package drew it, without a list of known classes. Not decided.
-- **Round F (2026-12-03, ADR 0121):** the time picker's active option is drawn now. The date picker's focused cell is left: 13 differences, all the same cell's state layer (`#1919211f` in the original, none in the copy). The range picker's numbers no longer differ, because its original no longer shows the focus. The package does not show it every time, so the first step is to find out why.
-- **Why only sometimes (2026-12-03, found):** the package focuses the active cell in a timer it sets once the panel is drawn, and the focus watcher then puts its classes on the calendar's content. With no zone, the framework's stable signal does not wait for that timer, and the run read each opened example one frame after the signal: a race the timer won for one picker and lost for the other. Fixed in the run: the page has settled only once it stays unchanged for 50 ms after the signal (`settle` of the Angular starter; test "a component marked with a method is opened by calling it…" with a panel that marks its grid in a timer). What remains is the copy: it draws no focus classes the package's code puts on a nested part's element once opened.
-- **Round H (2026-12-03, ADR 0123):** a parent whose every example the package drew hands a part the marks its code put on the part's inner element, paired by tag and own static classes, and the part's copy draws them only inside that parent (`kvParent`). Test: `test/compile/back/opened/measured-within.test.ts`. Lab: the calendar's content holds `cdk-focused cdk-program-focused` inside the picker's content. The three examples still differ on the same cell, for a second cause: no cell of the copy is active (KB-167), and the sheet draws the state layer only on a cell that is both focused and active.
-
-### KB-153 · A part its parent draws from a member no input gives is not compared (open)
-
-- **Seen:** 2026-12-03, plan 45, run d4: the lab's tab, step and grid tile stay at the level `read`. The tab group and the stepper draw their children from members their own code fills (a query of children of a type), and the grid list lays its tiles out in code.
-- **Cause:** the run stands a part inside its parent only when the parent's code hands it to a call, a definition holds it, or a list input feeds it. None of those gives these parents their children.
-- **Wanted:** an idea, not decided: the copy's parent reads its children of a type, as the package's query does, so the part can stand inside it.
-- **Round F (2026-12-03):** the parents pass at the level `package`, but their compiled examples hold only text (KB-162). No tab, step or tile is compared anywhere.
-- **Round G (2026-12-03, ADR 0122):** the tab and the step are compared now, inside their parents, whose examples hold three of them; they keep the level `read` on their own, because their template is only a nameless template of their content. The grid tile stays a named limitation: the grid list lays its tiles out in code, from the count, the spans and the columns.
-
 ### KB-154 · A component that draws only its own element is taken for a sheet and is not compiled (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, the whole lab run: the agents' divider has no compiled copy (`compiled: null` in the count). The compiled kit holds `styles/compiled/MatDivider.css` as a sheet every page loads, and no component.
 - **Cause:** `isSheet` of `src/compile/domain/front/angular/read-package.ts` takes any declaration with an empty template and styles for a sheet. The divider's template is empty too, but its own element carries a selector, two inputs, a static class, an attribute and three bindings. The package's real sheets (the loaders its code names) have no selector of their own and nothing on their host.
 - **Fix (plan 45, round F):** a declaration is a sheet only when it takes no input and has nothing on its host. Tests: "an empty template with a host class, attribute or binding and an input is a component, not a sheet" and the two beside it (`test/compile/front/angular/own-element.test.ts`).
-- **Closed:** waits for the commit. Lab: the divider compiles and passes at the level `package`.
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: the divider compiles and passes at the level `package`.
 
 ### KB-155 · The progress spinner's copy draws a whole ring where its original draws an arc or none (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, the whole lab run: the progress spinner's first example looks 48.9 and its second 74.7, at both widths (size 100, colour 82.7 and 91.7). The copy of the first draws a full ring; its original draws nothing.
 - **Cause:** the package starts `mode` from its element's tag. The examples that leave the prop held a different value under each tag, so the measures gave no default (`measuredProps` of `back/measured.ts` needed one value for all), the copy's `mode` stayed undefined and the determinate ring was drawn whole.
 - **Fix (plan 45, round F, ADR 0121):** a prop the examples leave takes a measured default for each host tag, when every tag has an example that leaves it with one value (IR prop `byTag`). Tests: "a prop the package starts by its element's tag starts, in the copy, at the value that tag's examples held" and its guard (`test/compile/back/measured-by-tag.test.ts`).
-- **Closed:** waits for the commit. Lab: the progress spinner passes.
-
-### KB-156 · The stage-one end-to-end test runs out of time inside the whole gate (open)
-
-- **Seen:** 2026-12-03, plan 45, two runs of `npm run check`. The first ended on the file's 240 s timeout. The second ended on "version 1: layout, build and check are clean" with "kitvas build shop --json: stopped after 90104 ms". The file passes alone (9/9, 89 s). In the second run a 22 s `kit verify --only` of the lab ran beside it, and the gate's own browser tests ran 100 to 230 s each.
-- **Cause:** not found. The gate runs its heavy browser tests side by side, and this test's build has a 90 s cap of its own. Nobody has measured whether plan 45 made the gate heavier (its live reference tests) or the build slower.
-- **Wanted:** first measure the build's time in the gate, alone, and in the gate of the last commit. Then fix the cause (how many heavy tests run at once, or a step that got slower), never only a longer cap.
-- **Seen again (2026-12-03, rounds G and H):** the gate (1072 s, nothing else running) ended the file on its 240 s timeout at "kit build"; its two checked versions took 104 and 106 s there. Alone the file passed 9/9 in 94 s, the same two versions 34 and 35 s. Every other test of the gate passed (7226), coverage 94.12 %.
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: the progress spinner passes.
 
 ### KB-157 · A plain attribute that sets a nested component's boolean prop is drawn as false (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, round F: the lab's paginator looks 99.4 to 99.8 with every number equal. Its navigation icons are grey in the original and dark in the copy.
 - **Cause:** the template writes a plain attribute (`disabledInteractive`) on a nested icon button. The package reads it through the input's boolean transform as true, so the button gets `aria-disabled="true"`. The copy handed the attribute's text, `""`, which a script reads as false (`back/view.ts` and `back/original.ts`).
 - **Fix (plan 45, round F):** a plain attribute that names a nested component's boolean prop gives true, and false only for the text "false" (`attributeValue` of `back/names.ts`, used by both). Test: "a nested component's boolean prop a plain attribute sets is true, and false only for the text false" (`test/compile/back/nested-boolean-attribute.test.ts`).
-- **Closed:** waits for the commit. Lab: the paginator passes.
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: the paginator passes.
 
 ### KB-158 · A component its trigger opens never gets the open state's facts (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, round F: of the opened components, only the ones a service draws held measured classes in their open state. The time picker's opened panel held none.
 - **Cause:** `factsOf` of `back/measured.ts` found the drawing's root at place 0. An opened drawing leaves the host out, and place 0 sits only on the host, so every example a trigger opened gave no facts. ADR 0120's decision did not reach them.
 - **Fix (plan 45, round F, ADR 0121):** the root is found by its scope mark (the host, or the first part the opening drew). Test: "opened by its trigger, the copy's parts hold what the package's code adds to them once open" (`test/compile/back/measured-opened.test.ts`).
-- **Closed:** waits for the commit.
+- **Closed:** committed 7f52ee1 (2026-12-03).
 
 ### KB-159 · A static host class that a host class binding names is always drawn (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, round F: the lab's basic chip row is `inline-flex` in the copy and `inline` in the original.
 - **Cause:** the row's static host classes include one that an inherited host binding (`class.<name>`) turns off for a basic chip. In the framework the binding decides; the front merged the static classes as they were, so the copy always drew it.
 - **Fix (plan 45, round F):** a static host class that a `class.<name>` host binding names, own or inherited, is no static class (`whole` of `read-package.ts`). Test: "a static host class an inherited host class binding names is no static class of the host" (`test/compile/front/angular/host-class-bound.test.ts`).
-- **Closed:** waits for the commit. Lab: the chip row passes.
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: the chip row passes.
 
 ### KB-160 · An element's tab stop is missing from a copy (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, round F: the lab's chip row has one element that takes focus where the original has two (its primary action), and the list option's root takes no focus.
 - **Cause:** the action's `tabindex` comes from a directive's host binding that calls a method, and the list option's from its selection list's code. The measures kept an attribute only when a sheet names it, or when it is `role` or `aria-*`, so `tabindex` was never a fact.
 - **Fix (plan 45, round F, ADR 0121):** `tabindex` is a measured fact like `role` and `aria-*`. Its binding still decides it where one exists, and examples that disagree drop it. Tests: "a tabindex the package holds on an element in every example is a fact of it" and its two guards (`test/compile/back/measured-focus.test.ts`).
-- **Closed:** waits for the commit. Lab: the chip row and the list option pass.
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: the chip row and the list option pass.
 
 ### KB-161 · A bound checked state with no change listener warns in the render step (fixed 2026-12-03)
 
 - **Seen:** 2026-12-03, plan 45, the whole lab run: `render` failed on the three list option examples with "You provided a `checked` prop to a form field without an `onChange` handler".
 - **Cause:** the runtime's `props()` (`back/runtime.ts`) wrote a bound `checked` onto the native field, and the package listens for the change elsewhere.
 - **Fix (plan 45, round F):** `props()` gives a bound `checked` or `value` a change handler that does nothing, and the view's own listener still overrides it. No attribute is added. Test: "a bound checked state with no change listener draws with no warning and no readonly" and its guard (`test/compile/back/bound-field-state.test.ts`).
-- **Closed:** waits for the commit. Lab: `render` holds only the font that is not installed on this machine.
-
-### KB-162 · A container's compiled example holds no children, so it passes as an empty container (open)
-
-- **Seen:** 2026-12-03, plan 45, round F: the lab's tab group example is `<MatTabGroup>Mat tab group</MatTabGroup>`, and the grid list's is `<MatGridList>Mat grid list</MatGridList>`. Both pass at the level `package`, with no tab and no tile drawn on either side.
-- **Cause:** the compiler writes each component's example with text content. A parent that draws its children from a query of a type then has nothing to draw.
-- **Wanted:** a parent whose code queries children of a type gets an example that holds a few of them, so that both the package's run and the copy draw it the way it is used. Together with KB-153.
-- **Round G (2026-12-03, ADR 0122):** a parent whose code fills a member it draws from a content query of a package component gets three of them in its example, each with text for the inputs its drawing reads; the copy reads the member from its own children of that type, the part's content where the parent draws it and each part's place. A template the parent draws through an outlet with a context is drawn in place. Tests: `test/compile/front/angular/stand-queried.test.ts`, `context-outlet.test.ts`, `queried-items.test.ts` and `test/compile/back/examples-drawn-by-parent.test.ts`. Lab: the tab group and the stepper are compared with their parts and fail honestly (KB-165, KB-166); the stepper's look went from 20 to 99.7. Still open for the grid list, whose example holds only text.
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: `render` holds only the font that is not installed on this machine.
 
 ### KB-163 · The range picker's opened panel stands 1 px lower in its original (fixed 2026-12-03)
 
@@ -1595,7 +1577,7 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Seen:** 2026-12-03, plan 45, after the run waits for the page to settle (KB-152): the snack bar container's open example. 150 ms after it is drawn, the package's code moves the label out of the element hidden from screen readers into the live region, so the settled original holds one row of text where the copy holds two (height 48 px against 24 px, a `structure` finding, look 50). Before, the run read the panel before the timer and the copy passed against a state a person never sees once it settles.
 - **Cause:** the copy's open state draws the template with the measured values and classes; an element the package's code moves to another place once drawn has no such measure.
 - **Fix (plan 45, round H, ADR 0123):** when the order pairing of the open example fails, the measures find the one move after which it pairs (an element drawn once, with all it holds, now the last child of another element drawn once, under no loop or condition of their own; the own texts decide between moves), and the copy's open state draws the element there. Tests: `test/compile/back/opened/measured-moved.test.ts` (two red, two guards).
-- **Closed:** waits for the commit. Lab: the snack bar container's open example passes (0 differences, look 100).
+- **Closed:** committed 7f52ee1 (2026-12-03). Lab: the snack bar container's open example passes (0 differences, look 100).
 
 ### KB-165 · A part's state its code computes from its parent is not in the copy (fixed 2026-12-03)
 
@@ -1603,14 +1585,7 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Cause:** the step's members the header reads (whether it is selected, which indicator it shows, whether it can be reached) are computed by the step's code: one from its parent's selected index and its own place, the others from options and getters over signals. The copy reads none of them, and the package's run records an item's fields without calling a signal, so it measures none either.
 - **Wanted:** (a) a computed member that compares the parent's value with the part's own place, read through the parent the part injects; (b) a value every item holds alike in every example, measured once the run reads signals. Neither alone removes a difference. Not decided.
 - **Fix (plan 45, rounds L and M, ADRs 0124 and 0125):** the copy carries the step's own class code, and a part that injects its parent's class gets the instance of the copy it stands in, so the step computes its state as the package does. Test: "a part whose class asks for its parent's class gets the instance of the copy it stands in" in `test/compile/back/carried/parents.test.ts`.
-- **Closed:** waits for the commit. Lab (bare compile, no agent, l13): the stepper passes.
-
-### KB-166 · The tab group's bodies draw nothing in the copy (open)
-
-- **Seen:** 2026-12-03, plan 45, round G: the lab's tab group, all three examples, 22 differences each (20 of them one shift: the copy's body wrapper is 0 px high, so the layer walk skips its root and pairs every element one off), look far.
-- **Cause:** the package's code gives each body its content, its active class and its position through a chain of different code shapes: a getter over a portal built in init, a part's directive that attaches it only while centred, a local made by a chained assignment, and a setter that computes a state through a method. Also, the label wrapper's code inserts the active tab's indicator elements, which no template draws, so the order pairing of the measures fails and the group takes no measured facts.
-- **Wanted:** no universal rule for the chain is known; the indicator elements may fall under the pairing on what an element is (KB-152, KB-164). Not decided.
-- **Still (2026-12-03, bare compile l13):** with the class code carried (ADR 0124), the tab group differs in 69 places, look far.
+- **Closed:** committed ee511f4 (2026-12-04). Lab (bare compile, no agent, l13): the stepper passes.
 
 ### KB-167 · A value a template computes with an injected service's method is nothing in the copy (fixed 2026-12-03)
 
@@ -1618,7 +1593,7 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Cause:** the month view gives its body the active cell as `_dateAdapter.getDate(activeDate) - 1`, a method of the date service the component injects. The compiler reads no injected service, so the copy computes `send(null, "getDate", …)`, which is nothing, and the body's `_isActiveCell` is false for every cell.
 - **Wanted:** a universal rule, not decided: the package's default service for that injection compiled with the component, or the nested input's value the package's render held, measured where the parent's expression cannot be read.
 - **Fix (plan 45, round L, ADR 0124):** the copy carries the component's class code, and the kit's root gives the services the package provides at its root and what its provider functions give, so the service's method runs in the copy. Test: "the copy draws what the package's own code works out: a root service, a provider function's value, a start hook and an input" in `test/compile/back/carried/carried.test.ts`.
-- **Closed:** waits for the commit. Lab (bare compile, no agent, l7 and l13): the date picker, the range picker and the calendar pass.
+- **Closed:** committed ee511f4 (2026-12-04). Lab (bare compile, no agent, l7 and l13): the date picker, the range picker and the calendar pass.
 
 ### KB-168 · A class that reads its own view's queries, or a directive on an element of its view, finds nothing in the copy (fixed 2026-12-04)
 
@@ -1626,13 +1601,39 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Cause:** the slider's hook that runs once it is drawn reads two queries of its own view: the thumb copies its view draws, and an element its template names by a reference. The thumb reads a directive instance that stands on a plain element of its view. The copy fills only content queries (ADR 0125), and the IR keeps neither a template's references nor the directives on a view's elements. The failed step loses the ripple's radius, so the padding is not a number.
 - **Wanted:** a class's view queries (by component and by reference) and the instances of directives on its view's elements.
 - **Fix (plan 45, ADR 0125 and after):** a class's view queries find the element its view names, the copies its view draws (a list, or by a token), and the directive an element of its view makes. Tests in `test/compile/back/carried/live-host.test.ts`: "a view query finds the element its view names: …", "a list view query of a class finds the copies its view draws, in their order", "a view query that asks for a token finds the copy its view draws whose class gives it: …", "a view query that asks for a directive of the package finds the one an element of its view makes: …"; and in `live-directives.test.ts`: "an element its template names that also makes a directive keeps both marks: …".
-- **Closed:** waits for the commit.
+- **Closed:** committed af8aae5 and 3a7448e (2026-12-04).
 
-### KB-169 · A part the package draws only inside its parent is compared alone in the catalog (open)
+### KB-075 · A `code` kit cannot be learned from an installed package of another technology (fixed 2026-12-02)
 
-- **Seen:** 2026-12-03, plan 45, the bare compile (l13): the lab's tab link, 5 differences. The package's run stands it in a nav bar given its panel; the copy's example stands alone, so its class finds no parent and draws no active state or ink bar.
-- **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
-- **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
+- **Seen:** learning Angular Material 22.3.0 in kitvas-lab (2026-12-01).
+  - `kit new angular-material --from code:node_modules/@angular/material` gave `KIT_SOURCE_INVALID`: "is not a folder of the project (a path from its root, without "..")".
+  - `PROJECT_PATH` (`src/kit/domain/contract.ts:47`) refuses any path that holds `node_modules`, and the `npm` source is only for React packages.
+  - So a design system published as an Angular, Vue or Svelte package has no source kitvas accepts, though the goal is "any input" (the owner's founding premise).
+- **Worse:** the package does not ship each component's template and styles as files. In `fesm2022/*.mjs` they are strings inside `ɵɵngDeclareComponent({ template, styles })`.
+- **Lab workaround:**
+  - a script (`scratchpad/ng-extract.mjs`) wrote each component's template and CSS, an index of selectors, inputs and outputs, the prebuilt themes and the CDK overlay sheet to `kitvas-lab/sources/angular-material/`;
+  - then `kit new --from code:sources/angular-material` worked.
+- **Wanted:**
+  - a `code` source may name an installed package (`code:npm:@angular/material`), read in place and pinned to its version;
+  - for Angular, kitvas itself reads the compiled declarations (template, styles, selector, inputs, outputs) into the originals the tailor needs.
+- **Code:** `PROJECT_PATH` and the `code` source in `src/kit/domain/contract.ts`, `src/kit/app/new-written-kit.ts`, `reference/write-kit-code.md`.
+- **Fix (plan 38, ADR 0112):** a `code` source may name an installed package (`code:npm:<package>`), read in place and pinned to its version, and for Angular the compiler reads the package's compiled declarations (template, styles, selector, inputs, outputs).
+- **Closed:** committed 1bde9a6 (2026-12-02). Test: "code:npm: names a package" in `test/kit/sources.test.ts`.
+- **Fixed and closed by plan 38 (2026-12-02, committed 1bde9a6):** a `code` source names an installed package (`code:npm:<package>`, kept with its installed version), and kitvas reads the package's compiled declarations itself (`src/compile/`, `src/kit/adapters/kit-compiler.ts`, ADR 0112). Tests: "`kit new --from code:npm:` compiles the installed package into the kit at once" (`test/cli/kit/kit-compile.test.ts`), "a package code kit is compiled at once" (`test/kit/new-kit.test.ts`), "a code source with both path and package is an issue" (`test/kit/contract.test.ts`), "a compile gives the components, the package folder and no experimental warning" (`test/kit/adapters/kit-compiler.test.ts`). Its case run again in kitvas-lab: `kit new angular-material-c2 --from code:npm:@angular/material` (22.3.0) wrote 178 entries in 5 s with no extraction script (`.superpowers/sdd/plan-38/smoke-new.json`).
+
+### KB-081 · A written kit lists no `styling`, so every `className` on its components is a `fix` finding (fixed 2026-12-04)
+
+- **Seen:** `employee-management-angular-material` v1, check 1 (2026-12-01). It had 34 `ds/unknown-prop` fixes, all of the form `"className" is not a prop of Card` (and of Row, Cell, Button, Toolbar, Sidenav, TabGroup and others).
+- **Why:** every component of the `angular-material` kit takes `className` and merges it into its root's classes (`components/Card.tsx:12`, `:23`), but none of its 103 entries in `kit.json` lists `styling`.
+  - `usageFindings` lets a prop through only when it is in the entry's `styling`, or matches `OPEN_PROP` (`src/checks/domain/page/usage.ts:41`, `:75`).
+  - L11 of `reference/learn.md` asks a learner to list `styling`. `reference/write-kit.md` and `reference/write-kit-code.md` never say it, so a tailor's kit has none.
+  - `kit verify` does not compare a component's own props type with its entry.
+- **What it costs:** a maker who styles a kit card or row through `className` gets a fix for each. The editor also reads `styling` (`src/edit/app/inspect.ts:261`, `takesClassName`), so it treats these components as unable to take a class.
+- **Wanted:** the write-kit rules ask for `styling` the way L11 does. `kit verify` (step `types` or `schema`) names a component whose props type takes `className` or `style` while its entry lists no `styling`.
+- **Code:** `reference/write-kit.md`, `reference/write-kit-code.md`, `src/checks/domain/page/usage.ts`, `src/checks/app/verify-kit.ts`.
+- **Part fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-081a`:** every entry of a compiled kit lists `styling: ["className"]` (`src/kit/domain/compiled-entry.ts`). Test: "an entry lists className styling" (`test/kit/compile/compiled-entry.test.ts`); seen in kitvas-lab on `angular-material-c2`. Not closed: a kit a tailor writes (Figma, a website, images, a project's folder) still has no rule for `styling`, `kit verify` names no entry that lacks it, and the case's draft was not checked again.
+- **Fix (plan 45, ADR 0127):** `kit verify` measures whether each component takes a class (the class probe of the `render` step) and adds `className` to a project kit's kit.json when it does. A component whose class reaches no page is the issue `classNotTaken`. W10 asks a written component to join the given `className` to its root's classes. Lab copy of the agent-learned kit, 10 components: Tab and Datepicker got `className`; Input, Select, Checkbox, RadioGroup, SlideToggle, Slider, Chip and Step fail with `classNotTaken`. The compiled lab kit: all 180 entries take the class.
+- **Closed:** committed ee511f4 (2026-12-04). Tests in `test/checks/verify/render.test.ts` ("a component takes a class when one of its shown examples shows it on the page", "a written kit's component whose class reaches no page is reported though its entry lists none"), `test/checks/verify/verify-kit.test.ts` ("an entry whose component takes a class gets className in kit.json, and nothing else changes") and `test/client/jsx-runtime.test.ts` ("with the class probe on, a component with an id also gets its id as a class").
 
 ### KB-170 · The package's run refuses the table, so the table and its parts are not compared (fixed 2026-12-04)
 
@@ -1640,77 +1641,91 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Cause:** the table draws its rows from definitions (a header, a row and a footer definition, each naming its columns) bound to its data. The example holds no definitions, and the carried class has no templates or view containers to draw rows into.
 - **Wanted:** an example with column and row definitions that name each other and data, and carried code that draws templates. Large; not decided.
 - **Fix (plan 45, ADR 0128):** the table's rows are compiled from its row, column and cell definitions, paired by shared name words. The run's example writes the column with each cell definition and each row definition on an explicit template, fed three items. Lab (bare compile): 97 of 103, up from 92; Table, NoDataRow, HeaderCell, Cell and FooterCell pass, none newly fails.
-- **Closed:** waits for the commit. Tests `test/compile/back/rows/run.test.ts`, `test/compile/back/rows/copy.test.ts` and `test/compile/front/angular/stand-rows.test.ts`.
+- **Closed:** committed ee511f4 (2026-12-04). Tests `test/compile/back/rows/run.test.ts`, `test/compile/back/rows/copy.test.ts` and `test/compile/front/angular/stand-rows.test.ts`.
 
 ### KB-171 · `kit verify` waits for good on a page that never answers (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45: two whole lab verifies of the bare compile (w8 and w9) stopped writing after about 8 minutes and never ended. The select's example stood in a stepper, and a press on a step header started an endless redraw that ran the page out of memory.
 - **Cause:** the `original` step's measure of one page (`measurePage`) had no limit of its own. Each Playwright call has one, but a call that waits on a page whose script never yields, or a crashed one, may never come back. The run then waits for that page for good.
 - **Fix (plan 45):** the measure gives up after `MEASURE_TIMEOUT_MS` (60 s), closes the page's context and fails that example (`kitIssue.originalUnreadable`, "the page did not answer within 60 s"). The run goes on. Lab: `kit verify --only MatSelect` on w9 ended in 135 s with that issue.
-- **Closed:** waits for the commit. Test `test/checks/adapters/layers/playwright-measure.test.ts`.
+- **Closed:** committed 4ac782f (2026-12-04). Test `test/checks/adapters/layers/playwright-measure.test.ts`.
 
 ### KB-172 · Focus the code gave at its start is read as part of rest, in the walk and in the judge (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: a copy's script that focuses a part at its start (a calendar focusing its active day) had that focus read as part of rest and of the pointer's states. At 1280 px an original kept a mark of the focus the code gave at its start, so the first window's rest differed from the other windows'.
 - **Cause:** nothing took focus off before a page was read, and the walk held each window's rest to the first window's own rest, not to the markup the example's original holds.
 - **Fix (plan 45, ADR 0129):** nothing of an example has focus as its walk begins, and the judge begins its read of either page with nothing focused. The walk holds each window's rest to the markup the example's original holds, the first window too.
-- **Closed:** waits for the commit. Tests: the opened-walk tests in `test/checks/reference/live-opened-walked.test.ts`; "focus the page's script gives at its start is no part of rest or of the pointer's states" in `test/checks/original/live-measure.test.ts`; "an example whose code marks the focus it gives at its start keeps its rest with nothing focused in every window" in `test/checks/reference/live-opened-by-code.test.ts`.
+- **Closed:** committed d8a1b48 (2026-12-04). Tests: the opened-walk tests in `test/checks/reference/live-opened-walked.test.ts`; "focus the page's script gives at its start is no part of rest or of the pointer's states" in `test/checks/original/live-measure.test.ts`; "an example whose code marks the focus it gives at its start keeps its rest with nothing focused in every window" in `test/checks/reference/live-opened-by-code.test.ts`.
 
 ### KB-173 · The walk of an opened part presses off the page, is sized wrong, and keeps what its entrance set (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: in the walk of an opened part a press let go off the page made a click that closed the part; a backdrop covered the pointer; what the part's code sizes by its box (a ripple) was sized differently than on the judge's page; a tip the pointer drew became part of the part's state; and a mark the package sets while the part moves in stayed on.
 - **Cause:** the part was walked where it opened, under the page's backdrop, and moving it starts its entrance again.
 - **Fix (plan 45, ADR 0129):** a press let go off the page makes no click. The part is moved to the end of the page during its walk and put back after, nothing else of the page takes the pointer meanwhile, its state holds only what its opening drew, and its entrance ends at once.
-- **Closed:** waits for the commit. Tests in `test/checks/reference/live-opened-walked.test.ts`: "an opened example is walked in the page's flow, as the judge's page holds it, with no backdrop over it, and a press let go off the page closes nothing" and the state test (asserts no tip); in `test/checks/reference/live-opened-by-code.test.ts`: "an example walked whose code sets no state has none, one that is opened or served too, and one refused is not walked".
+- **Closed:** committed d8a1b48 (2026-12-04). Tests in `test/checks/reference/live-opened-walked.test.ts`: "an opened example is walked in the page's flow, as the judge's page holds it, with no backdrop over it, and a press let go off the page closes nothing" and the state test (asserts no tip); in `test/checks/reference/live-opened-by-code.test.ts`: "an example walked whose code sets no state has none, one that is opened or served too, and one refused is not walked".
 
 ### KB-174 · A copy does not see reduced motion (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: a copy that asks the framework for the reduced-motion setting threw and lost it, so its motion differed from the package's.
 - **Cause:** a copy's optional ask of a token its kit does not carry was not answered, and the walk's and the judge's pages did not ask for reduced motion.
 - **Fix (plan 45):** the walk's and the judge's pages ask for reduced motion, and an optional ask of a token the kit does not carry answers null.
-- **Closed:** waits for the commit. Test: the test of an optional ask answering null in `test/compile/back/carried/live-hooks.test.ts`.
+- **Closed:** committed 68c9d9f (2026-12-04). Test: the test of an optional ask answering null in `test/compile/back/carried/live-hooks.test.ts`.
 
 ### KB-175 · A state the judge swaps in jumps back to the top of a scrolled list (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: a list scrolled under the pointer jumped back to its top when the state the run kept was swapped in.
 - **Cause:** the kept state is markup, and markup holds no scroll.
 - **Fix (plan 45, ADR 0129):** a state the judge swaps in stands scrolled as the page stood.
-- **Closed:** waits for the commit. Test: "a state a run kept stands scrolled as the page stood when it is swapped in" in `test/checks/original/live-measure.test.ts`.
+- **Closed:** committed d8a1b48 (2026-12-04). Test: "a state a run kept stands scrolled as the page stood when it is swapped in" in `test/checks/original/live-measure.test.ts`.
 
 ### KB-176 · A member an optional inject leaves null breaks where it is called (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: a class that injects something optional had the member null, and a call on it failed in the copy; a copy that makes its class gave a worked-out value instead of the measured one.
 - **Cause:** a null from an optional inject was treated as a null worked out from it.
 - **Fix (plan 45):** the member keeps working where it is called, and a copy that makes its class gives the measured value while the member is null.
-- **Closed:** waits for the commit. Tests: "the null of an optional inject keeps its member where it is called on, and a null worked out from it does not" in `test/compile/front/angular/expressions/names.test.ts`; `test/compile/back/measured/measured-nested-input.test.ts`; `test/compile/back/carried/live-injected.test.ts`.
+- **Closed:** committed 68c9d9f (2026-12-04). Tests: "the null of an optional inject keeps its member where it is called on, and a null worked out from it does not" in `test/compile/front/angular/expressions/names.test.ts`; `test/compile/back/measured/measured-nested-input.test.ts`; `test/compile/back/carried/live-injected.test.ts`.
 
 ### KB-177 · A write to a member of the class in a template handler never reaches the class (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: a template handler or a two-way binding that sets a member of the component's class changed only the copy's own value, so the class's setter never ran.
 - **Cause:** the write named a value of the copy, not the member of the class instance.
 - **Fix (plan 45):** the write reaches the class instance (its setter runs, then the copy draws again). A copy that makes no class still writes it as before.
-- **Closed:** waits for the commit. Tests: `test/compile/back/carried/live-written.test.ts`; "a write names the member of the class it sets as the template names it, …" in `test/compile/front/angular/expressions/expression-forms.test.ts`; "a copy that makes no class writes a write to a member …" in `test/compile/back/view/expression-forms.test.ts`.
+- **Closed:** committed 68c9d9f (2026-12-04). Tests: `test/compile/back/carried/live-written.test.ts`; "a write names the member of the class it sets as the template names it, …" in `test/compile/front/angular/expressions/expression-forms.test.ts`; "a copy that makes no class writes a write to a member …" in `test/compile/back/view/expression-forms.test.ts`.
 
 ### KB-178 · What a class does to its host does not reach the copy (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: what a carried class writes on its host (styles, classes, appended elements) did not show on the element the copy draws; a listener added through the framework's renderer heard nothing; a component that hides its own host at rest was not shown in its examples.
 - **Cause:** the class's host was not the element the copy draws, the renderer's listeners were not wired to it, and the example did not set the prop that shows a hidden host.
 - **Fix (plan 45, ADR 0130):** the host is the copy's element, a listener added through the renderer hears its element, and each example sets the prop that shows a component its own host hides at rest.
-- **Closed:** waits for the commit. Tests: "what the class writes on its host reaches the element the copy draws: …" and "a listener a class adds through the framework's renderer, …" in `test/compile/back/carried/live-host.test.ts`; "a component its own host hides at rest is shown in each example through the prop that shows it" in `test/compile/back/examples.test.ts`.
+- **Closed:** committed 68c9d9f (2026-12-04). Tests: "what the class writes on its host reaches the element the copy draws: …" and "a listener a class adds through the framework's renderer, …" in `test/compile/back/carried/live-host.test.ts`; "a component its own host hides at rest is shown in each example through the prop that shows it" in `test/compile/back/examples.test.ts`.
 
 ### KB-179 · A directive, a spread value or a part's own element is missed in a copy (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: a directive of a base package matched by a bare attribute, an element whose attribute alone matches a directive, and a value of its module a class only spreads were missing from a copy; a component whose template only its parent draws got an element of its own in a parent that draws nothing of what it holds.
 - **Cause:** the matcher needed a bound input, the carry did not follow a spread, and the part stood in the parent whatever the parent drew.
 - **Fix (plan 45):** a bare attribute matches the directive and the element makes it, a base package's directive is carried from its module, a spread name is read and its value carried, and such a part has no element of its own in a parent that draws nothing of what it holds.
-- **Closed:** waits for the commit. Tests: "a directive of the package an element matches by a bare attribute, with no input bound, is made on that element and writes on it" and "a directive of a base package an element matches by a bare attribute is made on that element from the module the kit carries" in `test/compile/back/carried/live-directives-matched.test.ts`; "a directive of a base package an element's bare attribute matches is the element's, …" and "a value of its module a class's code only spreads is carried with the class" in `test/compile/front/angular/carry/carry.test.ts`; "a name that is spread is read" in `test/compile/front/angular/carry/script.test.ts`; "an element whose attribute alone matches a directive makes it, …" in `test/compile/front/angular/template.test.ts`; "a component whose template only its parent draws has no element of its own in a parent that draws nothing of what it holds" in `test/compile/front/angular/stand-opened.test.ts`.
+- **Closed:** committed 68c9d9f (2026-12-04). Tests: "a directive of the package an element matches by a bare attribute, with no input bound, is made on that element and writes on it" and "a directive of a base package an element matches by a bare attribute is made on that element from the module the kit carries" in `test/compile/back/carried/live-directives-matched.test.ts`; "a directive of a base package an element's bare attribute matches is the element's, …" and "a value of its module a class's code only spreads is carried with the class" in `test/compile/front/angular/carry/carry.test.ts`; "a name that is spread is read" in `test/compile/front/angular/carry/script.test.ts`; "an element whose attribute alone matches a directive makes it, …" in `test/compile/front/angular/template.test.ts`; "a component whose template only its parent draws has no element of its own in a parent that draws nothing of what it holds" in `test/compile/front/angular/stand-opened.test.ts`.
 
 ### KB-180 · Markup HTML refuses, a part with no element, the run's states and a focus move give false findings (fixed 2026-12-04)
 
 - **Seen:** 2026-12-04, plan 45, the bare compile: markup a page gave inside a table part lost elements HTML refuses there; a component whose element the package never draws was compared as one element; the states the run kept had no place beside the original; and focus on another element, or on one page only, was several findings.
 - **Cause:** the template parser dropped what HTML refuses in a table part, the original had no per-part form, the states were not kept as a file, and the compare counted each focus difference alone.
 - **Fix (plan 45, ADR 0129):** the template keeps each element HTML refuses in a table part; a component whose element the package never draws is compared as its parts; the states the run kept are a file beside the original; focus on another element, or on one page only, is one finding.
-- **Closed:** waits for the commit. Tests: "markup a page gave keeps in a template each element HTML refuses in a table part, and the rest as it is" in `test/compile/back/in-place.test.ts`; the two tests "one whose element the package never draws: …" in `test/compile/back/view/view-opened.test.ts`; "the states the run kept of an example are a file beside its original, each inside the example's frame" and the three tests after it in `test/kit/compile/reference.test.ts`; "focus on another element, or on one page only, is one finding" in `test/checks/original/compare.test.ts`.
+- **Closed:** committed 68c9d9f and d8a1b48 (2026-12-04). Tests: "markup a page gave keeps in a template each element HTML refuses in a table part, and the rest as it is" in `test/compile/back/in-place.test.ts`; the two tests "one whose element the package never draws: …" in `test/compile/back/view/view-opened.test.ts`; "the states the run kept of an example are a file beside its original, each inside the example's frame" and the three tests after it in `test/kit/compile/reference.test.ts`; "focus on another element, or on one page only, is one finding" in `test/checks/original/compare.test.ts`.
+
+### KB-181 · The package run does not start on an Angular that needs a zone library (fixed 2026-12-04)
+
+- **Seen:** 2026-12-04, plan 45, the bare compile of older Angular Material majors: on 20 and 19 the package's run refused every example (`NG0908: In this configuration Angular requires Zone.js`), so only 29 of 103 components were compared.
+- **Cause:** the run's page loads no zone library. Angular 21 and later run without one by default; 20 and older need to be told so.
+- **Fix (plan 45):** the starter asks the framework to run without a zone library through the call it has for that (the stable one, or the early one of older versions); a framework with neither starts as it does. Angular 20 then reached 79 of 103 and 19 reached 72 of 103; 22 is unchanged.
+- **Closed:** committed bfcdf17 (2026-12-04). Test: "a framework that can run with no zone library is told to, by the call it has for it" in `test/client/starters/angular.test.ts`.
+
+### KB-182 · A content query finds a part by a class the part only extends (fixed 2026-12-04)
+
+- **Seen:** 2026-12-04, plan 45, the bare compile of Angular Material 21: the sidenav's content, in the drawer container, drew nothing in its copy where its original drew the container's own content element around it (102 of 103).
+- **Cause:** the class runtime gave a part to a query that asks for a class the part's class extends. The framework does not, unless the part gives itself as that class (Material 22 does so for the sidenav's content, 21 does not).
+- **Fix (plan 45, ADR 0131):** a query that asks for a class finds a part whose own class is that class, or whose own providers give it as the part. Angular Material 22 is unchanged (103 of 103, the whole kit 149 of 181).
+- **Closed:** committed bfcdf17 (2026-12-04). Test: "a content query finds what the copy is given, never what its own view draws; a base class's list query starts empty" in `test/compile/back/carried/live-host.test.ts`.
 
 ## Known from before (in the memory file `kitvas-next-steps`)
 
