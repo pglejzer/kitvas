@@ -244,6 +244,17 @@ const EXAMPLES: Opened[] = [
       imports: imported('TinyChip', 'TinyDeck'),
     },
   },
+  // One that draws nothing alone and draws once its rack places it.
+  {
+    key: 'TinyTile.1',
+    markup: `<wd-tile label="Third" ${SCOPE_MARK}="TinyTile"></wd-tile>`,
+    imports: imported('TinyTile'),
+    reads: [asked('label')],
+    held: {
+      markup: `<wd-rack><wd-tile label="Third" ${SCOPE_MARK}="TinyTile"></wd-tile></wd-rack>`,
+      imports: imported('TinyTile', 'TinyRack'),
+    },
+  },
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -508,6 +519,17 @@ test('a part that draws nothing alone stands again in the part it may be held in
   // The card's own element draws nothing: only the place its template stands in.
   assert.match(html, /<wd-card\b[^>]*data-kv-scope="TinyCard"[^>]*><!--container--><\/wd-card>/);
   assert.deepEqual(values, { label: 'First' });
+});
+
+test('a part that draws only once the part it may be held in places it is held whole there', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinyTile.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-rack\b[\s\S]*<\/wd-rack>$/);
+  assert.match(html, /<span class="wd-tile__label"[^>]*>Third<\/span>/);
+  assert.deepEqual(values, { label: 'Third' });
 });
 
 test('a part that draws alone keeps standing alone: its own element is its original', async (t) => {

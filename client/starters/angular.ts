@@ -197,15 +197,16 @@ const drawsNothing = (part: Element | undefined): boolean =>
  * What an example drew at rest, read on its root, or why it drew nothing. One with no root is a
  * part another component draws, found in what its example drew (`partOf`); when that one stands to
  * be opened, opening finds it again (`calledOf`, `pressedOf`). One the run stood in a parent, that
- * draws nothing there (`drawsNothing`) while the parent draws, is held whole: its original is the
- * parent with it. */
+ * draws nothing there (`drawsNothing`) or stands there only as alone it drew nothing (`held`),
+ * while the parent draws, is held whole: its original is the parent with it. */
 function drawnOf(page: Page, example: ReferenceExample, stood: Stood): ReferenceDrawn {
   const { key, reads } = example;
   if ('why' in stood) return { key, state: 'refused', why: stood.why };
   const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
   const own = root ?? partIn(page, new Set(), stood.host, stood.type);
   const stand = [...stood.host.children].find((one) => own === undefined || one.contains(own));
-  if (stand && stand !== own && drawsNothing(own) && !drawsNothing(stand)) {
+  const placed = example.held !== undefined || drawsNothing(own);
+  if (stand && stand !== own && placed && !drawsNothing(stand)) {
     const values = own === undefined ? {} : valuesOf(page, stood.type, [own, [own]], reads);
     return { key, state: 'drawn', html: markupOf(stand), values, whole: true };
   }

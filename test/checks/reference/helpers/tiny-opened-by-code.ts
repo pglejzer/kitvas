@@ -11,9 +11,10 @@
 // page draws nothing where it stands, its book drawing its label above it; a stage stands nowhere,
 // its stages drawing only its label and never the stage itself. A card and a chip take their deck's
 // token as optional, the deck drawing the label of each card it holds: a card draws only inside a
-// template, so alone it draws nothing, and a chip draws its label alone. Built as `tiny-package.ts`
-// builds its package: the framework's own declarations, the framework linked from kitvas's
-// node_modules.
+// template, so alone it draws nothing, and a chip draws its label alone. A tile, 0 high alone with
+// its label filling it, takes its rack's token as optional; the rack sets each tile's height.
+// Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
+// linked from kitvas's node_modules.
 
 import { tempProject } from '../../../render/helpers/temp-project.ts';
 import { BESIDE, factory, frameworkVersion, STARTED } from './tiny-package.ts';
@@ -419,7 +420,36 @@ class TinyDeck {
   )}
 }
 
-export { TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
+const TINY_RACK = new InjectionToken('TINY_RACK');
+
+class TinyTile {
+  label = '';
+  rack = inject(TINY_RACK, { optional: true });
+  element = inject(ElementRef);
+  ${declared(
+    'TinyTile',
+    version,
+    'wd-tile',
+    '<span class="wd-tile__label" style="position: absolute; inset: 0">{{ label }}</span>',
+    "\n    inputs: { label: 'label' },\n    host: { styleAttribute: 'display: block; position: relative; height: 0' },",
+  )}
+}
+
+class TinyRack {
+  tiles = undefined;
+  ngAfterContentInit() {
+    for (const tile of this.tiles ?? []) tile.element.nativeElement.style.height = '20px';
+  }
+  ${declared(
+    'TinyRack',
+    version,
+    'wd-rack',
+    '<ng-content></ng-content>',
+    "\n    providers: [{ provide: TINY_RACK, useExisting: TinyRack }],\n    queries: [{ propertyName: 'tiles', predicate: TinyTile }],",
+  )}
+}
+
+export { TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
 `;
 
 /** The package's files by their path in the project, forward slashes. */
