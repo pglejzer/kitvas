@@ -33,8 +33,8 @@ export type RenderInput = Pages & {
   /** Keys of examples the `types` step already reported. */
   reported: ReadonlySet<string>;
   /**
-   * Keys of the examples whose original the package drew only whole, with the parts that hold it:
-   * the part draws no element of its own there, so they say nothing of the id or class it takes.
+   * The parts the package drew only whole, with the parts that hold them: such a part draws no
+   * element of its own where it stands, so no example says anything of the id or class it takes.
    */
   heldWhole: ReadonlySet<string>;
   inspect: Inspector;
@@ -159,11 +159,8 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
    * undefined when no shown example writes it.
    */
   const reached = (name: string, read: Map<string, Set<string>>): boolean | undefined => {
-    const shown = examples.filter(
-      (example) =>
-        !heldWhole.has(example.key) && read.has(example.key) && writes(example.code, name),
-    );
-    if (shown.length === 0) return undefined;
+    const shown = examples.filter((example) => read.has(example.key) && writes(example.code, name));
+    if (shown.length === 0 || heldWhole.has(name)) return undefined;
     return shown.some((example) => read.get(example.key)?.has(exampleMarkOf(example.key, name)));
   };
   for (const { name, path } of forwards) {

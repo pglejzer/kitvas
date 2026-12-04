@@ -190,16 +190,16 @@ test('a component whose entry lists className and whose class reaches no page is
   assert.equal(result.takesClass, undefined);
 });
 
-test('an example the package drew only whole, with the parts that hold it, says nothing of the id or class of its part', async () => {
+test('a part the package drew only whole, with the parts that hold it, says nothing of its id or class in any example that writes it', async () => {
   const { result } = await classes(
     [{ name: 'Button', path: 'components.0', listed: true }],
     {
-      // Neither page shows Button's id or class: its parent draws what it holds, as the package's does.
+      // Neither page shows Button's id or class: a parent draws what it holds, as the package's does.
       '?example=Button.1': { classes: [], marks: [] },
       '?example=Button.2': { classes: [], marks: [] },
     },
     [{ name: 'Button', path: 'components.0' }],
-    new Set(['Button.1', 'Button.2']),
+    new Set(['Button']),
   );
   assert.deepEqual(
     result.issues.filter((issue) => issue.params?.name === 'Button'),

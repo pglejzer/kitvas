@@ -150,7 +150,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
     const heldWhole = new Set(
       Object.entries(record?.examples ?? {})
         .filter(([, drawn]) => drawn.by === 'package' && drawn.whole === true)
-        .map(([key]) => key),
+        .map(([key]) => componentOf(key)),
     );
     const render = await renderStep({
       build,
