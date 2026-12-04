@@ -213,6 +213,13 @@ const EXAMPLES: Opened[] = [
     imports: imported('TinyStage', 'TinyStages'),
     reads: [asked('label')],
   },
+  // A part whose parent draws nothing at rest: nothing on the page holds either.
+  {
+    key: 'TinyVeil.1',
+    markup: `<wd-veils><wd-veil label="First" ${SCOPE_MARK}="TinyVeil">Body</wd-veil></wd-veils>`,
+    imports: imported('TinyVeil', 'TinyVeils'),
+    reads: [asked('label')],
+  },
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -446,6 +453,13 @@ test('a part with no element where it stands is no longer refused: its original 
   assert.doesNotMatch(html, /<wd-stage[\s>]/);
   // No element of its own holds its instance: nothing is read.
   assert.deepEqual(values, {});
+});
+
+test('a part whose parent draws nothing at rest is not held whole: it is refused as before', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.equal(found(ran, 'TinyVeil.1').state, 'refused');
 });
 
 test('a part that draws where it stands in its parent keeps its own element as its original', async (t) => {

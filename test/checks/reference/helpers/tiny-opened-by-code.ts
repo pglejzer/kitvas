@@ -363,7 +363,24 @@ class TinyStages {
   )}
 }
 
-export { TinyBook, TinyCell, TinyChoices, TinyColumn, TinyDay, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster };
+class TinyVeil {
+  label = '';
+  ${declared('TinyVeil', version, 'wd-veil', '<ng-content></ng-content>', "\n    inputs: { label: 'label' },")}
+}
+
+class TinyVeils {
+  veils = undefined;
+  open = false;
+  ${declared(
+    'TinyVeils',
+    version,
+    'wd-veils',
+    '@if (open) {@for (veil of veils ?? []; track veil) {<span class="wd-veils__label">{{ veil.label }}</span>}}',
+    "\n    queries: [{ propertyName: 'veils', predicate: TinyVeil }],",
+  )}
+}
+
+export { TinyBook, TinyCell, TinyChoices, TinyColumn, TinyDay, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
 `;
 
 /** The package's files by their path in the project, forward slashes. */
