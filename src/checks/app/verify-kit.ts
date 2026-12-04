@@ -7,6 +7,7 @@ import {
   type KitStore,
   type KitWriter,
   type LoadedKit,
+  loadKit,
   type ProjectFiles,
   parseReference,
   REFERENCE_FILE,
@@ -19,7 +20,7 @@ import {
   type StylePipeline,
   type UtilityCss,
 } from '../../render/index.ts';
-import { catalogDir, KitvasError } from '../../shared/index.ts';
+import { catalogDir, isRecord, KitvasError } from '../../shared/index.ts';
 import { comparedLevels, type Drawn } from '../domain/kit/compared.ts';
 import {
   type LookEntry,
@@ -38,7 +39,7 @@ import { type ParsedExample, parseExamples } from './verify/example-parse.ts';
 import { importsStep } from './verify/imports.ts';
 import { isWritten, lookStep } from './verify/look.ts';
 import { originalStep } from './verify/original.ts';
-import { renderStep } from './verify/render.ts';
+import { type RenderResult, renderStep } from './verify/render.ts';
 import { schemaStep } from './verify/schema.ts';
 import { type Pages, SKIPPED, type StepResult } from './verify/step.ts';
 import { mappedVariables, tokensStep, writtenTokensStep } from './verify/tokens.ts';
@@ -74,7 +75,7 @@ export type VerifyDeps = {
 };
 
 type PageSteps = {
-  render: StepResult;
+  render: RenderResult;
   tokens: StepResult;
   look: StepResult & { look?: LookEntry[] };
   original: StepResult & { originals?: OriginalEntry[]; drawn?: Drawn[] };
@@ -136,12 +137,15 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       limit: deps.pages,
       progress: (done, total) => deps.progress?.(step, done, total),
     });
-    // A written kit's components are kitvas's to fix, so each must hand on its element id (W10).
-    const forwards = isWritten(loaded)
-      ? loaded.kit.components
-          .map((component, index) => ({ name: component.name, path: `components.${index}` }))
-          .filter(({ name }) => only === undefined || only.has(name))
-      : [];
+    // Every component is measured for the class it takes; a written kit's are kitvas's to fix, so
+    // each must also hand on its element id (W10).
+    const components = loaded.kit.components
+      .map((component, index) => ({
+        name: component.name,
+        path: `components.${index}`,
+        listed: component.styling.includes('className'),
+      }))
+      .filter(({ name }) => only === undefined || only.has(name));
     const render = await renderStep({
       build,
       dir,
@@ -149,7 +153,8 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
       reported,
       inspect,
       bundler,
-      forwards,
+      forwards: isWritten(loaded) ? components : [],
+      components,
       tokens: loaded.tokens,
       ...pages('render'),
     });
@@ -231,6 +236,31 @@ function withoutRepeats(issues: VerifyIssue[]): VerifyIssue[] {
   });
 }
 
+/**
+ * Adds `className` after what the `styling` of each named entry lists, in a project kit's kit.json
+ * as it is on disk, so no default of the contract leaks into it; nothing else changes. A built-in
+ * kit is not the project's to change, and an addition has no entry there. True when it wrote.
+ */
+function addClassName(deps: VerifyDeps, kitId: string, names: readonly string[]): boolean {
+  const files = deps.kits.read(kitId);
+  const json = files?.project === undefined ? undefined : files.kitJson;
+  if (!isRecord(json) || !Array.isArray(json.components)) return false;
+  let added = false;
+  const components = json.components.map((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !names.includes(entry.name)) {
+      return entry;
+    }
+    added = true;
+    const styling: unknown[] = Array.isArray(entry.styling) ? entry.styling : [];
+    return { ...entry, styling: [...styling, 'className'] };
+  });
+  if (added) {
+    const text = `${JSON.stringify({ ...json, components }, null, 2)}\n`;
+    deps.kitWriter.writeText(kitId, 'kit.json', text);
+  }
+  return added;
+}
+
 const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
   new Set(
     issues
@@ -266,7 +296,7 @@ export async function verifyKit(
     notes: ['kits.verify.afterSchema'],
   };
 
-  const { loaded } = schema;
+  let { loaded } = schema;
   // A written kit's component files: its `tokens` reads them, the log of fixes compares them.
   const tree = deps.kits.readTree?.(kitId, 'components') ?? {};
   const part = only === undefined ? undefined : new Set(only);
@@ -289,6 +319,9 @@ export async function verifyKit(
       reported: exampleKeys(types.issues),
       only: part,
     });
+    // What `render` measured is kept in kit.json; the answer is the kit's as it is now.
+    const { takesClass } = page.render;
+    if (takesClass && addClassName(deps, kitId, takesClass)) loaded = loadKit(deps.kits, kitId);
     // A written kit has no variables of a design system to read: its `tokens` holds the names its
     // components use, and needs no browser.
     if (isWritten(loaded)) {

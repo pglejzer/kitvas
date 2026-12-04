@@ -113,7 +113,7 @@ export function quoted(value: string): string {
 }
 
 /** An expression's text through the source's own parser; null when it is not one. */
-function parsed(expression: string, parser: AngularParser): AST | null {
+export function parsed(expression: string, parser: AngularParser): AST | null {
   const html = `<div [p]=${quoted(expression)}></div>`;
   const { errors, nodes } = parser.parseTemplate(html, 'member.html', {});
   const element = errors?.length ? undefined : nodes[0];

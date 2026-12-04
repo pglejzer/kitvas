@@ -3,9 +3,13 @@
 // it, draws a panel in a pane at the end of the page that moves in and marks its grid in a timer
 // once drawn and while it moves, and a press of the field does nothing. A
 // toaster, a service, draws a shell in a pane holding a text it is given, or a component it is
-// given. A list of choices holds objects that keep a date beside the label the view draws. Built as
-// `tiny-package.ts` builds its package: the framework's own declarations, the framework linked
-// from kitvas's node_modules.
+// given. A list of choices holds objects that keep a date beside the label the view draws. A list
+// of steps is kept in a list that is no array, each step's kind in a signal. A month gives the day
+// it draws a cell its own class works out. A tab draws the label it is given, a directive that takes
+// its template, where its own element stands. A cell reads its column's name as it is made. A field
+// throws once its content holds no control, and a nav once its view starts with no panel given.
+// Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
+// linked from kitvas's node_modules.
 
 import { tempProject } from '../../../render/helpers/temp-project.ts';
 import { BESIDE, factory, frameworkVersion, STARTED } from './tiny-package.ts';
@@ -17,6 +21,10 @@ export const OPENERS_ENTRIES = [`${OPENERS}/widgets`];
 
 /** What the picker throws when it is opened before a field registers it. */
 export const NO_FIELD = 'wd-picker has no field';
+/** What the field throws when its content holds no control. */
+export const NO_CONTROL = 'wd-field has no control';
+/** What the nav throws when no panel is given. */
+export const NO_PANEL = 'wd-nav has no panel';
 
 /** The component declaration of `name`: its selector, template and the entries of `more`. */
 const declared = (
@@ -38,9 +46,28 @@ const declared = (
     encapsulation: i0.ViewEncapsulation.None,
   });`;
 
-/** The one module: the picker with its panel and field, the toaster with its parts, the choices. */
+/** The directive declaration of `name`: its selector and the entries of `more`. */
+const directive = (
+  name: string,
+  version: string,
+  selector: string,
+  more = '',
+): string => `${factory(name, version, 'Directive')}
+  static ɵdir = i0.ɵɵngDeclareDirective({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: ${name},
+    isStandalone: true,
+    selector: '${selector}',${more}
+    ngImport: i0,
+  });`;
+
+/**
+ * The one module: the picker with its panel and field, the toaster with its parts, the choices, and
+ * the parts that stand only where their code needs them.
+ */
 const widgets = (version: string): string => `import * as i0 from '@angular/core';
-import { ApplicationRef, ElementRef, EnvironmentInjector, createComponent, inject } from '@angular/core';
+import { ApplicationRef, ElementRef, EnvironmentInjector, TemplateRef, ViewContainerRef, createComponent, inject, signal } from '@angular/core';
 
 /** Puts an element in a pane of its own at the end of the page, as an overlay does. */
 function inPane(element) {
@@ -101,16 +128,12 @@ class TinyPickerField {
   set picker(picker) {
     picker?.register(this);
   }
-  ${factory('TinyPickerField', version, 'Directive')}
-  static ɵdir = i0.ɵɵngDeclareDirective({
-    minVersion: '14.0.0',
-    version: '${version}',
-    type: TinyPickerField,
-    isStandalone: true,
-    selector: 'input[wdPickerFor]',
-    inputs: { picker: ['wdPickerFor', 'picker'] },
-    ngImport: i0,
-  });
+  ${directive(
+    'TinyPickerField',
+    version,
+    'input[wdPickerFor]',
+    "\n    inputs: { picker: ['wdPickerFor', 'picker'] },",
+  )}
 }
 
 class TinyToastShell {
@@ -171,7 +194,137 @@ class TinyChoices {
   )}
 }
 
-export { TinyChoices, TinyPicker, TinyPickerField, TinyPickerPanel, TinyToastShell, TinyToastText, TinyToaster };
+/** A list that iterates its items and is no array, as a package's code keeps what a query found. */
+class TinyKept {
+  constructor(items) {
+    this.items = items;
+    this.length = items.length;
+  }
+  [Symbol.iterator]() {
+    return this.items[Symbol.iterator]();
+  }
+}
+
+class TinySteps {
+  _steps = new TinyKept(['One', 'Two'].map((label) => ({ label, kind: signal('number') })));
+  ${declared(
+    'TinySteps',
+    version,
+    'wd-steps',
+    '@for (step of _steps; track step) {<span class="wd-step">{{ step.label }}</span>}',
+  )}
+}
+
+class TinyDay {
+  cell = 0;
+  ${declared(
+    'TinyDay',
+    version,
+    'wd-day',
+    '<span class="wd-day__cell">{{ cell }}</span>',
+    "\n    inputs: { cell: 'cell' },",
+  )}
+}
+
+class TinyMonth {
+  first = 3;
+  ${declared(
+    'TinyMonth',
+    version,
+    'wd-month',
+    '<wd-day [cell]="first - 1"></wd-day>',
+    "\n    dependencies: [{ kind: 'component', type: TinyDay, selector: 'wd-day', inputs: ['cell'] }],",
+  )}
+}
+
+class TinyTabLabel {
+  template = inject(TemplateRef);
+  kind = 'label';
+  ${directive('TinyTabLabel', version, '[wdTabLabel]')}
+}
+
+class TinyTab {
+  label = undefined;
+  views = inject(ViewContainerRef);
+  ngAfterContentInit() {
+    // As a package draws the label it is given where its own element stands.
+    if (this.label) this.views.createEmbeddedView(this.label.template);
+  }
+  ${declared(
+    'TinyTab',
+    version,
+    'wd-tab',
+    '<span class="wd-tab__head"></span>',
+    "\n    queries: [{ propertyName: 'label', first: true, predicate: TinyTabLabel, descendants: true }],",
+  )}
+}
+
+class TinyColumn {
+  classNames = undefined;
+  set name(name) {
+    this.classNames = ['wd-column-' + name.replace(/[^a-z0-9_-]/gi, '-')];
+  }
+  ${directive('TinyColumn', version, '[wdColumn]', "\n    inputs: { name: ['wdColumn', 'name'] },")}
+}
+
+class TinyCell {
+  constructor() {
+    // As a package's cell reads its column's name as it is made, ahead of any binding.
+    const names = inject(TinyColumn).classNames;
+    inject(ElementRef).nativeElement.classList.add(...names);
+  }
+  ${declared('TinyCell', version, 'wd-cell', '<ng-content></ng-content>')}
+}
+
+class TinyControl {}
+
+class TinyInput {
+  ${directive(
+    'TinyInput',
+    version,
+    'input[wdInput]',
+    '\n    providers: [{ provide: TinyControl, useExisting: TinyInput }],',
+  )}
+}
+
+class TinyField {
+  control = undefined;
+  ngAfterContentInit() {
+    if (!this.control) throw new Error('${NO_CONTROL}');
+  }
+  ${declared(
+    'TinyField',
+    version,
+    'wd-field',
+    '<div class="wd-field__body"><ng-content></ng-content></div>',
+    "\n    queries: [{ propertyName: 'control', first: true, predicate: TinyControl, descendants: true }],",
+  )}
+}
+
+class TinyNavPanel {
+  ${declared(
+    'TinyNavPanel',
+    version,
+    'wd-nav-panel',
+    '<div class="wd-nav-panel__body"><ng-content></ng-content></div>',
+  )}
+}
+
+class TinyNav {
+  panel = undefined;
+  ngAfterViewInit() {
+    if (!this.panel) throw new Error('${NO_PANEL}');
+  }
+  ${declared(
+    'TinyNav',
+    version,
+    'wd-nav',
+    '<div class="wd-nav__links"><ng-content></ng-content></div>',
+    "\n    inputs: { panel: 'panel' },",
+  )}
+}
+
+export { TinyCell, TinyChoices, TinyColumn, TinyDay, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPicker, TinyPickerField, TinyPickerPanel, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

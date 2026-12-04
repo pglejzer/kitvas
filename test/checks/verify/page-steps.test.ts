@@ -56,6 +56,7 @@ test('a catalog that did not build fails render with the build errors', async ()
     inspect: inspector.inspect,
     bundler: fakeBundler(),
     forwards: [],
+    components: [],
     tokens: [],
     limit: 1,
   });
@@ -85,6 +86,7 @@ test('every shown example is opened at 1280 by 800 and passes when it shows clea
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    components: [],
     tokens: [],
     limit: 1,
   });
@@ -96,6 +98,7 @@ test('every shown example is opened at 1280 by 800 and passes when it shows clea
     height: 800,
     vars: [],
     fonts: [],
+    classes: [],
   });
   assert.deepEqual(inspector.asked, [
     opened('?example=Button.1'),
@@ -129,6 +132,7 @@ test('a component whose element id reaches no page of its examples is reported o
       // Written in no example: nothing to say.
       { name: 'Bad', path: 'components.3' },
     ],
+    components: [],
     tokens: [],
     limit: 1,
   });
@@ -162,6 +166,7 @@ test('an example that does not show, errors or fails a request is reported at it
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    components: [],
     tokens: [],
     limit: 1,
   });
@@ -215,6 +220,7 @@ test('an example the build left out is reported unless types already did', async
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    components: [],
     tokens: [],
     limit: 1,
   });

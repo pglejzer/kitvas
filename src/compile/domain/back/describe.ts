@@ -6,6 +6,7 @@ import { childLists, OPEN_PROP, stateOf } from '../ir.ts';
 import { type Head, type Host, headsOf, stylesHost } from '../owners.ts';
 import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';
+import { carriedFiles, carriedMembers, leftOpen } from './carried/carried.ts';
 import type { Example } from './examples.ts';
 import { copyOf, examplesOf, fillMarker, measuredBy, openValues } from './examples.ts';
 import { type Drawn, type Measured, measuredOf, namedIn, openedOf, unbound } from './measured.ts';
@@ -41,7 +42,8 @@ export type CompiledExample = {
   mount: CompiledMount;
 };
 
-export type { CompiledMount, CompiledRead } from './mount.ts';
+export type { CompiledMount } from './mount.ts';
+export type { CompiledRead } from './reads.ts';
 
 /** An open member, once for each way it is read. */
 export type CompiledOpen = {
@@ -226,17 +228,23 @@ function howRead(component: IrComponent, name: string): string {
 }
 
 /**
- * The values file's skeleton: a fill marker for each open member each example reads, saying how
- * the view reads it; null for none.
+ * The values file's skeleton: a fill marker for each open member each example reads but those its
+ * carried class answers (`carried`), saying how the view reads it; null for none.
  */
-function valuesSkeleton(component: IrComponent, examples: Example[]): string | null {
-  const waiting = examples.filter((example) => example.read.length > 0);
+function valuesSkeleton(
+  component: IrComponent,
+  examples: Example[],
+  carried: ReadonlySet<string>,
+): string | null {
+  const asked = (example: Example): string[] =>
+    example.read.filter((member) => !carried.has(memberOfKey(member)));
+  const waiting = examples.filter((example) => asked(example).length > 0);
   if (waiting.length === 0) return null;
   const skeleton = Object.fromEntries(
     waiting.map((example) => [
       example.title,
       Object.fromEntries(
-        example.read.map((member) => [member, fillMarker(howRead(component, member))]),
+        asked(example).map((member) => [member, fillMarker(howRead(component, member))]),
       ),
     ]),
   );
@@ -368,7 +376,10 @@ export function describeIr(
   const files = new Map<string, string>([['components/compiled.ts', RUNTIME]]);
   const components = all.map((component): CompiledComponent => {
     const name = component.name;
-    const state = stateOf(component);
+    // What its carried class answers is no longer open: no skeleton or brief asks for it.
+    const carried = carriedMembers(component);
+    const left = leftOpen(component);
+    const state = stateOf(left);
     const css = cssOf(component);
     const own = shown.get(name) ?? { examples: [], leftOut: [] };
     const facts = measured.get(name);
@@ -377,10 +388,10 @@ export function describeIr(
       const view = views.get(name);
       if (view !== undefined) files.set(`components/${name}.tsx`, view);
       const behaviour =
-        state === 'not-compiled' ? null : behaviourOf(component, facts?.members ?? {});
+        state === 'not-compiled' ? null : behaviourOf(component, facts?.members ?? {}, carried);
       if (behaviour !== null)
         files.set(`components/${name}.behaviour.ts`, `${SKELETON}\n${behaviour}`);
-      const skeleton = valuesSkeleton(component, own.examples);
+      const skeleton = valuesSkeleton(component, own.examples, carried);
       if (skeleton !== null) files.set(`components/${name}.values.json`, skeleton);
       own.examples.forEach((example, index) => {
         if (example.original !== null)
@@ -413,8 +424,8 @@ export function describeIr(
         mount,
       })),
       leftOut: own.leftOut,
-      open: openOf(component),
-      definitions: component.definitions,
+      open: openOf(left),
+      definitions: left.definitions,
       sheet: css === '' ? null : `components/${name}.css`,
       uses: usesOf(component),
       styledBy: styledBy(component, own.examples),
@@ -422,6 +433,7 @@ export function describeIr(
       ...(component.stand.trigger === null ? { inPlace: true as const } : {}),
     };
   });
+  for (const [path, text] of carriedFiles(ir, reached)) files.set(path, text);
 
   const sheets = ir.sheets.map((sheet) => {
     const path = `styles/compiled/${sheet.name}.css`;

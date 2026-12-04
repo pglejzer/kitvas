@@ -116,7 +116,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
 | [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
-| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0119 |
+| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0124 |
 | [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
 | [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |
 | [0115](0115-a-compiled-part-stands-on-the-sheets-that-style-it.md) | A compiled part stands on the sheets that style it | 2026-12-02 | accepted, changed in part by ADR 0118 |
@@ -128,3 +128,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0121](0121-a-copy-draws-what-one-item-of-a-list-holds-and-a-default-its-tag-sets.md) | A copy draws what one item of a list holds, and a default its element's tag sets | 2026-12-03 | accepted, changed in part by ADR 0123 |
 | [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
+| [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted |
+| [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted |
+| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted |
+| [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
+| [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |

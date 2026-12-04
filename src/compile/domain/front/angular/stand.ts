@@ -1,16 +1,21 @@
 // How the source's own markup stands a component, for a run of the real package: its opening tag
 // for each host tag, the attributes its element holds there, the binding that gives each input a
-// script literal, the component of the package it must stand in, and what a parent of the package
-// gives it: the definition and the list it draws its part from, what its class throws without
-// when it starts, and the part its content query asks for when what it holds changes the drawing.
-// Read from the source only: nothing of the package runs.
+// script literal, the declaration of the package it must stand in (on a template, for one that
+// takes it), and what a parent of the package gives it: the definition and the list it draws its
+// part from (or the rows of cells it draws from definitions), what its class throws without when
+// it starts, the part its content query asks for when what it holds changes the drawing, the part
+// it cannot start without, and the components its inputs need. Read from the source only: nothing
+// of the package runs.
 
 import type { IrComponent } from '../../ir.ts';
 import { alternatives } from '../../selector.ts';
+import { computedOf } from './computed.ts';
 import { pattern } from './members.ts';
+import type { Tools } from './names.ts';
 import type { Declared } from './read-package.ts';
-import { holdsList, startsOf } from './starts.ts';
-import { type Declarations, memberType } from './trigger.ts';
+import { holdsList, startsOf, thrownWithout } from './starts.ts';
+import { type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
+import { heldIn, nearest } from './words.ts';
 
 /** The selector's alternative for `tag`, else its first with no tag; '' when it has neither. */
 function ownOf(selector: string, tag: string): string {
@@ -58,62 +63,183 @@ export function attributesAtRest(declared: Declared, tags: string[]): Map<string
   );
 }
 
-/** What a class takes, not as optional: `inject(X)` and a factory's `{ token: X }`, in order. */
+/** What a class takes: `inject(X)` and a factory's `{ token: X }`, in order, with what follows. */
 const TAKEN = /\binject\(([\w$.]+)([^)]*)\)|\{ token: ([\w$.]+)([^}]*)\}/g;
 
+/** True when the class's code throws once it finds a field empty: `if (!this.<field>…) { throw`. */
+const throwsWithout = (body: string, field: string): boolean =>
+  new RegExp(`\\bif \\(!this\\.${pattern(field)}(?![\\w$])[^{]*\\{\\s*throw\\b`).test(body);
+
+/**
+ * What a class cannot stand without, in order: each token it takes not as optional, and each it
+ * injects as optional into a field its code throws without.
+ */
 function takenBy(declared: Declared): string[] {
-  return [...declared.bodies.join('\n').matchAll(TAKEN)].flatMap(
-    ([, injected, injectedRest, dep, depRest]) => {
-      const token = injected ?? dep ?? '';
-      const optional = /\boptional: true\b/.test(injectedRest ?? depRest ?? '');
-      return token === '' || optional ? [] : [token.split('.').at(-1) ?? token];
-    },
-  );
+  const body = declared.bodies.join('\n');
+  return [...body.matchAll(TAKEN)].flatMap((match) => {
+    const [, injected, injectedRest, dep, depRest] = match;
+    const token = injected ?? dep ?? '';
+    const optional = /\boptional: true\b/.test(injectedRest ?? depRest ?? '');
+    const at = match.index ?? 0;
+    const field = /([\w$]+) = $/.exec(body.slice(Math.max(0, at - 80), at))?.[1];
+    const needed = !optional || (field !== undefined && throwsWithout(body, field));
+    return token === '' || !needed ? [] : [token.split('.').at(-1) ?? token];
+  });
 }
 
 const takesContent = (declared: Declared): boolean => /<ng-content\b/.test(declared.template ?? '');
 
+/** A class that takes its element's template: it stands on a template another class draws. */
+const TAKES_TEMPLATE = /\b(?:inject\(|token: )(?:[\w$]+\.)?TemplateRef\b/;
+
+/** A directive whose class takes the template it stands on. */
+const onTemplate = (declared: Declared): boolean =>
+  declared.kind === 'directive' && TAKES_TEMPLATE.test(declared.bodies.join('\n'));
+
+/** True when `one` gives what `name` asks for: it is that class, extends it, or provides it. */
+const gives = (one: Declared, name: string): boolean =>
+  one.className === name || one.base === name || one.provides.includes(name);
+
 /**
- * The component of the package `declared` must stand in: the first it takes that is the class of a
- * component, or whose token components give in their providers, the first of those that takes
- * content; null when none.
+ * The declaration of the package `declared` must stand in; null when none. One that takes its
+ * template stands in the first whose content query asks for what it gives. Any other stands in
+ * what it takes: for the first token that has one, the component of that class, else the first
+ * that gives it and draws what its element holds (a directive, or a component that takes content).
  */
 function insideOf(declared: Declared, all: readonly Declared[]): string | null {
-  const parts = all.filter(
-    (one) => one.kind === 'component' && one.className !== declared.className,
-  );
+  const others = all.filter((one) => one.className !== declared.className);
+  if (onTemplate(declared)) {
+    const asks = others.find((one) =>
+      one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
+    );
+    return asks?.className ?? null;
+  }
   for (const token of takenBy(declared)) {
     const found =
-      parts.find((one) => one.className === token) ??
-      parts.find((one) => one.provides.includes(token) && takesContent(one));
+      others.find((one) => one.kind === 'component' && one.className === token) ??
+      others.find((one) => gives(one, token) && (one.kind === 'directive' || takesContent(one)));
     if (found !== undefined) return found.className;
   }
   return null;
 }
 
-/** A class that takes its element's template: a definition another class draws a part from. */
-const TAKES_TEMPLATE = /\b(?:inject\(|token: )(?:[\w$]+\.)?TemplateRef\b/;
-
 type Defines = NonNullable<IrComponent['stand']['defines']>;
+type Row = NonNullable<Defines['rows']>[number];
+
+/** The attribute a selector asks for first (`[wdRowDef]` asks `wdRowDef`); '' when it asks none. */
+const attributeOf = (selector: string): string => /\[([\w-]+)/.exec(selector)?.[1] ?? '';
+
+/**
+ * The first input the class of `declared` reads as a list, or as what iterates one: its declared
+ * type, or the text of the alias it names, is one, or a union one member of which is.
+ */
+const listInput = (
+  declared: Declared,
+  declarations: Declarations,
+): Declared['inputs'][number] | undefined =>
+  declared.inputs.find((input) => {
+    const type = memberType(declared.className, input.name, declarations);
+    return type !== null && holdsList(unaliased(type, declarations));
+  });
+
+/**
+ * Each content query of `declared` with the first declaration of the package that gives what it
+ * asks for, and whether it keeps only its first match.
+ */
+function askedOf(
+  declared: Declared,
+  all: readonly Declared[],
+): { one: Declared; first: boolean }[] {
+  return declared.queries.flatMap(({ predicate, first }) => {
+    const one = all.find((each) => predicate !== null && gives(each, predicate));
+    return one === undefined ? [] : [{ one, first }];
+  });
+}
+
+/**
+ * The rows `declared` draws from the definitions its content queries ask for, given a column: a
+ * directive it asks for whose own content queries ask for the definitions of cells. Each row's
+ * definition holds the part a tag of whose words stands in its attribute (`heldIn`), and takes the
+ * names of the columns by the first input it reads as a list. Then it draws the cells of the
+ * column's definition nearest its attribute (`nearest`), with the part held in that one's, and is
+ * drawn in the outlet nearest its attribute: only when the list is empty when `declared` keeps the
+ * first of it alone, for each item when its class takes a type (the item's), else once. In the
+ * order of the outlets.
+ */
+function rowsOf(
+  declared: Declared,
+  all: readonly Declared[],
+  declarations: Declarations,
+  slots: IrComponent['slots'],
+  column: Declared,
+): Row[] {
+  const tags = all.flatMap((one) =>
+    one.className === declared.className
+      ? []
+      : alternatives(one.selector).flatMap(({ tag }) => (tag === null ? [] : [{ tag, one }])),
+  );
+  const partOf = (definition: Declared): string | null =>
+    heldIn(attributeOf(definition.selector), tags, ({ tag }) => tag)?.one.className ?? null;
+  const cellDefinitions = askedOf(column, all).flatMap(({ one }) => (onTemplate(one) ? [one] : []));
+  const outlets = slots.flatMap(({ name, outlet }) => (outlet && name !== null ? [name] : []));
+  const rows = askedOf(declared, all).flatMap(({ one, first }): Row[] => {
+    const attribute = attributeOf(one.selector);
+    if (!onTemplate(one) || attribute === '') return [];
+    const columns = listInput(one, declarations)?.name ?? null;
+    const cell =
+      columns === null
+        ? undefined
+        : nearest(attribute, cellDefinitions, (each) => attributeOf(each.selector));
+    const held = cell === undefined ? null : partOf(cell);
+    const cells =
+      cell === undefined || held === null ? null : { definition: cell.className, part: held };
+    const each = typed(one.className, declarations) ? 'each' : 'once';
+    return [
+      {
+        definition: one.className,
+        part: partOf(one),
+        columns,
+        cells,
+        slot: nearest(attribute, outlets, (name) => name) ?? null,
+        drawn: first ? 'empty' : each,
+      },
+    ];
+  });
+  const place = (slot: string | null): number =>
+    slot === null ? outlets.length : outlets.indexOf(slot);
+  return rows.sort((a, b) => place(a.slot) - place(b.slot));
+}
 
 /**
  * A component whose content query asks for a definition draws a part from it for each item of a
- * list. The package's own definition (the directive asked for, or one that extends or
- * gives it, whose class takes its element's template); the first of the package's declarations
- * with a tag that takes the component (its class, or a token it gives); and the first input whose
- * declared type is a list, or a union one member of which is. Null unless all three are found.
+ * list, given by its first input it reads as a list (`listInput`). One that asks for a column too
+ * draws rows of cells (`rowsOf`): the row drawn for each item is the definition, the cell it draws
+ * the part, else that row's own part. Any other: the package's own definition (the directive asked
+ * for, or one that extends or gives it, whose class takes its element's template), and the first
+ * of the package's declarations with a tag that takes the component (its class, or a token it
+ * gives). Null unless all are found.
  */
 function definesOf(
   declared: Declared,
   all: readonly Declared[],
   declarations: Declarations,
+  slots: IrComponent['slots'],
 ): Defines | null {
+  const data = listInput(declared, declarations);
+  if (data === undefined) return null;
+  const column = askedOf(declared, all).find(
+    ({ one }) => !onTemplate(one) && askedOf(one, all).some((cell) => onTemplate(cell.one)),
+  )?.one;
+  if (column !== undefined) {
+    const rows = rowsOf(declared, all, declarations, slots, column);
+    const each = rows.find((row) => row.drawn === 'each');
+    const part = each?.cells?.part ?? each?.part ?? null;
+    if (each === undefined || part === null) return null;
+    return { definition: each.definition, part, data: data.name, rows, column: column.className };
+  }
   const asked = new Set(declared.queries.flatMap(({ predicate }) => predicate ?? []));
   const definition = all.find(
-    (one) =>
-      one.kind === 'directive' &&
-      [one.className, one.base ?? '', ...one.provides].some((name) => asked.has(name)) &&
-      TAKES_TEMPLATE.test(one.bodies.join('\n')),
+    (one) => onTemplate(one) && [...asked].some((name) => gives(one, name)),
   );
   const taken = new Set([declared.className, ...declared.provides]);
   const part = all.find(
@@ -122,11 +248,7 @@ function definesOf(
       alternatives(one.selector).some((alternative) => alternative.tag !== null) &&
       takenBy(one).some((token) => taken.has(token)),
   );
-  const data = declared.inputs.find((input) => {
-    const type = memberType(declared.className, input.name, declarations);
-    return type !== null && holdsList(type);
-  });
-  if (definition === undefined || part === undefined || data === undefined) return null;
+  if (definition === undefined || part === undefined) return null;
   return { definition: definition.className, part: part.className, data: data.name };
 }
 
@@ -176,12 +298,15 @@ const CONTENT_FIRST = /^\s*<ng-template>\s*<ng-content\b/;
  * statement), with the component of the package the query asks for. Its content is the part's
  * member a view query fills with its first template when that template opens with the part's
  * content; its index, the part's signal the code sets to the place of each part among them
- * (`this.<member>.forEach((part, at) => part.<index>.set(at))`). Null when none.
+ * (`this.<member>.forEach((part, at) => part.<index>.set(at))`); what the part computes from the
+ * component that the copy can work out on each part (`computedOf`), when it computes some. Null
+ * when none.
  */
 function queriedOf(
   declared: Declared,
   all: readonly Declared[],
   read: ReadonlySet<string>,
+  tools: Tools,
 ): NonNullable<IrComponent['stand']['queried']> | null {
   const body = declared.bodies.join('\n');
   for (const { query, part } of askedParts(declared, all)) {
@@ -193,15 +318,71 @@ function queriedOf(
       `\\bthis\\.${pattern(kept)}\\.forEach\\(\\(([\\w$]+),\\s*([\\w$]+)\\)\\s*=>\\s*\\1\\.([\\w$]+)\\.set\\(\\2\\)`,
     ).exec(body)?.[3];
     const content = CONTENT_FIRST.test(part.template ?? '') ? part.firstTemplate : null;
-    return { member: kept, part: part.className, content, index: index ?? null };
+    const computed = computedOf(part, declared, index ?? null, tools);
+    return {
+      member: kept,
+      part: part.className,
+      content,
+      index: index ?? null,
+      ...(Object.keys(computed).length === 0 ? {} : { computed }),
+    };
   }
   return null;
 }
 
 /**
+ * The directive of the package that gives the first match of a content query the class of
+ * `declared` throws without when it starts (`thrown`): the first, not itself, that gives what that
+ * query asks for. A directive stands on a plain element and needs nothing of its own. Null when
+ * there is none.
+ */
+function requiresOf(
+  declared: Declared,
+  all: readonly Declared[],
+  thrown: readonly string[],
+): string | null {
+  for (const member of thrown) {
+    const query = declared.queries.find(({ name, first }) => first && name === member);
+    const asked = query?.predicate ?? null;
+    if (asked === null) continue;
+    const found = all.find(
+      (one) =>
+        one.kind === 'directive' && one.className !== declared.className && gives(one, asked),
+    );
+    if (found !== undefined) return found.className;
+  }
+  return null;
+}
+
+/**
+ * Each input the class of `declared` needs that takes a component of the package, with that
+ * component's name: one its declaration requires, or one its start throws without (`thrown`), whose
+ * declared type names a component of the package.
+ */
+function refersOf(
+  declared: Declared,
+  all: readonly Declared[],
+  declarations: Declarations,
+  thrown: readonly string[],
+): Record<string, string> {
+  const components = new Set(
+    all.flatMap((one) => (one.kind === 'component' ? [one.className] : [])),
+  );
+  return Object.fromEntries(
+    declared.inputs.flatMap((input): [string, string][] => {
+      if (!input.required && !thrown.includes(input.name)) return [];
+      const type = memberType(declared.className, input.name, declarations) ?? '';
+      const named = namesIn(type).find((name) => components.has(name));
+      return named === undefined ? [] : [[input.name, named]];
+    }),
+  );
+}
+
+/**
  * The stand of `declared` on its host `tags`, among every declaration of the package, in order,
- * with the types the package's declaration files give its members and the members its drawing
- * reads (`read`). What a parent of the package gives it is there only when there is some.
+ * with the types the package's declaration files give its members, the members its drawing reads
+ * (`read`), the parser that reads a part's expressions (`tools`) and its template's slots. What a
+ * parent of the package gives it, and what it needs beside it, are there only when there is some.
  */
 export function standOf(
   declared: Declared,
@@ -209,11 +390,16 @@ export function standOf(
   all: readonly Declared[],
   declarations: Declarations,
   read: ReadonlySet<string>,
+  tools: Tools,
+  slots: IrComponent['slots'],
 ): IrComponent['stand'] {
-  const defines = definesOf(declared, all, declarations);
-  const starts = startsOf(declared, declarations);
+  const thrown = thrownWithout(declared);
+  const defines = definesOf(declared, all, declarations, slots);
+  const starts = startsOf(declared, declarations, thrown);
   const asks = asksOf(declared, all, read);
-  const queried = queriedOf(declared, all, read);
+  const queried = queriedOf(declared, all, read, tools);
+  const requires = requiresOf(declared, all, thrown);
+  const refers = refersOf(declared, all, declarations, thrown);
   return {
     from: declared.from,
     opens: shownTags(tags).map((tag) => opening(declared.selector, tag)),
@@ -224,9 +410,12 @@ export function standOf(
       ]),
     ),
     inside: insideOf(declared, all),
+    ...(onTemplate(declared) ? { template: true as const } : {}),
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),
     ...(asks === null ? {} : { asks }),
     ...(queried === null ? {} : { queried }),
+    ...(requires === null ? {} : { requires }),
+    ...(Object.keys(refers).length === 0 ? {} : { refers }),
   };
 }

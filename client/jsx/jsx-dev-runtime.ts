@@ -2,7 +2,8 @@
 // it marks the elements written in the draft with their element id, then hands over to React.
 // The ids are read at each call from the map of the draft script the page shows (`__KITVAS_IDS__`):
 // one runtime in a draft's vendor part serves every build the page takes in place (ADR 0102), and
-// the frame sets the map of each script it takes (ADR 0103).
+// the frame sets the map of each script it takes (ADR 0103). On a catalog page `kit verify` opens
+// with the class probe, a component also gets its id as a class.
 
 import { Fragment, jsxDEV as reactJsxDEV } from 'react/jsx-dev-runtime';
 
@@ -27,6 +28,8 @@ type Scope = {
   __KITVAS_IDS__?: Record<string, string>;
   __KITVAS_KIT__?: Record<string, unknown>;
   __KITVAS_USAGE__?: Map<string, Usage>;
+  /** Set by a catalog page `kit verify` opens with the class probe (`client/frame/page/example.ts`). */
+  __KITVAS_CLASS_PROBE__?: boolean;
 };
 
 /** Props that React or kitvas set, not the draft. */
@@ -77,6 +80,17 @@ function recordUsage(id: string, type: unknown, props: Props): void {
   if (store.size < USAGE_LIMIT && !store.has(key)) store.set(key, { id, component, props: seen });
 }
 
+/**
+ * With the class probe on, a component (not a host element) also gets a class named by its id,
+ * beside the class the code gave it, so `kit verify` sees whether it reaches the page.
+ */
+function probeClass(type: unknown, given: unknown, id: string): Props {
+  if (scope.__KITVAS_CLASS_PROBE__ !== true || typeof type === 'string') return {};
+  // A class that is no string (a function of the component's state) stays the component's to read.
+  if (given !== undefined && typeof given !== 'string') return {};
+  return { className: given ? `${given} ${id}` : id };
+}
+
 export { Fragment };
 
 /**
@@ -89,7 +103,7 @@ export const jsxDEV: DevCall = (type, props, key, isStatic, source, self) => {
     const file = source.fileName.split('\\').join('/');
     const id = scope.__KITVAS_IDS__?.[`${file}:${source.lineNumber}:${source.columnNumber}`];
     if (id !== undefined) {
-      marked = { ...props, [ATTRIBUTE]: id };
+      marked = { ...props, [ATTRIBUTE]: id, ...probeClass(type, props.className, id) };
       recordUsage(id, type, props);
     }
   }

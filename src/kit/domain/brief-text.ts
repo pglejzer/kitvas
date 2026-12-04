@@ -94,7 +94,9 @@ function measuredLines(part: BriefPart): string[] {
   return Object.entries(part.drawn).flatMap(([title, measured]) => {
     const reads = part.component.examples.find((one) => one.title === title)?.mount.reads ?? [];
     const asked = (member: string): string[] => {
-      const names = reads.filter((read) => read.member === member).map((read) => read.as);
+      // A read on a component the template draws is no member of this one.
+      const own = reads.filter((read) => read.member === member && read.on === undefined);
+      const names = own.map((read) => read.as);
       return names.length === 0 ? [member] : names;
     };
     return members

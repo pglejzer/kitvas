@@ -129,6 +129,18 @@ export function styles(bound: Record<string, unknown>): CSSProperties {
   return out as CSSProperties;
 }
 
+/**
+ * What an outlet holds, drawn: an object the class built that names a class of \`copies\` (each with
+ * its copy) draws that copy; any other one that is no node draws nothing.
+ */
+export function held(value: unknown, copies: readonly (readonly [unknown, ElementType])[] = []): ReactNode {
+  if (typeof value === 'function') return null;
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || isValidElement(value)) return value as ReactNode;
+  const named = Object.values(value);
+  const copy = copies.find(([made]) => named.includes(made));
+  return copy === undefined ? null : createElement(copy[1]);
+}
+
 /** A value written into text: null and undefined are nothing. */
 export const text = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 

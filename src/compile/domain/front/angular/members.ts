@@ -403,6 +403,35 @@ export function constantsOf(text: string): Map<string, string> {
 }
 
 /**
+ * The functions a module declares at its top level that throw: one whose body holds a `throw`, and
+ * one that calls such a function, however far.
+ */
+export function throwersOf(text: string): string[] {
+  const bodies = new Map<string, string>();
+  for (const found of text.matchAll(/^function ([\w$]+)\([^)]*\) \{/gm)) {
+    const [head, name = ''] = found;
+    bodies.set(name, balancedAt(text, (found.index ?? 0) + head.length - 1));
+  }
+  const throwing = new Set(
+    [...bodies].flatMap(([name, body]) => (/\bthrow\b/.test(body) ? [name] : [])),
+  );
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const [name, body] of bodies) {
+      if (throwing.has(name)) continue;
+      const calls = [...throwing].some((one) =>
+        new RegExp(`(?<![\\w$.])${pattern(one)}\\(`).test(body),
+      );
+      if (calls) {
+        throwing.add(name);
+        grown = true;
+      }
+    }
+  }
+  return [...throwing];
+}
+
+/**
  * The tokens and classes a root provider gives, in `modules`: a token made with
  * `providedIn: 'root'` in its options, and a class declared injectable that way.
  */

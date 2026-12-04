@@ -1,9 +1,10 @@
 // The compiler over the project on disk (ADR 0112): the installed package and the packages it
 // depends on read as text, the Angular parser loaded only when a front end asks for it, and each
-// compiled view parsed once more, so one that does not parse is left out with all that draw it.
+// compiled view and carried script parsed once more, so a view that does not parse, or whose
+// carried class leads to a script that does not, is left out with all that draw it.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { posix, resolve, sep } from 'node:path';
 import {
   type AngularParser,
   type Compiled,
@@ -92,18 +93,55 @@ function parseError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Each view that does not parse, with the parser's message. esbuild loads on the first call. */
+/**
+ * The carried class of a view, `<Name>.carried.js`, whose imports lead to the carried code under
+ * `components/carried/`.
+ */
+const CLASS = /^components\/([^./]+)\.carried\.js$/;
+
+/** The carried file a carried file's import names, by its path from the kit's folder. */
+const importsOf = (path: string, text: string): string[] =>
+  [...text.matchAll(/^import [^'"]*from '(\.{1,2}\/[^']+)';$/gm)].map(([, spec = '']) =>
+    posix.normalize(posix.join(posix.dirname(path), spec)),
+  );
+
+/**
+ * Each view that does not parse, with the parser's message, and each whose carried class leads to
+ * carried code that does not parse. esbuild loads on the first call.
+ */
 export async function brokenViews(compiled: Compiled): Promise<Map<string, string>> {
   const broken = new Map<string, string>();
   const { transform } = await loadDep<Esbuild>('esbuild', defaultDepRoots());
+  const carried = new Map<string, string>();
+  const unread = new Map<string, string>();
   for (const file of compiled.files) {
     const name = VIEW.exec(file.path)?.[1];
-    if (name === undefined) continue;
+    const script = file.path.startsWith('components/') && file.path.endsWith('.js');
+    if (name === undefined && !script) continue;
+    if (script) carried.set(file.path, file.text);
     try {
-      await transform(file.text, { loader: 'tsx', logLevel: 'silent' });
+      await transform(file.text, { loader: script ? 'js' : 'tsx', logLevel: 'silent' });
     } catch (error) {
-      broken.set(name, parseError(error));
+      if (name === undefined) unread.set(file.path, parseError(error));
+      else broken.set(name, parseError(error));
     }
+  }
+  if (unread.size === 0) return broken;
+  const reaching = (path: string, seen: Set<string>): string | undefined => {
+    if (seen.has(path)) return undefined;
+    seen.add(path);
+    const why = unread.get(path);
+    if (why !== undefined) return `${path}: ${why}`;
+    for (const next of importsOf(path, carried.get(path) ?? '')) {
+      const found = reaching(next, seen);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  };
+  for (const path of carried.keys()) {
+    const name = CLASS.exec(path)?.[1];
+    const why = name === undefined ? undefined : reaching(path, new Set());
+    if (name !== undefined && why !== undefined && !broken.has(name)) broken.set(name, why);
   }
   return broken;
 }

@@ -13,6 +13,7 @@ export * from './app/detect.ts';
 export * from './app/generated.ts';
 export * from './app/load-kit.ts';
 export * from './app/merge-kit.ts';
+export type { NewBase } from './app/new-base.ts';
 export * from './app/new-kit.ts';
 export { type AddedImages, addImages, type SkippedImage } from './app/new-written-kit.ts';
 export * from './app/origins.ts';

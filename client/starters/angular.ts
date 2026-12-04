@@ -26,8 +26,8 @@ type Read = ReferenceExample['reads'][number];
  */
 type Stood = Standing | { why: string };
 type Standing = { host: Element; type: Core.Type<object> | undefined };
-/** The page's framework, its application, and the host of every example. */
-type Page = { core: typeof Core; app: Core.ApplicationRef; hosts: Element[] };
+/** The page's framework, its application, the package's modules, and the host of every example. */
+type Page = { core: typeof Core; app: Core.ApplicationRef; modules: Modules; hosts: Element[] };
 
 const WHY_MAX = 200;
 /** How many lists and objects a value may hold inside one another. */
@@ -110,24 +110,36 @@ function dataOf(value: unknown, depth: number): unknown {
   return data;
 }
 
+/** The items of an object that iterates (an array, a list a query keeps); null for any other. */
+const listOf = (value: unknown): unknown[] | null =>
+  typeof value === 'object' && value !== null && Symbol.iterator in value
+    ? Array.from(value as Iterable<unknown>)
+    : null;
+
 /**
- * The asked fields of a value, each nested by its path (`paths`): a field that is no data is left
- * out, and one the value lacks is null. `[]` in a path stands for each item of a list: the list
- * keeps each item picked so, and a path without it asks nothing of a list. NONE when nothing is.
+ * The asked fields of a value, each nested by its path (`paths`), a signal read by calling it: a
+ * field that is no data is left out, and one the value lacks is null. `[]` in a path stands for
+ * each item of a list, an array, or any other object that iterates when a path asks for its items:
+ * the list keeps each item picked so, and a path without it asks nothing of a list. NONE when
+ * nothing is.
  */
-function fieldsIn(value: unknown, paths: string[][]): unknown {
+function fieldsIn(core: typeof Core, read: unknown, paths: string[][]): unknown {
+  const value = core.isSignal(read) ? read() : read;
   if (paths.some((path) => path.length === 0)) return dataOf(value, DEPTH);
-  if (Array.isArray(value)) {
-    const each = paths.flatMap(([first, ...rest]) => (first === EACH ? [rest] : []));
+  const each = paths.flatMap(([first, ...rest]) => (first === EACH ? [rest] : []));
+  const items = Array.isArray(value) || each.length > 0 ? listOf(value) : null;
+  if (items !== null) {
     if (each.length === 0) return NONE;
-    const items = Array.from(value, (item: unknown) => fieldsIn(item, each));
-    return items.map((item) => (item === NONE ? null : item));
+    return items.map((item) => {
+      const inner = fieldsIn(core, item, each);
+      return inner === NONE ? null : inner;
+    });
   }
   const record = isRecord(value) ? value : {};
   const picked: Record<string, unknown> = {};
   for (const name of new Set(paths.map(([first = '']) => first))) {
     const rest = paths.flatMap(([first, ...more]) => (first === name ? [more] : []));
-    const inner = fieldsIn(record[name], rest);
+    const inner = fieldsIn(core, record[name], rest);
     if (inner !== NONE) picked[name] = inner;
   }
   return Object.keys(picked).length === 0 ? NONE : picked;
@@ -137,8 +149,8 @@ function fieldsIn(value: unknown, paths: string[][]): unknown {
  * Only the asked fields of a value that is no data as a whole (`fieldsIn`); an object with none
  * that is data is an object with nothing in it.
  */
-function pickedOf(value: object, fields: string[][]): unknown {
-  const picked = fieldsIn(value, fields);
+function pickedOf(core: typeof Core, value: object, fields: string[][]): unknown {
+  const picked = fieldsIn(core, value, fields);
   return picked === NONE && !Array.isArray(value) ? {} : picked;
 }
 
@@ -154,30 +166,48 @@ function memberOf(core: typeof Core, instance: object, { member, fields, args }:
     }
     const whole = dataOf(value, DEPTH);
     if (whole !== NONE || fields.length === 0 || typeof value !== 'object') return whole;
-    return value === null ? NONE : pickedOf(value, fields);
+    return value === null ? NONE : pickedOf(core, value, fields);
   } catch {
     // A member that throws when it is read is no data.
     return NONE;
   }
 }
 
-/** Each value asked of the component that stands on the root, by the name it is asked under. */
+/** The first instance of `type` an element of `elements` holds or stands inside, if any. */
+function instanceIn(page: Page, type: Standing['type'], elements: Element[]): object | undefined {
+  if (type === undefined) return undefined;
+  for (const one of elements) {
+    try {
+      const node = page.core.getDebugNode(one);
+      const found: unknown = node?.injector.get(type, null, { optional: true });
+      if (typeof found === 'object' && found !== null) return found;
+    } catch {
+      // An element the framework cannot answer for holds none.
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Each value asked of the component that stands on `root`, by the name it is asked under. A read
+ * of a component its template draws (`on`) is made on the first instance of that one in what the
+ * example drew (`drew`, each with all it holds).
+ */
 function valuesOf(
-  core: typeof Core,
-  type: Core.Type<object> | undefined,
-  root: Element,
+  page: Page,
+  type: Standing['type'],
+  [root, drew]: [Element, Element[]],
   reads: Read[],
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {};
-  let instance: object | null | undefined;
-  try {
-    instance = type && core.getDebugNode(root)?.injector.get(type, null, { optional: true });
-  } catch {
-    // The class is not on the root: nothing is read.
-  }
-  if (!instance) return values;
+  const own = instanceIn(page, type, [root]);
+  const inside = drew.flatMap((one) => [one, ...one.querySelectorAll('*')]);
   for (const read of reads) {
-    const value = memberOf(core, instance, read);
+    const { on } = read;
+    const nested = on && (page.modules[on.from]?.[on.name] as Standing['type']);
+    const instance = on === undefined ? own : instanceIn(page, nested, inside);
+    if (instance === undefined) continue;
+    const value = memberOf(page.core, instance, read);
     if (value !== NONE) values[read.as] = value;
   }
   return values;
@@ -250,7 +280,7 @@ function drawnOf(page: Page, example: ReferenceExample, stood: Stood): Reference
   if ('why' in stood) return { key, state: 'refused', why: stood.why };
   const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
   if (root === null) return partOf(page, example, [stood.type, undefined], [new Set(), stood.host]);
-  const values = valuesOf(page.core, stood.type, root, reads);
+  const values = valuesOf(page, stood.type, [root, [root]], reads);
   return { key, state: 'drawn', html: markupOf(root), values };
 }
 
@@ -276,7 +306,7 @@ function openedOf(
   if (drawn.length === 0) return { key, state: 'refused', why };
   const [first = '', ...others] = drawn.map((one) => markupOf(one));
   const html = [withMark(first, root.getAttribute(SCOPE_MARK) ?? ''), ...others].join('');
-  return { key, state: 'drawn', html, values: valuesOf(page.core, type, root, reads) };
+  return { key, state: 'drawn', html, values: valuesOf(page, type, [root, drawn], reads) };
 }
 
 /**
@@ -296,16 +326,6 @@ async function pressedOf(
   return openedOf(page, example, stood, [before, trigger], DREW_NOTHING);
 }
 
-/** Whether the element holds an instance of `type`, or stands inside one that does. */
-function holds(page: Page, one: Element, type: Core.Type<object>): boolean {
-  try {
-    return Boolean(page.core.getDebugNode(one)?.injector.get(type, null, { optional: true }));
-  } catch {
-    // An element the framework cannot answer for holds none.
-    return false;
-  }
-}
-
 /**
  * The outermost element new since `before`, in no example but `host`'s (null: in none), that holds
  * an instance of `type`: the first in the page's order, as one inside it comes after it.
@@ -321,8 +341,7 @@ function partIn(
     (one) =>
       !before.has(one) &&
       !others.some((other) => other.contains(one)) &&
-      type !== undefined &&
-      holds(page, one, type),
+      instanceIn(page, type, [one]) !== undefined,
   );
 }
 
@@ -346,7 +365,7 @@ function partOf(
           (one) => page.core.getDebugNode(one)?.componentInstance instanceof made,
         );
   const html = withMark(markupOf(part, holder), imports[0]?.name ?? '');
-  return { key, state: 'drawn', html, values: valuesOf(page.core, type, part, reads) };
+  return { key, state: 'drawn', html, values: valuesOf(page, type, [part, [part]], reads) };
 }
 
 /** Calls the method `method` of `instance` with `args`; false when it has none. */
@@ -438,6 +457,7 @@ export async function start(
   const page: Page = {
     core,
     app,
+    modules,
     hosts: mounted.flatMap(({ stood }) => (stood === null || 'why' in stood ? [] : [stood.host])),
   };
 

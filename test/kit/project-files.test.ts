@@ -78,6 +78,30 @@ test('installed packages: version and the names they depend on', () => {
   assert.deepEqual(files.packageDependencies('nope'), []);
 });
 
+test('packageStyles gives the .css files of an installed package, sorted, with their text', () => {
+  const dir = tempProject(
+    {
+      'node_modules/@acme/ui/themes/b.css': 'html { --a-x: 1px; }',
+      'node_modules/@acme/ui/themes/a.css': 'html { --a-x: 2px; }',
+      'node_modules/@acme/ui/index.css': '.a {}',
+      'node_modules/@acme/ui/index.js': 'export {};',
+      'node_modules/@acme/ui/node_modules/dep/dep.css': '.dep {}',
+      'themes/mine.css': '.mine {}',
+    },
+    { '@acme/ui': { version: '1.2.0' } },
+  );
+  const files = createProjectFiles(dir);
+  assert.deepEqual(files.packageStyles('@acme/ui'), [
+    { path: 'index.css', text: '.a {}' },
+    { path: 'themes/a.css', text: 'html { --a-x: 2px; }' },
+    { path: 'themes/b.css', text: 'html { --a-x: 1px; }' },
+  ]);
+  // A package that is not installed, and a name that is no package name, list nothing.
+  assert.deepEqual(files.packageStyles('nope'), []);
+  assert.deepEqual(files.packageStyles('@acme/ui/themes'), []);
+  assert.deepEqual(files.packageStyles('../themes'), []);
+});
+
 test('listFiles, size and readBytes stay inside the project', () => {
   const dir = tempProject({
     'shots/b.png': 'bb',

@@ -4,7 +4,14 @@
 
 import type { IrBinding, IrComponent } from '../ir.ts';
 import type { Measured } from './measured.ts';
-import { attributeValue, eventName, propNames, reactAttribute, reactEvent } from './names.ts';
+import {
+  attributeValue,
+  eventName,
+  inputKey,
+  propNames,
+  reactAttribute,
+  reactEvent,
+} from './names.ts';
 import { type Bound, type Emit, js, key, opens, PARENT, quote } from './view-script.ts';
 
 /** The note in the copy's code before what the package's own render measured: a fact, a default. */
@@ -93,11 +100,21 @@ export function fields(
     }
   if (attributes.length > 0) out.push(`...attrs({ ${attributes.join(', ')} })`);
 
+  // An input of a nested component the package's render held one value of in every example takes
+  // that value: the copy could not work it out (`nestedReads`).
+  const measuredInput = (source: string): string | undefined => {
+    const input = nestedInput(source);
+    if (nested === undefined || input === undefined) return undefined;
+    const name = inputKey(nested.name, input.name);
+    if (!Object.hasOwn(emit.held, name)) return undefined;
+    return `${MEASURED_NOTE} ${JSON.stringify(emit.held[name])}`;
+  };
   const properties: string[] = [];
   for (const binding of item.bound) {
     if (binding.target !== 'property') continue;
     const prop = nestedProp(binding.name);
-    if (prop !== undefined) out.push(`${key(prop)}: ${js(emit, binding.value)}`);
+    if (prop !== undefined)
+      out.push(`${key(prop)}: ${measuredInput(binding.name) ?? js(emit, binding.value)}`);
     else if (!directiveInput(emit, binding))
       properties.push(`${key(binding.name)}: ${js(emit, binding.value)}`);
   }

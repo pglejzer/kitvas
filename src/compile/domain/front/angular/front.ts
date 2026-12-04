@@ -8,6 +8,7 @@ import { type Head, headsOf, stylesHost } from '../../owners.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
 import { openedByCode } from './by-code.ts';
+import { carriedOf } from './carry/carry.ts';
 import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
 import { type Declared, holdsDeclarations, isSheet, readPackage } from './read-package.ts';
@@ -201,6 +202,8 @@ function componentOf(context: Context, declared: Declared): IrComponent {
       context.drawn.map((one) => one.declared),
       context.triggers.declarations,
       new Set(read.open.map((one) => one.name)),
+      context.tools,
+      read.slots,
     ),
   };
   if (!read.parts) return made;
@@ -231,15 +234,19 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     triggers: { drawn, declarations: declarationsOf(pkg.types) },
   };
   const made = drawn.map((one) => componentOf(context, one));
+  const byCode = openedByCode(made, drawn, pkg.services, context.triggers.declarations);
+  // The package's own class code answers each open member it can in the copies.
+  const carried = carriedOf([input.source, ...input.bases], byCode);
   return {
     source: { package: pkg.name, version: pkg.version },
     technology: 'angular',
     entries: pkg.entries,
-    components: openedByCode(made, drawn, pkg.services, context.triggers.declarations),
+    components: carried.components,
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),
     skipped: pkg.declared
       .filter((one) => one.selector === '' && !isSheet(one))
       .map((one) => ({ name: one.className, why: 'a base class with no selector' })),
+    ...(carried.files.length === 0 ? {} : { carried: carried.files }),
   };
 }
 

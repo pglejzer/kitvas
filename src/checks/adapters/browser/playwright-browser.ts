@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
+  CLASS_PROBE,
   KitvasError,
   loadDep,
   OPTION_PARAM,
@@ -161,6 +162,11 @@ function readMarks(): string[] {
     element.getAttribute('data-ks'),
   );
   return [...new Set(marks.filter((mark) => mark !== null))];
+}
+
+/** Runs in the page: the asked classes some element of the page has. */
+function readClasses(names: string[]): string[] {
+  return names.filter((name) => document.getElementsByClassName(name).length > 0);
 }
 
 /** Runs in the page: the mark `client/frame/page/example.ts` leaves after rendering an example. */
@@ -334,7 +340,7 @@ function createSession(
       }
     },
     async inspect(input: Inspect): Promise<InspectReport> {
-      const { page: file, search, theme, width, height, vars, fonts } = input;
+      const { page: file, search, theme, width, height, vars, fonts, classes } = input;
       const context = await browser.newContext({
         viewport: { width, height },
         deviceScaleFactor: 1,
@@ -344,6 +350,7 @@ function createSession(
         errors: [],
         failed: [],
         marks: [],
+        classes: [],
         vars: Object.fromEntries(vars.map((name) => [name, ''])),
         colors: Object.fromEntries(vars.map((name) => [name, null])),
         lengths: Object.fromEntries(vars.map((name) => [name, null])),
@@ -373,8 +380,13 @@ function createSession(
           theme === undefined
             ? ''
             : `${search === '' ? '?' : '&'}${OPTION_PARAM}${THEME_OPTION}=${encodeURIComponent(theme)}`;
+        // The class probe, when classes are asked about.
+        const probed =
+          classes === undefined ? '' : `${search + themed === '' ? '?' : '&'}${CLASS_PROBE}`;
         try {
-          await page.goto(`${pathToFileURL(file).href}${search}${themed}`, { waitUntil: 'load' });
+          await page.goto(`${pathToFileURL(file).href}${search}${themed}${probed}`, {
+            waitUntil: 'load',
+          });
         } catch (cause) {
           report.errors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
@@ -382,6 +394,7 @@ function createSession(
         await page.evaluate(settle);
         report.example = await page.evaluate(readExampleMark);
         report.marks = await page.evaluate(readMarks);
+        if (classes !== undefined) report.classes = await page.evaluate(readClasses, classes);
         if (vars.length > 0) Object.assign(report, await page.evaluate(readVars, vars));
         report.base = await readBase(page);
         if (fonts.length > 0) report.fonts = await drawnFonts(page, fonts);

@@ -5,8 +5,14 @@
 // what opening drew: its own element is its original, read on its own instance. An example a service
 // draws is not mounted: the service's method is given the example's text, or a component holding
 // it, and the original is the component's own element in what the service drew, with the holder
-// left out. A list whose items hold more than data keeps the fields the view reads of each item.
-// Needs Chrome, Edge or Chromium; skips when none starts.
+// left out. A list whose items hold more than data keeps the fields the view reads of each item,
+// also a list that iterates and is no array, a signal read by calling it. An input a template gives
+// a component it draws is read on that component's instance. An example stands where its code needs
+// it, as the compiler writes it: a directive that takes its template on a template its parent draws,
+// found by the mark on what it holds and read through that template; a part in a parent whose input
+// an attribute's text sets as the parent is made; a component holding the part it cannot start
+// without, or given by a reference the component its input needs. Needs Chrome, Edge or Chromium;
+// skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -21,7 +27,9 @@ import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/dr
 import { tempDir } from '../../helpers/tmp.ts';
 import { NO_BROWSER } from '../adapters/site.ts';
 import {
+  NO_CONTROL,
   NO_FIELD,
+  NO_PANEL,
   OPENERS,
   OPENERS_ENTRIES,
   openersProject,
@@ -114,6 +122,80 @@ const EXAMPLES: Opened[] = [
         [EACH, 'label'],
       ]),
     ],
+  },
+  // At rest: the steps are kept in a list that is no array, each step's kind in a signal.
+  {
+    key: 'TinySteps.1',
+    markup: `<wd-steps ${SCOPE_MARK}="TinySteps"></wd-steps>`,
+    imports: imported('TinySteps'),
+    reads: [
+      asked('_steps', [
+        [EACH, 'label'],
+        [EACH, 'kind'],
+      ]),
+    ],
+  },
+  // At rest: the cell the month gives the day it draws, read on the day; and an input of a
+  // component the month does not draw, which nothing answers.
+  {
+    key: 'TinyMonth.1',
+    markup: `<wd-month ${SCOPE_MARK}="TinyMonth"></wd-month>`,
+    imports: imported('TinyMonth'),
+    reads: [
+      asked('first'),
+      { ...asked('cell'), as: 'TinyDay.cell', on: { name: 'TinyDay', from: FROM } },
+      {
+        ...asked('label'),
+        as: 'TinyPickerPanel.label',
+        on: { name: 'TinyPickerPanel', from: FROM },
+      },
+    ],
+  },
+  // A label the tab draws where its own element stands: the mark is on what the label holds.
+  {
+    key: 'TinyTabLabel.1',
+    markup: `<wd-tab><ng-template wdTabLabel><div ${SCOPE_MARK}="TinyTabLabel">First</div></ng-template></wd-tab>`,
+    imports: imported('TinyTabLabel', 'TinyTab'),
+    reads: [asked('kind')],
+  },
+  // A cell in a column its attribute's text names, and in one a binding names.
+  {
+    key: 'TinyCell.1',
+    markup: `<div wdColumn="Tiny column"><wd-cell ${SCOPE_MARK}="TinyCell">Total</wd-cell></div>`,
+    imports: imported('TinyCell', 'TinyColumn'),
+    reads: [],
+  },
+  {
+    key: 'TinyCell.2',
+    markup: `<div [wdColumn]="'Tiny column'"><wd-cell ${SCOPE_MARK}="TinyCell">Total</wd-cell></div>`,
+    imports: imported('TinyCell', 'TinyColumn'),
+    reads: [],
+  },
+  // A field holding the control it cannot start without, given nothing, and one holding a text.
+  {
+    key: 'TinyField.1',
+    markup: `<wd-field ${SCOPE_MARK}="TinyField"><input wdInput></wd-field>`,
+    imports: imported('TinyField', 'TinyInput'),
+    reads: [],
+  },
+  {
+    key: 'TinyField.2',
+    markup: `<wd-field ${SCOPE_MARK}="TinyField">Name</wd-field>`,
+    imports: imported('TinyField'),
+    reads: [],
+  },
+  // A nav given the panel that stands after it by a reference, and one given none.
+  {
+    key: 'TinyNav.1',
+    markup: `<wd-nav [panel]="kvTinyNavPanel" ${SCOPE_MARK}="TinyNav">Links</wd-nav><wd-nav-panel #kvTinyNavPanel></wd-nav-panel>`,
+    imports: imported('TinyNav', 'TinyNavPanel'),
+    reads: [],
+  },
+  {
+    key: 'TinyNav.2',
+    markup: `<wd-nav ${SCOPE_MARK}="TinyNav">Links</wd-nav>`,
+    imports: imported('TinyNav'),
+    reads: [],
   },
 ];
 
@@ -259,4 +341,66 @@ test('a list whose items hold more than data keeps the fields the view reads of 
   assert.deepEqual(drawn(ran, 'TinyChoices.1').values, {
     _choices: [{ label: '9:00' }, { label: '10:00' }],
   });
+});
+
+test('a list that iterates and is no array keeps the fields the view reads of each item, a signal read by calling it', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.deepEqual(drawn(ran, 'TinySteps.1').values, {
+    _steps: [
+      { label: 'One', kind: 'number' },
+      { label: 'Two', kind: 'number' },
+    ],
+  });
+});
+
+test('an input a template gives a component it draws is read on that component, and one of a component it does not draw is not', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.deepEqual(drawn(ran, 'TinyMonth.1').values, { first: 3, 'TinyDay.cell': 2 });
+});
+
+test('a directive that takes its template is found by the mark on what it holds where its parent drew it, and read through that template', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values } = drawn(ran, 'TinyTabLabel.1');
+  assert.equal(unmarked(html, 'TinyTabLabel'), '<div>First</div>');
+  assert.deepEqual(values, { kind: 'label' });
+});
+
+test("an attribute's text sets a parent's input as the parent is made, ahead of the part inside it; a binding sets it too late", async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.equal(
+    unmarked(drawn(ran, 'TinyCell.1').html, 'TinyCell'),
+    '<wd-cell class="wd-column-Tiny-column">Total</wd-cell>',
+  );
+  assert.equal(found(ran, 'TinyCell.2').state, 'refused');
+});
+
+test('a component holding the part it cannot start without is drawn; one without it is refused with what it threw', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.match(drawn(ran, 'TinyField.1').html, /^<wd-field\b[\s\S]*<input\b/);
+  assert.deepEqual(found(ran, 'TinyField.2'), {
+    key: 'TinyField.2',
+    state: 'refused',
+    why: NO_CONTROL,
+  });
+});
+
+test('a component given the component its input needs by a reference to one beside it is drawn; one given none is refused', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.equal(
+    unmarked(drawn(ran, 'TinyNav.1').html, 'TinyNav'),
+    '<wd-nav><div class="wd-nav__links">Links</div></wd-nav>',
+  );
+  assert.deepEqual(found(ran, 'TinyNav.2'), { key: 'TinyNav.2', state: 'refused', why: NO_PANEL });
 });

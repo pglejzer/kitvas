@@ -9,7 +9,7 @@ import type {
   CompiledMount,
   CompiledRead,
 } from '../../../src/compile/domain/back/describe.ts';
-import { readsOf } from '../../../src/compile/domain/back/mount.ts';
+import { readsOf } from '../../../src/compile/domain/back/reads.ts';
 import type { IrComponent, IrExpr } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
 import {

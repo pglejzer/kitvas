@@ -189,10 +189,15 @@ function popupTitled(title: string): CompiledExample {
   return found;
 }
 
-test('opened, the mount also asks after the press each member the view reads that the look leaves out, states too', () => {
+test('the mount asks each state the view reads at rest too, and opened, each other member the look leaves out', () => {
   const read = (name: string) => ({ member: name, fields: [], args: null, as: name });
-  // At rest it asks only the member the look reads and nothing knows the value of.
-  assert.deepEqual(popupTitled('At rest').mount.reads, [read('_place')]);
+  // At rest: the member the look reads, then each state, which the package's code may set before
+  // its first draw.
+  assert.deepEqual(popupTitled('At rest').mount.reads, [
+    read('_place'),
+    read('_state'),
+    read('_busy'),
+  ]);
   assert.deepEqual(popupTitled('open').mount.reads, [
     read('_place'),
     read('_state'),

@@ -85,6 +85,32 @@ test('the ids are read at each call: the map a later draft script sets counts at
   }
 });
 
+test('with the class probe on, a component with an id also gets its id as a class', () => {
+  const scope = globalThis as Record<string, unknown>;
+  try {
+    scope.__KITVAS_CLASS_PROBE__ = true;
+    assert.equal(
+      html(el(Button, { children: 'Go' }, at(2, 3))),
+      '<button data-ks="a:main/Button" class="a:main/Button">Go</button>',
+    );
+    // The class the code gave is kept, the id beside it.
+    assert.equal(
+      html(el(Button, { className: 'wide', children: 'Go' }, at(2, 3))),
+      '<button class="wide a:main/Button" data-ks="a:main/Button">Go</button>',
+    );
+    // A host element and a component without an id get no class.
+    assert.equal(html(el('main', { children: 'x' }, at(1, 1))), '<main data-ks="a:main">x</main>');
+    assert.equal(html(el(Button, { children: 'Go' }, at(9, 9))), '<button>Go</button>');
+  } finally {
+    scope.__KITVAS_CLASS_PROBE__ = undefined;
+  }
+  // Twin: with the probe off, nothing but the id is added.
+  assert.equal(
+    html(el(Button, { className: 'wide', children: 'Go' }, at(2, 3))),
+    '<button class="wide" data-ks="a:main/Button">Go</button>',
+  );
+});
+
 test('kit components the draft renders are recorded with their plain props', () => {
   const scope = globalThis as Record<string, unknown>;
   scope.__KITVAS_KIT__ = { Button, ICONS: {} };

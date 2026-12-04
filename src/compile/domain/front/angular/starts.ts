@@ -1,16 +1,22 @@
-// What a class throws without when it starts, and the value its stand gives it: an input the
-// class's start asks for, read from the class's own code, and the simplest value of the type the
-// declaration files say the class reads it as. Read only: nothing of the package runs.
+// What a class throws without when it starts, and the value its stand gives it: the members the
+// class's start asks for, read from the class's own code, and for an input the simplest value of
+// the type the declaration files say the class reads it as. Read only: nothing of the package runs.
 
-import { balancedAt, pattern } from './members.ts';
+import { balancedAt, definitionOf, pattern } from './members.ts';
 import type { Declared } from './read-package.ts';
 import { type Declarations, memberType } from './trigger.ts';
 
-/** The hook the framework calls when a component starts, once its inputs are set. */
-const START = 'ngOnInit';
+/**
+ * The hooks the framework calls as a component starts: as its inputs are set, then once its inputs,
+ * content and view are.
+ */
+const STARTS = ['ngOnChanges', 'ngOnInit', 'ngAfterContentInit', 'ngAfterViewInit'];
 
-/** A list type, as one member of a union: `T[]`, `readonly Item<T>[]`. */
-const LIST = /^(?:readonly )?[\w$.]+(?:<.+>)?\[\]$/;
+/**
+ * A list type, or what iterates one, as one member of a union: `T[]`, `readonly Item<T>[]`,
+ * `Iterable<T>`.
+ */
+const LIST = /^(?:readonly )?[\w$.]+(?:<.+>)?\[\]$|^Iterable<.+>$/;
 
 /**
  * The members of a union type, split where `|` stands outside every bracket; the `>` of `=>`
@@ -83,34 +89,89 @@ function methodOf(bodies: string[], name: string): string {
   return '';
 }
 
+/** The members `text` reads, each getter or method of the class there with the members it reads. */
+function readIn(declared: Declared, text: string): string[] {
+  const read = (part: string): string[] =>
+    [...part.matchAll(/\bthis\.([\w$]+)/g)].map(([, name = '']) => name);
+  return read(text).flatMap((name) => {
+    const defined = definitionOf(declared.bodies, name) ?? '';
+    // A getter or a method opens a body on its first line; a field is a value.
+    return /\) \{$/.test(defined.split('\n')[0] ?? '') ? [name, ...read(defined)] : [name];
+  });
+}
+
 /**
- * The inputs the class throws without when it starts, in reading order: in its start hook and in
- * each method the hook calls on the class, one that holds a `throw`, each input it reads in the
- * test of an `if`.
+ * The input whose setter alone gives `field` a value: a field declared without one that no other
+ * code of the class assigns. Null for any other field.
  */
-function askedAtStart(declared: Declared): string[] {
-  const start = methodOf(declared.bodies, START);
-  const called = [...start.matchAll(/\bthis\.([\w$]+)\(/g)].map(([, name = '']) =>
-    methodOf(declared.bodies, name),
+function setterOf(declared: Declared, field: string): string | null {
+  const body = declared.bodies.join('\n');
+  if (!new RegExp(`^[ \\t]*${pattern(field)};$`, 'm').test(body)) return null;
+  const assigned = new RegExp(`\\bthis\\.${pattern(field)} = `, 'g');
+  const count = (code: string): number => code.match(assigned)?.length ?? 0;
+  const all = count(body);
+  const input = declared.inputs.find(
+    (one) => count(methodOf(declared.bodies, `set ${one.name}`)) === all,
   );
-  const inputs = new Set(declared.inputs.map((input) => input.name));
+  return all === 0 || input === undefined ? null : input.name;
+}
+
+/**
+ * The inputs `method` reads a member of through a field only that input's setter gives, never
+ * testing the field on its own first (`this.<field> &&`, `this.<field>?.`).
+ */
+function readThrough(declared: Declared, method: string): string[] {
+  const through = new Set(
+    [...method.matchAll(/\bthis\.([\w$]+)\.(?=[\w$])/g)].map(([, name = '']) => name),
+  );
+  return [...through].flatMap((field) =>
+    new RegExp(`\\bthis\\.${pattern(field)}(?![\\w$.])`).test(method)
+      ? []
+      : (setterOf(declared, field) ?? []),
+  );
+}
+
+/**
+ * The members the class throws without when it starts, in reading order. In each start hook and
+ * each method a hook calls on the class: each member the test of an `if` reads in one that holds a
+ * `throw`, each member a call of one of its module's functions that throw is given, and each input
+ * whose field it reads a member of before anything gives one (readThrough). A getter or a method
+ * read there stands for the members it reads too.
+ */
+export function thrownWithout(declared: Declared): string[] {
+  const throwing = declared.throwers.map((name) => new RegExp(`(?<![\\w$.])${pattern(name)}\\(`));
   const asked = new Set<string>();
-  for (const method of [start, ...called]) {
-    if (!/\bthrow\b/.test(method)) continue;
-    for (const [, test = ''] of method.matchAll(/\bif \((.*)\)/g))
-      for (const [, name = ''] of test.matchAll(/\bthis\.([\w$]+)/g))
-        if (inputs.has(name)) asked.add(name);
+  for (const hook of STARTS) {
+    const start = methodOf(declared.bodies, hook);
+    const called = [...start.matchAll(/\bthis\.([\w$]+)\(/g)].map(([, name = '']) =>
+      methodOf(declared.bodies, name),
+    );
+    for (const method of [start, ...called]) {
+      const tests = /\bthrow\b/.test(method)
+        ? [...method.matchAll(/\bif \((.*)\)/g)].map(([, test = '']) => test)
+        : [];
+      const given = method.split('\n').filter((line) => throwing.some((call) => call.test(line)));
+      for (const text of [...tests, ...given])
+        for (const name of readIn(declared, text)) asked.add(name);
+      for (const name of readThrough(declared, method)) asked.add(name);
+    }
   }
   return [...asked];
 }
 
 /**
- * The input the class throws without when it starts, with the simplest value of the type the
- * class reads it as: the first of them whose type has one. One only, as a class may also throw
- * when given more than one. Empty when there is none.
+ * The input the class throws without when it starts (`thrown`), with the simplest value of the
+ * type the class reads it as: the first of them whose type has one. One only, as a class may also
+ * throw when given more than one. Empty when there is none.
  */
-export function startsOf(declared: Declared, declarations: Declarations): Record<string, string> {
-  for (const name of askedAtStart(declared)) {
+export function startsOf(
+  declared: Declared,
+  declarations: Declarations,
+  thrown: readonly string[],
+): Record<string, string> {
+  const inputs = new Set(declared.inputs.map((input) => input.name));
+  for (const name of thrown) {
+    if (!inputs.has(name)) continue;
     const type = memberType(declared.className, name, declarations);
     const value = type === null ? null : simplestOf(type);
     if (value !== null) return { [name]: value };

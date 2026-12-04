@@ -1,10 +1,11 @@
 // What the package's own render holds the same in every example of a component, beside the
 // compiler's own drawing of each: a member's value at rest, a prop's value where the examples leave
-// it, and a class or an attribute of an element both sides draw at the same place, or that only
-// the elements a loop draws at one index hold there. Comments and text are no elements; an element
-// no node of the component draws (one of another component's template, drawn in place) has no
-// place. And what its instance held and its elements held once opened, for the copy's open state,
-// past the one element the package's code moved, if it moved one.
+// it, a member every part its code keeps held alike, and a class or an attribute of an element both
+// sides draw at the same place, or that only the elements a loop draws at one index hold there.
+// Comments and text are no elements; an element no node of the component draws (one of another
+// component's template, drawn in place) has no place. And what its instance held and its elements
+// held once opened, for the copy's open state, past the one element the package's code moved, if
+// it moved one.
 
 import { type IrBinding, type IrComponent, type IrNode, OPEN_PROP, placesOf } from '../ir.ts';
 import { selectorsOf } from '../owners.ts';
@@ -13,6 +14,7 @@ import { literal } from './at-rest.ts';
 import { elementsOf, endOf, type Part, rootOf } from './markup.ts';
 import { openMembers } from './names.ts';
 import { ITEM_MARK, PLACE_MARK, REFLECTED, SCOPE_MARK } from './original.ts';
+import { keptCalls } from './reads.ts';
 import { openedParts } from './view.ts';
 import { MEASURED_NOTE } from './view-fields.ts';
 
@@ -234,7 +236,8 @@ function sorted(value: unknown): unknown {
   return Object.fromEntries(entries.map(([key, inner]) => [key, sorted(inner)]));
 }
 
-const same = (one: unknown, other: unknown): boolean =>
+/** Whether two values hold the same data, whatever the order of their keys. */
+export const same = (one: unknown, other: unknown): boolean =>
   JSON.stringify(sorted(one)) === JSON.stringify(sorted(other));
 
 /** What every other example's instance held with the same data as the first's, in its order. */
@@ -360,6 +363,41 @@ export function measuredProps(component: IrComponent, examples: Measuring[]): Ir
     return { ...prop, initial: noted(each[0]), byTag };
   });
   return { ...component, props };
+}
+
+/** Each item's own field `name`; null when one is no object or lacks it. */
+function fieldsAt(items: unknown[], name: string): unknown[] | null {
+  const values: unknown[] = [];
+  for (const item of items) {
+    if (typeof item !== 'object' || item === null || !Object.hasOwn(item, name)) return null;
+    values.push(Reflect.get(item, name));
+  }
+  return values;
+}
+
+/**
+ * `component` with what the parts its code keeps (`stand.queried`) held alike in the package's own
+ * render, for its copy: each member the look calls on a part (`keptCalls`) that every part of every
+ * example held, with the same value. Nothing when the package did not draw every example, or drew
+ * no part. The copy's kept part gives what a draft gives it ahead of these (`keptOf`).
+ */
+export function measuredKept(component: IrComponent, examples: Measuring[]): IrComponent {
+  const { queried } = component.stand;
+  if (queried === undefined || examples.some(({ drawn }) => drawn === undefined)) return component;
+  const items: unknown[] = examples.flatMap(({ drawn }) => {
+    const list: unknown = drawn?.values[queried.member];
+    // An example whose list was not read holds no value of any member.
+    return Array.isArray(list) ? list : [undefined];
+  });
+  const held: Record<string, string> = {};
+  for (const name of keptCalls(component)) {
+    const values = fieldsAt(items, name);
+    const [first] = values ?? [];
+    if (values !== null && values.length > 0 && values.every((one) => same(one, first)))
+      held[name] = noted(first);
+  }
+  if (Object.keys(held).length === 0) return component;
+  return { ...component, stand: { ...component.stand, queried: { ...queried, held } } };
 }
 
 /**

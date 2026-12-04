@@ -1,0 +1,65 @@
+// The framework's few objects a carried class reads, on the kit's class runtime
+// (`back/carried/runtime.ts`): the text of `components/carried/framework.js`. A carried module takes
+// each by its framework name from there; any other export of the framework is not carried.
+
+/** Each export of the framework the runtime stands in for, by its name: the runtime's name. */
+const STAND_INS: Record<string, string> = {
+  inject: 'reach',
+  signal: 'cell',
+  computed: 'derived',
+  input: 'given',
+  model: 'twoWay',
+  output: 'sender',
+  effect: 'after',
+  EventEmitter: 'Emitter',
+  InjectionToken: 'Token',
+  ElementRef: 'HOST',
+  ChangeDetectorRef: 'REDRAW',
+  DOCUMENT: 'PAGE',
+  booleanAttribute: 'flag',
+  numberAttribute: 'count',
+};
+
+/**
+ * The hooks the framework calls, by when: once its inputs change, as it starts (before its first
+ * drawing), once it is drawn, and as it ends.
+ */
+export const HOOKS = {
+  changes: 'ngOnChanges',
+  start: ['ngOnInit', 'ngAfterContentInit'],
+  shown: ['ngAfterViewInit'],
+  end: 'ngOnDestroy',
+};
+
+/**
+ * The framework's values a class reads at their defaults, two functions that only pass on, and a
+ * forward reference, worked out where it is read.
+ */
+const OWN = [
+  "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
+  "export const LOCALE_ID = new Token('LOCALE_ID', { factory: () => 'en-US' });",
+  'export const makeEnvironmentProviders = (providers) => providers;',
+  'export const forwardRef = (refer) => refer();',
+  'export const untracked = (read) => read();',
+];
+
+/** Every name of the framework `framework.js` offers. */
+export const CARRIED_NAMES = new Set([
+  ...Object.keys(STAND_INS),
+  ...OWN.map((line) => /^export const (\w+)/.exec(line)?.[1] ?? ''),
+]);
+
+/** The text of `framework.js`, which imports the runtime from `runtime`. */
+export function frameworkText(runtime: string): string {
+  const used = [...new Set([...Object.values(STAND_INS), 'Token'])].sort();
+  const offered = Object.entries(STAND_INS).map(([name, own]) => `${own} as ${name}`);
+  return [
+    "// Written by kitvas: the framework's objects a carried class reads, on the kit's runtime.",
+    `import { ${used.join(', ')} } from '${runtime}';`,
+    '',
+    `export { ${offered.join(', ')} };`,
+    ...OWN,
+    `export const hooks = ${JSON.stringify(HOOKS)};`,
+    '',
+  ].join('\n');
+}

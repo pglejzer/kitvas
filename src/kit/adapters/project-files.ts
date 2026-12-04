@@ -184,6 +184,22 @@ export function createProjectFiles(project: string): ProjectSetup {
       const version = packageJson(name)?.version;
       return typeof version === 'string' && version !== '' ? version : undefined;
     },
+    packageStyles(name) {
+      const dir = packageJson(name) === undefined ? undefined : packageDirFrom(root, name);
+      if (dir === undefined) return [];
+      const found: string[] = [];
+      walkUnder(dir, '', { skip: new Set(['node_modules']), dots: false, cap: Infinity }, found);
+      return found
+        .filter((path) => path.endsWith('.css'))
+        .sort((a, b) => (a < b ? -1 : Number(a > b)))
+        .flatMap((path) => {
+          try {
+            return [{ path, text: readFileSync(join(dir, path), 'utf8') }];
+          } catch {
+            return [];
+          }
+        });
+    },
     packageDependencies(name) {
       const pkg = packageJson(name);
       if (!pkg) return [];

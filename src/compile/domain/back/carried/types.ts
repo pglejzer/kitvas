@@ -1,0 +1,43 @@
+// The types of what a kit's copies carry: the kit's type check reads these and never the scripts,
+// which have no types (`components/carried/runtime.d.ts`, `components/<Name>.carried.d.ts`).
+
+/** The types of the class runtime (`CLASS_RUNTIME`). */
+export const CLASS_RUNTIME_TYPES = `// Written by the compiler on every run; do not edit.
+import type { ReactElement, ReactNode } from 'react';
+
+/** A class of the package a copy carries (<Name>.carried.js). */
+export type Carried = {
+  make: () => object;
+  hooks: { changes: string; start: string[]; shown: string[]; end: string };
+  providers: (() => unknown)[];
+  /** The classes of the package its class names: what something it builds may name to be drawn. */
+  parts: readonly unknown[];
+};
+
+/** The instance of a copy's carried class, kept across its renders; null when it did not start. */
+export declare function useCarried(
+  carried: Carried,
+  tag: string,
+  inputs: Record<string, unknown>,
+  events: Record<string, unknown>,
+): object | null;
+
+/** The copy's element: each part drawn inside it finds the copy's instance as a parent. */
+export declare function asParent(instance: object | null, element: ReactElement): ReactElement;
+
+/** What a slot of a copy's view draws, as the content of the copy's instance. */
+export declare function projected(instance: object | null, value: ReactNode): ReactNode;
+
+/** Each member of fallback as the instance answers it, or as fallback holds it when it cannot. */
+export declare function carry<T extends object>(instance: object | null, fallback: T): T;
+`;
+
+/** The types of `components/<Name>.carried.js`. */
+export const CARRIED_TYPES = [
+  '// Written by the compiler on every run; do not edit.',
+  "import type { Carried } from './carried/runtime';",
+  '',
+  'declare const carried: Carried;',
+  'export default carried;',
+  '',
+].join('\n');

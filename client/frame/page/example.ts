@@ -5,8 +5,10 @@
 // whether the example was shown and how tall the page is, so the page can size the frame. The
 // studio never sends an example frame anything, so nothing here listens. A kit with themes shows
 // the one `?opt-theme=<id>` names, else its default (ADR 0114): its choice on the root, its
-// attributes on the root and the body, before the example renders in it.
+// attributes on the root and the body, before the example renders in it. An address with
+// `CLASS_PROBE` turns the JSX runtime's class probe on, for `kit verify`'s step `render`.
 
+import { CLASS_PROBE } from '../../../src/shared/values/class-probe.ts';
 import {
   choiceFromQuery,
   type DraftOption,
@@ -134,6 +136,10 @@ export const exampleMark = (shown: boolean): 'shown' | 'failed' => (shown ? 'sho
 
 export function startExample({ keys, render, themes }: ExampleInput): void {
   const key = chosenExample(location.search, keys);
+  // `kit verify` asks the JSX runtime for the class probe before the example renders.
+  if (new URLSearchParams(location.search).has(CLASS_PROBE)) {
+    (globalThis as { __KITVAS_CLASS_PROBE__?: boolean }).__KITVAS_CLASS_PROBE__ = true;
+  }
   const theme = themes === undefined ? undefined : showTheme(themes);
   const shown = key !== undefined && renderSafely(render, key, theme);
   document.documentElement.dataset.example = exampleMark(shown);

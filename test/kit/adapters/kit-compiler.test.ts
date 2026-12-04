@@ -86,3 +86,17 @@ test('a view that does not parse is left out with the error itself, not the head
   assert.ok(!why.startsWith('Transform failed'), why);
   assert.match(why.split('\n')[0] ?? '', /Expected/);
 });
+
+test('a view whose carried class leads to carried code that does not parse is left out, with that file named', async () => {
+  const compiled = compiledOf([component('Select'), component('Chip')]);
+  const carried = [
+    {
+      path: 'components/Select.carried.js',
+      text: "import { Select as Made } from './carried/tiny/select.js';\n\nexport default { make: () => new Made() };\n",
+    },
+    { path: 'components/carried/tiny/select.js', text: 'class Select {\n' },
+  ];
+  const broken = await brokenViews({ ...compiled, files: [...compiled.files, ...carried] });
+  assert.match(broken.get('Select') ?? '', /^components\/carried\/tiny\/select\.js: /);
+  assert.equal(broken.has('Chip'), false);
+});

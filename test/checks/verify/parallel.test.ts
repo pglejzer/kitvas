@@ -132,6 +132,7 @@ async function render(limit: number) {
       { name: 'Button', path: 'components.0' },
       { name: 'TextField', path: 'components.1' },
     ],
+    components: [],
     tokens: [FONT],
     limit,
     progress: heard.progress,

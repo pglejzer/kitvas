@@ -168,12 +168,22 @@ test('a written component that keeps its element id off the page fails render (W
 
     const forwarding = await verify(projectKits(dir), kitId, dir);
     assert.equal(forwarding.steps.render, 'passed', JSON.stringify(forwarding.issues));
+    // Each component put the class it was given on the page, so its entry now lists className.
+    const written = JSON.parse(readFileSync(kitJson, 'utf8')) as {
+      components: { styling?: string[] }[];
+    };
+    assert.deepEqual(
+      written.components.map((component) => component.styling),
+      [['className'], ['className'], ['className'], ['className']],
+    );
 
     const heading = join(kitDir, 'components', 'Heading.tsx');
     writeFileSync(heading, readFileSync(heading, 'utf8').replace(' {...rest}', ''));
     const dropping = await verify(projectKits(dir), kitId, dir);
+    // The class it is given went with the rest of its props.
     assert.deepEqual(renderIssues(dropping), [
       ['components.3', 'kitIssue.restNotForwarded', 'Heading'],
+      ['components.3', 'kitIssue.classNotTaken', 'Heading'],
     ]);
     assert.equal(dropping.steps.render, 'failed');
   } finally {

@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { CompiledExample, CompiledMount } from '../../../src/compile/domain/back/describe.ts';
-import { readsOf } from '../../../src/compile/domain/back/mount.ts';
+import { readsOf } from '../../../src/compile/domain/back/reads.ts';
 import type { IrComponent, IrExpr, IrNode } from '../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../src/compile/index.ts';
 import {
@@ -196,6 +196,17 @@ const mountIn = (name: string, title: string): CompiledMount | undefined =>
 const imported = (...names: string[]): CompiledMount['imports'] =>
   names.map((name) => ({ name, from: ENTRY }));
 
+/** What a picker's open example asks of the panel it draws: the field its view reads of its picker. */
+const PANEL_READS: CompiledMount['reads'] = [
+  {
+    member: 'picker',
+    fields: [['label']],
+    args: null,
+    as: 'PickerPanel.picker',
+    on: { name: 'PickerPanel', from: ENTRY },
+  },
+];
+
 test('an example its own method opens stands after the trigger that registers it, marked with the method, and nothing is pressed', () => {
   assert.deepEqual(
     examplesIn('Picker').map((example) => example.title),
@@ -208,7 +219,8 @@ test('an example its own method opens stands after the trigger that registers it
     // The component first, then the trigger that registers it.
     imports: imported('Picker', 'PickerField'),
     frame: ['', ''],
-    reads: [],
+    // The panel its open state draws is read on its own instance.
+    reads: PANEL_READS,
   });
 });
 
@@ -218,7 +230,7 @@ test('a trigger that is a component stands with the parts it holds, as the packa
       '<wd-range-field [rangePicker]="kvOpened"><input wdStart><input wdEnd></wd-range-field><wd-range-picker #kvOpened data-kv-open="open" data-kv-scope="RangePicker"></wd-range-picker>',
     imports: imported('RangePicker', 'RangeField', 'RangeStart', 'RangeEnd'),
     frame: ['', ''],
-    reads: [],
+    reads: PANEL_READS,
   });
 });
 

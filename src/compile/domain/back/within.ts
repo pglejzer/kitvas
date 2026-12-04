@@ -1,7 +1,8 @@
 // What the package's code puts on the inner elements of a part where a parent draws it, the same
 // in every example of the parent: found in the parent's drawing by what each element is (its tag
-// and its own static classes), never by order, so what no template draws pairs with nothing. The
-// part's copy draws it only inside that parent, which names itself to it.
+// and its own static classes), never by order, so what no template draws pairs with nothing. And
+// what the part's instance held there, member by member, where that differs from what it held
+// standing alone. The part's copy draws both only inside that parent, which names itself to it.
 
 import type { IrComponent, IrNode } from '../ir.ts';
 import { placesOf } from '../ir.ts';
@@ -14,13 +15,22 @@ import {
   keyOf,
   type Measured,
   nodesOf,
+  same,
   unbound,
 } from './measured.ts';
-import type { Catalog } from './names.ts';
+import { type Catalog, inputKey, openMembers } from './names.ts';
 import { SCOPE_MARK } from './original.ts';
 
-/** What a parent's every example holds on the inner elements of a part it draws (`withinOf`). */
-export type Within = { parent: string; part: string; facts: Fact[] };
+/**
+ * What a parent's every example holds on the inner elements of a part it draws, and what the part's
+ * instance held there by member (`withinOf`).
+ */
+export type Within = {
+  parent: string;
+  part: string;
+  facts: Fact[];
+  members: Record<string, unknown>;
+};
 
 type PartNode = Extract<IrNode, { kind: 'component' }>;
 
@@ -83,7 +93,9 @@ function innerFacts(
  * What `parent`'s every example (`drawn`, by index) holds on the inner elements of each part it
  * draws (`innerFacts`), an attribute as `counting` counts it by `named`, beyond what each one's
  * node binds (`unbound`) and the part's own facts (`measured`). A part several nodes draw holds
- * what it holds under every one.
+ * what it holds under every one. And each member the part's view reads and does not call that its
+ * instance held alike in every example of the parent (`nestedReads`, in the parent's `measured`),
+ * where that differs from what it held alike standing alone, or it held nothing alike there.
  */
 export function withinOf(
   parent: IrComponent,
@@ -108,6 +120,17 @@ export function withinOf(
     const found = unbound({ members: {}, nodes: nodesOf(each) }, part)?.nodes ?? [];
     const own = measured.get(name)?.nodes ?? [];
     const facts = beyond(new Map(found.map((fact) => [keyOf(fact), fact])), own);
-    return facts.length === 0 ? [] : [{ parent: parent.name, part: name, facts }];
+    const held = measured.get(parent.name)?.members ?? {};
+    const alone = measured.get(name)?.members ?? {};
+    const members = Object.fromEntries(
+      [...openMembers(part)].flatMap(([member, { called }]): [string, unknown][] => {
+        const key = inputKey(name, member);
+        if (called || !Object.hasOwn(held, key)) return [];
+        const kept = Object.hasOwn(alone, member) && same(alone[member], held[key]);
+        return kept ? [] : [[member, held[key]]];
+      }),
+    );
+    if (facts.length === 0 && Object.keys(members).length === 0) return [];
+    return [{ parent: parent.name, part: name, facts, members }];
   });
 }

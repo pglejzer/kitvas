@@ -7,6 +7,7 @@ import {
   exampleMark,
   startExample,
 } from '../../../../client/frame/page/example.ts';
+import { CLASS_PROBE } from '../../../../src/shared/values/class-probe.ts';
 
 const KEYS = ['Button.1', 'Button.2', 'Dialog.1'];
 
@@ -44,6 +45,32 @@ test('the page is marked with what happened to its example, without a studio aro
   // An example the bundle does not hold is never rendered, and that is a failure too.
   assert.deepEqual(startOn('?example=Nope.1', true), { mark: 'failed', asked: [] });
   assert.deepEqual(startOn('', true), { mark: 'failed', asked: [] });
+});
+
+test('the class probe is on when the example renders only when the address asks for it', () => {
+  const scope = globalThis as unknown as Record<string, unknown>;
+  const probed = (search: string): unknown => {
+    let seen: unknown;
+    const before = { location: scope.location, document: scope.document };
+    scope.location = { search, hash: '' };
+    scope.document = { documentElement: { dataset: {} } };
+    try {
+      startExample({
+        keys: KEYS,
+        render() {
+          seen = scope.__KITVAS_CLASS_PROBE__;
+          return true;
+        },
+      });
+    } finally {
+      scope.location = before.location;
+      scope.document = before.document;
+      scope.__KITVAS_CLASS_PROBE__ = undefined;
+    }
+    return seen;
+  };
+  assert.equal(probed(`?example=Button.1&${CLASS_PROBE}`), true);
+  assert.equal(probed('?example=Button.1'), undefined);
 });
 
 test('the example in the address is chosen when the bundle holds it', () => {

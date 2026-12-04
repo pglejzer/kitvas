@@ -111,5 +111,12 @@ const wrapped = (tags: string[], inner: string): string =>
 export const placed = (tag: string, markup: string): string =>
   wrapped(AROUND.get(tag) ?? [], markup);
 
-/** Text, as markup, inside the parts an element of `tag` holds text in. */
-export const held = (tag: string, text: string): string => wrapped(WITHIN.get(tag) ?? [], text);
+/**
+ * Text, as markup, inside the parts an element of `tag` holds text in. Markup that opens with an
+ * element `tag` keeps (a row's cell) needs none.
+ */
+export function held(tag: string, text: string): string {
+  const first = /^<([\w-]+)/.exec(text)?.[1];
+  const kept = first !== undefined && !refusedIn(tag, first);
+  return kept ? text : wrapped(WITHIN.get(tag) ?? [], text);
+}

@@ -1,0 +1,168 @@
+// The package's own class code carried into the copies: which open members a class's code answers,
+// and the files of that code, one per module of the package, beside the framework's stand-ins on
+// the kit's runtime and what the root of every copy gives. The package is invented.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { angularPackage } from '../../../../../src/compile/domain/front/angular/front.ts';
+import {
+  RAIL,
+  STEPPER,
+  STEPPER_EXPORTS,
+  STEPPER_LINES,
+  STEPPER_MODULE,
+} from '../../../helpers/carried-package.ts';
+import {
+  componentIn,
+  declaration,
+  drawn,
+  irOfPackage,
+  modulesOf,
+  packageOf,
+} from '../../../helpers/inline-package.ts';
+import { parser } from '../../../helpers/tiny-ir.ts';
+
+const IR = irOfPackage(STEPPER);
+
+/** The text of a carried file of the IR, which must be there. */
+function carriedFile(path: string): string {
+  const found = IR.carried?.find((file) => file.path === path);
+  assert.ok(found, `${path} is carried`);
+  return found.text;
+}
+
+test("the open members a class's own code answers are carried; one that reads a package not installed beside it, or a field no code of its class sets, is not", () => {
+  const stepper = componentIn(IR, 'TinyStepper');
+  const open = new Set(stepper.open.map((entry) => entry.name));
+  for (const name of ['_label', '_count', '_ticks', '_far', '_pending'])
+    assert.ok(open.has(name), `${name} is open`);
+  assert.deepEqual([...(stepper.carried?.members ?? [])].sort(), ['_count', '_label', '_ticks']);
+  assert.deepEqual(componentIn(IR, 'TinyBadge').carried?.members, ['_text']);
+  assert.match(
+    stepper.carried?.text ?? '',
+    /^import \{ TinyStepper as Made \} from '\.\/carried\/wd-stepper\/fesm2022\/wd-stepper\.js';$/m,
+  );
+});
+
+test('a member that reads a field something outside its class fills, however far, is not carried; one that reads an input is', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyRange',
+      'Component',
+      [
+        ...drawn(
+          'wd-range',
+          '<span class="wd-range-gap" [class.wd-range-hidden]="_hidden()">{{ _named() }}</span>',
+        ),
+        'inputs: { gap: "gap" }',
+      ],
+      [
+        'gap;',
+        '_start;',
+        'get empty() {',
+        '  return this._start ? this._start.isEmpty() : false;',
+        '}',
+        '_hidden() {',
+        '  const empty = this.empty;',
+        '  return empty;',
+        '}',
+        '_named() {',
+        '  const gap = this.gap;',
+        "  return gap + '!';",
+        '}',
+      ],
+    ),
+  ];
+  const range = componentIn(irOfPackage(packageOf('wd-range', lines, ['TinyRange'])), 'TinyRange');
+  const open = new Set(range.open.map((entry) => entry.name));
+  for (const name of ['_hidden', '_named']) assert.ok(open.has(name), `${name} is open`);
+  assert.deepEqual(range.carried?.members, ['_named']);
+});
+
+test('a field a content query of its class fills is carried, and the class keeps its queries and providers', () => {
+  const ir = irOfPackage(RAIL);
+  assert.deepEqual(componentIn(ir, 'TinyRail').carried?.members, ['_count']);
+  const text =
+    ir.carried?.find((file) => file.path === 'components/carried/wd-rail/fesm2022/wd-rail.js')
+      ?.text ?? '';
+  assert.match(
+    text,
+    /static \$queries = \(\) => \(\[\{ propertyName: "_knob", first: true, predicate: TINY_KNOB/,
+  );
+  assert.match(
+    text,
+    /static \$providers = \(\) => \(\[\{ provide: TINY_KNOB, useExisting: TinyKnob \}\]\);/,
+  );
+  assert.doesNotMatch(text, /ɵɵngDeclare/);
+});
+
+test("a name from a package installed beside it whose modules are not read is taken from it as the package's code takes it", () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { Stream } from 'tiny-streams';",
+    "import * as ops from 'tiny-streams/ops';",
+    declaration(
+      'class TinyFeed',
+      'Component',
+      drawn('wd-feed', '<span class="wd-feed-last">{{ _last() }}</span>'),
+      [
+        '_changes = new Stream();',
+        '_last() {',
+        '  const changes = this._changes;',
+        '  return ops.latest(changes);',
+        '}',
+      ],
+    ),
+  ];
+  const ir = angularPackage.ir(
+    { source: packageOf('wd-feed', lines, ['TinyFeed']), bases: [modulesOf('tiny-streams', {})] },
+    parser,
+  );
+  assert.deepEqual(componentIn(ir, 'TinyFeed').carried?.members, ['_last']);
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-feed.js'))?.text ?? '';
+  assert.match(module, /^import \{ Stream \} from 'tiny-streams';$/m);
+  assert.match(module, /^import \* as ops from 'tiny-streams\/ops';$/m);
+  assert.doesNotMatch(module, /\$absent;$/m);
+});
+
+test('the carried code is a file per module of the package, beside the stand-ins and the root', () => {
+  assert.deepEqual(
+    IR.carried?.map((file) => file.path),
+    ['components/carried/framework.js', 'components/carried/root.js', STEPPER_MODULE],
+  );
+});
+
+test("a module's file takes the runtime and the framework's stand-ins, marks what is not carried, and leaves out the framework's own statics", () => {
+  const text = carriedFile(STEPPER_MODULE);
+  assert.match(
+    text,
+    /^import \{ \$absent, \$done, \$fail, \$field, \$settle, \$step, \$value \} from '\.\.\/\.\.\/runtime\.js';$/m,
+  );
+  const framework = /^import \{ ([^}]*) \} from '\.\.\/\.\.\/framework\.js';$/m.exec(text)?.[1];
+  assert.deepEqual(framework?.split(', ').sort(), ['InjectionToken', 'inject', 'signal']);
+  assert.match(text, /^const remoteCount = \$absent;$/m);
+  assert.match(text, /^const WD_PAD = \$value\(\(\) => \(4\)\);$/m);
+  assert.match(text, /_count = \$field\(this, "_count", \(\) => \(signal\(2\)\)\);/);
+  // The start hook runs a step at a time: a step that fails loses what it sets.
+  assert.match(
+    text,
+    /\$step\(\); try \{ this\._count\.set\(this\._count\(\) \+ 3\); \} catch \{ \$fail\(\); \} finally \{ \$done\(this, \["_count"\]\); \}/,
+  );
+  assert.doesNotMatch(text, /ɵ|\bi0\b/);
+});
+
+test("the root gives the package's root classes, then what each provider function that takes nothing gives", () => {
+  const text = carriedFile('components/carried/root.js');
+  const from = "'\\./wd-stepper/fesm2022/wd-stepper\\.js'";
+  assert.match(text, new RegExp(`^import \\{ TinyLabels as \\$p0 \\} from ${from};$`, 'm'));
+  assert.match(text, new RegExp(`^import \\{ provideTinyClock as \\$p1 \\} from ${from};$`, 'm'));
+  assert.match(text, /^export const providers = \[\(\) => \$p0, \(\) => \$p1\(\)\];$/m);
+});
+
+test('a module that does not import the framework as a build writes it carries nothing', () => {
+  const lines = STEPPER_LINES.filter((line) => !line.startsWith('import '));
+  const ir = irOfPackage(packageOf('wd-stepper', lines, STEPPER_EXPORTS));
+  assert.equal(ir.carried, undefined);
+  assert.equal(componentIn(ir, 'TinyStepper').carried, undefined);
+});

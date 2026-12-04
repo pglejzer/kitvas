@@ -14,18 +14,27 @@ import type { Declared } from './read-package.ts';
 export type Trigger = NonNullable<IrComponent['stand']['trigger']>;
 
 /**
- * A class's or an interface's head: the types it extends, those it implements, and the names in
- * the type arguments it gives them (`extends Base<Field<D>>` gives `Field`, `D`).
+ * A class's or an interface's head: the types it extends, those it implements, the names in the
+ * type arguments it gives them (`extends Base<Field<D>>` gives `Field`, `D`), and whether it takes
+ * type parameters of its own (`class A<T>`).
  */
 type Head = {
   kind: 'class' | 'interface';
   extended: string[];
   implemented: string[];
   given: string[];
+  typed: boolean;
 };
 
-/** What the declaration files say: each type's head, and each class's body, by name. */
-export type Declarations = { heads: Map<string, Head>; bodies: Map<string, string> };
+/**
+ * What the declaration files say: each type's head, each class's body, and each type alias's text,
+ * by name.
+ */
+export type Declarations = {
+  heads: Map<string, Head>;
+  bodies: Map<string, string>;
+  aliases: Map<string, string>;
+};
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g;
 
@@ -78,19 +87,24 @@ function ownParameters(rest: string): number {
 
 /** A class's or an interface's head (`class A<T> extends B implements C, D`), up to its body. */
 const HEAD = /^(?:export )?(?:declare )?(?:abstract )?(class|interface) ([\w$]+)([^{]*)\{/gm;
+/** A type alias on one line (`type Rows<T> = readonly T[] | Source<T>;`): its name and its text. */
+const ALIAS = /^(?:export )?(?:declare )?type ([\w$]+)(?:<[^=]*>)? = ([^;]+);$/gm;
 
 /**
  * Each class and interface of the declaration files: the types it extends and those it implements,
- * the names in the type arguments it gives them, and its body, up to the line that closes it (the
- * files close a top-level declaration at the line's start). A name declared both ways is a class.
+ * the names in the type arguments it gives them, whether it takes type parameters, and its body,
+ * up to the line that closes it (the files close a top-level declaration at the line's start). A
+ * name declared both ways is a class. And each type alias, with its text.
  */
 export function declarationsOf(texts: string[]): Declarations {
   const heads = new Map<string, Head>();
   const bodies = new Map<string, string>();
+  const aliases = new Map<string, string>();
   for (const text of texts) {
     for (const head of text.matchAll(HEAD)) {
       const [whole, kind = '', name = '', rest = ''] = head;
-      const heritage = rest.slice(ownParameters(rest));
+      const parameters = ownParameters(rest);
+      const heritage = rest.slice(parameters);
       const [extending = '', implementing = ''] = outer(heritage).split(/\bimplements\b/);
       const known = heads.get(name);
       heads.set(name, {
@@ -101,14 +115,29 @@ export function declarationsOf(texts: string[]): Declarations {
         ],
         implemented: [...(known?.implemented ?? []), ...namesIn(implementing)],
         given: [...(known?.given ?? []), ...namesInside(heritage)],
+        typed: parameters > 0 || known?.typed === true,
       });
       const start = (head.index ?? 0) + whole.length;
       const end = text.indexOf('\n}', start);
       bodies.set(name, text.slice(start, end < 0 ? text.length : end));
     }
+    for (const [, name = '', type = ''] of text.matchAll(ALIAS)) aliases.set(name, type.trim());
   }
-  return { heads, bodies };
+  return { heads, bodies, aliases };
 }
+
+/**
+ * A type that names an alias, alone or with type arguments, as the alias's text (`Rows<T>` is
+ * `readonly T[] | Source<T>`); any other type as it is.
+ */
+export function unaliased(type: string, { aliases }: Declarations): string {
+  const name = outer(type).trim();
+  return (/^[\w$]+$/.test(name) ? aliases.get(name) : undefined) ?? type;
+}
+
+/** True when the class or interface `name` takes type parameters of its own (`class A<T>`). */
+export const typed = (name: string, { heads }: Declarations): boolean =>
+  heads.get(name)?.typed === true;
 
 /** `name` and each type `next` gives of a head reached, however far up. */
 function reached(

@@ -25,6 +25,7 @@ import {
   type LoadedKit,
   listKits,
   loadKit,
+  type NewBase,
   newCompiledKit,
   newKit,
   outdatedComponents,
@@ -87,6 +88,8 @@ export type KitView =
       skipped: { file: string; reason: string }[];
       /** `code:npm:<package>`: the compile that wrote the kit at once. */
       compiled?: CompileReport;
+      /** `code:npm:<package>`: the theme sheet the base took (null: the package has none) and its tokens. */
+      base?: NewBase;
     }
   | ({ view: 'scan' } & ScanResult)
   | ({ view: 'crop' } & CropResult)
@@ -130,6 +133,12 @@ function hostOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** What the base took from the package, or that the package has no theme sheet. */
+function renderBase(base: NewBase, t: Translate): string {
+  if (base.theme === null) return t('kits.new.noTheme');
+  return t('kits.new.base', { theme: base.theme, tokens: base.tokens });
 }
 
 function renderView(data: KitView, t: Translate): string {
@@ -225,6 +234,7 @@ function renderView(data: KitView, t: Translate): string {
         ...data.skipped.map((item) =>
           t('kits.new.skipped', { file: item.file, reason: t(item.reason) }),
         ),
+        ...(data.base === undefined ? [] : [renderBase(data.base, t)]),
         ...(data.compiled === undefined ? [] : [renderCompile(data.id, data.compiled, t)]),
       ].join('\n');
     case 'compile':

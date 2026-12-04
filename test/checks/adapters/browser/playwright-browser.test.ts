@@ -4,12 +4,14 @@
 // test/fixtures/checks/ (read its README). Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { PageFacts } from '../../../../src/checks/domain/page/facts.ts';
 import type { PageReport } from '../../../../src/checks/domain/page/page.ts';
 import type { BrowserSession, Pass } from '../../../../src/checks/ports/browser.ts';
-import { PLUGIN_ROOT } from '../../../../src/shared/index.ts';
+import { CLASS_PROBE, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
+import { tempDir } from '../../../helpers/tmp.ts';
 import { NO_BROWSER, openSession } from '../site.ts';
 
 const TEST_MS = 120_000;
@@ -164,6 +166,33 @@ test('a console error written as a format string is reported with its arguments 
   const report = await inspect('page-no-base.html');
   if (report === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(report.errors, ['Invalid prop `size` supplied to `Select`.']);
+});
+
+test('the classes asked about are read on a page opened with the class probe', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'probe.html');
+  // One class is the page's own; the other is drawn only when the address asks for the probe.
+  const probe = JSON.stringify(CLASS_PROBE);
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root">',
+      '<span class="Card.1:Card">Card</span><b id="probed">Tag</b>',
+      '</div><script>',
+      `if (new URLSearchParams(location.search).has(${probe})) {`,
+      "  document.getElementById('probed').className = 'Tag.1:Tag';",
+      '}',
+      '</script></body></html>',
+    ].join('\n'),
+  );
+  const asked = { page, search: '?example=Card.1', width: 1280, height: 800, vars: [], fonts: [] };
+  const probed = await look({ ...asked, classes: ['Card.1:Card', 'Tag.1:Tag', 'Gone.1:Gone'] });
+  assert.deepEqual(probed.classes, ['Card.1:Card', 'Tag.1:Tag']);
+  // Twin: nothing asked about, nothing read.
+  assert.deepEqual((await look(asked)).classes, []);
 });
 
 test("the catalog's own body rule is not the kit's margin; a page sheet that sets it is", {

@@ -168,6 +168,39 @@ test('`kit new --from code:npm:` compiles the installed package into the kit at 
   assert.match(h.out.at(-1) ?? '', /^Created kit "ng-two" from @acme\/ng 3\.1\.0 in /);
 });
 
+test('`kit new --from code:npm:` says which theme sheet the base took, or that the package has none', async () => {
+  const theme = `node_modules/${PACKAGE}/themes/a.css`;
+  const packages = { [PACKAGE]: { version: VERSION }, ...REACT };
+  const themed = kitCli(
+    tempProject({ [theme]: 'html { --acme-primary: #0b57d0; }' }, packages),
+    fakeCompiler(handCompiled()),
+  );
+  assert.equal(await themed.run('new', KIT_ID, '--from', `code:npm:${PACKAGE}`, '--json'), 0);
+  const data = themed.data() as Extract<KitView, { view: 'new' }>;
+  assert.deepEqual(data.base, { theme, tokens: 1 });
+  assert.equal(await themed.run('new', 'ng-two', '--from', `code:npm:${PACKAGE}`), 0);
+  assert.ok(
+    (themed.out.at(-1) ?? '')
+      .split('\n')
+      .includes(`Base from the package's theme sheet ${theme}: 1 token(s) and a page sheet.`),
+  );
+
+  const bare = kitCli(tempProject({}, packages), fakeCompiler(handCompiled()));
+  assert.equal(await bare.run('new', KIT_ID, '--from', `code:npm:${PACKAGE}`, '--json'), 0);
+  assert.deepEqual((bare.data() as Extract<KitView, { view: 'new' }>).base, {
+    theme: null,
+    tokens: 0,
+  });
+  assert.equal(await bare.run('new', 'ng-two', '--from', `code:npm:${PACKAGE}`), 0);
+  assert.ok(
+    (bare.out.at(-1) ?? '')
+      .split('\n')
+      .includes(
+        'The package ships no theme sheet: the tokens, the theme and the page sheet are still to be written.',
+      ),
+  );
+});
+
 /** The lines of the last answer after its first, the counts. */
 const afterCounts = (out: string[]): string[] => (out.at(-1) ?? '').split('\n').slice(1);
 

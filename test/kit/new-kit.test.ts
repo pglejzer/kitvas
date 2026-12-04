@@ -4,10 +4,18 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitWriter } from '../../src/kit/adapters/folder-writer.ts';
 import { createProjectFiles } from '../../src/kit/adapters/project-files.ts';
-import { loadKit, type NewKitDeps, newCompiledKit, newKit } from '../../src/kit/index.ts';
+import {
+  compileKit,
+  loadKit,
+  type NewKitDeps,
+  newCompiledKit,
+  newKit,
+  tokenSheet,
+} from '../../src/kit/index.ts';
 import type { KitCompiler } from '../../src/kit/ports/kit-compiler.ts';
 import { KitvasError, projectKitsDir } from '../../src/shared/index.ts';
 import {
+  compileDeps,
   drawAll,
   fakeCompiler,
   fakeReference,
@@ -305,4 +313,123 @@ test('a new kit of a package takes the facts of its run in its first compile', a
   // The pass with the package's drawing is the package's compiler too, never the first answer again.
   assert.equal(compiler.calls.filter((call) => call.drawn !== undefined).length, 1);
   assert.equal(created.compiled.measured, 1);
+});
+
+const PKG = `node_modules/${PACKAGE}`;
+const LIGHT = `html {
+  --acme-sys-primary: #0b57d0;
+  --acme-sys-on-primary: #ffffff;
+  --acme-sys-gap: 8px;
+  --acme-sys-body-font: Inter, sans-serif;
+}
+`;
+const DARK = LIGHT.replace('#0b57d0', () => '#a8c7fa');
+const PLAIN = '.acme-button { color: #0b57d0; }\n';
+
+/** A package with a plain sheet, two theme sheets, one in its own node_modules and one no import can name. */
+const WITH_THEMES = {
+  [`${PKG}/base.css`]: PLAIN,
+  [`${PKG}/themes/b-dark.css`]: DARK,
+  [`${PKG}/themes/a-light.css`]: LIGHT,
+  [`${PKG}/themes/0 odd.css`]: LIGHT,
+  [`${PKG}/node_modules/dep/themes/a.css`]: DARK,
+};
+
+const baseKit = (project: string) =>
+  readKitJson(project, 'ng') as {
+    source: { styles: string[] };
+    runtime: { styles: { files: string[]; imports: string[] } };
+    tokens: unknown;
+  };
+
+const readKitFile = (project: string, path: string): string =>
+  readFileSync(join(projectKitsDir(project), 'ng', ...path.split('/')), 'utf8');
+
+test('kit new writes the base of a package that ships theme sheets: the first one by path, its tokens and a page sheet', async () => {
+  const project = tempProject(WITH_THEMES, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiled = handCompiled();
+  const reference = fakeReference(drawAll(compiled));
+  const created = await newCompiledKit(
+    { ...compiledDeps(project, fakeCompiler(compiled)), reference },
+    'ng',
+    NG,
+  );
+  const theme = `${PKG}/themes/a-light.css`;
+  const page = '.kitvas/kits/ng/styles/page.css';
+  assert.deepEqual(created.base, { theme, tokens: 4 });
+
+  const kit = baseKit(project);
+  assert.deepEqual(kit.source.styles, [
+    theme,
+    page,
+    '.kitvas/kits/ng/styles/compiled/Typography.css',
+  ]);
+  assert.deepEqual(kit.runtime.styles.imports, [theme]);
+  assert.deepEqual(kit.runtime.styles.files, ['styles/page.css', 'styles/compiled/Typography.css']);
+  assert.deepEqual(kit.tokens, {
+    file: 'json/tokens.json',
+    format: 'dtcg-2025.10',
+    cssVars: { prefix: '--acme-sys-', map: 'json/css-var-map.json' },
+  });
+  assert.deepEqual(JSON.parse(readKitFile(project, 'json/tokens.json')), {
+    color: {
+      $type: 'color',
+      primary: { $value: { colorSpace: 'srgb', components: [0.043137, 0.341176, 0.815686] } },
+      'on-primary': { $value: { colorSpace: 'srgb', components: [1, 1, 1] } },
+    },
+    space: { $type: 'dimension', gap: { $value: { value: 8, unit: 'px' } } },
+    font: { $type: 'fontFamily', 'body-font': { $value: ['Inter', 'sans-serif'] } },
+  });
+  assert.deepEqual(JSON.parse(readKitFile(project, 'json/css-var-map.json')), {
+    'color.primary': '--acme-sys-primary',
+    'color.on-primary': '--acme-sys-on-primary',
+    'space.gap': '--acme-sys-gap',
+    'font.body-font': '--acme-sys-body-font',
+  });
+  assert.equal(
+    readKitFile(project, 'styles/page.css'),
+    'body {\n  margin: 0;\n  font-family: var(--acme-sys-body-font);\n}\n',
+  );
+
+  // The kit loads whole, its tokens follow the theme, and the package's run draws on the same page.
+  const loaded = loadKit(layeredStore(project), 'ng');
+  assert.deepEqual(loaded.issues, []);
+  assert.equal(loaded.tokens.length, 4);
+  assert.match(tokenSheet(loaded), /--kit-color-primary: var\(--acme-sys-primary, #0b57d0\);/);
+  assert.deepEqual(reference.requests[0]?.styles, [theme, page]);
+});
+
+test('kit new writes no base for a package that ships no theme sheet, and says so', async () => {
+  const files = { [`${PKG}/base.css`]: PLAIN, [`${PKG}/themes/x.css`]: 'html { color: red; }' };
+  const project = tempProject(files, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const created = await newCompiledKit(
+    compiledDeps(project, fakeCompiler(handCompiled())),
+    'ng',
+    NG,
+  );
+  assert.deepEqual(created.base, { theme: null, tokens: 0 });
+  const kit = baseKit(project);
+  assert.deepEqual(kit.source.styles, ['.kitvas/kits/ng/styles/compiled/Typography.css']);
+  assert.deepEqual(kit.runtime.styles.imports, []);
+  assert.deepEqual(kit.runtime.styles.files, ['styles/compiled/Typography.css']);
+  assert.deepEqual(kit.tokens, { file: 'json/tokens.json', format: 'dtcg-2025.10' });
+  assert.equal(readKitFile(project, 'json/tokens.json'), '{}\n');
+  const dir = join(projectKitsDir(project), 'ng');
+  assert.equal(existsSync(join(dir, 'json', 'css-var-map.json')), false);
+  assert.equal(existsSync(join(dir, 'styles', 'page.css')), false);
+});
+
+test('kit compile never writes or changes the base', async () => {
+  const project = tempProject(WITH_THEMES, { [PACKAGE]: { version: VERSION }, ...REACT });
+  const compiled = handCompiled();
+  await newCompiledKit(compiledDeps(project, fakeCompiler(compiled)), 'ng', NG);
+  const dir = join(projectKitsDir(project), 'ng');
+  // The person's own base: another page sheet, other tokens, no map.
+  const mine = { 'styles/page.css': 'body { margin: 8px; }\n', 'json/tokens.json': '{}\n' };
+  for (const [path, text] of Object.entries(mine)) writeText(join(dir, ...path.split('/')), text);
+  const before = baseKit(project);
+
+  await compileKit(compileDeps(project, fakeCompiler(compiled)), 'ng');
+  assert.deepEqual(baseKit(project), before);
+  for (const [path, text] of Object.entries(mine)) assert.equal(readKitFile(project, path), text);
 });

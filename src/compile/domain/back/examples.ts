@@ -6,12 +6,13 @@
 import { type IrComponent, OPEN_PROP } from '../ir.ts';
 import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
-import { type Drawn, type Measuring, measuredProps } from './measured.ts';
+import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
 import { type CompiledMount, type Given, mountOf, partsGiven, partsHeld } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { label, lookProps, propNames, slotProp } from './names.ts';
 import type { Filled } from './original.ts';
 import { escapeText, NOT_FILLED, originalOf } from './original.ts';
+import { rowsWritten } from './rows.ts';
 import { takesChildren } from './view.ts';
 
 /** The compiler's own examples of one component at most: the judge's time is the limit. */
@@ -121,13 +122,15 @@ export function measuredBy(
 /**
  * The component as every drawing of it draws it (its own originals, its view, and the originals of
  * the others that draw it): each prop starts at what the package's render gave it where its
- * examples leave it (`measuredProps`). `drawn` gives what the package drew of each, by its index.
+ * examples leave it (`measuredProps`), and each part its code keeps holds what every part held
+ * alike there (`measuredKept`). `drawn` gives what the package drew of each, by its index.
  */
 export function copyOf(
   component: IrComponent,
   drawn: (index: number) => Drawn | undefined,
 ): IrComponent {
-  return measuredProps(component, measuredBy(component, drawn));
+  const examples = measuredBy(component, drawn);
+  return measuredKept(measuredProps(component, examples), examples);
 }
 
 /**
@@ -155,7 +158,9 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
  * package drew of each, by its index. The originals draw the component as the catalog gives it
  * (`copyOf`); the code and the mounts stay as the source makes them. A component whose content is
  * made of its parts (`partsHeld`) holds each, at rest, in its slot. One a parent of the package
- * fills with three of a part (`partsGiven`) holds them in place of its text, each with its own.
+ * fills with a part (`partsGiven`: three, or the one it cannot start without) holds them in place
+ * of its text, each with its own; one that draws rows from definitions holds the rows its run
+ * draws, written out in the slots of their outlets (`rowsWritten`).
  */
 export function examplesOf(
   component: IrComponent,
@@ -197,8 +202,11 @@ export function examplesOf(
       return [slot, own.html ?? ''];
     }),
   );
-  const parts = byParent === null ? null : partsOf(byParent, catalog);
   const examples = variants.slice(0, MOST).map(({ title, values, tag }, index): Example => {
+    const shownAs = tag ?? component.host.tags[0] ?? 'div';
+    const rows =
+      byParent === null ? null : rowsWritten(component, all, catalog, byParent.texts, shownAs);
+    const parts = byParent === null || rows !== null ? null : partsOf(byParent, catalog);
     const props = [
       ...(tag === null ? [] : [` tag=${JSON.stringify(tag)}`]),
       // In braces a value is a JavaScript string: a quote or a backslash in it stays the value.
@@ -207,10 +215,11 @@ export function examplesOf(
           ` ${names.get(member) ?? member}${value === true ? '' : `={${JSON.stringify(value)}}`}`,
       ),
       ...holds.map(({ slot, part }) => ` ${slotProp(slot)}={<${part.name} />}`),
+      rows?.props ?? '',
     ].join('');
-    const shownAs = tag ?? component.host.tags[0] ?? 'div';
     const own = textOf(values);
-    const filled: Filled = { values, tag, children: parts?.html ?? escapeText(own), slots };
+    const children = rows?.children.html ?? parts?.html ?? escapeText(own);
+    const filled: Filled = { values, tag, children, slots: { ...slots, ...rows?.slots } };
     const original = originalOf(copy, filled, catalog, given?.[title] ?? {}, false);
     // The text stands in the parts each place of the default slot needs; the original held it
     // there. Places that need different parts can hold no one text.
@@ -219,7 +228,7 @@ export function examplesOf(
     // The package's own markup holds the same content as the copy; `mountOf` writes the parts a
     // parent gives.
     const content = own === '' || split ? '' : held(place, own);
-    const shown = parts?.code ?? content;
+    const shown = rows?.children.code ?? parts?.code ?? content;
     const element = shown === '' ? `<${name}${props} />` : `<${name}${props}>${shown}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
@@ -229,7 +238,7 @@ export function examplesOf(
       imports: [
         name,
         ...holds.map(({ part }) => part.name),
-        ...(byParent === null ? [] : [byParent.part.name]),
+        ...(rows?.imports ?? (byParent === null ? [] : [byParent.part.name])),
       ],
       original: split || original.html === null ? null : placed(shownAs, original.html),
       notCompared: split

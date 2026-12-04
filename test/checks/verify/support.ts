@@ -244,6 +244,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // A page that sets the body's margin and font, so only a test of the base says otherwise.
   base: { margin: true, font: true },
   marks: [],
+  classes: [],
   fonts: {},
   ...over,
 });
@@ -253,14 +254,17 @@ export type FakeInspector = {
   asked: Inspect[];
 };
 
-/** Answers by the query (`?example=Button.1`); a query without an answer is a clean, shown page. */
+/**
+ * Answers by the query (`?example=Button.1`); a query without an answer is a clean, shown page,
+ * where every class asked about reached an element.
+ */
 export function fakeInspector(answers: Record<string, Partial<InspectReport>> = {}): FakeInspector {
   const asked: Inspect[] = [];
   return {
     asked,
     async inspect(input) {
       asked.push(input);
-      return report(answers[input.search]);
+      return report({ classes: [...(input.classes ?? [])], ...answers[input.search] });
     },
   };
 }

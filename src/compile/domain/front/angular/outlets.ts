@@ -25,12 +25,17 @@ export function sourced(walk: Walk, ast: AST): { inner: AST; source: string } {
     : { inner: ast, source: '' };
 }
 
+type SlotNode = Extract<IrNode, { kind: 'slot' }>;
+
+/** An outlet's slot node, its directive's attribute, and how many slots stood before it. */
+export type Outlet = { attribute: string; node: SlotNode; at: number };
+
 /**
  * Rule 10: an outlet with nothing else on it (`<ng-container cellOutlet>`, a nameless
- * `<ng-template portalOutlet>`) is where the parent's content is drawn: the default slot, marked
- * as an outlet, as what stands inside the element is never drawn there. It is a directive's
- * attribute, no input of it is bound there, and its class injects ViewContainerRef. Null for
- * anything else.
+ * `<ng-template portalOutlet>`) is where the parent's content is drawn: a slot, marked as an
+ * outlet, as what stands inside the element is never drawn there (`outletSlots`). It is a
+ * directive's attribute, no input of it is bound there, and its class injects ViewContainerRef.
+ * Null for anything else.
  */
 export function outletSlot(
   walk: Walk,
@@ -41,9 +46,34 @@ export function outletSlot(
   const [only] = attributes;
   if (more > 0 || attributes.length !== 1 || only === undefined) return null;
   if (!walk.matchers.outlet(tag, only)) return null;
-  if (!walk.slots.some((slot) => slot.select === null))
-    walk.slots.push({ name: null, select: null, outlet: true });
-  return [plain(walk, { kind: 'slot', name: null, fallback: [] })];
+  const node = plain<SlotNode>(walk, { kind: 'slot', name: null, fallback: [] });
+  walk.outlets.push({ attribute: only, node, at: walk.slots.length });
+  return [node];
+}
+
+/**
+ * The slots of the outlets of a template read whole. The outlets of one directive are the default
+ * slot, where the first stands, unless the content took it before. The outlets of several are each
+ * a slot of its own, named for its directive's attribute, as each draws only what the parent
+ * builds there.
+ */
+export function outletSlots(walk: Walk): void {
+  const [first] = walk.outlets;
+  if (first === undefined) return;
+  const firsts = walk.outlets.filter(
+    (one, at) => walk.outlets.findIndex((other) => other.attribute === one.attribute) === at,
+  );
+  if (firsts.length === 1) {
+    const taken = walk.slots.findIndex((slot) => slot.select === null);
+    if (taken >= 0 && taken < first.at) return;
+    if (taken >= 0) walk.slots.splice(taken, 1);
+    walk.slots.splice(first.at, 0, { name: null, select: null, outlet: true });
+    return;
+  }
+  for (const one of walk.outlets) one.node.name = one.attribute;
+  // From the last, so each earlier place stays where it was.
+  for (const { attribute, at } of firsts.reverse())
+    walk.slots.splice(at, 0, { name: attribute, select: null, outlet: true });
 }
 
 /**

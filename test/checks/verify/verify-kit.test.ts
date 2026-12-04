@@ -13,10 +13,14 @@ import {
   verifyKit,
 } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
+import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
+import { createLayeredKitStore } from '../../../src/kit/adapters/layered-store.ts';
+import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import { type FlatToken, loadKit } from '../../../src/kit/index.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
-import { catalogDir, KitvasError } from '../../../src/shared/index.ts';
-import { copyKit, FIXTURE_KITS, tinyKitJson } from '../../helpers/kit/kits.ts';
+import { catalogDir, KitvasError, projectKitsDir } from '../../../src/shared/index.ts';
+import { builtinKits, copyKit, FIXTURE_KITS, tinyKitJson } from '../../helpers/kit/kits.ts';
+import { fixtureProject, removeFixture } from '../../helpers/kit/projects.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 import { keptLog } from '../fixes/support.ts';
 import {
@@ -142,6 +146,8 @@ test('with a browser all steps run: one build, one session, every example opened
       vars: [],
       // The first family of the kit's font token, asked on the first page.
       fonts: ['Inter'],
+      // The class of each component the example writes.
+      classes: ['Button.1:Button'],
     },
   ]);
   assert.deepEqual(
@@ -576,4 +582,49 @@ test('an example that names a helper and an icon of the package is typed with th
   // The helper comes from the kit's entry, the icon from the package, as in the catalog.
   assert.ok(text.includes('import { formatLabel } from "@kit";\n'), text);
   assert.ok(text.includes('import { GearGlyph } from "@acme/glyphs";\n'), text);
+});
+
+test('an entry whose component takes a class gets className in kit.json, and nothing else changes', async () => {
+  const { dir, kitId } = fixtureProject('acme-npm');
+  try {
+    const kitJson = join(projectKitsDir(dir), kitId, 'kit.json');
+    const json = JSON.parse(readFileSync(kitJson, 'utf8')) as {
+      components: Record<string, unknown>[];
+    };
+    const [button, field, badge] = json.components;
+    assert.ok(button && field && badge);
+    // The fake page shows every class it is asked about: each of the three takes one.
+    field.styling = ['style'];
+    delete badge.styling;
+    writeFileSync(kitJson, JSON.stringify(json, null, 2));
+    const shop = workshop({ browser: fakeBrowser() });
+    shop.deps.kits = createLayeredKitStore(builtinKits(), {
+      dir,
+      store: createFolderKitStore(projectKitsDir(dir)),
+    });
+    shop.deps.kitWriter = createFolderKitWriter(projectKitsDir(dir));
+    shop.deps.projectFiles = (project) => createProjectFiles(project);
+    const file = await verifyKit(shop.deps, kitId, dir);
+    assert.equal(file.steps.render, 'passed', JSON.stringify(file.issues));
+    // Added after what the entry lists, nothing taken away; Button listed it already.
+    field.styling = ['style', 'className'];
+    badge.styling = ['className'];
+    assert.equal(readFileSync(kitJson, 'utf8'), `${JSON.stringify(json, null, 2)}\n`);
+    // The answer is the kit's as it is now: drafts and the studio take it as current.
+    assert.equal(file.hash, loadKit(shop.deps.kits, kitId).hash);
+  } finally {
+    removeFixture(dir);
+  }
+});
+
+test("a built-in kit's kit.json is never written, though one of its components takes a class", async () => {
+  // Icon lists no styling, and the fake page shows the class of its example.
+  const written: string[] = [];
+  const shop = workshop({ kitsRoot: twoExamples(), browser: fakeBrowser() });
+  shop.deps.kitWriter.writeText = (_id, path) => {
+    written.push(path);
+  };
+  const file = await verifyKit(shop.deps, 'tiny', shop.project);
+  assert.equal(file.steps.render, 'passed');
+  assert.deepEqual(written, []);
 });

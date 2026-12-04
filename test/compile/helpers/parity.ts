@@ -1,11 +1,12 @@
 // The copy of an example, drawn as a page draws it (the compiled files and the example bundled by
-// esbuild, drawn by React's server renderer), and a comparison of two markups that holds them to
+// esbuild, drawn by React's server renderer, or by React in a real page), and a comparison of two markups that holds them to
 // what a page shows: the same elements, attributes, classes and text, in any order of attributes.
 
 import { posix } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import type { Plugin } from 'esbuild';
 import type { FunctionComponent } from 'react';
+import type { BrowserSession } from '../../../src/checks/ports/browser.ts';
 import type { Compiled, CompiledExample } from '../../../src/compile/domain/back/describe.ts';
 import { loadDep, PLUGIN_ROOT } from '../../../src/shared/index.ts';
 
@@ -43,26 +44,35 @@ type Box = {
   document: { createElement: (tag: string) => Record<string, unknown> };
 };
 
-/** Serves the entry and the compiled files from memory; a file the kit lacks fails the bundle. */
-function compiledFiles(compiled: Compiled, entry: string): Plugin {
+/**
+ * Serves the entry and the compiled files from memory; a file the kit lacks fails the bundle. A
+ * package is the page's own (`bundled`), or this process's, left to `require`.
+ */
+function compiledFiles(compiled: Compiled, entry: string, bundled: boolean): Plugin {
   const files = new Map(compiled.files.map((file) => [file.path, file.text]));
   return {
     name: 'compiled-files',
     setup(build) {
-      build.onResolve({ filter: /.*/ }, ({ kind, path, importer }) => {
+      build.onResolve({ filter: /.*/ }, ({ kind, path, importer, namespace }) => {
         if (kind === 'entry-point') return { path: ENTRY, namespace: NAMESPACE };
-        if (PACKAGES.has(path)) return { path, external: true };
+        // What a bundled package imports is its own.
+        if (namespace !== NAMESPACE) return undefined;
+        if (!path.startsWith('.')) return bundled ? undefined : { path, external: true };
         const base = posix.join(posix.dirname(importer), path);
-        const found = [base, `${base}.tsx`, `${base}.ts`].find((one) => files.has(one));
+        // A carried class and the carried code are scripts (`.js`), as a page's bundler finds them.
+        const found = [base, `${base}.tsx`, `${base}.ts`, `${base}.js`].find((one) =>
+          files.has(one),
+        );
         if (found === undefined)
           return { errors: [{ text: `${importer} imports ${path}, which is not compiled` }] };
         return { path: found, namespace: NAMESPACE };
       });
       build.onLoad({ filter: /.*/, namespace: NAMESPACE }, ({ path }) => {
-        if (path === ENTRY) return { contents: entry, loader: 'tsx' };
+        if (path === ENTRY) return { contents: entry, loader: 'tsx', resolveDir: PLUGIN_ROOT };
         // A sheet styles the page; the markup does not hold it.
         if (path.endsWith('.css')) return { contents: '', loader: 'js' };
-        return { contents: files.get(path) ?? '', loader: path.endsWith('.tsx') ? 'tsx' : 'ts' };
+        const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.js') ? 'js' : 'ts';
+        return { contents: files.get(path) ?? '', loader, resolveDir: PLUGIN_ROOT };
       });
     },
   };
@@ -89,7 +99,7 @@ export async function drawCopy(
     write: false,
     format: 'cjs',
     jsx: 'automatic',
-    plugins: [compiledFiles(compiled, entry)],
+    plugins: [compiledFiles(compiled, entry, false)],
     logLevel: 'silent',
   });
   const box: Box = {
@@ -104,6 +114,59 @@ export async function drawCopy(
   const drawn = box.module.exports.default;
   if (typeof drawn !== 'function') throw new Error(`${name}: "${example.title}" draws nothing`);
   return renderToStaticMarkup(React.createElement(drawn as FunctionComponent));
+}
+
+/**
+ * The markup of one example of `name` once React has drawn it in a real page (`session`) and its
+ * effects have run, with the compiled files as the kit.
+ */
+export async function drawLive(
+  session: BrowserSession,
+  compiled: Compiled,
+  name: string,
+  example: CompiledExample,
+): Promise<string> {
+  const entry = [
+    "import { flushSync } from 'react-dom';",
+    "import { createRoot } from 'react-dom/client';",
+    ...[...new Set([name, ...example.imports])].map(
+      (one) => `import { ${one} } from './components/${one}';`,
+    ),
+    'function Example() {',
+    `  return <>${example.code}</>;`,
+    '}',
+    'Object.assign(globalThis, {',
+    '  draw: async () => {',
+    "    const box = document.createElement('div');",
+    '    document.body.append(box);',
+    '    flushSync(() => createRoot(box).render(<Example />));',
+    '    await new Promise((done) => setTimeout(done, 50));',
+    '    return box.innerHTML;',
+    '  },',
+    '});',
+    '',
+  ].join('\n');
+  const built = await esbuild.build({
+    entryPoints: [ENTRY],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    jsx: 'automatic',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    plugins: [compiledFiles(compiled, entry, true)],
+    logLevel: 'silent',
+  });
+  const script = built.outputFiles[0]?.text ?? '';
+  const report = await session.run?.({
+    css: [],
+    script,
+    call: 'draw',
+    input: null,
+    timeoutMs: 20000,
+  });
+  if (report?.state !== 'returned' || typeof report.value !== 'string')
+    throw new Error(`${name}: "${example.title}" was not drawn: ${JSON.stringify(report)}`);
+  return report.value;
 }
 
 /** Stops the esbuild service `drawCopy` starts. */

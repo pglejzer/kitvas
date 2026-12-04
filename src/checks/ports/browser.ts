@@ -57,6 +57,11 @@ export type Inspect = {
   vars: string[];
   /** Font families to ask the page about, once its fonts are ready. */
   fonts: string[];
+  /**
+   * The element ids of kit components to look for as classes. Given, the page opens with the class
+   * probe on (`CLASS_PROBE` in its address), which gives each kit component its id as a class.
+   */
+  classes?: string[];
 };
 
 export type InspectReport = {
@@ -68,6 +73,8 @@ export type InspectReport = {
   failed: string[];
   /** The element ids (`data-ks`) on the page after rendering, each once. */
   marks: string[];
+  /** Of `Inspect.classes`, those some element of the page has as a class. */
+  classes: string[];
   /** Computed value of each asked variable, trimmed; `''` when it has none. */
   vars: Record<string, string>;
   /**

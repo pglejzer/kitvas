@@ -63,11 +63,14 @@ test("a component's selector, state and share are in the description", async () 
     const found = compiled.components.find((one) => one.name === name);
     return found && { selector: found.selector, state: found.state, share: found.share };
   };
-  // TinyGroupItem has nothing open; TinyBar writes its element and leaves both class bindings open.
+  // TinyGroupItem has nothing open. TinyBar writes its element and leaves both class bindings
+  // open, and its class's own code answers both: nothing is left to write.
   assert.deepEqual(shown('TinyGroupItem'), {
     selector: 'tiny-group-item',
     state: 'done',
     share: 1,
   });
-  assert.deepEqual(shown('TinyBar'), { selector: 'tiny-bar', state: 'look', share: 1 / 3 });
+  assert.deepEqual(shown('TinyBar'), { selector: 'tiny-bar', state: 'done', share: 1 / 3 });
+  // TinyTab's state is set by the tabs that hold it, not by its own code: it stays open.
+  assert.equal(shown('TinyTab')?.state, 'behaviour');
 });

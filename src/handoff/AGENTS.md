@@ -11,3 +11,8 @@ The hand-off of a finished draft: to Figma as editable layers (ADR 0078, `kitvas
 - On disk: the Figma package in `.kitvas/drafts/<slug>/v<N>/handoff/figma/`, written again on every call; the record in `.kitvas/drafts/<slug>/handoff.json` (`HANDOFF_RECORD_FILE`), at most 50 sends, newest first. `readSend` takes a result file written by the skill and refuses anything outside its schema with `HANDOFF_INVALID`; `withSend` replaces a resumed Figma send (same `sendId`) and keeps every code send.
 - Code hand-off: every path a command takes or answers with stays inside the project (`HANDOFF_OUTSIDE`), the folder `--root` names, anywhere the person says, or the folder kitvas runs in without it (ADR 0097); `.env*` files, lockfiles and `.git/` are never read or written; `changes` and `compare` inform and never revert a file. `changes`, `compare` and `sent` before a brief exists for the version end with `HANDOFF_NO_BRIEF`.
 - This module reads other modules only through their `index.ts`; a domain file may take another module's types with `import type` from its `index.ts`, never its code (`test/helpers/architecture.ts`). It is wired with adapters only in `src/main.ts`.
+
+## Where things are
+
+- Hand-off (`/kitvas:handoff figma | code`, `kitvas handoff …`): the layer walk `src/checks/app/measure-layers.ts`, `skills/handoff/`, `agents/fitter.md`, `reference/handoff-{figma,code}.md`.
+- Into a new project in any stack (no list of stacks in kitvas: the `Probes` port of `handoff env`, `target --new`, `brief --fresh`; the skill finds the generator in the stack's own docs and runs it after a yes): `src/handoff/{domain,app}/code/env.ts`, `src/handoff/app/code/new-folder.ts`, `src/cli/commands/handoff/handoff-{env,root}.ts`, step C0 of `skills/handoff/`.

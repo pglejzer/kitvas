@@ -160,6 +160,23 @@ test("the copy draws the node an outlet's member holds where the outlet stands, 
     copy,
     /<div class="wd-calendar"><b class="wd-calendar-header">May<\/b><span class="wd-calendar-body">Body<\/span><\/div>/,
   );
+  // An object the class built that is no node (what the outlet is given to build) draws nothing.
+  const built = [
+    'export function useTinyCalendar() {',
+    "  return { _headerPortal: { component: 'TinyHeader' } };",
+    '}',
+    '',
+  ].join('\n');
+  const object = {
+    ...compiled,
+    files: compiled.files.map((file) =>
+      file.path === 'components/TinyCalendar.behaviour.ts' ? { ...file, text: built } : file,
+    ),
+  };
+  assert.match(
+    await drawCopy(object, 'TinyCalendar', atRest),
+    /<div class="wd-calendar"><span class="wd-calendar-body">Body<\/span><\/div>/,
+  );
 });
 
 const GRIDS = packageOf(

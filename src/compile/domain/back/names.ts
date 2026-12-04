@@ -238,6 +238,12 @@ export const callKey = (member: string, args: readonly unknown[]): string =>
 export const memberOfKey = (key: string): string => key.split('(')[0] ?? key;
 
 /**
+ * The name the value of an input a template gives a component it draws is read under
+ * (`CompiledRead.on`): `CardTitle.align`, which no member's name can be.
+ */
+export const inputKey = (component: string, input: string): string => `${component}.${input}`;
+
+/**
  * For each open member the look calls: each set of arguments it is called with, once, in the order
  * read; null for one called with an argument that is no literal, which no set can ask.
  */

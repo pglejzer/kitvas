@@ -2,7 +2,7 @@
 // view gives the component's props, events and open members.
 
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
-import { OPEN_PROP } from '../ir.ts';
+import { KEPT_ITEM, OPEN_PROP } from '../ir.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
 import { IDENTIFIER, propNames } from './names.ts';
@@ -47,6 +47,11 @@ export type Emit = {
    * what the host is given. Null for any other drawing.
    */
   host: IrNode | null;
+  /**
+   * What the package's own render held the same in every example, by name: an input given a
+   * component this one draws is there under `inputKey` when the run read it (`nestedReads`).
+   */
+  held: Measured['members'];
 };
 
 /** The prop a parent names itself to a part it draws by, so the part draws what it measured. */
@@ -67,7 +72,9 @@ const KEPT = '$kept';
  * The line that reads the member the component's code fills with the parts its content query finds
  * (`stand.queried`) from the children of the part's type it is given: each by the part's members,
  * the part's default where a child leaves one, its own template of its content as the children it
- * is given, and its index as its place among them. Null for any other component.
+ * is given, its index as its place among them, and each other member every part held alike in the
+ * package's own render. Then each member the part computes from the component, worked out on the
+ * part (`KEPT_ITEM`) with the component's own props. Null for any other component.
  */
 export function keptOf(emit: Emit): string | null {
   const { queried } = emit.component.stand;
@@ -80,15 +87,27 @@ export function keptOf(emit: Emit): string | null {
     return initial === null ? local : `${local} = ${initial}`;
   });
   const read = part.props.map(({ name }) => `${key(name)}: ${names.get(name) ?? name}`);
-  const { content, index } = queried;
+  const { content, index, computed = {}, held = {} } = queried;
   const takes = content === null ? given : [...given, 'children'];
+  // A member the part gives of its own wins over what the package's parts held.
+  const own = new Set([...names.keys(), content, index]);
   const more = [
     ...(content === null ? [] : [`${key(content)}: children`]),
     ...(index === null ? [] : [`${key(index)}: () => $index`]),
+    ...Object.entries(held).flatMap(([name, text]) =>
+      own.has(name) ? [] : [`${key(name)}: () => ${text}`],
+    ),
   ];
   const at = index === null ? '' : ', $index';
   const each = `({ ${takes.join(', ')} }${at}) => ({ ${[...read, ...more].join(', ')} })`;
-  return `  const ${KEPT} = partsIn(children, ${part.name}).map(${each});`;
+  const worked = Object.entries(computed).map(
+    ([name, expr]) => `${key(name)}: () => ${js(emit, expr)}`,
+  );
+  const then =
+    worked.length === 0
+      ? ''
+      : `.map((${KEPT_ITEM}) => ({ ...${KEPT_ITEM}, ${worked.join(', ')} }))`;
+  return `  const ${KEPT} = partsIn(children, ${part.name}).map(${each})${then};`;
 }
 
 /** An expression as a test: a literal is cast so the checker does not call the branch dead. */

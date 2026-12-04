@@ -1,0 +1,100 @@
+// A component whose package's own class code its copy carries (`IrComponent.carried`): which open
+// members that code answers, the component as left open without them, the view's part that reads
+// them, and the files the kit gets.
+
+import { CARRIED_RUNTIME, type Ir, type IrComponent, stateOf } from '../../ir.ts';
+import { memberValues } from '../behaviour.ts';
+import { eventName, openMembers, propNames } from '../names.ts';
+import { key } from '../view-script.ts';
+import { CLASS_RUNTIME } from './runtime.ts';
+import { CARRIED_TYPES, CLASS_RUNTIME_TYPES } from './types.ts';
+
+/** The open members the view reads that the component's carried class answers. */
+export function carriedMembers(component: IrComponent): Set<string> {
+  const read = openMembers(component);
+  return new Set((component.carried?.members ?? []).filter((name) => read.has(name)));
+}
+
+/**
+ * The component as left open: without the open entries and definitions of the members its carried
+ * class answers. No brief asks for those, and no skeleton holds them.
+ */
+export function leftOpen(component: IrComponent): IrComponent {
+  const carried = carriedMembers(component);
+  if (carried.size === 0) return component;
+  return {
+    ...component,
+    open: component.open.filter((entry) => !carried.has(entry.name)),
+    definitions: component.definitions.filter((one) => !carried.has(one.name)),
+  };
+}
+
+/** The local of a view that holds its copy's instance of the carried class. */
+export const MADE = '$made';
+
+/**
+ * What a view reads of its carried class: the line that keeps the instance its copy keeps
+ * (`made`: `useCarried` of the runtime, its host of the tag the view draws, `tag` the view's text
+ * of it, given each prop the copy is given by its member and each callback by its output), and the
+ * spread of what that instance answers (`carry`), with for each member the value the skeleton
+ * would hold (`memberValues`), which answers when the class's code cannot. Null when it answers
+ * none.
+ */
+export function carriedSelf(
+  component: IrComponent,
+  measured: Record<string, unknown>,
+  tag: string,
+): { made: string; spread: string } | null {
+  const carried = carriedMembers(component);
+  if (carried.size === 0) return null;
+  const names = propNames(component);
+  const inputs = component.props.map(
+    (prop) => `${key(prop.name)}: given.${names.get(prop.name) ?? prop.name}`,
+  );
+  const events = component.events.map((event) => `${key(event.name)}: ${eventName(event.source)}`);
+  const values = memberValues(component, measured);
+  const fallback = [...carried].map(
+    (name) => `${key(name)}: ${values.get(name)?.value ?? 'undefined as unknown'}`,
+  );
+  return {
+    made: `  const ${MADE} = useCarried($carried, ${tag}, { ${inputs.join(', ')} }, { ${events.join(', ')} });`,
+    spread: `...carry(${MADE}, { ${fallback.join(', ')} })`,
+  };
+}
+
+/**
+ * The lines of a view that carries its class: its class and the runtime's functions it calls, with
+ * `projected` when a slot of the view draws what the copy is given (`projects`).
+ */
+export const carriedImports = (name: string, projects: boolean): string[] => [
+  `import $carried from './${name}.carried';`,
+  `import { asParent, carry, ${projects ? 'projected, ' : ''}useCarried } from './carried/runtime';`,
+];
+
+/**
+ * The carried files of the kit: for each component its users reach (`reached`) that carries its
+ * class, `<Name>.carried.js` and its types; then, when there is one, the runtime, its types and the
+ * package's code they share (`Ir.carried`).
+ */
+export function carriedFiles(ir: Ir, reached: ReadonlySet<string>): [string, string][] {
+  const seen = new Set<string>();
+  const own = ir.components.flatMap((component): [string, string][] => {
+    const { name, carried } = component;
+    if (seen.has(name)) return [];
+    seen.add(name);
+    if (carried === undefined || !reached.has(name) || stateOf(component) === 'not-compiled')
+      return [];
+    if (carriedMembers(component).size === 0) return [];
+    return [
+      [`components/${name}.carried.js`, carried.text],
+      [`components/${name}.carried.d.ts`, CARRIED_TYPES],
+    ];
+  });
+  if (own.length === 0) return [];
+  return [
+    ...own,
+    [CARRIED_RUNTIME, CLASS_RUNTIME],
+    [CARRIED_RUNTIME.replace(/\.js$/, '.d.ts'), CLASS_RUNTIME_TYPES],
+    ...(ir.carried ?? []).map(({ path, text }): [string, string] => [path, text]),
+  ];
+}

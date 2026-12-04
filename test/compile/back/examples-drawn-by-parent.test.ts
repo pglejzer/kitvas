@@ -240,7 +240,7 @@ const ITEMS = "['Tree row 1', 'Tree row 2', 'Tree row 3']";
 test('a component drawn from a definition stands in the run with it holding its part, fed three items', () => {
   assert.deepEqual(exampleOf('Tree', 'At rest').mount, {
     // The list, then what it starts with; the part holds the item the definition hands it.
-    markup: `<wd-tree [items]="${ITEMS}" [levelOf]="() => 1" data-kv-scope="Tree"><wd-tree-row *wdTreeRowDef="let kvItem">{{ kvItem }}</wd-tree-row></wd-tree>`,
+    markup: `<wd-tree [items]="${ITEMS}" [levelOf]="() => 1" data-kv-scope="Tree"><ng-template wdTreeRowDef let-kvItem><wd-tree-row>{{ kvItem }}</wd-tree-row></ng-template></wd-tree>`,
     // The component first, then the definition, then the part it holds.
     imports: from('Tree', 'TreeRowDef', 'TreeRow'),
     frame: ['', ''],
@@ -270,7 +270,7 @@ test("the part a definition holds stands as its parent's example, with no root m
   const row = exampleOf('TreeRow', 'At rest');
   assert.deepEqual(row.mount, {
     // The tree as it stands, fed: the run finds the first row among what it drew.
-    markup: `<wd-tree [items]="${ITEMS}" [levelOf]="() => 1"><wd-tree-row *wdTreeRowDef="let kvItem">{{ kvItem }}</wd-tree-row></wd-tree>`,
+    markup: `<wd-tree [items]="${ITEMS}" [levelOf]="() => 1"><ng-template wdTreeRowDef let-kvItem><wd-tree-row>{{ kvItem }}</wd-tree-row></ng-template></wd-tree>`,
     // The part first, then what the tree's example uses, each once.
     imports: from('TreeRow', 'Tree', 'TreeRowDef'),
     frame: ['', ''],

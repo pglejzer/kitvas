@@ -1,13 +1,13 @@
 // Use case: `kit new`, the skeleton of a project kit that the learner agent then fills.
 
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { KitvasError } from '../../shared/index.ts';
 import { type Kit, KitSchema, type KitSource, PROJECT_PATH } from '../domain/contract.ts';
 import { GENERATED_ENTRY, generatedEntry } from '../domain/generated-entry.ts';
 import { isPackageSpecifier, majorVersion, packageOf, type SourceFlag } from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitStore } from '../ports/kit-store.ts';
-import type { KitWriter } from '../ports/kit-writer.ts';
+import type { KitWriter, TextFile } from '../ports/kit-writer.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import {
   type CompileKitDeps,
@@ -15,6 +15,7 @@ import {
   compileInstalled,
   compileKit,
 } from './compile-kit.ts';
+import { EMPTY_TOKENS, type NewBase, packageBase, withBase } from './new-base.ts';
 import {
   copyImages,
   type ImagePlan,
@@ -159,9 +160,17 @@ function refuseId(deps: NewKitDeps, id: string): void {
   refuseTaken(deps, id);
 }
 
-/** Writes the skeleton: the token file, the entry, then kit.json, which makes the folder a kit. */
-function writeSkeleton(deps: NewKitDeps, kit: Kit, images: ImagePlan | undefined): void {
-  deps.kitWriter.writeText(kit.id, 'json/tokens.json', '{}\n');
+/**
+ * Writes the skeleton: the base's files (an empty token file when it has none), the entry, then
+ * kit.json, which makes the folder a kit.
+ */
+function writeSkeleton(
+  deps: NewKitDeps,
+  kit: Kit,
+  images: ImagePlan | undefined,
+  files: TextFile[] = [EMPTY_TOKENS],
+): void {
+  for (const file of files) deps.kitWriter.writeText(kit.id, file.path, file.text);
   if (images) copyImages(deps.kitWriter, deps.files, kit.id, images);
   deps.kitWriter.writeText(kit.id, GENERATED_ENTRY, generatedEntry(kit).text);
   // kit.json goes last: until it exists, the folder is not a kit.
@@ -196,19 +205,28 @@ export type NewCompiledKitDeps = NewKitDeps &
  * `kit new --from code:npm:<package>`: the kit of an installed package, compiled at once (ADR
  * 0112). Refuses a taken id (KIT_EXISTS), no package name (KIT_SOURCE_INVALID), a package that is
  * not installed (KIT_PACKAGE_MISSING) and one no front end reads (KIT_SOURCE_INVALID), each
- * before any file is written.
+ * before any file is written. The kit gets the base of the package's theme sheet before the
+ * compile, so the package's run draws with it (`new-base.ts`).
  */
 export async function newCompiledKit(
   deps: NewCompiledKitDeps,
   id: string,
   from: SourceFlag,
-): Promise<NewKit & { compiled: CompileReport }> {
+): Promise<NewKit & { compiled: CompileReport; base: NewBase }> {
   refuseId(deps, id);
   const { name, version } = installedPackage(deps.files, from.value);
   // Compiled once, before the folder exists: a package no front end reads leaves nothing behind.
   const compiled = await compileInstalled(deps.compiler, deps.project, name, () => undefined);
-  const source: ProjectSource = { type: 'code', package: name, version, styles: [], urls: [] };
-  writeSkeleton(deps, skeleton(id, source, deps.files), undefined);
+  const kitFolder = relative(deps.project, join(deps.kitsDir, id)).replaceAll('\\', '/');
+  const base = packageBase(deps.files, name, kitFolder);
+  const source: ProjectSource = {
+    type: 'code',
+    package: name,
+    version,
+    styles: base.sourceStyles,
+    urls: [],
+  };
+  writeSkeleton(deps, withBase(skeleton(id, source, deps.files), base), undefined, base.files);
   // The first pass is the answer above; a pass with the package's drawing is the compiler's own.
   const once: KitCompiler = {
     compile: (project, pkg, values, drawn) =>
@@ -218,5 +236,12 @@ export async function newCompiledKit(
   };
   const { kits, kitWriter, reference } = deps;
   const report = await compileKit({ kits, kitWriter, compiler: once, reference }, id);
-  return { id, path: join(deps.kitsDir, id), source, skipped: [], compiled: report };
+  return {
+    id,
+    path: join(deps.kitsDir, id),
+    source,
+    skipped: [],
+    compiled: report,
+    base: base.report,
+  };
 }

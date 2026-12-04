@@ -1,6 +1,10 @@
 // The component IR: a front end writes it from one technology, the back end reads it and writes
 // React. No word of the source is in a field or a value, other than in `source` and `definitions`
-// texts and in what a run of the real package needs: `technology`, `entries` and `stand`.
+// texts, in the package's own code its copies carry (`carried`), and in what a run of the real
+// package needs: `technology`, `entries` and `stand`.
+
+/** The kit's class runtime the carried code stands on, by its path from the kit's folder. */
+export const CARRIED_RUNTIME = 'components/carried/runtime.js';
 
 /** The name an expression reads the host element's tag by (lower case): `$tag === 'a'`. */
 export const HOST_TAG = '$tag';
@@ -12,6 +16,9 @@ export const HOST_TAG = '$tag';
  */
 export const OPEN_PROP = 'open';
 
+/** The name a kept part's computed member reads that part's own members by (`stand.queried`). */
+export const KEPT_ITEM = '$item';
+
 export type Ir = {
   source: { package: string; version: string };
   /** The front end that read the package. */
@@ -22,6 +29,12 @@ export type Ir = {
   /** The styles of a declaration with nothing to draw (a style loader): every page loads them. */
   sheets: { name: string; css: string }[];
   skipped: { name: string; why: string }[];
+  /**
+   * Only when a component carries its class (`IrComponent.carried`): the package's own code its
+   * copies run, by path from the kit's folder, under `components/carried/`; the runtime is the
+   * back end's.
+   */
+  carried?: { path: string; text: string }[];
 };
 
 export type IrComponent = {
@@ -66,6 +79,12 @@ export type IrComponent = {
   open: IrOpen[];
   /** Each open member's definition in its class or a base, at most 40 lines, in open order. */
   definitions: { name: string; text: string }[];
+  /**
+   * Only for a component whose package's own class code answers some of its open members: those
+   * members, the text of `components/<Name>.carried.js`, which hands its copy that class, and the
+   * components of the package that class's code names (`parts`), whose classes it hands too.
+   */
+  carried?: { members: string[]; text: string; parts: string[] };
   /** For the compiled share: template nodes and bindings in all, and those written with nothing open. */
   counts: { parts: number; written: number };
   /** How the source's own markup stands the component, for a run of the real package. */
@@ -82,8 +101,29 @@ export type IrComponent = {
      * literal and after it.
      */
     gives: Record<string, [string, string]>;
-    /** The component of the package it must stand in, by name; null when it stands alone. */
+    /**
+     * The declaration of the package it must stand in, by name: one that gives what it takes, or,
+     * for one that takes its template (`template`), the one whose content query asks for it; null
+     * when it stands alone.
+     */
     inside: string | null;
+    /**
+     * Only for a directive that takes the template it stands on: true. It stands on a template, and
+     * what it holds in an element of its own, which is its original.
+     */
+    template?: true;
+    /**
+     * Only for a component whose class throws when it starts without the first match of a content
+     * query: the directive of the package that gives what the query asks for, by name. It holds one,
+     * given nothing, in place of its text.
+     */
+    requires?: string;
+    /**
+     * Only for a component whose class needs an input that takes a component of the package (one
+     * its declaration requires, or one its start throws without): each such prop, by name, with that
+     * component's name. The run gives it one that stands beside it.
+     */
+    refers?: Record<string, string>;
     /**
      * Only for a component whose template is parts it draws somewhere else: the directive of the
      * package a person opens it with, by name, and the prop of that directive that takes it; null
@@ -111,8 +151,31 @@ export type IrComponent = {
     /**
      * Only for a component that draws a part for each item of a list, from a definition its content
      * holds: that directive, the part it holds, and the prop the list is given by, each by name.
+     * One that draws rows of cells from the definitions its content holds has the row drawn for
+     * each item as the definition and the cell it draws as the part, and has `rows` and `column`.
      */
-    defines?: { definition: string; part: string; data: string };
+    defines?: {
+      definition: string;
+      part: string;
+      data: string;
+      /**
+       * Each kind of row, in the order of the outlets: its definition, the part it holds (null
+       * when none: a plain element), the prop it takes the names of the columns by, the definition
+       * of the cells it draws in the column with the part that holds (each null when none), the
+       * slot of the outlet it is drawn in, and whether it is drawn for each item of the list, once,
+       * or only when the list is empty.
+       */
+      rows?: {
+        definition: string;
+        part: string | null;
+        columns: string | null;
+        cells: { definition: string; part: string } | null;
+        slot: string | null;
+        drawn: 'each' | 'once' | 'empty';
+      }[];
+      /** The directive a column is, which holds the definition of each kind of cell. */
+      column?: string;
+    };
     /**
      * Only for a component whose class throws when it starts without a prop: that prop, by name,
      * with the script literal it is given.
@@ -131,7 +194,23 @@ export type IrComponent = {
      * that holds its own template of what it is given, so its children; `index`: the part's member
      * the component's code sets to its place among the parts. Each null when there is none.
      */
-    queried?: { member: string; part: string; content: string | null; index: string | null };
+    queried?: {
+      member: string;
+      part: string;
+      content: string | null;
+      index: string | null;
+      /**
+       * Only when there is some: each member the part's class computes in one expression from the
+       * inputs of this component, which it injects, and from its own inputs and `index`. This
+       * component's inputs are read as its props, the part's own members as members of `KEPT_ITEM`.
+       */
+      computed?: Record<string, IrExpr>;
+      /**
+       * Only in a copy, when there is some: each member the drawing calls on a part that every part
+       * of every example held alike in the package's own render, as the view's text of that value.
+       */
+      held?: Record<string, string>;
+    };
   };
 };
 

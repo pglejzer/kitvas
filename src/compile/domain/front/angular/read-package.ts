@@ -12,6 +12,7 @@ import {
   initialOf,
   pattern,
   providedOf,
+  throwersOf,
 } from './members.ts';
 import { declaredMembers, firstTemplateOf, queriesOf } from './queries.ts';
 
@@ -23,6 +24,8 @@ export type DeclaredInput = {
   kind: 'boolean' | 'number' | 'string' | 'unknown';
   /** A signal input is read by a call with no argument. */
   signal: boolean;
+  /** The declaration says a parent must give it. */
+  required: boolean;
   initial: string | null;
 };
 
@@ -52,14 +55,17 @@ export type Declared = ClassMembers & {
   /** The tokens and classes its own providers give, by name. */
   provides: string[];
   /**
-   * Its content queries, its bases' too: the field each fills, and the class or token it asks for,
-   * by name; null for one that asks for a template's reference name.
+   * Its content queries, its bases' too: the field each fills, whether it keeps only its first
+   * match, and the class or token it asks for, by name; null for one that asks for a template's
+   * reference name.
    */
-  queries: { name: string; predicate: string | null }[];
+  queries: { name: string; first: boolean; predicate: string | null }[];
   /** The field a view query fills with the first template of its own, its base's too; or null. */
   firstTemplate: string | null;
   /** The class's body, then each base class's: where an open member's definition is read. */
   bodies: string[];
+  /** The functions of its module that throw (`throwersOf`), its bases' modules' too. */
+  throwers: string[];
   /** The class injects ViewContainerRef: it draws views where its element stands. */
   viewContainer: boolean;
 };
@@ -140,6 +146,7 @@ function inputsOf(
       let source = name;
       let transform: unknown = null;
       let signal = false;
+      let required = false;
       if (typeof spec === 'string') source = spec;
       else if (Array.isArray(spec)) {
         if (typeof spec[0] === 'string') source = spec[0];
@@ -148,10 +155,11 @@ function inputsOf(
         if (typeof spec.publicName === 'string') source = spec.publicName;
         transform = spec.transformFunction ?? null;
         signal = spec.isSignal === true;
+        required = spec.isRequired === true;
       }
       const byTransform = transformKind(transform);
       const kind = byTransform === 'unknown' ? kindOfLiteral(initial) : byTransform;
-      return { name, source, kind, signal, initial };
+      return { name, source, kind, signal, required, initial };
     })
     .filter(nameable);
 }
@@ -183,6 +191,7 @@ function declarationsOf(
 ): Declared[] {
   const found: Declared[] = [];
   const scope = { constants: constantsOf(text), provided };
+  const throwers = throwersOf(text);
   for (const kind of ['component', 'directive'] as const) {
     const call = DECLARE[kind];
     for (let at = text.indexOf(call); at >= 0; at = text.indexOf(call, at + call.length)) {
@@ -224,9 +233,10 @@ function declarationsOf(
         exported: offered.has(className),
         from: offered.get(className) ?? home,
         provides: givenBy(data.providers),
-        queries: queriesOf(data.queries).map(({ name, predicate }) => ({ name, predicate })),
+        queries: queriesOf(data.queries),
         firstTemplate: firstTemplateOf(data.viewQueries),
         bodies: [body],
+        throwers,
         viewContainer: VIEW_CONTAINER.test(body),
       });
     }
@@ -264,6 +274,7 @@ function inherited(
     queries: merge(up.queries, own.queries),
     firstTemplate: own.firstTemplate ?? up.firstTemplate,
     bodies: [...own.bodies, ...up.bodies],
+    throwers: [...own.throwers, ...up.throwers],
     viewContainer: own.viewContainer || up.viewContainer,
   };
 }
@@ -271,7 +282,7 @@ function inherited(
 type Module = { file: string; text: string };
 
 /** The package's modules, each with its text: its fesm2022 files, test harnesses left out. */
-function modulesOf(source: PackageSource): Module[] {
+export function modulesOf(source: PackageSource): Module[] {
   return source
     .list('fesm2022')
     .filter((name) => name.endsWith('.mjs') && !/testing|harness/.test(name))
@@ -331,7 +342,7 @@ const ownPath = (path: string): string => path.replace(/^\.\//, '');
  * (`./button` of `@tiny/widgets` is `@tiny/widgets/button`). An entry for tests, and one that names
  * no module, are left out.
  */
-function entriesOf(source: PackageSource): Map<string, string> {
+export function entriesOf(source: PackageSource): Map<string, string> {
   const entries = new Map<string, string>();
   for (const [key, target] of exportsOf(source)) {
     const file = isRecord(target) ? target.default : target;

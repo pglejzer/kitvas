@@ -8,24 +8,19 @@ const aside = (text: string): string =>
   text.replace(/\s+/g, ' ').replaceAll('*/', '* /').slice(0, 100);
 
 /**
- * The skeleton of a component's open members, below its first line (`SKELETON`, which the
- * description puts above it); null when it has none. A `measured` member starts at the value the
- * package's own render held in every example; a member the view calls returns it, and one it calls
- * with several sets of arguments returns the value held for each set, by its arguments.
+ * The text of the value of each open member the view reads (`openMembers`), and whether the
+ * package's own render held it. A `measured` member starts at the value that render held in every
+ * example; a member the view calls returns it, and one it calls with several sets of arguments
+ * returns the value held for each set, by its arguments. A state starts at its value at rest: the
+ * look is right, only how it changes is left to write.
  */
-export function behaviourOf(
+export function memberValues(
   component: IrComponent,
   measured: Record<string, unknown>,
-): string | null {
-  const members = openMembers(component);
-  if (members.size === 0) return null;
-  const name = component.name;
+): Map<string, { value: string; held: boolean }> {
   const calls = callSets(component);
-  const lines = [...members].flatMap(([member, { called, rest }]) => {
-    const entries = component.open.filter((entry) => entry.name === member);
-    const read = [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))]
-      .slice(0, 3)
-      .join(', ');
+  const values = new Map<string, { value: string; held: boolean }>();
+  for (const [member, { called, rest }] of openMembers(component)) {
     // Called with several sets of arguments, it holds a value for each set, under its call.
     const sets = calls.get(member) ?? [];
     const keys = sets.length > 1 ? sets.map((set) => callKey(member, set)) : [member];
@@ -35,12 +30,36 @@ export function behaviourOf(
     );
     const at = held ? JSON.stringify(keys.length > 1 ? answers : measured[member]) : undefined;
     const byArgs = `(${at} as Record<string, unknown>)[JSON.stringify(args)]`;
-    // A state starts at its value at rest: the look is right, only how it changes is left to write.
     const value = !called
       ? `${at ?? (rest === undefined ? 'undefined' : JSON.stringify(rest))} as unknown`
       : at !== undefined && keys.length > 1
         ? `(...args: unknown[]): unknown => ${byArgs}`
         : `(..._args: unknown[]): unknown => ${at === undefined ? 'undefined' : `(${at})`}`;
+    values.set(member, { value, held });
+  }
+  return values;
+}
+
+/**
+ * The skeleton of a component's open members the view reads, but those its package's own class
+ * code answers (`carried`), below its first line (`SKELETON`, which the description puts above
+ * it); null when none is left. Each starts at its value (`memberValues`).
+ */
+export function behaviourOf(
+  component: IrComponent,
+  measured: Record<string, unknown>,
+  carried: ReadonlySet<string>,
+): string | null {
+  const members = [...openMembers(component)].filter(([member]) => !carried.has(member));
+  if (members.length === 0) return null;
+  const name = component.name;
+  const values = memberValues(component, measured);
+  const lines = members.flatMap(([member, { rest }]) => {
+    const entries = component.open.filter((entry) => entry.name === member);
+    const read = [...new Set(entries.map((entry) => `${entry.readBy} at ${entry.where}`))]
+      .slice(0, 3)
+      .join(', ');
+    const { value, held } = values.get(member) ?? { value: 'undefined as unknown', held: false };
     const note = held ? "Measured in the package's own render, the same in every example. " : '';
     const state = rest === undefined || held ? '' : ' A state, at rest as here.';
     const source = aside(entries[0]?.source ?? member);

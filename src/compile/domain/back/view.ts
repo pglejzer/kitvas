@@ -1,15 +1,18 @@
 // An IR component as `components/<Name>.tsx`: the source's elements in the source's order (W37),
-// props, slots, `...rest` on the root, and each open member read from the behaviour file, but the
-// one its code fills with the parts it is given, read from its children. Opened, a component a
+// props, slots, `...rest` on the root, and each open member read from the behaviour file, or from
+// the package's own class code its copy carries, but the one its code fills with the parts it is
+// given, read from its children. Opened, a component a
 // trigger opens draws its parts in place of its root, the first taking what the root is given, and
 // what the package's instance held once opened answers ahead of the behaviour file; an element its
 // code moves once open stands where the code moved it. What a parent's render measured on the
-// elements of a part it draws, the part draws only where that parent names itself to it. Each
+// elements of a part it draws, and on the part's instance, the part draws only where that parent
+// names itself to it. Each
 // element's props are written by `view-fields.ts`, what the calls read by `view-script.ts`.
 
-import type { IrComponent, IrNode } from '../ir.ts';
+import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
 import { childLists, drawnFragments, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
+import { carriedImports, carriedMembers, carriedSelf, MADE } from './carried/carried.ts';
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
@@ -130,16 +133,33 @@ function nodes(emit: Emit, list: IrNode[], pad: string, parent: readonly string[
 }
 
 /**
+ * What a member holds is the node the class builds, drawn as it is; when the class is carried, an
+ * object it builds that names a part's class (`carried.parts`) draws that part's copy.
+ */
+function heldOf(emit: Emit, expr: IrExpr): string {
+  const parts =
+    carriedMembers(emit.component).size === 0 ? [] : (emit.component.carried?.parts ?? []);
+  const copies = parts.flatMap((part, at) => {
+    if (emit.catalog.component(part) === undefined) return [];
+    emit.draws.add(part);
+    return [`[$carried.parts[${at}], ${part}]`];
+  });
+  const value = js(emit, expr);
+  return copies.length === 0 ? `held(${value})` : `held(${value}, [${copies.join(', ')}])`;
+}
+
+/**
  * The calls of one node; an element HTML moves out of its parent (`parent`) is drawn `beside` a
  * template there: always when every tag refuses it, by the prop `tag` when some do.
  */
 function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]): string[] {
   if (node.kind === 'text') return [quote(node.value)];
   if (node.kind === 'value') return [`text(${js(emit, node.expr)})`];
-  // What a member holds is the node the class builds: drawn as it is.
-  if (node.kind === 'outlet') return [`(${js(emit, node.expr)} as ReactNode)`];
+  if (node.kind === 'outlet') return [heldOf(emit, node.expr)];
   if (node.kind === 'slot') {
-    const prop = node.name === null ? 'children' : slotProp(node.name);
+    const given = node.name === null ? 'children' : slotProp(node.name);
+    // What a slot of a copy that carries its class draws is its content: its queries look there.
+    const prop = carriedMembers(emit.component).size === 0 ? given : `projected(${MADE}, ${given})`;
     if (node.fallback.length === 0) return [prop];
     return [`(${prop} ?? ${group(nodes(emit, node.fallback, pad, parent))})`];
   }
@@ -226,6 +246,7 @@ const HELPERS = [
   'add',
   'loose',
   'math',
+  'held',
 ];
 
 export type View = { code: string; draws: string[] };
@@ -235,22 +256,35 @@ export const takesChildren = (component: IrComponent): boolean =>
   component.slots.some((slot) => slot.name === null) || component.origin.kind === 'directive';
 
 /**
- * The line that reads the behaviour of `name`. While `open` holds, what the package's instance
- * held once opened (`opened`, by member) answers ahead of it, each value marked as measured: a
- * kept answer of a state at rest cannot draw the open state otherwise than the package does.
+ * The line that reads the behaviour of `name`: its skeleton (`skeleton`: one is left), then what
+ * its carried class answers (`carried`, `carriedSelf`). Inside each parent that names itself to it
+ * (`parents`), what the package's instance held there answers ahead of both; while `open` holds,
+ * what it held once opened (`opened`, by member) answers ahead of all. Each value is marked as
+ * measured: a kept answer of a state at rest cannot draw otherwise than the package does.
  */
-function selfOf(name: string, open: string, opened: Record<string, unknown>): string[] {
+function selfOf(
+  name: string,
+  open: string,
+  opened: Record<string, unknown>,
+  parents: Within[],
+  { skeleton, carried }: { skeleton: boolean; carried: string | null },
+): string[] {
   const hook = `use${name}(given)`;
-  const answers = Object.entries(opened).map(
-    ([member, value]) => `${MEASURED_NOTE} ${key(member)}: ${JSON.stringify(value)}`,
-  );
-  if (answers.length === 0) return [`  const self = ${hook};`];
-  return [
-    '  const self = {',
-    `    ...${hook},`,
-    `    ...(${open} ? { ${answers.join(', ')} } : {}),`,
-    '  };',
+  const answered = (holds: string, held: Record<string, unknown>): string[] => {
+    const answers = Object.entries(held).map(
+      ([member, value]) => `${MEASURED_NOTE} ${key(member)}: ${JSON.stringify(value)}`,
+    );
+    return answers.length === 0 ? [] : [`    ...(${holds} ? { ${answers.join(', ')} } : {}),`];
+  };
+  const lines = [
+    ...parents.flatMap(({ parent, members }) =>
+      answered(`${PARENT} === ${quote(parent)}`, members),
+    ),
+    ...answered(open, opened),
   ];
+  if (lines.length === 0 && carried === null) return [`  const self = ${hook};`];
+  const own = [...(skeleton ? [`...${hook}`] : []), ...(carried === null ? [] : [carried])];
+  return ['  const self = {', ...own.map((one) => `    ${one},`), ...lines, '  };'];
 }
 
 /**
@@ -267,9 +301,9 @@ export function openedParts(component: IrComponent): IrNode[] | null {
  * The view of a component, named by its IR name; `sheets` are the style files it loads
  * (`Card.css`), `source` where it was compiled from, `measured` the facts of the package's own
  * render by place (those of its open state drawn only while open), `opened` what its instance held
- * once opened (`openedOf`), `within` what each parent's render held on the elements of each part
- * it draws (`withinOf`). The root's tag is the selector's own; a selector with several, or with
- * none, makes it the prop `tag`.
+ * once opened (`openedOf`), `within` what each parent's render held on the elements and the
+ * instance of each part it draws (`withinOf`). The root's tag is the selector's own; a selector
+ * with several, or with none, makes it the prop `tag`.
  */
 export function viewOf(
   component: IrComponent,
@@ -313,6 +347,7 @@ export function viewOf(
     hands: new Set(within.filter((one) => one.parent === name).map((one) => one.part)),
     moved: moving && into ? { node: moving, into } : null,
     host: null,
+    held: measured?.members ?? {},
   };
   const slots = component.slots.flatMap((slot) =>
     slot.name === null ? [] : [slotProp(slot.name)],
@@ -381,12 +416,21 @@ export function viewOf(
   const tagValue = tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   const drawn = children.length > 0 ? `\n    ${children.join(',\n    ')},` : '';
   const kept = keptOf(emit);
+  // What the package's own class code answers in the copy; the skeleton holds only the rest.
+  const carried = carriedSelf(component, measured?.members ?? {}, tagValue);
+  const answered = carriedMembers(component);
+  const skeleton = [...emit.open.keys()].some((member) => !answered.has(member));
+  const element = `el(\n    ${tagValue},\n    { ...rest, ${given.join(', ')} },${drawn}\n  )`;
   const body = [
-    ...(emit.open.size > 0 ? selfOf(name, open, opened) : []),
+    ...(carried === null ? [] : [carried.made]),
+    ...(emit.open.size > 0
+      ? selfOf(name, open, opened, parents, { skeleton, carried: carried?.spread ?? null })
+      : []),
     ...(kept === null ? [] : [kept]),
     ...defined,
     ...whenOpen,
-    `  return el(\n    ${tagValue},\n    { ...rest, ${given.join(', ')} },${drawn}\n  );`,
+    // The parts drawn inside a copy that carries its class find its instance as their parent.
+    `  return ${carried === null ? element : `asParent(${MADE}, ${element})`};`,
   ].join('\n');
   // A helper call stands at the start, after a character no name holds, or after a spread's dots.
   const used = HELPERS.filter((helper) =>
@@ -398,7 +442,8 @@ export function viewOf(
     `// Compiled from ${source.replace(/\s+/g, ' ')}. Written again on every run: change the source, or ${name}.behaviour.ts.`,
     "import type { HTMLAttributes, ReactNode } from 'react';",
     ...[...emit.draws].sort().map((drawnName) => `import { ${drawnName} } from './${drawnName}';`),
-    ...(emit.open.size > 0 ? [`import { use${name} } from './${name}.behaviour';`] : []),
+    ...(skeleton ? [`import { use${name} } from './${name}.behaviour';`] : []),
+    ...(carried === null ? [] : carriedImports(name, body.includes('projected('))),
     `import { ${used.join(', ')} } from './compiled';`,
     ...sheets.map((sheet) => `import './${sheet}';`),
     '',

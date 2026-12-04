@@ -31,6 +31,52 @@ export const packageOf = (name: string, lines: string[], exported: string[]): Pa
     [`${name}.mjs`]: [...lines, `export { ${exported.join(', ')} };`, ''].join('\n'),
   });
 
+/**
+ * A package `name` of one module, `fesm2022/<file>.mjs`, that holds `lines` and exports `exported`;
+ * its manifest's main entry names the declaration file `types/<file>.d.ts`, which holds `types`.
+ */
+export function packageWith(
+  name: string,
+  file: string,
+  lines: string[],
+  exported: string[],
+  types: string,
+): PackageSource {
+  const text = [...lines, `export { ${exported.join(', ')} };`, ''].join('\n');
+  const source = modulesOf(name, { [`${file}.mjs`]: text });
+  const main = { types: `./types/${file}.d.ts`, default: `./fesm2022/${file}.mjs` };
+  const manifest = JSON.stringify({ name, version: '1.0.0', exports: { '.': main } });
+  return {
+    ...source,
+    read: (path) => {
+      if (path === 'package.json') return manifest;
+      if (path === `types/${file}.d.ts`) return types;
+      return source.read(path);
+    },
+  };
+}
+
+/** A declaration file: the framework's import, `lines`, then the export line of `exported`. */
+export const typesOf = (lines: string[], exported: string[]): string =>
+  ["import * as i0 from '@angular/core';", ...lines, `export { ${exported.join(', ')} };`, ''].join(
+    '\n',
+  );
+
+/** A declared class `head` whose body is `members`, then the static field of its declaration. */
+export function declared(
+  head: string,
+  members: string[],
+  kind: 'cmp' | 'dir',
+  selector: string,
+): string[] {
+  const type = /^[\w$]+/.exec(head)?.[0] ?? '';
+  const field =
+    kind === 'cmp'
+      ? `static ɵcmp: i0.ɵɵComponentDeclaration<${type}, "${selector}", never, {}, {}, never, never, true, never>;`
+      : `static ɵdir: i0.ɵɵDirectiveDeclaration<${type}, "${selector}", never, {}, {}, never, never, true, never>;`;
+  return [`declare class ${head} {`, ...members.map((one) => `    ${one}`), `    ${field}`, '}'];
+}
+
 /** One class and its declaration: `members` are lines of its body, `fields` entries as text. */
 export function declaration(
   head: string,

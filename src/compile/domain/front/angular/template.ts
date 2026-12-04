@@ -26,7 +26,9 @@ import {
   fragmentName,
   heldOutlet,
   NO_VALUE,
+  type Outlet,
   outletSlot,
+  outletSlots,
   plain,
   sourced,
 } from './outlets.ts';
@@ -56,6 +58,8 @@ export type Walk = {
   parser: AngularParser;
   matchers: Matchers;
   slots: Slots;
+  /** Its outlets, in reading order; their slots are made once it is read (`outletSlots`). */
+  outlets: Outlet[];
   /** The template's own `<ng-template #name>` parts, by name. */
   fragments: ReadonlyMap<string, TmplAstTemplate>;
   /** The names of those an outlet with a context is drawing in place now. */
@@ -416,8 +420,17 @@ export function readTemplate(
   }
   const fragments = new Map<string, TmplAstTemplate>();
   fragmentNames(parser, nodes, fragments);
-  const walk: Walk = { reading, parser, matchers, slots: [], fragments, drawing: new Set() };
+  const walk: Walk = {
+    reading,
+    parser,
+    matchers,
+    slots: [],
+    outlets: [],
+    fragments,
+    drawing: new Set(),
+  };
   const read = nodesOf(walk, nodes, NO_LOCALS, 'template');
+  outletSlots(walk);
   const parts = onlyParts(parser, nodes);
   return { nodes: parts ? inPlace(read) : read, slots: walk.slots, why: null, parts };
 }
@@ -448,6 +461,7 @@ export function readHost(
     parser,
     matchers: NO_MATCHERS,
     slots: [],
+    outlets: [],
     fragments: new Map(),
     drawing: new Set(),
   };
