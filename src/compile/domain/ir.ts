@@ -277,6 +277,12 @@ export type IrExpr =
       rest?: Rest;
     }
   | { kind: 'member'; object: IrExpr; name: string }
+  /** A read by a key that is an expression: `items[key]`. */
+  | { kind: 'index'; object: IrExpr; key: IrExpr }
+  /** A call of a member of the global `Math` that returns the same for the same arguments. */
+  | { kind: 'math'; member: string; args: IrExpr[] }
+  /** The statements of a handler, run in order: `toggle($event); $event.preventDefault()`. */
+  | { kind: 'sequence'; steps: IrExpr[] }
   | { kind: 'call'; callee: IrExpr; args: IrExpr[] }
   | { kind: 'unary'; op: string; arg: IrExpr }
   | { kind: 'binary'; op: string; left: IrExpr; right: IrExpr }

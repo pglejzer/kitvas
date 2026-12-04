@@ -144,8 +144,8 @@ export function held(value: unknown, copies: readonly (readonly [unknown, Elemen
 /** A value written into text: null and undefined are nothing. */
 export const text = (value: unknown): string => (value === null || value === undefined ? '' : String(value));
 
-export const get = (object: unknown, name: string): unknown =>
-  object === null || object === undefined ? undefined : (object as Record<string, unknown>)[name];
+export const get = (object: unknown, name: unknown): unknown =>
+  object === null || object === undefined ? undefined : (object as Record<string, unknown>)[name as string];
 
 export const call = (fn: unknown, ...args: unknown[]): unknown =>
   typeof fn === 'function' ? (fn as (...given: unknown[]) => unknown)(...args) : undefined;

@@ -152,6 +152,15 @@ export function js(emit: Emit, expr: IrExpr): string {
   if (expr.kind === 'literal') return JSON.stringify(expr.value);
   if (expr.kind === 'read') return read(emit, expr);
   if (expr.kind === 'member') return `get(${js(emit, expr.object)}, ${quote(expr.name)})`;
+  if (expr.kind === 'index') return `get(${js(emit, expr.object)}, ${js(emit, expr.key)})`;
+  if (expr.kind === 'math') {
+    const args = expr.args.map((arg) => `Number(${js(emit, arg)})`);
+    return `Math.${expr.member}(${args.join(', ')})`;
+  }
+  if (expr.kind === 'sequence') {
+    const steps = expr.steps.map((step) => js(emit, step));
+    return `(${steps.join(', ')})`;
+  }
   if (expr.kind === 'call') return call(emit, expr);
   if (expr.kind === 'unary') {
     if (expr.op === '!') return `!${test(emit, expr.arg)}`;

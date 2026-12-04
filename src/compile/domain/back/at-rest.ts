@@ -170,6 +170,23 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
       ? undefined
       : Reflect.get(Object(object), expr.name);
   }
+  if (expr.kind === 'index') {
+    const object = valueAtRest(scope, expr.object);
+    const key = valueAtRest(scope, expr.key);
+    return object === null || object === undefined
+      ? undefined
+      : Reflect.get(Object(object), String(key));
+  }
+  if (expr.kind === 'math') {
+    const fn: unknown = Reflect.get(Math, expr.member);
+    if (typeof fn !== 'function') throw new NotCompared(`Math.${expr.member}`);
+    return Reflect.apply(
+      fn,
+      Math,
+      expr.args.map((arg) => Number(valueAtRest(scope, arg))),
+    );
+  }
+  if (expr.kind === 'sequence') throw new NotCompared('a handler at rest');
   if (expr.kind === 'unary') {
     const arg = valueAtRest(scope, expr.arg);
     if (expr.op === '!') return !arg;

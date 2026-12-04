@@ -111,6 +111,11 @@ function opened(expr: IrExpr, into: string[] = []): string[] {
     if (expr.from === 'open' && expr.rest === undefined) into.push(expr.name);
   } else if (expr.kind === 'unknown') into.push(expr.source);
   else if (expr.kind === 'member') opened(expr.object, into);
+  else if (expr.kind === 'index') {
+    opened(expr.object, into);
+    opened(expr.key, into);
+  } else if (expr.kind === 'math') for (const arg of expr.args) opened(arg, into);
+  else if (expr.kind === 'sequence') for (const step of expr.steps) opened(step, into);
   else if (expr.kind === 'call') {
     opened(expr.callee, into);
     for (const arg of expr.args) opened(arg, into);

@@ -188,6 +188,11 @@ export function expressions(component: IrComponent): Expression[] {
 export function each(expr: IrExpr, visit: (expr: IrExpr) => void): void {
   visit(expr);
   if (expr.kind === 'member') each(expr.object, visit);
+  else if (expr.kind === 'index') {
+    each(expr.object, visit);
+    each(expr.key, visit);
+  } else if (expr.kind === 'math') for (const arg of expr.args) each(arg, visit);
+  else if (expr.kind === 'sequence') for (const step of expr.steps) each(step, visit);
   else if (expr.kind === 'call') {
     each(expr.callee, visit);
     for (const arg of expr.args) each(arg, visit);
