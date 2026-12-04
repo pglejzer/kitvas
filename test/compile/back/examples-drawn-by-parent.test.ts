@@ -359,6 +359,10 @@ test("its copy draws the text each part it holds is given where the strip reads 
   assert.ok(sameMarkup(copy, expected), `copy:     ${copy}\nexpected: ${expected}`);
 });
 
+test('the member its copy reads from the parts it is given is no longer open: the strip is done', () => {
+  assert.equal(componentOf(describeIr(irOf(PACKAGE), noValues), 'Strip').state, 'done');
+});
+
 test("its copy reads the member from the children of the part's type: each child's props under the part's member names, the part's defaults where a child leaves one, and no other child", async () => {
   const compiled = describeIr(irOf(PACKAGE), noValues);
   const strip = componentOf(compiled, 'Strip').examples.find((one) => one.title === 'At rest');

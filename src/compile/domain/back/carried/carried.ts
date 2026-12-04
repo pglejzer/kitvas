@@ -24,15 +24,18 @@ export const makesClass = (component: IrComponent): boolean =>
 
 /**
  * The component as left open: without the open entries and definitions of the members its carried
- * class answers. No brief asks for those, and no skeleton holds them.
+ * class answers, or of the member its copy reads from the parts it is given (`stand.queried`). No
+ * brief asks for those, and no skeleton holds them.
  */
 export function leftOpen(component: IrComponent): IrComponent {
-  const carried = carriedMembers(component);
-  if (carried.size === 0) return component;
+  const answered = carriedMembers(component);
+  const kept = component.stand.queried?.member;
+  if (kept !== undefined) answered.add(kept);
+  if (answered.size === 0) return component;
   return {
     ...component,
-    open: component.open.filter((entry) => !carried.has(entry.name)),
-    definitions: component.definitions.filter((one) => !carried.has(one.name)),
+    open: component.open.filter((entry) => !answered.has(entry.name)),
+    definitions: component.definitions.filter((one) => !answered.has(one.name)),
   };
 }
 
