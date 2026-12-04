@@ -196,5 +196,6 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
     return valueAtRest(scope, valueAtRest(scope, expr.test) ? expr.yes : expr.no);
   if (expr.kind === 'binary') return binary(scope, expr);
   if (expr.kind === 'call') return call(scope, expr);
+  if (expr.kind === 'object') return {};
   throw new NotCompared(`not read: ${expr.source.slice(0, 60)}`);
 }

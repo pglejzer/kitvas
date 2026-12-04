@@ -1,11 +1,14 @@
-// Three expression forms the front end reads: a keyed read whose key is an expression, a call of
-// a pure member of `Math` over inputs, and a handler of two statements. Each is a form of the IR and
-// leaves nothing open; a `Math` member that changes (`random`) stays open, and a call of `Math` on
-// known numbers still folds to its value. The package and the classes are invented.
+// The expression forms the front end reads: a keyed read whose key is an expression, a call of a
+// pure member of `Math` over inputs, a handler of two statements, a two-way binding, `undefined`
+// and an object literal with nothing in it. Each is a form of the IR and leaves nothing open; a
+// `Math` member that changes (`random`) stays open, and a call of `Math` on known numbers still
+// folds to its value. The packages and the classes are invented.
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import type { IrBinding, IrExpr } from '../../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
@@ -13,7 +16,10 @@ import {
   irOfPackage,
   packageOf,
 } from '../../../helpers/inline-package.ts';
+import { drawCopy, sameMarkup, stopDrawing } from '../../../helpers/parity.ts';
 import { opened } from '../../../helpers/tiny-ir.ts';
+
+after(stopDrawing);
 
 const FORMS = packageOf(
   'wd-forms',
@@ -110,4 +116,107 @@ test('a handler of two statements is a sequence of them, and only what changes s
       .sort(),
     ['_noise', '_toggle'],
   );
+});
+
+/**
+ * A day that takes its value and says when it changes; a month that binds it both ways and is
+ * labelled by an input or by nothing; a tab whose options are an optional inject or `{}`.
+ */
+const HALVES = packageOf(
+  'wd-halves',
+  [
+    declaration(
+      'class TinyDay',
+      'Component',
+      [
+        ...drawn('wd-day', '<b class="wd-day">{{ day }}</b>'),
+        'inputs: { day: "day" }',
+        'outputs: { dayChange: "dayChange" }',
+      ],
+      ['day = 1;'],
+    ),
+    declaration(
+      'class TinyMonth',
+      'Component',
+      [
+        ...drawn(
+          'wd-month',
+          '<wd-day class="wd-month-day" [(day)]="day"></wd-day><span class="wd-month-label" [attr.aria-labelledby]="labelId ?? undefined"></span>',
+        ),
+        'inputs: { day: "day", labelId: "labelId" }',
+      ],
+      ['day = 1;', 'labelId = null;'],
+    ),
+    'const TINY_OPTIONS = new InjectionToken("TINY_OPTIONS");',
+    declaration(
+      'class TinyTab',
+      'Component',
+      drawn(
+        'wd-tab',
+        '<span class="wd-tab" [class.wd-tab--set]="config" [class.wd-tab--flat]="flat"></span>',
+        '.wd-tab--set { display: block; } .wd-tab--flat { display: flex; }',
+      ),
+      [
+        'config;',
+        'get flat() {',
+        '  return !!this.config.flat;',
+        '}',
+        'constructor() {',
+        '  const options = inject(TINY_OPTIONS, { optional: true });',
+        '  this.config = options || {};',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyDay', 'TinyMonth', 'TinyTab'],
+);
+
+const EVENT: IrExpr = { kind: 'read', from: 'local', name: '$event' };
+
+test('a two-way binding is an input of its value and a listener of its change that writes the value', () => {
+  const month = componentIn(irOfPackage(HALVES), 'TinyMonth');
+  const [day] = month.template;
+  assert.ok(day?.kind === 'component' && day.name === 'TinyDay', 'the month draws a day');
+  assert.deepEqual(day.bound, [{ target: 'property', name: 'day', value: prop('day') }]);
+  assert.deepEqual(day.listeners, [
+    { event: 'dayChange', handler: { kind: 'binary', op: '=', left: prop('day'), right: EVENT } },
+  ]);
+  assert.deepEqual(opened(month), []);
+});
+
+test('`undefined` is read as `null`: a binding of either sets nothing', () => {
+  const [, label] = componentIn(irOfPackage(HALVES), 'TinyMonth').template;
+  assert.ok(label?.kind === 'element', 'the month draws its label');
+  assert.deepEqual(label.bound, [
+    {
+      target: 'attribute',
+      name: 'aria-labelledby',
+      value: {
+        kind: 'binary',
+        op: '??',
+        left: prop('labelId'),
+        right: { kind: 'literal', value: null },
+      },
+    },
+  ]);
+});
+
+test('`{}` is an object: a test of it holds, a member of it is missing, and the copy draws it as the package does', async () => {
+  const ir = irOfPackage(HALVES);
+  const tab = componentIn(ir, 'TinyTab');
+  assert.deepEqual(opened(tab), []);
+  const [span] = tab.template;
+  assert.ok(span?.kind === 'element', 'the tab draws an element');
+  // `options || {}` with nothing injected is `{}`; `!!{}.flat` is `false`.
+  assert.deepEqual(span.bound, [
+    { target: 'class', name: 'wd-tab--set', value: { kind: 'object' } },
+    { target: 'class', name: 'wd-tab--flat', value: { kind: 'literal', value: false } },
+  ]);
+  const compiled = describeIr(ir, noValues);
+  const atRest = componentOf(compiled, 'TinyTab').examples.find((each) => each.title === 'At rest');
+  assert.ok(atRest !== undefined, 'an example at rest');
+  const original = atRest.original ?? '';
+  assert.match(original, /class="wd-tab wd-tab--set"/);
+  const copy = await drawCopy(compiled, 'TinyTab', atRest);
+  assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
 });

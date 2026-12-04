@@ -299,6 +299,8 @@ export type IrExpr =
   | { kind: 'unary'; op: string; arg: IrExpr }
   | { kind: 'binary'; op: string; left: IrExpr; right: IrExpr }
   | { kind: 'conditional'; test: IrExpr; yes: IrExpr; no: IrExpr }
+  /** An object literal with nothing in it, `{}`: each member it is asked for is missing. */
+  | { kind: 'object' }
   | { kind: 'unknown'; source: string };
 
 /** A name the template or the host reads that is no prop, event or local of the component. */

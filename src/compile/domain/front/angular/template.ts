@@ -132,7 +132,6 @@ function bindingOf(
           : styled,
       };
     }
-    // An animation has no place in the IR; a two-way binding sets its value as a property does.
     if (input.type !== BindingType.Property && input.type !== BindingType.TwoWay) {
       miss(walk.reading, input.name, source, at('property'));
       return { target: 'property', name: input.name, value: { kind: 'unknown', source } };

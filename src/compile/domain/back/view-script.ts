@@ -184,5 +184,7 @@ export function js(emit: Emit, expr: IrExpr): string {
   }
   if (expr.kind === 'conditional')
     return `(${test(emit, expr.test)} ? ${js(emit, expr.yes)} : ${js(emit, expr.no)})`;
+  // In parentheses, as a body `{}` would be a block.
+  if (expr.kind === 'object') return '({})';
   return `undefined /* not read: ${aside(expr.source)} */`;
 }

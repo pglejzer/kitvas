@@ -214,8 +214,10 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
       const value: unknown = node.value;
       if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
         return { kind: 'literal', value };
-      return value === null ? { kind: 'literal', value: null } : unknown(node);
+      // `null`, and `undefined`: a binding of either sets nothing.
+      return literal(null);
     }
+    if (node instanceof parser.LiteralMap && node.keys.length === 0) return { kind: 'object' };
     if (node instanceof parser.ParenthesizedExpression) return go(node.expression);
     if (node instanceof parser.NonNullAssert) return go(node.expression);
     if (node instanceof parser.PropertyRead || node instanceof parser.SafePropertyRead) {
@@ -305,11 +307,22 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     }
     // `a(); b()`: the statements of a handler, in order.
     if (node instanceof parser.Chain) return { kind: 'sequence', steps: node.expressions.map(go) };
-    // A pipe, an object or array literal.
+    // A pipe, an array literal, an object literal with entries.
     return unknown(node);
   };
   return fold(go(ast));
 }
+
+/**
+ * The handler of a two-way binding, `[(name)]="field"`: the framework listens to `nameChange` with
+ * the field, and writes into it what the event gives, as `field = $event` does.
+ */
+export const written = (field: IrExpr): IrExpr => ({
+  kind: 'binary',
+  op: '=',
+  left: field,
+  right: { kind: 'read', from: 'local', name: '$event' },
+});
 
 type Literal = Extract<IrExpr, { kind: 'literal' }>;
 const isLiteral = (expr: IrExpr): expr is Literal => expr.kind === 'literal';
@@ -318,11 +331,12 @@ const literal = (value: Literal['value']): Literal => ({ kind: 'literal', value 
 /**
  * Rule 7: the parts of an expression that read only literals, worked out as the source would at
  * rest: `null?.inert ?? false` is `false`. A member of a missing value is `null`: the source drew,
- * so it was read safely.
+ * so it was read safely. A member of `{}` is missing.
  */
 function fold(expr: IrExpr): IrExpr {
   if (expr.kind === 'member') {
     const object = fold(expr.object);
+    if (object.kind === 'object') return literal(null);
     return isLiteral(object) && object.value === null ? object : { ...expr, object };
   }
   if (expr.kind === 'unary') {
