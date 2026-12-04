@@ -87,6 +87,8 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
       }
       return null;
     },
+    directivesOf: (tag, attributes) =>
+      matching(tag, attributes).map((declared) => declared.className),
     outlet: (tag, name) => matching(tag, [name]).some((declared) => declared.viewContainer),
     hostOf: (tag, attributes) => {
       const found = matching(tag, attributes);

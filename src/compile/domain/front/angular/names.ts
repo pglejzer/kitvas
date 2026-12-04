@@ -197,6 +197,9 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     if (reading.members.props.has(read)) return { kind: 'read', from: 'prop', name: read };
     if (reading.members.events.has(read)) return { kind: 'read', from: 'event', name: read };
     const constant = reading.members.constants.get(read);
+    // A member that is null standing alone keeps its name: where the copy makes its class, the
+    // class's code may hold a value there (an optional inject of what a provider it carries gives).
+    if (constant === 'null') return { kind: 'literal', value: null, member: read };
     if (constant !== undefined) return literalOf(constant);
     const state = reading.members.states.get(read);
     if (state !== undefined) {
@@ -278,8 +281,13 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     // `Unary` extends `Binary`, so it is asked first.
     if (node instanceof parser.Unary)
       return { kind: 'unary', op: node.operator, arg: go(node.expr) };
-    if (node instanceof parser.Binary)
-      return { kind: 'binary', op: node.operation, left: go(node.left), right: go(node.right) };
+    if (node instanceof parser.Binary) {
+      const left = go(node.left);
+      const right = go(node.right);
+      return node.operation === '='
+        ? assigned(left, right, memberSet(node.left, reading, use))
+        : { kind: 'binary', op: node.operation, left, right };
+    }
     if (node instanceof parser.Conditional)
       return {
         kind: 'conditional',
@@ -314,15 +322,37 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
 }
 
 /**
+ * The member of the class an expression names alone (`x`, `this.x`), which no local of the template
+ * shadows: what a write to it sets, a setter where the class has one. Null for any other.
+ */
+function memberSet(root: AST, reading: Reading, use: Use): string | null {
+  const { parser } = reading.tools;
+  const ast = root instanceof parser.ASTWithSource ? root.ast : root;
+  if (!(ast instanceof parser.PropertyRead) || use.locals.has(ast.name)) return null;
+  const from = ast.receiver;
+  return from instanceof parser.ImplicitReceiver || from instanceof parser.ThisReceiver
+    ? ast.name
+    : null;
+}
+
+/** A write, `left = right`, with the member of the class it sets (`memberSet`) when it sets one. */
+const assigned = (left: IrExpr, right: IrExpr, member: string | null): IrExpr => ({
+  kind: 'binary',
+  op: '=',
+  left,
+  right,
+  ...(member === null ? {} : { member }),
+});
+
+/**
  * The handler of a two-way binding, `[(name)]="field"`: the framework listens to `nameChange` with
  * the field, and writes into it what the event gives, as `field = $event` does.
  */
-export const written = (field: IrExpr): IrExpr => ({
-  kind: 'binary',
-  op: '=',
-  left: field,
-  right: { kind: 'read', from: 'local', name: '$event' },
-});
+export function written(field: AST, source: string, reading: Reading, use: Use): IrExpr {
+  const left = toExpr(field, source, reading, use);
+  const event: IrExpr = { kind: 'read', from: 'local', name: '$event' };
+  return assigned(left, event, memberSet(field, reading, use));
+}
 
 type Literal = Extract<IrExpr, { kind: 'literal' }>;
 const isLiteral = (expr: IrExpr): expr is Literal => expr.kind === 'literal';
@@ -331,13 +361,14 @@ const literal = (value: Literal['value']): Literal => ({ kind: 'literal', value 
 /**
  * Rule 7: the parts of an expression that read only literals, worked out as the source would at
  * rest: `null?.inert ?? false` is `false`. A member of a missing value is `null`: the source drew,
- * so it was read safely. A member of `{}` is missing.
+ * so it was read safely. A member of `{}` is missing. A null worked out from the null of a member
+ * of the class is a value of its own: it does not keep that member's name.
  */
 function fold(expr: IrExpr): IrExpr {
   if (expr.kind === 'member') {
     const object = fold(expr.object);
     if (object.kind === 'object') return literal(null);
-    return isLiteral(object) && object.value === null ? object : { ...expr, object };
+    return isLiteral(object) && object.value === null ? literal(null) : { ...expr, object };
   }
   if (expr.kind === 'unary') {
     const arg = fold(expr.arg);
@@ -351,7 +382,7 @@ function fold(expr: IrExpr): IrExpr {
   if (expr.kind === 'binary') {
     const left = fold(expr.left);
     const right = fold(expr.right);
-    if (isLiteral(left) && expr.op === '&&') return left.value ? right : left;
+    if (isLiteral(left) && expr.op === '&&') return left.value ? right : literal(left.value);
     if (isLiteral(left) && expr.op === '||') return left.value ? left : right;
     if (isLiteral(left) && expr.op === '??') return left.value === null ? right : left;
     if (isLiteral(left) && isLiteral(right) && expr.op === '===')

@@ -5,6 +5,7 @@
 export * from './app/compile.ts';
 // The IR and the back end.
 export * from './domain/back/describe.ts';
+export { keptInPlace } from './domain/back/in-place.ts';
 export * from './domain/back/measured.ts';
 export * from './domain/ir.ts';
 export type * from './ports/source.ts';

@@ -158,6 +158,13 @@ export type IrComponent = {
      */
     trigger?: { name: string; input: string } | null;
     /**
+     * Only for a component whose parts no trigger opens (`trigger` null) that stands in (`inside`)
+     * a component that draws nothing of what its element holds: true. The package never puts its
+     * element in the page, only its parts, where that component's code draws them. Its copy draws
+     * those parts with no element of its own, and it has one tag: its first, for the run's markup.
+     */
+    alone?: true;
+    /**
      * Only for a component that has a trigger and whose class declares a method named like the
      * open state that asks for no argument: that method's name. The run calls it once the trigger
      * stands, and presses nothing.
@@ -262,9 +269,10 @@ type IrElement = {
    */
   ref?: string;
   /**
-   * Only when there is some: each directive the package declares that the element makes, by its
-   * class's name, with what the template binds to its inputs its host does not read, by the
-   * input's member. The copy makes the directive's carried class on the element.
+   * Only when there is some: each directive, of the package or of a base, whose selector the
+   * element's attributes match, by its class's name, with what the template binds to the inputs
+   * of one the package declares that its host does not read, by the input's member. The copy
+   * makes the directive's carried class on the element.
    */
   directives?: Record<string, Record<string, IrExpr>>;
 };
@@ -299,7 +307,11 @@ export type IrNode =
 export type Rest = string | number | boolean | null | readonly [];
 
 export type IrExpr =
-  | { kind: 'literal'; value: string | number | boolean | null }
+  /**
+   * `member`: only for the `null` a member of the class holds where the component stands alone, read
+   * as it is or called on: that member. A copy that makes its class reads it from its instance.
+   */
+  | { kind: 'literal'; value: string | number | boolean | null; member?: string }
   /**
    * `tag` is the tag the component's own element is drawn with. `rest` is the value at rest of an
    * open member that is state: known, while how it changes is not.
@@ -319,7 +331,11 @@ export type IrExpr =
   | { kind: 'sequence'; steps: IrExpr[] }
   | { kind: 'call'; callee: IrExpr; args: IrExpr[] }
   | { kind: 'unary'; op: string; arg: IrExpr }
-  | { kind: 'binary'; op: string; left: IrExpr; right: IrExpr }
+  /**
+   * `member`: only for a write (`=`) whose target is a member of the class, named as the template
+   * names it: that member. `left` is what the member reads as, which may be what its getter returns.
+   */
+  | { kind: 'binary'; op: string; left: IrExpr; right: IrExpr; member?: string }
   | { kind: 'conditional'; test: IrExpr; yes: IrExpr; no: IrExpr }
   /** An object literal with nothing in it, `{}`: each member it is asked for is missing. */
   | { kind: 'object' }

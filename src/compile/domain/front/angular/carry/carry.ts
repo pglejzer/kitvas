@@ -248,16 +248,17 @@ export function carriedOf(
     });
   };
 
-  /** The directives of the package the component's view makes (`directivesIn`) that are classes. */
-  const directedOf = (component: IrComponent): IrComponent[] => {
-    const names = directivesIn(component.template);
-    return components.filter(
-      (one) =>
-        one.origin.kind === 'directive' &&
-        names.includes(one.name) &&
-        declarationOf(keyOf(0, one.origin.file), one.name)?.kind === 'class',
-    );
-  };
+  /**
+   * The directives the component's view makes (`directivesIn`) that are classes, each with the
+   * module that declares it: the package's own, or a base's that hands the framework declarations.
+   */
+  const directedOf = (component: IrComponent): { key: string; name: string }[] =>
+    directivesIn(component.template).flatMap((name) => {
+      const own = components.find((one) => one.origin.kind === 'directive' && one.name === name);
+      const keys = own === undefined ? [...built] : [keyOf(0, own.origin.file)];
+      const key = keys.find((at) => declarationOf(at, name)?.kind === 'class');
+      return key === undefined ? [] : [{ key, name }];
+    });
   const answered = components.map((component) => ({ component, members: membersOf(component) }));
   const styling = (one: IrComponent | undefined): boolean =>
     one !== undefined && stylesPage(wholeChainOf(one)?.map(({ shaped }) => shaped) ?? []);
@@ -343,8 +344,8 @@ export function carriedOf(
   );
   const provided: { key: string; name: string; call: boolean }[] = [];
   for (const { component } of carrying) keep(keyOf(0, component.origin.file), component.name);
-  for (const one of [...parts.values(), ...directed.values()].flat())
-    keep(keyOf(0, one.origin.file), one.name);
+  for (const one of [...parts.values()].flat()) keep(keyOf(0, one.origin.file), one.name);
+  for (const one of [...directed.values()].flat()) keep(one.key, one.name);
   for (const file of new Set(packs[0]?.entries.values() ?? [])) {
     const module = readOf(keyOf(0, file))?.module;
     for (const name of [...(module?.exports.keys() ?? []), ...(module?.passes.keys() ?? [])]) {
@@ -456,8 +457,11 @@ export function carriedOf(
       const members = byName.get(component);
       if (members === undefined) return component;
       const named = parts.get(component) ?? [];
-      const makes = directed.get(component) ?? [];
-      const text = carriedText(placed(component), named.map(placed), makes.map(placed));
+      const makes = (directed.get(component) ?? []).map(({ key, name }) => ({
+        name,
+        path: pathOf(key),
+      }));
+      const text = carriedText(placed(component), named.map(placed), makes);
       const own = { members, text, parts: named.map((part) => part.name) };
       return {
         ...component,

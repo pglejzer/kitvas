@@ -69,12 +69,13 @@ const COMPILED = describeIr(
       [
         "import * as i0 from '@tiny/core';",
         "import { ElementRef, inject } from '@tiny/core';",
+        'function elementOf(handle) { return handle instanceof ElementRef ? handle.nativeElement : handle; }',
         declaration(
           'class TinyBar',
           'Component',
           drawn('wd-bar', '<div class="wd-bar-track" [attr.data-size]="_size()"></div>'),
           [
-            '_host = inject(ElementRef).nativeElement;',
+            '_host = elementOf(inject(ElementRef));',
             'ngOnInit() {',
             "  this._host.style.width = '120px';",
             "  this._host.classList.add('wd-bar-ready');",
@@ -99,7 +100,7 @@ const COMPILED = describeIr(
   noValues,
 );
 
-test('what the class writes on its host reaches the element the copy draws: styles, classes, appended elements', async (t) => {
+test("what the class writes on its host reaches the element the copy draws: styles, classes, appended elements, its element's handle being the framework's", async (t) => {
   const page = await opened(t);
   if (page === undefined) return;
   const [first] = componentOf(COMPILED, 'TinyBar').examples;
@@ -397,7 +398,7 @@ test("what a class runs through the framework's zone, inside it or outside, runs
   assert.match(zoned, /<wd-zoned[^>]* class="[^"]*\bwd-zoned-out\b[^"]*\bwd-zoned-in\b/, zoned);
 });
 
-test("a listener a class adds through the framework's renderer hears what its element sends", async (t) => {
+test("a listener a class adds through the framework's renderer, asked for or made by its factory, hears what its element sends, on the page by its name and with its options", async (t) => {
   const page = await opened(t);
   if (page === undefined) return;
   const compiled = describeIr(
@@ -406,7 +407,7 @@ test("a listener a class adds through the framework's renderer hears what its el
         'wd-heard',
         [
           "import * as i0 from '@tiny/core';",
-          "import { ElementRef, Renderer2, inject } from '@tiny/core';",
+          "import { ElementRef, Renderer2, RendererFactory2, inject } from '@tiny/core';",
           declaration(
             'class TinyHeard',
             'Component',
@@ -414,9 +415,16 @@ test("a listener a class adds through the framework's renderer hears what its el
             [
               '_host = inject(ElementRef).nativeElement;',
               '_renderer = inject(Renderer2);',
+              '_made = inject(RendererFactory2).createRenderer(null, null);',
               'ngOnInit() {',
               "  this._renderer.listen(this._host, 'wd-ping', () => this._host.classList.add('wd-heard-on'));",
               "  this._host.dispatchEvent(new Event('wd-ping'));",
+              "  this._made.listen('document', 'wd-near', (event) => event.target.setAttribute('data-near', 'heard'), { capture: true });",
+              '}',
+              // Sent from the element on the page, as a person's input is: an event that does not bubble
+              // reaches the page only while it is captured.
+              'ngAfterViewInit() {',
+              "  setTimeout(() => document.querySelector('wd-heard').dispatchEvent(new Event('wd-near')));",
               '}',
               '_at() {',
               '  const at = 1;',
@@ -434,6 +442,7 @@ test("a listener a class adds through the framework's renderer hears what its el
   assert.ok(first, 'TinyHeard has an example');
   const heard = await drawLive(page, compiled, 'TinyHeard', { ...first, code: '<TinyHeard />' });
   assert.match(heard, /<wd-heard[^>]* class="[^"]*\bwd-heard-on\b/, heard);
+  assert.match(heard, /<wd-heard[^>]* data-near="heard"/, heard);
 });
 
 test('what a class asks the framework to run after its next drawing runs then, a function or its phases in order', async (t) => {

@@ -1,7 +1,8 @@
 // The files a copy reaches the carried code by (`carry.ts`): each component's own
 // (`components/<Name>.carried.js`: its class as its package wrote it, the classes of the package
-// that class names, the directives of the package its view makes, and the framework's hooks and the
-// root's providers the class runtime reads), the framework's stand-ins and what the root gives.
+// that class names, the directives of the package or of a base its view makes, and the framework's
+// hooks and the root's providers the class runtime reads), the framework's stand-ins and what the
+// root gives.
 
 import { CARRIED_RUNTIME } from '../../../ir.ts';
 import { frameworkText } from './framework.ts';
@@ -52,7 +53,7 @@ export function sharedFiles(provided: (Placed & { call: boolean })[]): CarriedFi
 
 /**
  * The text of a component's own carried file: its class (`made`), the classes of the package its
- * class names (`parts`), and the directives of the package its view makes, by their class's name.
+ * class names (`parts`), and the directives its view makes, by their class's name.
  */
 export function carriedText(made: Placed, parts: Placed[], directives: Placed[]): string {
   const own = `components/${made.name}.carried.js`;

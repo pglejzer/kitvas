@@ -1,6 +1,6 @@
 // The Angular front end's reading of a template: an input of a directive on an element (rule 3),
-// an outlet that draws the parent's content (rule 10), an outlet that draws what a member of the
-// class holds, the static host classes and attributes of a directive on an element, and a binding
+// a directive an element matches by a bare attribute, an outlet that draws the parent's content
+// (rule 10), an outlet that draws what a member of the class holds, the static host classes and attributes of a directive on an element, and a binding
 // written in an attribute's spelling.
 
 import assert from 'node:assert/strict';
@@ -80,7 +80,32 @@ test('an input of a directive whose host binding of it reads another member of t
     bulb.bound.map((binding) => `${binding.target} ${binding.name}`),
     ['property wdLit'],
   );
-  assert.equal(bulb.directives, undefined);
+  // The element still makes the directive its attribute matches, given no input.
+  assert.deepEqual(bulb.directives, { TinyLit: {} });
+});
+
+/** A directive with two selectors and no input, on one element of a view by a bare attribute. */
+const GLOW = packageOf(
+  'wd-glow',
+  [
+    declaration('class WdGlow', 'Directive', ['selector: "[wdGlow], [wdGlowDeep]"']),
+    declaration(
+      'class WdCard',
+      'Component',
+      drawn(
+        'wd-card',
+        '<div class="wd-card-body" wdGlowDeep tabindex="-1"></div><i class="wd-card-mark"></i>',
+      ),
+    ),
+  ],
+  ['WdGlow', 'WdCard'],
+);
+
+test('an element whose attribute alone matches a directive makes it, with no input bound; one that matches none makes none', () => {
+  const [body, mark] = componentIn(irOfPackage(GLOW), 'WdCard').template;
+  assert.ok(body?.kind === 'element' && mark?.kind === 'element');
+  assert.deepEqual(body.directives, { WdGlow: {} });
+  assert.equal(mark.directives, undefined);
 });
 
 test("an input of a directive on an element is not written as the element's property: one the directive's class takes is given to it there", () => {

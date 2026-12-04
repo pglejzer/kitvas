@@ -15,27 +15,34 @@ const STAND_INS: Record<string, string> = {
   EventEmitter: 'Emitter',
   QueryList: 'Found',
   InjectionToken: 'Token',
+  Injector: 'INJECTOR',
   ElementRef: 'HOST',
   ChangeDetectorRef: 'REDRAW',
   DOCUMENT: 'PAGE',
+  TemplateRef: 'TEMPLATE',
+  ViewContainerRef: 'PLACE',
   booleanAttribute: 'flag',
   numberAttribute: 'count',
 };
 
 /**
  * The hooks the framework calls, by when: once its inputs change, as it starts (before its first
- * drawing), once it and its content are drawn, and as it ends.
+ * drawing), at each check of it (once it has started, then before each later drawing), once it and
+ * its content are drawn, and as it ends.
  */
 export const HOOKS = {
   changes: 'ngOnChanges',
   start: ['ngOnInit', 'ngAfterContentInit'],
+  check: 'ngDoCheck',
   shown: ['ngAfterContentChecked', 'ngAfterViewInit'],
   end: 'ngOnDestroy',
 };
 
 /**
  * The framework's values a class reads at their defaults, its zone, which runs what it is given at
- * once, inside it or outside, its renderer's listener, which is the element's own, what runs after
+ * once, inside it or outside, its renderer, asked for or made by its factory, whose listener is the
+ * element's own (the window's, the page's or its body's by those names) with the options it is
+ * given, what runs after
  * the next drawing (a function, or its phases in order, each given what the one before returned)
  * once the drawing is done, a throw ending only that work as the framework's does, two functions
  * that only pass on, and a forward reference, worked out where it is read.
@@ -44,7 +51,8 @@ const OWN = [
   "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
   "export const LOCALE_ID = new Token('LOCALE_ID', { factory: () => 'en-US' });",
   "export const NgZone = new Token('NgZone', { factory: () => ({ run: (work) => work(), runOutsideAngular: (work) => work() }) });",
-  "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard) => { target.addEventListener(name, heard); return () => target.removeEventListener(name, heard); } }) });",
+  "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard, options) => { const at = { window, document, body: document.body }[target] ?? target; at.addEventListener(name, heard, options); return () => at.removeEventListener(name, heard, options); } }) });",
+  "export const RendererFactory2 = new Token('RendererFactory2', { factory: () => ({ createRenderer: () => Renderer2.factory() }) });",
   "export const afterNextRender = (work) => { const later = setTimeout(() => { try { if (typeof work === 'function') return work(); let value; for (const phase of ['earlyRead', 'write', 'mixedReadWrite', 'read']) if (work[phase]) value = work[phase](value); } catch {} }, 0); return { destroy: () => clearTimeout(later) }; };",
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',

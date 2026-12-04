@@ -8,7 +8,7 @@ import type { ReactElement, ReactNode } from 'react';
 /** A class of the package a copy carries (<Name>.carried.js). */
 export type Carried = {
   make: () => object;
-  hooks: { changes: string; start: string[]; shown: string[]; end: string };
+  hooks: { changes: string; start: string[]; check: string; shown: string[]; end: string };
   providers: (() => unknown)[];
   /** The classes of the package its class names: what something it builds may name to be drawn. */
   parts: readonly unknown[];
@@ -16,7 +16,7 @@ export type Carried = {
   directives: Record<string, unknown>;
 };
 
-/** The instance of a copy's carried class, kept across its renders; null when it did not start. */
+/** The instance of a copy's carried class, kept across its renders; null until it is made, and when it did not start. */
 export declare function useCarried(
   carried: Carried,
   tag: string,
@@ -42,15 +42,28 @@ export declare function refer(
   name: string,
 ): ((node: Element | null) => void) | undefined;
 
-/** The mark of an element of the view that makes directives of the package, given their inputs. */
+/** What the template reads by a name it gives an element of a loop, at a turn of that loop. */
+export declare function named(instance: object | null, name: string, at: number): unknown;
+
+/**
+ * The mark of an element of the view that makes directives of the package, given their inputs, and
+ * the mark of the name its template gives it (refer), when it gives one.
+ */
 export declare function directed(
   carried: Carried,
   instance: object | null,
   bound: Record<string, Record<string, unknown>>,
+  mark?: (node: Element | null) => void,
 ): (node: Element | null) => void;
+
+/** The outlet of a copy's view: what its directive's code draws there, or what the copy is given. */
+export declare function outlet(instance: object | null, children: ReactNode): ReactNode;
 
 /** Each member of fallback as the instance answers it, or as fallback holds it when it cannot. */
 export declare function carry<T extends object>(instance: object | null, fallback: T): T;
+
+/** Sets a member of the instance a listener of the view writes; nothing when it did not start. */
+export declare function write(instance: object | null, name: string, value: unknown): void;
 `;
 
 /** The types of `components/<Name>.carried.js`. */

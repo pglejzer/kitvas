@@ -1,10 +1,11 @@
 // The examples the compiler writes alone: the component at rest, each other tag of its host, then
-// one for each value its look reads. Each has the JSX for the kit, its mount for a run of the real
-// package, and, where nothing it reads is a guess, its original. A table part stands in the table
-// HTML keeps it in, on both sides; a part the run held whole stands in the parts it stood in.
+// one for each value its look reads; one its own host hides at rest is shown in each. Each has the
+// JSX for the kit, its mount for a run of the real package, and, where nothing it reads is a guess,
+// its original. A table part stands in the table HTML keeps it in, on both sides; a part the run
+// held whole stands in the parts it stood in.
 
 import { type IrComponent, OPEN_PROP } from '../ir.ts';
-import { literal } from './at-rest.ts';
+import { literal, NotCompared, type Scope, valueAtRest } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
 import {
@@ -90,9 +91,48 @@ export function openValues(text: string | undefined): OpenValues | null {
 
 type Variant = { title: string; values: Record<string, string | boolean>; tag: string | null };
 
+/** The value of each style that hides the element it is set on. */
+const HIDES = new Map([
+  ['visibility', 'hidden'],
+  ['display', 'none'],
+]);
+
+/**
+ * The prop that shows a component its own host hides at rest: a binding of its host gives a style
+ * the value that hides (`HIDES`) with nothing set, and another once that prop is true. The first
+ * such prop that may be true (a boolean, or one of no known kind), the binding read as an original
+ * reads it at rest, an open member with no value. Undefined for any other component.
+ */
+function shownBy(component: IrComponent): string | undefined {
+  const flags = component.props.filter(({ kind }) => kind === 'boolean' || kind === 'unknown');
+  for (const { target, name, value } of component.host.bound) {
+    const hides = target === 'style' ? HIDES.get(name) : undefined;
+    if (hides === undefined) continue;
+    const hidden = (values: Record<string, unknown>): boolean => {
+      const scope: Scope = {
+        component,
+        filled: { values, tag: null },
+        locals: {},
+        open: { given: {}, read: [] },
+      };
+      return valueAtRest(scope, value) === hides;
+    };
+    try {
+      const shows = hidden({}) ? flags.find((prop) => !hidden({ [prop.name]: true })) : undefined;
+      if (shows !== undefined) return shows.name;
+    } catch (error) {
+      // A binding no original can read at rest hides nothing the compiler knows of.
+      if (!(error instanceof NotCompared)) throw error;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Every example a component's look asks for, in order: at rest, each other tag of its host, then
- * each value a prop is compared with and each boolean prop. The open state a service draws a
+ * each value a prop is compared with and each boolean prop. One its own host hides at rest is shown
+ * in every one: each sets true in the prop that shows it (`shownBy`), which names the first, as
+ * the package draws nothing of it to compare until then. The open state a service draws a
  * component in counts as read: the service draws it so, and only so, so its open example is its
  * only one: none stands alone. The first three are its examples.
  */
@@ -101,20 +141,27 @@ function variantsOf(component: IrComponent): Variant[] {
   const look = lookProps(component);
   const served = component.stand.service !== undefined;
   if (served && !look.has(OPEN_PROP)) look.set(OPEN_PROP, new Set());
+  const shows = shownBy(component);
+  const each: Variant['values'] = shows === undefined ? {} : { [shows]: true };
+  const first = shows === undefined ? 'At rest' : (names.get(shows) ?? shows);
   const variants: Variant[] = [
-    { title: 'At rest', values: {}, tag: null },
-    ...component.host.tags.slice(1).map((tag) => ({ title: `tag: ${tag}`, values: {}, tag })),
+    { title: first, values: each, tag: null },
+    ...component.host.tags.slice(1).map((tag) => ({ title: `tag: ${tag}`, values: each, tag })),
   ];
   for (const prop of component.props) {
     const compared = look.get(prop.name);
-    if (compared === undefined) continue;
+    if (compared === undefined || prop.name === shows) continue;
     const initial = literal(prop.initial);
     const shown = names.get(prop.name) ?? prop.name;
     for (const value of compared)
       if (value !== initial)
-        variants.push({ title: `${shown}: ${value}`, values: { [prop.name]: value }, tag: null });
+        variants.push({
+          title: `${shown}: ${value}`,
+          values: { ...each, [prop.name]: value },
+          tag: null,
+        });
     if (prop.kind === 'boolean' && initial !== true)
-      variants.push({ title: shown, values: { [prop.name]: true }, tag: null });
+      variants.push({ title: shown, values: { ...each, [prop.name]: true }, tag: null });
   }
   return served ? variants.filter(({ values }) => values[OPEN_PROP] === true) : variants;
 }

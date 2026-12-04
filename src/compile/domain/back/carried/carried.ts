@@ -4,15 +4,42 @@
 
 import { CARRIED_RUNTIME, directivesIn, type Ir, type IrComponent, stateOf } from '../../ir.ts';
 import { memberValues } from '../behaviour.ts';
-import { eventName, openMembers, propNames } from '../names.ts';
+import { each, eventName, expressions, openMembers, propNames } from '../names.ts';
 import { key } from '../view-script.ts';
 import { CLASS_RUNTIME } from './runtime.ts';
 import { CARRIED_TYPES, CLASS_RUNTIME_TYPES } from './types.ts';
 
-/** The open members the view reads that the component's carried class answers. */
+/** The members the view reads that are null where the component stands alone (`member`). */
+function nullMembers(component: IrComponent): string[] {
+  const found: string[] = [];
+  for (const { expr } of expressions(component))
+    each(expr, (inner) => {
+      if (inner.kind === 'literal' && inner.member !== undefined) found.push(inner.member);
+    });
+  return found;
+}
+
+/**
+ * The open members the view reads that the component's carried class answers. A copy that makes
+ * its class for one of them, or though it answers none (`made`), reads from it each member that is
+ * null standing alone too: the class's code runs there, and may hold a value.
+ */
 export function carriedMembers(component: IrComponent): Set<string> {
   const read = openMembers(component);
-  return new Set((component.carried?.members ?? []).filter((name) => read.has(name)));
+  const answered = (component.carried?.members ?? []).filter((name) => read.has(name));
+  if (answered.length === 0 && component.carried?.made !== true) return new Set();
+  return new Set([...answered, ...nullMembers(component)]);
+}
+
+/**
+ * The members a view reads from `self`: its open ones, and each other its carried class answers
+ * (`carriedMembers`), which the view reads and never calls.
+ */
+export function selfMembers(component: IrComponent): Map<string, { called: boolean }> {
+  const members = new Map<string, { called: boolean }>(openMembers(component));
+  for (const name of carriedMembers(component))
+    if (!members.has(name)) members.set(name, { called: false });
+  return members;
 }
 
 /**
@@ -44,8 +71,8 @@ export const MADE = '$made';
 
 /**
  * What a view reads of its carried class: the line that keeps the instance its copy keeps
- * (`made`: `useCarried` of the runtime, its host of the tag the view draws, `tag` the view's text
- * of it, given each prop the copy is given by its member and each callback by its output), and the
+ * (`made`: `useCarried` of the runtime, its host where nothing is drawn of the tag the view draws,
+ * `tag` the view's text of it, given each prop the copy is given by its member and each callback by its output), and the
  * spread of what that instance answers (`carry`), with for each member the value the skeleton
  * would hold (`memberValues`), which answers when the class's code cannot. Null when the copy
  * makes no class (`makesClass`).
@@ -63,8 +90,9 @@ export function carriedSelf(
   );
   const events = component.events.map((event) => `${key(event.name)}: ${eventName(event.source)}`);
   const values = memberValues(component, measured);
+  // A member that is no open one is null standing alone: that is what answers for it.
   const fallback = [...carried].map(
-    (name) => `${key(name)}: ${values.get(name)?.value ?? 'undefined as unknown'}`,
+    (name) => `${key(name)}: ${values.get(name)?.value ?? 'null as unknown'}`,
   );
   return {
     made: `  const ${MADE} = useCarried($carried, ${tag}, { ${inputs.join(', ')} }, { ${events.join(', ')} });`,
@@ -84,9 +112,12 @@ export function carriedImports(name: string, body: string): string[] {
     'carry',
     'directed',
     'keptBy',
+    'named',
+    'outlet',
     'projected',
     'refer',
     'useCarried',
+    'write',
   ];
   const used = calls.filter((one) => body.includes(`${one}(`));
   if (used.length === 0) return [];

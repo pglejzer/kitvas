@@ -3,8 +3,9 @@
 // opened as one whose template is parts (`opened`). The part a definition holds, and a component no
 // template draws that the code of an opened one hands to a call, or that one's code draws by
 // default, stand within the first component that draws them so. And a component a service of the package draws (`serviceOf`) gains the open
-// state the service draws it in. Read from the classes' code and the declared types: nothing of the
-// package runs.
+// state the service draws it in. A component whose parts only the code of the component it stands
+// in draws, its own element never, stands alone (`alone`). Read from the classes' code and the
+// declared types: nothing of the package runs.
 
 import { childLists, type IrComponent, type IrNode } from '../../ir.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
@@ -60,13 +61,32 @@ const nodeOf = (part: IrComponent): IrNode => ({
 });
 
 /**
+ * `one` with no element of its own (`stand.alone`), when its template is parts no trigger opens
+ * (`stand.trigger` null) and the component it stands in, among `all`, draws nothing of what its
+ * element holds (no slot but an outlet): the package never puts its element in the page, only its
+ * parts, where that component's code draws them. Its tag then leaves no choice: the first stands
+ * for it in the run's markup. Any other as it is.
+ */
+function alone(one: IrComponent, all: readonly IrComponent[]): IrComponent {
+  const parent = all.find((other) => other.name === one.stand.inside);
+  const kept = parent?.origin.kind !== 'component' || parent.slots.some((slot) => !slot.outlet);
+  if (one.stand.trigger !== null || kept) return one;
+  return {
+    ...one,
+    host: { ...one.host, tags: one.host.tags.slice(0, 1) },
+    stand: { ...one.stand, opens: one.stand.opens.slice(0, 1), alone: true },
+  };
+}
+
+/**
  * `made`, the package's drawn declarations (`drawn`) as the IR in the same order, with what only
  * the package's code draws: the open state of a component whose template draws nothing, when a
  * trigger opens it (unchanged when none does), the service that draws a component nothing else
  * opens, and the component another's code draws stands within: the first that defines it as the
  * part of its definition, or, for a component no template draws, the first opened one whose code
  * hands it to a call, or the first whose code hands it as the fallback of a call's first argument
- * (it draws that one by default). The run finds such a part in what that one drew.
+ * (it draws that one by default). The run finds such a part in what that one drew. One whose own
+ * element the package never draws stands alone (`alone`).
  */
 export function openedByCode(
   made: readonly IrComponent[],
@@ -103,6 +123,8 @@ export function openedByCode(
   return opening.map((one) => {
     if (one.stand.trigger) return one;
     const parent = opening.find((other, at) => other !== one && standsIn(one, other, at));
-    return parent === undefined ? one : { ...one, stand: { ...one.stand, within: parent.name } };
+    return parent === undefined
+      ? alone(one, opening)
+      : { ...one, stand: { ...one.stand, within: parent.name } };
   });
 }

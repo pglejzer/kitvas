@@ -158,6 +158,7 @@ export async function drawLive(
   });
   const script = built.outputFiles[0]?.text ?? '';
   const report = await session.run?.({
+    dir: PLUGIN_ROOT,
     css: [],
     script,
     call: 'draw',

@@ -2,13 +2,15 @@
 // props, slots, `...rest` on the root, and each open member read from the behaviour file, or from
 // the package's own class code its copy carries, but the one its code fills with the parts it is
 // given, read from its children (and from their instances, drawn off the page, where it makes its
-// class). Opened, a component a
-// trigger opens draws its parts in place of its root, the first taking what the root is given, and
-// what the package's instance held once opened answers ahead of the behaviour file; an element its
-// code moves once open stands where the code moved it. What a parent's render measured on the
-// elements of a part it draws, and on the part's instance, the part draws only where that parent
-// names itself to it. Each
-// element's props are written by `view-fields.ts`, what the calls read by `view-script.ts`.
+// class). Where it makes its class, its outlet draws what the outlet's directive draws there
+// (`outlet`), and a name its template gives an element of a loop is read, inside that loop, at that
+// turn (`named`). Opened, a component a trigger opens draws its parts in place of its root, the
+// first taking what the root is given, and what the package's instance held once opened answers
+// ahead of the behaviour file; an element its code moves once open stands where the code moved it.
+// One whose root the package never draws (`stand.alone`) draws its parts so in every state. What a
+// parent's render measured on the elements of a part it draws, and on the part's instance, the
+// part draws only where that parent names itself to it. Each element's props are written by
+// `view-fields.ts`, what the calls read by `view-script.ts`.
 
 import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
 import { childLists, drawnFragments, placesOf } from '../ir.ts';
@@ -19,11 +21,12 @@ import {
   carriedSelf,
   MADE,
   makesClass,
+  selfMembers,
 } from './carried/carried.ts';
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
-import { eventName, openMembers, propNames, slotProp } from './names.ts';
+import { eventName, propNames, slotProp } from './names.ts';
 import { fields, MEASURED_NOTE } from './view-fields.ts';
 import {
   aside,
@@ -62,13 +65,29 @@ export const nestedTag = (nested: IrComponent, tag: string): string | null => {
   return tags.length === 0 || (tags.length > 1 && tags.includes(tag)) ? tag : null;
 };
 
+/**
+ * The names a loop's template gives the elements each of its turns draws: none of a test or of a
+ * loop inside it.
+ */
+const loopNames = (list: IrNode[]): string[] =>
+  list.flatMap((node) =>
+    node.kind === 'element' || node.kind === 'component'
+      ? [...(node.ref === undefined ? [] : [node.ref]), ...loopNames(node.children)]
+      : [],
+  );
+
 function forNode(
   emit: Emit,
   node: Extract<IrNode, { kind: 'for' }>,
   pad: string,
   parent: readonly string[],
 ): string {
-  const inner = nodes(emit, node.children, `${pad}    `, parent);
+  // A copy that carries its class reads such a name, inside the loop, at that turn of the loop.
+  const names = makesClass(emit.component) ? loopNames(node.children) : [];
+  const looped = new Map(
+    names.map((name) => [name, `named(${MADE}, ${quote(name)}, $index)`] as const),
+  );
+  const inner = nodes({ ...emit, looped }, node.children, `${pad}    `, parent);
   const body = inner.join(', ');
   // A name the template gives one of the loop's own values is set from that value.
   const named = Object.entries(node.named).map(([name, own]) => `const ${name} = ${own};`);
@@ -166,6 +185,10 @@ function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]
     const given = node.name === null ? 'children' : slotProp(node.name);
     // What a slot of a copy that carries its class draws is its content: its queries look there.
     const prop = makesClass(emit.component) ? `projected(${MADE}, ${given})` : given;
+    // Its outlet draws there what the outlet's directive draws, and until then its content.
+    const outlet = emit.component.slots.some((slot) => slot.name === null && slot.outlet === true);
+    if (node.name === null && outlet && makesClass(emit.component))
+      return [`outlet(${MADE}, ${prop})`];
     if (node.fallback.length === 0) return [prop];
     return [`(${prop} ?? ${group(nodes(emit, node.fallback, pad, parent))})`];
   }
@@ -341,7 +364,7 @@ export function viewOf(
     component,
     props: propNames(component),
     events: new Map(component.events.map((event) => [event.name, eventName(event.source)])),
-    open: openMembers(component),
+    open: selfMembers(component),
     catalog,
     draws: new Set(),
     fact: (item) => measured?.nodes.filter((fact) => fact.at === places.get(item)) ?? [],
@@ -354,6 +377,7 @@ export function viewOf(
     moved: moving && into ? { node: moving, into } : null,
     host: null,
     held: measured?.members ?? {},
+    looped: new Map(),
   };
   const slots = component.slots.flatMap((slot) =>
     slot.name === null ? [] : [slotProp(slot.name)],
@@ -373,11 +397,12 @@ export function viewOf(
   // A selector with no tag of its own stands as a block, or as the tag it is given: a table part too.
   const standsAs = tags.length === 0 ? ['div', ...TABLE_PARTS] : tags;
   // Opened, it draws its parts in place of its element, which the package's sheet may hide, the
-  // first taking what the element is given; shut, its element holds none of them.
-  const parts = openedParts(component);
+  // first taking what the element is given; shut, its element holds none. Alone, always its parts.
+  const { alone } = component.stand;
+  const parts = alone ? component.template : openedParts(component);
   const shown = parts && nodes({ ...emit, host: parts[0] ?? null }, parts, '    ', []);
   const open = opens(emit);
-  const whenOpen = shown ? [`  if (${open}) return ${group(shown)};`] : [];
+  const whenOpen = shown && !alone ? [`  if (${open}) return ${group(shown)};`] : [];
   // A directive has no template: what stands inside its element is its content.
   const children =
     component.origin.kind === 'directive'
@@ -429,7 +454,8 @@ export function viewOf(
   const drawn = inside.length > 0 ? `\n    ${inside.join(',\n    ')},` : '';
   const answered = carriedMembers(component);
   const skeleton = [...emit.open.keys()].some((member) => !answered.has(member));
-  const element = `el(\n    ${tagValue},\n    { ...rest, ${given.join(', ')} },${drawn}\n  )`;
+  const rooted = `el(\n    ${tagValue},\n    { ...rest, ${given.join(', ')} },${drawn}\n  )`;
+  const element = alone && shown ? group(shown) : rooted;
   const body = [
     ...(carried === null ? [] : [carried.made]),
     ...(emit.open.size > 0

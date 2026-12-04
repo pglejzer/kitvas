@@ -53,3 +53,7 @@ test('a list parts at its own commas only', () => {
 test("the names a piece reads leave out a member's name and a private one", () => {
   assert.deepEqual([...namesIn('this._a + b.c + #d + e?.f')].sort(), ['b', 'e', 'this']);
 });
+
+test('a name that is spread is read', () => {
+  assert.deepEqual([...namesIn('f({ ...a, ...b.c }, ...d)')].sort(), ['a', 'b', 'd', 'f']);
+});

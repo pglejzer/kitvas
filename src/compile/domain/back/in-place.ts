@@ -84,6 +84,30 @@ export const refusedIn = (parent: string, tag: string): boolean =>
 export const IN_PLACE = 'data-kv-in-place';
 export const inTemplate = (html: string): string => `<template ${IN_PLACE}>${html}</template>`;
 
+/** The elements that hold nothing: no tag closes them. */
+const VOID = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
+
+/** A comment, or a tag with its attributes: its `/` when it closes, and its name. */
+const TAG = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][^\s/>]*)(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+
+/**
+ * Markup a page gave of its own elements (each closed by its own tag), with each element HTML
+ * refuses where it stands put in a template there (`inTemplate`): read again, it stands where the
+ * page drew it, not moved out before the table.
+ */
+export function keptInPlace(markup: string): string {
+  const open: { tag: string; refused: boolean }[] = [];
+  return markup.replace(TAG, (all: string, close?: string, name?: string) => {
+    if (name === undefined) return all;
+    if (close === '/') return open.pop()?.refused ? `${all}</template>` : all;
+    const tag = name.toLowerCase();
+    const refused = refusedIn(open.at(-1)?.tag ?? '', tag);
+    if (VOID.has(tag)) return refused ? inTemplate(all) : all;
+    open.push({ tag, refused });
+    return refused ? `<template ${IN_PLACE}>${all}` : all;
+  });
+}
+
 /** The parents HTML keeps a table part in, from the outside in. */
 const AROUND = new Map([
   ['tbody', ['table']],

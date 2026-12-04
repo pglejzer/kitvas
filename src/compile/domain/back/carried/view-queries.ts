@@ -4,8 +4,9 @@
 // is drawn; one on a copy finds that copy's instance. A view query that asks for a class or a token
 // is given each copy the view draws that it asks for, once drawn: what a slot of the view draws is
 // content, not the view. The template's own reads of a name (`carry`) take the element itself, or
-// the instance. Part of the runtime's one script: `kept`, `Found`, `asks`, `queriesOf`, `changed`
-// and `guarded` are the runtime's.
+// the instance; a read inside the loop that draws the named element takes the one of its own turn
+// (`named`). Part of the runtime's one script: `kept`, `Found`, `HOST`, `asks`, `queriesOf`,
+// `changed` and `guarded` are the runtime's.
 
 /** The view queries' part of the class runtime's script. */
 export const VIEW_QUERIES = `/** The instance of the copy that draws each element, by that element (attacher). */
@@ -14,7 +15,7 @@ const instances = new WeakMap();
 const handles = new WeakMap();
 
 function handleOf(node) {
-  if (!handles.has(node)) handles.set(node, { nativeElement: node });
+  if (!handles.has(node)) handles.set(node, new HOST(node));
   return handles.get(node);
 }
 
@@ -42,11 +43,22 @@ function marked(holder, name) {
   return [...nodes].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
 }
 
-/** What the template reads by a name it gives: the instance of the copy drawn there, or the element; undefined before it is drawn. */
-function referenced(instance, name) {
+/**
+ * What the template reads by a name it gives, of the elements that name marks the one at a place
+ * among them: the instance of the copy drawn there, or the element; undefined before it is drawn.
+ */
+function referenced(instance, name, at) {
   const holder = kept.get(instance);
-  const [node] = holder === undefined ? [] : marked(holder, name);
+  const node = holder === undefined ? undefined : marked(holder, name)[at];
   return node === undefined ? undefined : (instances.get(node) ?? node);
+}
+
+/**
+ * What the template reads by a name it gives an element of a loop, at a turn of that loop: each turn
+ * draws one element of that name, so the one at that turn's place among them.
+ */
+export function named(instance, name, at) {
+  return instance === null ? undefined : referenced(instance, name, at);
 }
 
 /**

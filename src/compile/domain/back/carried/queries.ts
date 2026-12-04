@@ -2,11 +2,13 @@
 // drawn in the content of a copy (what a slot of its view draws, `projected`) is given to the
 // instance of that copy where a query of its class or a class it extends asks for it (`$queries`,
 // kept from the framework's declarations), once it is drawn, and the copies are drawn again; a list
-// query announces each change. What its own view draws is not its content. A list query holds an
-// empty list from the start, as the framework's does. The parts a copy keeps (`stand.queried`) are
-// drawn off the page as its content (`apart`), and each item its view reads for one reads that
-// part's instance once its class keeps it (`keptBy`). Part of the runtime's one script: `Emitter`,
-// `changed`, `guarded`, `kept`, `shielded` and React's functions are the runtime's.
+// query announces each change. What its own view draws is not its content. A directive made on an
+// element of its content (`directed`) is given to it the same way, each time the copy is drawn
+// (`contained`). A list query holds an empty list from the start, as the framework's does. The
+// parts a copy keeps (`stand.queried`) are drawn off the page as its content (`apart`), and each
+// item its view reads for one reads that part's instance once its class keeps it (`keptBy`). Part
+// of the runtime's one script: `Emitter`, `changed`, `guarded`, `kept`, `shielded` and React's
+// functions are the runtime's.
 
 /** The content queries' part of the class runtime's script. */
 export const QUERIES = `/**
@@ -137,5 +139,20 @@ function found(child, parents, content) {
       }
       changed();
     }
+  }
+}
+
+/**
+ * Gives the holder's instance each directive made on an element of its content: one the copy whose
+ * view draws it (the nearest it stands in that it is not drawn in the content of) made on an element
+ * inside its own, once, in the order they were made.
+ */
+function contained(holder, content) {
+  if (holder.instance === null || holder.node === null) return;
+  const drawer = holder.line.slice(1).find((one) => !content.includes(one));
+  for (const one of kept.get(drawer)?.directives ?? []) {
+    if (one.within.has(holder.instance) || !holder.node.contains(one.ref.nativeElement)) continue;
+    one.within.add(holder.instance);
+    found(one.instance, [holder.instance], [holder.instance]);
   }
 }`;

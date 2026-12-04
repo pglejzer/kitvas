@@ -1,6 +1,7 @@
 // The examples the compiler writes alone: the component at rest, then one for each host tag and
 // each value its look reads, at most three, the rest named. A value is written as a JavaScript
-// string, and an original writes only the attribute names a page holds as they are.
+// string, and an original writes only the attribute names a page holds as they are. A component its
+// own host hides at rest is shown in each example through the prop that shows it.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -19,7 +20,9 @@ import {
   input,
   irOf,
   literal,
+  member,
   noValues,
+  open,
   PILL,
   prop,
   slot,
@@ -68,6 +71,94 @@ const MARKED = component('Marked', {
       'two words': 'y',
     },
   },
+});
+
+const not = (arg: IrExpr): IrExpr => ({ kind: 'unary', op: '!', arg });
+
+/**
+ * A component whose host sets `style` to `hides` while `when` holds, with a prop `side` its look
+ * compares, the prop `flag` that `when` reads, and the members `when` leaves open (`left`).
+ */
+const hiding = (
+  name: string,
+  [style, hides]: [string, string],
+  when: IrExpr,
+  flag: IrComponent['props'][number],
+  left: IrComponent['open'] = [],
+): IrComponent =>
+  component(name, {
+    selector: 'wd-shelf',
+    host: {
+      tags: ['wd-shelf'],
+      classes: ['wd-shelf'],
+      bound: [
+        {
+          target: 'style',
+          name: style,
+          value: { kind: 'conditional', test: when, yes: literal(hides), no: literal(null) },
+        },
+        classOn('wd-shelf-end', {
+          kind: 'binary',
+          op: '===',
+          left: prop('side'),
+          right: literal('end'),
+        }),
+      ],
+    },
+    props: [input('side', 'string', "'start'"), flag],
+    slots: CHILDREN,
+    template: [slot()],
+    open: left,
+  });
+
+/** Hidden where it stands in no rack, until `shown` is true: a prop of no known kind. */
+const SHELF = hiding(
+  'Shelf',
+  ['visibility', 'hidden'],
+  { kind: 'binary', op: '&&', left: not(open('_rack')), right: not(prop('shown')) },
+  input('shown', 'unknown'),
+  [member('_rack', 'style', true, { where: 'host' })],
+);
+/** Not drawn at all until its boolean `shown` is true. */
+const FLAP = hiding(
+  'Flap',
+  ['display', 'none'],
+  not(prop('shown')),
+  input('shown', 'boolean', 'false'),
+);
+/** Drawn at rest, and not once `folded` is true. */
+const FOLD = hiding(
+  'Fold',
+  ['display', 'none'],
+  prop('folded'),
+  input('folded', 'boolean', 'false'),
+);
+
+test('a component its own host hides at rest is shown in each example through the prop that shows it', () => {
+  for (const one of [SHELF, FLAP]) {
+    const { examples } = described(one);
+    assert.deepEqual(
+      examples.map((example) => example.title),
+      ['shown', 'side: end'],
+      `${one.name}: no example leaves it hidden, and none sets the prop twice`,
+    );
+    for (const example of examples) {
+      assert.match(example.code, new RegExp(`^<${one.name} shown[ >]`), example.code);
+      assert.ok(example.mount.markup.includes(' [shown]="true"'), example.mount.markup);
+    }
+  }
+  const [shown] = described(FLAP).examples;
+  assert.ok(shown?.original, 'the shown example has an original');
+  assert.doesNotMatch(shown.original, /display/, 'which the host does not hide');
+});
+
+test('a component its host hides only once a prop is set keeps its example at rest', () => {
+  const { examples } = described(FOLD);
+  assert.deepEqual(
+    examples.map((example) => example.title),
+    ['At rest', 'side: end', 'folded'],
+  );
+  assert.match(examples[0]?.code ?? '', /^<Fold>/);
 });
 
 test('a boolean the template reads gets an example with it on', () => {

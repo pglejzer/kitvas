@@ -9,9 +9,11 @@
 // signal stays, its value marked lost until it is set. What the kit could not carry is `$absent`:
 // using it throws.
 
+import { ANSWERS } from './answers.ts';
 import { DIRECTIVES } from './directives.ts';
 import { ELEMENT } from './element.ts';
 import { QUERIES } from './queries.ts';
+import { TEMPLATES } from './templates.ts';
 import { VALUES } from './values.ts';
 import { VIEW_QUERIES } from './view-queries.ts';
 
@@ -19,7 +21,7 @@ import { VIEW_QUERIES } from './view-queries.ts';
 // read as this file's import by the guard that keeps src/compile free of packages.
 const HEAD = [
   '// Written by the compiler on every run; do not edit.',
-  "import { cloneElement, createContext, createElement, useContext, useLayoutEffect, useRef, useState } from 'react';",
+  "import { Fragment, cloneElement, createContext, createElement, isValidElement, useContext, useLayoutEffect, useRef, useState } from 'react';",
   "import { createPortal } from 'react-dom';",
 ];
 
@@ -144,10 +146,18 @@ export class Token {
   }
 }
 
-/** The element a copy stands for (a detached one of its tag), the handle that draws it again, its page. */
-export const HOST = new Token('host');
+/** The framework's handle of an element: a class asks for it to reach the element its copy stands for. */
+export class HOST {
+  constructor(nativeElement) {
+    this.nativeElement = nativeElement;
+  }
+}
+/** The handle that draws a copy again, and its page. */
 export const REDRAW = new Token('redraw');
 export const PAGE = new Token('page');
+/** The framework's template, which a view query asks for, and the place a class's views are drawn in. */
+export const TEMPLATE = new Token('template');
+export const PLACE = new Token('place');
 
 /** Runs work once what runs now has ended. */
 const later = (work) => {
@@ -249,15 +259,34 @@ function declared(parent, token) {
   return make === null ? undefined : make();
 }
 
+/** The framework's injector: its get reaches as the class that asked for it could where it was made, or answers notFound when given one. */
+export const INJECTOR = new Token('injector');
+const injectorOf = (from) => ({
+  get(token, notFound) {
+    const before = context;
+    context = from;
+    try {
+      return notFound === undefined ? reach(token) : checked(() => reach(token), () => notFound);
+    } finally {
+      context = before;
+    }
+  },
+});
+
 /**
- * What a class asks for as it starts: the host, the handle, the page, the nearest copy it stands
- * in that is of the class asked for or whose own providers give the token, or what the root gives.
+ * What a class asks for as it starts: the host, the handle, the page, the place its views are drawn
+ * in, the injector, the nearest copy it stands in that is of the class asked for or whose own
+ * providers give the token, or what the root gives.
  */
 export function reach(token, options) {
-  if (context === null || token === $absent) throw lost();
+  if (context === null) throw lost();
+  // What the kit does not carry nothing gives: an optional ask of it answers null.
+  if (token === $absent) return missing(options);
+  if (token === INJECTOR) return injectorOf(context);
   if (token === HOST) return context.host ?? missing(options);
   if (token === REDRAW) return context === ROOT ? missing(options) : HANDLE;
   if (token === PAGE) return typeof document === 'undefined' ? missing(options) : document;
+  if (token === PLACE) return context === ROOT ? missing(options) : (context.place ??= placeOf());
   for (const parent of context.parents ?? []) {
     if (typeof token === 'function' && parent instanceof token) return parent;
     const given = declared(parent, token);
@@ -319,7 +348,7 @@ function run(instance, name, args) {
 
 /**
  * The copy's props given to the instance (a copy as its drawn instance, drawnCopy), each that changed, then the changes
- * hook. A prop never takes the place of a method of its class (the copy's own prop of its open state may share one's name).
+ * hook, and at a later drawing the check hook. A prop never takes the place of a method of its class (the copy's own prop of its open state may share one's name).
  */
 function giveInputs(holder, inputs, first) {
   const changes = {};
@@ -335,6 +364,7 @@ function giveInputs(holder, inputs, first) {
     });
   }
   if (Object.keys(changes).length > 0) run(holder.instance, holder.carried.hooks.changes, [changes]);
+  if (!first) run(holder.instance, holder.carried.hooks.check, []);
 }
 
 /** Each output of the instance (or a model's change) handed the copy's callback prop. */
@@ -350,12 +380,12 @@ function connect(instance, events) {
 }
 
 function started(carried, element, inputs, redraw, parents) {
-  const host = element === null ? null : { nativeElement: element };
-  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, host: host?.nativeElement ?? null, node: null, forward: null, drawn: [], classes: new Set(), refs: new Map(), fresh: false };
-  holder.attach = attacher(holder);
+  const host = element === null ? null : new HOST(element);
+  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, directives: [], within: new Set(), view: null, drawers: new Set() };
   register(carried.providers);
   const before = context;
-  context = { host, effects: holder.effects, parents };
+  const own = { host, effects: holder.effects, parents, place: null };
+  context = own;
   try {
     const instance = carried.make();
     lists(instance);
@@ -363,133 +393,107 @@ function started(carried, element, inputs, redraw, parents) {
     holder.line = [instance, ...parents];
     kept.set(instance, holder);
     holder.instance = instance;
+    templated(holder);
   } catch {
     holder.instance = null;
   } finally {
     context = before;
   }
+  // The place its class asked for as it was made; null when it asked for none.
+  holder.place = own.place;
   if (holder.instance === null) return holder;
   giveInputs(holder, inputs, true);
-  for (const hook of carried.hooks.start) run(holder.instance, hook, []);
+  for (const hook of [...carried.hooks.start, carried.hooks.check]) run(holder.instance, hook, []);
   return holder;
 }
 
+/** Where the copy being drawn keeps its element while its class waits for it; null when it does not wait (asParent). */
+let unmade = null;
+/** The copies whose class was made in the drawing under way, until their hooks run (arrive). */
+const arrived = [];
+
 /**
- * The instance of a copy's carried class, made on its first render with a detached element of the
- * copy's tag as its host, inside the copies it stands in (asParent), and kept: each render gives it
- * the props that changed and hands its outputs the callbacks, and after it what the class wrote on
- * its host is put on the copy's element (mirror) and its view queries find what its view marks
- * (refreshView); once drawn it is given to the queries of the copies it stands in (found, viewed),
- * its hooks and effects run, and as the copy ends, its end hook.
- * Null when it could not start.
+ * The hooks and effects of each copy whose class was just made, once every part drawn inside them
+ * has its own: a part's before those of the copy it stands in. Their code may write on the class of
+ * a copy drawn before, as a part that registers with its parent: the copies draw again once, as the
+ * framework checks a view after its content has started.
+ */
+function arrive() {
+  for (const holder of arrived.splice(0).sort((a, b) => b.line.length - a.line.length)) {
+    for (const hook of holder.carried.hooks.shown) run(holder.instance, hook, []);
+    for (const effect of holder.effects) effect();
+  }
+  changed();
+}
+
+/**
+ * The instance of a copy's carried class, kept. On a page it is made once the copy's element is
+ * drawn, with that element as its host: the first render draws the element alone (asParent), the
+ * class is made inside the copies it stands in and given to their queries (found, viewed), and the
+ * copy draws again with what it draws inside, so each part's class is made after its parent's.
+ * Where nothing is drawn (no window: a server's render) it is made on the first render, its host
+ * what the document there gives. Each render gives it the props that changed and hands its outputs
+ * the callbacks, and after it its view queries find what its view marks (refreshView); as the copy
+ * ends, its end hook runs. Null until it is made, and when it could not start.
  */
 export function useCarried(carried, tag, inputs, events) {
   const [, setTick] = useState(0);
   const own = useRef(null);
+  const drawn = useRef(null);
   drawing = true;
   const parents = useContext(PARENTS);
   const content = useContext(CONTENT);
-  if (own.current === null) own.current = started(carried, typeof document === 'undefined' ? null : document.createElement(tag), inputs, () => setTick((tick) => tick + 1), parents);
-  else if (own.current.instance !== null) giveInputs(own.current, inputs, false);
+  const start = (element) => started(carried, element, inputs, () => setTick((tick) => tick + 1), parents);
+  if (own.current === null) {
+    if (typeof window === 'undefined') own.current = start(typeof document === 'undefined' ? null : document.createElement(tag));
+  } else if (own.current.instance !== null) giveInputs(own.current, inputs, false);
   const holder = own.current;
-  if (holder.instance !== null) connect(holder.instance, events);
+  unmade = holder === null ? drawn : null;
+  if (holder !== null && holder.instance !== null) connect(holder.instance, events);
   useLayoutEffect(() => {
     drawing = false;
-    refreshView(holder);
-    mirror(holder);
+    if (holder !== null) {
+      refreshView(holder);
+      contained(holder, content);
+      // What draws its view's template somewhere else draws it again.
+      for (const redraw of holder.drawers) redraw();
+      return;
+    }
+    // A copy that draws something else in place of its element (an opened panel) has its class
+    // made on a detached element of its tag, as where nothing is drawn.
+    const node = drawn.current;
+    if (node !== null) keepClasses(node);
+    const made = start(node ?? document.createElement(tag));
+    own.current = made;
+    if (made.instance !== null) {
+      if (node !== null) {
+        // What its code wrote on the element as it started: kept when the copy draws what is inside.
+        noted(node);
+        made.early = [...node.childNodes];
+        instances.set(node, made.instance);
+      }
+      found(made.instance, parents, content);
+      viewed(made.instance, parents, content);
+      if (arrived.push(made) === 1) later(arrive);
+    }
+    made.redraw();
   });
   useLayoutEffect(() => {
-    holders.add(holder);
-    const instance = holder.instance;
-    if (instance !== null) {
-      found(instance, holder.line.slice(1), content);
-      viewed(instance, holder.line.slice(1), content);
-      for (const hook of carried.hooks.shown) run(instance, hook, []);
-      for (const effect of holder.effects) effect();
-      // Its code may write on the element of any copy: a part's too.
-      for (const one of holders) mirror(one);
-      // And on the class of a copy drawn before it, as a part that registers with its parent: the
-      // copies draw again once, as the framework checks a view after its content has started.
-      changed();
-    }
+    const made = own.current;
+    holders.add(made);
     return () => {
-      holders.delete(holder);
-      if (instance !== null) run(instance, carried.hooks.end, []);
+      holders.delete(made);
+      if (made.instance !== null) run(made.instance, carried.hooks.end, []);
     };
   }, []);
-  return holder.instance;
+  return holder === null ? null : holder.instance;
 }
 
 ${ELEMENT}
 
 ${DIRECTIVES}
 
-/** A class is made, never called: it is handed on as it is. */
-const isClass = (value) => Object.getOwnPropertyDescriptor(value, 'prototype')?.writable === false;
+${TEMPLATES}
 
-/** A value of carried code as the view may use it: a function of it that throws gives undefined. */
-function shielded(value) {
-  if (typeof value === 'function' && !isClass(value))
-    return (...args) => {
-      try {
-        return value(...args);
-      } catch {
-        return undefined;
-      }
-    };
-  if (value === null || typeof value !== 'object') return value;
-  const kind = Object.getPrototypeOf(value);
-  if (kind === Object.prototype || kind === Array.prototype || kind === null) return value;
-  return new Proxy(value, {
-    get(target, key) {
-      const member = Reflect.get(target, key);
-      const own = Object.getOwnPropertyDescriptor(target, key);
-      if (typeof member !== 'function' || isClass(member) || (own !== undefined && !own.configurable && own.writable === false)) return member;
-      return (...args) => {
-        try {
-          return member.apply(target, args);
-        } catch {
-          return undefined;
-        }
-      };
-    },
-  });
-}
-
-/** A member read: what a name the template gives reads, a signal's value, a method bound to its instance, or the value it holds. */
-function valueOf(instance, name) {
-  const reference = referenced(instance, name);
-  if (reference !== undefined) return reference;
-  const member = instance[name];
-  if (typeof member !== 'function') return member;
-  return SIGNAL in member ? member() : member.bind(instance);
-}
-
-/**
- * Each member of fallback as the instance answers it, or as fallback holds it (what the package's
- * render measured) when the instance did not start, its code threw, or it read a lost member. A
- * call from the page (not a render) draws the copies again.
- */
-export function carry(instance, fallback) {
-  if (instance === null) return fallback;
-  const answers = {};
-  for (const [name, measured] of Object.entries(fallback)) {
-    answers[name] =
-      typeof measured === 'function'
-        ? (...args) => {
-            const got = checked(
-              () => {
-                const member = instance[name];
-                if (typeof member !== 'function') throw lost();
-                return member.apply(instance, args);
-              },
-              () => measured(...args),
-            );
-            changed();
-            return shielded(got);
-          }
-        : shielded(checked(() => valueOf(instance, name), () => measured));
-  }
-  return answers;
-}
+${ANSWERS}
 `;

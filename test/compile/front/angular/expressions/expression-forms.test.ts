@@ -179,9 +179,79 @@ test('a two-way binding is an input of its value and a listener of its change th
   assert.ok(day?.kind === 'component' && day.name === 'TinyDay', 'the month draws a day');
   assert.deepEqual(day.bound, [{ target: 'property', name: 'day', value: prop('day') }]);
   assert.deepEqual(day.listeners, [
-    { event: 'dayChange', handler: { kind: 'binary', op: '=', left: prop('day'), right: EVENT } },
+    {
+      event: 'dayChange',
+      handler: { kind: 'binary', op: '=', left: prop('day'), right: EVENT, member: 'day' },
+    },
   ]);
   assert.deepEqual(opened(month), []);
+});
+
+/**
+ * A desk whose `at` is a getter and a setter over a field: it binds it both ways to its knob and
+ * sets it in a handler; another handler sets a name of the template's own.
+ */
+const DESK = packageOf(
+  'wd-desk',
+  [
+    declaration(
+      'class TinyKnob',
+      'Component',
+      [
+        ...drawn('wd-knob', '<b class="wd-knob">{{ at }}</b>'),
+        'inputs: { at: "at" }',
+        'outputs: { atChange: "atChange" }',
+      ],
+      ['at = 1;'],
+    ),
+    declaration(
+      'class TinyDesk',
+      'Component',
+      drawn(
+        'wd-desk',
+        '<wd-knob [(at)]="at"></wd-knob><button class="wd-desk-set" (click)="at = 2"></button><i class="wd-desk-spot" (click)="$event = 3"></i>',
+      ),
+      [
+        '_held = 1;',
+        'get at() {',
+        '  return this._held;',
+        '}',
+        'set at(value) {',
+        '  this._held = value;',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyKnob', 'TinyDesk'],
+);
+
+test('a write names the member of the class it sets as the template names it, not what its getter returns; a write to a local names none', () => {
+  const [knob, button, spot] = componentIn(irOfPackage(DESK), 'TinyDesk').template;
+  assert.ok(knob?.kind === 'component' && knob.name === 'TinyKnob', 'the desk draws a knob');
+  // The target reads as the input beside it does, through the getter; the member is the name.
+  const [given] = knob.bound;
+  assert.ok(given, 'the knob is given the value');
+  assert.deepEqual(knob.listeners, [
+    {
+      event: 'atChange',
+      handler: { kind: 'binary', op: '=', left: given.value, right: EVENT, member: 'at' },
+    },
+  ]);
+  assert.ok(button?.kind === 'element', 'the desk draws a button');
+  assert.deepEqual(button.listeners[0]?.handler, {
+    kind: 'binary',
+    op: '=',
+    left: given.value,
+    right: { kind: 'literal', value: 2 },
+    member: 'at',
+  });
+  assert.ok(spot?.kind === 'element', 'the desk draws a spot');
+  assert.deepEqual(spot.listeners[0]?.handler, {
+    kind: 'binary',
+    op: '=',
+    left: EVENT,
+    right: { kind: 'literal', value: 3 },
+  });
 });
 
 test('`undefined` is read as `null`: a binding of either sets nothing', () => {

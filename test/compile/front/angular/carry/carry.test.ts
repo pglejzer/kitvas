@@ -275,6 +275,44 @@ test("the inputs a template binds of a directive its package declares are the di
   assert.match(text, /directives: \{ TinyWave: \$directive0 \}/);
 });
 
+test("a directive of a base package an element's bare attribute matches is the element's, and its class is carried from the base's module into the copy's carried file", () => {
+  const core = "import * as i0 from '@tiny/core';";
+  const base = packageOf(
+    'wd-base',
+    [
+      core,
+      declaration('class TinyGlint', 'Directive', ['selector: "[wd-glint], [wd-glint-deep]"']),
+    ],
+    ['TinyGlint'],
+  );
+  const lines = [
+    core,
+    declaration(
+      'class TinyTile',
+      'Component',
+      drawn('wd-tile', '<div class="wd-tile-body" wd-glint-deep></div>'),
+    ),
+  ];
+  const ir = angularPackage.ir(
+    { source: packageOf('wd-tile', lines, ['TinyTile']), bases: [base] },
+    parser,
+  );
+  const tile = componentIn(ir, 'TinyTile');
+  const [body] = tile.template;
+  assert.ok(body?.kind === 'element', 'the body is an element');
+  assert.deepEqual(body.directives, { TinyGlint: {} });
+  const text = tile.carried?.text ?? '';
+  assert.match(
+    text,
+    /^import \{ TinyGlint as \$directive0 \} from '\.\/carried\/wd-base\/fesm2022\/wd-base\.js';$/m,
+  );
+  assert.match(text, /directives: \{ TinyGlint: \$directive0 \}/);
+  const module = ir.carried?.find(
+    (file) => file.path === 'components/carried/wd-base/fesm2022/wd-base.js',
+  );
+  assert.match(module?.text ?? '', /^export \{[^}]*\bTinyGlint\b[^}]*\};$/m);
+});
+
 test('a class whose hook writes a style on its element and its parts is carried, though its view reads no member, with each part it may hold; one whose hook only reads a style is not', () => {
   const ir = irOfPackage(GRID);
   assert.deepEqual(componentIn(ir, 'TinyGrid').carried?.members, []);
@@ -332,6 +370,22 @@ test("the framework's list a class makes in its own code is carried as the runti
   assert.doesNotMatch(module, /\$absent;$/m);
   const framework = ir.carried?.find((file) => file.path === 'components/carried/framework.js');
   assert.match(framework?.text ?? '', /\bFound as QueryList\b/);
+});
+
+test("a value of its module a class's code only spreads is carried with the class", () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    'const TINY_SHELF_DEFAULTS = { rows: 3 };',
+    declaration(
+      'class TinyShelf',
+      'Component',
+      drawn('wd-shelf', '<i class="wd-shelf">{{ _rows() }}</i>'),
+      ['_options = { ...TINY_SHELF_DEFAULTS };', '_rows() {', '  return this._options.rows;', '}'],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-shelf', lines, ['TinyShelf']));
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-shelf.js'))?.text ?? '';
+  assert.match(module, /^const TINY_SHELF_DEFAULTS = .*\{ rows: 3 \}/m);
 });
 
 test("what a class reads of the framework through the framework's namespace is taken from the stand-ins", () => {

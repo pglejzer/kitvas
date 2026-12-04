@@ -43,7 +43,7 @@ const BODY = component('MonthBody', {
 const ACTIVE: IrExpr = {
   kind: 'binary',
   op: '-',
-  left: method(literal(null), 'getDate', prop('shown')),
+  left: method({ kind: 'literal', value: null, member: '_dates' }, 'getDate', prop('shown')),
   right: literal(1),
 };
 
@@ -122,6 +122,33 @@ test('examples that held different values, or one the package did not draw, chan
     const view = viewOf(compiledWith(held));
     assert.ok(view.includes('active: math("-", send(null, "getDate", shown), 1)'), view);
   }
+});
+
+// Failed before: the copy that makes its class wrote the measured value as a constant too, so the
+// input never followed what the class's code held.
+test('a copy that makes its class works the input out from its instance, and gives the measured value while the member is null', () => {
+  const made: IrComponent = {
+    ...monthOf('MadeMonth', [body([property('active', ACTIVE)])]),
+    carried: { members: [], text: 'export default {};\n', parts: [], made: true },
+  };
+  const compiled = describeIr(irOf([made, BODY]), noValues, (name): Drawn | undefined =>
+    name === 'MadeMonth'
+      ? {
+          html: `<wd-mademonth ${SCOPE_MARK}="MadeMonth" class="wd-month"><wd-month-body class="wd-month-body">2</wd-month-body></wd-mademonth>\n`,
+          values: { 'MonthBody.active': 2 },
+        }
+      : undefined,
+  );
+  const view = compiled.files.find((file) => file.path === 'components/MadeMonth.tsx')?.text ?? '';
+  // The instance answers the member, and null answers where the class did not start.
+  assert.ok(view.includes('...carry($made, { _dates: null as unknown })'), view);
+  const note = "/* Measured in the package's own render. */";
+  const worked = 'math("-", send(self._dates, "getDate", shown), 1)';
+  assert.ok(view.includes(`active: self._dates === null ? ${note} 2 : ${worked}`), view);
+  // With no measured value the binding is worked out alone: a method of null gives nothing.
+  const bare = describeIr(irOf([made, BODY]), noValues);
+  const alone = bare.files.find((file) => file.path === 'components/MadeMonth.tsx')?.text ?? '';
+  assert.ok(alone.includes('active: math("-", send(self._dates, "getDate", shown), 1)'), alone);
 });
 
 test('a nested component drawn in a loop, or in two places, is not read', () => {

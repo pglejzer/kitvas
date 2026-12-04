@@ -195,13 +195,13 @@ function moreReads(component: IrComponent, asked: CompiledRead[], open: boolean)
   );
 }
 
-/** Whether `expr` calls a method of a value that is null where the component stands alone. */
-function callsOnNull(expr: IrExpr): boolean {
-  let found = false;
+/** Each value `expr` calls a method of that is null where the component stands alone. */
+export function calledOnNull(expr: IrExpr): Extract<IrExpr, { kind: 'literal' }>[] {
+  const found: Extract<IrExpr, { kind: 'literal' }>[] = [];
   each(expr, (inner) => {
     const object =
       inner.kind === 'call' && inner.callee.kind === 'member' ? inner.callee.object : null;
-    if (object?.kind === 'literal' && object.value === null) found = true;
+    if (object?.kind === 'literal' && object.value === null) found.push(object);
   });
   return found;
 }
@@ -236,8 +236,8 @@ function nestedReads(
     const on = { name: nested.name, from: nested.stand.from };
     const given = node.bound.flatMap((binding): CompiledRead[] => {
       const input = nested.props.find((prop) => prop.source === binding.name);
-      if (binding.target !== 'property' || input === undefined || !callsOnNull(binding.value))
-        return [];
+      const none = calledOnNull(binding.value).length === 0;
+      if (binding.target !== 'property' || input === undefined || none) return [];
       const as = inputKey(nested.name, input.name);
       return [{ member: input.name, fields: [], args: null, as, on }];
     });

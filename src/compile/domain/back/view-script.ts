@@ -3,6 +3,7 @@
 
 import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
 import { KEPT_ITEM, OPEN_PROP } from '../ir.ts';
+import { MADE, makesClass } from './carried/carried.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
 import { IDENTIFIER, propNames } from './names.ts';
@@ -54,6 +55,11 @@ export type Emit = {
    * component this one draws is there under `inputKey` when the run read it (`nestedReads`).
    */
   held: Measured['members'];
+  /**
+   * The names the loop under way gives its own elements, each with the script that reads it at that
+   * turn of the loop: a read of such a name inside the loop is the element of the same turn.
+   */
+  looped: ReadonlyMap<string, string>;
 };
 
 /** The prop a parent names itself to a part it draws by, so the part draws what it measured. */
@@ -129,6 +135,8 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
     return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   }
   if (expr.name === emit.component.stand.queried?.member) return KEPT;
+  const turn = emit.looped.get(expr.name);
+  if (turn !== undefined) return turn;
   return emit.open.has(expr.name)
     ? `self.${expr.name}`
     : `undefined /* open: ${aside(expr.name)} */`;
@@ -154,7 +162,11 @@ function call(emit: Emit, expr: Extract<IrExpr, { kind: 'call' }>): string {
 }
 
 export function js(emit: Emit, expr: IrExpr): string {
-  if (expr.kind === 'literal') return JSON.stringify(expr.value);
+  // The null of a member the copy's carried class answers is read from its instance.
+  if (expr.kind === 'literal')
+    return expr.member !== undefined && emit.open.has(expr.member)
+      ? `self.${expr.member}`
+      : JSON.stringify(expr.value);
   if (expr.kind === 'read') return read(emit, expr);
   if (expr.kind === 'member') return `get(${js(emit, expr.object)}, ${quote(expr.name)})`;
   if (expr.kind === 'index') return `get(${js(emit, expr.object)}, ${js(emit, expr.key)})`;
@@ -175,8 +187,12 @@ export function js(emit: Emit, expr: IrExpr): string {
       : `math('*', 1, ${js(emit, expr.arg)})`;
   }
   if (expr.kind === 'binary') {
-    const left = js(emit, expr.left);
     const right = js(emit, expr.right);
+    // A write to a member of the class the copy makes is set on its instance, by the member's own
+    // name: its setter runs where it has one, and the copies draw again.
+    if (expr.op === '=' && expr.member !== undefined && makesClass(emit.component))
+      return `write(${MADE}, ${quote(expr.member)}, ${right})`;
+    const left = js(emit, expr.left);
     if (expr.op === '&&' || expr.op === '||' || expr.op === '??')
       return `((${left} as unknown) ${expr.op} ${right})`;
     if (expr.op === '===' || expr.op === '!==')

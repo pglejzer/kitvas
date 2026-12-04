@@ -1,9 +1,10 @@
 // The element a copy that carries its class draws, as the class runtime (`runtime.ts`) gives it to
-// that class: the parts drawn inside it find the copy's instance as their parent, and what the class
-// writes on its host (a detached element of the copy's tag, made before the copy is drawn) is put on
-// it after each render; once drawn, that element is its host. A copy given to another as a prop
-// stands for its instance drawn on the page. Part of the runtime's one script: `PARENTS`, `kept`,
-// `instances` and `holders` are the runtime's.
+// that class: on a page it is the class's host from the class's first step, so the copy draws it
+// alone first and its class is made on it; the parts drawn inside it then find the copy's instance
+// as their parent, and what the class's code writes on it stays as the copy draws again. A copy
+// given to another as a prop stands for its instance drawn on the page. Part of the runtime's one
+// script: `PARENTS`, `kept`, `instances`, `holders`, `unmade`, `keepClasses` and `noted` are the
+// runtime's.
 
 /** The copy's element, a part of the class runtime's script. */
 export const ELEMENT = `/**
@@ -18,52 +19,37 @@ function drawnCopy(value) {
   return undefined;
 }
 
-/** The copy's element: the parts drawn inside it find the copy's instance as a parent. */
+/**
+ * The copy's element: the parts drawn inside it find the copy's instance as a parent. While its
+ * class waits for it (unmade), the element alone, with nothing inside: a part's class is made
+ * after its parent's.
+ */
 export function asParent(instance, element) {
   const holder = instance === null ? undefined : kept.get(instance);
-  if (holder === undefined) return element;
+  if (holder === undefined)
+    return unmade === null ? element : createElement(PARENTS.Provider, { value: [] }, cloneElement(element, { ref: unmade }, null));
   holder.forward = element.props.ref ?? null;
-  holder.drawn = typeof element.props.className === 'string' ? element.props.className.split(' ') : [];
-  return createElement(PARENTS.Provider, { value: holder.line }, cloneElement(element, { ref: holder.attach }));
+  // What its view draws: what a template of that view draws somewhere else (Drawn).
+  holder.view = element.props.children;
+  return createElement(PARENTS.Provider, { value: holder.line }, cloneElement(element, { ref: attacher(holder) }));
 }
 
 /**
- * Hands the element a copy draws to its holder, and to the ref the copy was given; from then on
- * the class finds it as its host, so what it reads there is the page's, and a view query or a name
- * of a template that finds the element finds the copy's instance.
+ * Hands the element a copy draws to its holder at each drawing, and to the ref the copy was given:
+ * a view query or a name of a template that finds the element finds the copy's instance. The
+ * classes code put on it that the drawing dropped are put back (keepClasses), and what the class's
+ * code appended to it before the copy drew what is inside stands after that.
  */
 const attacher = (holder) => (node) => {
+  if (node === null) noted(holder.node);
+  else {
+    keepClasses(node);
+    node.append(...holder.early.splice(0));
+    instances.set(node, holder.instance);
+    holder.ref.nativeElement = node;
+  }
   holder.node = node;
-  if (node !== null) instances.set(node, holder.instance);
-  if (node !== null && holder.ref !== null) holder.ref.nativeElement = node;
   const forward = holder.forward;
   if (typeof forward === 'function') forward(node);
   else if (forward !== null && typeof forward === 'object') forward.current = node;
-};
-
-/**
- * What the class wrote on its host, put on the element its copy draws: each inline style, each
- * attribute the element lacks, each class (one it put there that the host dropped leaves, unless
- * the copy draws it), and each node appended to the host, moved there.
- */
-function mirror(holder) {
-  const { host, node } = holder;
-  if (host === null || node === null) return;
-  for (let at = 0; at < host.style.length; at += 1) {
-    const name = host.style.item(at);
-    node.style.setProperty(name, host.style.getPropertyValue(name), host.style.getPropertyPriority(name));
-  }
-  for (const name of host.getAttributeNames())
-    if (name !== 'style' && name !== 'class' && !node.hasAttribute(name)) node.setAttribute(name, host.getAttribute(name) ?? '');
-  for (const name of [...holder.classes])
-    if (!host.classList.contains(name) && !holder.drawn.includes(name)) {
-      node.classList.remove(name);
-      holder.classes.delete(name);
-    }
-  for (const name of host.classList)
-    if (!node.classList.contains(name)) {
-      node.classList.add(name);
-      holder.classes.add(name);
-    }
-  while (host.firstChild !== null) node.appendChild(host.firstChild);
-}`;
+};`;

@@ -8,8 +8,11 @@ export type Span = { start: number; end: number };
 /** A name as a script writes one. */
 export const ID = String.raw`[\p{ID_Start}$_][\p{ID_Continue}$]*`;
 
-/** A name a piece reads: none after `.`, `?.` or `#` (a member, or a private one). */
-const READ = new RegExp(String.raw`(?<![\p{ID_Continue}$.#])${ID}`, 'gu');
+/**
+ * A name a piece reads: none after `.`, `?.` or `#` (a member, or a private one); one after `...`
+ * is spread, so it is read.
+ */
+const READ = new RegExp(String.raw`(?<![\p{ID_Continue}$#]|(?<!\.\.)\.)${ID}`, 'gu');
 const PART_OF_NAME = /[\p{ID_Continue}$]/u;
 const SPACE = /\s/;
 

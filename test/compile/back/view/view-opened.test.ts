@@ -4,14 +4,15 @@
 // other state both draw the element. Opened, the copy's first part takes what a draft gives the
 // element, so the editor still finds it by what it set there. The open example is the package's
 // own word on the open state: what its instance held after the press answers in the copy's open
-// state ahead of the behaviour, so a kept answer of a state at rest cannot draw it otherwise.
+// state ahead of the behaviour, so a kept answer of a state at rest cannot draw it otherwise. A
+// component whose element the package never draws is its parts in every state, on both sides.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import type { Compiled, CompiledExample } from '../../../../src/compile/domain/back/describe.ts';
 import type { Drawn } from '../../../../src/compile/domain/back/measured.ts';
 import { MEASURED_NOTE } from '../../../../src/compile/domain/back/view-fields.ts';
-import type { IrExpr } from '../../../../src/compile/domain/ir.ts';
+import type { IrComponent, IrExpr } from '../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import {
   CHILDREN,
@@ -224,4 +225,93 @@ test('opened, the view answers ahead of the behaviour, marked as measured, what 
 test('at rest, the copy with the kept behaviour draws the element as before', async () => {
   const copy = await drawCopy(kept, 'Popup', popupTitled('At rest'));
   assert.equal(copy, '<wd-popup class="wd-popup"></wd-popup>');
+});
+
+/** A picker that draws nothing of what its element holds, and the field its method opens it by. */
+const PICKER = component('Picker', {
+  selector: 'wd-picker',
+  host: { tags: ['wd-picker'], classes: ['wd-picker'] },
+  props: [input('open', 'boolean', 'false')],
+  template: [when(prop('open'), [element('div', 'wd-picker__panel')])],
+  stand: {
+    from: ENTRY,
+    opens: ['<wd-picker'],
+    gives: {},
+    inside: null,
+    trigger: { name: 'PickerField', input: 'picker' },
+    call: 'open',
+  },
+});
+const PICKER_FIELD = component('PickerField', {
+  selector: '[wdPickerFor]',
+  origin: { file: 'dist/widgets.mjs', kind: 'directive' },
+  host: { tags: [] },
+  props: [input('picker', 'unknown')],
+  stand: {
+    from: ENTRY,
+    opens: ['<div wdPickerFor'],
+    gives: { picker: [' [wdPickerFor]="', '"'] },
+    inside: null,
+  },
+});
+
+/** A component whose template is a row its parent's code draws, with `more` of its stand. */
+const row = (name: string, tag: string, more: Partial<IrComponent['stand']>): IrComponent =>
+  component(name, {
+    selector: tag,
+    host: { tags: [tag] },
+    slots: CHILDREN,
+    template: [element('div', `${tag}__row`, [slot()])],
+    styles: [`.${tag}__row { display: flex; }`],
+    stand: { from: ENTRY, opens: [`<${tag}`], gives: {}, inside: null, trigger: null, ...more },
+  });
+
+/** Actions the picker draws in its panel: the package never draws their own element. */
+const ACTIONS = row('PickerActions', 'wd-picker-actions', { inside: 'Picker', alone: true });
+/** A foot whose own element the package draws where it stands. */
+const FOOT = row('PanelFoot', 'wd-panel-foot', {});
+
+const rows = describeIr(irOf([PICKER, PICKER_FIELD, ACTIONS, FOOT]), noValues);
+
+/** The one example of `name`, at rest. */
+function rowOf(name: string): CompiledExample {
+  const [found] = componentOf(rows, name).examples;
+  assert.ok(found, `an example of ${name}`);
+  return found;
+}
+
+test('one whose element the package never draws: its original is its parts, the first carrying the mark, and the run opens the part it stands in', () => {
+  const actions = rowOf('PickerActions');
+  assert.equal(actions.code, '<PickerActions>Picker actions</PickerActions>');
+  assert.equal(actions.notCompared, null);
+  assert.equal(
+    actions.original,
+    '<div data-kv-scope="PickerActions" class="wd-picker-actions__row">Picker actions</div>',
+  );
+  // The package draws those parts only once the picker is open: the run finds them there.
+  assert.equal(
+    actions.mount.markup,
+    '<div [wdPickerFor]="kvOpened"></div><wd-picker #kvOpened data-kv-open="open"><wd-picker-actions data-kv-scope="PickerActions">Picker actions</wd-picker-actions></wd-picker>',
+  );
+});
+
+test('one whose element the package never draws: the copy draws its parts alone, the first taking what a draft gives it', async () => {
+  const actions = rowOf('PickerActions');
+  const original = actions.original ?? '';
+  const copy = await drawCopy(rows, 'PickerActions', actions);
+  assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
+  assert.doesNotMatch(copy, /<wd-picker-actions/);
+  const code = '<PickerActions className="wide" data-test="row">Picker actions</PickerActions>';
+  const given = await drawCopy(rows, 'PickerActions', { ...actions, code });
+  const part = '<div class="wd-picker-actions__row wide" data-test="row">Picker actions</div>';
+  assert.ok(sameMarkup(given, part), `copy: ${given}\npart: ${part}`);
+});
+
+test('one with such a template whose element the package draws keeps its element, on both sides', async () => {
+  const foot = rowOf('PanelFoot');
+  const original = foot.original ?? '';
+  assert.match(original, /^<wd-panel-foot /);
+  const copy = await drawCopy(rows, 'PanelFoot', foot);
+  assert.match(copy, /^<wd-panel-foot[ >]/);
+  assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
 });

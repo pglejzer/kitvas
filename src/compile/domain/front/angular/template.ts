@@ -54,6 +54,8 @@ export type Matchers = {
    * the input's member, and the directive's class when the package declares it (null for a base's).
    */
   directiveInput(tag: string, attributes: string[], name: string): DirectiveInput | null;
+  /** The classes of the directives, the package's and its bases', an element's attributes match. */
+  directivesOf(tag: string, attributes: string[]): string[];
   /** Rule 10: a directive matched by the attribute `name` whose class injects ViewContainerRef. */
   outlet(tag: string, name: string): boolean;
   /**
@@ -83,6 +85,7 @@ const NO_LOCALS: Scope = new Map();
 const NO_MATCHERS: Matchers = {
   componentOf: () => null,
   directiveInput: () => null,
+  directivesOf: () => [],
   outlet: () => false,
   hostOf: () => ({ classes: [], attributes: {} }),
 };
@@ -175,9 +178,9 @@ function listenerOf(walk: Walk, output: TmplAstBoundEvent, use: Omit<Use, 'readB
   const event = output.target ? `${output.target}:${output.name}` : output.name;
   return part(walk.reading, () => {
     const at: Use = { ...use, readBy: 'listener', locals: withNames(use.locals, ['$event']) };
-    const read = (): IrExpr => toExpr(output.handler, source, walk.reading, at);
-    if (output.type === ParsedEventType.Regular) return { event, handler: read() };
-    if (output.type === ParsedEventType.TwoWay) return { event, handler: written(read()) };
+    const read = [output.handler, source, walk.reading, at] as const;
+    if (output.type === ParsedEventType.Regular) return { event, handler: toExpr(...read) };
+    if (output.type === ParsedEventType.TwoWay) return { event, handler: written(...read) };
     miss(walk.reading, event, source, at);
     return { event, handler: { kind: 'unknown', source } };
   });
@@ -225,7 +228,9 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const read = node.inputs.map((input) =>
     bindingOf(walk, input, tag, names, component !== null, use),
   );
-  const directives: Record<string, Record<string, IrExpr>> = {};
+  const directives: Record<string, Record<string, IrExpr>> = Object.fromEntries(
+    walk.matchers.directivesOf(tag, names).map((name) => [name, {}]),
+  );
   for (const one of read)
     if ('directive' in one)
       directives[one.directive] = { ...directives[one.directive], [one.member]: one.value };

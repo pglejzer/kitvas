@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
 import type { Compiled, CompiledExample } from '../../../src/compile/domain/back/describe.ts';
 import type { IrComponent } from '../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../src/compile/index.ts';
+import { describeIr, keptInPlace } from '../../../src/compile/index.ts';
 import { componentOf, irOf, noValues } from '../fixtures/ir.ts';
 import {
   CLOSABLE,
@@ -335,4 +335,21 @@ test("an editable element's text is drawn with no warning, as the original", asy
   const { copy, errors } = await drawnQuietly(compiled, 'EditText', example);
   assert.deepEqual(errors, []);
   assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
+});
+
+test('markup a page gave keeps in a template each element HTML refuses in a table part, and the rest as it is', () => {
+  const place = '<template data-kv-in-place>';
+  const row = '<tr><!--row--><td title="a > b">One<br><span>kept in a cell</span></td></tr>';
+  assert.equal(
+    keptInPlace(
+      `<div><table><tbody>${row}<span id="from">From <b>here</b></span><input></tbody></table></div>`,
+    ),
+    `<div><table><tbody>${row}${place}<span id="from">From <b>here</b></span></template>${place}<input></template></tbody></table></div>`,
+  );
+  // A template the page holds there, and what stands in it, stay.
+  const held = `<table><tbody><template><span>Held</span></template>${row}</tbody></table>`;
+  assert.equal(keptInPlace(held), held);
+  // Markup that already keeps its element in a template is not kept twice.
+  const once = keptInPlace(`<table><tbody>${row}<span>To</span></tbody></table>`);
+  assert.equal(keptInPlace(once), once);
 });

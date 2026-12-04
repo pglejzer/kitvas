@@ -4,7 +4,9 @@
 // part. A directive on a lazy template stands in the parent whose content query asks for it, with
 // the boolean input the parent's code reads where it draws that template. A component a parent's
 // code hands to a call as the default of its first argument stands within that parent: the run
-// reads it in the parent's own drawing. The package is invented.
+// reads it in the parent's own drawing. A component whose template is parts only its parent draws
+// has no element of its own where that parent draws nothing of what it holds. The package is
+// invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -28,6 +30,7 @@ const EXPORTED = [
   'TinyMenuContent',
   'TinyPanel',
   'TinyPanelContent',
+  'TinyPanelFoot',
   'TinyPicker',
   'TinyPickerActions',
   'TinyPickerApply',
@@ -57,7 +60,7 @@ const OPENED = packageOf(
       'class TinyPickerActions',
       'Component',
       drawn(
-        'wd-picker-actions',
+        'wd-picker-actions, wd-range-picker-actions',
         '<ng-template><div class="wd-picker-actions"><ng-content></ng-content></div></ng-template>',
       ),
       [
@@ -102,6 +105,16 @@ const OPENED = packageOf(
         '  }',
         '}',
       ],
+    ),
+    // A foot that hands its template to the panel, which draws what its element holds too.
+    declaration(
+      'class TinyPanelFoot',
+      'Component',
+      drawn(
+        'wd-panel-foot, wd-panel-end',
+        '<ng-template><div class="wd-panel-foot"><ng-content></ng-content></div></ng-template>',
+      ),
+      ['_panel = inject(TinyPanel);'],
     ),
     // A menu whose lazy content its trigger draws: its own code never reads it.
     declaration(
@@ -157,6 +170,23 @@ const standOf = (name: string): IrComponent['stand'] => componentIn(IR, name).st
 
 test('a part whose needed token only a component that takes no content gives stands in that component', () => {
   assert.equal(standOf('TinyPickerActions').inside, 'TinyPicker');
+});
+
+test('a component whose template only its parent draws has no element of its own in a parent that draws nothing of what it holds', () => {
+  const actions = componentIn(IR, 'TinyPickerActions');
+  assert.equal(actions.stand.trigger, null);
+  assert.equal(actions.stand.alone, true);
+  // Its tag leaves no choice: the first stands for it in the run's markup.
+  assert.deepEqual(actions.host.tags, ['wd-picker-actions']);
+  assert.deepEqual(actions.stand.opens, ['<wd-picker-actions']);
+});
+
+test('one in a parent that draws what it holds keeps its element, with each of its tags', () => {
+  const foot = componentIn(IR, 'TinyPanelFoot');
+  assert.equal(foot.stand.inside, 'TinyPanel');
+  assert.equal(foot.stand.trigger, null);
+  assert.equal(Object.hasOwn(foot.stand, 'alone'), false);
+  assert.deepEqual(foot.host.tags, ['wd-panel-foot', 'wd-panel-end']);
 });
 
 test('a part that component draws only through a part that takes content stands in that part', () => {

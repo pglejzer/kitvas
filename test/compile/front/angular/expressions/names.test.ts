@@ -277,6 +277,50 @@ test('an optional inject of a token no root provider gives is null at rest, besi
   );
 });
 
+test('the null of an optional inject keeps its member where it is called on, and a null worked out from it does not', () => {
+  const asks = packageOf(
+    'wd-asks',
+    [
+      "const WD_CLOCK = new InjectionToken('wd-clock');",
+      declaration(
+        'class TinyAsk',
+        'Component',
+        drawn(
+          'wd-ask',
+          '<i class="wd-ask-in" [attr.data-at]="_clock.tick(2)" [attr.data-zone]="_clock.zone" [attr.data-on]="_clock && 1"></i>',
+        ),
+        ['_clock = inject(WD_CLOCK, { optional: true });'],
+      ),
+    ],
+    ['TinyAsk', 'WD_CLOCK'],
+  );
+  const ask = componentIn(irOfPackage(asks), 'TinyAsk');
+  // Nothing is open: a copy that does not make its class draws the null, as before.
+  assert.deepEqual(ask.open, []);
+  const [inner] = ask.template;
+  assert.ok(inner?.kind === 'element', 'the inner part is an element');
+  const nothing: IrExpr = { kind: 'literal', value: null };
+  assert.deepEqual(
+    inner.bound.map(({ name, value }) => ({ name, value })),
+    [
+      {
+        name: 'data-at',
+        value: {
+          kind: 'call',
+          callee: {
+            kind: 'member',
+            object: { kind: 'literal', value: null, member: '_clock' },
+            name: 'tick',
+          },
+          args: [{ kind: 'literal', value: 2 }],
+        },
+      },
+      { name: 'data-zone', value: nothing },
+      { name: 'data-on', value: nothing },
+    ],
+  );
+});
+
 test('a constant whose literal holds an escape is read as the source reads it', () => {
   const marks = packageOf(
     'wd-marks',

@@ -1,6 +1,8 @@
 // The copy writes the three expression forms as plain JavaScript and draws what the original
 // draws: an index reads its object by its key, a math call works its arguments as numbers, and a
-// handler of two statements runs both in order. The package and the component are invented.
+// handler of two statements runs both in order. A write to a member of the class sets nothing in a
+// copy that makes no class (one that does: `carried/live-written.test.ts`). The package and the
+// components are invented.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -80,4 +82,31 @@ test('the copy writes the read by its key, the call of Math, and a handler that 
   assert.match(view, /get\(items, key\)/, view);
   assert.match(view, /Math\.ceil\(Number\(math\("\/", total, size\)\)\)/, view);
   assert.match(view, /\(self\._toggle\(\$event\), send\(\$event, "preventDefault"\)\)/, view);
+});
+
+test('a copy that makes no class writes a write to a member of the class as any other operator: nothing is set', () => {
+  const held = component('Held', {
+    host: { tags: ['div'], classes: ['wd-held'] },
+    props: [input('at', 'number', '1')],
+    template: [
+      element('span', 'wd-held-mark', [], {
+        listeners: [
+          {
+            event: 'click',
+            handler: {
+              kind: 'binary',
+              op: '=',
+              left: prop('at'),
+              right: local('$event'),
+              member: 'at',
+            },
+          },
+        ],
+      }),
+    ],
+  });
+  const compiled = describeIr(irOf([held]), noValues);
+  const view = compiled.files.find((file) => file.path === 'components/Held.tsx')?.text ?? '';
+  assert.match(view, /math\("=", at, \$event\)/, view);
+  assert.doesNotMatch(view, /write\(/, view);
 });

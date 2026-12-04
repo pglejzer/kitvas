@@ -403,7 +403,8 @@ function openedHtml(component: IrComponent, inner: string): string {
  * `places` collects where the example's own component draws its default slot, and `trace` gives
  * the place of each of its nodes in a traced drawing; null in another component. Opened, a
  * component a trigger opens draws its parts where the trigger puts them, and its own element stays
- * out: the package's sheet may hide it where it stands.
+ * out: the package's sheet may hide it where it stands. One whose element the package never draws
+ * (`stand.alone`) is its parts in every state.
  */
 function rootHtml(
   component: IrComponent,
@@ -433,9 +434,8 @@ function rootHtml(
     component.origin.kind === 'directive'
       ? slotted(env, filled.children)
       : nodes(env, component.template, null);
-  if (component.stand.trigger && filled.values[OPEN_PROP] === true) {
-    return openedHtml(component, inner);
-  }
+  const opened = component.stand.trigger && filled.values[OPEN_PROP] === true;
+  if (opened || component.stand.alone) return openedHtml(component, inner);
   const classes = [...component.host.classes, ...on.classes, ...extra.classes];
   // Only the example's own element: a part another draws is compared as it stands in it.
   const nothing =
