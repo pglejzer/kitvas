@@ -48,3 +48,21 @@ test('what a module declares: each name of a list, a function and a class; a des
   assert.equal(read.declared.get('L')?.kind, 'class');
   assert.equal(read.declared.get('k')?.text, 'function k() {}');
 });
+
+test('a `var` the next statement fills by calling a function with it, as an enum is written, holds what that call fills', () => {
+  const read = readModule(
+    [
+      'var Side;',
+      '(function (Side) {',
+      '  Side[Side["Start"] = 1] = "Start";',
+      '})(Side || (Side = {}));',
+      'var Lone;',
+      '',
+    ].join('\n'),
+  );
+  const side = read.declared.get('Side');
+  assert.equal(side?.kind, 'value');
+  const filled: unknown = new Function(`return ${side?.text ?? ''};`)();
+  assert.deepEqual(filled, { 1: 'Start', Start: 1 });
+  assert.equal(read.declared.get('Lone')?.text, '');
+});

@@ -34,12 +34,15 @@ export const HOOKS = {
 };
 
 /**
- * The framework's values a class reads at their defaults, two functions that only pass on, and a
- * forward reference, worked out where it is read.
+ * The framework's values a class reads at their defaults, its zone, which runs what it is given at
+ * once, inside it or outside, its renderer's listener, which is the element's own, two functions
+ * that only pass on, and a forward reference, worked out where it is read.
  */
 const OWN = [
   "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
   "export const LOCALE_ID = new Token('LOCALE_ID', { factory: () => 'en-US' });",
+  "export const NgZone = new Token('NgZone', { factory: () => ({ run: (work) => work(), runOutsideAngular: (work) => work() }) });",
+  "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard) => { target.addEventListener(name, heard); return () => target.removeEventListener(name, heard); } }) });",
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',
   'export const untracked = (read) => read();',

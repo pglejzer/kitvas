@@ -44,6 +44,10 @@ const FUNCTION = new RegExp(String.raw`^(?:async\s+)?function\s*\*?\s*(${ID})`, 
 const CLASS = new RegExp(String.raw`^class\s+(${ID})`, 'u');
 const VALUES = /^(const|let|var)\s/u;
 const DECLARATOR = new RegExp(String.raw`^(${ID})\s*(?:=([\s\S]*))?$`, 'u');
+const FILLS = new RegExp(
+  String.raw`^\(function\s*\(\s*(${ID})\s*\)\s*\{[\s\S]*\}\)\(\s*\1\s*\|\|\s*\(\s*\1\s*=\s*\{\s*\}\s*\)\s*\);?$`,
+  'u',
+);
 
 /** Each `a` or `a as b` of a list, as [what it names, the name it gives]. */
 const pairs = (list: string): [string, string][] =>
@@ -83,6 +87,19 @@ export function readModule(text: string): Module {
       for (const [name, given] of pairs(list))
         if (from === undefined) read.exports.set(given, name);
         else read.passes.set(given, { from, name });
+      continue;
+    }
+    // `(function (A) { … })(A || (A = {}));` fills the `var A;` before it, as an enum is written:
+    // A holds what that call fills.
+    const name = FILLS.exec(own)?.[1] ?? '';
+    const filled = read.declared.get(name);
+    if (filled?.kind === 'value' && filled.text === '') {
+      const call = (from: string): string => {
+        const statement = from.slice(start, end).trimEnd();
+        const expr = statement.endsWith(';') ? statement.slice(0, -1) : statement;
+        return `((${name}) => (${expr}, ${name}))()`;
+      };
+      read.declared.set(name, { ...filled, text: call(text), code: call(code) });
       continue;
     }
     // `export class A`, `export const a = …`: the declaration, offered under its own name.

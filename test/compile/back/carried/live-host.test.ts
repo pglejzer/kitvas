@@ -271,3 +271,81 @@ test('a part that registers with its parent as it starts is read by the parent: 
   });
   assert.match(range, /<span class="wd-range-sep wd-range-sep-hidden"/, range);
 });
+
+test("what a class runs through the framework's zone, inside it or outside, runs at once", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-zoned',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { ElementRef, NgZone, inject } from '@tiny/core';",
+          declaration(
+            'class TinyZoned',
+            'Component',
+            drawn('wd-zoned', '<i class="wd-zoned-mark" [attr.data-at]="_at()"></i>'),
+            [
+              '_host = inject(ElementRef).nativeElement;',
+              '_zone = inject(NgZone);',
+              'ngOnInit() {',
+              "  this._zone.runOutsideAngular(() => this._host.classList.add('wd-zoned-out'));",
+              "  this._zone.run(() => this._host.classList.add('wd-zoned-in'));",
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyZoned'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyZoned').examples;
+  assert.ok(first, 'TinyZoned has an example');
+  const zoned = await drawLive(page, compiled, 'TinyZoned', { ...first, code: '<TinyZoned />' });
+  assert.match(zoned, /<wd-zoned[^>]* class="[^"]*\bwd-zoned-out\b[^"]*\bwd-zoned-in\b/, zoned);
+});
+
+test("a listener a class adds through the framework's renderer hears what its element sends", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-heard',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { ElementRef, Renderer2, inject } from '@tiny/core';",
+          declaration(
+            'class TinyHeard',
+            'Component',
+            drawn('wd-heard', '<i class="wd-heard-mark" [attr.data-at]="_at()"></i>'),
+            [
+              '_host = inject(ElementRef).nativeElement;',
+              '_renderer = inject(Renderer2);',
+              'ngOnInit() {',
+              "  this._renderer.listen(this._host, 'wd-ping', () => this._host.classList.add('wd-heard-on'));",
+              "  this._host.dispatchEvent(new Event('wd-ping'));",
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyHeard'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyHeard').examples;
+  assert.ok(first, 'TinyHeard has an example');
+  const heard = await drawLive(page, compiled, 'TinyHeard', { ...first, code: '<TinyHeard />' });
+  assert.match(heard, /<wd-heard[^>]* class="[^"]*\bwd-heard-on\b/, heard);
+});
