@@ -4,9 +4,15 @@
 
 import { sep } from 'node:path';
 import type { ReferenceRequest, ReferenceRun, StartInput, StartOutput } from '../../kit/index.ts';
-import type { Bundler, ProjectStyleResult, ProjectStyles } from '../../render/index.ts';
+import {
+  type Bundler,
+  CATALOG_BODY_RULE,
+  type ProjectStyleResult,
+  type ProjectStyles,
+} from '../../render/index.ts';
 import { KitvasError, packageDirFrom, referenceDir, z } from '../../shared/index.ts';
 import type { Browser } from '../ports/browser.ts';
+import { CONTROLS_MAX, DESKTOP, HEIGHT, PHONE } from './verify/original.ts';
 
 export type ReferenceRunDeps = {
   browser?: Browser | undefined;
@@ -26,8 +32,13 @@ const FRAMEWORK: Record<ReferenceRequest['technology'], string[]> = {
   angular: ['@angular/compiler', '@angular/core', '@angular/common', '@angular/platform-browser'],
 };
 
-/** The whole page run, from the blank page to the answer. */
+/** The page run without its walk: from the blank page to every example at rest, and the openings. */
 const RUN_MS = 60_000;
+/**
+ * The walk of the examples that stand at rest and of each one opened (ADR 0129), each as the judge
+ * walks an original: an example this time does not reach is not walked, and the judge says so of it.
+ */
+const WALK_MS = 300_000;
 const ENTRY = 'reference.ts';
 /** The global function the bundle leaves in the page. */
 const CALL = 'kitvasReference';
@@ -58,6 +69,16 @@ const DrawnSchema = z.union([
     html: z.string(),
     values: z.record(z.string(), z.json()),
     whole: z.literal(true).optional(),
+    states: z
+      .array(
+        z.strictObject({
+          state: z.enum(['rest', 'hover', 'active', 'focus']),
+          control: z.number(),
+          html: z.string(),
+          width: z.number(),
+        }),
+      )
+      .optional(),
   }),
   z.strictObject({ key: z.string(), state: z.literal('refused'), why: z.string() }),
 ]);
@@ -130,6 +151,8 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
     if (!sheet.ok) return notRun(WHY.sheet(sheet.detail));
     css.push(sheet.css);
   }
+  // The frame the judge's pages have, last as there: what the walk keeps is drawn where it is read.
+  css.push(CATALOG_BODY_RULE);
 
   const workingDir = referenceDir(project);
   // The bundler finds the project's packages from this folder, and a person may have deleted it.
@@ -149,11 +172,18 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
     if (!session.run) return notRun(WHY.noBrowser);
     const input: StartInput = { examples: request.examples };
     const report = await session.run({
+      dir: workingDir,
       css,
       script: bundle.js,
       call: CALL,
       input,
       timeoutMs: RUN_MS,
+      // In each window the judge reads an original in: a state the code sizes by it differs there.
+      walk: {
+        controls: CONTROLS_MAX,
+        ms: WALK_MS,
+        windows: [DESKTOP, PHONE].map((width) => ({ width, height: HEIGHT })),
+      },
     });
     if (report.state === 'late') return notRun(WHY.late);
     if (report.state === 'failed') return notRun(WHY.start(firstLine(report.error)));

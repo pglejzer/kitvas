@@ -1,12 +1,15 @@
 // Step `original`: each example of a `code` kit that names an original is drawn from the project's
 // own markup and compiled styles, and the copy's page and the original's page are measured and
-// compared in numbers (ADR 0093). Never throws: what cannot be drawn is advice, what cannot be
-// measured is an issue. A failed step makes `valid` false but never blocks a draft. A few
+// compared in numbers (ADR 0093). An original the package drew is read, in each state its run kept
+// (`originals/<key>.states.json`, ADR 0129), on the markup the package's own code left there, so a
+// state the copy's script sets is held to it. Never throws: what cannot be drawn is advice, what
+// cannot be measured is an issue. A failed step makes `valid` false but never blocks a draft. A few
 // components are compared at once (`Pages`), the examples of one after another; the answer is put
 // together in the kit's order.
 
 import { join, posix, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { keptInPlace } from '../../../compile/index.ts';
 import {
   exampleKey,
   type KitComponent,
@@ -14,7 +17,9 @@ import {
   originalIssue,
   PACKAGE_SHEET,
   parseReference,
+  parseStates,
   REFERENCE_FILE,
+  statesPath,
 } from '../../../kit/index.ts';
 import {
   type BuildFs,
@@ -27,6 +32,7 @@ import { isAdvice, type OriginalEntry, type VerifyIssue } from '../../domain/kit
 import { lookScore, ORIGINAL_LINE, ORIGINAL_NOISE, quiet } from '../../domain/kit/look-score.ts';
 import { aroundPage, type Owner, usedElsewhere } from '../../domain/kit/original-around.ts';
 import {
+  compareFocus,
   compareHosts,
   compareLayers,
   compareOutlines,
@@ -49,9 +55,10 @@ import { eachPage, type Pages, SKIPPED, type StepResult } from './step.ts';
 
 /** The most controls whose three states are read. */
 export const CONTROLS_MAX = 4;
-const DESKTOP = 1280;
-const PHONE = 390;
-const HEIGHT = 900;
+/** The window an original and its copy are read in, and at a width breakpoint also the phone's. */
+export const DESKTOP = 1280;
+export const PHONE = 390;
+export const HEIGHT = 900;
 
 /** The part of a browser session this step uses. */
 export type Measurer = (input: Measure) => Promise<MeasureReport>;
@@ -193,6 +200,16 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       // What the package drew is styled by the kit's sheets and the package's own sheet; the
       // sheets of the components its markup marks belong to the compiler's drawing.
       const byPackage = record?.examples[key]?.by === 'package';
+      // The states the package's own code sets, when its run walked the example; each is markup
+      // that stands in the page, so it is held to what an original may hold, as the original is.
+      const walked = byPackage
+        ? parseStates(input.fs.readText(join(loaded.dir, ...statesPath(key).split('/'))))
+        : undefined;
+      // What the package drew is the markup its page gave: an element HTML refuses in a table part
+      // stands there in a template, as in the compiler's own originals, so it is read where it stood.
+      const recorded = walked?.every((one) => originalIssue(one.html) === undefined)
+        ? walked.map((one) => ({ ...one, html: keptInPlace(one.html) }))
+        : undefined;
       const wanted: { file: string; scope: string | undefined }[] = [
         ...source.styles.map((file) => ({ file, scope: undefined })),
         ...kit.components
@@ -234,7 +251,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       input.fs.writeText(
         page,
         originalPage({
-          markup,
+          markup: byPackage ? keptInPlace(markup) : markup,
           styles,
           base,
           frame: CATALOG_BODY_RULE,
@@ -249,7 +266,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       // One finding for a difference, with the states and widths it is in: a copy that is off by
       // a pixel is off in every state of every width, and is one fix.
       const differs = new Map<string, { diff: OriginalDiff; where: Map<number, string[]> }>();
-      // States only the copy's script sets, at any width: a static original never shows them (C6).
+      // States only the copy's script sets, at any width, of an original no run walked: a static
+      // page never shows them (C6).
       const scripted = new Set<string>();
       let partial: string[] = [];
       // An original that draws nothing where it stands has nothing to compare: advice, not a fault.
@@ -266,6 +284,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             shot: shot('original'),
             controls: CONTROLS_MAX,
             probe: { selectors: scan.selectors, declarations: scan.declarations },
+            ...(recorded === undefined ? {} : { states: recorded }),
           });
           if (theirs.state === 'empty') {
             empty = true;
@@ -300,14 +319,19 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
           for (const [place, copyFrame] of mine.frames.entries()) {
             const originalFrame = theirs.frames[place];
             if (!originalFrame || label(originalFrame) !== label(copyFrame)) continue;
-            if (copyFrame.scripted && !originalFrame.scripted) {
+            if (copyFrame.scripted && !originalFrame.scripted && recorded === undefined) {
               scripted.add(label(copyFrame));
               continue;
             }
             const layers = compareLayers(copyFrame.facts, originalFrame.facts);
             const outlines = compareOutlines(copyFrame.outlines, originalFrame.outlines);
             const hosts = compareHosts(copyFrame.hosts, originalFrame.hosts);
-            const all = [...layers.diffs, ...outlines, ...hosts];
+            // Where a script set the state, where it left focus is part of it.
+            const focus =
+              copyFrame.scripted || originalFrame.scripted
+                ? compareFocus(copyFrame.focus, originalFrame.focus)
+                : [];
+            const all = [...layers.diffs, ...outlines, ...hosts, ...focus];
             const kept = all.slice(0, DIFFS_MAX);
             more += layers.more + (all.length - kept.length);
             for (const diff of kept) reported.push({ state: label(copyFrame), diff });

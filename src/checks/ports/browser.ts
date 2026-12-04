@@ -230,15 +230,34 @@ export type Measure = {
   search: string;
   width: number;
   height: number;
-  /** Absolute path the PNG of the root's first element, at rest, is written to. */
+  /** Absolute path the PNG of the root's first element that paints, at rest, is written to. */
   shot: string;
   /** The most controls put under the pointer, given focus and pressed. */
   controls: number;
   /** Selectors and declarations (`[property, value]`) the page is asked whether it reads. */
   probe?: { selectors: string[]; declarations: [string, string][] };
+  /**
+   * For an original the package drew and its run walked (ADR 0129): the states its own code sets.
+   * While such a state is read at its width, its markup stands under #root in place of the page's
+   * own, with focus on the element it marks (`FOCUS_MARK`), or nowhere when it marks none.
+   */
+  states?: ScriptedState[];
 };
 
 export type MeasureState = 'rest' | 'hover' | 'focus' | 'active';
+
+/**
+ * A state a page's script set, as markup: what stands in the example then, `FOCUS_MARK` on the
+ * element that has focus. `control` is the control's number in document order, from 0; `width`
+ * the window's width it was set in. Rest (`control` -1) is kept only in a window where the code
+ * draws the example otherwise than in the first.
+ */
+export type ScriptedState = {
+  state: MeasureState;
+  control: number;
+  html: string;
+  width: number;
+};
 
 export type MeasuredFrame = {
   state: MeasureState;
@@ -248,9 +267,12 @@ export type MeasuredFrame = {
   outlines: PlacedRead[];
   /** A display: of each component root in an original (`app-card`), of every element in a copy (W37). */
   hosts: PlacedRead[];
+  /** The element under #root that has focus, by place; null when none has. */
+  focus: Pick<PlacedRead, 'place' | 'element'> | null;
   /**
-   * The page's script changed the markup under #root against the markup at rest. Always false at
-   * rest.
+   * The page's script set this state: the markup under #root differs from the markup at rest, or
+   * focus given to the control is on another element. For an original, so is a state read on the
+   * markup a run kept (`Measure.states`). Always false at rest.
    */
   scripted: boolean;
 };
@@ -304,6 +326,11 @@ export type ShotReport =
  * the one place a package's own code runs. Nothing of Node is handed to the page.
  */
 export type PageRun = {
+  /**
+   * The folder the page stands at: a page at a file address loads the files its styles name (their
+   * fonts), as the judge's pages do, while nothing reaches the network.
+   */
+  dir: string;
   /** Style texts added to the page, in order. */
   css: string[];
   /** One script, added after the styles. */
@@ -312,6 +339,31 @@ export type PageRun = {
   call: string;
   input: unknown;
   timeoutMs: number;
+  /**
+   * The reference run's walk (ADR 0129). With it the function answers a `PageStarted`, kept in the
+   * page; each of its examples, then each one its `open` opens, is walked as `measure` walks a page
+   * (at most `controls` controls, each under a real pointer, pressed and given focus) for at most
+   * `ms` more, and its `end`, given the states the page's script set, answers the run. It walks in
+   * each of `windows` in turn, as the judge's pages are sized.
+   */
+  walk?: { controls: number; ms: number; windows: { width: number; height: number }[] };
+};
+
+/** What the function of a walked run answers, inside the page. */
+export type PageStarted = {
+  /** The examples to walk, each with the selector of the elements its markup is read from. */
+  walk: { key: string; within: string }[];
+  /**
+   * Opens the next example that is opened and answers it as one to walk, with no `within` when
+   * nothing of it stands to walk; null once none is left.
+   */
+  open(): Promise<{ key: string; within?: string | undefined } | null>;
+  /** An example's markup as it is now. */
+  read(key: string): string;
+  /** An example's markup as its original holds it: as it was read before its walk. */
+  original(key: string): string;
+  /** The run's answer, given the states kept of each example the walk finished, by its key. */
+  end(states: Record<string, ScriptedState[]>): Promise<unknown>;
 };
 
 export type PageRunReport =

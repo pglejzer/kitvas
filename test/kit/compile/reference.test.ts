@@ -8,9 +8,12 @@ import {
   exampleKey,
   PACKAGE_SHEET,
   parseReference,
+  parseStates,
   type ReferenceRecord,
   type ReferenceRun,
+  type ReferenceState,
   requestOf,
+  statesPath,
   withReference,
 } from '../../../src/kit/index.ts';
 import {
@@ -377,6 +380,71 @@ test('it keeps none when the original file is gone', () => {
   assertNoneKept(
     keptAfterRun(undefined, (path) => path.startsWith('originals/') && path !== PACKAGE_SHEET),
   );
+});
+
+/** Row with focus, as its own code marks it there: a state the run's walk kept. */
+const ROW_LIT: ReferenceState = {
+  state: 'focus',
+  control: 0,
+  html: '<tr data-kv-scope="Row" class="pkg-row pkg-row--lit" data-kv-focus="">Cell</tr>',
+  width: 1280,
+};
+
+/** The answer of `drawAll` with the example `key` walked, and `states` kept of it. */
+function walked(key: string, states: ReferenceState[]): ReferenceRun {
+  const run = drawAll(kit());
+  if (run.state !== 'ran') throw new Error('drawAll always runs');
+  const examples = run.examples.map((each) =>
+    each.key === key && each.state === 'drawn' ? { ...each, states } : each,
+  );
+  return { ...run, examples };
+}
+
+test("the states the run kept of an example are a file beside its original, each inside the example's frame", () => {
+  const { compiled } = withReference(kit(), walked('Row.1', [ROW_LIT]), NOTHING_KEPT);
+  assert.equal(statesPath('Row.1'), 'originals/Row.1.states.json');
+  assert.deepEqual(parseStates(fileIn(compiled, statesPath('Row.1'))), [
+    { ...ROW_LIT, html: `${ROW_FRAME[0]}${ROW_LIT.html}${ROW_FRAME[1]}` },
+  ]);
+  // An example the run did not walk has no such file.
+  assert.equal(fileIn(compiled, statesPath('Button.1')), undefined);
+  // One it walked whose code sets no state has an empty one: walked, and nothing kept.
+  const none = withReference(kit(), walked('Button.1', []), NOTHING_KEPT);
+  assert.deepEqual(parseStates(fileIn(none.compiled, statesPath('Button.1'))), []);
+});
+
+test('a state whose markup an original may not hold leaves the example unwalked', () => {
+  const handled = { ...ROW_LIT, html: '<tr data-kv-scope="Row" onclick="go()">Cell</tr>' };
+  const run = walked('Row.1', [ROW_LIT, handled]);
+  const { compiled } = withReference(kit(), run, NOTHING_KEPT);
+  assert.equal(fileIn(compiled, statesPath('Row.1')), undefined);
+  // Its original at rest stands as the package drew it.
+  const framed = `${ROW_FRAME[0]}${drawnHtml('Row', 'Default')}${ROW_FRAME[1]}`;
+  assert.equal(fileIn(compiled, 'originals/Row.1.html'), `${framed}\n`);
+});
+
+test('a run that did not happen keeps the states of an example it keeps', () => {
+  const first = withReference(kit(), walked('Row.1', [ROW_LIT]), NOTHING_KEPT);
+  const disk = new Map(first.compiled.files.map((file) => [file.path, file.text]));
+  const kept = { record: first.record, read: (path: string) => disk.get(path) };
+  const { compiled } = withReference(kit(), NOT_RUN, kept);
+  assert.notEqual(disk.get(statesPath('Row.1')), undefined);
+  assert.equal(fileIn(compiled, statesPath('Row.1')), disk.get(statesPath('Row.1')));
+});
+
+test('a states file that does not parse holds no states', () => {
+  const broken = [
+    undefined,
+    '',
+    '[',
+    '{}',
+    JSON.stringify([{ ...ROW_LIT, state: 'held' }]),
+    JSON.stringify([{ ...ROW_LIT, control: '0' }]),
+    JSON.stringify([{ state: 'focus', control: 0 }]),
+    JSON.stringify([{ ...ROW_LIT, width: undefined }]),
+  ];
+  for (const text of broken) assert.equal(parseStates(text), undefined, String(text));
+  assert.deepEqual(parseStates(JSON.stringify([ROW_LIT])), [ROW_LIT]);
 });
 
 test('a record that does not parse is no record', () => {

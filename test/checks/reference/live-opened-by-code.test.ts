@@ -15,7 +15,10 @@
 // held whole, whether it draws there or not, or has no element there: its original is that parent
 // with it. One that draws nothing alone, given the stand in the part it may be held in, stands
 // again there and is held whole; one that draws alone, even hidden by its own code, keeps standing
-// alone. Needs Chrome, Edge or Chromium; skips when none starts.
+// alone. An example that stands at rest is walked as the judge walks a page, with a real pointer and
+// a real key: each state its own code sets comes back as its markup there, the element that has
+// focus marked; one that is opened, or that a service draws, is walked once it is open.
+// Needs Chrome, Edge or Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -23,13 +26,14 @@ import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/playwright-browser.ts';
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
-import { SCOPE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
+import { FOCUS_MARK, SCOPE_MARK } from '../../../src/checks/domain/kit/original-page.ts';
 import type { ReferenceDrawn, ReferenceExample, ReferenceRun } from '../../../src/kit/index.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { closeRenderTools, projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 import { NO_BROWSER } from '../adapters/site.ts';
 import {
+  FACE_SHEET,
   NO_CONTROL,
   NO_FIELD,
   NO_PANEL,
@@ -274,6 +278,37 @@ const EXAMPLES: Opened[] = [
       imports: imported('TinyTile', 'TinyRack'),
     },
   },
+  // Parts whose own code answers a person: on focus, by moving focus, and on a press.
+  {
+    key: 'TinyLamp.1',
+    markup: `<button wdLamp ${SCOPE_MARK}="TinyLamp">Light</button>`,
+    imports: imported('TinyLamp'),
+    reads: [],
+  },
+  {
+    key: 'TinyRail.1',
+    markup: `<wd-rail ${SCOPE_MARK}="TinyRail">Go</wd-rail>`,
+    imports: imported('TinyRail'),
+    reads: [],
+  },
+  {
+    key: 'TinyKey.1',
+    markup: `<button wdKey ${SCOPE_MARK}="TinyKey">Press</button>`,
+    imports: imported('TinyKey'),
+    reads: [],
+  },
+  {
+    key: 'TinyBand.1',
+    markup: `<wd-band ${SCOPE_MARK}="TinyBand">Band</wd-band>`,
+    imports: imported('TinyBand'),
+    reads: [],
+  },
+  {
+    key: 'TinyWake.1',
+    markup: `<button wdWake ${SCOPE_MARK}="TinyWake">Wake</button>`,
+    imports: imported('TinyWake'),
+    reads: [],
+  },
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -298,7 +333,7 @@ function runOnce(): Promise<ReferenceRun> {
         package: OPENERS,
         technology: 'angular',
         entries: OPENERS_ENTRIES,
-        styles: [],
+        styles: [FACE_SHEET],
         examples: EXAMPLES,
       });
     } finally {
@@ -584,4 +619,123 @@ test('a part its own code hides alone still draws there: it keeps standing alone
   assert.match(html, /^<wd-shade\b[^>]*\bstyle="visibility: hidden;"/);
   assert.match(html, /<span class="wd-shade__label">Fourth<\/span><\/wd-shade>$/);
   assert.deepEqual(values, { label: 'Fourth' });
+});
+
+/** The states the walk kept of an example in the wide window, by state and control. */
+const visited = (ran: Ran, key: string): [string, number][] | undefined =>
+  drawn(ran, key)
+    .states?.filter(({ width }) => width === 1280)
+    .map(({ state, control }): [string, number] => [state, control]);
+
+/** An opening tag that carries `name="value"`, whatever stands beside it. */
+const carries = (name: string, value: string): string => `(?=[^>]*\\s${name}="${value}")`;
+
+test('a class the package sets while its control has focus is kept for the press and for the focus, the control marked', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyLamp.1');
+  // At rest neither the class nor the mark stands.
+  assert.doesNotMatch(html, /wd-lamp--lit|data-kv-focus/);
+  // A press gives the button focus as a key does: both states are its own code's work.
+  assert.deepEqual(visited(ran, 'TinyLamp.1'), [
+    ['active', 0],
+    ['focus', 0],
+  ]);
+  const lit = new RegExp(
+    `^<button\\b${carries('class', 'wd-lamp wd-lamp--lit')}${carries(FOCUS_MARK, '')}[^>]*>Light</button>$`,
+  );
+  for (const each of states) assert.match(each.html, lit);
+});
+
+test('focus the package moves off its control is kept with the element it lands on marked', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  // The rail's own element is the first control and its action the second: only focus given to the
+  // rail is moved by its code. A press reaches the action itself, as in a page with no script.
+  assert.deepEqual(visited(ran, 'TinyRail.1'), [['focus', 0]]);
+  const [moved] = drawn(ran, 'TinyRail.1').states ?? [];
+  assert.match(
+    moved?.html ?? '',
+    /<span (?=[^>]*\bclass="wd-rail__action")[^>]*\bdata-kv-focus=""[^>]*>Go<\/span>/,
+  );
+  assert.doesNotMatch(rootTag(moved?.html ?? ''), /data-kv-focus/);
+});
+
+test('what the package does on a press is kept for the press alone', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  assert.deepEqual(visited(ran, 'TinyKey.1'), [['active', 0]]);
+  // Kept in each window the judge reads an original in, the wide one first.
+  assert.deepEqual(
+    drawn(ran, 'TinyKey.1').states?.map(({ width }) => width),
+    [1280, 390],
+  );
+  const [pressed] = drawn(ran, 'TinyKey.1').states ?? [];
+  assert.match(
+    pressed?.html ?? '',
+    new RegExp(`^<button\\b${carries('class', 'wd-key wd-key--down')}${carries(FOCUS_MARK, '')}`),
+  );
+});
+
+test('an example its code draws otherwise in a narrow window keeps that as its rest there, and only there', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyBand.1');
+  assert.doesNotMatch(html, /wd-band--narrow/);
+  assert.deepEqual(
+    states.map(({ state, control, width }) => [state, control, width]),
+    [['rest', -1, 390]],
+  );
+  assert.match(states[0]?.html ?? '', /^<wd-band\b[^>]*\bclass="wd-band wd-band--narrow"/);
+});
+
+// Failed before a rest was held to the original: the first window's rest was held to itself, so
+// the judge read the wide window on the markup of the start, focus marks and all.
+test('an example whose code marks the focus it gives at its start keeps its rest with nothing focused in every window', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyWake.1');
+  assert.match(html, /\bclass="wd-wake wd-wake--lit"/);
+  const rests = states.filter(({ state }) => state === 'rest');
+  assert.deepEqual(
+    rests.map(({ control, width }) => [control, width]),
+    [
+      [-1, 1280],
+      [-1, 390],
+    ],
+  );
+  for (const rest of rests) assert.match(rest.html, /^<button\b[^>]*\bclass="wd-wake"/);
+});
+
+test("an example is walked alone on a page with the judge's frame that loads the face its sheet names from a file", async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  // What the package draws on a press by the page and by where the example lies is drawn as on the
+  // judge's page, which holds the example alone at the top.
+  const [pressed] = drawn(ran, 'TinyKey.1').states ?? [];
+  assert.match(pressed?.html ?? '', /data-wd-page="16px true 16"/);
+});
+
+test('an example walked whose code sets no state has none, one that is opened or served too, and one refused is not walked', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  // A field with a control, and a chip with none: walked, nothing kept.
+  assert.deepEqual(drawn(ran, 'TinyField.1').states, []);
+  assert.deepEqual(drawn(ran, 'TinyChip.1').states, []);
+  // Opened by its method, a part of what opening drew, and drawn by a service given a text or a
+  // component: each walked once open, with no control in what it drew.
+  for (const key of ['TinyPicker.1', 'TinyPickerPanel.1', 'TinyToastText.1', 'TinyToastShell.1']) {
+    assert.deepEqual(drawn(ran, key).states, [], key);
+  }
+  // Its method threw: nothing stands to walk.
+  assert.equal('states' in found(ran, 'TinyPicker.2'), false);
+  // The walk reads with motion off; the rule it adds for that is gone before the sheets are read.
+  assert.doesNotMatch(ran.css, /transition:\s*none/);
 });

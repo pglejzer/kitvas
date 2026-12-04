@@ -236,6 +236,25 @@ export function compareOutlines(copy: PlacedRead[], original: PlacedRead[]): Ori
 }
 
 /**
+ * Where focus is on each page, by place, in a state a script set (ADR 0129): on another element, or
+ * on one page only, is one finding.
+ */
+export function compareFocus(
+  copy: Pick<PlacedRead, 'place' | 'element'> | null,
+  original: Pick<PlacedRead, 'place' | 'element'> | null,
+): OriginalDiff[] {
+  if (copy?.place === original?.place) return [];
+  return [
+    {
+      element: 'root',
+      property: 'focus',
+      copy: copy?.element ?? 'none',
+      original: original?.element ?? 'none',
+    },
+  ];
+}
+
+/**
  * The display of each component root of the original against the copy's element at its place (W37).
  * A place the copy lacks is the layer walk's `structure` finding.
  */

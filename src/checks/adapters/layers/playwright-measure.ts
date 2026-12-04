@@ -2,12 +2,15 @@
 // from a project's code) opened offline from disk, walked for its layers at rest and with each
 // control under a real pointer, with keyboard focus and pressed, and shot at rest. The page tools
 // are the ones the checks and the hand-off use: the facts walk, the states pass, the layer walk.
-// A root fixed to the window stands in the page first, and a state whose markup the page's script
-// changed is marked `scripted`.
+// A root fixed to the window stands in the page first, and a state the page's script set (its
+// markup changed, or focus given to the control is on another element) is marked `scripted`. For an
+// original a run of its package walked (ADR 0129), a state the run kept is read on the markup it
+// kept, put under the root for that read, with focus on the element it marks.
 
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { FOCUS_MARK } from '../../domain/kit/original-page.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import {
   LAYER_SVG_MAX,
@@ -109,6 +112,60 @@ function rootMarkup(): string {
   return document.getElementById('root')?.innerHTML ?? '';
 }
 
+type SwapWindow = { __KITVAS_REST__?: Node[] | undefined };
+
+/**
+ * Runs in the page: `html` stands under the root in place of the page's own nodes, which are kept
+ * as they are (the controls among them too) for `swapOut`. What a `<template data-kv-in-place>`
+ * holds is put before it, as the original's page does on load.
+ */
+function swapIn(html: string): void {
+  const root = document.getElementById('root');
+  if (root === null) return;
+  (window as unknown as SwapWindow).__KITVAS_REST__ = Array.from(root.childNodes);
+  // Markup holds no scroll: an element swapped in at the place of one scrolled now (its path of
+  // child indices from the root) stands scrolled as far, as the page's own would.
+  const pathOf = (one: Element): number[] => {
+    const path: number[] = [];
+    for (let at = one; at !== root && at.parentElement !== null; at = at.parentElement)
+      path.unshift([...at.parentElement.children].indexOf(at));
+    return path;
+  };
+  const scrolled = [...root.querySelectorAll('*')]
+    .filter((one) => one.scrollTop !== 0 || one.scrollLeft !== 0)
+    .map((one) => ({ path: pathOf(one), top: one.scrollTop, left: one.scrollLeft }));
+  const holder = document.createElement('template');
+  holder.innerHTML = html;
+  for (const place of holder.content.querySelectorAll('template'))
+    if (place.hasAttribute('data-kv-in-place')) place.before(place.content.cloneNode(true));
+  root.replaceChildren(holder.content);
+  for (const { path, top, left } of scrolled) {
+    const one = path.reduce<Element | undefined>((at, index) => at?.children[index], root);
+    one?.scrollTo(left, top);
+  }
+}
+
+/** Runs in the page: the page's own nodes stand under the root again. */
+function swapOut(): void {
+  const scope = window as unknown as SwapWindow;
+  document.getElementById('root')?.replaceChildren(...(scope.__KITVAS_REST__ ?? []));
+  scope.__KITVAS_REST__ = undefined;
+}
+
+/** Runs in the page: focus is on the element under the root that carries `mark`, or nowhere. */
+function focusMarked(mark: string): void {
+  const marked = document.querySelector(`#root [${mark}]`);
+  const active = document.activeElement;
+  if (marked instanceof HTMLElement || marked instanceof SVGElement) {
+    marked.focus({ preventScroll: true });
+  } else if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+}
+
+/** Runs in the page: the browser shows the element that has focus as `:focus-visible`. */
+function focusShown(): boolean {
+  return document.activeElement?.matches(':focus-visible') === true;
+}
+
 /** Runs in the page: what stands in the root, and the mark a catalog example leaves. */
 function rendered(): { count: number; mark: string | null } {
   return {
@@ -123,13 +180,15 @@ function rendered(): { count: number; mark: string | null } {
  * `data-kv-scope`, SCOPE_MARK, on the tag a component stands for), in a copy that of every element,
  * so the compare reads the copy at the original's places (W37). The layer walk reads neither: a focus
  * ring is an outline, and a tag that is a block where the app leaves it in line can draw the same
- * boxes.
+ * boxes. With them, the element that has focus.
  */
-function readPlaced(original: boolean): { outlines: PlacedRead[]; hosts: PlacedRead[] } {
+function readPlaced(original: boolean): Pick<MeasuredFrame, 'outlines' | 'hosts' | 'focus'> {
   const root = document.getElementById('root');
   const outlines: PlacedRead[] = [];
   const hosts: PlacedRead[] = [];
+  let focus: MeasuredFrame['focus'] = null;
   const visit = (element: Element, place: string, path: string): void => {
+    if (place !== '' && element === document.activeElement) focus = { place, element: path };
     const style = getComputedStyle(element);
     if (
       place !== '' &&
@@ -154,7 +213,7 @@ function readPlaced(original: boolean): { outlines: PlacedRead[]; hosts: PlacedR
     });
   };
   if (root !== null) visit(root, '', '');
-  return { outlines, hosts };
+  return { outlines, hosts, focus };
 }
 
 /** Runs in the page: the selectors and declarations of the probe this browser does not read. */
@@ -204,13 +263,25 @@ function drawnBox(root: Element): { x: number; y: number; width: number; height:
 }
 
 /**
- * The root's first element and what it draws, with the reach of its shadow; undefined when it
- * draws nothing.
+ * Runs in the page: the root's first element past those clipped to nothing (a focus trap's anchor
+ * its code puts beside the example paints nothing), or null.
+ */
+function firstPainting(): Element | null {
+  for (const element of document.querySelectorAll('#root > *')) {
+    const { clip, clipPath } = getComputedStyle(element);
+    if (clip !== 'rect(0px, 0px, 0px, 0px)' && clipPath !== 'inset(50%)') return element;
+  }
+  return null;
+}
+
+/**
+ * The root's first element that paints and what it draws, with the reach of its shadow; undefined
+ * when it draws nothing.
  */
 async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> {
-  const root = page.locator('#root > *').first();
-  const box = (await root.count()) > 0 ? await root.evaluate(drawnBox) : null;
-  if (box === null) return undefined;
+  const root = (await page.evaluateHandle(firstPainting)).asElement();
+  const box = root === null ? null : await root.evaluate(drawnBox);
+  if (root === null || box === null) return undefined;
   const reach = await root.evaluate(shadowReach, REACH_MAX);
   const size = await page.evaluate(pageSize);
   const rect = widened({ ...box, x: box.x + size.scrollX, y: box.y + size.scrollY }, reach, size);
@@ -275,14 +346,29 @@ async function measureIn(
   if (shown.mark === 'failed') return { state: 'failed', error: errors[0] ?? SAY.failed };
   if (shown.count === 0) return { state: 'failed', error: errors[0] ?? SAY.empty };
 
+  /** Puts the markup a run kept for this state under the root; false when it kept none. */
+  const swap = async (state: MeasureState, control: number): Promise<boolean> => {
+    const kept = input.states?.find(
+      (one) => one.state === state && one.control === control && one.width === input.width,
+    );
+    if (kept === undefined) return false;
+    await page.evaluate(swapIn, kept.html);
+    await page.evaluate(standRoots);
+    return true;
+  };
+
+  // Where the run kept its rest at this width, that stands from the start, before the page is
+  // walked: its controls are read there, and each state swapped in comes back to it.
+  await swap('rest', -1);
   // Before anything is read, and before the markup at rest is kept: the inline style is markup.
   await page.evaluate(standRoots);
   await page.evaluate(dropMarks);
   await page.evaluate(walkNodes, { cap: WALK_CAP, root: 'draft' as const });
   if (!(await page.evaluate(installLayerTools))) return { state: 'failed', error: SAY.tools };
-  // A state whose markup differs from rest's was set by the page's script, not by CSS (C6).
+  // A state whose markup differs from rest's was set by the page's script, not by CSS (C6); so was
+  // one read on the markup a run kept, and one where focus left the control it was given to (`set`).
   let atRest = '';
-  const read = async (state: MeasureState, control: number): Promise<void> => {
+  const read = async (state: MeasureState, control: number, set = false): Promise<void> => {
     await page.evaluate(settle);
     const markup = await page.evaluate(rootMarkup);
     if (state === 'rest') atRest = markup;
@@ -292,11 +378,10 @@ async function measureIn(
       textMax: LAYER_TEXT_MAX,
       svgMax: LAYER_SVG_MAX,
     });
-    const { outlines, hosts } = await page.evaluate(readPlaced, input.search === '');
-    const scripted = markup !== atRest;
-    frames.push({ state, control, facts: layerFacts(raw), outlines, hosts, scripted });
+    const placed = await page.evaluate(readPlaced, input.search === '');
+    const scripted = set || markup !== atRest;
+    frames.push({ state, control, facts: layerFacts(raw), ...placed, scripted });
   };
-
   // Motion off before anything is read, so a look is read where it ends, at rest too.
   const controls = await page.evaluate(prepareStates, {
     selector: CONTROLS,
@@ -304,6 +389,9 @@ async function measureIn(
     id: STYLE_ID,
   });
   await page.mouse.move(...AWAY);
+  // Nothing focused as the read begins, as the reference run's walk began: focus the page's script
+  // gave at its start is no state of rest.
+  await page.evaluate(blurAll);
   // The shot comes before the markup at rest is kept: it hides the caret through each field's
   // inline style and takes that back, which leaves an empty style attribute in the markup.
   await page.evaluate(settle);
@@ -315,17 +403,35 @@ async function measureIn(
     if (point !== null) {
       await page.mouse.move(point[0], point[1]);
       await page.evaluate(settle);
-      if (await page.evaluate(hovered, at)) await read('hover', at);
+      if (await page.evaluate(hovered, at)) {
+        const over = await swap('hover', at);
+        if (over) {
+          // The pointer comes back, so the browser finds what stands under it now.
+          await page.mouse.move(...AWAY);
+          await page.mouse.move(point[0], point[1]);
+          await page.evaluate(focusMarked, FOCUS_MARK);
+        }
+        await read('hover', at, over);
+        if (over) await page.evaluate(swapOut);
+      }
+      const pressed = await swap('active', at);
       // Pressed, never clicked: the pointer leaves before it is let go.
       await page.mouse.down();
-      await read('active', at);
+      if (pressed) await page.evaluate(focusMarked, FOCUS_MARK);
+      await read('active', at, pressed);
       await page.mouse.move(...AWAY);
       await page.mouse.up();
       await page.evaluate(blurAll);
+      if (pressed) await page.evaluate(swapOut);
     }
     await page.keyboard.press('Shift');
-    if (await page.evaluate(focusControl, at)) await read('focus', at);
+    const given = await swap('focus', at);
+    if (given) await page.evaluate(focusMarked, FOCUS_MARK);
+    // Focus a script moved off the control is a state too, where the browser shows it.
+    const own = !given && (await page.evaluate(focusControl, at));
+    if (own || (await page.evaluate(focusShown))) await read('focus', at, !own);
     await page.evaluate(blurAll);
+    if (given) await page.evaluate(swapOut);
   }
   await page.evaluate(endStates).catch(() => undefined);
   const unread = input.probe === undefined ? [] : await page.evaluate(unreadOf, input.probe);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  compareFocus,
   compareHosts,
   compareLayers,
   compareOutlines,
@@ -177,4 +178,21 @@ test("a component's own tag that is a block where the app leaves it in line is a
   assert.deepEqual(compareHosts([{ place: '/0', element: 'span', value: 'inline' }], [host]), []);
   // A place the copy lacks is the layer walk's structure finding, not this one.
   assert.deepEqual(compareHosts([], [host]), []);
+});
+
+test('focus on another element, or on one page only, is one finding', () => {
+  const rail = { place: '/0', element: 'wd-rail' };
+  const action = { place: '/0/0', element: 'wd-rail > span' };
+  assert.deepEqual(compareFocus(rail, action), [
+    { element: 'root', property: 'focus', copy: 'wd-rail', original: 'wd-rail > span' },
+  ]);
+  assert.deepEqual(compareFocus(null, action), [
+    { element: 'root', property: 'focus', copy: 'none', original: 'wd-rail > span' },
+  ]);
+  assert.deepEqual(compareFocus(action, null), [
+    { element: 'root', property: 'focus', copy: 'wd-rail > span', original: 'none' },
+  ]);
+  // The same place is the same element, whatever tag stands there on each page.
+  assert.deepEqual(compareFocus(action, { ...action, element: 'div > span' }), []);
+  assert.deepEqual(compareFocus(null, null), []);
 });

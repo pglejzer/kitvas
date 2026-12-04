@@ -21,6 +21,7 @@ import type {
   ProjectStyleInput,
   ProjectStyleResult,
 } from '../../../src/render/index.ts';
+import { CATALOG_BODY_RULE } from '../../../src/render/index.ts';
 import { KitvasError, referenceDir } from '../../../src/shared/index.ts';
 import {
   namedProject,
@@ -322,7 +323,7 @@ test("the package is bundled in the project's own folder for it, which the run m
   assert.deepEqual(steps, [`folder ${folder}`, `bundle ${folder}`]);
 });
 
-test("the kit's sheets reach the page before the script, compiled as an original's are", async () => {
+test("the kit's sheets reach the page before the script, compiled as an original's are, then the judge's frame, in the run's folder", async () => {
   const { deps, runs, sheets } = shop();
   const asked = request();
 
@@ -333,9 +334,11 @@ test("the kit's sheets reach the page before the script, compiled as an original
     sheets.map(({ project, file }) => ({ project, file })),
     asked.styles.map((file) => ({ project: asked.project, file })),
   );
-  // The page gets the compiled texts as its styles, which it adds before the script.
-  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', '/* src/base.css */']);
+  // The page gets the compiled texts as its styles, which it adds before the script, and the frame
+  // the judge's pages have last; it stands in the run's folder, where the files the styles name load.
+  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', '/* src/base.css */', CATALOG_BODY_RULE]);
   assert.equal(runs[0]?.script, BUNDLE_JS);
+  assert.equal(runs[0]?.dir, referenceDir(asked.project));
 });
 
 test("a sheet of the kit that does not compile is the run's reason, and the browser is never opened", async () => {
@@ -426,6 +429,62 @@ test('an example the page held whole comes back held whole', async () => {
 
   assert.ok(run.state === 'ran');
   assert.deepEqual(run.examples[2], whole);
+});
+
+test('the page is asked to walk each example as the judge walks a page: four controls, in five minutes more', async () => {
+  const { deps, runs } = shop();
+
+  await referenceRun(deps, request());
+
+  // In each window the judge reads an original in.
+  assert.deepEqual(runs[0]?.walk, {
+    controls: 4,
+    ms: 300_000,
+    windows: [
+      { width: 1280, height: 900 },
+      { width: 390, height: 900 },
+    ],
+  });
+  // The start and the end keep their own time.
+  assert.equal(runs[0]?.timeoutMs, 60_000);
+});
+
+test('the states the walk kept of an example come back with it, and a state that is none refuses the answer', async () => {
+  const [first] = answer().examples;
+  const lit = {
+    state: 'focus',
+    control: 0,
+    html: '<button wd-button="" data-kv-scope="TinyButton" class="wd-button wd-button--lit" data-kv-focus="">Save</button>',
+    width: 1280,
+  };
+  const walked = shop({
+    page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [lit] }) }),
+  });
+
+  const run = await referenceRun(walked.deps, request());
+
+  assert.ok(run.state === 'ran');
+  assert.deepEqual(run.examples[0], { ...first, states: [lit] });
+  // Walked with nothing kept is an answer too.
+  const none = shop({
+    page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [] }) }),
+  });
+  const quiet = await referenceRun(none.deps, request());
+  assert.ok(quiet.state === 'ran');
+  assert.deepEqual(quiet.examples[0], { ...first, states: [] });
+
+  const bad = [
+    { ...lit, state: 'held' },
+    { ...lit, control: '0' },
+    { state: 'focus', control: 0 },
+    { ...lit, width: '1280' },
+  ];
+  for (const state of bad) {
+    const { deps } = shop({
+      page: () => ({ state: 'returned', value: withExample(0, { ...first, states: [state] }) }),
+    });
+    assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, JSON.stringify(state));
+  }
 });
 
 test('the session is closed after a run and after a failure', async () => {

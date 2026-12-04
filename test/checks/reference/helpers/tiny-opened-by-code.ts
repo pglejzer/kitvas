@@ -14,10 +14,17 @@
 // token as optional, the deck drawing the label of each card it holds: a card draws only inside a
 // template, so alone it draws nothing, and a chip draws its label alone; a shade draws its label
 // alone too, hidden by its own code until a deck holds it. A tile, 0 high alone with
-// its label filling it, takes its rack's token as optional; the rack sets each tile's height.
+// its label filling it, takes its rack's token as optional; the rack sets each tile's height. Three
+// parts whose own code answers a person: a lamp marks itself while it has focus, a rail hands the
+// focus its own element is given to the action inside it, and a key marks itself from a press until
+// it loses focus, and writes on a press what the page shows of its frame, of the face of its text
+// and where it lies.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
+import { copyFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { tempProject } from '../../../render/helpers/temp-project.ts';
 import { BESIDE, factory, frameworkVersion, STARTED } from './tiny-package.ts';
 
@@ -474,7 +481,100 @@ class TinyRack {
   )}
 }
 
-export { TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyShade, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
+class TinyLamp {
+  constructor() {
+    // As a package marks the control that has focus: from the focus events, in its own code.
+    const host = inject(ElementRef).nativeElement;
+    host.addEventListener('focus', () => host.classList.add('wd-lamp--lit'));
+    host.addEventListener('blur', () => host.classList.remove('wd-lamp--lit'));
+  }
+  ${declared(
+    'TinyLamp',
+    version,
+    'button[wdLamp]',
+    '<ng-content></ng-content>',
+    "\n    host: { classAttribute: 'wd-lamp' },",
+  )}
+}
+
+class TinyRail {
+  constructor() {
+    // As a package hands the focus its own element is given to the action inside it.
+    const host = inject(ElementRef).nativeElement;
+    host.setAttribute('tabindex', '-1');
+    host.addEventListener('focus', () => host.querySelector('.wd-rail__action').focus());
+  }
+  ${declared(
+    'TinyRail',
+    version,
+    'wd-rail',
+    '<span class="wd-rail__action" tabindex="-1"><ng-content></ng-content></span>',
+  )}
+}
+
+class TinyKey {
+  constructor() {
+    // As a package marks a control from a press until it loses focus, and as one that sizes what it
+    // draws on a press by the page: what the page shows of its frame and of the face its text is in.
+    const host = inject(ElementRef).nativeElement;
+    host.addEventListener('mousedown', () => {
+      host.classList.add('wd-key--down');
+      const face = [...document.fonts].some((one) => one.family === 'Wd Face' && one.status === 'loaded');
+      const top = Math.round(host.getBoundingClientRect().top);
+      host.setAttribute('data-wd-page', getComputedStyle(document.body).paddingLeft + ' ' + face + ' ' + top);
+    });
+    host.addEventListener('blur', () => {
+      host.classList.remove('wd-key--down');
+      host.removeAttribute('data-wd-page');
+    });
+  }
+  ${declared(
+    'TinyKey',
+    version,
+    'button[wdKey]',
+    '<ng-content></ng-content>',
+    "\n    host: { classAttribute: 'wd-key' },",
+  )}
+}
+
+class TinyBand {
+  constructor() {
+    // As a package that draws itself by the window's width: from a media query, in its own code.
+    const host = inject(ElementRef).nativeElement;
+    const narrow = matchMedia('(max-width: 599px)');
+    const mark = () => host.classList.toggle('wd-band--narrow', narrow.matches);
+    narrow.addEventListener('change', mark);
+    mark();
+  }
+  ${declared(
+    'TinyBand',
+    version,
+    'wd-band',
+    '<ng-content></ng-content>',
+    "\n    host: { classAttribute: 'wd-band' },",
+  )}
+}
+
+class TinyWake {
+  constructor() {
+    this.host = inject(ElementRef).nativeElement;
+    this.host.addEventListener('focus', () => this.host.classList.add('wd-wake--lit'));
+    this.host.addEventListener('blur', () => this.host.classList.remove('wd-wake--lit'));
+  }
+  ngAfterViewInit() {
+    // As a package gives its control focus as it starts, and marks it from the focus events.
+    this.host.focus();
+  }
+  ${declared(
+    'TinyWake',
+    version,
+    'button[wdWake]',
+    '<ng-content></ng-content>',
+    "\n    host: { classAttribute: 'wd-wake' },",
+  )}
+}
+
+export { TinyBand, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };
 `;
 
 /** The package's files by their path in the project, forward slashes. */
@@ -498,8 +598,23 @@ function packageFiles(): Record<string, string> {
   };
 }
 
+/** The project's sheet: the key's text is set in a face it loads from a file of the project. */
+export const FACE_SHEET = 'src/face.css';
+
 /**
  * A new project with the invented package installed and the framework's packages linked beside
- * it. Removed by `removeProject` of `tiny-package.ts`, which unlinks the same packages first.
+ * it, and its sheet with the face's file. Removed by `removeProject` of `tiny-package.ts`, which
+ * unlinks the same packages first.
  */
-export const openersProject = (): string => tempProject([...STARTED, ...BESIDE], packageFiles());
+export function openersProject(): string {
+  const project = tempProject([...STARTED, ...BESIDE], {
+    ...packageFiles(),
+    [FACE_SHEET]:
+      '@font-face { font-family: "Wd Face"; src: url("./face.woff2") format("woff2"); }\nbutton[wdKey] { display: block; margin: 0; font-family: "Wd Face", serif; }\n',
+  });
+  copyFileSync(
+    join(PLUGIN_ROOT, 'kits', 'kitvas-ui', 'fonts', 'figtree-latin-wght-normal.woff2'),
+    join(project, 'src', 'face.woff2'),
+  );
+  return project;
+}

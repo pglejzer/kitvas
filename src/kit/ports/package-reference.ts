@@ -25,9 +25,24 @@ export type ReferenceRequest = {
 };
 
 /**
+ * A state the judge of a kit visits (a control of the example under the pointer, pressed or given
+ * focus; `control` is its number in document order, from 0) in which the package's own code changed
+ * the example (ADR 0129): its markup there, the element that has focus marked, and the width of the
+ * window it was set in. Rest (`control` -1) is kept only in a window where the code draws the
+ * example otherwise than in the first.
+ */
+export type ReferenceState = {
+  state: 'rest' | 'hover' | 'active' | 'focus';
+  control: number;
+  html: string;
+  width: number;
+};
+
+/**
  * An example the package drew, with each value it could read, or the package's reason it did not.
  * `whole`: the part draws nothing where it stands, or has no element there, so `html` is the whole
- * stand, the parts the run stood it in with it.
+ * stand, the parts the run stood it in with it. `states`: only for an example the run walked;
+ * empty when its code sets no state.
  */
 export type ReferenceDrawn =
   | {
@@ -36,6 +51,7 @@ export type ReferenceDrawn =
       html: string;
       values: Record<string, unknown>;
       whole?: true | undefined;
+      states?: ReferenceState[] | undefined;
     }
   | { key: string; state: 'refused'; why: string };
 
@@ -52,3 +68,19 @@ export interface PackageReference {
 /** What the starter is asked and answers, inside the page. */
 export type StartInput = { examples: ReferenceExample[] };
 export type StartOutput = { examples: ReferenceDrawn[]; css: string };
+
+/**
+ * What a starter answers once every example stands at rest, before it opens any (ADR 0129): the
+ * examples the run may walk at rest, each with the selector of the elements its markup is read
+ * from; `open`, which opens the next example that is opened, the ones before it left open, and
+ * answers it as one to walk (with no `within` when opening drew nothing), or null once none is
+ * left; an example's markup as it is now, and as its original holds it; and the rest of the run, given the states the walk kept
+ * by key, which opens each example `open` was not asked for.
+ */
+export type Started = {
+  walk: { key: string; within: string }[];
+  open(): Promise<{ key: string; within?: string | undefined } | null>;
+  read(key: string): string;
+  original(key: string): string;
+  end(states: Record<string, ReferenceState[]>): Promise<StartOutput>;
+};

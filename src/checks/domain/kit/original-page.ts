@@ -19,6 +19,22 @@ export const OPEN_MARK = 'data-kv-open';
  * projects); its value is the name of the component that passes it.
  */
 export const SLOT_MARK = 'data-kv-slot';
+/**
+ * The attribute on the element that has focus, in the markup of a state a run of the package kept
+ * (ADR 0129): the page that draws the state puts focus there.
+ */
+export const FOCUS_MARK = 'data-kv-focus';
+/**
+ * On the host of each example of a run of the package, its key: how the walk finds the example's
+ * elements in the page, and stands it alone there (ADR 0129).
+ */
+export const EXAMPLE_MARK = 'data-kv-example';
+/**
+ * On each element opening an example drew in a run of the package, the example's key: how the walk
+ * finds what it opened, and hides what the other examples opened (ADR 0129). Only in the run's
+ * page: no original and no state holds it.
+ */
+export const OPENED_MARK = 'data-kv-opened';
 
 export type OriginalStyle = {
   css: string;

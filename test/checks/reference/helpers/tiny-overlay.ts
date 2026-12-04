@@ -2,7 +2,11 @@
 // each draws its template's one part in a pane of its own when its trigger opens it, and its own
 // sheet hides its element, so the part shows only where the trigger puts it. A menu's trigger opens
 // it on a click, in a pane at the end of the page; a clock's field on focus, in a pane right after
-// the field, inside the example; a tip's trigger only on a double click, which no press gives.
+// the field, inside the example; a tip's trigger only on a double click, which no press gives. A
+// list's trigger opens it on a click, in a pane in a layer above the page over a backdrop, both
+// closed on a click outside it, and its panel holds two options: the package's own code marks an
+// option from a press until it loses focus, writes on it where it lies then and how wide its list
+// is, and draws a tip at the end of the page while the pointer is on it.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -74,7 +78,7 @@ const trigger = (
   });
 }`;
 
-/** The one module: the three components and their triggers. */
+/** The one module: the four components and their triggers. */
 const menu = (version: string): string => `import * as i0 from '@angular/core';
 import { ApplicationRef, ElementRef, Injector, TemplateRef, inject } from '@angular/core';
 
@@ -92,6 +96,52 @@ function drawInPane(owner, app, injector, beside) {
   if (beside === null) document.body.appendChild(pane);
   else beside.after(pane);
   owner.opened = true;
+  const list = pane.querySelector('.wd-list__panel');
+  if (list !== null) {
+    // As a package that draws a list in a layer above the page, which no style takes it out of, at
+    // a size of its own, over a backdrop that covers the page; gives focus to what it opened; and
+    // closes both on a click outside the list once the click that opened it is done.
+    const backdrop = document.createElement('div');
+    backdrop.className = 'wd-backdrop';
+    backdrop.style.cssText = 'position: fixed; inset: 0;';
+    pane.before(backdrop);
+    pane.style.width = '160px';
+    pane.popover = 'manual';
+    pane.showPopover();
+    list.querySelector('.wd-list__option')?.focus();
+    setTimeout(() =>
+      document.addEventListener('click', (event) => {
+        if (pane.contains(event.target)) return;
+        pane.remove();
+        backdrop.remove();
+      }),
+    );
+  }
+  // As a package marks an option from a press until it loses focus, and as one that places and
+  // sizes what it draws on a press by where the option lies and how wide its list is. And as one
+  // that draws a tip of its own at the end of the page while the pointer is on an option.
+  for (const option of pane.querySelectorAll('.wd-list__option')) {
+    option.addEventListener('mouseenter', () => {
+      const tip = owner.parts.createEmbeddedView({}, injector);
+      app.attachView(tip);
+      tip.detectChanges();
+      for (const node of tip.rootNodes) {
+        node.classList.add('wd-tip');
+        document.body.appendChild(node);
+      }
+      option.addEventListener('mouseleave', () => tip.destroy(), { once: true });
+    });
+    option.addEventListener('mousedown', () => {
+      option.classList.add('wd-list__option--down');
+      option.setAttribute('data-wd-top', String(Math.round(option.getBoundingClientRect().top)));
+      option.setAttribute('data-wd-width', String(Math.round(list.getBoundingClientRect().width)));
+    });
+    option.addEventListener('blur', () => {
+      option.classList.remove('wd-list__option--down');
+      option.removeAttribute('data-wd-top');
+      option.removeAttribute('data-wd-width');
+    });
+  }
 }
 
 ${opened('TinyMenu', 'wd-menu', '<div class="wd-menu__panel" role="menu"><ng-content></ng-content></div>', version)}
@@ -106,7 +156,11 @@ ${opened('TinyTip', 'wd-tip', '<div class="wd-tip__bubble"><ng-content></ng-cont
 
 ${trigger('TinyTipTrigger', '[wdTipFor]', ['wdTipFor', 'tip'], ['dblclick', false], version)}
 
-export { TinyClock, TinyClockField, TinyMenu, TinyMenuTrigger, TinyTip, TinyTipTrigger };
+${opened('TinyList', 'wd-list', '<div class="wd-list__panel"><button type="button" class="wd-list__option">One</button><button type="button" class="wd-list__option">Two</button></div>', version)}
+
+${trigger('TinyListTrigger', '[wdListFor]', ['wdListFor', 'list'], ['click', false], version)}
+
+export { TinyClock, TinyClockField, TinyList, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinyTip, TinyTipTrigger };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

@@ -442,6 +442,7 @@ export const frameOf = (
   facts: layerFacts(nodes),
   outlines,
   hosts,
+  focus: null,
   scripted: false,
 });
 
