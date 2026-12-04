@@ -70,6 +70,16 @@ function packageProviders(modules: Modules): Core.EnvironmentProviders[] {
   return Array.from(functions, (give) => give() as Core.EnvironmentProviders);
 }
 
+/** The run's page loads no zone library: a framework that runs on one by default is told not to. */
+export function noZone(core: object): Core.EnvironmentProviders[] {
+  const names = ['provideZonelessChangeDetection', 'provideExperimentalZonelessChangeDetection'];
+  for (const name of names) {
+    const make: unknown = Reflect.get(core, name);
+    if (typeof make === 'function') return [(make as () => Core.EnvironmentProviders)()];
+  }
+  return [];
+}
+
 /** One example in a host of its own, as the template of a component made for it. */
 function mount(
   core: typeof Core,
@@ -433,7 +443,9 @@ export async function start(
   const platform = framework['@angular/platform-browser'] as unknown as typeof Platform;
   // The kit's sheets stand in the page before the framework adds its own.
   const before = new Set(document.querySelectorAll('style'));
-  const app = await platform.createApplication({ providers: packageProviders(modules) });
+  const app = await platform.createApplication({
+    providers: [...noZone(core), ...packageProviders(modules)],
+  });
   const mounted = input.examples.map((example) => ({
     example,
     stood: example.service === undefined ? mount(core, app, modules, example) : null,

@@ -161,6 +161,23 @@ test("a content query finds what the copy is given, never what its own view draw
     imports: ['TinyShellBody'],
   });
   assert.equal(bodies(given), 1, given);
+  // Failed while a query asked for a class's every subclass: a body that only extends the class
+  // is not one, as the framework matches, so the shell draws its own beside it.
+  const wide = await drawLive(page, compiled, 'TinyShell', {
+    ...first,
+    code: '<TinyShell><TinyWideBody /></TinyShell>',
+    imports: ['TinyWideBody'],
+  });
+  assert.equal(bodies(wide), 1, wide);
+  assert.match(wide, /<wd-wide-body/);
+  // One that gives itself as the class is.
+  const own = await drawLive(page, compiled, 'TinyShell', {
+    ...first,
+    code: '<TinyShell><TinyOwnBody /></TinyShell>',
+    imports: ['TinyOwnBody'],
+  });
+  assert.equal(bodies(own), 0, own);
+  assert.match(own, /<wd-own-body/);
 });
 
 const VIEWED = describeIr(irOfPackage(VIEWS), noValues);

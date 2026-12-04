@@ -1,6 +1,6 @@
 # 0125. Carried copies find their parent, their parts and their element as the framework links them
 
-Date: 2026-12-03. Status: accepted, changed in part by ADR 0130. Builds on ADR 0124. Plan 45, rounds M, N and O.
+Date: 2026-12-03. Status: accepted, changed in part by ADR 0131. Builds on ADR 0124. Plan 45, rounds M, N and O.
 
 ## Context
 

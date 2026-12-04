@@ -38,12 +38,13 @@ export class Found extends Array {
 }
 
 /**
- * True when a query asks for the instance child: its predicate is the child's class or one it
- * extends, or a token the child's own providers give as the child.
+ * True when a query asks for the instance child, as the framework matches one: its predicate is the
+ * child's own class, or a token the child's own providers give as the child. A class the child only
+ * extends is not asked for.
  */
 function asks(predicate, child) {
   try {
-    if (typeof predicate === 'function' && child instanceof predicate) return true;
+    if (typeof predicate === 'function' && child.constructor === predicate) return true;
     const own = child.constructor.$providers;
     if (typeof own !== 'function') return false;
     return [own()]

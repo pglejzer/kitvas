@@ -145,7 +145,8 @@ export const RAIL = packageOf(
 
 /**
  * A shell that draws a body of its own when its content holds none (a content query), and counts
- * the marks a list query of the class it extends keeps.
+ * the marks a list query of the class it extends keeps. Two bodies extend the shell's body class:
+ * one gives itself as that class (its providers), one does not.
  */
 export const SHELL = packageOf(
   'wd-shell',
@@ -158,6 +159,15 @@ export const SHELL = packageOf(
       drawn('wd-shell-body', '<span class="wd-shell-body-side" [attr.data-side]="_side()"></span>'),
       ['_side() {', "  const side = 'main';", '  return side;', '}'],
     ),
+    declaration(
+      'class TinyWideBody extends TinyShellBody',
+      'Component',
+      drawn('wd-wide-body', '<i [attr.data-side]="_side()"></i>'),
+    ),
+    declaration('class TinyOwnBody extends TinyShellBody', 'Component', [
+      ...drawn('wd-own-body', '<i [attr.data-side]="_side()"></i>'),
+      'providers: [{ provide: TinyShellBody, useExisting: TinyOwnBody }]',
+    ]),
     declaration(
       'class ShellBase',
       'Directive',
@@ -177,7 +187,7 @@ export const SHELL = packageOf(
       ['_body;', '_count() {', '  const marks = this._marks;', '  return marks.length;', '}'],
     ),
   ],
-  ['TinyMark', 'TinyShell', 'TinyShellBody'],
+  ['TinyMark', 'TinyOwnBody', 'TinyShell', 'TinyShellBody', 'TinyWideBody'],
 );
 
 /**

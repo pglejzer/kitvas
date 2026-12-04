@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kit verify, states:** It checks a copy's hover, press and focus against what the package itself shows in that state, including where focus lands (ADR 0129). It no longer asks for a part the package only draws inside another.
 - **Kit verify, states as the page stands:** Each state is tried with nothing focused to begin with, an opened part is tried where a person would see it, and a press let go off the page closes nothing. A list scrolled under the pointer stays scrolled when its state is compared (ADR 0129).
 - **Kit verify, no agent:** All 103 components measured of Angular Material now compile and match the package with no agent at all. The whole kit, 181 components, matches in 149.
+- **Compiled kits (Angular), versions:** The compiler gives the same result on both Angular versions Angular itself supports: on 22 and on 21, all 103 measured components of Angular Material match the package with no agent. On 20 and 19, which Angular no longer supports, the package's own render now starts too, and 79 and 72 of the 103 match.
 - **Kit verify:** Checks each theme's token file in its own theme, so it finds a token that is wrong only in dark.
 - **Kit verify and check:** Both report a font the machine lacks and the kit does not load (`fontMissing` in verify, `ui/font-missing` in check).
 - **Kits:** A design system whose dark scheme is a provider prop (Ant Design's `ConfigProvider` with `darkAlgorithm`) gets its real dark theme in drafts (ADR 0106).
