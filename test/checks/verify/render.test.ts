@@ -28,6 +28,7 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
     dir: ACME_CATALOG,
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
+    heldWhole: new Set(),
     inspect: inspector.inspect,
     bundler,
     forwards: [],
@@ -109,6 +110,7 @@ async function classes(
   components: { name: string; path: string; listed: boolean }[],
   answers: Record<string, Partial<InspectReport>>,
   forwards: { name: string; path: string }[] = [],
+  heldWhole: ReadonlySet<string> = new Set(),
 ) {
   const { kit } = acmeLoaded();
   const bundler = fakeBundler();
@@ -118,6 +120,7 @@ async function classes(
     dir: ACME_CATALOG,
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
+    heldWhole,
     inspect: inspector.inspect,
     bundler,
     forwards,
@@ -185,6 +188,23 @@ test('a component whose entry lists className and whose class reaches no page is
   );
   assert.equal(result.state, 'failed');
   assert.equal(result.takesClass, undefined);
+});
+
+test('an example the package drew only whole, with the parts that hold it, says nothing of the id or class of its part', async () => {
+  const { result } = await classes(
+    [{ name: 'Button', path: 'components.0', listed: true }],
+    {
+      // Neither page shows Button's id or class: its parent draws what it holds, as the package's does.
+      '?example=Button.1': { classes: [], marks: [] },
+      '?example=Button.2': { classes: [], marks: [] },
+    },
+    [{ name: 'Button', path: 'components.0' }],
+    new Set(['Button.1', 'Button.2']),
+  );
+  assert.deepEqual(
+    result.issues.filter((issue) => issue.params?.name === 'Button'),
+    [],
+  );
 });
 
 test("a written kit's component whose class reaches no page is reported though its entry lists none", async () => {

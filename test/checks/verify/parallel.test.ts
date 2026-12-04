@@ -126,6 +126,7 @@ async function render(limit: number) {
     dir: ACME_CATALOG,
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
+    heldWhole: new Set(),
     inspect: inspector.call,
     bundler,
     forwards: [

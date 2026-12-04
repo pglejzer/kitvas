@@ -32,6 +32,11 @@ export type RenderInput = Pages & {
   examples: ParsedExample[];
   /** Keys of examples the `types` step already reported. */
   reported: ReadonlySet<string>;
+  /**
+   * Keys of the examples whose original the package drew only whole, with the parts that hold it:
+   * the part draws no element of its own there, so they say nothing of the id or class it takes.
+   */
+  heldWhole: ReadonlySet<string>;
   inspect: Inspector;
   bundler: Bundler;
   /**
@@ -65,7 +70,8 @@ function firstFamilies(tokens: readonly FlatToken[]): { token: string; family: s
 }
 
 export async function renderStep(input: RenderInput): Promise<RenderResult> {
-  const { build, dir, examples, reported, inspect, bundler, forwards, components } = input;
+  const { build, dir, examples, reported, heldWhole, inspect, bundler, forwards, components } =
+    input;
   if (!build.built) {
     const issues = build.errors.map((error) =>
       toolIssue('render', 'runtime.entry', buildErrorText(error)),
@@ -153,7 +159,10 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
    * undefined when no shown example writes it.
    */
   const reached = (name: string, read: Map<string, Set<string>>): boolean | undefined => {
-    const shown = examples.filter((example) => read.has(example.key) && writes(example.code, name));
+    const shown = examples.filter(
+      (example) =>
+        !heldWhole.has(example.key) && read.has(example.key) && writes(example.code, name),
+    );
     if (shown.length === 0) return undefined;
     return shown.some((example) => read.get(example.key)?.has(exampleMarkOf(example.key, name)));
   };

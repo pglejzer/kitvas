@@ -146,11 +146,18 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
         listed: component.styling.includes('className'),
       }))
       .filter(({ name }) => only === undefined || only.has(name));
+    const record = parseReference(deps.render.fs.readText(join(loaded.dir, REFERENCE_FILE)));
+    const heldWhole = new Set(
+      Object.entries(record?.examples ?? {})
+        .filter(([, drawn]) => drawn.by === 'package' && drawn.whole === true)
+        .map(([key]) => key),
+    );
     const render = await renderStep({
       build,
       dir,
       examples,
       reported,
+      heldWhole,
       inspect,
       bundler,
       forwards: isWritten(loaded) ? components : [],
