@@ -370,12 +370,11 @@ class TinyVeil {
 
 class TinyVeils {
   veils = undefined;
-  open = false;
   ${declared(
     'TinyVeils',
     version,
     'wd-veils',
-    '@if (open) {@for (veil of veils ?? []; track veil) {<span class="wd-veils__label">{{ veil.label }}</span>}}',
+    '<div style="height: 0"><div style="visibility: hidden">@for (veil of veils ?? []; track veil) {<span class="wd-veils__label">{{ veil.label }}</span>}</div></div>',
     "\n    queries: [{ propertyName: 'veils', predicate: TinyVeil }],",
   )}
 }

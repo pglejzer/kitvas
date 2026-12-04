@@ -270,12 +270,12 @@ function drawnBy(page: Page, before: Set<Element>, pressed: Pressed): Element[] 
   });
 }
 
-/** Whether a part draws nothing where it stands: no element, or no box of it has an area. */
+/** Whether a part draws nothing where it stands: no element, or no box of it shows an area. */
 const drawsNothing = (part: Element | undefined): boolean =>
   part === undefined ||
   [part, ...part.querySelectorAll('*')].every((one) => {
     const { width, height } = one.getBoundingClientRect();
-    return width === 0 || height === 0;
+    return width === 0 || height === 0 || getComputedStyle(one).visibility !== 'visible';
   });
 
 /**

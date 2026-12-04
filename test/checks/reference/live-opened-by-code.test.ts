@@ -213,7 +213,7 @@ const EXAMPLES: Opened[] = [
     imports: imported('TinyStage', 'TinyStages'),
     reads: [asked('label')],
   },
-  // A part whose parent draws nothing at rest: nothing on the page holds either.
+  // A part whose parent shows nothing at rest: what it draws is hidden.
   {
     key: 'TinyVeil.1',
     markup: `<wd-veils><wd-veil label="First" ${SCOPE_MARK}="TinyVeil">Body</wd-veil></wd-veils>`,
@@ -455,7 +455,7 @@ test('a part with no element where it stands is no longer refused: its original 
   assert.deepEqual(values, {});
 });
 
-test('a part whose parent draws nothing at rest is not held whole: it is refused as before', async (t) => {
+test('a part whose parent shows nothing at rest is not held whole: it is refused as before', async (t) => {
   const ran = await live(t);
   if (!ran) return;
 
