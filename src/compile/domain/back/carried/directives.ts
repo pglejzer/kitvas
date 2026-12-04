@@ -2,10 +2,10 @@
 // (`runtime.ts`) gives them. The view marks such an element (`directed`) with what its template
 // binds to each directive's inputs, by the directive's class's name in the carried file's
 // `directives`. On the element's first drawing each directive is made with the element as its host,
-// inside the copy that draws it, given its inputs, and its hooks run; each drawing after gives it the
-// inputs that changed; once the element has left the page, its end hook runs. Until it is used, a
-// directive adds nothing. Part of the runtime's one script: `started`, `giveInputs`, `run`, `kept`,
-// `later` and `changed` are the runtime's.
+// inside the copy that draws it, given its inputs and to that copy's view queries that ask for it,
+// and its hooks run; each drawing after gives it the inputs that changed; once the element has left
+// the page, its end hook runs. Until it is used, a directive adds nothing. Part of the runtime's one
+// script: `started`, `giveInputs`, `run`, `kept`, `viewed`, `later` and `changed` are the runtime's.
 
 /** The directives' part of the class runtime's script. */
 export const DIRECTIVES = `/** The holders of the directives made on each element, by their class's name. */
@@ -17,6 +17,7 @@ function placedOn(carried, instance, name, node, inputs) {
   const parents = kept.get(instance)?.line ?? [];
   const holder = started({ ...carried, make: () => new Made() }, node, inputs, changed, parents);
   if (holder.instance !== null) {
+    viewed(holder.instance, parents, []);
     for (const hook of carried.hooks.shown) run(holder.instance, hook, []);
     for (const effect of holder.effects) effect();
   }

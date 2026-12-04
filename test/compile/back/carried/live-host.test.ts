@@ -4,11 +4,11 @@
 // (and those of the class it extends), never what its own view draws, and what it writes on theirs
 // reaches them too. A class reaches what its own view draws through its view queries, and its
 // template reads an element or a copy by the name it gives it. A directive of the package an element
-// of the view makes runs its own code there, and what a part writes on its parent as it starts is
-// read there. A class whose view reads none of its members lays out the parts it holds from its
-// hook once its content is checked, and one turns a copy its view draws that a query finds by a
-// token the copy's class gives. Needs Chrome, Edge or Chromium; skips
-// when none starts. The packages, the classes and their names are invented.
+// of the view makes runs its own code there, where a view query of the class finds it, and what a
+// part writes on its parent as it starts is read there. A class whose view reads none of its members
+// lays out the parts it holds from its hook once its content is checked, and one turns a copy its
+// view draws that a query finds by a token the copy's class gives. Needs Chrome, Edge or Chromium;
+// skips when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -359,4 +359,54 @@ test("a listener a class adds through the framework's renderer hears what its el
   assert.ok(first, 'TinyHeard has an example');
   const heard = await drawLive(page, compiled, 'TinyHeard', { ...first, code: '<TinyHeard />' });
   assert.match(heard, /<wd-heard[^>]* class="[^"]*\bwd-heard-on\b/, heard);
+});
+
+test('a view query that asks for a directive of the package finds the one an element of its view makes: the class reads it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-ring',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { ElementRef, inject } from '@tiny/core';",
+          declaration(
+            'class TinyGlow',
+            'Directive',
+            ['selector: "[wd-glow]"', 'inputs: { size: ["wdGlowSize", "size"] }'],
+            ['size = 0;'],
+          ),
+          declaration(
+            'class TinyRing',
+            'Component',
+            [
+              ...drawn(
+                'wd-ring',
+                '<i class="wd-ring-glow" wd-glow [wdGlowSize]="12" [attr.data-at]="_at()"></i>',
+              ),
+              'viewQueries: [{ propertyName: "_glow", first: true, predicate: TinyGlow, descendants: true }]',
+            ],
+            [
+              '_host = inject(ElementRef).nativeElement;',
+              '_glow;',
+              'ngAfterViewInit() {',
+              "  this._host.style.width = this._glow.size + 'px';",
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyGlow', 'TinyRing'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyRing').examples;
+  assert.ok(first, 'TinyRing has an example');
+  const ring = await drawLive(page, compiled, 'TinyRing', { ...first, code: '<TinyRing />' });
+  assert.match(ring, /<wd-ring[^>]* style="width: 12px;"/, ring);
 });
