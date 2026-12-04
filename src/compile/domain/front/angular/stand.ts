@@ -12,7 +12,7 @@ import { alternatives } from '../../selector.ts';
 import { computedOf } from './computed.ts';
 import { pattern } from './members.ts';
 import type { Tools } from './names.ts';
-import type { Declared } from './read-package.ts';
+import { type Declared, TAKES_TEMPLATE } from './read-package.ts';
 import { holdsList, startsOf, thrownWithout } from './starts.ts';
 import { type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
 import { heldIn, nearest } from './words.ts';
@@ -92,9 +92,6 @@ const takenBy = (declared: Declared): string[] =>
   tokensOf(declared).flatMap(({ token, needed }) => (needed ? [token] : []));
 
 const takesContent = (declared: Declared): boolean => /<ng-content\b/.test(declared.template ?? '');
-
-/** A class that takes its element's template: it stands on a template another class draws. */
-const TAKES_TEMPLATE = /\b(?:inject\(|token: )(?:[\w$]+\.)?TemplateRef\b/;
 
 /** A directive whose class takes the template it stands on. */
 const onTemplate = (declared: Declared): boolean =>

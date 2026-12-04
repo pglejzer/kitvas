@@ -66,7 +66,7 @@ export type Declared = ClassMembers & {
   bodies: string[];
   /** The functions of its module that throw (`throwersOf`), its bases' modules' too. */
   throwers: string[];
-  /** The class injects ViewContainerRef: it draws views where its element stands. */
+  /** The class draws views where its element stands (`drawsInPlace`). */
   viewContainer: boolean;
 };
 
@@ -100,6 +100,17 @@ const DECLARE = {
 const PROVIDE = ['ɵɵngDeclareInjectable(', 'ɵɵngDeclareService('] as const;
 /** `inject(ViewContainerRef)` in a field, or the token in a factory's `deps`. */
 const VIEW_CONTAINER = /\b(?:inject\(|token: )(?:[\w$]+\.)?ViewContainerRef\b/;
+/** A class that takes its element's template: it stands on a template a class draws. */
+export const TAKES_TEMPLATE = /\b(?:inject\(|token: )(?:[\w$]+\.)?TemplateRef\b/;
+
+/**
+ * True when a class draws views where its element stands: it takes the view container there. One
+ * that takes its template too makes the view of it there itself, else it hands the template on to
+ * be drawn somewhere else (a portal attached elsewhere once open).
+ */
+const drawsInPlace = (body: string): boolean =>
+  VIEW_CONTAINER.test(body) &&
+  (!TAKES_TEMPLATE.test(body) || body.includes('.createEmbeddedView('));
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
@@ -237,7 +248,7 @@ function declarationsOf(
         firstTemplate: firstTemplateOf(data.viewQueries),
         bodies: [body],
         throwers,
-        viewContainer: VIEW_CONTAINER.test(body),
+        viewContainer: drawsInPlace(body),
       });
     }
   }

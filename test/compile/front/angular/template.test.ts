@@ -389,3 +389,29 @@ test("a property binding in an attribute's spelling is the DOM property it maps 
   // No binding is left open as a property the element lacks.
   assert.deepEqual(opened(node), []);
 });
+
+const SPACED = packageOf(
+  'wd-spaced',
+  [
+    declaration(
+      'class WdRow',
+      'Component',
+      [
+        ...drawn('wd-row', '<span class="wd-row-cell" [style.--wd-row-gap]="gap"></span>'),
+        'inputs: { gap: "gap" }',
+        'host: { properties: { "style.--wd-row-speed": "gap" } }',
+      ],
+      ['gap = "4px";'],
+    ),
+  ],
+  ['WdRow'],
+);
+
+test('a binding of a custom style property names it as the page does, on the host and in a template', () => {
+  const row = componentIn(irOfPackage(SPACED), 'WdRow');
+  const gap: IrExpr = { kind: 'read', from: 'prop', name: 'gap' };
+  assert.deepEqual(row.host.bound, [{ target: 'style', name: '--wd-row-speed', value: gap }]);
+  const [cell] = row.template;
+  assert.ok(cell?.kind === 'element');
+  assert.deepEqual(cell.bound, [{ target: 'style', name: '--wd-row-gap', value: gap }]);
+});

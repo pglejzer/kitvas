@@ -1,6 +1,7 @@
 // A template that is only parts its class draws somewhere else (a panel, a row of actions): what
 // tells one, and its parts drawn where the component stands, as they are all it has to show. And
-// a container that holds only definitions another part draws (a column's cells).
+// a container that holds only definitions another part draws (a column's cells), and a template
+// its directive hands on to be drawn somewhere else (a panel attached elsewhere once open).
 
 import type { TmplAstElement, TmplAstNode, TmplAstTemplate } from '@angular/compiler';
 import type { IrNode } from '../../ir.ts';
@@ -8,11 +9,15 @@ import { drawnFragments } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import type { Walk } from './template.ts';
 
+/** True when a directive one of `names` matches on a template draws it where it stands. */
+const drawnHere = (walk: Walk, tag: string, names: string[]): boolean =>
+  names.some((name) => name === 'ngTemplateOutlet' || walk.matchers.outlet(tag, name));
+
 /**
  * True when a container carries one attribute (a directive's) and nothing else, and holds only
- * templates each given a directive that draws nothing in place (none takes the view container
- * there): definitions, such as a column's cells, the part that queries them draws. The container
- * draws nothing where it stands.
+ * templates each given a directive that draws nothing in place (`drawnHere`): definitions, such
+ * as a column's cells, the part that queries them draws. The container draws nothing where it
+ * stands.
  */
 export function definitionsOnly(walk: Walk, node: TmplAstElement): boolean {
   const more = node.inputs.length + node.outputs.length + node.references.length;
@@ -21,7 +26,28 @@ export function definitionsOnly(walk: Walk, node: TmplAstElement): boolean {
     (child) =>
       child instanceof walk.parser.TmplAstTemplate &&
       child.templateAttrs.length > 0 &&
-      !child.templateAttrs.some((each) => walk.matchers.outlet(child.tagName ?? '', each.name)),
+      !drawnHere(
+        walk,
+        child.tagName ?? '',
+        child.templateAttrs.map((each) => each.name),
+      ),
+  );
+}
+
+/**
+ * True when each binding of an `<ng-template>` is an input of a directive the package or its bases
+ * declare, and none of those draws it where it stands (`drawnHere`): one hands it on to be drawn
+ * somewhere else, and its bindings and listeners are that directive's. It draws nothing where it
+ * stands. One a directive no source declares stays unread.
+ */
+export function drawnElsewhere(walk: Walk, node: TmplAstTemplate): boolean {
+  const names = [...node.attributes, ...node.inputs].map((each) => each.name);
+  const known = (name: string): boolean =>
+    walk.matchers.directiveInput('ng-template', names, name) !== null;
+  return (
+    node.inputs.length > 0 &&
+    node.inputs.every((input) => known(input.name)) &&
+    !drawnHere(walk, 'ng-template', names)
   );
 }
 

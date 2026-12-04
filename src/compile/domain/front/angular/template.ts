@@ -36,7 +36,7 @@ import {
   slotName,
   sourced,
 } from './outlets.ts';
-import { definitionsOnly, inPlace, onlyParts } from './parts.ts';
+import { definitionsOnly, drawnElsewhere, inPlace, onlyParts } from './parts.ts';
 
 type DirectiveInput = { looks: Record<string, string>; member: string; directive: string | null };
 /**
@@ -126,7 +126,8 @@ function bindingOf(
       const unit = input.unit;
       return {
         target: 'style',
-        name: input.name,
+        // The parser marks a custom property with the page's namespace, which is none by default.
+        name: input.name.replace('%NS%', () => ''),
         value: unit
           ? { kind: 'binary', op: '+', left: styled, right: { kind: 'literal', value: unit } }
           : styled,
@@ -273,6 +274,8 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
       outletSlot(walk, 'ng-template', attributes, more) ??
       heldOutlet(walk, 'ng-template', node.inputs, others, { where, locals });
     if (placed !== null) return placed;
+    // One no directive draws in place is a part drawn somewhere else: nothing here.
+    if (drawnElsewhere(walk, node)) return plain(walk, []);
   }
   return [unknownNode(walk, node, { where, locals, readBy: 'property' })];
 }
