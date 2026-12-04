@@ -1,6 +1,6 @@
 # 0108. How `original` compares: no text smoothing, no state a script sets, a fixed root in the page
 
-Date: 2026-12-01. Status: accepted. Changes in part `0093-a-kit-from-code-in-any-technology.md`. Spec: `docs/specs/2026-12-01-kitvas-component-compiler-design.md`, part "Stage 0". Plan 35.
+Date: 2026-12-01. Status: accepted, changed in part by ADR 0129. Changes in part `0093-a-kit-from-code-in-any-technology.md`. Spec: `docs/specs/2026-12-01-kitvas-component-compiler-design.md`, part "Stage 0". Plan 35.
 
 ## Context
 

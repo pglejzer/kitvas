@@ -112,7 +112,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
 | [0106](0106-a-theme-may-set-its-provider-s-props.md) | A theme may set its provider's props | 2026-11-30 | accepted |
 | [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted |
-| [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted |
+| [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted, changed in part by ADR 0129 |
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
 | [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
@@ -129,7 +129,9 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted |
-| [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted |
+| [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0130 |
 | [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted |
 | [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
 | [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
+| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted |
+| [0130](0130-a-carried-class-is-made-on-the-element-its-copy-draws.md) | A carried class is made on the element its copy draws | 2026-12-04 | accepted |

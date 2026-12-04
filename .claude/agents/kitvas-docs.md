@@ -25,6 +25,7 @@ You write the records of a change in the kitvas repo from the facts your brief g
   - An older ADR it changes gets only its status edited (`accepted, changed in part by ADR NNNN`). Nothing else in the older ADR changes.
 - **CHANGELOG.md**, under `## [Unreleased]`:
   - one bullet per area: `- **Area:** what the person gets`, in 2 to 4 short sentences;
+  - short, consistent and clear, written for the person who uses kitvas, never like technical documentation: say what now works for them or what they no longer have to do, in everyday words and an example they know (a ripple on a press, a closed side panel). No compiler or runtime terms (queries, outlets, slots, directives, handles, templates, instances), no mechanism, no list of cases; the same voice and form as the bullets around it;
   - internals go to the ADR, which the bullet names in parentheses;
   - a big feature is split by area.
 - **Bugs list** (`docs/design/kitvas-bugs.md`):
