@@ -1,6 +1,7 @@
 // The package's own class code carried into the copies of its components. A component's open
 // member its class (or a class it extends) defines without reading anything that cannot be carried
-// is answered by that code in the copy; the copy keeps the measured value for when it fails. What
+// is answered by that code in the copy; the copy keeps the measured value for when it fails. One
+// whose hooks write a style on the page carries its class too, as does each part it may hold. What
 // is carried: each class, function and value at a module's top those classes need, from the
 // package and its bases, one file per module (`components/carried/<package>/<module>.js`, kept
 // apart so their names never meet); the framework's few objects on the kit's runtime
@@ -29,6 +30,7 @@ import {
 } from './carried-file.ts';
 import { CARRIED_NAMES } from './framework.ts';
 import { type Declaration, type Module, readModule } from './module.ts';
+import { rootProvided, takesNone } from './provided.ts';
 import {
   carriedClass,
   effectsIn,
@@ -37,9 +39,10 @@ import {
   readsIn,
   type Shaped,
   shapeOf,
+  stylesPage,
   writtenIn,
 } from './rewrite.ts';
-import { closing, ID, listed, masked, namesIn } from './script.ts';
+import { ID, masked, namesIn } from './script.ts';
 
 /** The flag the framework's code reads to know it runs for development: off in a copy. */
 const DEV_FLAG = 'ngDevMode';
@@ -126,24 +129,6 @@ const namedIn = (nodes: IrNode[]): string[] =>
       : []),
     ...childLists(node).flatMap(namedIn),
   ]);
-
-/** Whether the function `code` takes no argument it must be given (`length` 0). */
-function takesNone(code: string): boolean {
-  const open = code.indexOf('(');
-  const [first] = open < 0 ? [] : listed(code, open + 1, closing(code, open));
-  if (first === undefined) return true;
-  const param = code.slice(first.start, first.end).replace(/\{[^}]*\}|\[[^\]]*\]/g, '');
-  return param.startsWith('...') || param.includes('=');
-}
-
-/** Whether the class `text` (`shaped` its shape) says the root provides it. */
-function rootProvided(text: string, shaped: Shaped): boolean {
-  const own = shaped.members.find((one) => one.isStatic && one.name === 'ɵprov');
-  if (own === undefined) return false;
-  const declared = text.slice(own.span.start, own.span.end);
-  if (/providedIn:\s*['"]root['"]/.test(declared)) return true;
-  return declared.includes('ɵɵngDeclareService(') && !/autoProvided:\s*false/.test(declared);
-}
 
 /**
  * Each component of `components` whose package's code can answer an open member, with
@@ -240,6 +225,13 @@ export function carriedOf(
   const readsCarried = (key: string, code: string): boolean =>
     [...namesIn(code)].every((name) => resolve(key, name).kind !== 'absent');
   const written = writtenIn([...built].flatMap((at) => readOf(at)?.module ?? []));
+  /** The chain of a component's class (`chainOf`), when its module is built and it is whole. */
+  const wholeChainOf = (component: IrComponent) => {
+    const key = keyOf(0, component.origin.file);
+    const own = declarationOf(key, component.name);
+    const found = own?.kind === 'class' && built.has(key) ? chainOf(key, own) : undefined;
+    return found?.whole ? found.chain : undefined;
+  };
 
   /**
    * The open members of a component its class's code answers. Only a class of a module that imports
@@ -253,11 +245,8 @@ export function carriedOf(
    * drawn there, as the framework reads it ahead of a member.
    */
   const membersOf = (component: IrComponent): string[] => {
-    const key = keyOf(0, component.origin.file);
-    const own = declarationOf(key, component.name);
-    if (own?.kind !== 'class' || !built.has(key)) return [];
-    const { chain, whole } = chainOf(key, own);
-    if (!whole) return [];
+    const chain = wholeChainOf(component);
+    if (chain === undefined) return [];
     const shapes = chain.map(({ shaped }) => shaped);
     const assigned = new Set([...written, ...shapes.flatMap((one) => effectsIn(one.code, shapes))]);
     const inputs = new Set([
@@ -312,9 +301,18 @@ export function carriedOf(
     );
   };
   const answered = components.map((component) => ({ component, members: membersOf(component) }));
-  // A component is carried for the members its class answers, or the directives its view makes.
+  const styling = (one: IrComponent | undefined): boolean =>
+    one !== undefined && stylesPage(wholeChainOf(one)?.map(({ shaped }) => shaped) ?? []);
+  // A component is carried for the members its class answers, the directives its view makes, or
+  // the styles its hooks write on the page; so is a part one that does may hold, for its queries.
+  const laid = new Set(
+    components.filter(
+      (one) => styling(one) || styling(components.find((by) => by.name === one.stand.holder)),
+    ),
+  );
   const carrying = answered.filter(
-    ({ component, members }) => members.length > 0 || directedOf(component).length > 0,
+    ({ component, members }) =>
+      members.length > 0 || directedOf(component).length > 0 || laid.has(component),
   );
   if (carrying.length === 0) return { components, files: [] };
 
@@ -483,7 +481,11 @@ export function carriedOf(
       const named = parts.get(component) ?? [];
       const made = directed.get(component) ?? [];
       const text = carriedText(placed(component), named.map(placed), made.map(placed));
-      return { ...component, carried: { members, text, parts: named.map((part) => part.name) } };
+      const own = { members, text, parts: named.map((part) => part.name) };
+      return {
+        ...component,
+        carried: laid.has(component) ? { ...own, laysOut: true as const } : own,
+      };
     }),
     files: files.sort((a, b) => (a.path < b.path ? -1 : Number(a.path > b.path))),
   };

@@ -6,7 +6,8 @@
 // first by a token each knob gives as itself, all of them by their class. A shell draws a body of
 // its own unless it is given one, and counts the marks a query of the class it extends keeps. Views
 // holds classes that reach what their own views draw. A pad's view puts a directive of its package
-// on an element and binds that directive's inputs. The packages, the classes and their names are
+// on an element and binds that directive's inputs. A grid lays out the cells it holds from a hook,
+// though its view reads none of its members. The packages, the classes and their names are
 // invented.
 
 import { declaration, drawn, packageOf } from './inline-package.ts';
@@ -349,4 +350,60 @@ export const PAD = packageOf(
     ),
   ],
   ['TinyWave', 'TinyPad'],
+);
+
+/**
+ * A grid, its cells and a tally, whose views read no member. Once its content is checked, the
+ * grid lays out the cells a content query finds: a style on each cell's element, and its own
+ * height. Each cell takes as optional a token the grid gives, so the grid may hold it. The tally's
+ * start hook only reads a style of its element: it writes nothing on the page.
+ */
+export const GRID = packageOf(
+  'wd-grid',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, InjectionToken, inject } from '@tiny/core';",
+    "const TINY_GRID = new InjectionToken('TinyGrid');",
+    declaration(
+      'class TinyCell',
+      'Component',
+      drawn('wd-cell', '<div class="wd-cell-body"><ng-content></ng-content></div>'),
+      ['_element = inject(ElementRef);', '_grid = inject(TINY_GRID, { optional: true });'],
+    ),
+    declaration(
+      'class TinyGrid',
+      'Component',
+      [
+        ...drawn('wd-grid', '<div class="wd-grid-body"><ng-content></ng-content></div>'),
+        'providers: [{ provide: TINY_GRID, useExisting: TinyGrid }]',
+        'queries: [{ propertyName: "_cells", predicate: TinyCell, descendants: true }]',
+      ],
+      [
+        '_element = inject(ElementRef);',
+        '_cells;',
+        'ngAfterContentChecked() {',
+        '  this._layout();',
+        '}',
+        '_layout() {',
+        '  this._cells.forEach((cell, at) => {',
+        "    cell._element.nativeElement.style.top = at * 10 + 'px';",
+        '  });',
+        "  this._element.nativeElement.style.height = this._cells.length * 10 + 'px';",
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyTally',
+      'Component',
+      drawn('wd-tally', '<div class="wd-tally-body"><ng-content></ng-content></div>'),
+      [
+        '_element = inject(ElementRef);',
+        '_width;',
+        'ngOnInit() {',
+        '  this._width = this._element.nativeElement.style.width;',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyCell', 'TinyGrid', 'TinyTally'],
 );

@@ -2,7 +2,8 @@
 // stands is drawn by the run inside the parts it stood in, so its copy stands in the copies of the
 // same parts, named with it. An example the package drew alone keeps its copy alone. A part that
 // stands alone and may be held by a part (`stand.holder`) is mounted alone, with its stand in that
-// part beside; held whole there by the run, its copy stands in that part too.
+// part beside; held whole there by the run, its copy stands in that part too. A part the copy stands
+// in is given the input its class needs to start, as the run gave it.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -13,6 +14,7 @@ import {
   component,
   componentOf,
   element,
+  input,
   irOf,
   noValues,
   slot,
@@ -112,4 +114,28 @@ test('a part that may be held but drew alone keeps its copy alone', () => {
   const chip = atRestOf('Chip');
   assert.equal(chip.code, '<Chip>Chip</Chip>');
   assert.deepEqual(chip.imports, ['Chip']);
+});
+
+/** A grid whose class throws as it starts without its columns, and a cell that stands in it. */
+const GRID = (() => {
+  const made = component('Grid', {
+    selector: 'wd-grid',
+    host: { tags: ['wd-grid'], classes: ['wd-grid'] },
+    props: [input('columns', 'number')],
+    slots: CHILDREN,
+    template: [element('div', 'wd-grid__body', [slot()])],
+  });
+  return { ...made, stand: { ...made.stand, starts: { columns: '1' } } };
+})();
+const CELL = holding('Cell', 'wd-cell', 'Grid');
+
+test('a part held whole in a part that needs an input to start is written with that input on the part, in its copy as in the run', () => {
+  const html = '<wd-grid><wd-cell data-kv-scope="Cell">Cell</wd-cell></wd-grid>';
+  const held = (name: string, index: number): Drawn | undefined =>
+    name === 'Cell' && index === 0 ? { html, values: {}, whole: true } : undefined;
+  const described = describeIr(irOf([GRID, CELL]), noValues, held);
+  const cell = componentOf(described, 'Cell').examples.find((one) => one.title === 'At rest');
+  assert.ok(cell, 'Cell has an example at rest');
+  assert.equal(cell.code, '<Grid columns={1}><Cell>Cell</Cell></Grid>');
+  assert.match(cell.mount.markup, /^<wd-grid \[columns\]="1"><wd-cell data-kv-scope="Cell">/);
 });

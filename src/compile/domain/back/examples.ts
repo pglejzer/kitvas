@@ -162,6 +162,17 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
 }
 
 /**
+ * The props of a part an example stands in, as the run's mount gives them: the input its class
+ * throws without when it starts (`stand.starts`), with its value.
+ */
+const startProps = (part: IrComponent): string => {
+  const names = propNames(part);
+  return Object.entries(part.stand.starts ?? {})
+    .map(([input, value]) => ` ${names.get(input) ?? input}={${value}}`)
+    .join('');
+};
+
+/**
  * At most three examples, and the titles of those the cap left out; `drawn` gives what the
  * package drew of each, by its index. The originals draw the component as the catalog gives it
  * (`copyOf`); the code and the mounts stay as the source makes them. A component whose content is
@@ -170,7 +181,8 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
  * of its text, each with its own; one that draws rows from definitions holds the rows its run
  * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
  * whole (`Drawn.whole`) stands in the parts its mount stands in (`standsIn`), the part that may
- * hold it when it stands alone (`heldIn`), as its original does.
+ * hold it when it stands alone (`heldIn`), as its original does, each given what it starts with
+ * (`startProps`).
  */
 export function examplesOf(
   component: IrComponent,
@@ -243,9 +255,12 @@ export function examplesOf(
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
     // Held whole by the run, its original is the parts it stood in, the one that may hold it when
-    // it stands alone: the copy stands in them too.
+    // it stands alone: the copy stands in them too, each given what the run gave it to start.
     const around = theirs?.whole ? standsIn(heldIn(component), all) : [];
-    const stood = around.reduce((inner, part) => `<${part.name}>${inner}</${part.name}>`, element);
+    const stood = around.reduce(
+      (inner, part) => `<${part.name}${startProps(part)}>${inner}</${part.name}>`,
+      element,
+    );
     return {
       title,
       code: around.length === 0 ? placed(shownAs, element) : stood,

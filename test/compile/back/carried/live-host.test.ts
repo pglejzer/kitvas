@@ -5,7 +5,8 @@
 // reaches them too. A class reaches what its own view draws through its view queries, and its
 // template reads an element or a copy by the name it gives it. A directive of the package an element
 // of the view makes runs its own code there, and what a part writes on its parent as it starts is
-// read there. Needs Chrome, Edge or Chromium; skips
+// read there. A class whose view reads none of its members lays out the parts it holds from its
+// hook once its content is checked. Needs Chrome, Edge or Chromium; skips
 // when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER } from '../../../checks/adapters/site.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { PAD, RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
+import { GRID, PAD, RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawLive, stopDrawing } from '../../helpers/parity.ts';
 
@@ -199,6 +200,25 @@ test('a directive of the package an element of the view makes does what its own 
   // The pad presses its face, the trigger it gives the wave.
   assert.match(await wave('<TinyPad press />'), /^<div class="wd-pad-wave wd-wave-on"/);
   assert.equal(await wave('<TinyPad press off />'), atRest);
+});
+
+test('a class whose view reads none of its members lays out the parts it holds from its hook: each part and its own element get the styles it writes', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(GRID), noValues);
+  const [first] = componentOf(compiled, 'TinyGrid').examples;
+  assert.ok(first, 'TinyGrid has an example');
+  const grid = await drawLive(page, compiled, 'TinyGrid', {
+    ...first,
+    code: '<TinyGrid><TinyCell>One</TinyCell><TinyCell>Two</TinyCell></TinyGrid>',
+    imports: ['TinyCell'],
+  });
+  assert.match(grid, /<wd-grid[^>]* style="height: 20px;"/, grid);
+  assert.match(
+    grid,
+    /<wd-cell[^>]* style="top: 0px;"[^>]*>.*<\/wd-cell><wd-cell[^>]* style="top: 10px;"/s,
+    grid,
+  );
 });
 
 test('a part that registers with its parent as it starts is read by the parent: the copies draw again once their classes have started', async (t) => {

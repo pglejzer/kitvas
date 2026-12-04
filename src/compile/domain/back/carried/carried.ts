@@ -16,6 +16,13 @@ export function carriedMembers(component: IrComponent): Set<string> {
 }
 
 /**
+ * Whether the copy makes its carried class: it answers a member the view reads, or lays out the
+ * page (`laysOut`). One carried only for the directives its view makes does not.
+ */
+export const makesClass = (component: IrComponent): boolean =>
+  carriedMembers(component).size > 0 || component.carried?.laysOut === true;
+
+/**
  * The component as left open: without the open entries and definitions of the members its carried
  * class answers. No brief asks for those, and no skeleton holds them.
  */
@@ -37,16 +44,16 @@ export const MADE = '$made';
  * (`made`: `useCarried` of the runtime, its host of the tag the view draws, `tag` the view's text
  * of it, given each prop the copy is given by its member and each callback by its output), and the
  * spread of what that instance answers (`carry`), with for each member the value the skeleton
- * would hold (`memberValues`), which answers when the class's code cannot. Null when it answers
- * none.
+ * would hold (`memberValues`), which answers when the class's code cannot. Null when the copy
+ * makes no class (`makesClass`).
  */
 export function carriedSelf(
   component: IrComponent,
   measured: Record<string, unknown>,
   tag: string,
 ): { made: string; spread: string } | null {
+  if (!makesClass(component)) return null;
   const carried = carriedMembers(component);
-  if (carried.size === 0) return null;
   const names = propNames(component);
   const inputs = component.props.map(
     (prop) => `${key(prop.name)}: given.${names.get(prop.name) ?? prop.name}`,
@@ -90,8 +97,7 @@ export function carriedFiles(ir: Ir, reached: ReadonlySet<string>): [string, str
     seen.add(name);
     if (carried === undefined || !reached.has(name) || stateOf(component) === 'not-compiled')
       return [];
-    if (carriedMembers(component).size === 0 && directivesIn(component.template).length === 0)
-      return [];
+    if (!makesClass(component) && directivesIn(component.template).length === 0) return [];
     return [
       [`components/${name}.carried.js`, carried.text],
       [`components/${name}.carried.d.ts`, CARRIED_TYPES],

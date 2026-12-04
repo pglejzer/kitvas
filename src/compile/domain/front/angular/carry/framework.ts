@@ -24,12 +24,12 @@ const STAND_INS: Record<string, string> = {
 
 /**
  * The hooks the framework calls, by when: once its inputs change, as it starts (before its first
- * drawing), once it is drawn, and as it ends.
+ * drawing), once it and its content are drawn, and as it ends.
  */
 export const HOOKS = {
   changes: 'ngOnChanges',
   start: ['ngOnInit', 'ngAfterContentInit'],
-  shown: ['ngAfterViewInit'],
+  shown: ['ngAfterContentChecked', 'ngAfterViewInit'],
   end: 'ngOnDestroy',
 };
 

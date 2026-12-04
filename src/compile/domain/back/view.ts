@@ -12,7 +12,13 @@
 import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
 import { childLists, drawnFragments, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
-import { carriedImports, carriedMembers, carriedSelf, MADE } from './carried/carried.ts';
+import {
+  carriedImports,
+  carriedMembers,
+  carriedSelf,
+  MADE,
+  makesClass,
+} from './carried/carried.ts';
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
@@ -137,8 +143,7 @@ function nodes(emit: Emit, list: IrNode[], pad: string, parent: readonly string[
  * object it builds that names a part's class (`carried.parts`) draws that part's copy.
  */
 function heldOf(emit: Emit, expr: IrExpr): string {
-  const parts =
-    carriedMembers(emit.component).size === 0 ? [] : (emit.component.carried?.parts ?? []);
+  const parts = makesClass(emit.component) ? (emit.component.carried?.parts ?? []) : [];
   const copies = parts.flatMap((part, at) => {
     if (emit.catalog.component(part) === undefined) return [];
     emit.draws.add(part);
@@ -159,7 +164,7 @@ function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]
   if (node.kind === 'slot') {
     const given = node.name === null ? 'children' : slotProp(node.name);
     // What a slot of a copy that carries its class draws is its content: its queries look there.
-    const prop = carriedMembers(emit.component).size === 0 ? given : `projected(${MADE}, ${given})`;
+    const prop = makesClass(emit.component) ? `projected(${MADE}, ${given})` : given;
     if (node.fallback.length === 0) return [prop];
     return [`(${prop} ?? ${group(nodes(emit, node.fallback, pad, parent))})`];
   }

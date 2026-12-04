@@ -83,8 +83,10 @@ export type IrComponent = {
    * Only for a component whose package's own class code answers some of its open members: those
    * members, the text of `components/<Name>.carried.js`, which hands its copy that class, and the
    * components of the package that class's code names (`parts`), whose classes it hands too.
+   * `laysOut`: only for one whose hooks write a style on the page, or a part such a one may hold;
+   * its copy makes its class though it answers no member.
    */
-  carried?: { members: string[]; text: string; parts: string[] };
+  carried?: { members: string[]; text: string; parts: string[]; laysOut?: true };
   /** For the compiled share: template nodes and bindings in all, and those written with nothing open. */
   counts: { parts: number; written: number };
   /** How the source's own markup stands the component, for a run of the real package. */

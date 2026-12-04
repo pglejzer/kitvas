@@ -157,6 +157,25 @@ export function readsIn(code: string, chain: Shaped[]): Set<string> {
   return found;
 }
 
+/** A style written on an element: `.style.top = …`, `.style[name] = …`. */
+const STYLED = new RegExp(String.raw`\.\s*style\s*(?:\.\s*${ID}|\[[^\]]*\]+)\s*=(?![=>])`, 'u');
+
+/**
+ * Whether the hooks the framework calls as a class (`chain[0]`, then each class it extends) starts
+ * or once it is drawn write a style on an element, its own or a part's, there or in the methods
+ * and getters they reach on the instance (`readsIn`): the class lays out the page.
+ */
+export function stylesPage(chain: Shaped[]): boolean {
+  return [...HOOKS.start, ...HOOKS.shown].some((hook) => {
+    const code = definitionIn(chain, hook, ['method']);
+    if (code === undefined) return false;
+    const reached = [...readsIn(code, chain)].map(
+      (name) => definitionIn(chain, name, ['method', 'get']) ?? '',
+    );
+    return [code, ...reached].some((one) => STYLED.test(one));
+  });
+}
+
 /** A statement that declares a function or a class: it stays as written, where it is hoisted. */
 const DECLARES = /^(?:(?:async\s+)?function\b|class\b)/u;
 const SUPER = /^super\s*\(/u;

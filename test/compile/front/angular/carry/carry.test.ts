@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { angularPackage } from '../../../../../src/compile/domain/front/angular/front.ts';
 import type { IrNode } from '../../../../../src/compile/domain/ir.ts';
 import {
+  GRID,
   PAD,
   RAIL,
   STEPPER,
@@ -271,6 +272,22 @@ test("the inputs a template binds of a directive its package declares are the di
     /^import \{ TinyWave as \$directive0 \} from '\.\/carried\/wd-pad\/fesm2022\/wd-pad\.js';$/m,
   );
   assert.match(text, /directives: \{ TinyWave: \$directive0 \}/);
+});
+
+test('a class whose hook writes a style on its element and its parts is carried, though its view reads no member, with each part it may hold; one whose hook only reads a style is not', () => {
+  const ir = irOfPackage(GRID);
+  assert.deepEqual(componentIn(ir, 'TinyGrid').carried?.members, []);
+  assert.equal(componentIn(ir, 'TinyGrid').carried?.laysOut, true);
+  // The grid's queries find only the cells the copy carries.
+  assert.equal(componentIn(ir, 'TinyCell').stand.holder, 'TinyGrid');
+  assert.deepEqual(componentIn(ir, 'TinyCell').carried?.members, []);
+  assert.equal(componentIn(ir, 'TinyCell').carried?.laysOut, true);
+  // One carried only for the directives its view makes does not lay out the page.
+  assert.equal(componentIn(irOfPackage(PAD), 'TinyPad').carried?.laysOut, undefined);
+  assert.equal(componentIn(ir, 'TinyTally').carried, undefined);
+  const text = ir.carried?.find((file) => file.path.endsWith('/wd-grid.js'))?.text ?? '';
+  // The hook the framework calls once the content is checked runs a step at a time.
+  assert.match(text, /ngAfterContentChecked\(\) \{\s*\$step\(\); try \{ this\._layout\(\); \}/);
 });
 
 test("the framework's list a class makes in its own code is carried as the runtime's list", () => {
