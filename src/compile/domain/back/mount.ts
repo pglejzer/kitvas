@@ -1,8 +1,9 @@
 // What a run of the package's own code needs of an example: the example in the source's own markup,
-// the parts of the package it stands in and those it holds, what a parent of the package gives it,
-// the components its inputs take beside it, the template it stands on, the directive that opens it
-// or the method the run calls, the component whose opening draws it, the service that draws it,
-// what a page puts around it, and what to read on the mounted component (`reads.ts`).
+// the parts of the package it stands in (opened, when a trigger opens one) and those it holds, what
+// a parent of the package gives it, the components its inputs take beside it, the template it
+// stands on, the directive that opens it or the method the run calls, the component whose opening
+// draws it, the service that draws it, what a page puts around it, and what to read on the mounted
+// component (`reads.ts`).
 
 import { type IrComponent, OPEN_PROP } from '../ir.ts';
 import { alternatives, fit } from '../selector.ts';
@@ -37,7 +38,7 @@ export type CompiledMount = {
    * The classes the markup uses, each once: the component, each part it holds (the definition that
    * draws one first; the column and each row's parts for a table), each part it stands in with the
    * others that part holds, the components beside it that an input takes, then the directive that
-   * opens it.
+   * opens a part it stands in, and the one that opens it.
    */
   imports: { name: string; from: string }[];
   /**
@@ -69,7 +70,7 @@ const importOf = (one: IrComponent): { name: string; from: string } => ({
 });
 
 /** True when the slot's selection `select` asks for the element `one`'s selector makes. */
-const asks = (select: string, one: IrComponent): boolean =>
+export const asks = (select: string, one: IrComponent): boolean =>
   alternatives(one.selector).some(
     ({ tag, attributes, classes }) => fit(select, tag ?? 'div', attributes, classes) > 0,
   );
@@ -179,12 +180,13 @@ function fedOf(
 /**
  * What opens `component`, as the source's markup gives it the component: the directive, or the
  * component, holding the parts its content is made of; marked for the press unless the run calls
- * the component's own method (`stand.call`). The classes it uses, the trigger first.
+ * the component's own method (`stand.call`). The classes it uses, the trigger first, and the marks
+ * the component's own element carries: the reference the trigger is given it by, and that method.
  */
 function triggerIn(
   component: IrComponent,
   all: ReadonlyMap<string, IrComponent>,
-): { uses: IrComponent[]; markup: string } | null {
+): { uses: IrComponent[]; markup: string; marks: string } | null {
   const { trigger, call } = component.stand;
   const directive = trigger ? all.get(trigger.name) : undefined;
   const around = trigger ? directive?.stand.gives[trigger.input] : undefined;
@@ -193,15 +195,20 @@ function triggerIn(
   const gives = `${around[0]}${OPENED}${around[1]}${pressed}`;
   const holds = partsHeld(directive, all).map(({ part }) => part);
   const inner = holds.map((one) => elementOf(one)).join('');
-  return { uses: [directive, ...holds], markup: elementOf(directive, inner, gives) };
+  const called = call === undefined ? '' : ` ${OPEN_MARK}="${call}"`;
+  return {
+    uses: [directive, ...holds],
+    markup: elementOf(directive, inner, gives),
+    marks: ` #${OPENED}${called}`,
+  };
 }
 
 /** A variant of an example: its tag, its values by member, and its text as markup. */
 type Variant = { tag: string | null; values: Record<string, string | boolean>; text: string };
 
 /**
- * The example of `component` in the source's own markup. The open example of one a service draws
- * stands nowhere: the run hands the service its text, the component's name as text. An example
+ * The example of `component` in the source's own markup. An example of one a service draws (each is
+ * open) stands nowhere: the run hands the service its text, the component's name as text. An example
  * that sets nothing, of one another component's code draws (`stand.within`), is that component's
  * example (its open one when it opens) with no root marked, the part's classes first and each class
  * once: the run finds the part in what that component drew, and reads it there. Any other stands
@@ -214,8 +221,7 @@ export function mountOf(
   all: ReadonlyMap<string, IrComponent>,
 ): CompiledMount {
   const { service, within } = component.stand;
-  const open = variant.values[OPEN_PROP] === true;
-  if (service !== undefined && open) {
+  if (service !== undefined) {
     const reads = readsFor(component, new Set(Object.keys(variant.values)), true, all);
     const own = [importOf(component)];
     return { markup: label(component.name), imports: own, frame: ['', ''], reads, service };
@@ -244,14 +250,31 @@ export function mountOf(
 type Up = { part: IrComponent; definition: IrComponent | null };
 
 /**
- * What a part an example stands in stands in itself: the part its stand names, else the component
- * whose content query keeps it among the parts it holds (`queried`), or draws rows from it, its
- * column (`defines.column`), else the component that draws it for each item of its list
- * (`defines`). Null when none: it stands alone.
+ * The definition a container draws what stands in it from, when it takes no content (what stands
+ * inside its element is never drawn) and draws a part for each item of its list (`defines`, with
+ * no rows); null for any other.
+ */
+function drawingOf(
+  container: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+): IrComponent | null {
+  const { defines } = container.stand;
+  const content = container.slots.some(({ name, outlet }) => name === null && outlet !== true);
+  if (defines === undefined || defines.rows !== undefined || content) return null;
+  return all.get(defines.definition) ?? null;
+}
+
+/**
+ * What a part an example stands in stands in itself: the part its stand names (on that one's
+ * definition, `drawingOf`, unless it stands on a template of its own), else the component whose
+ * content query keeps it among the parts it holds (`queried`), or draws rows from it, its column
+ * (`defines.column`), else the component that draws it for each item of its list (`defines`).
+ * Null when none: it stands alone.
  */
 function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): Up | null {
   const inside = all.get(one.stand.inside ?? '');
-  if (inside !== undefined) return { part: inside, definition: null };
+  if (inside !== undefined)
+    return { part: inside, definition: one.stand.template ? null : drawingOf(inside, all) };
   const others = [...all.values()];
   const keeper = others.find(
     (other) => other.stand.queried?.part === one.name || other.stand.defines?.column === one.name,
@@ -260,6 +283,12 @@ function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): Up | nul
   const definer = others.find((other) => other.stand.defines?.part === one.name);
   const definition = all.get(definer?.stand.defines?.definition ?? '') ?? null;
   return definer === undefined ? null : { part: definer, definition };
+}
+
+/** The element an opening (`stand.forms`) makes, holding nothing. */
+function emptyOf(opening: string): string {
+  const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
+  return VOID.has(tag) ? `${opening}>` : `${opening}></${tag}>`;
 }
 
 /** `component` standing in the part that may hold it (`stand.holder`), when it stands alone. */
@@ -291,10 +320,15 @@ export function standsIn(
  * gives it (`fedOf`; no item when the one inside it is the row drawn only when the list is empty),
  * a text in each attribute that names one of its inputs (`namesOf`) and the components its inputs
  * take (`referred`); it holds the part its class cannot start without (`requires`), unless that is
- * the one inside it, and the others it holds in their slots beside the one inside it. A container
+ * the one inside it, and the others it holds in their slots beside the one inside it; the example
+ * of a part of other forms stands beside one of each in place of that (`stand.forms`). A container
  * that draws rows from definitions, and its column, hold all of theirs, the one inside in its place
- * (`rowsMarkup`, `columnMarkup`). A part a definition draws stands on the definition's template.
- * The components the inputs take, those of the example's own (`beside`) first, stand after it all.
+ * (`rowsMarkup`, `columnMarkup`). A part a definition draws stands on the definition's template, as
+ * does one in a container that takes no content (`upOf`).
+ * A part a trigger opens stands opened, marked as `triggerIn` marks it, its trigger before it all,
+ * as the package draws what stands in it only then; the part the example stands in first is given
+ * true in the input that shows the example (`stand.shownWhen`). The components the inputs take,
+ * those of the example's own (`beside`) first, stand after it all, then the triggers.
  */
 function wrapped(
   component: IrComponent,
@@ -303,11 +337,16 @@ function wrapped(
   all: ReadonlyMap<string, IrComponent>,
 ): { markup: string; uses: IrComponent[] } {
   const uses: IrComponent[] = [];
+  const opening: IrComponent[] = [];
   const after = new Map(beside.map((one): [string, IrComponent] => [one.name, one]));
+  const { shownWhen } = component.stand;
+  let triggers = '';
   let shown = markup;
-  let inner = component.name;
+  let below = component;
   for (const part of standsIn(component, all)) {
-    const next = upOf(part, all);
+    const inner = below.name;
+    const definition = upOf(below, all)?.definition ?? null;
+    if (definition !== null) shown = definedBy(definition, shown, true);
     const own = { name: inner, markup: shown };
     const rows = rowsMarkup(part, all, part.host.tags[0] ?? 'div', own);
     // The others the part holds stand beside the one inside it, each in its own slot.
@@ -319,24 +358,37 @@ function wrapped(
       (slotted.length === 0
         ? shown
         : slotted.map((one) => (one.name === inner ? shown : elementOf(one))).join(''));
-    const required = all.get(part.stand.requires ?? '');
+    // The example beside its other forms is what the part takes in place of the one it requires.
+    const forms = below === component ? (component.stand.forms ?? []) : [];
+    const required = forms.length > 0 ? undefined : all.get(part.stand.requires ?? '');
     const needs = required === undefined || required.name === inner ? [] : [required];
     const refers = referred(part, all);
     const given = partsGiven(part, all);
     const fed = fedOf(part, given !== null && rows?.empty ? { ...given, texts: [] } : given, all);
-    const holds = `${needs.map((one) => elementOf(one)).join('')}${held}`;
-    const more = `${namesOf(part)}${bindingsOf(part, Object.entries(fed))}${refers.more}`;
+    const alike = forms.map(emptyOf).join('');
+    const holds = `${needs.map((one) => elementOf(one)).join('')}${held}${alike}`;
+    const shows: [string, string][] =
+      inner === component.name && shownWhen !== undefined ? [[shownWhen, 'true']] : [];
+    const bound = bindingsOf(part, [...Object.entries(fed), ...shows]);
+    const opened = triggerIn(part, all);
+    const more = `${namesOf(part)}${bound}${refers.more}${opened?.marks ?? ''}`;
     shown = elementOf(part, holds, more);
-    if (next?.definition) shown = definedBy(next.definition, shown, true);
+    if (opened !== null) {
+      triggers = `${opened.markup}${triggers}`;
+      opening.push(...opened.uses);
+    }
+    if (definition !== null) uses.push(definition);
     uses.push(part, ...slotted.filter((one) => one.name !== inner), ...needs);
     uses.push(...(rows?.uses ?? []));
-    if (next?.definition) uses.push(next.definition);
     for (const one of refers.beside) after.set(one.name, one);
-    inner = part.name;
+    below = part;
   }
   const others = [...after.values()];
   const named = others.map((one) => elementOf(one, '', ` #${referenceOf(one.name)}`));
-  return { markup: `${shown}${named.join('')}`, uses: [...uses, ...others] };
+  return {
+    markup: `${triggers}${shown}${named.join('')}`,
+    uses: [...uses, ...others, ...opening],
+  };
 }
 
 /**
@@ -369,14 +421,12 @@ function standing(
   ];
   const open = variant.values[OPEN_PROP] === true;
   const trigger = open ? triggerIn(component, all) : null;
-  const named = trigger === null ? '' : ` #${OPENED}`;
-  const called = open && stand.call !== undefined ? ` ${OPEN_MARK}="${stand.call}"` : '';
   const refers = referred(component, all);
   const shownTag = stand.template ? 'ng-template' : tag;
   const tagged = stand.template ? onTemplate(opening) : opening;
   const own = headOf(tagged, `${bindingsOf(component, literals)}${refers.more}`);
   const mark = ` ${SCOPE_MARK}="${component.name}"`;
-  const head = `${own}${named}${called}${stand.template ? '' : mark}>`;
+  const head = `${own}${trigger?.marks ?? ''}${stand.template ? '' : mark}>`;
   const holds = partsHeld(component, all).map(({ part }) => part);
   const rows = given === null ? null : rowsMarkup(component, all, tag, null);
   const parts = rows?.markup ?? (given === null ? '' : givenMarkup(given));

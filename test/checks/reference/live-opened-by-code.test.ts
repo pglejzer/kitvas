@@ -11,11 +11,11 @@
 // it, as the compiler writes it: a directive that takes its template on a template its parent draws,
 // found by the mark on what it holds and read through that template; a part in a parent whose input
 // an attribute's text sets as the parent is made; a component holding the part it cannot start
-// without, or given by a reference the component its input needs. A part that draws nothing where
-// its parent stands it, or has no element there, is held whole: its original is that parent with
-// it; one that draws there keeps its own element. One that draws nothing alone, given the stand in
-// the part it may be held in, stands again there and is held whole; one that draws alone keeps
-// standing alone. Needs Chrome, Edge or Chromium; skips when none starts.
+// without, or given by a reference the component its input needs. A part its parent stands is
+// held whole, whether it draws there or not, or has no element there: its original is that parent
+// with it. One that draws nothing alone, given the stand in the part it may be held in, stands
+// again there and is held whole; one that draws alone, even hidden by its own code, keeps standing
+// alone. Needs Chrome, Edge or Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -200,6 +200,13 @@ const EXAMPLES: Opened[] = [
     imports: imported('TinyNav'),
     reads: [],
   },
+  // A link that stands in the nav, which is given its panel after it all.
+  {
+    key: 'TinyNavLink.1',
+    markup: `<wd-nav [panel]="kvTinyNavPanel"><wd-nav-link ${SCOPE_MARK}="TinyNavLink">Home</wd-nav-link></wd-nav><wd-nav-panel #kvTinyNavPanel></wd-nav-panel>`,
+    imports: imported('TinyNavLink', 'TinyNav', 'TinyNavPanel'),
+    reads: [],
+  },
   // A part that draws nothing where it stands, in the book that draws its label.
   {
     key: 'TinyPage.1',
@@ -242,6 +249,18 @@ const EXAMPLES: Opened[] = [
     held: {
       markup: `<wd-deck><wd-chip label="Second" ${SCOPE_MARK}="TinyChip"></wd-chip></wd-deck>`,
       imports: imported('TinyChip', 'TinyDeck'),
+    },
+  },
+  // One that takes the same token as optional and draws alone, hidden by its own code there: it
+  // keeps standing alone.
+  {
+    key: 'TinyShade.1',
+    markup: `<wd-shade label="Fourth" ${SCOPE_MARK}="TinyShade"></wd-shade>`,
+    imports: imported('TinyShade'),
+    reads: [asked('label')],
+    held: {
+      markup: `<wd-deck><wd-shade label="Fourth" ${SCOPE_MARK}="TinyShade"></wd-shade></wd-deck>`,
+      imports: imported('TinyShade', 'TinyDeck'),
     },
   },
   // One that draws nothing alone and draws once its rack places it.
@@ -433,9 +452,9 @@ test("an attribute's text sets a parent's input as the parent is made, ahead of 
   const ran = await live(t);
   if (!ran) return;
 
-  assert.equal(
-    unmarked(drawn(ran, 'TinyCell.1').html, 'TinyCell'),
-    '<wd-cell class="wd-column-Tiny-column">Total</wd-cell>',
+  assert.match(
+    drawn(ran, 'TinyCell.1').html,
+    /<wd-cell\b[^>]*\bclass="wd-column-Tiny-column"[^>]*>Total<\/wd-cell>/,
   );
   assert.equal(found(ran, 'TinyCell.2').state, 'refused');
 });
@@ -497,15 +516,26 @@ test('a part whose parent shows nothing at rest is not held whole: it is refused
   assert.equal(found(ran, 'TinyVeil.1').state, 'refused');
 });
 
-test('a part that draws where it stands in its parent keeps its own element as its original', async (t) => {
+test('a part that draws where it stands in its parent is held whole too: its original is that parent with it', async (t) => {
   const ran = await live(t);
   if (!ran) return;
 
-  // The cell stands in its column, the label in its tab: each original is the part's own element
-  // (the tests above hold its markup).
-  for (const key of ['TinyCell.1', 'TinyTabLabel.1'])
-    assert.equal(drawn(ran, key).whole, undefined, key);
-  assert.match(drawn(ran, 'TinyCell.1').html, /^<wd-cell\b/);
+  // The cell stands in its column (the test above holds the cell's own markup).
+  const cell = drawn(ran, 'TinyCell.1');
+  assert.equal(cell.whole, true);
+  assert.match(cell.html, /^<div\b[^>]*>[\s\S]*<wd-cell\b[\s\S]*<\/div>$/);
+  // The tab draws its label beside its own element, out of it: the label stands alone there.
+  assert.equal(drawn(ran, 'TinyTabLabel.1').whole, undefined);
+});
+
+test('a part held whole in a parent given a component beside it holds that component too, as its class reads it through the parent', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, whole } = drawn(ran, 'TinyNavLink.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-nav\b[\s\S]*<\/wd-nav><wd-nav-panel\b[\s\S]*<\/wd-nav-panel>$/);
+  assert.match(html, /<wd-nav-link\b[^>]*\brole="tab"[^>]*>Home<\/wd-nav-link>/);
 });
 
 test('a part that draws nothing alone stands again in the part it may be held in, and is held whole there', async (t) => {
@@ -543,4 +573,15 @@ test('a part that draws alone keeps standing alone: its own element is its origi
     '<wd-chip label="Second"><span class="wd-chip__label">Second</span></wd-chip>',
   );
   assert.deepEqual(values, { label: 'Second' });
+});
+
+test('a part its own code hides alone still draws there: it keeps standing alone, hidden, as its original', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinyShade.1');
+  assert.equal(whole, undefined);
+  assert.match(html, /^<wd-shade\b[^>]*\bstyle="visibility: hidden;"/);
+  assert.match(html, /<span class="wd-shade__label">Fourth<\/span><\/wd-shade>$/);
+  assert.deepEqual(values, { label: 'Fourth' });
 });

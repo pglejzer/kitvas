@@ -53,11 +53,14 @@ const served = (tag: string, service: string): IrComponent['stand'] => ({
   service: { name: service, from: ENTRY, method: 'show', gives: 'content' },
 });
 
-/** What the package drew of the open example of `name` (its second); nothing of any other. */
+/**
+ * What the package drew of the open example of `name`, a component a service draws (its only
+ * example); nothing of any other.
+ */
 const openDrawn =
   (name: string, html: string, values: Record<string, unknown> = {}) =>
   (one: string, index: number): Drawn | undefined =>
-    one === name && index === 1 ? { html: `${html}\n`, values } : undefined;
+    one === name && index === 0 ? { html: `${html}\n`, values } : undefined;
 
 function titled(compiled: Compiled, name: string, title: string): CompiledExample {
   const found = componentOf(compiled, name).examples.find((one) => one.title === title);
@@ -76,7 +79,7 @@ const BANNER = component('Banner', {
 });
 
 const BANNER_MARK = `${SCOPE_MARK}="Banner"`;
-/** At rest, and open while the package's code changes nothing: the template's order. */
+/** Open while the package's code changes nothing: the template's order. */
 const BANNER_SHUT =
   '<wd-banner class="wd-banner"><div class="wd-banner__label"><div aria-hidden="true">Banner</div><div aria-live="polite"></div></div></wd-banner>';
 
@@ -85,11 +88,8 @@ test("opened, an element the package's code moves once drawn stands in the copy 
   // and without its `aria-hidden`, into the live region. The two are elements of one tag holding no
   // element: only what each holds tells which of them moved.
   const settled = `<wd-banner ${BANNER_MARK} class="wd-banner"><div class="wd-banner__label wd-banner__label--ready"><div aria-live="polite"><div>Banner<!--container--></div></div></div></wd-banner>`;
-  // The service draws the banner only opened: the package drew no example at rest.
+  // The service draws the banner only opened: its open example is its only one.
   const compiled = describeIr(irOf([BANNER]), noValues, openDrawn('Banner', settled));
-
-  const shut = await drawCopy(compiled, 'Banner', titled(compiled, 'Banner', 'At rest'));
-  assert.ok(sameMarkup(shut, BANNER_SHUT), `copy:     ${shut}\nexpected: ${BANNER_SHUT}`);
   // A fact adds what the package's element holds and never takes away: the moved element keeps
   // the attribute the code took off, which draws nothing.
   const expected =
@@ -119,7 +119,10 @@ test('the move is drawn in the open state of a component a trigger opens too', a
   });
   // What the press drew, once settled: the hidden element moved into the live region.
   const settled = `<div ${SCOPE_MARK}="Sheet" class="wd-sheet__panel"><div aria-live="polite"><div>Sheet</div></div></div>`;
-  const compiled = describeIr(irOf([sheet]), noValues, openDrawn('Sheet', settled));
+  // Its open example is its second, after the one at rest.
+  const pressed = (one: string, index: number): Drawn | undefined =>
+    one === 'Sheet' && index === 1 ? { html: `${settled}\n`, values: {} } : undefined;
+  const compiled = describeIr(irOf([sheet]), noValues, pressed);
   const expected =
     '<div class="wd-sheet__panel"><div aria-live="polite"><div aria-hidden="true">Sheet</div></div></div>';
   const shown = await drawCopy(compiled, 'Sheet', titled(compiled, 'Sheet', 'open'));

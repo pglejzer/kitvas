@@ -4,6 +4,7 @@
 
 import { HOST_TAG } from '../../ir.ts';
 import { QUOTES, quoteEnd } from '../../string-literal.ts';
+import { rootDeclared } from './carry/provided.ts';
 
 /** What a class's module and package give its members to read. */
 export type ModuleScope = {
@@ -433,7 +434,8 @@ export function throwersOf(text: string): string[] {
 
 /**
  * The tokens and classes a root provider gives, in `modules`: a token made with
- * `providedIn: 'root'` in its options, and a class declared injectable that way.
+ * `providedIn: 'root'` in its options, and a class whose declaration as one others inject says the
+ * root provides it (`rootDeclared`).
  */
 export function providedOf(modules: readonly string[]): Set<string> {
   const found = new Set<string>();
@@ -447,10 +449,10 @@ export function providedOf(modules: readonly string[]): Set<string> {
       const name = token[1];
       if (name !== undefined && root.test(options(text, token))) found.add(name);
     }
-    for (const made of text.matchAll(/ɵɵngDeclareInjectable\(\{/g)) {
+    for (const made of text.matchAll(/ɵɵngDeclare(?:Injectable|Service)\(\{/g)) {
       const given = options(text, made);
       const type = /\btype: ([\w$]+)/.exec(given)?.[1];
-      if (type !== undefined && root.test(given)) found.add(type);
+      if (type !== undefined && rootDeclared(made[0] + given)) found.add(type);
     }
   }
   return found;

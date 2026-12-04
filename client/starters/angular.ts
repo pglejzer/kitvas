@@ -1,6 +1,6 @@
 // The starter of an Angular package, bundled with the package's entry points and run in one
 // offline page: it starts the framework once, mounts each example in the source's own markup (in
-// the part that may hold it, for one that draws nothing alone), opens each one that stands with a trigger marked for pressing or a component marked with the
+// the part that may hold it, for one that has no box alone), opens each one that stands with a trigger marked for pressing or a component marked with the
 // method to call, hands each example a service draws to that service, and hands back what the
 // package drew, as data. The framework is the project's own, handed in beside the package's
 // modules: this file takes only types from it.
@@ -185,30 +185,42 @@ function drawnBy(page: Page, before: Set<Element>, pressed: Pressed): Element[] 
   });
 }
 
+/** Whether an element's box shows no area. */
+const noArea = (one: Element): boolean => {
+  const { width, height } = one.getBoundingClientRect();
+  return width === 0 || height === 0;
+};
+
+/** A part's element and each element inside it. */
+const boxesOf = (part: Element): Element[] => [part, ...part.querySelectorAll('*')];
+
 /** Whether a part draws nothing where it stands: no element, or no box of it shows an area. */
 const drawsNothing = (part: Element | undefined): boolean =>
   part === undefined ||
-  [part, ...part.querySelectorAll('*')].every((one) => {
-    const { width, height } = one.getBoundingClientRect();
-    return width === 0 || height === 0 || getComputedStyle(one).visibility !== 'visible';
-  });
+  boxesOf(part).every((one) => noArea(one) || getComputedStyle(one).visibility !== 'visible');
+
+/** Whether a part has no box with an area, seen or hidden: its own code may hide one it draws. */
+const boxless = (part: Element | undefined): boolean =>
+  part === undefined || boxesOf(part).every(noArea);
 
 /**
  * What an example drew at rest, read on its root, or why it drew nothing. One with no root is a
  * part another component draws, found in what its example drew (`partOf`); when that one stands to
- * be opened, opening finds it again (`calledOf`, `pressedOf`). One the run stood in a parent, that
- * draws nothing there (`drawsNothing`) or stands there only as alone it drew nothing (`held`),
- * while the parent draws, is held whole: its original is the parent with it. */
+ * be opened, opening finds it again (`calledOf`, `pressedOf`). One the run stood in a parent (its
+ * root marked there), or that draws nothing there (`drawsNothing`), while the parent draws, is held
+ * whole, as its class reads that parent: its original is all the run stood, the parent with it and
+ * the components the parent's inputs take beside it. */
 function drawnOf(page: Page, example: ReferenceExample, stood: Stood): ReferenceDrawn {
   const { key, reads } = example;
   if ('why' in stood) return { key, state: 'refused', why: stood.why };
   const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
   const own = root ?? partIn(page, new Set(), stood.host, stood.type);
   const stand = [...stood.host.children].find((one) => own === undefined || one.contains(own));
-  const placed = example.held !== undefined || drawsNothing(own);
+  const placed = root !== null || drawsNothing(own);
   if (stand && stand !== own && placed && !drawsNothing(stand)) {
     const values = own === undefined ? {} : valuesOf(page, stood.type, [own, [own]], reads);
-    return { key, state: 'drawn', html: markupOf(stand), values, whole: true };
+    const html = [...stood.host.children].map((one) => markupOf(one)).join('');
+    return { key, state: 'drawn', html, values, whole: true };
   }
   if (root === null) return partOf(page, example, [stood.type, undefined], [new Set(), stood.host]);
   const values = valuesOf(page, stood.type, [root, [root]], reads);
@@ -363,8 +375,9 @@ async function servedOf(
 }
 
 /**
- * Each example that may be held (`held`) and whose root draws nothing alone (`drawsNothing`),
- * mounted again in the part that may hold it, in place of its stand alone.
+ * Each example that may be held (`held`) and whose root has no box with an area alone (`boxless`),
+ * mounted again in the part that may hold it, in place of its stand alone. One its own code only
+ * hides alone draws there, and keeps standing alone.
  */
 function heldAgain(
   core: typeof Core,
@@ -375,7 +388,7 @@ function heldAgain(
   for (const one of mounted) {
     const { example, stood } = one;
     if (example.held === undefined || stood === null || 'why' in stood) continue;
-    if (!drawsNothing(stood.host.querySelector(`[${SCOPE_MARK}]`) ?? undefined)) continue;
+    if (!boxless(stood.host.querySelector(`[${SCOPE_MARK}]`) ?? undefined)) continue;
     stood.mounted.destroy();
     stood.host.remove();
     one.stood = mount(core, app, modules, { ...example, ...example.held });

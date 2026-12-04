@@ -5,24 +5,31 @@
 // part from (or the rows of cells it draws from definitions), what its class throws without when
 // it starts, the part its content query asks for when what it holds changes the drawing, the part
 // it cannot start without, and the components its inputs need. One that stands alone names the
-// declaration that may hold it. Read from the source only: nothing of the package runs.
+// declaration that may hold it; one on a template, the boolean input its parent draws it by. A part
+// may stand beside its other forms, or in place of the column of the container it stands in
+// (`asked.ts`). Read from the source only: nothing of the package runs.
 
 import type { IrComponent } from '../../ir.ts';
 import { alternatives } from '../../selector.ts';
+import { asColumnOf, askedOf, attributeOf, columnOf, gives, onTemplate } from './asked.ts';
 import { computedOf } from './computed.ts';
 import { pattern } from './members.ts';
 import type { Tools } from './names.ts';
-import { type Declared, TAKES_TEMPLATE } from './read-package.ts';
+import type { Declared } from './read-package.ts';
 import { holdsList, startsOf, thrownWithout } from './starts.ts';
 import { type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
 import { heldIn, nearest } from './words.ts';
 
-/** The selector's alternative for `tag`, else its first with no tag; '' when it has neither. */
-function ownOf(selector: string, tag: string): string {
-  const asked = selector
+/** The selector's alternatives, as written, without what each must not be (`:not(…)`). */
+const formsIn = (selector: string): string[] =>
+  selector
     .replace(/:not\([^)]*\)/g, '')
     .split(',')
     .map((one) => one.trim());
+
+/** The selector's alternative for `tag`, else its first with no tag; '' when it has neither. */
+function ownOf(selector: string, tag: string): string {
+  const asked = formsIn(selector);
   return (
     asked.find((one) => /^[A-Za-z][\w-]*/.exec(one)?.[0].toLowerCase() === tag) ??
     asked.find((one) => !/^[A-Za-z]/.test(one)) ??
@@ -34,11 +41,10 @@ function ownOf(selector: string, tag: string): string {
 const shownTags = (tags: string[]): string[] => (tags.length === 0 ? ['div'] : tags);
 
 /**
- * The opening tag of `tag` with what the selector's alternative for it asks, as written (the
+ * The opening tag of `tag` with what the selector's alternative `own` asks, as written (the
  * source's attribute names keep their case): a class, an attribute and its value.
  */
-function opening(selector: string, tag: string): string {
-  const own = ownOf(selector, tag);
+function opening(own: string, tag: string): string {
   const classes = [...own.matchAll(/\.([\w-]+)/g)].map(([, name = '']) => name);
   const attributes = [...own.matchAll(/\[([\w-]+)(?:=["']?([^\]"']*)["']?)?\]/g)].map(
     ([, name = '', value]) => (value === undefined ? ` ${name}` : ` ${name}="${value}"`),
@@ -72,40 +78,41 @@ const throwsWithout = (body: string, field: string): boolean =>
 
 /**
  * Each token a class takes, in order, and whether it cannot stand without it: one it takes not as
- * optional, or injects as optional into a field its code throws without.
+ * optional, or injects as optional into a field its code throws without, or its start does. One a
+ * root provider gives is left out: no parent need give it.
  */
-function tokensOf(declared: Declared): { token: string; needed: boolean }[] {
+function tokensOf(
+  declared: Declared,
+  all: readonly Declared[],
+): { token: string; needed: boolean }[] {
   const body = declared.bodies.join('\n');
+  const throws = (field: string): boolean =>
+    throwsWithout(body, field) || thrownWithout(declared, all).includes(field);
   return [...body.matchAll(TAKEN)].flatMap((match) => {
     const [, injected, injectedRest, dep, depRest] = match;
     const token = injected ?? dep ?? '';
     const optional = /\boptional: true\b/.test(injectedRest ?? depRest ?? '');
     const at = match.index ?? 0;
     const field = /([\w$]+) = $/.exec(body.slice(Math.max(0, at - 80), at))?.[1];
-    const needed = !optional || (field !== undefined && throwsWithout(body, field));
-    return token === '' ? [] : [{ token: token.split('.').at(-1) ?? token, needed }];
+    const needed = !optional || (field !== undefined && throws(field));
+    const name = token.split('.').at(-1) ?? token;
+    return name === '' || declared.provided.has(name) ? [] : [{ token: name, needed }];
   });
 }
 
 /** What a class cannot stand without, in order (`tokensOf`). */
-const takenBy = (declared: Declared): string[] =>
-  tokensOf(declared).flatMap(({ token, needed }) => (needed ? [token] : []));
+const takenBy = (declared: Declared, all: readonly Declared[]): string[] =>
+  tokensOf(declared, all).flatMap(({ token, needed }) => (needed ? [token] : []));
 
 const takesContent = (declared: Declared): boolean => /<ng-content\b/.test(declared.template ?? '');
-
-/** A directive whose class takes the template it stands on. */
-const onTemplate = (declared: Declared): boolean =>
-  declared.kind === 'directive' && TAKES_TEMPLATE.test(declared.bodies.join('\n'));
-
-/** True when `one` gives what `name` asks for: it is that class, extends it, or provides it. */
-const gives = (one: Declared, name: string): boolean =>
-  one.className === name || one.base === name || one.provides.includes(name);
 
 /**
  * The declaration of the package `declared` must stand in; null when none. One that takes its
  * template stands in the first whose content query asks for what it gives. Any other stands in
  * what it takes: for the first token that has one, the component of that class, else the first
  * that gives it and draws what its element holds (a directive, or a component that takes content).
+ * Failing those, the first component that gives a token it takes, which draws it only once opened:
+ * or, when another part that takes content takes that token too, that part, which it draws.
  */
 function insideOf(declared: Declared, all: readonly Declared[]): string | null {
   const others = all.filter((one) => one.className !== declared.className);
@@ -115,11 +122,38 @@ function insideOf(declared: Declared, all: readonly Declared[]): string | null {
     );
     return asks?.className ?? null;
   }
-  for (const token of takenBy(declared)) {
+  const tokens = takenBy(declared, all);
+  for (const token of tokens) {
     const found =
       others.find((one) => one.kind === 'component' && one.className === token) ??
       others.find((one) => gives(one, token) && (one.kind === 'directive' || takesContent(one)));
     if (found !== undefined) return found.className;
+  }
+  for (const token of tokens) {
+    const opens = others.find((one) => one.kind === 'component' && gives(one, token));
+    if (opens === undefined) continue;
+    const through = others.find((one) => takesContent(one) && takenBy(one, all).includes(token));
+    return (through ?? opens).className;
+  }
+  return null;
+}
+
+/**
+ * The boolean input of `parent` its code reads where it draws the template `declared` stands on:
+ * the first one read after the content query that asks for what `declared` gives, in the statement
+ * that reads that query first. Null when none.
+ */
+function shownWhenOf(declared: Declared, parent: Declared): string | null {
+  const flags = new Set(
+    parent.inputs.flatMap(({ name, kind }) => (kind === 'boolean' ? [name] : [])),
+  );
+  const body = parent.bodies.join('\n');
+  for (const { name, predicate } of parent.queries) {
+    if (predicate === null || !gives(declared, predicate)) continue;
+    const first = new RegExp(`\\bthis\\.${pattern(name)}(?![\\w$])[^;]*`).exec(body)?.[0] ?? '';
+    const read = [...first.matchAll(/\bthis\.([\w$]+)/g)].map(([, member = '']) => member);
+    const shown = read.find((member) => flags.has(member));
+    if (shown !== undefined) return shown;
   }
   return null;
 }
@@ -129,7 +163,7 @@ function insideOf(declared: Declared, all: readonly Declared[]): string | null {
  * token it takes as optional and whose content query asks for it. Null when none.
  */
 function holderOf(declared: Declared, all: readonly Declared[]): string | null {
-  const optional = tokensOf(declared).flatMap(({ token, needed }) => (needed ? [] : [token]));
+  const optional = tokensOf(declared, all).flatMap(({ token, needed }) => (needed ? [] : [token]));
   const found = all.find(
     (one) =>
       one.className !== declared.className &&
@@ -141,9 +175,6 @@ function holderOf(declared: Declared, all: readonly Declared[]): string | null {
 
 type Defines = NonNullable<IrComponent['stand']['defines']>;
 type Row = NonNullable<Defines['rows']>[number];
-
-/** The attribute a selector asks for first (`[wdRowDef]` asks `wdRowDef`); '' when it asks none. */
-const attributeOf = (selector: string): string => /\[([\w-]+)/.exec(selector)?.[1] ?? '';
 
 /**
  * The first input the class of `declared` reads as a list, or as what iterates one: its declared
@@ -157,20 +188,6 @@ const listInput = (
     const type = memberType(declared.className, input.name, declarations);
     return type !== null && holdsList(unaliased(type, declarations));
   });
-
-/**
- * Each content query of `declared` with the first declaration of the package that gives what it
- * asks for, and whether it keeps only its first match.
- */
-function askedOf(
-  declared: Declared,
-  all: readonly Declared[],
-): { one: Declared; first: boolean }[] {
-  return declared.queries.flatMap(({ predicate, first }) => {
-    const one = all.find((each) => predicate !== null && gives(each, predicate));
-    return one === undefined ? [] : [{ one, first }];
-  });
-}
 
 /**
  * The rows `declared` draws from the definitions its content queries ask for, given a column: a
@@ -243,9 +260,7 @@ function definesOf(
 ): Defines | null {
   const data = listInput(declared, declarations);
   if (data === undefined) return null;
-  const column = askedOf(declared, all).find(
-    ({ one }) => !onTemplate(one) && askedOf(one, all).some((cell) => onTemplate(cell.one)),
-  )?.one;
+  const column = columnOf(declared, all);
   if (column !== undefined) {
     const rows = rowsOf(declared, all, declarations, slots, column);
     const each = rows.find((row) => row.drawn === 'each');
@@ -262,7 +277,7 @@ function definesOf(
     (one) =>
       one.className !== declared.className &&
       alternatives(one.selector).some((alternative) => alternative.tag !== null) &&
-      takenBy(one).some((token) => taken.has(token)),
+      takenBy(one, all).some((token) => taken.has(token)),
   );
   if (definition === undefined || part === undefined) return null;
   return { definition: definition.className, part: part.className, data: data.name };
@@ -395,10 +410,35 @@ function refersOf(
 }
 
 /**
+ * The opening of each alternative of the selector of `declared` but the one its `tag` opens, when
+ * the part it stands in (`container`) asks for it in a list that part's start throws without: that
+ * part takes them together, so it stands beside one of each. Empty for any other.
+ */
+function formsOf(
+  declared: Declared,
+  tag: string,
+  container: Declared | undefined,
+  all: readonly Declared[],
+): string[] {
+  if (container === undefined) return [];
+  const thrown = thrownWithout(container, all);
+  const listed = container.queries.some(
+    ({ name, first, predicate }) =>
+      !first && predicate !== null && gives(declared, predicate) && thrown.includes(name),
+  );
+  if (!listed) return [];
+  const own = ownOf(declared.selector, tag);
+  return formsIn(declared.selector)
+    .filter((form) => form !== own)
+    .map((form) => opening(form, /^[A-Za-z][\w-]*/.exec(form)?.[0] ?? 'div'));
+}
+
+/**
  * The stand of `declared` on its host `tags`, among every declaration of the package, in order,
  * with the types the package's declaration files give its members, the members its drawing reads
  * (`read`), the parser that reads a part's expressions (`tools`) and its template's slots. What a
- * parent of the package gives it, and what it needs beside it, are there only when there is some.
+ * parent of the package gives it, and what it needs beside it, are there only when there is some;
+ * so is the input its parent draws it by, for one on a template (`shownWhenOf`).
  */
 export function standOf(
   declared: Declared,
@@ -409,7 +449,7 @@ export function standOf(
   tools: Tools,
   slots: IrComponent['slots'],
 ): IrComponent['stand'] {
-  const thrown = thrownWithout(declared);
+  const thrown = thrownWithout(declared, all);
   const defines = definesOf(declared, all, declarations, slots);
   const starts = startsOf(declared, declarations, thrown);
   const asks = asksOf(declared, all, read);
@@ -418,9 +458,14 @@ export function standOf(
   const refers = refersOf(declared, all, declarations, thrown);
   const inside = insideOf(declared, all);
   const holder = inside === null ? holderOf(declared, all) : null;
+  const container = all.find((one) => one.className === inside);
+  const parent = onTemplate(declared) ? container : undefined;
+  const shownWhen = parent === undefined ? null : shownWhenOf(declared, parent);
+  const forms = formsOf(declared, shownTags(tags)[0] ?? 'div', container, all);
+  const asColumn = asColumnOf(declared, container, all);
   return {
     from: declared.from,
-    opens: shownTags(tags).map((tag) => opening(declared.selector, tag)),
+    opens: shownTags(tags).map((tag) => opening(ownOf(declared.selector, tag), tag)),
     gives: Object.fromEntries(
       declared.inputs.map((input): [string, [string, string]] => [
         input.name,
@@ -430,11 +475,14 @@ export function standOf(
     inside,
     ...(holder === null ? {} : { holder }),
     ...(onTemplate(declared) ? { template: true as const } : {}),
+    ...(shownWhen === null ? {} : { shownWhen }),
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),
     ...(asks === null ? {} : { asks }),
     ...(queried === null ? {} : { queried }),
     ...(requires === null ? {} : { requires }),
     ...(Object.keys(refers).length === 0 ? {} : { refers }),
+    ...(forms.length === 0 ? {} : { forms }),
+    ...(asColumn === null ? {} : { asColumn }),
   };
 }

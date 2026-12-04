@@ -13,11 +13,16 @@ export function takesNone(code: string): boolean {
   return param.startsWith('...') || param.includes('=');
 }
 
+/**
+ * Whether the text of a class's declaration as one others inject says the root provides it: one
+ * declared `providedIn: 'root'`, or a service not declared `autoProvided: false`.
+ */
+export const rootDeclared = (declared: string): boolean =>
+  /providedIn:\s*['"]root['"]/.test(declared) ||
+  (declared.includes('ɵɵngDeclareService(') && !/autoProvided:\s*false/.test(declared));
+
 /** Whether the class `text` (`shaped` its shape) says the root provides it. */
 export function rootProvided(text: string, shaped: Shaped): boolean {
   const own = shaped.members.find((one) => one.isStatic && one.name === 'ɵprov');
-  if (own === undefined) return false;
-  const declared = text.slice(own.span.start, own.span.end);
-  if (/providedIn:\s*['"]root['"]/.test(declared)) return true;
-  return declared.includes('ɵɵngDeclareService(') && !/autoProvided:\s*false/.test(declared);
+  return own !== undefined && rootDeclared(text.slice(own.span.start, own.span.end));
 }

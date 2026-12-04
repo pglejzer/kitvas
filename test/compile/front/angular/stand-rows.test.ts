@@ -6,8 +6,8 @@
 // in the outlet nearest its name: for each item when its class takes the item's type, only when
 // the list is empty when the container asks for the first of it, else once. The rows stand in the
 // order of the outlets. A template with the outlets of several directives draws each in a slot of
-// its own, named for its attribute; one directive's outlet stays the default slot. The package is
-// invented.
+// its own, named for its attribute; one directive's outlet stays the default slot. A part that holds
+// the column in its view stands in its place. The package is invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -81,7 +81,16 @@ const EXPORTED = [
   'TinyRowDef',
   'TinyRowOutlet',
   'TinyTable',
+  'TinyTextColumn',
 ];
+
+/** A column of its own: it holds the table's column in its view, with a header cell and a cell. */
+const TEXT_COLUMN_TEMPLATE = [
+  '<ng-container wdColumnDef>',
+  '<wd-header-cell *wdHeaderCellDef>{{ title }}</wd-header-cell>',
+  '<wd-cell *wdCellDef="let item">{{ item }}</wd-cell>',
+  '</ng-container>',
+].join('');
 
 /**
  * The table's package: the outlets, the cells' definitions and the column that asks for them, the
@@ -139,6 +148,27 @@ const TABLE = packageWith(
         ].join(', ')}]`,
       ],
       ['rows;'],
+    ),
+    // It registers with the table it injects as optional, and throws as it starts without one.
+    declaration(
+      'class TinyTextColumn',
+      'Component',
+      [
+        ...drawn('wd-text-column', TEXT_COLUMN_TEMPLATE),
+        'inputs: { name: "name", title: "title" }',
+      ],
+      [
+        '_table = inject(TinyTable, { optional: true });',
+        'name;',
+        'title;',
+        'ngOnInit() {',
+        '  if (this._table) {',
+        '    this._table.addColumn(this);',
+        '  } else if (typeof ngDevMode === "undefined" || ngDevMode) {',
+        '    throw Error("wd-text-column: stand it in a wd-table.");',
+        '  }',
+        '}',
+      ],
     ),
   ],
   EXPORTED,
@@ -258,4 +288,25 @@ test("the run's table holds the column, each row's definition given the names of
     '</wd-table>',
   ].join('');
   assert.equal(atRest.mount.markup, markup);
+});
+
+test('a part that holds the column in its view stands in its place, named as the column, and the rows whose cells it holds list it', () => {
+  const stand = componentIn(IR, 'TinyTextColumn').stand;
+  // An optional inject its start throws without is one it stands in.
+  assert.equal(stand.inside, 'TinyTable');
+  assert.deepEqual(stand.asColumn, { input: 'name', cells: ['TinyCellDef', 'TinyHeaderCellDef'] });
+  const atRest = componentOf(describeIr(IR, noValues), 'TinyTextColumn').examples.find(
+    (example) => example.title === 'At rest',
+  );
+  const columns = `"['Tiny column def']"`;
+  const markup = [
+    `<wd-table [rows]="['Tiny cell 1', 'Tiny cell 2', 'Tiny cell 3']">`,
+    `<wd-text-column [name]="'Tiny column def'" data-kv-scope="TinyTextColumn"></wd-text-column>`,
+    `<ng-template [wdHeaderRowDef]=${columns}><wd-header-row></wd-header-row></ng-template>`,
+    `<ng-template wdRowDef let-kvItem [wdRowDefColumns]=${columns}><wd-row></wd-row></ng-template>`,
+    // The footer's row draws a cell it does not hold: left out.
+    '<ng-template wdNoDataRow><div>Tiny no data row</div></ng-template>',
+    '</wd-table>',
+  ].join('');
+  assert.equal(atRest?.mount.markup, markup);
 });

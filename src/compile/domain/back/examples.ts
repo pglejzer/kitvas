@@ -8,6 +8,7 @@ import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
 import {
+  asks,
   type CompiledMount,
   type Given,
   heldIn,
@@ -34,7 +35,8 @@ export type Example = {
   code: string;
   /**
    * The components the code names: the component, then each part its content is made of, then the
-   * part a parent gives it, then each part it stands in when the run held it whole.
+   * part a parent gives it, then each part it stands in when the run held it whole, and the
+   * components those parts' inputs take.
    */
   imports: string[];
   /** The original's HTML, or null with the reason it could not be written. */
@@ -91,12 +93,14 @@ type Variant = { title: string; values: Record<string, string | boolean>; tag: s
 /**
  * Every example a component's look asks for, in order: at rest, each other tag of its host, then
  * each value a prop is compared with and each boolean prop. The open state a service draws a
- * component in counts as read: the service draws it so. The first three are its examples.
+ * component in counts as read: the service draws it so, and only so, so its open example is its
+ * only one: none stands alone. The first three are its examples.
  */
 function variantsOf(component: IrComponent): Variant[] {
   const names = propNames(component);
   const look = lookProps(component);
-  if (component.stand.service !== undefined && !look.has(OPEN_PROP)) look.set(OPEN_PROP, new Set());
+  const served = component.stand.service !== undefined;
+  if (served && !look.has(OPEN_PROP)) look.set(OPEN_PROP, new Set());
   const variants: Variant[] = [
     { title: 'At rest', values: {}, tag: null },
     ...component.host.tags.slice(1).map((tag) => ({ title: `tag: ${tag}`, values: {}, tag })),
@@ -112,7 +116,7 @@ function variantsOf(component: IrComponent): Variant[] {
     if (prop.kind === 'boolean' && initial !== true)
       variants.push({ title: shown, values: { [prop.name]: true }, tag: null });
   }
-  return variants;
+  return served ? variants.filter(({ values }) => values[OPEN_PROP] === true) : variants;
 }
 
 /**
@@ -163,11 +167,13 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
 
 /**
  * The props of a part an example stands in, as the run's mount gives them: the input its class
- * throws without when it starts (`stand.starts`), with its value.
+ * throws without when it starts (`stand.starts`), with its value, and each input that takes a
+ * component of the package (`stand.refers`), given the copy of that component, which stands after
+ * the example (the class runtime gives the input the instance of the copy drawn there).
  */
 const startProps = (part: IrComponent): string => {
   const names = propNames(part);
-  return Object.entries(part.stand.starts ?? {})
+  return Object.entries({ ...part.stand.starts, ...part.stand.refers })
     .map(([input, value]) => ` ${names.get(input) ?? input}={${value}}`)
     .join('');
 };
@@ -182,7 +188,8 @@ const startProps = (part: IrComponent): string => {
  * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
  * whole (`Drawn.whole`) stands in the parts its mount stands in (`standsIn`), the part that may
  * hold it when it stands alone (`heldIn`), as its original does, each given what it starts with
- * (`startProps`).
+ * and the components its inputs take, which stand after it (`startProps`), and holding the one
+ * inside it in the named slot whose selection asks for it (`asks`), else as its content.
  */
 export function examplesOf(
   component: IrComponent,
@@ -203,11 +210,9 @@ export function examplesOf(
   const fromParent = parent === undefined ? null : partsGiven(parent, all);
   const first = fromParent?.part.name === name ? fromParent.texts[0] : undefined;
   const text = takes && !outlet && byParent === null ? (first ?? label(name)) : '';
-  // The open example of one a service draws holds the text the run hands the service, as the
-  // service draws it there, in an outlet too.
+  // An example of one a service draws (each is open) holds the text the run hands the service, as
+  // the service draws it there, in an outlet too.
   const served = component.stand.service !== undefined && takes && byParent === null;
-  const textOf = (values: Variant['values']): string =>
-    served && values[OPEN_PROP] === true ? label(name) : text;
   // Where the text stands when the original did not get as far as the slot: in the host itself,
   // as a directive's content or the template's own slot.
   const inHost =
@@ -239,7 +244,7 @@ export function examplesOf(
       ...holds.map(({ slot, part }) => ` ${slotProp(slot)}={<${part.name} />}`),
       rows?.props ?? '',
     ].join('');
-    const own = textOf(values);
+    const own = served ? label(name) : text;
     const children = rows?.children.html ?? parts?.html ?? escapeText(own);
     const filled: Filled = { values, tag, children, slots: { ...slots, ...rows?.slots } };
     const original = originalOf(copy, filled, catalog, given?.[title] ?? {}, false);
@@ -255,20 +260,31 @@ export function examplesOf(
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
     // Held whole by the run, its original is the parts it stood in, the one that may hold it when
-    // it stands alone: the copy stands in them too, each given what the run gave it to start.
+    // it stands alone: the copy stands in them too, each given what the run gave it to start, and
+    // the components their inputs take stand after it all, as in the run.
     const around = theirs?.whole ? standsIn(heldIn(component), all) : [];
-    const stood = around.reduce(
-      (inner, part) => `<${part.name}${startProps(part)}>${inner}</${part.name}>`,
-      element,
-    );
+    const beside = [...new Set(around.flatMap((part) => Object.values(part.stand.refers ?? {})))];
+    let stood = element;
+    let inner = component;
+    for (const part of around) {
+      const slot = part.slots.find((one) => one.select !== null && asks(one.select, inner));
+      stood = slot?.name
+        ? `<${part.name}${startProps(part)} ${slotProp(slot.name)}={${stood}} />`
+        : `<${part.name}${startProps(part)}>${stood}</${part.name}>`;
+      inner = part;
+    }
     return {
       title,
-      code: around.length === 0 ? placed(shownAs, element) : stood,
+      code:
+        around.length === 0
+          ? placed(shownAs, element)
+          : `${stood}${beside.map((one) => `<${one} />`).join('')}`,
       imports: [
         name,
         ...holds.map(({ part }) => part.name),
         ...(rows?.imports ?? (byParent === null ? [] : [byParent.part.name])),
         ...around.map((part) => part.name),
+        ...beside,
       ],
       original: split || original.html === null ? null : placed(shownAs, original.html),
       notCompared: split

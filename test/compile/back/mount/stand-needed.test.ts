@@ -4,7 +4,9 @@
 // after it, given by a reference. A directive that takes its template stands on a template, its
 // text in an element of its own that carries the mark. A part with no part of its own to stand in
 // stands in the component that keeps it, or on the template of the definition of the one that
-// draws it. The copy of a component that cannot start without a part holds one, given nothing.
+// draws it, as does one that stands in a component that takes no content. A part of two forms
+// stands beside its other form. The copy of a component that cannot start without a part holds
+// one, given nothing.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -82,6 +84,19 @@ const INPUT = component('Input', {
   stand: { from: ENTRY, opens: ['<input wdInput'], gives: {}, inside: 'Field' },
 });
 const FIELD_HINT = holding('FieldHint', 'wd-field-hint', { inside: 'Field' });
+/** An input of two forms that stands in the field beside its other form. */
+const RANGE_INPUT = component('RangeInput', {
+  selector: 'input[wdFrom], input[wdTo]',
+  origin: { file: 'dist/widgets.mjs', kind: 'directive' },
+  host: { tags: ['input'] },
+  stand: {
+    from: ENTRY,
+    opens: ['<input wdFrom'],
+    gives: {},
+    inside: 'Field',
+    forms: ['<input wdTo'],
+  },
+});
 
 /** A nav whose input takes its panel, and a link that stands in it. */
 const NAV = standing(
@@ -132,6 +147,8 @@ const TREE_TOGGLE = component('TreeToggle', {
   host: { tags: ['button'] },
   stand: { from: ENTRY, opens: ['<button wdTreeToggle'], gives: {}, inside: 'TreeNode' },
 });
+/** A leaf that stands in the tree, which takes no content. */
+const TREE_LEAF = holding('TreeLeaf', 'wd-tree-leaf', { inside: 'Tree' });
 
 const ALL = new Map(
   [
@@ -140,6 +157,7 @@ const ALL = new Map(
     FIELD,
     INPUT,
     FIELD_HINT,
+    RANGE_INPUT,
     NAV,
     NAV_PANEL,
     NAV_LINK,
@@ -150,6 +168,7 @@ const ALL = new Map(
     TREE_NODE_DEF,
     TREE_NODE,
     TREE_TOGGLE,
+    TREE_LEAF,
   ].map((one): [string, IrComponent] => [one.name, one]),
 );
 
@@ -231,6 +250,24 @@ test("a part a definition draws stands on that definition's template, inside the
     `<wd-tree ${FED}><ng-template wdTreeNodeDef let-kvItem><wd-tree-node><button wdTreeToggle data-kv-scope="TreeToggle">Tree toggle</button></wd-tree-node></ng-template></wd-tree>`,
   );
   assert.deepEqual(toggle.imports, from('TreeToggle', 'TreeNode', 'TreeNodeDef', 'Tree'));
+});
+
+test("a part that stands in a component that takes no content stands on its definition's template, fed", () => {
+  const leaf = atRest(TREE_LEAF, 'Tree leaf');
+  assert.equal(
+    leaf.markup,
+    `<wd-tree ${FED}><ng-template wdTreeNodeDef let-kvItem><wd-tree-leaf data-kv-scope="TreeLeaf">Tree leaf</wd-tree-leaf></ng-template></wd-tree>`,
+  );
+  assert.deepEqual(leaf.imports, from('TreeLeaf', 'TreeNodeDef', 'Tree'));
+});
+
+test('a part of two forms stands beside its other form, and its part holds no part it requires', () => {
+  const range = atRest(RANGE_INPUT, '');
+  assert.equal(
+    range.markup,
+    '<wd-field><input wdFrom data-kv-scope="RangeInput"><input wdTo></wd-field>',
+  );
+  assert.deepEqual(range.imports, from('RangeInput', 'Field'));
 });
 
 test('the copy of a component that cannot start without a part holds one, given nothing, as the run does', () => {

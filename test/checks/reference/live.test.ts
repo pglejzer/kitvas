@@ -219,16 +219,18 @@ test("the package's own render of a button is its root with the classes its code
   assert.deepEqual(classesOf(rootTag(rest)), ['wd-button', 'wd-button--ready']);
 });
 
-test('a part mounted in its parent returns only its own root', async (t) => {
+test('a part mounted in its parent is held whole: its original is the parent with it', async (t) => {
   const got = await live(t);
   if (!got) return;
 
-  const { html } = drawn(got.ran, 'TinyListItem.1');
-  assert.match(html, /^<wd-list-item\b/);
-  assert.ok(html.endsWith('<span class="wd-list-item__text">One</span></wd-list-item>'), html);
-  assert.doesNotMatch(html, /<wd-list[\s>]/);
+  const { html, whole } = drawn(got.ran, 'TinyListItem.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-list\b[\s\S]*<\/wd-list>$/);
+  const item = /<wd-list-item\b[^>]*>/.exec(html)?.[0] ?? '';
+  assert.equal(attributesOf(item).get(SCOPE_MARK), 'TinyListItem', html);
+  assert.match(html, /<span class="wd-list-item__text">One<\/span><\/wd-list-item>/);
   // What it read on the parent it stood in is in its own markup.
-  assert.equal(attributesOf(rootTag(html)).get('data-tone'), 'calm');
+  assert.equal(attributesOf(item).get('data-tone'), 'calm');
 });
 
 test("a component that throws alone is refused with the package's own words", async (t) => {

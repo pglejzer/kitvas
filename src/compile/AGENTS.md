@@ -16,4 +16,4 @@ The compiler of a package's components into React copies. It imports nothing out
 - What a kept part computes: `front/angular/computed.ts`.
 - What the run reads on a mounted example: `back/reads.ts`.
 - An input the start reads through: `front/angular/starts.ts`.
-- A table's rows from its row, column and cell definitions (paired by shared name words): `front/angular/{words,stand,outlets,trigger,starts}.ts`, `back/{rows,elements,mount,examples,in-place}.ts`. ADR 0128.
+- A table's rows from its row, column and cell definitions (paired by shared name words): `front/angular/{words,stand,asked,outlets,trigger,starts}.ts`, `back/{rows,elements,mount,examples,in-place}.ts`. ADR 0128.

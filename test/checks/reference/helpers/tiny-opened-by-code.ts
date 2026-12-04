@@ -7,11 +7,13 @@
 // of steps is kept in a list that is no array, each step's kind in a signal. A month gives the day
 // it draws a cell its own class works out. A tab draws the label it is given, a directive that takes
 // its template, where its own element stands. A cell reads its column's name as it is made. A field
-// throws once its content holds no control, and a nav once its view starts with no panel given. A
+// throws once its content holds no control, and a nav once its view starts with no panel given; a
+// link in a nav reads, through the nav, whether it has a panel. A
 // page draws nothing where it stands, its book drawing its label above it; a stage stands nowhere,
 // its stages drawing only its label and never the stage itself. A card and a chip take their deck's
 // token as optional, the deck drawing the label of each card it holds: a card draws only inside a
-// template, so alone it draws nothing, and a chip draws its label alone. A tile, 0 high alone with
+// template, so alone it draws nothing, and a chip draws its label alone; a shade draws its label
+// alone too, hidden by its own code until a deck holds it. A tile, 0 high alone with
 // its label filling it, takes its rack's token as optional; the rack sets each tile's height.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
@@ -329,6 +331,17 @@ class TinyNav {
   )}
 }
 
+class TinyNavLink {
+  nav = inject(TinyNav);
+  ${declared(
+    'TinyNavLink',
+    version,
+    'wd-nav-link',
+    '<ng-content></ng-content>',
+    "\n    host: { properties: { 'attr.role': 'nav.panel ? \"tab\" : null' } },",
+  )}
+}
+
 class TinyPage {
   label = '';
   ${declared(
@@ -409,6 +422,18 @@ class TinyChip {
   )}
 }
 
+class TinyShade {
+  label = '';
+  deck = inject(TINY_DECK, { optional: true });
+  ${declared(
+    'TinyShade',
+    version,
+    'wd-shade',
+    '<span class="wd-shade__label">{{ label }}</span>',
+    "\n    inputs: { label: 'label' },\n    host: { properties: { 'style.visibility': 'deck ? null : \"hidden\"' } },",
+  )}
+}
+
 class TinyDeck {
   cards = undefined;
   ${declared(
@@ -449,7 +474,7 @@ class TinyRack {
   )}
 }
 
-export { TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
+export { TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyShade, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

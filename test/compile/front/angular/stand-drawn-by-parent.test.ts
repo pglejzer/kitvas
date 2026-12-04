@@ -346,9 +346,10 @@ test('the part a definition holds stands within the component that defines it; a
 
 test('an input the class throws without when it starts is given the simplest value of the type it reads it as', () => {
   // The first the start reads whose type has one: the control's type is an interface, so the
-  // level reader is given one, and the children reader, read after it, is not.
+  // level reader is given one, and the children reader, read after it, is not. What it answers no
+  // start tests: the first number, so each item is at the root's level.
   assert.deepEqual(Reflect.get(standIn(ROWS, [BASE], 'TinyTree'), 'starts'), {
-    levelOf: '() => 1',
+    levelOf: '() => 0',
   });
   // A number the class reads through its getter, set as a wider type. The gap is read with no
   // throw, and `wrap` only in a method nothing starts: neither is given.

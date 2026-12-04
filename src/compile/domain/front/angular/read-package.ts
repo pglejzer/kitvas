@@ -66,6 +66,8 @@ export type Declared = ClassMembers & {
   bodies: string[];
   /** The functions of its module that throw (`throwersOf`), its bases' modules' too. */
   throwers: string[];
+  /** What a root provider of the package or of a base gives, by name (`providedOf`). */
+  provided: ReadonlySet<string>;
   /** The class draws views where its element stands (`drawsInPlace`). */
   viewContainer: boolean;
 };
@@ -248,6 +250,7 @@ function declarationsOf(
         firstTemplate: firstTemplateOf(data.viewQueries),
         bodies: [body],
         throwers,
+        provided,
         viewContainer: drawsInPlace(body),
       });
     }

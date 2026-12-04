@@ -1,8 +1,8 @@
 // Components only the package's code draws. One whose template draws nothing, whose class's code
 // hands another component of the package to a call, gains an open state that draws that component,
 // opened as one whose template is parts (`opened`). The part a definition holds, and a component no
-// template draws that the code of an opened one hands to a call, stand within the first component
-// that draws them so. And a component a service of the package draws (`serviceOf`) gains the open
+// template draws that the code of an opened one hands to a call, or that one's code draws by
+// default, stand within the first component that draws them so. And a component a service of the package draws (`serviceOf`) gains the open
 // state the service draws it in. Read from the classes' code and the declared types: nothing of the
 // package runs.
 
@@ -13,6 +13,8 @@ import { callOf, type Declarations, opened, served, triggerOf } from './trigger.
 
 /** A call whose first argument is a name: `new Portal(Panel, this)` hands `Panel`. */
 const HANDED = /([\w$]+)\(\s*([\w$]+)\s*[,)]/g;
+/** A call whose first argument falls back on a name: `new Portal(this.given || Header)`. */
+const DEFAULTED = /[\w$]+\([^(),]*\|\|\s*([\w$]+)\s*[,)]/g;
 /** The functions that take a class to inject it or to query for it, never to draw it. */
 const TAKES = new Set(['inject', 'contentChild', 'contentChildren', 'viewChild', 'viewChildren']);
 
@@ -28,6 +30,10 @@ function handedBy(declared: Declared): Set<string> {
     ),
   );
 }
+
+/** The names a declaration's code hands to a call as the fallback of its first argument. */
+const defaultedBy = (declared: Declared): Set<string> =>
+  new Set([...declared.bodies.join('\n').matchAll(DEFAULTED)].map(([, name = '']) => name));
 
 /** The names of the components the templates draw. */
 function drawnByTemplates(components: readonly IrComponent[]): Set<string> {
@@ -59,7 +65,8 @@ const nodeOf = (part: IrComponent): IrNode => ({
  * trigger opens it (unchanged when none does), the service that draws a component nothing else
  * opens, and the component another's code draws stands within: the first that defines it as the
  * part of its definition, or, for a component no template draws, the first opened one whose code
- * hands it to a call. The run finds such a part in what that one drew.
+ * hands it to a call, or the first whose code hands it as the fallback of a call's first argument
+ * (it draws that one by default). The run finds such a part in what that one drew.
  */
 export function openedByCode(
   made: readonly IrComponent[],
@@ -84,13 +91,15 @@ export function openedByCode(
     const service = serviceOf(declared.className, services, declarations);
     return service === null ? one : served(one, service);
   });
-  // Drawn by another's code: the code that draws a definition's part, or an opened one's.
+  const defaulted = drawn.map(defaultedBy);
+  // Drawn by another's code: the code that draws a definition's part, an opened one's, or one
+  // that draws it by default.
   const standsIn = (one: IrComponent, other: IrComponent, at: number): boolean =>
     other.stand.defines?.part === one.name ||
     (one.origin.kind === 'component' &&
       !templated.has(one.name) &&
-      Boolean(other.stand.trigger) &&
-      handed[at]?.has(one.name) === true);
+      ((Boolean(other.stand.trigger) && handed[at]?.has(one.name) === true) ||
+        defaulted[at]?.has(one.name) === true));
   return opening.map((one) => {
     if (one.stand.trigger) return one;
     const parent = opening.find((other, at) => other !== one && standsIn(one, other, at));

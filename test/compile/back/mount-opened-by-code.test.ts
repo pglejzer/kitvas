@@ -4,7 +4,7 @@
 // with the parts it holds. A part only another component's code draws stands as that component's
 // open example, without the mark of a root: the run finds the part in what opening drew. The open
 // example of a component a service draws stands nowhere: the run hands the service the example's
-// text, and the example at rest stands as before. And a list the view
+// text, and it has no example that stands alone. And a list the view
 // loops over is asked by the fields each of its items is read by, so a list of objects that hold
 // more than data keeps what the view reads.
 
@@ -152,7 +152,7 @@ const show = { name: 'Toaster', from: ENTRY, method: 'show', gives: 'text' };
 
 /**
  * A shell the toaster draws around a component it is given: what it holds is built by code. A
- * component a service draws has an open state, as the service draws it, beside its state at rest.
+ * component a service draws has an open state, as the service draws it, its only example.
  */
 const TOAST_SHELL = component('ToastShell', {
   selector: 'wd-toast-shell',
@@ -263,13 +263,11 @@ test("a component a service draws, opened, stands nowhere: its mount names the s
   // The copy holds the same text.
   const code = examplesIn('ToastShell').find((example) => example.title === 'open')?.code;
   assert.match(code ?? '', />Toast shell</);
-  // At rest it stands where it stands, as before: the outlet holds nothing.
-  assert.deepEqual(mountIn('ToastShell', 'At rest'), {
-    markup: '<wd-toast-shell data-kv-scope="ToastShell"></wd-toast-shell>',
-    imports: imported('ToastShell'),
-    frame: ['', ''],
-    reads: [],
-  });
+  // The service draws it only opened: it has no example standing alone, at rest or otherwise.
+  assert.deepEqual(
+    examplesIn('ToastShell').map((example) => example.title),
+    ['open'],
+  );
 
   const text = mountIn('ToastText', 'open');
   assert.deepEqual(text, {

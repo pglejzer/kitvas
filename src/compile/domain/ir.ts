@@ -105,9 +105,10 @@ export type IrComponent = {
      */
     gives: Record<string, [string, string]>;
     /**
-     * The declaration of the package it must stand in, by name: one that gives what it takes, or,
-     * for one that takes its template (`template`), the one whose content query asks for it; null
-     * when it stands alone.
+     * The declaration of the package it must stand in, by name: one that gives what it takes (a
+     * component that takes no content draws it only once opened, or through a part of the package
+     * that takes content and takes that too, which it stands in then), or, for one that takes its
+     * template (`template`), the one whose content query asks for it; null when it stands alone.
      */
     inside: string | null;
     /**
@@ -122,6 +123,11 @@ export type IrComponent = {
      */
     template?: true;
     /**
+     * Only for one on a template whose parent (`inside`) draws that template only while a boolean
+     * input of its own is true: that input, by name. The run stands it in the parent given true.
+     */
+    shownWhen?: string;
+    /**
      * Only for a component whose class throws when it starts without the first match of a content
      * query: the directive of the package that gives what the query asks for, by name. It holds one,
      * given nothing, in place of its text.
@@ -133,6 +139,18 @@ export type IrComponent = {
      * component's name. The run gives it one that stands beside it.
      */
     refers?: Record<string, string>;
+    /**
+     * Only for a part the one it stands in asks for in a list that one's start throws without,
+     * whose selector has more forms than one: the opening of each other form, without its `>`. It
+     * stands beside one of each there, which then holds no part it requires.
+     */
+    forms?: string[];
+    /**
+     * Only for a part that holds in its view the column of the container it stands in, which draws
+     * rows from definitions: the prop it is named by, the one the column is named by, and the
+     * definitions of cells its view holds, by name. It stands in place of that column, named as it.
+     */
+    asColumn?: { input: string; cells: string[] };
     /**
      * Only for a component whose template is parts it draws somewhere else: the directive of the
      * package a person opens it with, by name, and the prop of that directive that takes it; null
@@ -147,8 +165,9 @@ export type IrComponent = {
     call?: string;
     /**
      * Only for a component no template draws and the code of another component's class does: the
-     * first such component that has an open state, by name. The run opens that one, and finds this
-     * one in what opening drew.
+     * first such component that has an open state, or whose code draws it by default (the fallback
+     * of what it hands a call), by name. The run opens that one when it opens, and finds this one in
+     * what it drew.
      */
     within?: string;
     /**

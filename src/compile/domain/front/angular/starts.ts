@@ -1,7 +1,9 @@
 // What a class throws without when it starts, and the value its stand gives it: the members the
-// class's start asks for, read from the class's own code, and for an input the simplest value of
-// the type the declaration files say the class reads it as. Read only: nothing of the package runs.
+// class's start asks for, read from the class's own code and from the method of a part it hands
+// itself to, and for an input the simplest value of the type the declaration files say the class
+// reads it as. Read only: nothing of the package runs.
 
+import { gives } from './asked.ts';
 import { balancedAt, definitionOf, pattern } from './members.ts';
 import type { Declared } from './read-package.ts';
 import { type Declarations, memberType } from './trigger.ts';
@@ -58,23 +60,37 @@ function answerOf(type: string): string | null {
   return null;
 }
 
+/** The simplest value a start tests a member for, by the kind of its type: a truthy one. */
+const TRUTHY = new Map([
+  ['number', '1'],
+  ['boolean', 'true'],
+  ['string', "'a'"],
+]);
 /**
- * The simplest value of a type, as a script literal, truthy where the type allows it: 1 for a
- * number, true for a boolean, a text for a string, an empty list for a list, and for a function one
- * that answers the simplest value of its answer; the first member of a union that has one. Null
- * when none has: a class, an interface or an alias may hold anything.
+ * The first value of each kind of type: what a function answers, which no start tests, so a level
+ * it reads is the root's and a count it reads is none.
  */
-function simplestOf(type: string): string | null {
+const FIRST = new Map([
+  ['number', '0'],
+  ['boolean', 'false'],
+  ['string', "''"],
+]);
+
+/**
+ * The simplest value of a type, as a script literal: the one of `values` for its kind, an empty
+ * list for a list, and for a function one that answers the first value of its answer (`FIRST`);
+ * the first member of a union that has one. Null when none has: a class, an interface or an alias
+ * may hold anything.
+ */
+function simplestOf(type: string, values: ReadonlyMap<string, string>): string | null {
   const answer = answerOf(type);
   if (answer !== null) {
-    const value = simplestOf(answer);
+    const value = simplestOf(answer, FIRST);
     return value === null ? null : `() => ${value}`;
   }
   for (const one of unionOf(type)) {
-    if (one === 'number') return '1';
-    if (one === 'boolean') return 'true';
-    if (one === 'string') return "'a'";
-    if (LIST.test(one)) return '[]';
+    const value = values.get(one) ?? (LIST.test(one) ? '[]' : undefined);
+    if (value !== undefined) return value;
   }
   return null;
 }
@@ -131,14 +147,42 @@ function readThrough(declared: Declared, method: string): string[] {
   );
 }
 
+/** A call handing the class itself to a method of a field's part: `this.<field>.<method>(this)`. */
+const HANDED = /\bthis\.([\w$]+)\.([\w$]+)\(this\)/g;
+
+/**
+ * The members the method `name` of the part the field `field` holds reads of what it is handed, in
+ * the test of an `if`, when that method throws. The part is the first of `all` that gives what the
+ * field injects.
+ */
+function handedTo(
+  declared: Declared,
+  all: readonly Declared[],
+  field: string,
+  name: string,
+): string[] {
+  const injected = new RegExp(`\\b${pattern(field)} = inject\\(([\\w$.]+)`);
+  const token = injected.exec(declared.bodies.join('\n'))?.[1]?.split('.').at(-1);
+  const part = all.find((one) => token !== undefined && gives(one, token));
+  const head = new RegExp(`^[ \\t]*${pattern(name)}\\(([\\w$]+)\\) \\{`, 'm');
+  const handed = part?.bodies.map((body) => head.exec(body)?.[1]).find((one) => one !== undefined);
+  const method = part === undefined ? '' : methodOf(part.bodies, name);
+  if (handed === undefined || !/\bthrow\b/.test(method)) return [];
+  const read = new RegExp(`(?<![\\w$.])${pattern(handed)}\\.([\\w$]+)`, 'g');
+  return [...method.matchAll(/\bif \((.*)\)/g)].flatMap(([, test = '']) =>
+    [...test.matchAll(read)].map(([, member = '']) => member),
+  );
+}
+
 /**
  * The members the class throws without when it starts, in reading order. In each start hook and
  * each method a hook calls on the class: each member the test of an `if` reads in one that holds a
- * `throw`, each member a call of one of its module's functions that throw is given, and each input
- * whose field it reads a member of before anything gives one (readThrough). A getter or a method
- * read there stands for the members it reads too.
+ * `throw`, each member a call of one of its module's functions that throw is given, each member
+ * the method of a part of the package (`all`) it hands itself to throws without (`handedTo`), and
+ * each input whose field it reads a member of before anything gives one (readThrough). A getter or
+ * a method read there stands for the members it reads too.
  */
-export function thrownWithout(declared: Declared): string[] {
+export function thrownWithout(declared: Declared, all: readonly Declared[]): string[] {
   const throwing = declared.throwers.map((name) => new RegExp(`(?<![\\w$.])${pattern(name)}\\(`));
   const asked = new Set<string>();
   for (const hook of STARTS) {
@@ -153,6 +197,8 @@ export function thrownWithout(declared: Declared): string[] {
       const given = method.split('\n').filter((line) => throwing.some((call) => call.test(line)));
       for (const text of [...tests, ...given])
         for (const name of readIn(declared, text)) asked.add(name);
+      for (const [, field = '', name = ''] of method.matchAll(HANDED))
+        for (const member of handedTo(declared, all, field, name)) asked.add(member);
       for (const name of readThrough(declared, method)) asked.add(name);
     }
   }
@@ -173,7 +219,7 @@ export function startsOf(
   for (const name of thrown) {
     if (!inputs.has(name)) continue;
     const type = memberType(declared.className, name, declarations);
-    const value = type === null ? null : simplestOf(type);
+    const value = type === null ? null : simplestOf(type, TRUTHY);
     if (value !== null) return { [name]: value };
   }
   return {};

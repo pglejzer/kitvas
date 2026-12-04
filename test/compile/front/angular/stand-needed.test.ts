@@ -6,12 +6,16 @@
 // holds the directive that gives the first match of a content query its start throws without, read
 // through a getter or a method, and through a function of its module that throws. An input it needs
 // whose declared type is a component of the package names that component. A directive that takes
-// the template it stands on stands in the declaration whose content query asks for it. The package
-// is invented.
+// the template it stands on stands in the declaration whose content query asks for it. A member the
+// part it hands itself to throws without as it starts is one it throws without, and a part that
+// part asks for in a list it throws without stands beside its other forms. The packages are
+// invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
+import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
@@ -340,4 +344,157 @@ test('a directive that takes its template stands on one, in the declaration whos
   assert.equal(standOf('TinyRowDef').inside, null);
   // A component never stands on a template.
   assert.equal(Object.hasOwn(standOf('TinyStep'), 'template'), false);
+});
+
+/** A component of its own attribute, which names its input; its start runs `start`. */
+const keyed = (type: string, attribute: string, start: string): string =>
+  declaration(
+    `class ${type}`,
+    'Component',
+    [
+      ...drawn(`[${attribute}]`, '<span class="wd-keyed"><ng-content></ng-content></span>'),
+      `inputs: { key: ["${attribute}", "key"] }`,
+    ],
+    ['_order = inject(TinyOrder);', 'key;', 'ngOnInit() {', `  ${start}`, '}'],
+  );
+
+/** The content queries of a range: its one knob, its knobs and its ticks. */
+const RANGE_QUERIES = [
+  '{ propertyName: "_knob", first: true, predicate: TINY_KNOB, descendants: true }',
+  '{ propertyName: "_knobs", predicate: TINY_RANGE_KNOB }',
+  '{ propertyName: "_ticks", predicate: TinyTick }',
+].join(', ');
+
+const REGISTERED = [
+  'TinyEntry',
+  'TinyKnob',
+  'TinyOrder',
+  'TinyOrderItem',
+  'TinyOrderMark',
+  'TinyRange',
+  'TinyRangeKnob',
+  'TinyStrictEntry',
+  'TinyTick',
+  'TinyWizard',
+];
+
+/** A class declared as a service, with `more` in its declaration's options. */
+const service = (type: string, more: string): string[] => [
+  `class ${type} {`,
+  `  static ɵprov = i0.ɵɵngDeclareService({ ngImport: i0, type: ${type}${more} });`,
+  '}',
+];
+
+const REGISTERS = packageWith(
+  '@tiny/registers',
+  'registers',
+  [
+    // An order whose method throws without the key of the item it is handed; one only reads it.
+    declaration(
+      'class TinyOrder',
+      'Directive',
+      ['selector: "[wdOrder]"'],
+      [
+        'register(item) {',
+        '  if (!item.key) {',
+        '    throw Error("wd-order: give each item a key.");',
+        '  }',
+        '}',
+        'watch(item) {',
+        '  this._watched = item.key;',
+        '}',
+      ],
+    ),
+    keyed('TinyOrderItem', 'wd-order-item', 'this._order.register(this);'),
+    keyed('TinyOrderMark', 'wd-order-mark', 'this._order.watch(this);'),
+    // A range that throws without its one knob or its knobs, a knob of two forms, and a tick.
+    "const TINY_RANGE = new InjectionToken('TinyRange');",
+    "const TINY_KNOB = new InjectionToken('TinyKnob');",
+    "const TINY_RANGE_KNOB = new InjectionToken('TinyRangeKnob');",
+    holding(
+      'TinyRange',
+      'wd-range',
+      [giving('TINY_RANGE', 'TinyRange'), `queries: [${RANGE_QUERIES}]`],
+      [
+        '_knob;',
+        '_knobs;',
+        '_ticks;',
+        ...throwing('ngAfterViewInit()', '!this._knob && !this._knobs.length', 'wd-range: knob.'),
+      ],
+    ),
+    declaration(
+      'class TinyKnob',
+      'Directive',
+      ['selector: "input[wdKnob]"', giving('TINY_KNOB', 'TinyKnob')],
+      ['_range = inject(TINY_RANGE);'],
+    ),
+    declaration(
+      'class TinyRangeKnob',
+      'Directive',
+      [
+        'selector: "input[wdKnobStart], input[wdKnobEnd]"',
+        giving('TINY_RANGE_KNOB', 'TinyRangeKnob'),
+      ],
+      ['_range = inject(TINY_RANGE);'],
+    ),
+    declaration(
+      'class TinyTick',
+      'Directive',
+      ['selector: "[wdTick], [wdTickMajor]"'],
+      ['_range = inject(TINY_RANGE);'],
+    ),
+    // A check the root gives and one it does not, a wizard that takes content and gives both, and
+    // an entry that injects each.
+    ...service('TinyCheck', ''),
+    ...service('TinyStrictCheck', ', autoProvided: false'),
+    holding('TinyWizard', 'wd-wizard', [
+      'providers: [{ provide: TinyCheck, useExisting: TinyWizard }, ' +
+        '{ provide: TinyStrictCheck, useExisting: TinyWizard }]',
+    ]),
+    holding('TinyEntry', 'wd-entry', [], ['_check = inject(TinyCheck);']),
+    holding('TinyStrictEntry', 'wd-strict-entry', [], ['_check = inject(TinyStrictCheck);']),
+  ],
+  REGISTERED,
+  typesOf(
+    [
+      ...declared('TinyOrderItem', ['key: string;'], 'cmp', '[wd-order-item]'),
+      ...declared('TinyOrderMark', ['key: string;'], 'cmp', '[wd-order-mark]'),
+    ],
+    ['TinyOrderItem', 'TinyOrderMark'],
+  ),
+);
+
+const REGISTERS_IR = irOfPackage(REGISTERS);
+
+const registered = (name: string): IrComponent['stand'] => componentIn(REGISTERS_IR, name).stand;
+
+test('a member the part it hands itself to throws without as it starts is given, by the attribute its selector asks', () => {
+  assert.equal(registered('TinyOrderItem').inside, 'TinyOrder');
+  assert.deepEqual(registered('TinyOrderItem').starts, { key: "'a'" });
+  // A part that reads it and throws nothing asks for nothing.
+  assert.equal(Object.hasOwn(registered('TinyOrderMark'), 'starts'), false);
+  const atRest = componentOf(describeIr(REGISTERS_IR, noValues), 'TinyOrderItem').examples.find(
+    (example) => example.title === 'At rest',
+  );
+  assert.equal(
+    atRest?.mount.markup,
+    `<div wdOrder><div [wd-order-item]="'a'" data-kv-scope="TinyOrderItem">Tiny order item</div></div>`,
+  );
+});
+
+test('a token the root gives places no part inside a parent that gives it too', () => {
+  assert.equal(registered('TinyEntry').inside, null);
+  assert.equal(Object.hasOwn(registered('TinyEntry'), 'holder'), false);
+  // A service the root does not give still places it there.
+  assert.equal(registered('TinyStrictEntry').inside, 'TinyWizard');
+});
+
+test('a part asked for in a list its part throws without stands beside its other forms', () => {
+  assert.equal(registered('TinyRange').requires, 'TinyKnob');
+  assert.equal(registered('TinyRangeKnob').inside, 'TinyRange');
+  assert.deepEqual(registered('TinyRangeKnob').opens, ['<input wdKnobStart']);
+  assert.deepEqual(registered('TinyRangeKnob').forms, ['<input wdKnobEnd']);
+  // One form only, and a list nothing throws without: nothing beside.
+  assert.equal(Object.hasOwn(registered('TinyKnob'), 'forms'), false);
+  assert.equal(Object.hasOwn(registered('TinyTick'), 'forms'), false);
 });

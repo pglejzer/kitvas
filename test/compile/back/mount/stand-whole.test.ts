@@ -139,3 +139,53 @@ test('a part held whole in a part that needs an input to start is written with t
   assert.equal(cell.code, '<Grid columns={1}><Cell>Cell</Cell></Grid>');
   assert.match(cell.mount.markup, /^<wd-grid \[columns\]="1"><wd-cell data-kv-scope="Cell">/);
 });
+
+/** A nav whose class needs the panel its input takes, and a link that stands in the nav. */
+const NAV = (() => {
+  const made = component('Nav', {
+    selector: 'wd-nav',
+    host: { tags: ['wd-nav'], classes: ['wd-nav'] },
+    props: [input('panel', 'unknown')],
+    slots: CHILDREN,
+    template: [element('div', 'wd-nav__links', [slot()])],
+  });
+  return { ...made, stand: { ...made.stand, refers: { panel: 'NavPanel' } } };
+})();
+const NAV_PANEL = holding('NavPanel', 'wd-nav-panel');
+const NAV_LINK = holding('NavLink', 'wd-nav-link', 'Nav');
+
+test('a part held whole in a part whose input takes a component stands there with that component beside, given to the input, in its copy as in the run', () => {
+  const html =
+    '<wd-nav><div class="wd-nav__links"><wd-nav-link data-kv-scope="NavLink">Nav link</wd-nav-link></div></wd-nav>';
+  const held = (name: string, index: number): Drawn | undefined =>
+    name === 'NavLink' && index === 0 ? { html, values: {}, whole: true } : undefined;
+  const described = describeIr(irOf([NAV, NAV_PANEL, NAV_LINK]), noValues, held);
+  const link = componentOf(described, 'NavLink').examples.find((one) => one.title === 'At rest');
+  assert.ok(link, 'NavLink has an example at rest');
+  assert.equal(link.code, '<Nav panel={NavPanel}><NavLink>Nav link</NavLink></Nav><NavPanel />');
+  assert.deepEqual(link.imports, ['NavLink', 'Nav', 'NavPanel']);
+  assert.match(
+    link.mount.markup,
+    /^<wd-nav \[panel\]="kvNavPanel"><wd-nav-link data-kv-scope="NavLink">[\s\S]*<wd-nav-panel #kvNavPanel><\/wd-nav-panel>$/,
+  );
+});
+
+/** A drawer that takes content and, before it, the side part its selection asks for. */
+const DRAWER = component('Drawer', {
+  selector: 'wd-drawer',
+  host: { tags: ['wd-drawer'], classes: ['wd-drawer'] },
+  slots: [...CHILDREN, { name: 'side', select: 'wd-shelf, wd-side' }],
+  template: [slot('side'), element('div', 'wd-drawer__body', [slot()])],
+});
+const SIDE = holding('Side', 'wd-side', 'Drawer');
+
+test('a part held whole in a part whose named slot asks for it stands in that slot, in its copy as in the run', () => {
+  const html =
+    '<wd-drawer><wd-side data-kv-scope="Side">Side</wd-side><div class="wd-drawer__body"></div></wd-drawer>';
+  const held = (name: string, index: number): Drawn | undefined =>
+    name === 'Side' && index === 0 ? { html, values: {}, whole: true } : undefined;
+  const described = describeIr(irOf([DRAWER, SIDE]), noValues, held);
+  const side = componentOf(described, 'Side').examples.find((one) => one.title === 'At rest');
+  assert.ok(side, 'Side has an example at rest');
+  assert.equal(side.code, '<Drawer side={<Side>Side</Side>} />');
+});
