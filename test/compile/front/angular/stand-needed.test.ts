@@ -1,6 +1,8 @@
 // The Angular front end's reading of where a component's own code needs it to stand. It stands in
 // the declaration of the package that gives what it injects: the class itself, one that extends it
-// or provides it, a directive too; an optional inject counts when its code throws without it. It
+// or provides it, a directive too; an optional inject counts when its code throws without it. One
+// that injects as optional a token of a declaration whose content query asks for it may be held
+// there (`holder`) and still stands alone. It
 // holds the directive that gives the first match of a content query its start throws without, read
 // through a getter or a method, and through a function of its module that throws. An input it needs
 // whose declared type is a component of the package names that component. A directive that takes
@@ -56,12 +58,14 @@ const required = (name: string, source: string): string =>
   `${name}: { classPropertyName: "${name}", publicName: "${source}", isSignal: true, isRequired: true, transformFunction: null }`;
 
 const EXPORTED = [
+  'TinyCard',
   'TinyCell',
   'TinyChip',
   'TinyChipIcon',
   'TinyClock',
   'TinyClockToggle',
   'TinyColumn',
+  'TinyDeck',
   'TinyField',
   'TinyHeading',
   'TinyInput',
@@ -146,6 +150,13 @@ const NEEDS = packageWith(
         '}',
       ],
     ),
+    // A card that injects a token as optional that a deck gives, whose content query asks for it.
+    "const TINY_DECK = new InjectionToken('TinyDeck');",
+    holding('TinyCard', 'wd-card', [], ['_deck = inject(TINY_DECK, { optional: true });']),
+    holding('TinyDeck', 'wd-deck', [
+      giving('TINY_DECK', 'TinyDeck'),
+      'queries: [{ propertyName: "cards", predicate: TinyCard }]',
+    ]),
     // Rule 2: a field whose control a component and a directive give; a slider whose thumb a
     // function of the module checks; a chip whose icon nothing throws without.
     holding('TinySelect', 'wd-select', [giving('TinyControl', 'TinySelect')]),
@@ -279,6 +290,15 @@ test('a component stands in the directive that gives the base class it injects',
 test('an optional inject its code throws without is one it stands in; one it only reads is not', () => {
   assert.equal(standOf('TinyHeading').inside, 'TinySort');
   assert.equal(standOf('TinyLabel').inside, null);
+});
+
+test('one that takes as optional a token of a declaration whose content query asks for it may be held there; it stands alone', () => {
+  assert.equal(standOf('TinyCard').inside, null);
+  assert.equal(standOf('TinyCard').holder, 'TinyDeck');
+  // A sort asks for no label: the label may be held by nothing.
+  assert.equal(Object.hasOwn(standOf('TinyLabel'), 'holder'), false);
+  // One that must stand in a part names no holder.
+  assert.equal(Object.hasOwn(standOf('TinyHeading'), 'holder'), false);
 });
 
 test('a component holds the directive that gives the first match its start throws without, read through a getter', () => {

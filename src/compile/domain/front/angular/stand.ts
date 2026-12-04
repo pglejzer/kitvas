@@ -4,8 +4,8 @@
 // takes it), and what a parent of the package gives it: the definition and the list it draws its
 // part from (or the rows of cells it draws from definitions), what its class throws without when
 // it starts, the part its content query asks for when what it holds changes the drawing, the part
-// it cannot start without, and the components its inputs need. Read from the source only: nothing
-// of the package runs.
+// it cannot start without, and the components its inputs need. One that stands alone names the
+// declaration that may hold it. Read from the source only: nothing of the package runs.
 
 import type { IrComponent } from '../../ir.ts';
 import { alternatives } from '../../selector.ts';
@@ -71,10 +71,10 @@ const throwsWithout = (body: string, field: string): boolean =>
   new RegExp(`\\bif \\(!this\\.${pattern(field)}(?![\\w$])[^{]*\\{\\s*throw\\b`).test(body);
 
 /**
- * What a class cannot stand without, in order: each token it takes not as optional, and each it
- * injects as optional into a field its code throws without.
+ * Each token a class takes, in order, and whether it cannot stand without it: one it takes not as
+ * optional, or injects as optional into a field its code throws without.
  */
-function takenBy(declared: Declared): string[] {
+function tokensOf(declared: Declared): { token: string; needed: boolean }[] {
   const body = declared.bodies.join('\n');
   return [...body.matchAll(TAKEN)].flatMap((match) => {
     const [, injected, injectedRest, dep, depRest] = match;
@@ -83,9 +83,13 @@ function takenBy(declared: Declared): string[] {
     const at = match.index ?? 0;
     const field = /([\w$]+) = $/.exec(body.slice(Math.max(0, at - 80), at))?.[1];
     const needed = !optional || (field !== undefined && throwsWithout(body, field));
-    return token === '' || !needed ? [] : [token.split('.').at(-1) ?? token];
+    return token === '' ? [] : [{ token: token.split('.').at(-1) ?? token, needed }];
   });
 }
+
+/** What a class cannot stand without, in order (`tokensOf`). */
+const takenBy = (declared: Declared): string[] =>
+  tokensOf(declared).flatMap(({ token, needed }) => (needed ? [token] : []));
 
 const takesContent = (declared: Declared): boolean => /<ng-content\b/.test(declared.template ?? '');
 
@@ -121,6 +125,21 @@ function insideOf(declared: Declared, all: readonly Declared[]): string | null {
     if (found !== undefined) return found.className;
   }
   return null;
+}
+
+/**
+ * The declaration of the package that may hold `declared`: the first, not itself, that gives a
+ * token it takes as optional and whose content query asks for it. Null when none.
+ */
+function holderOf(declared: Declared, all: readonly Declared[]): string | null {
+  const optional = tokensOf(declared).flatMap(({ token, needed }) => (needed ? [] : [token]));
+  const found = all.find(
+    (one) =>
+      one.className !== declared.className &&
+      optional.some((token) => gives(one, token)) &&
+      one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
+  );
+  return found?.className ?? null;
 }
 
 type Defines = NonNullable<IrComponent['stand']['defines']>;
@@ -400,6 +419,8 @@ export function standOf(
   const queried = queriedOf(declared, all, read, tools);
   const requires = requiresOf(declared, all, thrown);
   const refers = refersOf(declared, all, declarations, thrown);
+  const inside = insideOf(declared, all);
+  const holder = inside === null ? holderOf(declared, all) : null;
   return {
     from: declared.from,
     opens: shownTags(tags).map((tag) => opening(declared.selector, tag)),
@@ -409,7 +430,8 @@ export function standOf(
         [` [${input.source}]="`, '"'],
       ]),
     ),
-    inside: insideOf(declared, all),
+    inside,
+    ...(holder === null ? {} : { holder }),
     ...(onTemplate(declared) ? { template: true as const } : {}),
     ...(defines === null ? {} : { defines }),
     ...(Object.keys(starts).length === 0 ? {} : { starts }),

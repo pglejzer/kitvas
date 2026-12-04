@@ -13,8 +13,9 @@
 // an attribute's text sets as the parent is made; a component holding the part it cannot start
 // without, or given by a reference the component its input needs. A part that draws nothing where
 // its parent stands it, or has no element there, is held whole: its original is that parent with
-// it; one that draws there keeps its own element. Needs Chrome, Edge or Chromium; skips when none
-// starts.
+// it; one that draws there keeps its own element. One that draws nothing alone, given the stand in
+// the part it may be held in, stands again there and is held whole; one that draws alone keeps
+// standing alone. Needs Chrome, Edge or Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -219,6 +220,29 @@ const EXAMPLES: Opened[] = [
     markup: `<wd-veils><wd-veil label="First" ${SCOPE_MARK}="TinyVeil">Body</wd-veil></wd-veils>`,
     imports: imported('TinyVeil', 'TinyVeils'),
     reads: [asked('label')],
+  },
+  // A part that takes its deck's token as optional and draws nothing alone: it stands again in the
+  // deck, which draws its label.
+  {
+    key: 'TinyCard.1',
+    markup: `<wd-card label="First" ${SCOPE_MARK}="TinyCard">Body</wd-card>`,
+    imports: imported('TinyCard'),
+    reads: [asked('label')],
+    held: {
+      markup: `<wd-deck><wd-card label="First" ${SCOPE_MARK}="TinyCard">Body</wd-card></wd-deck>`,
+      imports: imported('TinyCard', 'TinyDeck'),
+    },
+  },
+  // One that takes the same token as optional and draws alone: it keeps standing alone.
+  {
+    key: 'TinyChip.1',
+    markup: `<wd-chip label="Second" ${SCOPE_MARK}="TinyChip"></wd-chip>`,
+    imports: imported('TinyChip'),
+    reads: [asked('label')],
+    held: {
+      markup: `<wd-deck><wd-chip label="Second" ${SCOPE_MARK}="TinyChip"></wd-chip></wd-deck>`,
+      imports: imported('TinyChip', 'TinyDeck'),
+    },
   },
 ];
 
@@ -471,4 +495,30 @@ test('a part that draws where it stands in its parent keeps its own element as i
   for (const key of ['TinyCell.1', 'TinyTabLabel.1'])
     assert.equal(drawn(ran, key).whole, undefined, key);
   assert.match(drawn(ran, 'TinyCell.1').html, /^<wd-cell\b/);
+});
+
+test('a part that draws nothing alone stands again in the part it may be held in, and is held whole there', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinyCard.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-deck\b[\s\S]*<\/wd-deck>$/);
+  assert.match(html, /<span class="wd-deck__label">First<\/span>/);
+  // The card's own element draws nothing: only the place its template stands in.
+  assert.match(html, /<wd-card\b[^>]*data-kv-scope="TinyCard"[^>]*><!--container--><\/wd-card>/);
+  assert.deepEqual(values, { label: 'First' });
+});
+
+test('a part that draws alone keeps standing alone: its own element is its original', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinyChip.1');
+  assert.equal(whole, undefined);
+  assert.equal(
+    unmarked(html, 'TinyChip'),
+    '<wd-chip label="Second"><span class="wd-chip__label">Second</span></wd-chip>',
+  );
+  assert.deepEqual(values, { label: 'Second' });
 });

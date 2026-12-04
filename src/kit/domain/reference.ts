@@ -87,6 +87,7 @@ export function requestOf(
       imports: mount.imports,
       reads: mount.reads,
       ...(mount.service === undefined ? {} : { service: mount.service }),
+      ...(mount.held === undefined ? {} : { held: mount.held }),
     })),
   };
 }

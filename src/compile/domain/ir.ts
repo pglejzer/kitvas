@@ -108,6 +108,12 @@ export type IrComponent = {
      */
     inside: string | null;
     /**
+     * Only for one that stands alone and takes as optional a token a declaration of the package
+     * gives whose content query asks for it: that declaration, by name. The run stands it there
+     * when alone it draws nothing.
+     */
+    holder?: string;
+    /**
      * Only for a directive that takes the template it stands on: true. It stands on a template, and
      * what it holds in an element of its own, which is its original.
      */

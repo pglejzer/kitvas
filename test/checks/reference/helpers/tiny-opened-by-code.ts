@@ -9,8 +9,11 @@
 // its template, where its own element stands. A cell reads its column's name as it is made. A field
 // throws once its content holds no control, and a nav once its view starts with no panel given. A
 // page draws nothing where it stands, its book drawing its label above it; a stage stands nowhere,
-// its stages drawing only its label and never the stage itself. Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
-// linked from kitvas's node_modules.
+// its stages drawing only its label and never the stage itself. A card and a chip take their deck's
+// token as optional, the deck drawing the label of each card it holds: a card draws only inside a
+// template, so alone it draws nothing, and a chip draws its label alone. Built as `tiny-package.ts`
+// builds its package: the framework's own declarations, the framework linked from kitvas's
+// node_modules.
 
 import { tempProject } from '../../../render/helpers/temp-project.ts';
 import { BESIDE, factory, frameworkVersion, STARTED } from './tiny-package.ts';
@@ -68,7 +71,7 @@ const directive = (
  * the parts that stand only where their code needs them.
  */
 const widgets = (version: string): string => `import * as i0 from '@angular/core';
-import { ApplicationRef, ElementRef, EnvironmentInjector, TemplateRef, ViewContainerRef, createComponent, inject, signal } from '@angular/core';
+import { ApplicationRef, ElementRef, EnvironmentInjector, InjectionToken, TemplateRef, ViewContainerRef, createComponent, inject, signal } from '@angular/core';
 
 /** Puts an element in a pane of its own at the end of the page, as an overlay does. */
 function inPane(element) {
@@ -379,7 +382,44 @@ class TinyVeils {
   )}
 }
 
-export { TinyBook, TinyCell, TinyChoices, TinyColumn, TinyDay, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
+const TINY_DECK = new InjectionToken('TINY_DECK');
+
+class TinyCard {
+  label = '';
+  deck = inject(TINY_DECK, { optional: true });
+  ${declared(
+    'TinyCard',
+    version,
+    'wd-card',
+    '<ng-template><ng-content></ng-content></ng-template>',
+    "\n    inputs: { label: 'label' },",
+  )}
+}
+
+class TinyChip {
+  label = '';
+  deck = inject(TINY_DECK, { optional: true });
+  ${declared(
+    'TinyChip',
+    version,
+    'wd-chip',
+    '<span class="wd-chip__label">{{ label }}</span>',
+    "\n    inputs: { label: 'label' },",
+  )}
+}
+
+class TinyDeck {
+  cards = undefined;
+  ${declared(
+    'TinyDeck',
+    version,
+    'wd-deck',
+    '<div class="wd-deck__head">@for (card of cards ?? []; track card) {<span class="wd-deck__label">{{ card.label }}</span>}</div><ng-content></ng-content>',
+    "\n    providers: [{ provide: TINY_DECK, useExisting: TinyDeck }],\n    queries: [{ propertyName: 'cards', predicate: TinyCard }],",
+  )}
+}
+
+export { TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

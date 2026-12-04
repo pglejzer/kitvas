@@ -51,6 +51,11 @@ export type CompiledMount = {
    * finds the component in what it drew; the markup stands nowhere.
    */
   service?: NonNullable<IrComponent['stand']['service']>;
+  /**
+   * Only for one that may be held (`stand.holder`): the example standing in that part, with the
+   * classes it uses. The run stands it so when alone it draws nothing.
+   */
+  held?: Pick<CompiledMount, 'markup' | 'imports'>;
 };
 
 /** How many parts deep an example stands at most. */
@@ -200,7 +205,8 @@ type Variant = { tag: string | null; values: Record<string, string | boolean>; t
  * that sets nothing, of one another component's code draws (`stand.within`), is that component's
  * example (its open one when it opens) with no root marked, the part's classes first and each class
  * once: the run finds the part in what that component drew, and reads it there. Any other stands
- * where it stands (`standing`).
+ * where it stands (`standing`); one that may be held also stands in the part that may hold it
+ * (`held`).
  */
 export function mountOf(
   component: IrComponent,
@@ -215,8 +221,12 @@ export function mountOf(
     return { markup: label(component.name), imports: own, frame: ['', ''], reads, service };
   }
   const parent = all.get(within ?? '');
-  if (parent === undefined || variant.tag !== null || Object.keys(variant.values).length > 0)
-    return standing(component, variant, all);
+  if (parent === undefined || variant.tag !== null || Object.keys(variant.values).length > 0) {
+    const alone = standing(component, variant, all);
+    if (component.stand.holder === undefined) return alone;
+    const { markup, imports } = standing(heldIn(component), variant, all);
+    return { ...alone, held: { markup, imports } };
+  }
   const values = parent.stand.trigger ? { [OPEN_PROP]: true } : {};
   const drawn = standing(parent, { tag: null, values, text: '' }, all);
   return {
@@ -250,6 +260,12 @@ function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): Up | nul
   const definer = others.find((other) => other.stand.defines?.part === one.name);
   const definition = all.get(definer?.stand.defines?.definition ?? '') ?? null;
   return definer === undefined ? null : { part: definer, definition };
+}
+
+/** `component` standing in the part that may hold it (`stand.holder`), when it stands alone. */
+export function heldIn(component: IrComponent): IrComponent {
+  const { stand } = component;
+  return { ...component, stand: { ...stand, inside: stand.inside ?? stand.holder ?? null } };
 }
 
 /**

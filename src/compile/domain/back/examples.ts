@@ -10,6 +10,7 @@ import { type Drawn, type Measuring, measuredKept, measuredProps } from './measu
 import {
   type CompiledMount,
   type Given,
+  heldIn,
   mountOf,
   partsGiven,
   partsHeld,
@@ -168,7 +169,8 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
  * fills with a part (`partsGiven`: three, or the one it cannot start without) holds them in place
  * of its text, each with its own; one that draws rows from definitions holds the rows its run
  * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
- * whole (`Drawn.whole`) stands in the parts its mount stands in (`standsIn`), as its original does.
+ * whole (`Drawn.whole`) stands in the parts its mount stands in (`standsIn`), the part that may
+ * hold it when it stands alone (`heldIn`), as its original does.
  */
 export function examplesOf(
   component: IrComponent,
@@ -240,8 +242,9 @@ export function examplesOf(
     const element = shown === '' ? `<${name}${props} />` : `<${name}${props}>${shown}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
-    // Held whole by the run, its original is the parts it stood in: the copy stands in them too.
-    const around = theirs?.whole ? standsIn(component, all) : [];
+    // Held whole by the run, its original is the parts it stood in, the one that may hold it when
+    // it stands alone: the copy stands in them too.
+    const around = theirs?.whole ? standsIn(heldIn(component), all) : [];
     const stood = around.reduce((inner, part) => `<${part.name}>${inner}</${part.name}>`, element);
     return {
       title,
