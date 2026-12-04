@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { angularPackage } from '../../../../../src/compile/domain/front/angular/front.ts';
 import type { IrNode } from '../../../../../src/compile/domain/ir.ts';
 import {
+  DIAL,
   GRID,
   PAD,
   RAIL,
@@ -277,17 +278,34 @@ test("the inputs a template binds of a directive its package declares are the di
 test('a class whose hook writes a style on its element and its parts is carried, though its view reads no member, with each part it may hold; one whose hook only reads a style is not', () => {
   const ir = irOfPackage(GRID);
   assert.deepEqual(componentIn(ir, 'TinyGrid').carried?.members, []);
-  assert.equal(componentIn(ir, 'TinyGrid').carried?.laysOut, true);
+  assert.equal(componentIn(ir, 'TinyGrid').carried?.made, true);
   // The grid's queries find only the cells the copy carries.
   assert.equal(componentIn(ir, 'TinyCell').stand.holder, 'TinyGrid');
   assert.deepEqual(componentIn(ir, 'TinyCell').carried?.members, []);
-  assert.equal(componentIn(ir, 'TinyCell').carried?.laysOut, true);
-  // One carried only for the directives its view makes does not lay out the page.
-  assert.equal(componentIn(irOfPackage(PAD), 'TinyPad').carried?.laysOut, undefined);
+  assert.equal(componentIn(ir, 'TinyCell').carried?.made, true);
+  // One carried only for the directives its view makes does not make its class.
+  assert.equal(componentIn(irOfPackage(PAD), 'TinyPad').carried?.made, undefined);
   assert.equal(componentIn(ir, 'TinyTally').carried, undefined);
   const text = ir.carried?.find((file) => file.path.endsWith('/wd-grid.js'))?.text ?? '';
   // The hook the framework calls once the content is checked runs a step at a time.
   assert.match(text, /ngAfterContentChecked\(\) \{\s*\$step\(\); try \{ this\._layout\(\); \}/);
+});
+
+test('a component a query of a class the copy makes asks for, by a token it gives, makes its class too, though its view reads no member; one no query asks for stays as it is', () => {
+  const ir = irOfPackage(DIAL);
+  assert.equal(componentIn(ir, 'TinyDial').carried?.made, true);
+  const needle = componentIn(ir, 'TinyNeedle');
+  assert.deepEqual(needle.carried?.members, []);
+  assert.equal(needle.carried?.made, true);
+  assert.equal(needle.stand.holder, undefined);
+  assert.equal(componentIn(ir, 'TinyMark').carried, undefined);
+  const text = ir.carried?.find((file) => file.path.endsWith('/wd-dial.js'))?.text ?? '';
+  // The needle's class keeps the token it gives, which the dial's query asks for.
+  assert.match(
+    text,
+    /static \$providers = \(\) => \(\[\{ provide: TINY_NEEDLE, useExisting: TinyNeedle \}\]\);/,
+  );
+  assert.match(text, /^export \{[^}]*\bTinyNeedle\b[^}]*\};$/m);
 });
 
 test("the framework's list a class makes in its own code is carried as the runtime's list", () => {

@@ -16,11 +16,11 @@ export function carriedMembers(component: IrComponent): Set<string> {
 }
 
 /**
- * Whether the copy makes its carried class: it answers a member the view reads, or lays out the
- * page (`laysOut`). One carried only for the directives its view makes does not.
+ * Whether the copy makes its carried class: it answers a member the view reads, or is made though
+ * it answers none (`made`). One carried only for the directives its view makes does not.
  */
 export const makesClass = (component: IrComponent): boolean =>
-  carriedMembers(component).size > 0 || component.carried?.laysOut === true;
+  carriedMembers(component).size > 0 || component.carried?.made === true;
 
 /**
  * The component as left open: without the open entries and definitions of the members its carried

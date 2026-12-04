@@ -1,7 +1,8 @@
 // The package's own class code carried into the copies of its components. A component's open
 // member its class (or a class it extends) defines without reading anything that cannot be carried
 // is answered by that code in the copy; the copy keeps the measured value for when it fails. One
-// whose hooks write a style on the page carries its class too, as does each part it may hold. What
+// whose hooks write a style on the page carries its class too, as does each part it may hold, and
+// each component a query of a class the copy makes asks for, by its class or a token it gives. What
 // is carried: each class, function and value at a module's top those classes need, from the
 // package and its bases, one file per module (`components/carried/<package>/<module>.js`, kept
 // apart so their names never meet); the framework's few objects on the kit's runtime
@@ -19,7 +20,6 @@ import {
   type IrNode,
 } from '../../../ir.ts';
 import type { PackageSource } from '../../../source.ts';
-import { entriesOf, modulesOf } from '../read-package.ts';
 import {
   type CarriedFile,
   carriedText,
@@ -30,10 +30,13 @@ import {
 } from './carried-file.ts';
 import { CARRIED_NAMES } from './framework.ts';
 import { type Declaration, type Module, readModule } from './module.ts';
+import { coreOf, joined, keyOf, packageNamed, packOf } from './packs.ts';
 import { rootProvided, takesNone } from './provided.ts';
 import {
+  askedIn,
   carriedClass,
   effectsIn,
+  givenIn,
   inputsIn,
   queriedIn,
   readsIn,
@@ -51,7 +54,6 @@ const BASE = new RegExp(String.raw`^class\s+${ID}\s+extends\s+(${ID})\s*\{`, 'u'
 const EXTENDS = new RegExp(String.raw`^class\s+${ID}\s+extends\b`, 'u');
 const PROVIDER = /^provide[A-Z]/;
 
-type Pack = { name: string; files: Map<string, string>; entries: Map<string, string> };
 type Read = { pack: number; file: string; module: Module };
 type Found =
   | { kind: 'declared'; key: string; name: string }
@@ -70,56 +72,17 @@ type Kept = {
   dev: boolean;
 };
 
-/** The package a specifier of one names: `@scope/name` or `name`, before any path in it. */
-function packageNamed(spec: string): string {
-  const parts = spec.split('/');
-  return spec.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? spec);
-}
-
 const ABSENT: Found = { kind: 'absent' };
 const GLOBAL: Found = { kind: 'global' };
 
-/** A package's modules by file, and the module of each entry point by its name. */
-function packOf(source: PackageSource): Pack {
-  const files = new Map(modulesOf(source).map(({ file, text }) => [file, text] as const));
-  const entries = new Map([...entriesOf(source)].map(([file, entry]) => [entry, file] as const));
-  // A package whose manifest names no entry point is its own one: its first module.
-  const first = [...files.keys()].find((file) => !file.startsWith('fesm2022/_'));
-  if (entries.size === 0 && first !== undefined) entries.set(source.name, first);
-  return { name: source.name, files, entries };
-}
-
-/** A module of the packs, by the index of its pack and its file. */
-const keyOf = (pack: number, file: string): string => `${pack}:${file}`;
-
-/**
- * The specifiers of the framework (the module the declarations of the package hand themselves),
- * and the modules, by key, that import it so, as a build writes each module that declares one.
- */
-function coreOf(packs: Pack[]): { specs: Set<string>; modules: Set<string> } {
-  const specs = new Set<string>();
-  const modules = new Set<string>();
-  packs.forEach(({ files }, pack) => {
-    for (const [file, text] of files)
-      for (const [, local, from = ''] of text.matchAll(
-        /import \* as ([\w$]+) from ['"]([^'"]+)['"]/g,
-      ))
-        if (text.includes(`ngImport: ${local}`)) {
-          specs.add(from);
-          modules.add(keyOf(pack, file));
-        }
-  });
-  return { specs, modules };
-}
-
-/** The path `spec` names from the module `file`, both paths of one package. */
-function joined(file: string, spec: string): string {
-  const parts = file.split('/').slice(0, -1);
-  for (const part of spec.split('/'))
-    if (part === '..') parts.pop();
-    else if (part !== '.') parts.push(part);
-  return parts.join('/');
-}
+/** What `read` finds in the framework's declaration of a class (its static `ɵ…` members). */
+const declaredIn = (
+  { shaped, text }: { shaped: Shaped; text: string },
+  read: typeof queriedIn,
+): string[] =>
+  shaped.members
+    .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
+    .flatMap((one) => read(shaped.code, text, one.span));
 
 /** The names a template gives its elements (`ref`), wherever they stand. */
 const namedIn = (nodes: IrNode[]): string[] =>
@@ -257,13 +220,7 @@ export function carriedOf(
           .flatMap((one) => inputsIn(shaped.code, one.span)),
       ),
     ]);
-    const queried = new Set(
-      chain.flatMap(({ shaped, text }) =>
-        shaped.members
-          .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
-          .flatMap((one) => queriedIn(shaped.code, text, one.span)),
-      ),
-    );
+    const queried = new Set(chain.flatMap((one) => declaredIn(one, queriedIn)));
     // The fields something outside the package's code fills: no first value, input, query or code.
     const outside = new Set(
       shapes.flatMap((shaped) =>
@@ -305,14 +262,31 @@ export function carriedOf(
     one !== undefined && stylesPage(wholeChainOf(one)?.map(({ shaped }) => shaped) ?? []);
   // A component is carried for the members its class answers, the directives its view makes, or
   // the styles its hooks write on the page; so is a part one that does may hold, for its queries.
-  const laid = new Set(
-    components.filter(
-      (one) => styling(one) || styling(components.find((by) => by.name === one.stand.holder)),
-    ),
+  const laid = components.filter(
+    (one) => styling(one) || styling(components.find((by) => by.name === one.stand.holder)),
   );
+  // So is a component a query of a class the copy makes asks for, by its class or a token it gives:
+  // the query finds its instance where the copy draws it.
+  const asked = new Set(
+    answered
+      .filter(({ component, members }) => members.length > 0 || laid.includes(component))
+      .flatMap(({ component }) => wholeChainOf(component) ?? [])
+      .flatMap((one) => declaredIn(one, askedIn)),
+  );
+  const givenBy = (one: IrComponent): string[] => {
+    const own = declarationOf(keyOf(0, one.origin.file), one.name);
+    return own?.kind === 'class'
+      ? declaredIn({ shaped: shapedOf(own), text: own.text }, givenIn)
+      : [];
+  };
+  // The components whose copies make their classes though they may answer no member.
+  const made = new Set([
+    ...laid,
+    ...components.filter((one) => [one.name, ...givenBy(one)].some((name) => asked.has(name))),
+  ]);
   const carrying = answered.filter(
     ({ component, members }) =>
-      members.length > 0 || directedOf(component).length > 0 || laid.has(component),
+      members.length > 0 || directedOf(component).length > 0 || made.has(component),
   );
   if (carrying.length === 0) return { components, files: [] };
 
@@ -479,12 +453,12 @@ export function carriedOf(
       const members = byName.get(component);
       if (members === undefined) return component;
       const named = parts.get(component) ?? [];
-      const made = directed.get(component) ?? [];
-      const text = carriedText(placed(component), named.map(placed), made.map(placed));
+      const makes = directed.get(component) ?? [];
+      const text = carriedText(placed(component), named.map(placed), makes.map(placed));
       const own = { members, text, parts: named.map((part) => part.name) };
       return {
         ...component,
-        carried: laid.has(component) ? { ...own, laysOut: true as const } : own,
+        carried: made.has(component) ? { ...own, made: true as const } : own,
       };
     }),
     files: files.sort((a, b) => (a.path < b.path ? -1 : Number(a.path > b.path))),

@@ -6,7 +6,8 @@
 // template reads an element or a copy by the name it gives it. A directive of the package an element
 // of the view makes runs its own code there, and what a part writes on its parent as it starts is
 // read there. A class whose view reads none of its members lays out the parts it holds from its
-// hook once its content is checked. Needs Chrome, Edge or Chromium; skips
+// hook once its content is checked, and one turns a copy its view draws that a query finds by a
+// token the copy's class gives. Needs Chrome, Edge or Chromium; skips
 // when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER } from '../../../checks/adapters/site.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { GRID, PAD, RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
+import { DIAL, GRID, PAD, RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawLive, stopDrawing } from '../../helpers/parity.ts';
 
@@ -219,6 +220,16 @@ test('a class whose view reads none of its members lays out the parts it holds f
     /<wd-cell[^>]* style="top: 0px;"[^>]*>.*<\/wd-cell><wd-cell[^>]* style="top: 10px;"/s,
     grid,
   );
+});
+
+test('a view query that asks for a token finds the copy its view draws whose class gives it: the class reads that copy and writes on its element', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(DIAL), noValues);
+  const [first] = componentOf(compiled, 'TinyDial').examples;
+  assert.ok(first, 'TinyDial has an example');
+  const dial = await drawLive(page, compiled, 'TinyDial', { ...first, code: '<TinyDial />' });
+  assert.match(dial, /<wd-needle[^>]* style="transform: rotate\(30deg\);"/, dial);
 });
 
 test('a part that registers with its parent as it starts is read by the parent: the copies draw again once their classes have started', async (t) => {

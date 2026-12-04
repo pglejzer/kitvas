@@ -230,12 +230,13 @@ function memberText(text: string, member: Member, chain: Shaped[], derived: bool
   return text.slice(span.start, span.end);
 }
 
+const PROVIDERS = /\bproviders\s*:\s*\[/u;
 const QUERIES = /\bqueries\s*:\s*\[/u;
 const VIEW_QUERIES = /\bviewQueries\s*:\s*\[/u;
 
 /** The lists of the framework's own static declaration of a class a copy keeps, by their name. */
 const KEPT_LISTS = [
-  { list: /\bproviders\s*:\s*\[/u, as: '$providers' },
+  { list: PROVIDERS, as: '$providers' },
   { list: QUERIES, as: '$queries' },
   { list: VIEW_QUERIES, as: '$viewQueries' },
 ];
@@ -264,18 +265,30 @@ function declaredOf(text: string, code: string, span: Span): string {
 }
 
 /**
- * The fields the content and view queries of the framework's declaration of a class fill: the
- * member at `span` of its code (strings masked) and its text.
+ * What each entry `key: …` of the lists `lists` of the framework's declaration of a class names, the
+ * member at `span` of its code (strings masked) and its text: a string's text, or a name's last part
+ * (`i1.Item` is `Item`). A list of names (a template's reference names) names nothing.
  */
-export function queriedIn(code: string, text: string, span: Span): string[] {
-  return [QUERIES, VIEW_QUERIES].flatMap((list) => {
+function namedBy(code: string, text: string, span: Span, lists: RegExp[], key: string): string[] {
+  const entry = new RegExp(String.raw`\b${key}\s*:\s*"?(?:${ID}\.)?(${ID})`, 'gu');
+  return lists.flatMap((list) => {
     const at = listAt(code, list, span.start, span.end);
     if (at === null) return [];
-    return [...text.slice(at.start, at.end).matchAll(/\bpropertyName\s*:\s*"([\w$]+)"/gu)].map(
-      ([, name = '']) => name,
-    );
+    return [...text.slice(at.start, at.end).matchAll(entry)].map(([, name = '']) => name);
   });
 }
+
+/** The fields the content and view queries of the framework's declaration of a class fill. */
+export const queriedIn = (code: string, text: string, span: Span): string[] =>
+  namedBy(code, text, span, [QUERIES, VIEW_QUERIES], 'propertyName');
+
+/** The class or token each content and view query of the framework's declaration asks for. */
+export const askedIn = (code: string, text: string, span: Span): string[] =>
+  namedBy(code, text, span, [QUERIES, VIEW_QUERIES], 'predicate');
+
+/** The token each provider of the framework's declaration of a class gives. */
+export const givenIn = (code: string, text: string, span: Span): string[] =>
+  namedBy(code, text, span, [PROVIDERS], 'provide');
 
 /**
  * The fields the input table of the framework's declaration of a class fills, whatever name each is

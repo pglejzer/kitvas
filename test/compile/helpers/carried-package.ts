@@ -7,8 +7,9 @@
 // its own unless it is given one, and counts the marks a query of the class it extends keeps. Views
 // holds classes that reach what their own views draw. A pad's view puts a directive of its package
 // on an element and binds that directive's inputs. A grid lays out the cells it holds from a hook,
-// though its view reads none of its members. The packages, the classes and their names are
-// invented.
+// though its view reads none of its members. A dial turns the needle its view draws, found by a
+// token the needle gives, though the needle's view reads none of its members. The packages, the
+// classes and their names are invented.
 
 import { declaration, drawn, packageOf } from './inline-package.ts';
 
@@ -406,4 +407,47 @@ export const GRID = packageOf(
     ),
   ],
   ['TinyCell', 'TinyGrid', 'TinyTally'],
+);
+
+/**
+ * A dial whose view draws a needle and a mark, and reads none of its members. Once drawn, the dial
+ * turns the needle a list view query finds by a token the needle gives as itself, by the needle's
+ * own angle. Neither the needle's view nor the mark's reads a member, and no query asks for the mark.
+ */
+export const DIAL = packageOf(
+  'wd-dial',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, InjectionToken, inject } from '@tiny/core';",
+    "const TINY_NEEDLE = new InjectionToken('TinyNeedle');",
+    declaration(
+      'class TinyNeedle',
+      'Component',
+      [
+        ...drawn('wd-needle', '<i class="wd-needle-tip"></i>'),
+        'providers: [{ provide: TINY_NEEDLE, useExisting: TinyNeedle }]',
+      ],
+      ['_element = inject(ElementRef);', 'angle = 30;'],
+    ),
+    declaration('class TinyMark', 'Component', drawn('wd-mark', '<b class="wd-mark-dot"></b>')),
+    declaration(
+      'class TinyDial',
+      'Component',
+      [
+        ...drawn(
+          'wd-dial',
+          '<div class="wd-dial-face"><wd-needle></wd-needle><wd-mark></wd-mark></div>',
+        ),
+        'viewQueries: [{ propertyName: "_needles", predicate: TINY_NEEDLE, descendants: true }]',
+      ],
+      [
+        '_needles;',
+        'ngAfterViewInit() {',
+        '  const needle = this._needles.last;',
+        "  needle._element.nativeElement.style.transform = 'rotate(' + needle.angle + 'deg)';",
+        '}',
+      ],
+    ),
+  ],
+  ['TinyNeedle', 'TinyMark', 'TinyDial'],
 );
