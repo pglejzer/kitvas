@@ -388,6 +388,7 @@ test("an answer that is not the contract's is refused whole", async () => {
     ['a refusal with no reason', withExample(2, noReason)],
     ['values that are no record', withExample(0, { ...drawn, values: ['plain'] })],
     ['a number JSON lacks', withExample(0, { ...drawn, values: { ratio: Number.NaN } })],
+    ['held whole other than true', withExample(0, { ...drawn, whole: false })],
     ['an example nobody asked for', withExample(1, { ...drawn, key: 'TinyOther.1' })],
     ['an example short', { ...good, examples: good.examples.slice(0, 2) }],
     ['the examples in another order', { ...good, examples: [...good.examples].reverse() }],
@@ -414,6 +415,17 @@ test('a drawn example and a refused one both come back, each under its key', asy
     ['TinyButton.2', 'drawn'],
     ['TinyListItem.1', 'refused'],
   ]);
+});
+
+test('an example the page held whole comes back held whole', async () => {
+  const stand = '<wd-list><wd-list-item data-kv-scope="TinyListItem">Mail</wd-list-item></wd-list>';
+  const whole = { key: 'TinyListItem.1', state: 'drawn', html: stand, values: {}, whole: true };
+  const { deps } = shop({ page: () => ({ state: 'returned', value: withExample(2, whole) }) });
+
+  const run = await referenceRun(deps, request());
+
+  assert.ok(run.state === 'ran');
+  assert.deepEqual(run.examples[2], whole);
 });
 
 test('the session is closed after a run and after a failure', async () => {

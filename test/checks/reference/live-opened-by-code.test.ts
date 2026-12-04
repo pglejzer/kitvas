@@ -11,8 +11,10 @@
 // it, as the compiler writes it: a directive that takes its template on a template its parent draws,
 // found by the mark on what it holds and read through that template; a part in a parent whose input
 // an attribute's text sets as the parent is made; a component holding the part it cannot start
-// without, or given by a reference the component its input needs. Needs Chrome, Edge or Chromium;
-// skips when none starts.
+// without, or given by a reference the component its input needs. A part that draws nothing where
+// its parent stands it, or has no element there, is held whole: its original is that parent with
+// it; one that draws there keeps its own element. Needs Chrome, Edge or Chromium; skips when none
+// starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -196,6 +198,20 @@ const EXAMPLES: Opened[] = [
     markup: `<wd-nav ${SCOPE_MARK}="TinyNav">Links</wd-nav>`,
     imports: imported('TinyNav'),
     reads: [],
+  },
+  // A part that draws nothing where it stands, in the book that draws its label.
+  {
+    key: 'TinyPage.1',
+    markup: `<wd-book><wd-page label="First" ${SCOPE_MARK}="TinyPage">Body</wd-page></wd-book>`,
+    imports: imported('TinyPage', 'TinyBook'),
+    reads: [asked('label')],
+  },
+  // A part its parent never puts in the page: it has no element where it stands.
+  {
+    key: 'TinyStage.1',
+    markup: `<wd-stages><wd-stage label="First" ${SCOPE_MARK}="TinyStage">Body</wd-stage></wd-stages>`,
+    imports: imported('TinyStage', 'TinyStages'),
+    reads: [asked('label')],
   },
 ];
 
@@ -403,4 +419,42 @@ test('a component given the component its input needs by a reference to one besi
     '<wd-nav><div class="wd-nav__links">Links</div></wd-nav>',
   );
   assert.deepEqual(found(ran, 'TinyNav.2'), { key: 'TinyNav.2', state: 'refused', why: NO_PANEL });
+});
+
+test('a part that draws nothing where it stands is held whole: its original is its parent with it, read on its own instance', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinyPage.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-book\b[\s\S]*<\/wd-book>$/);
+  assert.match(html, /<span class="wd-book__label">First<\/span>/);
+  assert.match(html, /<wd-page\b[^>]*data-kv-scope="TinyPage"[^>]*>Body<\/wd-page>/);
+  assert.deepEqual(values, { label: 'First' });
+});
+
+test('a part with no element where it stands is no longer refused: its original is its parent as drawn', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinyStage.1');
+  assert.equal(whole, true);
+  assert.match(
+    html,
+    /^<wd-stages\b[\s\S]*<span class="wd-stages__label">First<\/span>[\s\S]*<\/wd-stages>$/,
+  );
+  assert.doesNotMatch(html, /<wd-stage[\s>]/);
+  // No element of its own holds its instance: nothing is read.
+  assert.deepEqual(values, {});
+});
+
+test('a part that draws where it stands in its parent keeps its own element as its original', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  // The cell stands in its column, the label in its tab: each original is the part's own element
+  // (the tests above hold its markup).
+  for (const key of ['TinyCell.1', 'TinyTabLabel.1'])
+    assert.equal(drawn(ran, key).whole, undefined, key);
+  assert.match(drawn(ran, 'TinyCell.1').html, /^<wd-cell\b/);
 });

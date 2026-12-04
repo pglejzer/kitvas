@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { CompiledExample, CompiledOpen } from '../../../src/compile/index.ts';
 import type { KitCompiled } from '../../../src/kit/domain/compiled-entry.ts';
 import {
+  drawnOf,
   exampleKey,
   PACKAGE_SHEET,
   parseReference,
@@ -146,6 +147,40 @@ test('a drawn example becomes its original, inside its frame', () => {
   const framed = `${ROW_FRAME[0]}${drawnHtml('Row', 'Default')}${ROW_FRAME[1]}`;
   assert.equal(exampleIn(compiled, 'Row', 0).original, framed);
   assert.equal(fileIn(compiled, 'originals/Row.1.html'), `${framed}\n`);
+});
+
+/** Row as the run held it whole: the part it stood in, with the row inside. */
+const ROW_STAND = '<acme-grid><tr data-kv-scope="Row" class="pkg-row">Cell</tr></acme-grid>';
+
+/** The answer of `drawAll` with Row held whole. */
+function rowHeldWhole(): ReferenceRun {
+  const run = drawAll(kit());
+  if (run.state !== 'ran') throw new Error('drawAll always runs');
+  const examples = run.examples.map((each) =>
+    each.key === 'Row.1'
+      ? {
+          key: each.key,
+          state: 'drawn' as const,
+          html: ROW_STAND,
+          values: {},
+          whole: true as const,
+        }
+      : each,
+  );
+  return { ...run, examples };
+}
+
+test('an example held whole is its original as the run stood it, with no frame, and the record keeps that for the copy', () => {
+  const { compiled, record } = withReference(kit(), rowHeldWhole(), NOTHING_KEPT);
+  assert.equal(exampleIn(compiled, 'Row', 0).original, ROW_STAND);
+  assert.equal(fileIn(compiled, 'originals/Row.1.html'), `${ROW_STAND}\n`);
+  const markup = exampleIn(kit(), 'Row', 0).mount.markup;
+  assert.deepEqual(record?.examples['Row.1'], { by: 'package', markup, values: {}, whole: true });
+  // Read back, the record still says so, and the compiler is told so beside what it drew.
+  assert.deepEqual(parseReference(`${JSON.stringify(record, null, 2)}\n`), record);
+  const drawn = drawnOf(compiled, record);
+  assert.deepEqual(drawn?.('Row', 0), { html: ROW_STAND, values: {}, whole: true });
+  assert.deepEqual(drawn?.('Button', 0), { html: drawnHtml('Button', 'Primary'), values: {} });
 });
 
 test("an example the compiler could not draw gets the package's render and is compared", () => {

@@ -18,8 +18,11 @@ import { keptCalls } from './reads.ts';
 import { openedParts } from './view.ts';
 import { MEASURED_NOTE } from './view-fields.ts';
 
-/** What the package drew of one example: its original's text, and what its instance held. */
-export type Drawn = { html: string; values: Record<string, unknown> };
+/**
+ * What the package drew of one example: its original's text, and what its instance held; `whole`
+ * when the text is the parts the run stood it in, with it, as it draws nothing where it stands.
+ */
+export type Drawn = { html: string; values: Record<string, unknown>; whole?: true };
 
 /**
  * An example a copy is measured by: what it sets, the host tag it is drawn with (null for the

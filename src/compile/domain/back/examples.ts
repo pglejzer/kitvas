@@ -1,13 +1,20 @@
 // The examples the compiler writes alone: the component at rest, each other tag of its host, then
 // one for each value its look reads. Each has the JSX for the kit, its mount for a run of the real
 // package, and, where nothing it reads is a guess, its original. A table part stands in the table
-// HTML keeps it in, on both sides.
+// HTML keeps it in, on both sides; a part the run held whole stands in the parts it stood in.
 
 import { type IrComponent, OPEN_PROP } from '../ir.ts';
 import { literal } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
-import { type CompiledMount, type Given, mountOf, partsGiven, partsHeld } from './mount.ts';
+import {
+  type CompiledMount,
+  type Given,
+  mountOf,
+  partsGiven,
+  partsHeld,
+  standsIn,
+} from './mount.ts';
 import type { Catalog } from './names.ts';
 import { label, lookProps, propNames, slotProp } from './names.ts';
 import type { Filled } from './original.ts';
@@ -26,7 +33,7 @@ export type Example = {
   code: string;
   /**
    * The components the code names: the component, then each part its content is made of, then the
-   * part a parent gives it.
+   * part a parent gives it, then each part it stands in when the run held it whole.
    */
   imports: string[];
   /** The original's HTML, or null with the reason it could not be written. */
@@ -160,7 +167,8 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
  * made of its parts (`partsHeld`) holds each, at rest, in its slot. One a parent of the package
  * fills with a part (`partsGiven`: three, or the one it cannot start without) holds them in place
  * of its text, each with its own; one that draws rows from definitions holds the rows its run
- * draws, written out in the slots of their outlets (`rowsWritten`).
+ * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
+ * whole (`Drawn.whole`) stands in the parts its mount stands in (`standsIn`), as its original does.
  */
 export function examplesOf(
   component: IrComponent,
@@ -232,13 +240,17 @@ export function examplesOf(
     const element = shown === '' ? `<${name}${props} />` : `<${name}${props}>${shown}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
+    // Held whole by the run, its original is the parts it stood in: the copy stands in them too.
+    const around = theirs?.whole ? standsIn(component, all) : [];
+    const stood = around.reduce((inner, part) => `<${part.name}>${inner}</${part.name}>`, element);
     return {
       title,
-      code: placed(shownAs, element),
+      code: around.length === 0 ? placed(shownAs, element) : stood,
       imports: [
         name,
         ...holds.map(({ part }) => part.name),
         ...(rows?.imports ?? (byParent === null ? [] : [byParent.part.name])),
+        ...around.map((part) => part.name),
       ],
       original: split || original.html === null ? null : placed(shownAs, original.html),
       notCompared: split

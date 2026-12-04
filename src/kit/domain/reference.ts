@@ -13,12 +13,15 @@ export const REFERENCE_FILE = 'reference.json';
 /** The style text the framework put in the page, as it stood there. */
 export const PACKAGE_SHEET = 'originals/package.css';
 
-/** For each example, by its key (`<Name>.<n>`), in the kit's order: who drew its original. */
+/**
+ * For each example, by its key (`<Name>.<n>`), in the kit's order: who drew its original; `whole`
+ * when the package's is the whole stand the run held the part in, which its copy stands in too.
+ */
 export type ReferenceRecord = {
   source: { package: string; version: string };
   examples: Record<
     string,
-    | { by: 'package'; markup: string; values: Record<string, unknown> }
+    | { by: 'package'; markup: string; values: Record<string, unknown>; whole?: true }
     | { by: 'compiler'; why: string }
   >;
 };
@@ -30,7 +33,8 @@ const isText = (value: unknown): value is string => typeof value === 'string';
 function entryOf(value: unknown): Entry | undefined {
   if (!isRecord(value)) return undefined;
   if (value.by === 'package' && isText(value.markup) && isRecord(value.values)) {
-    return { by: 'package', markup: value.markup, values: value.values };
+    const whole = value.whole === true ? { whole: true as const } : {};
+    return { by: 'package', markup: value.markup, values: value.values, ...whole };
   }
   if (value.by === 'compiler' && isText(value.why)) return { by: 'compiler', why: value.why };
   return undefined;
@@ -98,11 +102,13 @@ function fromRun(compiled: KitCompiled, run: Extract<ReferenceRun, { state: 'ran
     if (answer === undefined) return [];
     if (answer.state === 'refused') return [{ key, entry: { by: 'compiler', why: answer.why } }];
     const [before, after] = example.mount.frame;
-    const original = `${before}${answer.html}${after}`;
+    // The whole stand stands in the page as the run mounted it: no frame around it.
+    const original = answer.whole ? answer.html : `${before}${answer.html}${after}`;
     const issue = originalIssue(original);
     if (issue !== undefined) return [{ key, entry: { by: 'compiler', why: issue } }];
     const { markup } = example.mount;
-    return [{ key, original, entry: { by: 'package', markup, values: answer.values } }];
+    const whole = answer.whole ? { whole: answer.whole } : {};
+    return [{ key, original, entry: { by: 'package', markup, values: answer.values, ...whole } }];
   });
 }
 
@@ -199,8 +205,8 @@ export function withReference(
 
 /**
  * What the package drew of each example, by component and index from 0, as `withReference` left
- * the kit: the original, and what the instance held. Undefined when it drew no component whole:
- * every example of it, and at least one.
+ * the kit: the original, what the instance held, and whether the run held it whole. Undefined when
+ * it drew no component whole: every example of it, and at least one.
  */
 export function drawnOf(
   compiled: KitCompiled,
@@ -210,7 +216,8 @@ export function drawnOf(
   for (const { key, example } of keyed(compiled)) {
     const entry = record?.examples[key];
     if (entry?.by === 'package' && example.original !== null) {
-      drawn.set(key, { html: example.original, values: entry.values });
+      const whole = entry.whole ? { whole: entry.whole } : {};
+      drawn.set(key, { html: example.original, values: entry.values, ...whole });
     }
   }
   const whole = compiled.components.some(

@@ -253,8 +253,25 @@ function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): Up | nul
 }
 
 /**
- * `markup`, the example of `component`, wrapped in each part it stands in (`upOf` after the first),
- * three deep at most, with the classes those use. Each part is given what a parent of the package
+ * The parts an example of `component` stands in, the one inside first: the part its stand names,
+ * then each that one stands in (`upOf`), three deep at most.
+ */
+export function standsIn(
+  component: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+): IrComponent[] {
+  const parts: IrComponent[] = [];
+  let part = all.get(component.stand.inside ?? '');
+  while (part !== undefined && parts.length < DEEPEST) {
+    parts.push(part);
+    part = upOf(part, all)?.part;
+  }
+  return parts;
+}
+
+/**
+ * `markup`, the example of `component`, wrapped in each part it stands in (`standsIn`), with the
+ * classes those use. Each part is given what a parent of the package
  * gives it (`fedOf`; no item when the one inside it is the row drawn only when the list is empty),
  * a text in each attribute that names one of its inputs (`namesOf`) and the components its inputs
  * take (`referred`); it holds the part its class cannot start without (`requires`), unless that is
@@ -273,10 +290,7 @@ function wrapped(
   const after = new Map(beside.map((one): [string, IrComponent] => [one.name, one]));
   let shown = markup;
   let inner = component.name;
-  const inside = all.get(component.stand.inside ?? '');
-  let up: Up | null = inside === undefined ? null : { part: inside, definition: null };
-  for (let depth = 0; up !== null && depth < DEEPEST; depth += 1) {
-    const { part } = up;
+  for (const part of standsIn(component, all)) {
     const next = upOf(part, all);
     const own = { name: inner, markup: shown };
     const rows = rowsMarkup(part, all, part.host.tags[0] ?? 'div', own);
@@ -303,7 +317,6 @@ function wrapped(
     if (next?.definition) uses.push(next.definition);
     for (const one of refers.beside) after.set(one.name, one);
     inner = part.name;
-    up = next;
   }
   const others = [...after.values()];
   const named = others.map((one) => elementOf(one, '', ` #${referenceOf(one.name)}`));

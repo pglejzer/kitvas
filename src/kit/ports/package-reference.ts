@@ -21,9 +21,19 @@ export type ReferenceRequest = {
   examples: ReferenceExample[];
 };
 
-/** An example the package drew, with each value it could read, or the package's reason it did not. */
+/**
+ * An example the package drew, with each value it could read, or the package's reason it did not.
+ * `whole`: the part draws nothing where it stands, or has no element there, so `html` is the whole
+ * stand, the parts the run stood it in with it.
+ */
 export type ReferenceDrawn =
-  | { key: string; state: 'drawn'; html: string; values: Record<string, unknown> }
+  | {
+      key: string;
+      state: 'drawn';
+      html: string;
+      values: Record<string, unknown>;
+      whole?: true | undefined;
+    }
   | { key: string; state: 'refused'; why: string };
 
 /** The answer of a run, or why the run did not happen. */

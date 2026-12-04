@@ -7,8 +7,9 @@
 // of steps is kept in a list that is no array, each step's kind in a signal. A month gives the day
 // it draws a cell its own class works out. A tab draws the label it is given, a directive that takes
 // its template, where its own element stands. A cell reads its column's name as it is made. A field
-// throws once its content holds no control, and a nav once its view starts with no panel given.
-// Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
+// throws once its content holds no control, and a nav once its view starts with no panel given. A
+// page draws nothing where it stands, its book drawing its label above it; a stage stands nowhere,
+// its stages drawing only its label and never the stage itself. Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
 import { tempProject } from '../../../render/helpers/temp-project.ts';
@@ -324,7 +325,45 @@ class TinyNav {
   )}
 }
 
-export { TinyCell, TinyChoices, TinyColumn, TinyDay, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPicker, TinyPickerField, TinyPickerPanel, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster };
+class TinyPage {
+  label = '';
+  ${declared(
+    'TinyPage',
+    version,
+    'wd-page',
+    '<ng-content></ng-content>',
+    "\n    inputs: { label: 'label' },\n    styles: ['wd-page { display: none; }'],",
+  )}
+}
+
+class TinyBook {
+  pages = undefined;
+  ${declared(
+    'TinyBook',
+    version,
+    'wd-book',
+    '<div class="wd-book__head">@for (page of pages ?? []; track page) {<span class="wd-book__label">{{ page.label }}</span>}</div><ng-content></ng-content>',
+    "\n    queries: [{ propertyName: 'pages', predicate: TinyPage }],",
+  )}
+}
+
+class TinyStage {
+  label = '';
+  ${declared('TinyStage', version, 'wd-stage', '<ng-content></ng-content>', "\n    inputs: { label: 'label' },")}
+}
+
+class TinyStages {
+  stages = undefined;
+  ${declared(
+    'TinyStages',
+    version,
+    'wd-stages',
+    '@for (stage of stages ?? []; track stage) {<span class="wd-stages__label">{{ stage.label }}</span>}',
+    "\n    queries: [{ propertyName: 'stages', predicate: TinyStage }],",
+  )}
+}
+
+export { TinyBook, TinyCell, TinyChoices, TinyColumn, TinyDay, TinyField, TinyInput, TinyMonth, TinyNav, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyToastShell, TinyToastText, TinyToaster };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

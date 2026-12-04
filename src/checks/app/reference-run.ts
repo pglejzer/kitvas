@@ -57,6 +57,7 @@ const DrawnSchema = z.union([
     state: z.literal('drawn'),
     html: z.string(),
     values: z.record(z.string(), z.json()),
+    whole: z.literal(true).optional(),
   }),
   z.strictObject({ key: z.string(), state: z.literal('refused'), why: z.string() }),
 ]);
