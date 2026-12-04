@@ -4,6 +4,7 @@
 // statement at a time, so a statement that fails loses only what it may set on the instance.
 
 import { HOOKS } from './framework.ts';
+import type { Module } from './module.ts';
 import { closing, ID, pieces, type Span } from './script.ts';
 
 /** The hooks the framework calls: each runs one statement at a time. */
@@ -117,6 +118,23 @@ export function effectsIn(code: string, chain: Shaped[]): string[] {
   };
   visit(code);
   return [...found].sort();
+}
+
+/** A member written on an instance other than the code's own: `a.b = …`, not `this.b = …`. */
+const WRITTEN = new RegExp(String.raw`(?<!\bthis\s*)\.\s*(${ID})\s*=(?![=>])`, 'gu');
+
+/**
+ * Each field the classes of `modules` write on an instance they hold, not on their own: the way a
+ * part writes its parent's field or a trigger its panel's. Such a field is filled by code.
+ */
+export function writtenIn(modules: Module[]): Set<string> {
+  return new Set(
+    modules.flatMap((module) =>
+      [...module.declared.values()]
+        .filter((one) => one.kind === 'class')
+        .flatMap((one) => [...one.code.matchAll(WRITTEN)].map(([, name = '']) => name)),
+    ),
+  );
 }
 
 const READ_ON_THIS = new RegExp(String.raw`\bthis\s*\.\s*(${ID})`, 'gu');

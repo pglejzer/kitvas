@@ -23,6 +23,7 @@ import {
   readsIn,
   type Shaped,
   shapeOf,
+  writtenIn,
 } from './rewrite.ts';
 import { closing, ID, listed, masked, namesIn } from './script.ts';
 
@@ -239,16 +240,18 @@ export function carriedOf(
   /** Whether no name the code reads in the module `key` is one that cannot be carried. */
   const readsCarried = (key: string, code: string): boolean =>
     [...namesIn(code)].every((name) => resolve(key, name).kind !== 'absent');
+  const written = writtenIn([...built].flatMap((at) => readOf(at)?.module ?? []));
 
   /**
    * The open members of a component its class's code answers. Only a class of a module that imports
    * the framework as a build writes it is read: there each name its code reads is declared, taken
    * from a module, or the page's own. A field with no first value holds what code gives it: it is
-   * answered only when the code of its class (or a class it extends) does, or a content or view
-   * query of its class (the runtime gives it the copies drawn inside, or what its view draws), not
-   * a parent; and a member that reads such a field, however far, is not answered either. A name the
-   * template gives an element is answered by the element, or the copy drawn there, as the framework
-   * reads it ahead of a member.
+   * answered only when the code of its class (or a class it extends) does, or code of another class
+   * writes it on an instance it holds (`written`: with no such class, it stays undefined, as in the
+   * package), or a content or view query of its class (the runtime gives it the copies drawn
+   * inside, or what its view draws); and a member that reads such a field, however far, is not
+   * answered either. A name the template gives an element is answered by the element, or the copy
+   * drawn there, as the framework reads it ahead of a member.
    */
   const membersOf = (component: IrComponent): string[] => {
     const key = keyOf(0, component.origin.file);
@@ -257,7 +260,7 @@ export function carriedOf(
     const { chain, whole } = chainOf(key, own);
     if (!whole) return [];
     const shapes = chain.map(({ shaped }) => shaped);
-    const assigned = new Set(shapes.flatMap((shaped) => effectsIn(shaped.code, shapes)));
+    const assigned = new Set([...written, ...shapes.flatMap((one) => effectsIn(one.code, shapes))]);
     const inputs = new Set([
       ...component.props.map((prop) => prop.source),
       ...chain.flatMap(({ shaped }) =>
@@ -273,7 +276,7 @@ export function carriedOf(
           .flatMap((one) => queriedIn(shaped.code, text, one.span)),
       ),
     );
-    // The fields something outside the class fills: no first value, no input, no query, no code.
+    // The fields something outside the package's code fills: no first value, input, query or code.
     const outside = new Set(
       shapes.flatMap((shaped) =>
         shaped.members

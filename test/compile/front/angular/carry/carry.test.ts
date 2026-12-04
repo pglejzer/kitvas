@@ -118,6 +118,92 @@ test('a member that reads an input bound under another name or an aria-named one
   assert.deepEqual([...(dock.carried?.members ?? [])].sort(), ['_caption', '_target']);
 });
 
+/** A tip's panel, and the trigger that makes one and writes its fields on it. */
+const TIP = irOfPackage(
+  packageOf(
+    'wd-tip',
+    [
+      "import * as i0 from '@tiny/core';",
+      declaration(
+        'class TinyTipPanel',
+        'Component',
+        drawn(
+          'wd-tip-panel',
+          '<span class="wd-tip" [attr.data-label]="label" [attr.data-note]="_note">{{ _wait() }}{{ _noted() }}</span>',
+        ),
+        [
+          'label;',
+          '_delay;',
+          '_note;',
+          '_wait() {',
+          '  const delay = this._delay;',
+          '  return delay;',
+          '}',
+          '_noted() {',
+          '  const note = this._note;',
+          '  return note;',
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyTip',
+        'Directive',
+        ['selector: "[wdTip]"'],
+        [
+          '_panel;',
+          'show(value) {',
+          '  this._panel = new TinyTipPanel();',
+          '  this._panel.label = value;',
+          '  this._panel._delay = 2;',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyTipPanel', 'TinyTip'],
+  ),
+);
+
+test('a field another class of the package writes on an instance it holds is filled by code: it is carried, and so is a member that reads it', () => {
+  const panel = componentIn(TIP, 'TinyTipPanel');
+  const open = new Set(panel.open.map((entry) => entry.name));
+  for (const name of ['label', '_wait']) assert.ok(open.has(name), `${name} is open`);
+  const carried = new Set(panel.carried?.members);
+  for (const name of ['label', '_wait']) assert.ok(carried.has(name), `${name} is carried`);
+});
+
+test('a field nothing in the package writes still stays open, and so does its reader', () => {
+  const panel = componentIn(TIP, 'TinyTipPanel');
+  const open = new Set(panel.open.map((entry) => entry.name));
+  for (const name of ['_note', '_noted']) assert.ok(open.has(name), `${name} is open`);
+  assert.deepEqual([...(panel.carried?.members ?? [])].sort(), ['_wait', 'label']);
+});
+
+test("a part that injects its parent and writes the parent's field fills that field", () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { inject } from '@tiny/core';",
+    declaration(
+      'class TinyPair',
+      'Component',
+      drawn('wd-pair', '<span class="wd-pair" [attr.data-empty]="_empty()"></span>'),
+      ['_first;', '_empty() {', '  const first = this._first;', '  return !first;', '}'],
+    ),
+    declaration(
+      'class TinyPairStart',
+      'Directive',
+      ['selector: "[wdPairStart]"'],
+      ['_parent = inject(TinyPair);', 'constructor() {', '  this._parent._first = this;', '}'],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-pair', lines, ['TinyPair', 'TinyPairStart']));
+  const pair = componentIn(ir, 'TinyPair');
+  assert.ok(
+    pair.open.some((entry) => entry.name === '_empty'),
+    '_empty is open',
+  );
+  assert.deepEqual(pair.carried?.members, ['_empty']);
+});
+
 test('a field a content query of its class fills is carried, and the class keeps its queries and providers', () => {
   const ir = irOfPackage(RAIL);
   assert.deepEqual(componentIn(ir, 'TinyRail').carried?.members, ['_count']);
