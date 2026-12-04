@@ -134,7 +134,8 @@ export function carriedOf(
   );
   const fromTaken = (key: string, from: string, name: string, depth: number): Found => {
     const at = target(key, from);
-    if (at === 'core') return CARRIED_NAMES.has(name) ? { kind: 'framework', name } : ABSENT;
+    if (at === 'core')
+      return name === '*' || CARRIED_NAMES.has(name) ? { kind: 'framework', name } : ABSENT;
     if (at === undefined && asInstalled.has(packageNamed(from)))
       return { kind: 'installed', from, name };
     return at === undefined || name === '*' ? ABSENT : exported(at, name, depth + 1);
@@ -411,9 +412,10 @@ export function carriedOf(
     const takes = new Map<string, string[]>();
     for (const [local, { key: from, name }] of own.imports)
       takes.set(from, [...(takes.get(from) ?? []), local === name ? name : `${name} as ${local}`]);
-    const framework = [...own.framework].map(([local, name]) =>
-      local === name ? name : `${name} as ${local}`,
-    );
+    // The framework's namespace is the stand-ins' module as a whole.
+    const named = [...own.framework].filter(([, name]) => name !== '*');
+    const whole = [...own.framework].filter(([, name]) => name === '*').map(([local]) => local);
+    const framework = named.map(([local, name]) => (local === name ? name : `${name} as ${local}`));
     const declared = [...(texts.get(key)?.values() ?? [])].sort((a, b) => a.at - b.at);
     const lines = [
       `// Carried by kitvas from ${packs[read?.pack ?? 0]?.name ?? ''}, ${read?.file ?? ''}: the package's own code as a copy runs it.`,
@@ -421,6 +423,7 @@ export function carriedOf(
       ...(framework.length === 0
         ? []
         : [`import { ${framework.join(', ')} } from '${relative(path, FRAMEWORK_PATH)}';`]),
+      ...whole.map((local) => `import * as ${local} from '${relative(path, FRAMEWORK_PATH)}';`),
       ...[...takes].map(
         ([from, names]) => `import { ${names.join(', ')} } from '${relative(path, pathOf(from))}';`,
       ),

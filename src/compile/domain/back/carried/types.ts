@@ -30,6 +30,12 @@ export declare function asParent(instance: object | null, element: ReactElement)
 /** What a slot of a copy's view draws, as the content of the copy's instance. */
 export declare function projected(instance: object | null, value: ReactNode): ReactNode;
 
+/** The parts a copy keeps, drawn off the page as the content of the copy's instance. */
+export declare function apart(instance: object | null, children: ReactNode): ReactNode;
+
+/** The items a copy reads for the parts it keeps: each reads its part's instance once its class keeps it. */
+export declare function keptBy<T>(instance: object | null, member: string, items: T[]): T[];
+
 /** The mark of an element of the copy's view the template names: where its class finds it. */
 export declare function refer(
   instance: object | null,

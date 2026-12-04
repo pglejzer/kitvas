@@ -35,7 +35,9 @@ export const HOOKS = {
 
 /**
  * The framework's values a class reads at their defaults, its zone, which runs what it is given at
- * once, inside it or outside, its renderer's listener, which is the element's own, two functions
+ * once, inside it or outside, its renderer's listener, which is the element's own, what runs after
+ * the next drawing (a function, or its phases in order, each given what the one before returned)
+ * once the drawing is done, a throw ending only that work as the framework's does, two functions
  * that only pass on, and a forward reference, worked out where it is read.
  */
 const OWN = [
@@ -43,6 +45,7 @@ const OWN = [
   "export const LOCALE_ID = new Token('LOCALE_ID', { factory: () => 'en-US' });",
   "export const NgZone = new Token('NgZone', { factory: () => ({ run: (work) => work(), runOutsideAngular: (work) => work() }) });",
   "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard) => { target.addEventListener(name, heard); return () => target.removeEventListener(name, heard); } }) });",
+  "export const afterNextRender = (work) => { const later = setTimeout(() => { try { if (typeof work === 'function') return work(); let value; for (const phase of ['earlyRead', 'write', 'mixedReadWrite', 'read']) if (work[phase]) value = work[phase](value); } catch {} }, 0); return { destroy: () => clearTimeout(later) }; };",
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',
   'export const untracked = (read) => read();',

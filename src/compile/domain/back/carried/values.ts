@@ -1,6 +1,7 @@
 // The framework's values as the class runtime (`runtime.ts`) gives them to carried code: a value
-// read by calling it (a signal, an input, a model) and what a class emits (an output). Part of the
-// runtime's one script: `markRead` and `changed` are the runtime's.
+// read by calling it (a signal, an input, a model), what a class emits (an output) as a stream a
+// library of streams takes and pipes through its operators, and an input's text read as a switch or
+// a number. Part of the runtime's one script: `markRead` and `changed` are the runtime's.
 
 /** The framework's values, a part of the class runtime's script. */
 export const VALUES = `const SIGNAL = Symbol('signal');
@@ -73,9 +74,77 @@ given.required = (options) => settable(UNSET, options?.transform, false);
 export const twoWay = (initial) => settable(initial, undefined, true);
 twoWay.required = () => settable(UNSET, undefined, true);
 
+/**
+ * A stream as a library of streams takes one: itself under the interop key, and piped through its
+ * operators, each of which lifts it (lift) to a stream that hands each subscriber to the operator
+ * with this one, as the library's own streams do.
+ */
+class Stream {
+  ['@@observable']() {
+    return this;
+  }
+  lift(operator) {
+    return new Lifted(this, operator);
+  }
+  pipe(...operators) {
+    return operators.reduce((source, operator) => operator(source), this);
+  }
+}
+
+class Lifted extends Stream {
+  constructor(source, operator) {
+    super();
+    this.source = source;
+    this.operator = operator;
+  }
+  subscribe(observer) {
+    const subscriber = subscriberOf(observer);
+    subscriber.add(this.operator.call(subscriber, this.source));
+    return subscriber;
+  }
+}
+
+/**
+ * An observer (a function, or what has next, error and complete) as the subscriber an operator is
+ * handed, which the library takes as one of its own: it passes on what it is sent until it ends, and
+ * then ends what was added to it.
+ */
+function subscriberOf(observer) {
+  const to = typeof observer === 'function' ? { next: observer } : (observer ?? {});
+  const ends = [];
+  const subscriber = {
+    closed: false,
+    next(value) {
+      if (!subscriber.closed) to.next?.(value);
+    },
+    error(error) {
+      if (!subscriber.closed) to.error?.(error);
+      subscriber.unsubscribe();
+    },
+    complete() {
+      if (!subscriber.closed) to.complete?.();
+      subscriber.unsubscribe();
+    },
+    add(end) {
+      if (end) ends.push(end);
+    },
+    remove() {},
+    unsubscribe() {
+      if (subscriber.closed) return;
+      subscriber.closed = true;
+      for (const end of ends) {
+        if (typeof end === 'function') end();
+        else end.unsubscribe();
+      }
+    },
+  };
+  return subscriber;
+}
+
 /** What a class emits: the copy's callback prop hears it, and each that subscribes. */
-export class Emitter {
+export class Emitter extends Stream {
   constructor() {
+    super();
     this.listeners = [];
     this[TO] = null;
   }
@@ -85,10 +154,6 @@ export class Emitter {
   }
   next(value) {
     this.emit(value);
-  }
-  /** What a library of streams asks of a value it takes as one (the interop key): the emitter itself. */
-  ['@@observable']() {
-    return this;
   }
   subscribe(next) {
     const listen = typeof next === 'function' ? next : (value) => next?.next?.(value);
@@ -100,4 +165,9 @@ export class Emitter {
     };
   }
 }
-export const sender = () => new Emitter();`;
+export const sender = () => new Emitter();
+
+/** An input's text as a switch, and as a number. */
+export const flag = (value) => (typeof value === 'boolean' ? value : value !== null && value !== undefined && value !== 'false');
+export const count = (value, fallback = Number.NaN) =>
+  !Number.isNaN(Number.parseFloat(value)) && !Number.isNaN(Number(value)) ? Number(value) : fallback;`;

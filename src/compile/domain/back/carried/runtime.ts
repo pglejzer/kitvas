@@ -20,6 +20,7 @@ import { VIEW_QUERIES } from './view-queries.ts';
 const HEAD = [
   '// Written by the compiler on every run; do not edit.',
   "import { cloneElement, createContext, createElement, useContext, useLayoutEffect, useRef, useState } from 'react';",
+  "import { createPortal } from 'react-dom';",
 ];
 
 /** The class runtime's script, written once into a kit whose copies carry a class. */
@@ -303,11 +304,6 @@ export function after(run) {
   return { destroy() {} };
 }
 
-/** An input's text as a switch, and as a number. */
-export const flag = (value) => (typeof value === 'boolean' ? value : value !== null && value !== undefined && value !== 'false');
-export const count = (value, fallback = Number.NaN) =>
-  !Number.isNaN(Number.parseFloat(value)) && !Number.isNaN(Number(value)) ? Number(value) : fallback;
-
 const guarded = (work) => {
   try {
     work();
@@ -322,12 +318,12 @@ function run(instance, name, args) {
 }
 
 /**
- * The copy's props given to the instance, each that changed, then the changes hook. A prop never
- * takes the place of a method of its class (the copy's own prop of its open state may share one's name).
+ * The copy's props given to the instance (a copy as its drawn instance, drawnCopy), each that changed, then the changes
+ * hook. A prop never takes the place of a method of its class (the copy's own prop of its open state may share one's name).
  */
 function giveInputs(holder, inputs, first) {
   const changes = {};
-  for (const [name, value] of Object.entries(inputs)) {
+  for (const [name, value] of Object.entries(inputs).map(([key, given]) => [key, drawnCopy(given)])) {
     if (value === undefined || (!first && Object.is(holder.last[name], value))) continue;
     changes[name] = { previousValue: holder.last[name], currentValue: value, firstChange: first, isFirstChange: () => first };
     holder.last[name] = value;

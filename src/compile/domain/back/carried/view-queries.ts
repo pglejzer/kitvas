@@ -18,14 +18,18 @@ function handleOf(node) {
   return handles.get(node);
 }
 
-/** The mark of an element of the copy's view the template names: where its class finds it. */
+/**
+ * The mark of an element of the copy's view the template names: where its class finds it. Only one
+ * on the page is new to its queries: one off it is never found (marked), and is marked again on each
+ * drawing, which would draw the copies again without end.
+ */
 export function refer(instance, name) {
   const holder = instance === null ? undefined : kept.get(instance);
   if (holder === undefined) return undefined;
   return (node) => {
     if (node === null) return;
     const nodes = holder.refs.get(name) ?? new Set();
-    if (!nodes.has(node)) holder.fresh = true;
+    if (!nodes.has(node) && node.isConnected) holder.fresh = true;
     holder.refs.set(name, nodes.add(node));
   };
 }

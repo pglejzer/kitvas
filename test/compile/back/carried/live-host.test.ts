@@ -7,7 +7,9 @@
 // of the view makes runs its own code there, where a view query of the class finds it, and what a
 // part writes on its parent as it starts is read there. A class whose view reads none of its members
 // lays out the parts it holds from its hook once its content is checked, and one turns a copy its
-// view draws that a query finds by a token the copy's class gives. Needs Chrome, Edge or Chromium;
+// view draws that a query finds by a token the copy's class gives. A copy that keeps the parts it is
+// given draws what its class writes on their instances, runs their methods on those instances, and
+// is not drawn again without end by a part off the page. Needs Chrome, Edge or Chromium;
 // skips when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
@@ -16,11 +18,22 @@ import { after, type TestContext, test } from 'node:test';
 import { createPlaywrightBrowser } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
 import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
+import type { PackageSource } from '../../../../src/compile/ports/source.ts';
 import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER } from '../../../checks/adapters/site.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { DIAL, GRID, PAD, RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
+import {
+  DIAL,
+  GRID,
+  PAD,
+  PIPED_TABS,
+  RAIL,
+  SHELL,
+  STEPS,
+  TABS,
+  VIEWS,
+} from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawLive, stopDrawing } from '../../helpers/parity.ts';
 
@@ -232,6 +245,68 @@ test('a view query that asks for a token finds the copy its view draws whose cla
   assert.match(dial, /<wd-needle[^>]* style="transform: rotate\(30deg\);"/, dial);
 });
 
+/** The tabs of `source` drawn with two tabs: the second label marked picked, and no tab on the page. */
+async function picksTheSecond(page: BrowserSession, source: PackageSource): Promise<void> {
+  const compiled = describeIr(irOfPackage(source), noValues);
+  const [first] = componentOf(compiled, 'TinyTabs').examples;
+  assert.ok(first, 'TinyTabs has an example');
+  const tabs = await drawLive(page, compiled, 'TinyTabs', {
+    ...first,
+    code: '<TinyTabs><TinyTab label="One">First</TinyTab><TinyTab label="Two">Second</TinyTab></TinyTabs>',
+    imports: ['TinyTab'],
+  });
+  assert.match(
+    tabs,
+    /<span class="wd-tabs-label">One<\/span><span class="wd-tabs-label wd-tabs-label-picked">Two<\/span>/,
+    tabs,
+  );
+  assert.doesNotMatch(tabs, /<wd-tab[\s>]|First|Second/, tabs);
+}
+
+test('a copy that keeps the parts it is given draws what its class writes on their instances, and draws no part on the page', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  await picksTheSecond(page, TABS);
+});
+
+test("a class that pipes its list's changes through an operator made as a library of streams makes one hears them", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  await picksTheSecond(page, PIPED_TABS);
+});
+
+/** The steps drawn with three steps, once the second head is pressed. */
+async function drawnSteps(page: BrowserSession): Promise<string> {
+  const compiled = describeIr(irOfPackage(STEPS), noValues);
+  const [first] = componentOf(compiled, 'TinySteps').examples;
+  assert.ok(first, 'TinySteps has an example');
+  return drawLive(page, compiled, 'TinySteps', {
+    ...first,
+    code: '<TinySteps><TinyStep label="One" /><TinyStep label="Two" /><TinyStep label="Three" /></TinySteps>',
+    imports: ['TinyStep'],
+  });
+}
+
+test("each kept part stands once in its class's list, in drawn order, though the class it extends queries it too; a pressed head runs its part's method on that part's own instance", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const steps = await drawnSteps(page);
+  const heads = [
+    ...steps.matchAll(/<button class="([^"]*)"[^>]*? data-at="(\d+)"[^>]*>(\w+)<\/button>/g),
+  ].map(([, classes = '', at = '', label = '']) =>
+    [label, at, classes.includes('wd-steps-head-on') ? 'on' : 'off'].join(' '),
+  );
+  assert.deepEqual(heads, ['One 1 off', 'Two 2 on', 'Three 3 off'], steps);
+});
+
+test('a kept part off the page whose view names an element its class asks for never draws the copies again without end', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const steps = await drawnSteps(page);
+  const drawings = Number(/data-drawn="(\d+)"/.exec(steps)?.[1]);
+  assert.ok(drawings > 0 && drawings < 10, `the steps were drawn ${drawings} times`);
+});
+
 test('a part that registers with its parent as it starts is read by the parent: the copies draw again once their classes have started', async (t) => {
   const page = await opened(t);
   if (page === undefined) return;
@@ -359,6 +434,47 @@ test("a listener a class adds through the framework's renderer hears what its el
   assert.ok(first, 'TinyHeard has an example');
   const heard = await drawLive(page, compiled, 'TinyHeard', { ...first, code: '<TinyHeard />' });
   assert.match(heard, /<wd-heard[^>]* class="[^"]*\bwd-heard-on\b/, heard);
+});
+
+test('what a class asks the framework to run after its next drawing runs then, a function or its phases in order', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-later',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { ElementRef, afterNextRender, inject } from '@tiny/core';",
+          declaration(
+            'class TinyLater',
+            'Component',
+            drawn('wd-later', '<i class="wd-later-mark" [attr.data-at]="_at()"></i>'),
+            [
+              '_host = inject(ElementRef).nativeElement;',
+              'ngOnInit() {',
+              "  afterNextRender(() => this._host.classList.add('wd-later-run'));",
+              '  afterNextRender({',
+              "    write: () => 'phased',",
+              "    read: (written) => this._host.classList.add('wd-later-' + written),",
+              '  });',
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyLater'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyLater').examples;
+  assert.ok(first, 'TinyLater has an example');
+  const later = await drawLive(page, compiled, 'TinyLater', { ...first, code: '<TinyLater />' });
+  assert.match(later, /<wd-later[^>]* class="[^"]*\bwd-later-run\b[^"]*\bwd-later-phased\b/, later);
 });
 
 test('a view query that asks for a directive of the package finds the one an element of its view makes: the class reads it', async (t) => {

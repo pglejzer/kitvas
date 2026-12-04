@@ -76,9 +76,11 @@ const KEPT = '$kept';
  * the part's default where a child leaves one, its own template of its content as the children it
  * is given, its index as its place among them, and each other member every part held alike in the
  * package's own render. Then each member the part computes from the component, worked out on the
- * part (`KEPT_ITEM`) with the component's own props. Null for any other component.
+ * part (`KEPT_ITEM`) with the component's own props. Where the copy makes its class (`made`, the
+ * local of its instance; null when it makes none), each item reads the part's instance its class
+ * keeps under that member (`keptBy`). Null for any other component.
  */
-export function keptOf(emit: Emit): string | null {
+export function keptOf(emit: Emit, made: string | null): string | null {
   const { queried } = emit.component.stand;
   const part = emit.catalog.component(queried?.part ?? '');
   if (queried === undefined || part === undefined) return null;
@@ -109,7 +111,9 @@ export function keptOf(emit: Emit): string | null {
     worked.length === 0
       ? ''
       : `.map((${KEPT_ITEM}) => ({ ...${KEPT_ITEM}, ${worked.join(', ')} }))`;
-  return `  const ${KEPT} = partsIn(children, ${part.name}).map(${each})${then};`;
+  const items = `partsIn(children, ${part.name}).map(${each})${then}`;
+  const kept = made === null ? items : `keptBy(${made}, ${quote(queried.member)}, ${items})`;
+  return `  const ${KEPT} = ${kept};`;
 }
 
 /** An expression as a test: a literal is cast so the checker does not call the branch dead. */

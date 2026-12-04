@@ -8,10 +8,15 @@
 // holds classes that reach what their own views draw. A pad's view puts a directive of its package
 // on an element and binds that directive's inputs. A grid lays out the cells it holds from a hook,
 // though its view reads none of its members. A dial turns the needle its view draws, found by a
-// token the needle gives, though the needle's view reads none of its members. The packages, the
-// classes and their names are invented.
+// token the needle gives, though the needle's view reads none of its members. A nav's class needs
+// the panel its input takes, and a link that stands in the nav reads the panel through it. Tabs
+// keep the tabs they are given and mark the one they pick, though their view draws no tab; piped
+// tabs hear their list's changes through an operator made as a library of streams makes one. Steps
+// keep steps that stand off the page, and a pressed head picks its step. The packages, the classes
+// and their names are invented.
 
-import { declaration, drawn, packageOf } from './inline-package.ts';
+import type { PackageSource } from '../../../src/compile/ports/source.ts';
+import { declaration, declared, drawn, packageOf, packageWith, typesOf } from './inline-package.ts';
 
 /** The module's own lines, the imports first. */
 export const STEPPER_LINES = [
@@ -450,4 +455,229 @@ export const DIAL = packageOf(
     ),
   ],
   ['TinyNeedle', 'TinyMark', 'TinyDial'],
+);
+
+/** A method of a class whose local keeps the member open: the view reads it from the class. */
+const at = ['_at() {', '  const at = 1;', '  return at;', '}'];
+
+/**
+ * A nav whose start throws without the panel its input takes (its declared type names the panel),
+ * the panel, which holds its id, and a link whose class reads its nav and, through it, the id of
+ * the nav's panel onto its own element.
+ */
+export const NAVS = packageWith(
+  'wd-navs',
+  'wd-navs',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { inject } from '@tiny/core';",
+    declaration(
+      'class TinyNavPanel',
+      'Component',
+      drawn('wd-nav-panel', '<i class="wd-nav-panel-mark" [attr.data-at]="_at()"></i>'),
+      ["id = 'wd-nav-panel-7';", ...at],
+    ),
+    declaration(
+      'class TinyNav',
+      'Component',
+      [
+        ...drawn(
+          'wd-nav',
+          '<div class="wd-nav-links" [attr.data-at]="_at()"><ng-content></ng-content></div>',
+        ),
+        'inputs: { panel: "panel" }',
+      ],
+      [
+        'panel;',
+        'ngAfterViewInit() {',
+        '  if (!this.panel && (typeof ngDevMode === "undefined" || ngDevMode)) {',
+        '    throw Error("wd-nav: give it a panel.");',
+        '  }',
+        '}',
+        ...at,
+      ],
+    ),
+    declaration(
+      'class TinyNavLink',
+      'Component',
+      [
+        ...drawn('wd-nav-link', '<span class="wd-nav-link-text"><ng-content></ng-content></span>'),
+        'host: { properties: { "attr.aria-controls": "_controls()" } }',
+      ],
+      [
+        '_nav = inject(TinyNav);',
+        '_controls() {',
+        '  const panel = this._nav.panel;',
+        '  return panel ? panel.id : null;',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyNav', 'TinyNavLink', 'TinyNavPanel'],
+  typesOf(
+    [
+      ...declared('TinyNavPanel', [], 'cmp', 'wd-nav-panel'),
+      ...declared('TinyNav', ['panel: TinyNavPanel | undefined;'], 'cmp', 'wd-nav'),
+    ],
+    ['TinyNav', 'TinyNavPanel'],
+  ),
+);
+
+/**
+ * Tabs and each tab they are given, whose template is only its content: the tabs' view draws no tab,
+ * only a label for each tab they keep, marked while that tab is picked. Each time the list their
+ * content query finds changes, heard through `changes` (after the module's own `lines`), the tabs
+ * keep what it holds; once their content is checked, they mark the tab they pick (the second) on
+ * that tab's own instance.
+ */
+const tabsOf = (lines: string[], changes: string): PackageSource =>
+  packageOf(
+    'wd-tabs',
+    [
+      "import * as i0 from '@tiny/core';",
+      "import { QueryList } from '@tiny/core';",
+      ...lines,
+      declaration(
+        'class TinyTab',
+        'Component',
+        [
+          ...drawn('wd-tab', '<ng-template><ng-content></ng-content></ng-template>'),
+          'inputs: { label: "label" }',
+        ],
+        ["label = '';", 'picked = false;'],
+      ),
+      declaration(
+        'class TinyTabs',
+        'Component',
+        [
+          ...drawn(
+            'wd-tabs',
+            '<div class="wd-tabs-labels" [attr.data-at]="_at()">@for (tab of _tabs; track tab) {<span class="wd-tabs-label" [class.wd-tabs-label-picked]="tab.picked">{{ tab.label }}</span>}</div>',
+          ),
+          'queries: [{ propertyName: "_allTabs", predicate: TinyTab, descendants: true }]',
+        ],
+        [
+          '_allTabs;',
+          '_tabs = new QueryList();',
+          '_pick = 1;',
+          'ngAfterContentInit() {',
+          `  ${changes}.subscribe((tabs) => {`,
+          '    this._tabs.reset(tabs.toArray());',
+          '    this._tabs.notifyOnChanges();',
+          '  });',
+          '}',
+          'ngAfterContentChecked() {',
+          '  this._tabs.forEach((tab, at) => {',
+          '    tab.picked = at === this._pick;',
+          '  });',
+          '}',
+          ...at,
+        ],
+      ),
+    ],
+    ['TinyTab', 'TinyTabs'],
+  );
+
+/**
+ * Steps and each step they are given, which stands nowhere on the page though its own view names a
+ * mark its view query asks for. The steps keep the steps their content query finds (one the class
+ * they extend declares too), number each by its place among them, draw a head for each with that
+ * number, count their own drawings, and once drawn press the second head: its step tells the steps
+ * it is picked, and the steps mark the head at that step's place among the steps they keep.
+ */
+export const STEPS = packageOf(
+  'wd-steps',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ChangeDetectorRef, ElementRef, QueryList, inject } from '@tiny/core';",
+    declaration(
+      'class TinyStep',
+      'Component',
+      [
+        ...drawn('wd-step', '<i class="wd-step-mark" #mark></i>'),
+        'inputs: { label: "label" }',
+        'viewQueries: [{ propertyName: "_mark", first: true, predicate: ["mark"], descendants: true }]',
+      ],
+      [
+        "label = '';",
+        'at = 0;',
+        '_mark;',
+        '_steps = inject(TinySteps);',
+        'select() {',
+        '  this._steps._pick(this);',
+        '}',
+      ],
+    ),
+    declaration(
+      'class StepsBase',
+      'Directive',
+      ['queries: [{ propertyName: "_allSteps", predicate: TinyStep, descendants: true }]'],
+      ['_allSteps;'],
+    ),
+    declaration(
+      'class TinySteps extends StepsBase',
+      'Component',
+      [
+        ...drawn(
+          'wd-steps',
+          '<div class="wd-steps-heads" [attr.data-drawn]="_drawn()">@for (step of steps; track step) {<button class="wd-steps-head" type="button" [class.wd-steps-head-on]="_on($index)" [attr.data-at]="step.at" (click)="step.select()">{{ step.label }}</button>}</div>',
+        ),
+        'queries: [{ propertyName: "_allSteps", predicate: TinyStep, descendants: true }]',
+      ],
+      [
+        '_element = inject(ElementRef);',
+        '_changes = inject(ChangeDetectorRef);',
+        '_allSteps;',
+        'steps = new QueryList();',
+        '_picked = 0;',
+        '_times = 0;',
+        'ngAfterContentInit() {',
+        '  this._allSteps.changes.subscribe((steps) => {',
+        '    this.steps.reset(steps.toArray());',
+        '    this.steps.forEach((step, at) => {',
+        '      step.at = at + 1;',
+        '    });',
+        '  });',
+        '}',
+        'ngAfterViewInit() {',
+        "  setTimeout(() => this._element.nativeElement.querySelectorAll('button')[1].click(), 20);",
+        '}',
+        '_pick(step) {',
+        '  this._picked = this.steps.toArray().indexOf(step);',
+        '  this._changes.markForCheck();',
+        '}',
+        '_on(at) {',
+        '  const picked = this._picked;',
+        '  return picked === at;',
+        '}',
+        '_drawn() {',
+        '  this._times += 1;',
+        '  const times = this._times;',
+        '  return times;',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyStep', 'TinySteps'],
+);
+
+/** The tabs hearing the list's own changes. */
+export const TABS = tabsOf([], 'this._allTabs.changes');
+
+/**
+ * The tabs hearing those changes piped through an operator of their module's own, made as a library
+ * of streams makes one: it lifts the stream it is given, and is handed each subscriber (`this`) with
+ * that stream, to which it first sends a value, then what the stream sends, adding what it subscribed
+ * to the subscriber.
+ */
+export const PIPED_TABS = tabsOf(
+  [
+    'function startFrom(first) {',
+    '  return (source) => source.lift(function (lifted) {',
+    '    this.next(first);',
+    '    this.add(lifted.subscribe((value) => this.next(value)));',
+    '  });',
+    '}',
+  ],
+  'this._allTabs.changes.pipe(startFrom(this._allTabs))',
 );

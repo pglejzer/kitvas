@@ -334,6 +334,28 @@ test("the framework's list a class makes in its own code is carried as the runti
   assert.match(framework?.text ?? '', /\bFound as QueryList\b/);
 });
 
+test("what a class reads of the framework through the framework's namespace is taken from the stand-ins", () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyPile',
+      'Component',
+      drawn('wd-pile', '<i class="wd-pile">{{ _size() }}</i>'),
+      [
+        '_items = new i0.QueryList();',
+        '_size() {',
+        '  const items = this._items;',
+        '  return items.length;',
+        '}',
+      ],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-pile', lines, ['TinyPile']));
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-pile.js'))?.text ?? '';
+  assert.match(module, /^import \* as i0 from '\.\.\/\.\.\/framework\.js';$/m);
+  assert.doesNotMatch(module, /\$absent;$/m);
+});
+
 test("a name from a package installed beside it whose modules are not read is taken from it as the package's code takes it", () => {
   const lines = [
     "import * as i0 from '@tiny/core';",

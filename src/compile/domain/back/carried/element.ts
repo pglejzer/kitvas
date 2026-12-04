@@ -1,11 +1,24 @@
 // The element a copy that carries its class draws, as the class runtime (`runtime.ts`) gives it to
 // that class: the parts drawn inside it find the copy's instance as their parent, and what the class
 // writes on its host (a detached element of the copy's tag, made before the copy is drawn) is put on
-// it after each render; once drawn, that element is its host. Part of the runtime's one script:
-// `PARENTS`, `kept` and `instances` are the runtime's.
+// it after each render; once drawn, that element is its host. A copy given to another as a prop
+// stands for its instance drawn on the page. Part of the runtime's one script: `PARENTS`, `kept`,
+// `instances` and `holders` are the runtime's.
 
 /** The copy's element, a part of the class runtime's script. */
-export const ELEMENT = `/** The copy's element: the parts drawn inside it find the copy's instance as a parent. */
+export const ELEMENT = `/**
+ * What a prop given to a copy's class stands for: a copy (a function that carries its class,
+ * $carried) stands for the instance of that copy drawn on the page, undefined until it is drawn;
+ * any other value for itself.
+ */
+function drawnCopy(value) {
+  const carried = typeof value === 'function' ? Object.getOwnPropertyDescriptor(value, '$carried')?.value : undefined;
+  if (carried === undefined) return value;
+  for (const holder of holders) if (holder.carried === carried && holder.instance !== null) return holder.instance;
+  return undefined;
+}
+
+/** The copy's element: the parts drawn inside it find the copy's instance as a parent. */
 export function asParent(instance, element) {
   const holder = instance === null ? undefined : kept.get(instance);
   if (holder === undefined) return element;

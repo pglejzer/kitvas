@@ -1,10 +1,12 @@
 // The content queries of a carried class, as the class runtime (`runtime.ts`) fills them: each copy
 // drawn in the content of a copy (what a slot of its view draws, `projected`) is given to the
 // instance of that copy where a query of its class or a class it extends asks for it (`$queries`,
-// kept from the framework's declarations), once it is drawn, and the copies are drawn again. What
-// its own view draws is not its content. A list query holds an empty list from the start, as the
-// framework's does. Part of the runtime's one script: `Emitter`, `changed` and React's functions
-// are the runtime's.
+// kept from the framework's declarations), once it is drawn, and the copies are drawn again; a list
+// query announces each change. What its own view draws is not its content. A list query holds an
+// empty list from the start, as the framework's does. The parts a copy keeps (`stand.queried`) are
+// drawn off the page as its content (`apart`), and each item its view reads for one reads that
+// part's instance once its class keeps it (`keptBy`). Part of the runtime's one script: `Emitter`,
+// `changed`, `guarded`, `kept`, `shielded` and React's functions are the runtime's.
 
 /** The content queries' part of the class runtime's script. */
 export const QUERIES = `/**
@@ -24,6 +26,9 @@ export class Found extends Array {
   }
   toArray() {
     return [...this];
+  }
+  reset(items) {
+    this.splice(0, this.length, ...items);
   }
   notifyOnChanges() {
     this.changes.emit(this);
@@ -51,13 +56,15 @@ function asks(predicate, child) {
 /**
  * The queries of the instance's class and the classes it extends, of the list kept under name: the
  * content queries ($queries) or the view queries ($viewQueries); those that cannot be worked out left out.
+ * A query a class declares again for a member a class it extends queries is that class's own: one
+ * query fills one member, so each part stands in its list once.
  */
 function queriesOf(instance, name) {
   const all = [];
   for (let at = instance.constructor; typeof at === 'function'; at = Object.getPrototypeOf(at)) {
     if (!Object.hasOwn(at, name)) continue;
     try {
-      all.push(...at[name]());
+      all.push(...at[name]().filter((one) => !all.some((seen) => seen.propertyName === one.propertyName)));
     } catch {
       // Not carried.
     }
@@ -78,6 +85,34 @@ export function projected(instance, value) {
   return instance === null || value === undefined || value === null ? value : createElement(Projected, { of: instance }, value);
 }
 
+/**
+ * The parts a copy keeps, drawn off the page as the content of the copy's instance: their classes
+ * start inside it and its content queries find them, though its view draws none of them.
+ */
+export function apart(instance, children) {
+  const holder = kept.get(instance);
+  if (holder === undefined || typeof document === 'undefined') return null;
+  holder.apart ??= document.createElement('div');
+  return createPortal(projected(instance, children), holder.apart);
+}
+
+/**
+ * The items a copy reads for the parts it keeps: once its class keeps their instances under member,
+ * each item reads its part's instance as the view may use it (shielded: a method runs on the instance
+ * itself, so its code meets the part its class keeps), and what that holds nothing of from the item
+ * the copy made of the part's props.
+ */
+export function keptBy(instance, member, items) {
+  const parts = instance?.[member];
+  if (!Array.isArray(parts)) return items;
+  return items.map((item, at) => {
+    const part = parts[at];
+    if (part === undefined) return item;
+    const shown = shielded(part);
+    return new Proxy(part, { get: (_own, name) => shown[name] ?? item[name] });
+  });
+}
+
 /** Each list query of the instance's class, content or view, an empty list until something is given to it. */
 function lists(instance) {
   for (const { propertyName, first } of [...queriesOf(instance, '$queries'), ...queriesOf(instance, '$viewQueries')])
@@ -94,7 +129,12 @@ function found(child, parents, content) {
     for (const { propertyName, first, predicate } of queriesOf(parent, '$queries')) {
       if (!asks(predicate, child)) continue;
       if (first) parent[propertyName] ??= child;
-      else (parent[propertyName] ??= new Found()).push(child);
+      else {
+        const list = (parent[propertyName] ??= new Found());
+        list.push(child);
+        // What the class hears of the change may fail: what it sets is lost.
+        guarded(() => list.notifyOnChanges());
+      }
       changed();
     }
   }

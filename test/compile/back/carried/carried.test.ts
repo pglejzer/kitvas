@@ -9,7 +9,7 @@ import type { Compiled } from '../../../../src/compile/domain/back/describe.ts';
 import { SCOPE_MARK } from '../../../../src/compile/domain/back/original.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { PAD, RAIL, STEPPER, STEPPER_MODULE, VIEWS } from '../../helpers/carried-package.ts';
+import { PAD, RAIL, STEPPER, STEPPER_MODULE, TABS, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
 
@@ -37,6 +37,8 @@ test("the view takes what the class's code answers from the carried class, and t
   assert.match(view, /\.\.\.carry\(\$made, /);
   // What the copy draws stands inside its instance: the parts drawn in it find it as their parent.
   assert.match(view, /^ {2}return asParent\(\$made, el\(/m);
+  // Given to another copy's class as a prop, the copy stands for its instance drawn on the page.
+  assert.match(view, /^TinyStepper\.\$carried = \$carried;$/m);
   const behaviour = fileIn(COMPILED, 'components/TinyStepper.behaviour.ts') ?? '';
   assert.match(behaviour, /^ {4}_far: /m);
   assert.match(behaviour, /^ {4}_pending: /m);
@@ -85,6 +87,19 @@ test('an element that makes a directive of the package makes its carried class t
   );
   assert.doesNotMatch(view, /\.\.\.props\(|wdWave\w*:/);
   assert.ok(fileIn(compiled, 'components/TinyPad.carried.js'), 'the pad carries its file');
+});
+
+test('a copy that makes its class and keeps the parts it is given draws them off the page as its content, and reads each kept part from the instance its class keeps', () => {
+  const view = fileIn(describeIr(irOfPackage(TABS), noValues), 'components/TinyTabs.tsx') ?? '';
+  assert.match(
+    view,
+    /^import \{ apart, asParent, carry, keptBy, useCarried \} from '\.\/carried\/runtime';$/m,
+  );
+  assert.match(
+    view,
+    /^ {2}const \$kept = keptBy\(\$made, "_tabs", partsIn\(children, TinyTab\)\.map\(/m,
+  );
+  assert.match(view, /^ {4}apart\(\$made, children\),$/m);
 });
 
 test("the kit gets each carried class with its types, the runtime with its types, and the package's carried code", () => {

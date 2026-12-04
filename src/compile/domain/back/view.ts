@@ -1,7 +1,8 @@
 // An IR component as `components/<Name>.tsx`: the source's elements in the source's order (W37),
 // props, slots, `...rest` on the root, and each open member read from the behaviour file, or from
 // the package's own class code its copy carries, but the one its code fills with the parts it is
-// given, read from its children. Opened, a component a
+// given, read from its children (and from their instances, drawn off the page, where it makes its
+// class). Opened, a component a
 // trigger opens draws its parts in place of its root, the first taking what the root is given, and
 // what the package's instance held once opened answers ahead of the behaviour file; an element its
 // code moves once open stands where the code moved it. What a parent's render measured on the
@@ -419,10 +420,13 @@ export function viewOf(
   ];
 
   const tagValue = tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
-  const drawn = children.length > 0 ? `\n    ${children.join(',\n    ')},` : '';
-  const kept = keptOf(emit);
   // What the package's own class code answers in the copy; the skeleton holds only the rest.
   const carried = carriedSelf(component, measured?.members ?? {}, tagValue);
+  const kept = keptOf(emit, carried === null ? null : MADE);
+  // The parts it keeps start off the page as its content, where its class finds them.
+  const inside =
+    carried === null || kept === null ? children : [...children, `apart(${MADE}, children)`];
+  const drawn = inside.length > 0 ? `\n    ${inside.join(',\n    ')},` : '';
   const answered = carriedMembers(component);
   const skeleton = [...emit.open.keys()].some((member) => !answered.has(member));
   const element = `el(\n    ${tagValue},\n    { ...rest, ${given.join(', ')} },${drawn}\n  )`;
@@ -461,6 +465,8 @@ export function viewOf(
     ...(unusedChildren ? ['  void children;'] : []),
     body,
     '}',
+    // A copy given to another's class as a prop stands for its instance drawn on the page.
+    ...(carried === null ? [] : [`${name}.$carried = $carried;`]),
     '',
   ].join('\n');
   return { code, draws: [...emit.draws].sort() };

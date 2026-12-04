@@ -78,7 +78,16 @@ export function carriedSelf(
  * none.
  */
 export function carriedImports(name: string, body: string): string[] {
-  const calls = ['asParent', 'carry', 'directed', 'projected', 'refer', 'useCarried'];
+  const calls = [
+    'apart',
+    'asParent',
+    'carry',
+    'directed',
+    'keptBy',
+    'projected',
+    'refer',
+    'useCarried',
+  ];
   const used = calls.filter((one) => body.includes(`${one}(`));
   if (used.length === 0) return [];
   return [
