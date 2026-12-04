@@ -2,8 +2,9 @@
 // (and later drops) and the elements it appends reach the element the copy draws, which is its host
 // once drawn; and a class finds the copies drawn in its copy's content through its content queries
 // (and those of the class it extends), never what its own view draws, and what it writes on theirs
-// reaches them too. Needs Chrome, Edge or Chromium; skips when none starts. The packages, the
-// classes and their names are invented.
+// reaches them too. A class reaches what its own view draws through its view queries, and its
+// template reads an element or a copy by the name it gives it. Needs Chrome, Edge or Chromium; skips
+// when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { NO_BROWSER } from '../../../checks/adapters/site.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { RAIL, SHELL } from '../../helpers/carried-package.ts';
+import { RAIL, SHELL, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawLive, stopDrawing } from '../../helpers/parity.ts';
 
@@ -142,4 +143,39 @@ test("a content query finds what the copy is given, never what its own view draw
     imports: ['TinyShellBody'],
   });
   assert.equal(bodies(given), 1, given);
+});
+
+const VIEWED = describeIr(irOfPackage(VIEWS), noValues);
+
+/** The markup of `name` drawn alone in a real page. */
+async function drawnAlone(page: BrowserSession, name: string): Promise<string> {
+  const [first] = componentOf(VIEWED, name).examples;
+  assert.ok(first, `${name} has an example`);
+  return drawLive(page, VIEWED, name, { ...first, code: `<${name} />` });
+}
+
+test('a view query finds the element its view names: a host listener of the class focuses it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const field = await drawnAlone(page, 'TinyField');
+  assert.match(field, /<input class="wd-field-entry"[^>]* data-focused="true"/);
+});
+
+test('a list view query of a class finds the copies its view draws, in their order', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const deck = await drawnAlone(page, 'TinyDeck');
+  assert.match(deck, /<wd-deck[^>]* data-faces="one,two"/);
+  assert.match(deck, /<div class="wd-deck-row" data-count="2">/);
+});
+
+test('a template reads an element and a copy by the names it gives them, in a binding and in a listener', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const toolbar = await drawnAlone(page, 'TinyToolbar');
+  const button = /<button class="wd-toolbar-button"[^>]*>/.exec(toolbar)?.[0] ?? '';
+  assert.match(button, / data-tag="BUTTON"/, toolbar);
+  assert.match(button, / data-size="3"/, toolbar);
+  // The class presses the button once drawn: its listener opens the menu.
+  assert.match(toolbar, /<wd-menu[^>]* data-open="yes"/);
 });

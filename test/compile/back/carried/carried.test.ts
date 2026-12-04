@@ -9,7 +9,7 @@ import type { Compiled } from '../../../../src/compile/domain/back/describe.ts';
 import { SCOPE_MARK } from '../../../../src/compile/domain/back/original.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { RAIL, STEPPER, STEPPER_MODULE } from '../../helpers/carried-package.ts';
+import { RAIL, STEPPER, STEPPER_MODULE, VIEWS } from '../../helpers/carried-package.ts';
 import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
 import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
 
@@ -57,6 +57,19 @@ test('a component whose class answers every open member has no skeleton, and its
   assert.equal(fileIn(COMPILED, 'components/TinyBadge.behaviour.ts'), undefined);
   assert.doesNotMatch(fileIn(COMPILED, 'components/TinyBadge.tsx') ?? '', /\.behaviour'/);
   assert.equal(componentOf(COMPILED, 'TinyBadge').state, 'done');
+});
+
+test('an element its template names is marked for the carried class, and the view reads it by that name, which is no longer open', () => {
+  const compiled = describeIr(irOfPackage(VIEWS), noValues);
+  const view = fileIn(compiled, 'components/TinyToolbar.tsx') ?? '';
+  assert.match(
+    view,
+    /^import \{ asParent, carry, refer, useCarried \} from '\.\/carried\/runtime';$/m,
+  );
+  assert.match(view, /ref: refer\(\$made, "trigger"\)/);
+  assert.match(view, /ref: refer\(\$made, "menu"\)/);
+  assert.match(view, /send\(self\.menu, "open"\)/);
+  assert.deepEqual(componentOf(compiled, 'TinyToolbar').open, []);
 });
 
 test("the kit gets each carried class with its types, the runtime with its types, and the package's carried code", () => {

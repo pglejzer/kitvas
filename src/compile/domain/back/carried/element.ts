@@ -2,7 +2,7 @@
 // that class: the parts drawn inside it find the copy's instance as their parent, and what the class
 // writes on its host (a detached element of the copy's tag, made before the copy is drawn) is put on
 // it after each render; once drawn, that element is its host. Part of the runtime's one script:
-// `PARENTS` and `kept` are the runtime's.
+// `PARENTS`, `kept` and `instances` are the runtime's.
 
 /** The copy's element, a part of the class runtime's script. */
 export const ELEMENT = `/** The copy's element: the parts drawn inside it find the copy's instance as a parent. */
@@ -16,10 +16,12 @@ export function asParent(instance, element) {
 
 /**
  * Hands the element a copy draws to its holder, and to the ref the copy was given; from then on
- * the class finds it as its host, so what it reads there is the page's.
+ * the class finds it as its host, so what it reads there is the page's, and a view query or a name
+ * of a template that finds the element finds the copy's instance.
  */
 const attacher = (holder) => (node) => {
   holder.node = node;
+  if (node !== null) instances.set(node, holder.instance);
   if (node !== null && holder.ref !== null) holder.ref.nativeElement = node;
   const forward = holder.forward;
   if (typeof forward === 'function') forward(node);

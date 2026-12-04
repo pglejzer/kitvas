@@ -28,6 +28,12 @@ export declare function asParent(instance: object | null, element: ReactElement)
 /** What a slot of a copy's view draws, as the content of the copy's instance. */
 export declare function projected(instance: object | null, value: ReactNode): ReactNode;
 
+/** The mark of an element of the copy's view the template names: where its class finds it. */
+export declare function refer(
+  instance: object | null,
+  name: string,
+): ((node: Element | null) => void) | undefined;
+
 /** Each member of fallback as the instance answers it, or as fallback holds it when it cannot. */
 export declare function carry<T extends object>(instance: object | null, fallback: T): T;
 `;

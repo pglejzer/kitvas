@@ -3,6 +3,7 @@
 // the test it holds by: always, at one index of a loop, while open, or inside one parent.
 
 import type { IrBinding, IrComponent } from '../ir.ts';
+import { carriedMembers, MADE } from './carried/carried.ts';
 import type { Measured } from './measured.ts';
 import {
   attributeValue,
@@ -132,5 +133,9 @@ export function fields(
     if (handler !== null)
       out.push(`${handler}: ($event: unknown) => {\n      ${js(emit, listener.handler)};\n    }`);
   }
+  // An element the template names is marked for the class its copy carries: its view queries and
+  // the template's reads by that name find it.
+  if (item.ref !== undefined && carriedMembers(emit.component).size > 0)
+    out.push(`ref: refer(${MADE}, ${quote(item.ref)})`);
   return standsFor ? ['...rest', ...out] : out;
 }

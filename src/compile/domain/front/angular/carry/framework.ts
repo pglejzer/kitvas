@@ -13,6 +13,7 @@ const STAND_INS: Record<string, string> = {
   output: 'sender',
   effect: 'after',
   EventEmitter: 'Emitter',
+  QueryList: 'Found',
   InjectionToken: 'Token',
   ElementRef: 'HOST',
   ChangeDetectorRef: 'REDRAW',

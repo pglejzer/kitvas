@@ -211,12 +211,15 @@ function elementOf(walk: Walk, node: TmplAstElement, locals: Scope): IrNode[] {
   const use = { where, locals };
   const names = [...node.attributes, ...node.inputs].map((each) => each.name);
   const component = walk.matchers.componentOf(tag, names);
+  // The name the template gives the element itself (one with an export name reads a directive).
+  const ref = node.references.find((one) => one.value === '')?.name;
   const element = plain(walk, {
     tag,
     attributes: withHost(attributes, walk.matchers.hostOf(tag, names)),
     bound: node.inputs.map((input) => bindingOf(walk, input, tag, names, component !== null, use)),
     listeners: node.outputs.map((output) => listenerOf(walk, output, use)),
     children: nodesOf(walk, node.children, locals, where),
+    ...(ref === undefined ? {} : { ref }),
   });
   return [
     component === null

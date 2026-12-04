@@ -228,6 +228,11 @@ type IrElement = {
   bound: IrBinding[];
   listeners: IrListener[];
   children: IrNode[];
+  /**
+   * Only for an element the template names (`#name`, with no export name): that name. A carried
+   * class's view queries find the element by it, and the template's expressions read it by it.
+   */
+  ref?: string;
 };
 
 export type IrNode =

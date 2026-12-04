@@ -12,6 +12,7 @@
 import { ELEMENT } from './element.ts';
 import { QUERIES } from './queries.ts';
 import { VALUES } from './values.ts';
+import { VIEW_QUERIES } from './view-queries.ts';
 
 // The file's imports are strings of their own: a line of this file that starts with `import` is
 // read as this file's import by the guard that keeps src/compile free of packages.
@@ -284,6 +285,8 @@ ${VALUES}
 
 ${QUERIES}
 
+${VIEW_QUERIES}
+
 /** An effect: run once its copy is drawn (one the root makes, once now). */
 export function after(run) {
   const once = () => {
@@ -351,7 +354,7 @@ function connect(instance, events) {
 
 function started(carried, tag, inputs, redraw, parents) {
   const host = typeof document === 'undefined' ? null : { nativeElement: document.createElement(tag) };
-  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, host: host?.nativeElement ?? null, node: null, forward: null, drawn: [], classes: new Set() };
+  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, host: host?.nativeElement ?? null, node: null, forward: null, drawn: [], classes: new Set(), refs: new Map(), fresh: false };
   holder.attach = attacher(holder);
   register(carried.providers);
   const before = context;
@@ -378,8 +381,9 @@ function started(carried, tag, inputs, redraw, parents) {
  * The instance of a copy's carried class, made on its first render with a detached element of the
  * copy's tag as its host, inside the copies it stands in (asParent), and kept: each render gives it
  * the props that changed and hands its outputs the callbacks, and after it what the class wrote on
- * its host is put on the copy's element (mirror); once drawn it is given to the queries of the
- * copies it stands in (found), its hooks and effects run, and as the copy ends, its end hook.
+ * its host is put on the copy's element (mirror) and its view queries find what its view marks
+ * (refreshView); once drawn it is given to the queries of the copies it stands in (found, viewed),
+ * its hooks and effects run, and as the copy ends, its end hook.
  * Null when it could not start.
  */
 export function useCarried(carried, tag, inputs, events) {
@@ -394,6 +398,7 @@ export function useCarried(carried, tag, inputs, events) {
   if (holder.instance !== null) connect(holder.instance, events);
   useLayoutEffect(() => {
     drawing = false;
+    refreshView(holder);
     mirror(holder);
   });
   useLayoutEffect(() => {
@@ -401,6 +406,7 @@ export function useCarried(carried, tag, inputs, events) {
     const instance = holder.instance;
     if (instance !== null) {
       found(instance, holder.line.slice(1), content);
+      viewed(instance, holder.line.slice(1), content);
       for (const hook of carried.hooks.shown) run(instance, hook, []);
       for (const effect of holder.effects) effect();
       // Its code may write on the element of any copy: a part's too.
@@ -448,8 +454,10 @@ function shielded(value) {
   });
 }
 
-/** A member read: a signal's value, a method bound to its instance, or the value it holds. */
+/** A member read: what a name the template gives reads, a signal's value, a method bound to its instance, or the value it holds. */
 function valueOf(instance, name) {
+  const reference = referenced(instance, name);
+  if (reference !== undefined) return reference;
   const member = instance[name];
   if (typeof member !== 'function') return member;
   return SIGNAL in member ? member() : member.bind(instance);

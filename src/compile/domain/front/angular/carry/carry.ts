@@ -10,7 +10,7 @@
 // package that is not read, one of the framework the runtime has no stand-in for) is `$absent`:
 // using it throws, and the runtime loses what the piece would have set.
 
-import { CARRIED_RUNTIME, type IrComponent } from '../../../ir.ts';
+import { CARRIED_RUNTIME, childLists, type IrComponent, type IrNode } from '../../../ir.ts';
 import type { PackageSource } from '../../../source.ts';
 import { entriesOf, modulesOf } from '../read-package.ts';
 import { CARRIED_NAMES, frameworkText } from './framework.ts';
@@ -117,6 +117,15 @@ function relative(from: string, to: string): string {
   const rest = target.slice(same).join('/');
   return same === at.length ? `./${rest}` : `${'../'.repeat(at.length - same)}${rest}`;
 }
+
+/** The names a template gives its elements (`ref`), wherever they stand. */
+const namedIn = (nodes: IrNode[]): string[] =>
+  nodes.flatMap((node) => [
+    ...((node.kind === 'element' || node.kind === 'component') && node.ref !== undefined
+      ? [node.ref]
+      : []),
+    ...childLists(node).flatMap(namedIn),
+  ]);
 
 /** Whether the function `code` takes no argument it must be given (`length` 0). */
 function takesNone(code: string): boolean {
@@ -235,9 +244,11 @@ export function carriedOf(
    * The open members of a component its class's code answers. Only a class of a module that imports
    * the framework as a build writes it is read: there each name its code reads is declared, taken
    * from a module, or the page's own. A field with no first value holds what code gives it: it is
-   * answered only when the code of its class (or a class it extends) does, or a content query of
-   * its class (the runtime gives it the copies drawn inside), not a parent; and a member that reads
-   * such a field, however far, is not answered either.
+   * answered only when the code of its class (or a class it extends) does, or a content or view
+   * query of its class (the runtime gives it the copies drawn inside, or what its view draws), not
+   * a parent; and a member that reads such a field, however far, is not answered either. A name the
+   * template gives an element is answered by the element, or the copy drawn there, as the framework
+   * reads it ahead of a member.
    */
   const membersOf = (component: IrComponent): string[] => {
     const key = keyOf(0, component.origin.file);
@@ -272,8 +283,11 @@ export function carriedOf(
       ),
     );
     const open = new Set(component.open.map((entry) => entry.name));
+    const named = new Set(namedIn(component.template));
     return [...open].filter((name) => {
-      if (!IDENTIFIER.test(name) || outside.has(name)) return false;
+      if (!IDENTIFIER.test(name)) return false;
+      if (named.has(name)) return true;
+      if (outside.has(name)) return false;
       for (const { key: at, shaped } of chain) {
         const member = shaped.members.find((one) => one.name === name && !one.isStatic);
         if (member === undefined) continue;

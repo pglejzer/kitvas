@@ -1,0 +1,91 @@
+// What a carried class reaches of its copy's own view, as the class runtime (`runtime.ts`) gives
+// it. An element the template names (`#name`) is marked by the view (`refer`): a view query that
+// asks for that name finds it, as the framework's handle of it (`nativeElement`), each time the copy
+// is drawn; one on a copy finds that copy's instance. A view query that asks for a class or a token
+// is given each copy the view draws that it asks for, once drawn: what a slot of the view draws is
+// content, not the view. The template's own reads of a name (`carry`) take the element itself, or
+// the instance. Part of the runtime's one script: `kept`, `Found`, `asks`, `queriesOf`, `changed`
+// and `guarded` are the runtime's.
+
+/** The view queries' part of the class runtime's script. */
+export const VIEW_QUERIES = `/** The instance of the copy that draws each element, by that element (attacher). */
+const instances = new WeakMap();
+/** The framework's handle of an element, made once for each. */
+const handles = new WeakMap();
+
+function handleOf(node) {
+  if (!handles.has(node)) handles.set(node, { nativeElement: node });
+  return handles.get(node);
+}
+
+/** The mark of an element of the copy's view the template names: where its class finds it. */
+export function refer(instance, name) {
+  const holder = instance === null ? undefined : kept.get(instance);
+  if (holder === undefined) return undefined;
+  return (node) => {
+    if (node === null) return;
+    const nodes = holder.refs.get(name) ?? new Set();
+    if (!nodes.has(node)) holder.fresh = true;
+    holder.refs.set(name, nodes.add(node));
+  };
+}
+
+/** The elements of the holder's view the name marks that are on the page, in the page's order. */
+function marked(holder, name) {
+  const nodes = holder.refs.get(name);
+  if (nodes === undefined) return [];
+  for (const node of nodes) if (!node.isConnected) nodes.delete(node);
+  return [...nodes].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+}
+
+/** What the template reads by a name it gives: the instance of the copy drawn there, or the element; undefined before it is drawn. */
+function referenced(instance, name) {
+  const holder = kept.get(instance);
+  const [node] = holder === undefined ? [] : marked(holder, name);
+  return node === undefined ? undefined : (instances.get(node) ?? node);
+}
+
+/**
+ * The view queries of the holder's instance that ask for names given what the names mark now: the
+ * first, or a list in the page's order whose change it announces. When something is marked anew or a
+ * query changes, the copies are drawn again, so what reads it is worked out again.
+ */
+function refreshView(holder) {
+  const { instance } = holder;
+  if (instance === null) return;
+  let moved = holder.fresh;
+  holder.fresh = false;
+  for (const { propertyName, first, predicate } of queriesOf(instance, '$viewQueries')) {
+    if (!Array.isArray(predicate)) continue;
+    const now = predicate.flatMap((name) => marked(holder, name)).map((node) => instances.get(node) ?? handleOf(node));
+    if (first) {
+      if (instance[propertyName] === now[0]) continue;
+      guarded(() => {
+        instance[propertyName] = now[0];
+      });
+    } else {
+      const list = (instance[propertyName] ??= new Found());
+      if (list.length === now.length && list.every((one, at) => one === now[at])) continue;
+      list.splice(0, list.length, ...now);
+      // What the class hears of the change may fail: what it sets is lost.
+      guarded(() => list.notifyOnChanges());
+    }
+    moved = true;
+  }
+  if (moved) changed();
+}
+
+/**
+ * Gives the instance child to the view queries that ask for it of the copy whose own view draws it:
+ * the nearest it stands in that it is not drawn in the content of.
+ */
+function viewed(child, parents, content) {
+  const parent = parents.find((one) => !content.includes(one));
+  if (parent === undefined) return;
+  for (const { propertyName, first, predicate } of queriesOf(parent, '$viewQueries')) {
+    if (Array.isArray(predicate) || !asks(predicate, child)) continue;
+    if (first) parent[propertyName] ??= child;
+    else (parent[propertyName] ??= new Found()).push(child);
+    changed();
+  }
+}`;

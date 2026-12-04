@@ -7,8 +7,11 @@
 // are the runtime's.
 
 /** The content queries' part of the class runtime's script. */
-export const QUERIES = `/** The copies a list query found, in order, read as the framework's list of them. */
-class Found extends Array {
+export const QUERIES = `/**
+ * The copies a list query found, in order, read as the framework's list of them; carried code that
+ * makes one of its own makes this.
+ */
+export class Found extends Array {
   static get [Symbol.species]() {
     return Array;
   }
@@ -32,25 +35,29 @@ class Found extends Array {
  * extends, or a token the child's own providers give as the child.
  */
 function asks(predicate, child) {
-  if (typeof predicate === 'function' && child instanceof predicate) return true;
-  const own = child.constructor.$providers;
-  if (typeof own !== 'function') return false;
   try {
+    if (typeof predicate === 'function' && child instanceof predicate) return true;
+    const own = child.constructor.$providers;
+    if (typeof own !== 'function') return false;
     return [own()]
       .flat(Number.POSITIVE_INFINITY)
       .some((one) => one !== null && typeof one === 'object' && one.provide === predicate && typeof one.useExisting === 'function' && child instanceof one.useExisting);
   } catch {
+    // A predicate the kit could not carry asks for nothing.
     return false;
   }
 }
 
-/** The content queries of the instance's class and the classes it extends; those that cannot be worked out left out. */
-function queriesOf(instance) {
+/**
+ * The queries of the instance's class and the classes it extends, of the list kept under name: the
+ * content queries ($queries) or the view queries ($viewQueries); those that cannot be worked out left out.
+ */
+function queriesOf(instance, name) {
   const all = [];
   for (let at = instance.constructor; typeof at === 'function'; at = Object.getPrototypeOf(at)) {
-    if (!Object.hasOwn(at, '$queries')) continue;
+    if (!Object.hasOwn(at, name)) continue;
     try {
-      all.push(...at.$queries());
+      all.push(...at[name]());
     } catch {
       // Not carried.
     }
@@ -71,9 +78,10 @@ export function projected(instance, value) {
   return instance === null || value === undefined || value === null ? value : createElement(Projected, { of: instance }, value);
 }
 
-/** Each list query of the instance's class, an empty list until a copy is given to it. */
+/** Each list query of the instance's class, content or view, an empty list until something is given to it. */
 function lists(instance) {
-  for (const { propertyName, first } of queriesOf(instance)) if (!first) instance[propertyName] ??= new Found();
+  for (const { propertyName, first } of [...queriesOf(instance, '$queries'), ...queriesOf(instance, '$viewQueries')])
+    if (!first) instance[propertyName] ??= new Found();
 }
 
 /**
@@ -83,7 +91,7 @@ function lists(instance) {
 function found(child, parents, content) {
   for (const parent of parents) {
     if (!content.includes(parent)) continue;
-    for (const { propertyName, first, predicate } of queriesOf(parent)) {
+    for (const { propertyName, first, predicate } of queriesOf(parent, '$queries')) {
       if (!asks(predicate, child)) continue;
       if (first) parent[propertyName] ??= child;
       else (parent[propertyName] ??= new Found()).push(child);

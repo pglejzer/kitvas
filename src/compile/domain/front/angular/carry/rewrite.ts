@@ -194,11 +194,13 @@ function memberText(text: string, member: Member, chain: Shaped[], derived: bool
 }
 
 const QUERIES = /\bqueries\s*:\s*\[/u;
+const VIEW_QUERIES = /\bviewQueries\s*:\s*\[/u;
 
 /** The lists of the framework's own static declaration of a class a copy keeps, by their name. */
 const KEPT_LISTS = [
   { list: /\bproviders\s*:\s*\[/u, as: '$providers' },
   { list: QUERIES, as: '$queries' },
+  { list: VIEW_QUERIES, as: '$viewQueries' },
 ];
 
 /** The span of the list `list` opens in `code` between `from` and `to`, brackets in; null when none. */
@@ -213,8 +215,9 @@ function listAt(code: string, list: RegExp, from: number, to: number): Span | nu
 /**
  * The framework's own static declaration of the class (`ɵ…`, left out) as what the copy keeps of
  * it, each worked out when the runtime asks: the providers it lists (`$providers`), for a part
- * drawn inside the copy that asks for one, and its content queries (`$queries`), which the runtime
- * gives the copies drawn inside it; nothing of a list it lacks.
+ * drawn inside the copy that asks for one, its content queries (`$queries`), which the runtime
+ * gives the copies drawn inside it, and its view queries (`$viewQueries`), which it gives what the
+ * copy's own view draws; nothing of a list it lacks.
  */
 function declaredOf(text: string, code: string, span: Span): string {
   return KEPT_LISTS.flatMap(({ list, as }) => {
@@ -224,15 +227,17 @@ function declaredOf(text: string, code: string, span: Span): string {
 }
 
 /**
- * The fields the content queries of the framework's declaration of a class fill: the member at
- * `span` of its code (strings masked) and its text.
+ * The fields the content and view queries of the framework's declaration of a class fill: the
+ * member at `span` of its code (strings masked) and its text.
  */
 export function queriedIn(code: string, text: string, span: Span): string[] {
-  const at = listAt(code, QUERIES, span.start, span.end);
-  if (at === null) return [];
-  return [...text.slice(at.start, at.end).matchAll(/\bpropertyName\s*:\s*"([\w$]+)"/gu)].map(
-    ([, name = '']) => name,
-  );
+  return [QUERIES, VIEW_QUERIES].flatMap((list) => {
+    const at = listAt(code, list, span.start, span.end);
+    if (at === null) return [];
+    return [...text.slice(at.start, at.end).matchAll(/\bpropertyName\s*:\s*"([\w$]+)"/gu)].map(
+      ([, name = '']) => name,
+    );
+  });
 }
 
 /**

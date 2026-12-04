@@ -5,12 +5,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { angularPackage } from '../../../../../src/compile/domain/front/angular/front.ts';
+import type { IrNode } from '../../../../../src/compile/domain/ir.ts';
 import {
   RAIL,
   STEPPER,
   STEPPER_EXPORTS,
   STEPPER_LINES,
   STEPPER_MODULE,
+  VIEWS,
 } from '../../../helpers/carried-package.ts';
 import {
   componentIn,
@@ -131,6 +133,62 @@ test('a field a content query of its class fills is carried, and the class keeps
     /static \$providers = \(\) => \(\[\{ provide: TINY_KNOB, useExisting: TinyKnob \}\]\);/,
   );
   assert.doesNotMatch(text, /ɵɵngDeclare/);
+});
+
+const VIEWS_IR = irOfPackage(VIEWS);
+
+test('a field a view query fills is carried with the reader of it, here a host listener; a field nothing fills still keeps its reader open', () => {
+  const field = componentIn(VIEWS_IR, 'TinyField');
+  const open = new Set(field.open.map((entry) => entry.name));
+  for (const name of ['focus', '_note']) assert.ok(open.has(name), `${name} is open`);
+  assert.deepEqual(field.carried?.members, ['focus']);
+  const text = VIEWS_IR.carried?.find((file) => file.path.endsWith('/wd-views.js'))?.text ?? '';
+  assert.match(
+    text,
+    /static \$viewQueries = \(\) => \(\[\{ propertyName: "_entry", first: true, predicate: \["entry"\]/,
+  );
+});
+
+test('a field a list view query of a class fills is carried with its reader', () => {
+  assert.deepEqual(componentIn(VIEWS_IR, 'TinyDeck').carried?.members, ['_count']);
+});
+
+test('the names a template gives its elements are kept on them, and a carried class answers what the template reads by them', () => {
+  const toolbar = componentIn(VIEWS_IR, 'TinyToolbar');
+  const named = (nodes: IrNode[]): string[] =>
+    nodes.flatMap((node) =>
+      node.kind === 'element' || node.kind === 'component'
+        ? [`${node.tag}#${node.ref ?? ''}`, ...named(node.children)]
+        : [],
+    );
+  assert.deepEqual(named(toolbar.template), ['button#trigger', 'wd-menu#menu']);
+  assert.deepEqual([...(toolbar.carried?.members ?? [])].sort(), ['menu', 'trigger']);
+});
+
+test("the framework's list a class makes in its own code is carried as the runtime's list", () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { QueryList } from '@tiny/core';",
+    declaration(
+      'class TinyHeap',
+      'Component',
+      drawn('wd-heap', '<i class="wd-heap">{{ _size() }}</i>'),
+      [
+        '_items = new QueryList();',
+        '_size() {',
+        '  const items = this._items;',
+        '  return items.length;',
+        '}',
+      ],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-heap', lines, ['TinyHeap']));
+  assert.deepEqual(componentIn(ir, 'TinyHeap').carried?.members, ['_size']);
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-heap.js'))?.text ?? '';
+  assert.match(module, /^import \{ QueryList \} from '\.\.\/\.\.\/framework\.js';$/m);
+  assert.doesNotMatch(module, /\$absent;$/m);
+  const framework = ir.carried?.find((file) => file.path === 'components/carried/framework.js');
+  assert.match(framework?.text ?? '', /\bFound as QueryList\b/);
 });
 
 test("a name from a package installed beside it whose modules are not read is taken from it as the package's code takes it", () => {

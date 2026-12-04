@@ -63,13 +63,17 @@ export function carriedSelf(
 }
 
 /**
- * The lines of a view that carries its class: its class and the runtime's functions it calls, with
- * `projected` when a slot of the view draws what the copy is given (`projects`).
+ * The lines of a view that carries its class: its class and the runtime's functions its `body`
+ * calls, with `projected` when a slot of the view draws what the copy is given, and `refer` when the
+ * template names an element.
  */
-export const carriedImports = (name: string, projects: boolean): string[] => [
-  `import $carried from './${name}.carried';`,
-  `import { asParent, carry, ${projects ? 'projected, ' : ''}useCarried } from './carried/runtime';`,
-];
+export function carriedImports(name: string, body: string): string[] {
+  const used = ['projected', 'refer'].filter((one) => body.includes(`${one}(`));
+  return [
+    `import $carried from './${name}.carried';`,
+    `import { ${['asParent', 'carry', ...used, 'useCarried'].join(', ')} } from './carried/runtime';`,
+  ];
+}
 
 /**
  * The carried files of the kit: for each component its users reach (`reached`) that carries its

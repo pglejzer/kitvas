@@ -13,6 +13,7 @@ export type Bound = {
   attributes: Record<string, string>;
   bound: IrBinding[];
   listeners: IrListener[];
+  ref?: string;
 };
 
 export type Emit = {

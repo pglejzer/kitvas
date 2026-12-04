@@ -4,8 +4,9 @@
 // of a package that is not installed beside it; it also leaves a field no code of its class sets. A badge reads a
 // token nothing gives. A rail finds the knobs drawn inside it through its content queries: the
 // first by a token each knob gives as itself, all of them by their class. A shell draws a body of
-// its own unless it is given one, and counts the marks a query of the class it extends keeps. The
-// packages, the classes and their names are invented.
+// its own unless it is given one, and counts the marks a query of the class it extends keeps. Views
+// holds classes that reach what their own views draw. The packages, the classes and their names are
+// invented.
 
 import { declaration, drawn, packageOf } from './inline-package.ts';
 
@@ -169,4 +170,111 @@ export const SHELL = packageOf(
     ),
   ],
   ['TinyMark', 'TinyShell', 'TinyShellBody'],
+);
+
+/**
+ * Classes that reach what their own views draw. A field finds its entry by the name its template
+ * gives it (a view query), and its host listener focuses it; a note that reads a field nothing fills
+ * stays open. A deck counts the faces its view draws (a list view query of their class). A toolbar's
+ * template reads its button and its menu by the names it gives them, in bindings and in a listener,
+ * and presses the button once drawn.
+ */
+export const VIEWS = packageOf(
+  'wd-views',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, inject } from '@tiny/core';",
+    declaration(
+      'class TinyField',
+      'Component',
+      [
+        ...drawn(
+          'wd-field',
+          '<input class="wd-field-entry" #entry><span class="wd-field-note">{{ _note() }}</span>',
+        ),
+        'host: { listeners: { "click": "focus()" } }',
+        'viewQueries: [{ propertyName: "_entry", first: true, predicate: ["entry"], descendants: true }]',
+      ],
+      [
+        '_elementRef = inject(ElementRef);',
+        '_entry;',
+        '_spare;',
+        'ngAfterViewInit() {',
+        '  setTimeout(() => this._elementRef.nativeElement.click());',
+        '}',
+        'focus() {',
+        '  const entry = this._entry.nativeElement;',
+        '  entry.focus();',
+        "  entry.setAttribute('data-focused', String(entry.ownerDocument.activeElement === entry));",
+        '}',
+        '_note() {',
+        '  const spare = this._spare;',
+        '  return spare;',
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyFace',
+      'Component',
+      [
+        ...drawn('wd-face', '<span class="wd-face-dot" [attr.data-kind]="_kind()"></span>'),
+        'inputs: { label: "label" }',
+      ],
+      ["label = '';", '_kind() {', "  const kind = 'flat';", '  return kind;', '}'],
+    ),
+    declaration(
+      'class TinyDeck',
+      'Component',
+      [
+        ...drawn(
+          'wd-deck',
+          '<div class="wd-deck-row" [attr.data-count]="_count()"><wd-face label="one"></wd-face><wd-face label="two"></wd-face></div>',
+        ),
+        'viewQueries: [{ propertyName: "_faces", predicate: TinyFace, descendants: true }]',
+      ],
+      [
+        '_elementRef = inject(ElementRef);',
+        '_faces;',
+        'ngAfterViewInit() {',
+        "  this._elementRef.nativeElement.setAttribute('data-faces', this._faces.map((face) => face.label).join(','));",
+        '}',
+        '_count() {',
+        '  const faces = this._faces;',
+        '  return faces.length;',
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyMenu',
+      'Component',
+      drawn('wd-menu', '<span class="wd-menu-dot" [attr.data-kind]="_kind()"></span>'),
+      [
+        '_elementRef = inject(ElementRef);',
+        'size = 3;',
+        'open() {',
+        "  this._elementRef.nativeElement.setAttribute('data-open', 'yes');",
+        '}',
+        '_kind() {',
+        "  const kind = 'list';",
+        '  return kind;',
+        '}',
+      ],
+    ),
+    declaration(
+      'class TinyToolbar',
+      'Component',
+      drawn(
+        'wd-toolbar',
+        '<button class="wd-toolbar-button" #trigger [attr.data-tag]="trigger.tagName" [attr.data-size]="menu.size" (click)="menu.open()"></button><wd-menu #menu></wd-menu>',
+      ),
+      [
+        '_elementRef = inject(ElementRef);',
+        'ngAfterViewInit() {',
+        // Once the copy is drawn again with what the names read.
+        "  setTimeout(() => this._elementRef.nativeElement.querySelector('button').click(), 20);",
+        '}',
+      ],
+    ),
+  ],
+  ['TinyField', 'TinyFace', 'TinyDeck', 'TinyMenu', 'TinyToolbar'],
 );
