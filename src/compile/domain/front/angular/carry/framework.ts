@@ -6,6 +6,7 @@
 const STAND_INS: Record<string, string> = {
   inject: 'reach',
   signal: 'cell',
+  isSignal: 'isSignal',
   computed: 'derived',
   input: 'given',
   model: 'twoWay',

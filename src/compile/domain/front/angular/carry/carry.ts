@@ -15,7 +15,15 @@ import type { PackageSource } from '../../../source.ts';
 import { entriesOf, modulesOf } from '../read-package.ts';
 import { CARRIED_NAMES, frameworkText } from './framework.ts';
 import { type Declaration, type Module, readModule } from './module.ts';
-import { carriedClass, effectsIn, queriedIn, readsIn, type Shaped, shapeOf } from './rewrite.ts';
+import {
+  carriedClass,
+  effectsIn,
+  inputsIn,
+  queriedIn,
+  readsIn,
+  type Shaped,
+  shapeOf,
+} from './rewrite.ts';
 import { closing, ID, listed, masked, namesIn } from './script.ts';
 
 /** A carried file of the kit, by its path from the kit's folder. */
@@ -239,7 +247,14 @@ export function carriedOf(
     if (!whole) return [];
     const shapes = chain.map(({ shaped }) => shaped);
     const assigned = new Set(shapes.flatMap((shaped) => effectsIn(shaped.code, shapes)));
-    const inputs = new Set(component.props.map((prop) => prop.source));
+    const inputs = new Set([
+      ...component.props.map((prop) => prop.source),
+      ...chain.flatMap(({ shaped }) =>
+        shaped.members
+          .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
+          .flatMap((one) => inputsIn(shaped.code, one.span)),
+      ),
+    ]);
     const queried = new Set(
       chain.flatMap(({ shaped, text }) =>
         shaped.members

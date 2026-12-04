@@ -236,6 +236,18 @@ export function queriedIn(code: string, text: string, span: Span): string[] {
 }
 
 /**
+ * The fields the input table of the framework's declaration of a class fills, whatever name each is
+ * bound under: the member at `span` of its code (strings masked).
+ */
+export function inputsIn(code: string, span: Span): string[] {
+  const at = listAt(code, /\binputs\s*:\s*\{/u, span.start, span.end);
+  if (at === null) return [];
+  return [...code.slice(at.start + 1, at.end - 1).matchAll(/(?:^|[{,])\s*([\w$]+)\s*:/gu)].map(
+    ([, name = '']) => name,
+  );
+}
+
+/**
  * A constructor or a hook with each statement of its body a step of its own (`$step`, `$fail`,
  * `$done`): one that throws, or reads a member already lost, loses what it may set
  * (`effectsIn`). A `const` or `let` at the body's top becomes a `var`, so the later steps still

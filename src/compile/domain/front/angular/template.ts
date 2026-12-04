@@ -312,14 +312,14 @@ function nodesOf(walk: Walk, nodes: TmplAstNode[], outer: Scope, where: string):
     if (node instanceof parser.TmplAstTemplate) return templateOf(walk, node, locals, where);
     if (node instanceof parser.TmplAstIfBlock) {
       const at: Use = { ...use, readBy: 'condition' };
-      if (node.branches.some((branch) => branch.expressionAlias !== null))
-        return [unknownNode(walk, node, at)];
       const branches = node.branches.map((branch) => {
-        const test = branch.expression;
-        return {
-          test: test === null ? null : part(walk.reading, () => toExpr(test, '', walk.reading, at)),
-          children: nodesOf(walk, branch.children, locals, where),
-        };
+        const read = branch.expression;
+        const test =
+          read === null ? null : part(walk.reading, () => toExpr(read, '', walk.reading, at));
+        // `as name` reads the test's value in its branch, as `@let` reads its expression.
+        const alias = branch.expressionAlias;
+        const inner = alias === null ? locals : new Map([...locals, [alias.name, test]]);
+        return { test, children: nodesOf(walk, branch.children, inner, where) };
       });
       return [{ kind: 'if', branches }];
     }

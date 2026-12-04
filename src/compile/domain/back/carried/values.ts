@@ -16,6 +16,9 @@ function readable(read) {
   return read;
 }
 
+/** Whether a value is one the runtime's makers returned (a signal, a computed, an input, a model). */
+export const isSignal = (value) => typeof value === 'function' && SIGNAL in value;
+
 /**
  * A value read by calling it, set and updated; a change draws the copies again. Once marked lost
  * (LOST), reading it marks the check under way until it is set again.

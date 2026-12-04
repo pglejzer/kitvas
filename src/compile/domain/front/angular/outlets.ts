@@ -78,10 +78,11 @@ export function outletSlots(walk: Walk): void {
 
 /**
  * An outlet that draws the node a value holds, its one input and nothing else on it (`others` is
- * 0): a directive's attribute whose class injects ViewContainerRef bound to a member of the class
- * (`<ng-template [portalOutlet]="_header">`), which the class builds, so the member is open and
- * look; or a template outlet bound to a member of one of the template's own values
- * (`[ngTemplateOutlet]="item.content"`). Null for anything else, an outlet bound to a literal too.
+ * 0): a template outlet, or a directive's attribute whose class injects ViewContainerRef, bound to
+ * a value: a member the class builds (`<ng-template [portalOutlet]="_header">`), so the member is
+ * open and look; an input (`[ngTemplateOutlet]="prefix()"`); a member of one of the template's own
+ * values (`[ngTemplateOutlet]="item.content"`). Null for anything else, an outlet bound to a
+ * literal too.
  */
 export function heldOutlet(
   walk: Walk,
@@ -92,17 +93,9 @@ export function heldOutlet(
 ): IrNode[] | null {
   const [input] = inputs;
   if (input === undefined || inputs.length !== 1 || others > 0) return null;
-  const { PropertyRead, ImplicitReceiver } = walk.parser;
   const { inner, source } = sourced(walk, input.value);
-  if (!(inner instanceof PropertyRead)) return null;
-  const { receiver } = inner;
-  const member = receiver instanceof ImplicitReceiver && walk.matchers.outlet(tag, input.name);
-  const item =
-    input.name === 'ngTemplateOutlet' &&
-    receiver instanceof PropertyRead &&
-    receiver.receiver instanceof ImplicitReceiver &&
-    use.locals.has(receiver.name);
-  if (!member && !item) return null;
+  const outlet = input.name === 'ngTemplateOutlet' || walk.matchers.outlet(tag, input.name);
+  if (!outlet || inner instanceof walk.parser.LiteralPrimitive) return null;
   const read: Use = { ...use, readBy: 'text' };
   const expr = part(walk.reading, () => toExpr(input.value, source, walk.reading, read));
   return [{ kind: 'outlet', expr }];

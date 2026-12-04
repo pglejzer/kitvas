@@ -80,6 +80,42 @@ test('a member that reads a field something outside its class fills, however far
   assert.deepEqual(range.carried?.members, ['_named']);
 });
 
+test('a member that reads an input bound under another name or an aria-named one is carried; a real outside field still keeps its reader open', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyDock',
+      'Component',
+      [
+        ...drawn(
+          'wd-dock',
+          '<span class="wd-dock">{{ _target() }}{{ _caption() }}{{ _held() }}</span>',
+        ),
+        'inputs: { target: ["wdDockTarget", "target"], ariaLabel: ["aria-label", "ariaLabel"] }',
+      ],
+      [
+        'target;',
+        'ariaLabel;',
+        '_start;',
+        '_target() {',
+        '  const target = this.target;',
+        '  return target;',
+        '}',
+        '_caption() {',
+        '  const label = this.ariaLabel;',
+        '  return label;',
+        '}',
+        '_held() {',
+        '  const start = this._start;',
+        '  return start;',
+        '}',
+      ],
+    ),
+  ];
+  const dock = componentIn(irOfPackage(packageOf('wd-dock', lines, ['TinyDock'])), 'TinyDock');
+  assert.deepEqual([...(dock.carried?.members ?? [])].sort(), ['_caption', '_target']);
+});
+
 test('a field a content query of its class fills is carried, and the class keeps its queries and providers', () => {
   const ir = irOfPackage(RAIL);
   assert.deepEqual(componentIn(ir, 'TinyRail').carried?.members, ['_count']);

@@ -223,6 +223,13 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
       if (own(node.receiver)) return name(node.name);
       return { kind: 'member', object: go(node.receiver), name: node.name };
     }
+    // `list[0]`: a key written as a text or a number is read as the member it names.
+    if (node instanceof parser.KeyedRead || node instanceof parser.SafeKeyedRead) {
+      const key: unknown = node.key instanceof parser.LiteralPrimitive ? node.key.value : null;
+      return typeof key === 'string' || typeof key === 'number'
+        ? { kind: 'member', object: go(node.receiver), name: String(key) }
+        : unknown(node);
+    }
     if (node instanceof parser.Call || node instanceof parser.SafeCall) {
       const callee = node.receiver;
       if (callee instanceof parser.PropertyRead && isMath(callee.receiver))
@@ -290,7 +297,7 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
         first ?? { kind: 'literal', value: '' },
       );
     }
-    // A pipe, a keyed read, an object or array literal, a chain of statements.
+    // A pipe, an object or array literal, a chain of statements.
     return unknown(node);
   };
   return fold(go(ast));
