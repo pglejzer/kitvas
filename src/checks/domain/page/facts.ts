@@ -58,11 +58,21 @@ export type NodeStyle = {
 export type TextFacts = {
   /** Whitespace collapsed. */
   chars: number;
+  /** The lines a person reads: a line that holds only atomic inline children (chips) counts too. */
   lines: number;
-  /** Characters on the widest line: chars × widest line width ÷ sum of line widths (spike 2). */
+  /**
+   * Characters on the widest line. An atomic inline child on a line gives the line its characters
+   * and its width: characters of the lines × widest line width ÷ sum of line widths (spike 2).
+   */
   longest: number;
   /** The first 80 characters, whitespace collapsed. */
   sample: string;
+  /** The whole text, whitespace collapsed. */
+  whole: string;
+  /** The box of the text itself: the union of its line boxes. */
+  range: Box;
+  /** The first word a line break cuts in two, with `|` at the break ("compo|se"); null when no line ends inside a word. */
+  broken: string | null;
 };
 
 export type FieldFacts = {
@@ -93,6 +103,12 @@ export type FieldFacts = {
   form: number;
   /** A mark in the label text: `*` or "required" gives 'required'; "optional" gives 'optional'. */
   mark: 'required' | 'optional' | null;
+  /** aria-hidden="true" and out of the tab order: a system's hidden form value behind its visible control. */
+  unreachable: boolean;
+  /** Inside a table row (`tr`, role=row). */
+  inRow: boolean;
+  /** The box of the visible legend or label of `group`; null when the group has none on screen. */
+  groupLabelBox: Box | null;
 };
 
 export type ActionFacts = {
@@ -207,9 +223,20 @@ export type PressRead = {
   name: string;
   /** `none`: nothing changed. `own`: only the control, or its group, changed. `page`: something else changed. */
   effect: 'none' | 'own' | 'page';
+  /** A layer this use opened is painted under something else at the layer's middle. */
+  covered: boolean;
 };
 
-export type FixedBar = { node: number; edge: 'top' | 'bottom' | 'other'; height: number };
+export type FixedBar = {
+  node: number;
+  edge: 'top' | 'bottom' | 'other';
+  height: number;
+  /** Its top edge in the viewport when measured. */
+  top: number;
+};
+
+/** The constraint of a field the browser refuses (the `forms` pass). */
+export type Refusal = 'pattern' | 'type' | 'min' | 'max' | 'step' | 'length' | 'required';
 
 export type PageFacts = {
   viewport: [number, number];
@@ -224,12 +251,27 @@ export type PageFacts = {
   focus: FocusStop[];
   /** The 390 visit only: the same page resized to REFLOW_VIEWPORT. */
   reflow: { scrollWidth: number; over: number[] } | null;
-  /** Nodes newly clipped or overlapping after SPACING_OVERRIDE; null when the pass did not run or failed. */
-  spacing: { clipped: number[]; overlapping: number[] } | null;
+  /**
+   * Absolutely placed elements that reach past the page's right edge out of a scroll box that does
+   * not hold their containing block: the element and that scroll box.
+   */
+  escapes: { node: number; scroller: number }[];
+  /**
+   * After SPACING_OVERRIDE. `clipped`: text blocks that are newly cut, never their container and
+   * never visually hidden text. `overlapping`: pairs of text blocks that newly overlap. Null when
+   * the pass did not run or failed.
+   */
+  spacing: { clipped: number[]; overlapping: [number, number][] } | null;
   /** Controls whose text changes under the pointer or with focus; empty when the pass did not run or failed. */
   states: StateRead[];
   /** What using each control did; empty when the pass did not run or failed. */
   press: PressRead[];
+  /** The control whose use left the page and how many after it were not used; null when the pass ran to its end. */
+  pressLeft: { node: number; name: string; unused: number } | null;
+  /** Fields the browser refuses once their form is filled; empty when the pass did not run or failed. */
+  refused: { node: number; name: string; constraint: Refusal }[];
+  /** The first family of a text element's computed font that the page cannot draw, each once. */
+  missingFonts: string[];
 };
 
 export type DeepFacts = {
@@ -251,6 +293,11 @@ export const FOCUS_STOP_CAP = 60;
 export const STATE_CONTROL_CAP = 60;
 /** The most controls the `press` pass uses. */
 export const PRESS_CONTROL_CAP = 40;
+/** The most forms, and the most fields in all, the `forms` pass fills. */
+export const FORM_CAP = 5;
+export const FORM_FIELD_CAP = 30;
+/** The most links the `views` pass follows. */
+export const VIEW_CAP = 12;
 export const REFLOW_VIEWPORT = { width: 320, height: 568 } as const;
 export const LANDSCAPE_VIEWPORT = { width: 844, height: 390 } as const;
 /** The tablet width every check visits besides the phone and the laptop (ADR 0074): measured only. */

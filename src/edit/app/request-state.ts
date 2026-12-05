@@ -21,7 +21,7 @@ import { offsetOf, openingTags, readTag } from '../domain/tsx/apply-tsx.ts';
 import { syncKitImports } from '../domain/tsx/kit-imports.ts';
 import type { ApplyOptions, OffsetMap, Refusal, Span } from '../domain/types.ts';
 import type { EditCompiler } from '../ports/compiler.ts';
-import { catalogComponent, editKit, kitNames, versionTailwind } from './edit-state.ts';
+import { catalogComponent, editKit, kitIcons, kitNames, versionTailwind } from './edit-state.ts';
 
 /** What a request reads besides its texts: `ApplyEditsDeps` has all of it. */
 export type WorkDeps = {
@@ -51,7 +51,11 @@ type Spot = { file: string; at: number; tag: string; own: boolean };
 /** A TSX file's elements as read, and where each offset of the read text is now. */
 type Start = { sites: Site[]; moved: OffsetMap };
 
-type Kit = { loaded: LoadedKit | null; names: ReadonlySet<string> };
+type Kit = {
+  loaded: LoadedKit | null;
+  names: ReadonlySet<string>;
+  icons: ReturnType<typeof kitIcons>;
+};
 
 /**
  * How the request's ops are applied. `breakpoints`: the kit's widths, read when an op names one
@@ -240,7 +244,7 @@ const INTERACTIVE_CATEGORIES: ReadonlySet<string> = new Set(['action', 'input'])
 export function kitOf(work: Work): Kit {
   if (work.kit === undefined) {
     const loaded = editKit(work.deps.kits, work.kitId);
-    work.kit = { loaded, names: kitNames(loaded) };
+    work.kit = { loaded, names: kitNames(loaded), icons: kitIcons(loaded) };
   }
   return work.kit;
 }
@@ -297,11 +301,15 @@ export function syncImports(
   index: number,
   stood?: readonly string[],
 ): string[] | undefined {
-  const { loaded, names } = kitOf(work);
+  const { loaded, names, icons } = kitOf(work);
   const text = stateOf(work, file).text;
   // Without the kit's catalog no name is known to be unused: the import is left alone.
   if (loaded === null || text === null) return undefined;
   const synced = syncKitImports(text, names, stood);
   if (synced.text !== text) commit(work, file, index, synced.text, synced.moved);
+  if (icons !== null) {
+    const iconed = syncKitImports(synced.text, icons.names, [], icons.from);
+    if (iconed.text !== synced.text) commit(work, file, index, iconed.text, iconed.moved);
+  }
   return synced.stood;
 }

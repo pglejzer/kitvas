@@ -3,16 +3,35 @@
 // synchronously. It renders the example `?example=<key>` names and marks the page with the result
 // (`<html data-example="shown|failed">`); inside the studio's kit page it then tells the page
 // whether the example was shown and how tall the page is, so the page can size the frame. The
-// studio never sends an example frame anything, so nothing here listens.
+// studio never sends an example frame anything, so nothing here listens. A kit with themes shows
+// the one `?opt-theme=<id>` names, else its default (ADR 0114): its choice on the root, its
+// attributes on the root and the body, before the example renders in it. An address with
+// `CLASS_PROBE` turns the JSX runtime's class probe on, for `kit verify`'s step `render`.
 
+import { CLASS_PROBE } from '../../../src/shared/values/class-probe.ts';
+import {
+  choiceFromQuery,
+  type DraftOption,
+  THEME_OPTION,
+} from '../../../src/shared/values/options.ts';
 import { type FrameMessage, MAX_SIZE, readHash } from '../../channel/protocol.ts';
 import { settle } from './measure.ts';
+import { createChoices } from './options.ts';
+import { createThemeSwitch, type ThemeAttributes } from './theme-attributes.ts';
+
+/** A kit's themes: as the option `theme`, and what each one sets. */
+export type ExampleThemes = { option: DraftOption; attributes: ThemeAttributes };
 
 export type ExampleInput = {
   /** Keys of the examples this bundle holds, in catalog order. */
   keys: readonly string[];
-  /** Renders one example; true when it rendered, false when it threw (caught by an error boundary). */
-  render(key: string): boolean;
+  /**
+   * Renders one example in a theme (`undefined` for a kit without themes); true when it rendered,
+   * false when it threw (caught by an error boundary).
+   */
+  render(key: string, theme: string | undefined): boolean;
+  /** The kit's themes; absent for a kit without any. */
+  themes?: ExampleThemes;
 };
 
 /** The part of an element's box the height needs; a `DOMRect` has it. */
@@ -54,13 +73,29 @@ export function exampleHeight(
 }
 
 /** A `render` that throws past the error boundary (a provider failed) shows nothing either. */
-function renderSafely(render: ExampleInput['render'], key: string): boolean {
+function renderSafely(
+  render: ExampleInput['render'],
+  key: string,
+  theme: string | undefined,
+): boolean {
   try {
-    return render(key) === true;
+    return render(key, theme) === true;
   } catch (error) {
     reportError(error);
     return false;
   }
+}
+
+/** Puts the theme the address names (else the default) on the page and gives its id. */
+function showTheme(themes: ExampleThemes): string | undefined {
+  const html = document.documentElement;
+  const choices = createChoices(
+    html,
+    [themes.option],
+    choiceFromQuery([themes.option], new URLSearchParams(location.search)),
+    createThemeSwitch([html, document.body], themes.attributes),
+  );
+  return choices.get()[THEME_OPTION];
 }
 
 /** Every element of the body, portals and the top layer included. */
@@ -99,9 +134,14 @@ function watchSize(report: () => void): void {
  */
 export const exampleMark = (shown: boolean): 'shown' | 'failed' => (shown ? 'shown' : 'failed');
 
-export function startExample({ keys, render }: ExampleInput): void {
+export function startExample({ keys, render, themes }: ExampleInput): void {
   const key = chosenExample(location.search, keys);
-  const shown = key !== undefined && renderSafely(render, key);
+  // `kit verify` asks the JSX runtime for the class probe before the example renders.
+  if (new URLSearchParams(location.search).has(CLASS_PROBE)) {
+    (globalThis as { __KITVAS_CLASS_PROBE__?: boolean }).__KITVAS_CLASS_PROBE__ = true;
+  }
+  const theme = themes === undefined ? undefined : showTheme(themes);
+  const shown = key !== undefined && renderSafely(render, key, theme);
   document.documentElement.dataset.example = exampleMark(shown);
   const link = readHash(location.hash);
   // Not framed, or no channel asked for: the example is on the page, nothing more to do.

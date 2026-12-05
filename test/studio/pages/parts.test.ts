@@ -78,7 +78,8 @@ test('findings are numbered across both groups, with their check and their detai
     }),
   ];
   const next = { key: 'studio.next.review', params: {} };
-  const text = notesSection({ t, shown, elsewhere: 2, next }).text;
+  const elsewhere = [{ state: 'empty', width: 390 as const, fix: 2, review: 0 }];
+  const text = notesSection({ t, shown, elsewhere, link: () => '/there', next }).text;
   assert.ok(text.includes('<h2 class="checks-group-title">1 to fix</h2>'));
   assert.ok(text.includes('<h2 class="checks-group-title">2 to review</h2>'));
   const row = (tone: string, rule: string, rest: string): string =>
@@ -99,14 +100,14 @@ test('findings are numbered across both groups, with their check and their detai
   assert.ok(text.includes('<p><code>a11y/label</code> src/tsx/Draft.tsx, line 12</p>'));
   assert.ok(text.includes('<p><code>ds/raw-color</code> src/scss/Draft.scss</p>'));
   assert.ok(text.includes('<p><code>runtime/console</code></p>'));
-  assert.ok(text.includes('2 more in other widths or states.'));
+  assert.ok(text.includes('<a href="/there">empty at 390 px: 2 to fix, 0 to review</a>'));
   assert.ok(text.includes(`<p class="k-meta checks-next">${t('studio.next.review')}</p>`));
 });
 
 test('with nothing to show, only the next step is there', () => {
   const next = { key: 'studio.next.good', params: { next: 2 } };
-  const text = notesSection({ t, shown: [], elsewhere: 0, next }).text;
+  const text = notesSection({ t, shown: [], elsewhere: [], link: () => '/there', next }).text;
   assert.ok(!text.includes('<h2'));
-  assert.ok(!text.includes('more in other'));
+  assert.ok(!text.includes('checks-elsewhere'));
   assert.ok(text.includes('ask Claude for version 2.'));
 });

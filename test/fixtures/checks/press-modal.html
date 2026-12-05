@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A control that opens a modal dialog</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button, input { font: inherit; margin: 4px; padding: 4px 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Modal:main">
+        <h1 data-ks="sections/Modal:main/heading">Heading</h1>
+        <button id="open" type="button" data-ks="sections/Modal:main/open">Open details</button>
+        <dialog id="details" data-ks="sections/Modal:main/details">
+          <p data-ks="sections/Modal:main/details/text">Details</p>
+          <button id="close" type="button" data-ks="sections/Modal:main/details/close">Close</button>
+        </dialog>
+        <button id="after" type="button" data-ks="sections/Modal:main/after">After the dialog</button>
+        <input id="filter" type="search" aria-label="Filter rows" data-ks="sections/Modal:main/filter" />
+        <ul data-ks="sections/Modal:main/rows">
+          <li data-ks="sections/Modal:main/rows/alpha">Alpha</li>
+          <li data-ks="sections/Modal:main/rows/beta">Beta</li>
+        </ul>
+      </main>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      byId('open').addEventListener('click', () => byId('details').showModal());
+      byId('close').addEventListener('click', () => byId('details').close());
+      byId('after').addEventListener('click', (event) => {
+        event.currentTarget.textContent = 'Done';
+      });
+      byId('filter').addEventListener('input', (event) => {
+        for (const item of document.querySelectorAll('li')) {
+          item.hidden = !item.textContent.toLowerCase().includes(event.target.value);
+        }
+      });
+    </script>
+  </body>
+</html>

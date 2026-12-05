@@ -2,13 +2,14 @@
 // against the design system's real types.
 
 import { join } from 'node:path';
-import type { LoadedKit } from '../../../kit/index.ts';
+import { iconImports, iconPackageOf, type Kit, type LoadedKit } from '../../../kit/index.ts';
 import { type BuildFs, type Bundler, exampleFunction } from '../../../render/index.ts';
 import {
   KIT_TYPES_FILE,
   kitTypeIssues,
   kitTypesSource,
   type TypesExample,
+  type TypesName,
 } from '../../domain/kit/kit-types.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import type { TypeChecker } from '../../ports/type-checker.ts';
@@ -27,6 +28,33 @@ export type TypesInput = {
   bundler: Bundler;
   fs: BuildFs;
 };
+
+/**
+ * What the examples take besides the components: every helper from `@kit`, and each icon of the
+ * kit's icon package from that package, at the first example that names it.
+ */
+function otherNames(kit: Kit): TypesName[] {
+  const helpers = kit.helpers.map((helper, index) => ({
+    name: helper.name,
+    module: '@kit',
+    path: `helpers.${index}.import`,
+    exported: importedName(helper),
+    from: helper.import.from,
+  }));
+  const iconPackage = iconPackageOf(kit);
+  if (iconPackage === null) return helpers;
+  const icons = new Map<string, TypesName>();
+  for (const [index, component] of kit.components.entries()) {
+    for (const [number, example] of component.examples.entries()) {
+      for (const name of iconImports(kit, example.imports)) {
+        if (icons.has(name)) continue;
+        const path = `components.${index}.examples.${number}`;
+        icons.set(name, { name, module: iconPackage, path, exported: name, from: iconPackage });
+      }
+    }
+  }
+  return [...helpers, ...icons.values()];
+}
 
 export async function typesStep(input: TypesInput): Promise<StepResult> {
   const { loaded, dir, examples, types, bundler, fs } = input;
@@ -61,6 +89,7 @@ export async function typesStep(input: TypesInput): Promise<StepResult> {
       props: component.props,
     })),
     sound,
+    otherNames(kit),
   );
   const entry = join(dir, ...KIT_TYPES_FILE.split('/'));
   fs.writeText(entry, file.text);

@@ -75,24 +75,41 @@ export function studioWidth(width: number): Width {
  * The studio widths a finding shows at: those it was seen at, or, when it was seen at none of
  * them (320, 1024, 1440), the nearest to each, so no finding is left without a place.
  */
-function shownAt(widths: number[]): number[] {
-  const own = widths.filter((width) => WIDTHS.some((studio) => studio === width));
+function shownAt(widths: number[]): Width[] {
+  const own = WIDTHS.filter((studio) => widths.includes(studio));
   return own.length > 0 ? own : widths.map(studioWidth);
 }
 
-/** Findings seen in this state at this width, and those of files, which hold everywhere. */
+/** A state and a studio width that findings were seen at, and how many of each tone. */
+export type Place = { state: string; width: Width; fix: number; review: number };
+
+/**
+ * Findings seen in this state at this width, and those of files, which hold everywhere; and the
+ * places the rest were seen at, the one with most to fix first. A finding counts in each place.
+ */
 export function findingsFor(
   checks: ChecksFile | undefined,
   state: string,
-  width: number,
-): { shown: Finding[]; elsewhere: number } {
-  if (!checks) return { shown: [], elsewhere: 0 };
-  const shown = sortFindings(checks.findings).filter(
-    (finding) =>
-      finding.states.length === 0 ||
-      (finding.states.includes(state) && shownAt(finding.widths).includes(width)),
-  );
-  return { shown, elsewhere: checks.findings.length - shown.length };
+  width: Width,
+): { shown: Finding[]; elsewhere: Place[] } {
+  if (!checks) return { shown: [], elsewhere: [] };
+  const sorted = sortFindings(checks.findings);
+  const isShown = (finding: Finding): boolean =>
+    finding.states.length === 0 ||
+    (finding.states.includes(state) && shownAt(finding.widths).includes(width));
+  const places = new Map<string, Place>();
+  for (const finding of sorted.filter((one) => !isShown(one))) {
+    for (const at of finding.states) {
+      for (const studio of new Set(shownAt(finding.widths))) {
+        const key = `${at}\n${studio}`;
+        const place = places.get(key) ?? { state: at, width: studio, fix: 0, review: 0 };
+        place[finding.severity] += 1;
+        places.set(key, place);
+      }
+    }
+  }
+  const elsewhere = [...places.values()].sort((a, b) => b.fix - a.fix || b.review - a.review);
+  return { shown: sorted.filter(isShown), elsewhere };
 }
 
 /** `latest` is the draft's newest version: a new one comes after it. */

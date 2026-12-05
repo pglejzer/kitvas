@@ -5,7 +5,13 @@
 
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
-import { type KitComponent, type KitStore, type KitWriter, requireKit } from '../../kit/index.ts';
+import {
+  exampleKey,
+  type KitComponent,
+  type KitStore,
+  type KitWriter,
+  requireKit,
+} from '../../kit/index.ts';
 import {
   type BuildFs,
   type Bundler,
@@ -14,7 +20,6 @@ import {
   CATALOG_STAMP,
   type CatalogKeyDeps,
   currentCatalogKey,
-  exampleKey,
   ICON_SHEET_KEY,
   ICON_SHEET_MARK,
   readCatalogStamp,

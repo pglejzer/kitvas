@@ -23,6 +23,8 @@ Every agent's final message starts with a line `STATUS: DONE`, `STATUS: DONE_WIT
 - `NEEDS_CONTEXT`: the agent names what is missing. Send the same task again with it added.
 - `BLOCKED`: give the missing context if that is the cause. Otherwise send the same task again with `model: "opus"` and tell the user which model ran it. If it is blocked again, stop and tell the user what is missing.
 
+An agent writes only inside `.kitvas/`. Before you start the first agent, run `git status --short` in the project folder and keep its lines; in a folder without git, run `date "+%Y-%m-%d %H:%M:%S"` and keep the time. When the agents of a step have ended, run it again, once for the step (without git: `find . -type f -newermt "<the time>" -not -path "./.kitvas/*" -not -path "./node_modules/*" -not -path "./.git/*"`). A path that is new, lies outside `.kitvas/` and was written by no command of yours is a file an agent left where it must not. Name each one to the person in one line and leave it where it is: they decide. With none, say nothing.
+
 ## 1. Find the kit
 
 Run `KITVAS status --json`. If `data.workspace.exists` is false, ask the user, then run `KITVAS init --json`.
@@ -89,7 +91,7 @@ Write `v<N>/md/layout.md` as in the compose skill: a `Screen: <kind>` line under
 - When the original has problems, `before/problems.json` lists the rules that fired. Read it (it is JSON, `counts` by rule id) and plan the layout so those problems are gone from the start. They are the first thing to fix.
 - A control that changes another section than its own needs a shared value in `v<N>/src/json/shared.json`, with the section that sets it and the sections that read it named in the `## shared` part (R-CONTROL-24 of `reference/controls.md`).
 
-When the layout needs what the kit lacks (a theme, tokens), follow "What the kit lacks" in step 3 of `${CLAUDE_PLUGIN_ROOT}/skills/compose/SKILL.md`: ask once before the makers, add nothing without a yes.
+When the layout needs what the kit lacks (a theme, tokens), read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it: ask once before the makers, add nothing without a yes.
 
 Then run `KITVAS layout <slug> --json`, and fix the lines in `data.issues` until `data.valid` is true.
 

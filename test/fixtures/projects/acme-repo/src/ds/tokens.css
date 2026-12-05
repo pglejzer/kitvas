@@ -2,3 +2,8 @@
   --ds-ink: #222222;
   --ds-gap: 12px;
 }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}

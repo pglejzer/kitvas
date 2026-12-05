@@ -103,6 +103,47 @@ test('the providers wrap the boundary, the first outermost', () => {
   );
 });
 
+test("the entry hands on the kit's themes, and its providers take the shown theme's props", () => {
+  const themes = {
+    option: {
+      id: 'theme',
+      label: 'theme',
+      default: 'light',
+      values: [
+        { id: 'light', label: 'Light' },
+        { id: 'dark', label: 'Dark' },
+      ],
+    },
+    attributes: { dark: { 'data-acme-scheme': 'dark' } },
+  };
+  const source = catalogMountSource({
+    providers: [
+      {
+        from: '@kit',
+        name: 'Theme',
+        isDefault: false,
+        props: { mode: 'light' },
+        themes: [{ theme: 'dark', props: { mode: 'dark' }, bindings: [] }],
+      },
+    ],
+    components: ['Button'],
+    examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    themes,
+  });
+  assert.ok(source.includes(`const THEMES = ${JSON.stringify(themes)};`));
+  assert.ok(source.includes('startExample({ keys: ["Button.1"], render, themes: THEMES });'));
+  assert.ok(source.includes('const render = (key: string, theme?: string): boolean => {'));
+  assert.ok(source.includes('<Provider0 mode={theme === "dark" ? "dark" : "light"}>'));
+  // Without themes the provider keeps its own props.
+  const plain = catalogMountSource({
+    providers: [{ from: '@kit', name: 'Theme', isDefault: false, props: { mode: 'light' } }],
+    components: ['Button'],
+    examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+  });
+  assert.ok(!plain.includes('THEMES'));
+  assert.ok(plain.includes('<Provider0 mode={"light"}>'));
+});
+
 test('the sheet is tokens, kit styles, then the page rule', () => {
   assert.equal(catalogCss(':root {}\n', '.a {}\n'), `:root {}\n\n.a {}\n\n${CATALOG_BODY_RULE}`);
   assert.ok(CATALOG_BODY_RULE.startsWith('body {\n  margin: 0;\n  padding: 16px;\n}\n'));

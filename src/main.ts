@@ -3,23 +3,26 @@
 import { randomBytes } from 'node:crypto';
 import { lookup } from 'node:dns/promises';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, release } from 'node:os';
+import { availableParallelism, homedir, release } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createBrowserInstaller } from './checks/adapters/browser/browser-installer.ts';
 import { createPlaywrightBrowser } from './checks/adapters/browser/playwright-browser.ts';
 import { createPlaywrightHost } from './checks/adapters/browser/playwright-host.ts';
+import { createFileFixLog } from './checks/adapters/fixes/file-fix-log.ts';
 import { createTscChecker } from './checks/adapters/tsc-checker.ts';
 import {
   cropKit,
   makePreviews,
   measureLayers,
   readPreviews,
+  referenceRun,
   refuseFailedKit,
   SHARED_BROWSER_ENV,
   type StartReworkInput,
   scanKit,
   startCraft,
   startRework,
+  type VerifyProgress,
   verifyKit,
 } from './checks/index.ts';
 import {
@@ -56,15 +59,16 @@ import { createNodeProbes } from './handoff/adapters/node-probes.ts';
 import { compareHandoff, writeBrief } from './handoff/index.ts';
 import { createFolderKitStore } from './kit/adapters/folder-store.ts';
 import { createFolderKitWriter } from './kit/adapters/folder-writer.ts';
+import { createKitCompiler } from './kit/adapters/kit-compiler.ts';
 import { createLayeredKitStore } from './kit/adapters/layered-store.ts';
 import { createProjectFiles } from './kit/adapters/project-files.ts';
-import { type KitStore, outdatedComponents } from './kit/index.ts';
+import { type KitStore, outdatedComponents, type PackageReference } from './kit/index.ts';
 import { createEsbuildBundler } from './render/adapters/esbuild-bundler.ts';
 import { createNodeBuildFs } from './render/adapters/node-build-fs.ts';
 import { createSassPipeline, type SassPipeline } from './render/adapters/sass-pipeline.ts';
 import { scssLookup } from './render/adapters/scss-plugin.ts';
 import { createTailwindCss } from './render/adapters/tailwind-css.ts';
-import { buildDraft, createProjectStyles } from './render/index.ts';
+import { buildDraft, createProjectStyles, RUNTIME_FILES } from './render/index.ts';
 import {
   defaultDepRoots,
   PLUGIN_ROOT,
@@ -113,100 +117,7 @@ export function main(argv: string[]): Promise<number> {
       utility: createTailwindCss(),
       kitWriter,
       kitGate: (kit) => refuseFailedKit((path) => fs.readText(path), kit),
-      // Everything of kitvas's own that a prototype or catalog bundle holds: the JSX runtime, the
-      // frame runtimes and the protocol they speak.
-      runtimeFiles: [
-        jsxRuntime,
-        ...[
-          'channel/canvas-protocol.ts',
-          'channel/edit-protocol.ts',
-          'channel/gesture-protocol.ts',
-          'channel/guards.ts',
-          'channel/lens-protocol.ts',
-          'channel/live-protocol.ts',
-          'channel/protocol.ts',
-          'channel/structure-protocol.ts',
-          'frame/page/busy.ts',
-          'frame/page/canvas.ts',
-          'frame/edit/edit.ts',
-          'frame/edit/row-pick.ts',
-          'frame/drag/motion/preview.ts',
-          'frame/drag/motion/drop-record.ts',
-          'frame/drag/session.ts',
-          'frame/drag/drag.ts',
-          'frame/drag/gesture/gesture-log.ts',
-          'frame/drag/slots/slot-read.ts',
-          'frame/drag/page-read.ts',
-          'frame/drag/gesture/rect-layer.ts',
-          'frame/drag/gesture/cursor.ts',
-          'frame/drag/gesture/autoscroll.ts',
-          'frame/drag/handles/handles-sheet.ts',
-          'frame/page/hush.ts',
-          'frame/page/links.ts',
-          'frame/page/example.ts',
-          'frame/page/options.ts',
-          'frame/page/shared-values.ts',
-          'frame/page/show.ts',
-          'frame/flash/flash.ts',
-          'frame/drag/motion/flip.ts',
-          'frame/live/force.ts',
-          'frame/drag/handles/guides.ts',
-          'frame/drag/handles/handles.ts',
-          'frame/drag/slots/item-slots.ts',
-          'frame/drag/handles/magnet.ts',
-          'frame/drag/handles/measure.ts',
-          'frame/drag/handles/spots.ts',
-          'frame/edit/claude-marks.ts',
-          'frame/edit/hide.ts',
-          'frame/edit/label.ts',
-          'frame/live/live.ts',
-          'frame/live/a11y.ts',
-          'frame/live/measure.ts',
-          'frame/live/specificity.ts',
-          'frame/live/pins.ts',
-          'frame/lens/pins.ts',
-          'frame/lens/place.ts',
-          'frame/edit/pick.ts',
-          'frame/drag/slots/indicator.ts',
-          'frame/edit/inline.ts',
-          'frame/edit/items.ts',
-          'frame/edit/keys.ts',
-          'frame/page/ground.ts',
-          'frame/page/marks.ts',
-          'frame/page/measure.ts',
-          'frame/page/only.ts',
-          'frame/page/overlay-host.ts',
-          'frame/drag/motion/motion.ts',
-          'frame/page/place.ts',
-          'frame/edit/preview.ts',
-          'frame/page/rect.ts',
-          'frame/runtime.ts',
-          'frame/tones/tones.ts',
-          'frame/drag/slots/slots.ts',
-          'frame/page/snapshot.ts',
-          'frame/page/swap.ts',
-          'frame/page/theme-body.ts',
-          'frame/page/thing.ts',
-          'frame/refresh/prologue.ts',
-          'frame/refresh/refresh.ts',
-          'frame/edit/structure.ts',
-          'frame/edit/tree.ts',
-        ].map((file) => join(PLUGIN_ROOT, 'client', file)),
-        // The package-free `src/` files the frame imports (ADR 0080).
-        ...[
-          'edit/domain/types.ts',
-          'shared/values/board.ts',
-          'shared/values/colour.ts',
-          'shared/values/guards.ts',
-          'shared/values/numbers.ts',
-          'shared/values/options.ts',
-          'shared/values/paths.ts',
-          'shared/values/shared-values.ts',
-          'studio/pages/brand/part.ts',
-          'studio/pages/skin/logo.ts',
-          'studio/theme/tokens.ts',
-        ].map((file) => join(PLUGIN_ROOT, 'src', file)),
-      ],
+      runtimeFiles: [jsxRuntime, ...RUNTIME_FILES],
     };
   };
   const dataDir = resolveDataDir({ env: process.env.KITVAS_DATA_DIR, home: homedir() });
@@ -223,34 +134,52 @@ export function main(argv: string[]): Promise<number> {
       ...(shared ? { shared } : {}),
     });
   const types = () => createTscChecker({ roots: defaultDepRoots() });
-  const verify = async (project: string, id: string) => {
+  // Build tools made for one job and let go after it, whatever happens.
+  const withTools = async <T>(job: (tools: ReturnType<typeof render>) => Promise<T>) => {
     const tools = render();
     try {
-      return await verifyKit(
+      return await job(tools);
+    } finally {
+      await disposeRenderTools(tools);
+    }
+  };
+  // A project's own style files, compiled for the originals of a `code` kit (ADR 0093).
+  const projectStyles = (tools: ReturnType<typeof render>) =>
+    createProjectStyles({
+      read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
+      exists: existsSync,
+      lookup: scssLookup,
+      compile: tools.styles.compileText,
+      utility: tools.utility,
+    });
+  const verify = (
+    project: string,
+    id: string,
+    only?: readonly string[],
+    progress?: VerifyProgress,
+  ) =>
+    withTools((tools) =>
+      verifyKit(
         {
           kits,
           kitWriter,
           projectFiles: createProjectFiles,
           render: tools,
-          // A `code` kit's originals are drawn with the project's own style files (ADR 0093).
-          projectStyles: createProjectStyles({
-            read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
-            exists: existsSync,
-            lookup: scssLookup,
-            compile: tools.styles.compileText,
-            utility: tools.utility,
-          }),
+          projectStyles: projectStyles(tools),
           types: types(),
           browser: browser(),
+          // Pages open side by side, one core left for the rest of the machine.
+          pages: Math.max(1, Math.min(8, availableParallelism() - 1)),
+          progress,
+          // The problems a whole run fixed, kept in the project's `.kitvas/` (ADR 0110).
+          fixLog: createFileFixLog(workspaceDir(project)),
           now: () => new Date(),
         },
         id,
         project,
-      );
-    } finally {
-      await disposeRenderTools(tools);
-    }
-  };
+        only,
+      ),
+    );
   // `kit scan` judges each host by every address it resolves to (private ones are refused).
   const addresses = async (host: string): Promise<string[]> =>
     (await lookup(host, { all: true })).map((entry) => entry.address);
@@ -258,17 +187,21 @@ export function main(argv: string[]): Promise<number> {
     scanKit({ kits, kitWriter, browser: browser(), lookup: addresses }, project, id, options);
   const crop = (project: string, id: string) => cropKit({ kits, browser: browser() }, project, id);
   // `kit previews` (ADR 0075): a studio job when the editor's Insert pane asks for them.
-  const previews = async (project: string, id: string) => {
-    const tools = render();
-    try {
-      return await makePreviews(
-        { kits, kitWriter, render: tools, browser: browser() },
-        id,
-        project,
-      );
-    } finally {
-      await disposeRenderTools(tools);
-    }
+  const previews = (project: string, id: string) =>
+    withTools((tools) =>
+      makePreviews({ kits, kitWriter, render: tools, browser: browser() }, id, project),
+    );
+  // The package of a compiled kit, started in one offline page of the check's browser (ADR 0119).
+  const starter = (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`);
+  const makeDir = (path: string) => mkdirSync(path, { recursive: true });
+  const reference: PackageReference = {
+    run: (request) =>
+      withTools((tools) =>
+        referenceRun(
+          { ...tools, browser: browser(), projectStyles: projectStyles(tools), starter, makeDir },
+          request,
+        ),
+      ),
   };
   // What `craft new` and `rework new` both need: the page read like `kit scan` reads one, and
   // the person's images copied into the draft.
@@ -409,6 +342,8 @@ export function main(argv: string[]): Promise<number> {
       scan,
       crop,
       previews,
+      compiler: createKitCompiler(),
+      reference,
     }),
     createDraftCommand({ ...drafts, studio: { lifecycle: studio.lifecycle } }),
     createCraftCommand({ ...drafts, kitWriter, start: craftStart }),
@@ -417,7 +352,13 @@ export function main(argv: string[]): Promise<number> {
     createContextCommand(drafts),
     createMapCommand(drafts),
     createBuildCommand({ ...drafts, render }),
-    createCheckCommand({ ...drafts, render, types, browser }),
+    createCheckCommand({
+      ...drafts,
+      render,
+      types,
+      browser,
+      fixLog: (project) => createFileFixLog(workspaceDir(project)),
+    }),
     createHandoffCommand({
       ...drafts,
       render,

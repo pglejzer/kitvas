@@ -1,7 +1,9 @@
 docs/superpowers/
 docs/specs/
 docs/plans/
-docs/design/
+docs/design/*
+!docs/design/kitvas-bugs.md
+!docs/design/kitvas-bugs-backlog.md
 .superpowers/
 .playwright-mcp/
 node_modules/

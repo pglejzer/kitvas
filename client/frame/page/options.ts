@@ -2,7 +2,7 @@
 // option (`data-opt-columns="2"`), which the draft's styles read; the render is handed the same
 // choice as a prop. A choice the studio sends is turned into one this build has, so an option the
 // build lost shows its own default. The value of the option `theme` also puts that theme's own
-// attributes on the body (`theme-body.ts`, ADR 0083).
+// attributes on the root and the body (`theme-attributes.ts`, ADR 0114).
 
 import {
   type DraftOption,
@@ -11,7 +11,7 @@ import {
   pickChoice,
   THEME_OPTION,
 } from '../../../src/shared/values/options.ts';
-import type { ThemeBody } from './theme-body.ts';
+import type { ThemeSwitch } from './theme-attributes.ts';
 
 /** The part of the page's root element the choice is written to. */
 export type RootAttributes = {
@@ -37,13 +37,13 @@ export type Choices = {
 
 /**
  * `first` is a choice `options` have; its attributes are put on `root` at once, and the theme it
- * names puts its own on the body through `body`.
+ * names puts its own on the root and the body through `theme`.
  */
 export function createChoices(
   root: RootAttributes,
   options: readonly DraftOption[],
   first: OptionChoice,
-  body?: Pick<ThemeBody, 'show'>,
+  theme?: Pick<ThemeSwitch, 'show'>,
 ): Choices {
   let known = options;
   let shown = first;
@@ -53,7 +53,7 @@ export function createChoices(
       if (value !== undefined) root.setAttribute(optionAttribute(option.id), value);
     }
     // A build without the option `theme` takes a theme's attributes off.
-    body?.show(shown[THEME_OPTION]);
+    theme?.show(shown[THEME_OPTION]);
   };
   write();
   return {

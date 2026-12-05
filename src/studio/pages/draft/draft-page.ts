@@ -258,7 +258,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const sides = {
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),
-    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
+    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
     sketches: craftPick(t, draft),
     timeline: info.built && compare === null,
   };

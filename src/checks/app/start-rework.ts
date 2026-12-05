@@ -141,6 +141,8 @@ export function surveyVisit(facts: PageFacts, width: number): VisitInput {
       deep: null,
       contrastUnsure: [],
       craft: null,
+      views: [],
+      leftOut: { forms: 0, views: 0 },
     },
     seen: { state: SURVEY_STATE, width, ids: [], components: new Map() },
     catalog: [],

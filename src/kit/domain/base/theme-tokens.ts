@@ -1,0 +1,98 @@
+// A theme sheet's custom properties as the kit's base: the token file, the map of each token to its
+// property, and the page sheet. Pure.
+
+import type { ThemeProperty } from './theme-sheet.ts';
+import { type TypedValue, typedValue } from './value-types.ts';
+
+export type ThemeBase = {
+  /** A DTCG token file: groups with their `$type`, the tokens under them. */
+  tokens: Record<string, Record<string, unknown>>;
+  /** Token path with dots -> the custom property it follows. */
+  map: Record<string, string>;
+  /** What every property of the sheet starts with, up to a dash: `--ui-sys-`. */
+  prefix: string;
+  count: number;
+  /** The page sheet: the body's margin and, when the sheet has a font family, its font. */
+  page: string;
+  /** What it names of fonts: the first family of each font stack, and each weight, once each. */
+  fonts: { families: string[]; weights: number[] };
+};
+
+/** The start every name shares, cut after its last dash. */
+function sharedPrefix(names: string[]): string {
+  const [first = '', ...others] = names;
+  let shared = first;
+  for (const name of others) {
+    while (!name.startsWith(shared)) shared = shared.slice(0, -1);
+  }
+  return shared.slice(0, shared.lastIndexOf('-') + 1);
+}
+
+function groupOf(name: string, typed: TypedValue): string {
+  switch (typed.type) {
+    case 'color':
+      return 'color';
+    case 'fontFamily':
+      return 'font';
+    case 'fontWeight':
+      return 'fontWeight';
+    case 'shadow':
+      return 'shadow';
+    case 'duration':
+      return 'duration';
+    case 'cubicBezier':
+      return 'easing';
+    case 'dimension':
+      if (name.includes('line-height')) return 'lineHeight';
+      if (name.endsWith('size')) return 'fontSize';
+      return /radius|corner/.test(name) ? 'radius' : 'space';
+  }
+}
+
+const pageSheet = (font: string | undefined): string =>
+  [
+    'body {',
+    '  margin: 0;',
+    ...(font === undefined ? [] : [`  font-family: var(${font});`]),
+    '}',
+    '',
+  ].join('\n');
+
+/**
+ * The base of a theme sheet's properties: each one whose value is one token value is a token, keyed
+ * without the shared prefix, in the group its type and its name give (colour, font, fontWeight,
+ * shadow, duration, easing, lineHeight, fontSize, radius, else space).
+ */
+export function themeBase(properties: ThemeProperty[]): ThemeBase {
+  const prefix = sharedPrefix(properties.map((property) => property.name));
+  const tokens: ThemeBase['tokens'] = {};
+  const map: Record<string, string> = {};
+  const families = new Map<string, string[]>();
+  const firsts = new Set<string>();
+  const weights = new Set<number>();
+  for (const { name, value } of properties) {
+    const typed = typedValue(name, value);
+    if (typed === undefined) continue;
+    const group = groupOf(name, typed);
+    const key = name.slice(prefix.length);
+    tokens[group] ??= { $type: typed.type };
+    tokens[group][key] = { $value: typed.value };
+    map[`${group}.${key}`] = name;
+    if (typed.type === 'fontWeight') weights.add(typed.value);
+    if (typed.type === 'fontFamily') {
+      firsts.add(typed.value[0] ?? '');
+      const same = typed.value.join(', ');
+      families.set(same, [...(families.get(same) ?? []), name]);
+    }
+  }
+  // The font most of the sheet's families share; the first of them in the sheet.
+  const [commonest] = [...families.values()].sort((a, b) => b.length - a.length);
+  return {
+    tokens,
+    map,
+    prefix,
+    count: Object.keys(map).length,
+    page: pageSheet(commonest?.[0]),
+    fonts: { families: [...firsts].filter(Boolean), weights: [...weights] },
+  };
+}

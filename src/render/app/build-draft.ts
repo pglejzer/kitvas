@@ -67,9 +67,11 @@ export type RenderDeps = {
 
 /**
  * Bump when the shape of the build output changes, so old outputs are rebuilt (6: two parts; 7:
- * Fast Refresh, ADR 0103).
+ * Fast Refresh, ADR 0103; 8: Tailwind 4 classes read whole and the fonts of its sheet inlined;
+ * 9: a mapped token keeps its own value where the system has no variable, and a provider takes
+ * props per theme).
  */
-const OUTPUT_FORMAT = 7;
+const OUTPUT_FORMAT = 9;
 
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
@@ -157,7 +159,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   };
 
   // The kit, the project's component folder and kitvas's runtime: the vendor part's inputs.
-  const fromProject = projectInputs(kit);
+  const fromProject = projectInputs(fs, kit);
   const kitInputs = (): string =>
     sourceHash(fs, {
       format: OUTPUT_FORMAT,

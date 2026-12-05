@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseKit } from '../../src/kit/domain/contract.ts';
+import { sourceIssues } from '../../src/kit/domain/sources.ts';
 import { KitvasError } from '../../src/shared/index.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
 
@@ -107,6 +108,114 @@ test('themes: ids are option values, attributes are class or data-…, and token
     }),
     /^tokens\.themes\.list\.0\.attributes/,
   );
+});
+
+const codeSource = (styles: string[]) => ({
+  type: 'code',
+  path: 'src/components',
+  styles,
+  urls: [],
+});
+
+test("a code source's styles may name a package's file", () => {
+  const raw = tinyKitJson();
+  raw.source = codeSource(['src/styles/shell.css', 'node_modules/some-icons/font/filled.css']);
+  const kit = parseKit(raw, 'tiny');
+  assert.equal(kit.source.type, 'code');
+  assert.deepEqual(kit.source.type === 'code' ? kit.source.styles : [], [
+    'src/styles/shell.css',
+    'node_modules/some-icons/font/filled.css',
+  ]);
+});
+
+test('a code source still refuses a style path that leaves the project', () => {
+  for (const path of ['../x.css', '/x.css', 'C:/x.css']) {
+    assert.match(
+      invalid((raw) => {
+        raw.source = codeSource([path]);
+      }),
+      /^source\.styles\.0:/,
+      path,
+    );
+  }
+});
+
+test("a component's own styles stay inside the project", () => {
+  assert.match(
+    invalid((raw) => {
+      raw.source = codeSource([]);
+      const [first] = raw.components as { project?: unknown }[];
+      assert.ok(first);
+      first.project = { files: ['src/button.html'], styles: ['node_modules/a/b.css'] };
+    }),
+    /^components\.0\.project\.styles\.0:/,
+  );
+});
+
+/** The `codeSourceOneOf` issues of the tiny kit with this `code` source. */
+function codeSourceIssues(source: Record<string, unknown>): unknown[] {
+  const raw = tinyKitJson();
+  raw.source = { type: 'code', styles: [], urls: [], ...source };
+  return sourceIssues(parseKit(raw, 'tiny')).filter(
+    (issue) => issue.key === 'kitIssue.codeSourceOneOf',
+  );
+}
+
+const ONE_OF = { path: 'source', key: 'kitIssue.codeSourceOneOf', params: {} };
+
+test('a code source with both path and package is an issue', () => {
+  assert.deepEqual(
+    codeSourceIssues({ path: 'src/components', package: '@acme/ng', version: '3.1.0' }),
+    [ONE_OF],
+  );
+  assert.deepEqual(codeSourceIssues({}), [ONE_OF]);
+  assert.deepEqual(codeSourceIssues({ path: 'src/components' }), []);
+  assert.deepEqual(codeSourceIssues({ package: '@acme/ng', version: '3.1.0' }), []);
+});
+
+test('a package without its version is an issue', () => {
+  assert.deepEqual(codeSourceIssues({ package: '@acme/ng' }), [ONE_OF]);
+  // A version belongs to a package only.
+  assert.deepEqual(codeSourceIssues({ path: 'src/components', version: '3.1.0' }), [ONE_OF]);
+});
+
+test("a code source's package is a package name", () => {
+  assert.match(
+    invalid((raw) => {
+      raw.source = { type: 'code', package: 'Not A Package', version: '1.0.0' };
+    }),
+    /^source\.package:/,
+  );
+});
+
+test("a style path may name a scoped package's file", () => {
+  const path = 'node_modules/@some-scope/icons/font.css';
+  const raw = tinyKitJson();
+  (raw.runtime as { styles: { files: string[] } }).styles.files = [path];
+  assert.deepEqual(parseKit(raw, 'tiny').runtime.styles.files, [path]);
+  const code = tinyKitJson();
+  code.source = codeSource([path]);
+  const kit = parseKit(code, 'tiny');
+  assert.deepEqual(kit.source.type === 'code' ? kit.source.styles : [], [path]);
+});
+
+test('a style path with a colon or a space is still refused', () => {
+  for (const path of ['node_modules/@some-scope/a:b.css', 'node_modules/some icons/a.css']) {
+    assert.match(
+      invalid((raw) => {
+        raw.source = codeSource([path]);
+      }),
+      /^source\.styles\.0:/,
+      path,
+    );
+    assert.match(
+      invalid((raw) => {
+        (raw.runtime as { styles: { files: string[] } }).styles.files = [path];
+      }),
+      /^runtime\.styles\.files\.0:/,
+      path,
+    );
+  }
 });
 
 test('accepts the package shape of icons and a provider', () => {

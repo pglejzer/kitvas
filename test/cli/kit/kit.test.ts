@@ -60,6 +60,7 @@ function harness(options: Options = {}) {
     scan: options.scan ?? (() => Promise.reject(new Error('scan is not used here'))),
     crop: options.crop ?? (() => Promise.reject(new Error('crop is not used here'))),
     previews: () => Promise.reject(new Error('previews is not used here')),
+    compiler: { compile: () => Promise.reject(new Error('compile is not used here')) },
   });
   const run = (...argv: string[]) => runCli(['kit', ...argv], [command], io);
   const last = (lines: string[]): unknown => JSON.parse(lines.at(-1) ?? '');
@@ -123,13 +124,29 @@ test('show reports a kit by id', async () => {
   assert.equal(await h.run('show', 'tiny', '--json'), 0);
   const { kit } = h.data('show');
   assert.equal(kit.components.length, 2);
-  assert.equal(kit.tokens, 8);
+  assert.equal(kit.tokens, 9);
   assert.equal(kit.icons, 2);
   assert.match(kit.hash, /^[0-9a-f]{64}$/);
   await h.run('show', 'tiny');
-  assert.match(h.out.at(-1) ?? '', /^Tiny 1\.0\.0 \(tiny\)\n2 components, 8 tokens, 2 icons\n/);
+  assert.match(h.out.at(-1) ?? '', /^Tiny 1\.0\.0 \(tiny\)\n2 components, 9 tokens, 2 icons\n/);
   assert.match(h.out.at(-1) ?? '', /Button\s+action\s+Starts an action\./);
   assert.match(h.out.at(-1) ?? '', /Gaps \(no data from the source\): 1/);
+});
+
+test('show names each gap and a gap of reason part shows its label', async () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson() as { gaps: { path: string; reason: string }[] };
+  kit.gaps = [
+    { path: 'Provider', reason: 'part' },
+    { path: 'Button.props.sx', reason: 'unsupported' },
+  ];
+  writeText(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const h = harness({ root });
+  await h.run('show', 'tiny');
+  const text = h.out.at(-1) ?? '';
+  assert.match(text, /Gaps \(no data from the source\): 2/);
+  assert.match(text, /^ {2}Provider {2}part, never used alone$/m);
+  assert.match(text, /^ {2}Button\.props\.sx {2}unsupported$/m);
 });
 
 test('show lists the themes with their attributes and what the project added', async () => {
@@ -151,7 +168,7 @@ test('show lists the themes with their attributes and what the project added', a
     ],
   });
   assert.deepEqual(kit.addedTokens, ['color.brandSoft']);
-  assert.equal(kit.tokens, 9);
+  assert.equal(kit.tokens, 10);
   assert.equal(kit.issues, 0);
 
   await h.run('show', 'tiny');
@@ -299,7 +316,7 @@ test('css of a project kit points mapped tokens at the design system variables',
   assert.equal(await h.run('css', 'acme'), 0);
   assert.equal(
     h.out.at(-1),
-    ':root, body {\n  --kit-color-ink: var(--acme-color-ink);\n  --kit-space-sm: var(--acme-space-2);\n}\n',
+    ':root, body {\n  --kit-color-ink: var(--acme-color-ink, #1a1a1a);\n  --kit-space-sm: var(--acme-space-2, 8px);\n}\n',
   );
 });
 
@@ -316,6 +333,7 @@ test('build renders the examples of a kit into the project and a second run is c
     shown: ['Button.1'],
     skipped: [],
     errors: [],
+    warnings: [],
     path: page,
   });
   assert.ok(existsSync(page));
@@ -534,6 +552,28 @@ test('verify answers what the verify use case found, with a sentence per issue',
   assert.deepEqual(calls.at(-1), [cwd, 'kitvas-ui']);
 });
 
+test('verify --only hands the names on and says the run was for a part of the kit', async () => {
+  const asked: (readonly string[] | undefined)[] = [];
+  const h = harness({
+    cwd: tempProject(),
+    verify: (_project, _id, only) => {
+      asked.push(only);
+      return Promise.resolve(only === undefined ? PASSED : { ...PASSED, only: [...only] });
+    },
+  });
+  assert.equal(await h.run('verify', 'acme', '--only', 'Button, Card', '--json'), 0);
+  assert.deepEqual(asked, [['Button', 'Card']]);
+  assert.deepEqual(h.data('verify').only, ['Button', 'Card']);
+  await h.run('verify', 'acme', '--only', 'Button');
+  assert.equal(
+    h.out.at(-1)?.split('\n').at(-1),
+    'Only Button went through render, look and original. The record of the kit is its last whole run.',
+  );
+  // Without the flag the whole kit is verified.
+  await h.run('verify', 'acme', '--json');
+  assert.equal(asked.at(-1), undefined);
+});
+
 test('verify needs the workspace', async () => {
   let called = false;
   const h = harness({
@@ -545,6 +585,37 @@ test('verify needs the workspace', async () => {
   assert.equal(await h.run('verify', 'acme', '--json'), 13);
   assert.equal(h.error().code, 'WORKSPACE_MISSING');
   assert.equal(called, false);
+});
+
+test('verify tells a person its progress on stderr, a line per page done; with --json it stays quiet', async () => {
+  const h = harness({
+    cwd: tempProject(),
+    verify: (_project, _id, _only, progress) => {
+      progress?.('render', 1, 2);
+      progress?.('render', 2, 2);
+      progress?.('original', 1, 1);
+      return Promise.resolve(PASSED);
+    },
+  });
+  const lines = ['render 1/2', 'render 2/2', 'original 1/1'];
+  // An agent reads --json through its shell, stderr included: a line per page would fill its context.
+  assert.equal(await h.run('verify', 'acme', '--json'), 0);
+  assert.deepEqual(h.err, []);
+  assert.deepEqual(
+    h.out.map((line): unknown => JSON.parse(line)),
+    [{ ok: true, data: { view: 'verify', ...PASSED } }],
+  );
+  assert.equal(await h.run('verify', 'acme'), 0);
+  assert.deepEqual(h.err, lines);
+  assert.equal(h.out.length, 2);
+  assert.equal(
+    h.out.at(-1),
+    [
+      'Kit "acme" passed: schema, imports, types.',
+      'Not run: render, tokens.',
+      'render, look, original and the tokens of a kit from a package or a folder need Chrome, Edge or Chromium; none was found. Run "kitvas browser install".',
+    ].join('\n'),
+  );
 });
 
 test('an unknown sub-command is a usage error', async () => {

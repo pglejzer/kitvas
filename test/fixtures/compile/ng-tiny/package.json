@@ -1,0 +1,14 @@
+{
+  "name": "ng-tiny",
+  "version": "1.0.0",
+  "type": "module",
+  "module": "./fesm2022/ng-tiny.mjs",
+  "exports": {
+    ".": {
+      "default": "./fesm2022/ng-tiny.mjs"
+    }
+  },
+  "peerDependencies": {
+    "ng-tiny-base": "1.0.0"
+  }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Two hundred articles the page shows in place</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      .docs { display: flex; gap: 24px; padding: 16px; }
+      nav a { display: block; margin: 2px 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="docs" data-ks="sections/Docs:div">
+        <nav id="articles" aria-label="Articles" data-ks="sections/Docs:div/nav">
+          <!-- First, two links the page leaves to the browser: another site and a new tab. -->
+          <a href="https://example.com/" data-ks="sections/Docs:div/nav/away">Example site</a>
+          <a href="https://example.com/new" target="_blank" rel="noopener noreferrer" data-ks="sections/Docs:div/nav/tab">Opens a tab</a>
+        </nav>
+        <article data-ks="sections/Docs:div/article">
+          <h1 id="title" data-ks="sections/Docs:div/article/title">Quick start</h1>
+        </article>
+      </div>
+    </div>
+    <script>
+      // Then 200 links the page handles itself, each showing its article in place.
+      const nav = document.getElementById('articles');
+      for (let at = 1; at <= 200; at += 1) {
+        const link = document.createElement('a');
+        link.href = `docs/article-${at}`;
+        link.dataset.article = String(at);
+        link.setAttribute('data-ks', 'sections/Docs:div/nav/a');
+        link.textContent = `Article ${at}`;
+        nav.append(link);
+      }
+      nav.addEventListener('click', (event) => {
+        const link = event.target.closest('a[data-article]');
+        if (link === null) return;
+        event.preventDefault();
+        document.getElementById('title').textContent = `Article ${link.dataset.article} in full`;
+      });
+    </script>
+  </body>
+</html>

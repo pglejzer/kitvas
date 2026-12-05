@@ -15,7 +15,10 @@ const skills = [
   ...optional('skills').filter((path) => path.endsWith('SKILL.md')),
 ];
 const references = optional('reference').filter((path) => path.endsWith('.md'));
-const agentDocs = ['AGENTS.md', ...skills, ...references];
+const folderDocs = [...optional('src'), ...optional('kits')].filter((path) =>
+  path.endsWith('/AGENTS.md'),
+);
+const agentDocs = ['AGENTS.md', ...folderDocs, ...skills, ...references];
 
 test('line budgets', () => {
   const over: string[] = [];

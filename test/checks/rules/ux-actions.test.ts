@@ -157,6 +157,15 @@ test('one-primary: a shadcn-like default variant falls back to computed style', 
   assert.deepEqual(run('ux/one-primary', plain), []);
 });
 
+test('one-primary: the filled questions of a list of details are no primary actions', () => {
+  const question = (name: string) => button(null, name, FILLED, { tag: 'summary' });
+  const input = visit(page(inMain(question('Can I cancel?'), question('Is there a free plan?'))));
+  assert.deepEqual(run('ux/one-primary', input), []);
+  // The same two as buttons are two primary actions.
+  const buttons = visit(page(inMain(button(null, 'Save', FILLED), button(null, 'Send', FILLED))));
+  assert.equal(run('ux/one-primary', buttons).length, 1);
+});
+
 test('one-primary: a kit with no variant prop falls back to style and does not throw', () => {
   const bare: CatalogComponent = { ...BASE_BUTTON, props: [] };
   const input = withUsage(
@@ -317,6 +326,7 @@ const press = (
   kind,
   name: 'Weekly',
   effect,
+  covered: false,
 });
 
 test('dead-control: a button that changes nothing, and a choice, select or search that stays inside itself', () => {

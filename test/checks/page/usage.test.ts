@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { elementPlace, type IdEntry } from '../../../src/checks/domain/code/ids.ts';
-import { type CatalogComponent, usageFindings } from '../../../src/checks/domain/page/usage.ts';
+import {
+  acceptedByTypes,
+  type CatalogComponent,
+  usageFindings,
+} from '../../../src/checks/domain/page/usage.ts';
+import type { RawFinding } from '../../../src/checks/index.ts';
 
 const FILE = 'src/tsx/sections/Hero.tsx';
 const IDS: IdEntry[] = [
@@ -63,6 +68,7 @@ test('rendered kit components are held to the catalog', () => {
     ],
     catalog: CATALOG,
     ids: IDS,
+    sources: [],
     state: 'empty',
     width: 1280,
   });
@@ -125,6 +131,124 @@ test('rendered kit components are held to the catalog', () => {
   assert.deepEqual(findings[3]?.hint, { key: 'checkHint.notInCatalog', params: {} });
 });
 
+/** `Button` written at line 9, column 7 of FILE with the tag text it is given. */
+const sourceWith = (tag: string): { file: string; text: string }[] => [
+  { file: FILE, text: `${'\n'.repeat(8)}      ${tag}\n` },
+];
+
+const unknownProps = (
+  props: Record<string, string | number | boolean | null>,
+  tag: string,
+): unknown[] =>
+  usageFindings({
+    usage: [{ id: 'sections/Hero:section/Button', component: 'Button', props }],
+    catalog: CATALOG,
+    ids: IDS,
+    state: 'filled',
+    width: 1280,
+    sources: sourceWith(tag),
+  })
+    .filter((finding) => finding.rule === 'ds/unknown-prop')
+    .map((finding) => finding.message.params);
+
+test('props a render prop hands over and the draft spreads are not the maker’s', () => {
+  const props = { children: 'Open', tabIndex: 0, onKeyDown: null, role: 'button' };
+  assert.deepEqual(unknownProps(props, '<Button {...anchorProps}>Open</Button>'), []);
+});
+
+test('twin: an unknown prop written by name beside a spread is still reported, the spread’s are not', () => {
+  const props = { children: 'Open', tabIndex: 0, sizes: 'x' };
+  assert.deepEqual(unknownProps(props, '<Button {...anchorProps} sizes="x">Open</Button>'), [
+    { component: 'Button', prop: 'sizes' },
+  ]);
+});
+
+test('twin: with no spread on the tag every unknown prop is the maker’s', () => {
+  const props = { children: 'Open', tabIndex: 0 };
+  assert.deepEqual(unknownProps(props, '<Button tabIndex={0}>Open</Button>'), [
+    { component: 'Button', prop: 'tabIndex' },
+  ]);
+});
+
+test('a record of a part gives no usage finding; an unknown top-level component is still not in the catalog', () => {
+  const run = (component: string) =>
+    usageFindings({
+      usage: [{ id: 'sections/Hero:section/Toolbar', component, props: { sizes: 'x' } }],
+      catalog: CATALOG,
+      ids: IDS,
+      sources: [],
+      state: 'filled',
+      width: 1280,
+    }).map((finding) => [finding.rule, finding.message.params]);
+  assert.deepEqual(run('Button.Item'), []);
+  assert.deepEqual(run('Toolbar'), [['ds/not-in-catalog', { name: 'Toolbar' }]]);
+});
+
+const SYSTEM: CatalogComponent[] = [
+  {
+    name: 'Chip',
+    category: 'display',
+    styling: ['className', 'styleProps'],
+    polymorphic: { prop: 'as', child: 'asChild' },
+    props: [
+      { name: 'size', type: 'enum', values: ['sm', 'md', 'lg'], open: true },
+      { name: 'tone', type: 'enum', values: ['plain', 'loud'] },
+      { name: 'cols', type: 'number', responsive: true },
+      { name: 'ranges', type: 'array' },
+    ],
+  },
+  {
+    name: 'Scope',
+    category: 'layout',
+    styling: [],
+    props: [],
+  },
+];
+
+const systemFindings = (
+  component: string,
+  props: Record<string, string | number | boolean | null>,
+): unknown[] =>
+  usageFindings({
+    usage: [{ id: 'sections/Hero:section/Button', component, props }],
+    catalog: SYSTEM,
+    styleProps: ['mt', 'px'],
+    ids: IDS,
+    sources: [],
+    state: 'filled',
+    width: 1280,
+  } as Parameters<typeof usageFindings>[0]).map((finding) => [
+    finding.rule,
+    finding.message.params,
+  ]);
+
+test('an open enum takes a value that is no listed value; a closed one does not', () => {
+  assert.deepEqual(systemFindings('Chip', { size: 36 }), []);
+  assert.deepEqual(systemFindings('Chip', { size: '100%' }), []);
+  assert.deepEqual(systemFindings('Chip', { tone: '100%' }), [
+    ['ds/bad-value', { component: 'Chip', prop: 'tone', value: '100%', values: 'plain, loud' }],
+  ]);
+});
+
+test('a kit style prop is known on a component that takes style props only', () => {
+  assert.deepEqual(systemFindings('Chip', { mt: 'md', px: 4 }), []);
+  assert.deepEqual(systemFindings('Scope', { mt: 'md' }), [
+    ['ds/unknown-prop', { component: 'Scope', prop: 'mt' }],
+  ]);
+});
+
+test('asChild on a component whose polymorphic child is asChild is not unknown', () => {
+  assert.deepEqual(systemFindings('Chip', { asChild: true, as: 'a' }), []);
+  assert.deepEqual(systemFindings('Scope', { asChild: true }), [
+    ['ds/unknown-prop', { component: 'Scope', prop: 'asChild' }],
+  ]);
+});
+
+test('a responsive prop’s { base: 1, sm: 2 } and an array literal are no bad value', () => {
+  // The runtime records an object or an array as `null`.
+  assert.deepEqual(systemFindings('Chip', { cols: null, ranges: null }), []);
+});
+
 test('the prop a kit names as polymorphic is known without being listed in props', () => {
   const catalog: CatalogComponent[] = [
     {
@@ -138,9 +262,64 @@ test('the prop a kit names as polymorphic is known without being listed in props
   const usage = [
     { id: 'sections/Hero:section/Button', component: 'Button', props: { component: 'a', as: 'a' } },
   ];
-  const found = usageFindings({ usage, catalog, ids: IDS, state: 'filled', width: 1280 });
+  const found = usageFindings({
+    usage,
+    catalog,
+    ids: IDS,
+    sources: [],
+    state: 'filled',
+    width: 1280,
+  });
   assert.deepEqual(
     found.map((finding) => [finding.rule, finding.message.params]),
     [['ds/unknown-prop', { component: 'Button', prop: 'as' }]],
   );
+});
+
+test('a prop the catalog lacks and the kit types accept is a review; one the types refuse stays a fix', () => {
+  const unknown = (prop: string, file = 'src/tsx/sections/Form.tsx'): RawFinding => ({
+    check: 'ds',
+    rule: 'ds/unknown-prop',
+    severity: 'fix',
+    file,
+    line: 12,
+    column: 5,
+    element: 'sections/Form:form/Textarea',
+    message: { key: 'checkRule.unknownProp', params: { component: 'Textarea', prop } },
+    hint: { key: 'checkHint.unknownProp', params: { component: 'Textarea' } },
+    states: ['filled'],
+    widths: [1280],
+  });
+  const refused: RawFinding = {
+    check: 'types',
+    rule: 'types/TS2322',
+    severity: 'fix',
+    file: 'src/tsx/sections/Form.tsx',
+    line: 14,
+    column: 7,
+    element: null,
+    message: {
+      key: 'checkRule.tool',
+      params: {
+        text: "Property 'sizes' does not exist on type 'IntrinsicAttributes & TextareaProps'.",
+      },
+    },
+    hint: { key: 'checkHint.tool', params: {} },
+    states: [],
+    widths: [],
+  };
+  const [native, wrong, elsewhere, types] = acceptedByTypes([
+    unknown('maxLength'),
+    unknown('sizes'),
+    unknown('sizes', 'src/tsx/sections/Other.tsx'),
+    refused,
+  ]);
+  assert.equal(native?.severity, 'review');
+  assert.deepEqual(native?.hint, {
+    key: 'checkHint.unknownPropTyped',
+    params: { component: 'Textarea' },
+  });
+  assert.equal(wrong?.severity, 'fix');
+  assert.equal(elsewhere?.severity, 'review');
+  assert.deepEqual(types, refused);
 });

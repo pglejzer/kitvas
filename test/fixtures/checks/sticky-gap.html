@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Two sticky bars with a gap</title>
+    <style>
+      body { margin: 0; font: 16px/24px Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      #site { position: sticky; top: 0; height: 57px; background: #1a1a1a; color: #ffffff; z-index: 2; }
+      /* Sticks at 76 px under a bar 57 px tall: text scrolls through the 19 px between them. */
+      #toolbar { position: sticky; top: 76px; height: 40px; background: #eef2f7; z-index: 1; }
+      #tall { height: 3000px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <header id="site" data-ks="sections/Bars:header">Site</header>
+      <div id="toolbar" data-ks="sections/Bars:div">Toolbar</div>
+      <main id="tall" data-ks="sections/Bars:main"><p>Long page</p></main>
+    </div>
+  </body>
+</html>

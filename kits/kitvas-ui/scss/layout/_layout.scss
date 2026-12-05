@@ -57,13 +57,13 @@
 }
 
 // Three columns or more are two on a tablet (ADR 0074).
-@media (max-width: 960px) {
+@media (max-width: 1024px) {
   .kit-grid--wide {
     --_now: 2;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .kit-grid--collapse {
     --_now: 1;
   }

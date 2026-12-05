@@ -35,7 +35,8 @@
     @include mixins.focus-ring;
   }
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     @include mixins.disabled;
   }
 
@@ -110,16 +111,16 @@
   }
 
   // An outline or a plain button fills under the pointer and while it is on; its text turns `ink`.
-  &--outline:hover:not(:disabled),
-  &--plain:hover:not(:disabled),
+  &--outline:hover:not(:disabled, [aria-disabled="true"]),
+  &--plain:hover:not(:disabled, [aria-disabled="true"]),
   &--plain[aria-pressed="true"],
   &--plain[aria-expanded="true"] {
     background: var(--_soft);
     color: var(--kit-color-ink);
   }
 
-  &:hover:not(:disabled),
-  &:active:not(:disabled),
+  &:hover:not(:disabled, [aria-disabled="true"]),
+  &:active:not(:disabled, [aria-disabled="true"]),
   &[aria-pressed="true"],
   &[aria-expanded="true"] {
     --_edge: var(--_hover);

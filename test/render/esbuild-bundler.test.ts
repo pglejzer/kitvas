@@ -6,6 +6,7 @@ import { runInNewContext } from 'node:vm';
 import { refreshRender } from '../../client/frame/refresh/refresh.ts';
 import { createEsbuildBundler } from '../../src/render/adapters/esbuild-bundler.ts';
 import { createSassPipeline } from '../../src/render/adapters/sass-pipeline.ts';
+import { readSites } from '../../src/render/domain/sites.ts';
 import type { BundleInput } from '../../src/render/index.ts';
 import { PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { JSX_RUNTIME, REFRESH_PROLOGUE } from '../helpers/draft/render.ts';
@@ -400,6 +401,47 @@ test('a draft part takes what it imports from outside its folder from the vendor
     assert.equal(at(Reflect.get(page, '__KITVAS_VENDOR__'), 'key'), 'k1');
     runInNewContext(part.js, page);
     assert.deepEqual(logged, [['function', 'function', '<kit-label>', 3, 'string', 'own-module']]);
+  } finally {
+    await close();
+  }
+});
+
+test('keeps the ids of a file with an element on line 1000', async () => {
+  const { bundler, close } = tools();
+  try {
+    const source = `${'\n'.repeat(998)}export const Lines = () => (\n  <div>\n    <p>late</p>\n  </div>\n);\n`;
+    const code = await bundler.transform(source, 'Lines.tsx');
+    const sites = readSites(code ?? '');
+    assert.ok(sites, 'the elements of the file can be read');
+    assert.ok(sites.some((site) => site.line === 1000));
+  } finally {
+    await close();
+  }
+});
+
+test('builds a key written after a spread', async () => {
+  const row = (name: string): string =>
+    [
+      `export const ${name} = ({ ids, rest }: { ids: string[]; rest: object }) => (`,
+      '  <ul>{ids.map((id) => <li {...rest} key={id}>{id}</li>)}</ul>',
+      ');',
+      '',
+    ].join('\n');
+  const project = tempProject([], {
+    'work/kit/Row.tsx': row('Row'),
+    'work/sections/Hero.tsx': row('Hero'),
+  });
+  const { bundler, close } = tools();
+  try {
+    const entry = [
+      "import { Row } from './kit/Row.tsx';",
+      "import { Hero } from './sections/Hero.tsx';",
+      'console.log(Row, Hero);',
+      '',
+    ].join('\n');
+    const result = await bundler.bundle(input(project, entry));
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.js.includes('createElement'));
   } finally {
     await close();
   }

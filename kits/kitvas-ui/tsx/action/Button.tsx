@@ -1,7 +1,7 @@
 import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { cx } from '../core/cx.ts';
 
-export type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'children'> & {
+type Look = {
   variant?: 'solid' | 'soft' | 'outline' | 'plain';
   /** The control height: 28, 36 or 44 px. */
   size?: 'sm' | 'md' | 'lg';
@@ -9,27 +9,45 @@ export type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'children'> & {
   children: ReactNode;
 };
 
-export function Button({
-  variant = 'solid',
-  size = 'sm',
-  tone = 'neutral',
-  type = 'button',
-  className,
-  children,
-  ...rest
-}: ButtonProps) {
+/** With `href` the button is a link to another page and renders an `<a>` with the same look. */
+export type ButtonProps =
+  | (Look & Omit<ComponentPropsWithRef<'button'>, 'children'> & { href?: undefined })
+  | (Look &
+      Omit<ComponentPropsWithRef<'a'>, 'children' | 'href'> & { href: string; disabled?: boolean });
+
+const classes = (
+  variant: Look['variant'] = 'solid',
+  size: Look['size'] = 'sm',
+  tone: Look['tone'] = 'neutral',
+  className?: string,
+): string =>
+  cx(
+    'kit-button',
+    `kit-button--${variant}`,
+    `kit-button--${tone}`,
+    size !== 'sm' && `kit-button--${size}`,
+    className,
+  );
+
+export function Button(props: ButtonProps) {
+  if (props.href !== undefined) {
+    const { variant, size, tone, className, children, href, disabled, ...rest } = props;
+    return (
+      <a
+        {...rest}
+        href={disabled ? undefined : href}
+        role={disabled ? 'link' : rest.role}
+        aria-disabled={disabled ? true : undefined}
+        tabIndex={disabled ? -1 : rest.tabIndex}
+        className={classes(variant, size, tone, className)}
+      >
+        {children}
+      </a>
+    );
+  }
+  const { variant, size, tone, type = 'button', className, children, ...rest } = props;
   return (
-    <button
-      {...rest}
-      type={type}
-      className={cx(
-        'kit-button',
-        `kit-button--${variant}`,
-        `kit-button--${tone}`,
-        size !== 'sm' && `kit-button--${size}`,
-        className,
-      )}
-    >
+    <button {...rest} type={type} className={classes(variant, size, tone, className)}>
       {children}
     </button>
   );

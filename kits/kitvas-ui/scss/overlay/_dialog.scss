@@ -6,7 +6,7 @@
   @include mixins.on-raised;
 
   box-sizing: border-box;
-  width: min(var(--kit-size-measure), calc(100vw - 2 * var(--kit-space-16)));
+  width: min(var(--kit-size-dialog), calc(100vw - 2 * var(--kit-space-16)));
   max-height: calc(100dvh - 2 * var(--kit-space-16));
   padding: var(--kit-space-16);
   border: 0;
@@ -16,6 +16,11 @@
   color: var(--kit-color-ink);
   font-family: var(--kit-font-body);
   overflow: auto;
+
+  // `wide`: up to the page's width, for a preview or a table; the page's side space stays.
+  &--wide {
+    width: min(var(--kit-size-page), calc(100vw - 2 * var(--kit-space-16)));
+  }
 
   &[open] {
     animation: kit-pop-in var(--kit-motion-fast) var(--_ease-out);

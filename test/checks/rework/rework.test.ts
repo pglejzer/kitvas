@@ -94,6 +94,9 @@ test('a field is found by its label, and a brand by its alt', () => {
       groupName: '',
       form: -1,
       mark: null,
+      unreachable: false,
+      inRow: false,
+      groupLabelBox: null,
     },
   });
   const logo = node({
@@ -110,6 +113,56 @@ test('a field is found by its label, and a brand by its alt', () => {
   );
   assert.equal(protectedFindings([item('phone', 'field', 'Phone')], [v]).length, 1);
   assert.equal(protectedFindings([item('brand', 'brand', 'Globex')], [v]).length, 1);
+});
+
+const actionNode = (name: string) =>
+  node({
+    tag: 'button',
+    action: {
+      kind: 'button',
+      name,
+      text: name,
+      href: null,
+      submit: false,
+      disabled: false,
+      menu: false,
+      current: null,
+      lines: 1,
+    },
+  });
+
+// The whole text of an element is searched, not its first 80 characters.
+test('an item past the 80th character of an element is found', () => {
+  const long = `${'Run this in a terminal first. '.repeat(3)}claude plugin install kitvas@kitvas`;
+  assert.ok(long.indexOf('claude plugin') > 80);
+  const v = at(390, [textNode(long)]);
+  assert.deepEqual(
+    protectedFindings([item('cmd', 'text', 'claude plugin install kitvas@kitvas')], [v]),
+    [],
+  );
+});
+
+test('twin: an item that is not on the page is missing, however long the text', () => {
+  const long = `${'Run this in a terminal first. '.repeat(3)}claude plugin install kitvas@kitvas`;
+  const v = at(390, [textNode(long)]);
+  assert.equal(
+    protectedFindings([item('cmd', 'text', 'claude plugin remove kitvas')], [v]).length,
+    1,
+  );
+});
+
+// A one-word action name stands for itself, never for a sentence that holds the word.
+test('a one-word action name does not satisfy a protected sentence that holds it', () => {
+  const v = at(390, [actionNode('kitvas')]);
+  assert.equal(
+    protectedFindings([item('q', 'action', 'Does kitvas cost anything?')], [v]).length,
+    1,
+  );
+});
+
+test('twin: a button named with the one word satisfies the protected action', () => {
+  const v = at(390, [actionNode('Install')]);
+  assert.deepEqual(protectedFindings([item('cta', 'action', 'Install')], [v]), []);
 });
 
 test('text matches by containment and ignores case and line breaks', () => {

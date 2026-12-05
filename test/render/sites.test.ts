@@ -36,6 +36,31 @@ test('reads every JSX element with its parent, in source order', () => {
   ]);
 });
 
+/** One element with a position written as esbuild prints it, numbers and all. */
+const at = (line: string, column: string): string =>
+  `jsxDEV("p", {}, void 0, false, {\n  fileName: "${FILE}",\n  lineNumber: ${line},\n  columnNumber: ${column}\n}, this)`;
+
+test('reads a line esbuild prints as 1e3', () => {
+  const cases: [string, string, number, number][] = [
+    ['1e3', '7', 1000, 7],
+    ['2e3', '7', 2000, 7],
+    ['11e3', '7', 11000, 7],
+    ['1e4', '7', 10000, 7],
+    ['12e4', '7', 120000, 7],
+    ['5', '1e3', 5, 1000],
+  ];
+  for (const [line, column, wantLine, wantColumn] of cases) {
+    const [site] = readSites(at(line, column)) ?? [];
+    assert.equal(site?.line, wantLine, `line ${line}`);
+    assert.equal(site?.column, wantColumn, `column ${column}`);
+  }
+});
+
+test('still reads plain digits', () => {
+  const [site] = readSites(at('999', '12')) ?? [];
+  assert.deepEqual(site, { tag: 'p', line: 999, column: 12, parent: undefined });
+});
+
 test('code without JSX has no sites; code it cannot pair up is refused', () => {
   assert.deepEqual(readSites('export const a = 1;'), []);
   assert.equal(readSites('jsxDEV("p", {}, void 0, false, void 0, this)'), undefined);

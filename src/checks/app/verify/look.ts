@@ -1,16 +1,17 @@
 // Step `look`: every example of a written kit that names a reference image looks like it. The
 // rendered example and the reference are decoded by the browser and scored by `lookScore`. Only
-// advice: the step never blocks a draft.
+// advice: the step never blocks a draft. A few components are captured at once (`Pages`), the
+// examples of one after another; the answer is put together in the kit's order.
 
 import { join } from 'node:path';
-import { isWrittenKit, type LoadedKit } from '../../../kit/index.ts';
-import { type CatalogReport, exampleKey } from '../../../render/index.ts';
+import { exampleKey, isWrittenKit, type KitComponent, type LoadedKit } from '../../../kit/index.ts';
+import type { CatalogReport } from '../../../render/index.ts';
 import type { LookEntry, VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { LOOK_LINE, lookScore } from '../../domain/kit/look-score.ts';
 import type { Capture, CaptureReport } from '../../ports/browser.ts';
 import type { ParsedExample } from './example-parse.ts';
 import { exampleSearch } from './render.ts';
-import { SKIPPED, type StepResult } from './step.ts';
+import { eachPage, type Pages, SKIPPED, type StepResult } from './step.ts';
 
 /** The examples and screenshots of a reference are 900 px high. */
 const LOOK_HEIGHT = 900;
@@ -23,7 +24,7 @@ export const isWritten = (loaded: LoadedKit): boolean => isWrittenKit(loaded.kit
 /** The part of a browser session this step uses. */
 export type Capturer = (input: Capture) => Promise<CaptureReport>;
 
-export type LookInput = {
+export type LookInput = Pages & {
   loaded: LoadedKit;
   /** The catalog build made for this run. */
   build: CatalogReport;
@@ -43,12 +44,13 @@ export async function lookStep(input: LookInput): Promise<StepResult & { look: L
 
   const byKey = new Map(examples.map((example) => [example.key, example]));
   const shown = new Set(build.shown);
-  const issues: VerifyIssue[] = [];
-  const look: LookEntry[] = [];
 
-  for (const [index, component] of loaded.kit.components.entries()) {
+  /** One component's examples, one after another, and what they say. */
+  const oneComponent = async (component: KitComponent, index: number) => {
+    const issues: VerifyIssue[] = [];
+    const look: LookEntry[] = [];
     // The project's additions were crafted, not cut from the kit's source: they have no reference.
-    if (loaded.additions.includes(component.name)) continue;
+    if (loaded.additions.includes(component.name)) return { issues, look };
     let referenced = 0;
     for (const [number, example] of component.examples.entries()) {
       const reference = example.reference;
@@ -112,8 +114,12 @@ export async function lookStep(input: LookInput): Promise<StepResult & { look: L
         params: { component: component.name },
       });
     }
-  }
+    return { issues, look };
+  };
 
+  const parts = await eachPage(loaded.kit.components, input, oneComponent);
+  const issues = parts.flatMap((part) => part.issues);
+  const look = parts.flatMap((part) => part.look);
   // A component without a reference is advice; a far or unreadable one fails the step.
   const failed = issues.some((issue) => issue.key !== 'kitIssue.lookNoReference');
   return { state: failed ? 'failed' : 'passed', issues, look };

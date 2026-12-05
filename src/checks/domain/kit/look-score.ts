@@ -16,6 +16,25 @@ export const LOOK_LINE = 90;
  */
 export const ORIGINAL_LINE = 100;
 
+/**
+ * Channel levels (of 255) two shots of one page may differ by when sub-pixel text is off
+ * (measured: 2).
+ */
+export const ORIGINAL_NOISE = 2;
+
+/**
+ * `rendered` with every channel within `level` of `reference`'s set to `reference`'s; `rendered`
+ * itself when the sizes differ.
+ */
+export function quiet(reference: Pixels, rendered: Pixels, level: number): Pixels {
+  if (reference.width !== rendered.width || reference.height !== rendered.height) return rendered;
+  const data = rendered.data.map((value, at) => {
+    const theirs = reference.data[at] ?? value;
+    return Math.abs(value - theirs) <= level ? theirs : value;
+  });
+  return { ...rendered, data };
+}
+
 /** Larger images are not decoded: a reference is a component, not a page. */
 export const PIXELS_MAX = 4_000_000;
 

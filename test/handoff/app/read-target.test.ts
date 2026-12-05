@@ -26,6 +26,7 @@ function fakeProject(files: Record<string, string>): ProjectSetup & { reads: str
     packageVersion: () => undefined,
     packageDependencies: () => [],
     listFiles: () => [],
+    packageStyles: () => [],
     size: (rel) => (rel in files ? Buffer.byteLength(files[rel] ?? '') : undefined),
     readBytes(rel) {
       reads.push(rel);

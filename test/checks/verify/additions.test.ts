@@ -47,6 +47,7 @@ function fakeTools(shop: AdditionsProject) {
     },
     types,
     browser,
+    pages: 1,
     now: () => new Date(AT),
   };
   return { deps, browser, bundler, types };
@@ -117,6 +118,7 @@ test('with the real bundler and tsc, an addition of a built-in kit imports and t
         projectStyles: projectStylesOf(tools),
         render: tools,
         types: createTscChecker({ roots: [PLUGIN_ROOT] }),
+        pages: 1,
         now: () => new Date(AT),
       },
       'tiny',

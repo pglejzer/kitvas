@@ -22,10 +22,12 @@
     display: flex;
     align-items: center;
     gap: var(--kit-space-8);
+    box-sizing: border-box;
     width: 100%;
     min-height: var(--kit-size-control);
     padding: 0 var(--kit-space-8);
     border: 0;
+    text-decoration: none;
     border-radius: var(--kit-radius-sm);
     background: transparent;
     color: var(--kit-color-ink);
@@ -35,13 +37,13 @@
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover:not(:disabled),
+    &:hover:not(:disabled, [aria-disabled="true"]),
     &:focus-visible {
       background: mixins.quiet();
       color: var(--kit-color-ink);
     }
 
-    &:active:not(:disabled) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
       background: mixins.quiet-strong();
     }
 
@@ -51,7 +53,8 @@
       outline-offset: -2px;
     }
 
-    &:disabled {
+    &:disabled,
+    &[aria-disabled="true"] {
       @include mixins.disabled;
     }
 

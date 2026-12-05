@@ -18,3 +18,7 @@ The built-in kit that carries the studio's own look: its tokens in eight themes,
 - Generated, never edited by hand (`npm run kit-ui-tokens`): `json/tokens.json`, `json/tokens.<theme>.json`, `scss/core/_studio.scss` and `tsx/display/icon-paths.ts`. A new colour or scale step goes into `src/studio/theme/tokens.ts`, or, when it is the kit's own, into the `ADDED` table of `scripts/kitvas-ui-tokens.ts`; a new icon goes into `src/studio/pages/icons/paths.ts` when the studio shows it, or, when only a product screen needs it, into `scripts/kitvas-ui-icons.ts`, drawn as the studio's are (16 px grid, a 1.4 px round stroke, no fill), and its name into `icons.names` and every list of icon names in `kit.json`; then run the script.
 - The typeface files in `fonts/` are the ones of `@fontsource-variable/figtree`, with that package's licence beside them. The kit holds no kitvas logo: the name and the logo are reserved (`LICENSING.md`).
 - `test/kit/kitvas-ui-kit.test.ts` checks all of the above, including that no file sits loose outside a category folder and that every pair of colours the controls use reads in every theme. Run it after any change here.
+
+## Where things are
+
+- The default of a project is `DEFAULT_KIT` in `src/shared/settings/decisions.ts`.

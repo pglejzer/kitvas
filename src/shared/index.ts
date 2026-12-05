@@ -1,5 +1,6 @@
 // Public API of the shared module.
 
+export * from './async/pool.ts';
 export * from './deps/deps.ts';
 export * from './deps/zod.ts';
 export * from './env/host.ts';
@@ -19,6 +20,7 @@ export * from './settings/decisions.ts';
 export * from './settings/project-file.ts';
 export * from './settings/workspace.ts';
 export * from './values/board.ts';
+export * from './values/class-probe.ts';
 export * from './values/colour.ts';
 export * from './values/guards.ts';
 export * from './values/names.ts';

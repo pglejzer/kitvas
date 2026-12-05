@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text with inline chips</title>
+    <style>
+      body { margin: 0; font: 15px/22px Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      p { margin: 0 0 16px; }
+      .chip {
+        display: inline-block; padding: 0 4px; border: 1px solid #8a8a8a; border-radius: 4px;
+        font: 13px/20px monospace;
+      }
+      #wide { width: 330px; }
+      #squeezed { width: 110px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section data-ks="sections/Chips:section">
+        <p id="wide" data-ks="sections/Chips:section/p">Skills for <span class="chip">react</span>, <span class="chip">vue</span>, <span class="chip">svelte</span> and <span class="chip">angular</span>, each with <span class="chip">--json</span> for detail.</p>
+        <p id="squeezed" data-ks="sections/Chips:section/p2">Skills for <span class="chip">react</span>, <span class="chip">vue</span>, <span class="chip">svelte</span> and <span class="chip">angular</span>, each with <span class="chip">--json</span> for detail.</p>
+      </section>
+    </div>
+  </body>
+</html>

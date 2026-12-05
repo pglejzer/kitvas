@@ -1,0 +1,39 @@
+// When a page a starter drew has settled: the framework's stable signal, then the page unchanged and
+// no animation that ends still running. A framework with no zone is stable before the timers its
+// package's code set while drawing have run (a cell it focuses once drawn), and a class a package
+// holds while a panel moves in goes only once the move ends.
+
+/** How long the stable signal and the settling are waited for, in all. */
+const STABLE_MS = 5000;
+/** How long the page must stay unchanged, once stable, to count as settled. */
+const QUIET_MS = 50;
+
+/** Whether an animation or a transition that ends is running; one that repeats never settles. */
+const moving = (): boolean =>
+  document
+    .getAnimations()
+    .some(
+      (one) => one.playState === 'running' && one.effect?.getComputedTiming().endTime !== Infinity,
+    );
+
+/** Waits for `stable`, then until the page has settled, at most STABLE_MS in all, then a frame. */
+export async function settle(stable: Promise<unknown>): Promise<void> {
+  const until = Date.now() + STABLE_MS;
+  await Promise.race([stable, new Promise((resolve) => setTimeout(resolve, STABLE_MS))]);
+  let changes = 0;
+  const watch = new MutationObserver(() => {
+    changes += 1;
+  });
+  watch.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
+  for (let seen = -1; (seen !== changes || moving()) && Date.now() < until; ) {
+    seen = changes;
+    await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
+  }
+  watch.disconnect();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+}

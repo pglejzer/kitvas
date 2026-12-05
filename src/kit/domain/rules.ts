@@ -1,6 +1,6 @@
 // Rules the schema cannot express: they compare one part of a kit with another.
 
-import type { Kit } from './contract.ts';
+import { iconPackageOf, type Kit } from './contract.ts';
 import type { KitIssue } from './issues.ts';
 
 export function kitIssues(kit: Kit): KitIssue[] {
@@ -9,6 +9,9 @@ export function kitIssues(kit: Kit): KitIssue[] {
   const known = new Set(
     kit.components.flatMap((component) => [component.name, ...component.parts]),
   );
+  const helpers = new Set(kit.helpers.map((helper) => helper.name));
+  // An example may name the icons of the kit's icon package: the build resolves them.
+  const iconPackage = iconPackageOf(kit) !== null;
 
   for (const component of kit.components) {
     const at = `components.${component.name}`;
@@ -22,9 +25,12 @@ export function kitIssues(kit: Kit): KitIssue[] {
     seen.add(component.name);
 
     for (const prop of component.props) {
-      if (prop.type !== 'enum') continue;
       const params = { component: component.name, prop: prop.name };
       const path = `${at}.props.${prop.name}`;
+      if (prop.open === true && prop.type !== 'enum') {
+        issues.push({ path, key: 'kitIssue.openNotEnum', params });
+      }
+      if (prop.type !== 'enum') continue;
       if (!prop.values?.length) {
         issues.push({ path, key: 'kitIssue.enumWithoutValues', params });
       } else if (prop.default !== undefined && !prop.values.includes(String(prop.default))) {
@@ -36,9 +42,18 @@ export function kitIssues(kit: Kit): KitIssue[] {
       }
     }
 
+    const { polymorphic } = component;
+    if (polymorphic && polymorphic.prop === undefined && polymorphic.child === undefined) {
+      issues.push({
+        path: `${at}.polymorphic`,
+        key: 'kitIssue.polymorphicEmpty',
+        params: { component: component.name },
+      });
+    }
+
     for (const example of component.examples) {
       for (const name of example.imports) {
-        if (known.has(name)) continue;
+        if (known.has(name) || helpers.has(name) || iconPackage) continue;
         issues.push({
           path: `${at}.examples`,
           key: 'kitIssue.unknownImport',
@@ -46,6 +61,19 @@ export function kitIssues(kit: Kit): KitIssue[] {
         });
       }
     }
+  }
+
+  // A helper is exported from `@kit` by its name, beside the components.
+  const named = new Set<string>();
+  for (const helper of kit.helpers) {
+    if (seen.has(helper.name) || named.has(helper.name)) {
+      issues.push({
+        path: `helpers.${helper.name}`,
+        key: 'kitIssue.helperName',
+        params: { name: helper.name },
+      });
+    }
+    named.add(helper.name);
   }
 
   if (kit.icons?.source === 'component' && !seen.has(kit.icons.component)) {

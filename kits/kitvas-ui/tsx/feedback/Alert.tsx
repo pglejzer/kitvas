@@ -8,6 +8,8 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title'> & {
   title: string;
   children?: ReactNode;
   action?: ReactNode;
+  /** A live region, announced when it appears (the default). `false` is a static callout, read once like any text. */
+  live?: boolean;
 };
 
 const TONE_ICON: Record<NonNullable<AlertProps['tone']>, IconName> = {
@@ -22,13 +24,15 @@ export function Alert({
   title,
   children,
   action,
+  live = true,
   className,
   ...rest
 }: AlertProps) {
+  const role = tone === 'review' || tone === 'fix' ? 'alert' : 'status';
   return (
     <div
       {...rest}
-      role={tone === 'review' || tone === 'fix' ? 'alert' : 'status'}
+      role={live ? role : undefined}
       className={cx('kit-alert', `kit-alert--${tone}`, className)}
     >
       <Icon name={TONE_ICON[tone]} className="kit-alert__icon" />

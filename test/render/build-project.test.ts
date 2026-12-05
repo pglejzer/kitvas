@@ -1,6 +1,7 @@
 // Drafts and catalogs of project kits, built with the real tools on the fixture projects of
 // test/fixtures/projects (C8): an npm package, a folder of the project's own components with CSS
-// Modules and SCSS, and component folders styled with Tailwind 4 and with Tailwind 3.
+// Modules and SCSS, component folders styled with Tailwind 4 and with Tailwind 3, and the written
+// kit as one compiled from an installed package.
 
 import assert from 'node:assert/strict';
 import {
@@ -21,7 +22,7 @@ import { buildCatalog, buildDraft, type CatalogReport } from '../../src/render/i
 import { catalogDir, PLUGIN_ROOT, projectKitsDir, workspaceDir } from '../../src/shared/index.ts';
 import { NOW } from '../helpers/draft/drafts.ts';
 import { closeRenderTools, projectKitStore, renderTools } from '../helpers/draft/render.ts';
-import { type FixtureName, fixtureProject } from '../helpers/kit/projects.ts';
+import { type FixtureName, fixtureProject, removeFixture } from '../helpers/kit/projects.ts';
 import { at, parseJson } from './helpers/json.ts';
 
 const FIXTURES = join(PLUGIN_ROOT, 'test', 'fixtures', 'projects');
@@ -136,7 +137,7 @@ test('a Tailwind draft: tokens onto the theme, utilities of the draft and the ki
     // Every token of this kit is mapped, so all of them are declared on the body too.
     assert.match(css, /^:root, body \{\n {2}--kit-/);
     for (const part of [
-      '--kit-color-primary: var(--primary);',
+      '--kit-color-primary: var(--primary, ',
       '--primary: oklch(0.21 0.006 285.885)',
       // Mapped theme variables are always there, even when no class uses them.
       '--radius-md: 8px',
@@ -237,10 +238,10 @@ test('a Tailwind 3 draft: the config of the project, tokens onto theme paths, th
     const css = shad.read('build', 'css', 'index.css');
     for (const part of [
       // A token mapped onto a theme path follows the variable the probe fills from the theme.
-      '--kit-color-primary: var(--kitvas-theme-colors-primary);',
+      '--kit-color-primary: var(--kitvas-theme-colors-primary, ',
       '--kitvas-theme-colors-primary: hsl(var(--primary));',
       '--kitvas-theme-colors-brand: #1f5fd0;',
-      '--kit-radius-md: var(--radius);',
+      '--kit-radius-md: var(--radius, ',
       '--primary: 221 83% 53%',
       '.bg-primary',
       '.rounded-lg',
@@ -293,7 +294,7 @@ test('a repo kit: CSS Modules, an SCSS module and global tokens enter the bundle
     assert.deepEqual(firma.writer.written, [`${firma.kitId}/${GENERATED_ENTRY}`]);
     const css = firma.read('build', 'css', 'index.css');
     for (const part of [
-      '--kit-color-ink: var(--ds-ink);',
+      '--kit-color-ink: var(--ds-ink, ',
       '--ds-ink: #222222',
       '.Button_button',
       '.Card_module_card',
@@ -324,7 +325,7 @@ test('an npm kit: the package, its stylesheet and its provider from the project'
     const report = await acme.build();
     assert.deepEqual(report.errors, []);
     const css = acme.read('build', 'css', 'index.css');
-    assert.ok(css.includes('--kit-color-ink: var(--acme-color-ink);'));
+    assert.ok(css.includes('--kit-color-ink: var(--acme-color-ink, '));
     assert.ok(css.includes('.acme-button--solid'));
     // The package is in the vendor part, the draft's ids in its own.
     assert.ok(acme.read('build', 'js', 'vendor.js').includes('acme-root'));
@@ -335,5 +336,40 @@ test('an npm kit: the package, its stylesheet and its provider from the project'
     assert.deepEqual(catalog.shown, ['Button.1', 'Button.2', 'TextField.1', 'Badge.1']);
   } finally {
     await acme.close();
+  }
+});
+
+test("a compiled kit: its own package's style file reaches the catalog's sheet, and its change builds again", async () => {
+  // The written fixture kit as if compiled from `@acme/ng`; its copies import the package's theme.
+  const { dir, kitId } = fixtureProject('acme-written');
+  const kitJson = join(projectKitsDir(dir), kitId, 'kit.json');
+  const json = JSON.parse(readFileSync(kitJson, 'utf8')) as Record<string, unknown>;
+  json.source = { type: 'code', package: '@acme/ng', version: '3.1.0' };
+  const theme = 'node_modules/@acme/ng/prebuilt/indigo.css';
+  (json.runtime as { styles: { imports: string[] } }).styles.imports = [theme];
+  writeFileSync(kitJson, JSON.stringify(json, null, 2));
+  const pkg = join(dir, 'node_modules', '@acme', 'ng');
+  mkdirSync(join(pkg, 'prebuilt'), { recursive: true });
+  // A package may say it has no side effects; its style file must still reach the copies.
+  const manifest = { name: '@acme/ng', version: '3.1.0', sideEffects: false };
+  writeFileSync(join(pkg, 'package.json'), JSON.stringify(manifest));
+  const themeFile = join(dir, ...theme.split('/'));
+  writeFileSync(themeFile, ':root {\n  --acme-sys-corner: 12px;\n}\n');
+
+  const tools = renderTools();
+  const deps = { kits: projectKitStore(dir), ...tools, kitWriter: folderWriter(dir) };
+  const folder = catalogDir(dir, kitId);
+  const build = (): Promise<CatalogReport> => buildCatalog(deps, kitId, folder);
+  const css = (): string => readFileSync(join(folder, 'build', 'css', 'index.css'), 'utf8');
+  try {
+    assert.deepEqual((await build()).errors, []);
+    assert.ok(css().includes('--acme-sys-corner: 12px'));
+    assert.equal((await build()).cached, true);
+    writeFileSync(themeFile, ':root {\n  --acme-sys-corner: 16px;\n}\n');
+    assert.equal((await build()).cached, false);
+    assert.ok(css().includes('--acme-sys-corner: 16px'));
+  } finally {
+    await closeRenderTools(tools);
+    removeFixture(dir);
   }
 });

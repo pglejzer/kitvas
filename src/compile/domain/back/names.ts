@@ -1,0 +1,358 @@
+// The names the back end gives: a prop's and an event's React name, an attribute's React spelling,
+// and the open members and the look's props a component reads. One place, so the view, the
+// examples and the originals agree.
+
+import type { IrComponent, IrExpr, IrNode, Rest } from '../ir.ts';
+import { fit } from '../selector.ts';
+
+/**
+ * The IR component of a name a template draws (a component's name in the kit is its IR name), and
+ * the other components whose sheets style a component's host where it stands (`owners.ts`).
+ */
+export type Catalog = {
+  component(name: string): IrComponent | undefined;
+  owners(component: IrComponent): IrComponent[];
+};
+
+/** Words a prop cannot be as a local name: the language's, its modifiers, and the view's own. */
+const RESERVED = new Set(
+  [
+    'class for default new switch case if else return function var let const this true false null',
+    'void typeof delete in of with yield import export enum interface type as async await static',
+    'readonly public private protected package tag children className rest self given',
+  ]
+    .join(' ')
+    .split(' '),
+);
+
+/** The React prop of each input, by its class member: the member's name without its underscores. */
+export function propNames(component: IrComponent): Map<string, string> {
+  const names = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const prop of component.props) {
+    const bare = prop.name.replace(/^_+/, '');
+    const name = bare === '' || RESERVED.has(bare) || taken.has(bare) ? `${prop.name}Value` : bare;
+    taken.add(name);
+    names.set(prop.name, name);
+  }
+  return names;
+}
+
+/** `item-change` is `itemChange`; `separators` are the characters a word starts after. */
+const camel = (text: string, separators: RegExp): string =>
+  text.replace(separators, (_all, letter: string) => letter.toUpperCase());
+
+/** `selectionChange` is `onSelectionChange`. */
+export const eventName = (source: string): string =>
+  `on${source.charAt(0).toUpperCase()}${camel(source.slice(1), /[-.:](\w)/g)}`;
+
+/** The identifier a named slot is as a prop. */
+export const slotProp = (name: string): string => (RESERVED.has(name) ? `${name}Slot` : name);
+
+/**
+ * What a plain attribute of a template gives the input of a nested component it names: its text,
+ * and to a boolean input true, unless the text is `false`, as the source reads the attribute.
+ */
+export const attributeValue = (
+  input: IrComponent['props'][number],
+  text: string,
+): string | boolean => (input.kind === 'boolean' ? text !== 'false' : text);
+
+/** A component's name as the text an example puts in it: `CardHeader` reads as `Card header`. */
+export const label = (name: string): string =>
+  name.replace(/([a-z0-9])([A-Z])/g, (_all, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+
+const SVG = new Set([
+  'svg',
+  'g',
+  'path',
+  'circle',
+  'rect',
+  'line',
+  'polyline',
+  'polygon',
+  'ellipse',
+  'defs',
+  'use',
+  'text',
+  'mask',
+  'clipPath',
+  'linearGradient',
+  'stop',
+]);
+const HTML: Record<string, string> = {
+  tabindex: 'tabIndex',
+  for: 'htmlFor',
+  readonly: 'readOnly',
+  maxlength: 'maxLength',
+  minlength: 'minLength',
+  autocomplete: 'autoComplete',
+  autofocus: 'autoFocus',
+  colspan: 'colSpan',
+  rowspan: 'rowSpan',
+  spellcheck: 'spellCheck',
+  novalidate: 'noValidate',
+  contenteditable: 'contentEditable',
+};
+
+/** An attribute's name as React takes it on that tag. */
+export function reactAttribute(tag: string, name: string): string {
+  if (name.startsWith('aria-') || name.startsWith('data-')) return name;
+  const lower = name.toLowerCase();
+  if (HTML[lower] !== undefined) return HTML[lower];
+  if (SVG.has(tag)) return camel(name, /[-:](\w)/g);
+  return lower;
+}
+
+/** An attribute of an opening, ` name` or ` name="value"`: its name, and its value when it has one. */
+export const ATTRIBUTE = / ([\w-]+)(?:="([^"]*)")?/g;
+
+/**
+ * Each other form of a component (`stand.forms`), as its copy is given it: the tag of that form,
+ * and each attribute its opening asks, by the name React takes, with its value. The copy's props
+ * name those attributes and its root takes them with the rest of what it is given, so its element
+ * is of that form, as `tag` makes it of another tag.
+ */
+export const otherForms = (
+  component: IrComponent,
+): { tag: string; attributes: [string, string][] }[] =>
+  (component.stand.forms ?? []).map((opening) => {
+    const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
+    const attributes = [...opening.matchAll(ATTRIBUTE)].map(
+      ([, name = '', value = '']): [string, string] => [reactAttribute(tag, name), value],
+    );
+    return { tag, attributes };
+  });
+
+/** The attributes that choose another form of a component (`otherForms`), by name, once each. */
+export const formAttributes = (component: IrComponent): string[] => [
+  ...new Set(otherForms(component).flatMap(({ attributes }) => attributes.map(([name]) => name))),
+];
+
+/**
+ * The cells a part that stands for a column gives the rows (`stand.asColumn`), each by the name of
+ * its definition: what its view holds on the template of that definition, the part named by the
+ * attribute the definition's selector asks. The package draws no element of such a part, only
+ * these, each in the rows of its kind; its copy draws the one it is asked for (`CELL`).
+ */
+export function cellParts(
+  component: IrComponent,
+  catalog: Pick<Catalog, 'component'>,
+): [string, IrNode[]][] {
+  return (component.stand.asColumn?.cells ?? []).flatMap((cell): [string, IrNode[]][] => {
+    const selector = catalog.component(cell)?.selector ?? '';
+    const held = component.template.find(
+      (node) => node.kind === 'fragment' && fit(selector, 'ng-template', [node.name], []) > 0,
+    );
+    return held?.kind === 'fragment' ? [[cell, held.children]] : [];
+  });
+}
+
+/** The prop a part that stands for a column is asked for one of its cells by (`cellParts`). */
+export const CELL = 'cell';
+
+const EVENTS: Record<string, string> = {
+  click: 'onClick',
+  dblclick: 'onDoubleClick',
+  keydown: 'onKeyDown',
+  keyup: 'onKeyUp',
+  focus: 'onFocus',
+  blur: 'onBlur',
+  focusin: 'onFocus',
+  focusout: 'onBlur',
+  input: 'onInput',
+  change: 'onChange',
+  mousedown: 'onMouseDown',
+  mouseup: 'onMouseUp',
+  mouseenter: 'onMouseEnter',
+  mouseleave: 'onMouseLeave',
+  mousemove: 'onMouseMove',
+  pointerdown: 'onPointerDown',
+  pointerup: 'onPointerUp',
+  touchstart: 'onTouchStart',
+  animationstart: 'onAnimationStart',
+  animationend: 'onAnimationEnd',
+  transitionend: 'onTransitionEnd',
+  scroll: 'onScroll',
+  submit: 'onSubmit',
+  paste: 'onPaste',
+  contextmenu: 'onContextMenu',
+};
+
+/** The React handler of a DOM event; null for one React has no prop for (a key filter, a window). */
+export const reactEvent = (event: string): string | null => EVENTS[event] ?? null;
+
+/** A loop of a template: each item of its list drawn by its children. */
+export type Loop = Extract<IrNode, { kind: 'for' }>;
+
+/** An expression of a component, how it is read, and the loops it stands in, the outermost first. */
+export type Expression = { expr: IrExpr; look: boolean; loops: readonly Loop[] };
+
+/** Every expression of a component with how it is read: `look` is false inside a listener. */
+export function expressions(component: IrComponent): Expression[] {
+  const found: Expression[] = [];
+  const bound = (
+    item: {
+      bound: { value: IrExpr }[];
+      listeners: { handler: IrExpr }[];
+      directives?: Record<string, Record<string, IrExpr>>;
+    },
+    loops: readonly Loop[],
+  ): void => {
+    for (const binding of item.bound) found.push({ expr: binding.value, look: true, loops });
+    for (const listener of item.listeners)
+      found.push({ expr: listener.handler, look: false, loops });
+    for (const inputs of Object.values(item.directives ?? {}))
+      for (const expr of Object.values(inputs)) found.push({ expr, look: false, loops });
+  };
+  const walk = (nodes: IrNode[], loops: readonly Loop[]): void => {
+    const read = (expr: IrExpr): void => {
+      found.push({ expr, look: true, loops });
+    };
+    for (const node of nodes) {
+      if (node.kind === 'element' || node.kind === 'component') {
+        bound(node, loops);
+        walk(node.children, loops);
+      } else if (node.kind === 'value' || node.kind === 'outlet') read(node.expr);
+      else if (node.kind === 'if')
+        for (const branch of node.branches) {
+          if (branch.test !== null) read(branch.test);
+          walk(branch.children, loops);
+        }
+      else if (node.kind === 'switch') {
+        read(node.on);
+        for (const one of node.cases) {
+          if (one.test !== null) read(one.test);
+          walk(one.children, loops);
+        }
+      } else if (node.kind === 'for') {
+        read(node.of);
+        walk(node.children, [...loops, node]);
+        walk(node.empty, loops);
+      } else if (node.kind === 'slot') walk(node.fallback, loops);
+      else if (node.kind === 'fragment') walk(node.children, loops);
+    }
+  };
+  bound(component.host, []);
+  walk(component.template, []);
+  return found;
+}
+
+/** Calls `visit` on an expression and on every expression inside it. */
+export function each(expr: IrExpr, visit: (expr: IrExpr) => void): void {
+  visit(expr);
+  if (expr.kind === 'member') each(expr.object, visit);
+  else if (expr.kind === 'index') {
+    each(expr.object, visit);
+    each(expr.key, visit);
+  } else if (expr.kind === 'math') for (const arg of expr.args) each(arg, visit);
+  else if (expr.kind === 'sequence') for (const step of expr.steps) each(step, visit);
+  else if (expr.kind === 'call') {
+    each(expr.callee, visit);
+    for (const arg of expr.args) each(arg, visit);
+  } else if (expr.kind === 'unary') each(expr.arg, visit);
+  else if (expr.kind === 'binary') {
+    each(expr.left, visit);
+    each(expr.right, visit);
+  } else if (expr.kind === 'conditional') {
+    each(expr.test, visit);
+    each(expr.yes, visit);
+    each(expr.no, visit);
+  }
+}
+
+export type OpenMember = { called: boolean; rest?: Rest };
+
+/** A name that can stand as a member of an object. */
+export const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
+/**
+ * The open members a view reads from its behaviour, with whether one is called and, for a state,
+ * its value at rest. A name that is no identifier is no member, and the member the component's
+ * code fills with the parts it is given (`stand.queried`) is read from its children.
+ */
+export function openMembers(component: IrComponent): Map<string, OpenMember> {
+  const members = new Map<string, OpenMember>();
+  const kept = component.stand.queried?.member;
+  for (const { expr } of expressions(component))
+    each(expr, (inner) => {
+      const read = inner.kind === 'call' ? inner.callee : inner;
+      if (read.kind !== 'read' || read.from !== 'open' || !IDENTIFIER.test(read.name)) return;
+      if (read.name === kept) return;
+      const known = members.get(read.name);
+      const called = (known?.called ?? false) || inner.kind === 'call';
+      members.set(read.name, read.rest === undefined ? { called } : { called, rest: read.rest });
+    });
+  return members;
+}
+
+/**
+ * The name the value of a call is asked and filled under when its member is called with several sets
+ * of arguments: `_forwards("touched")`, each argument as JSON.
+ */
+export const callKey = (member: string, args: readonly unknown[]): string =>
+  `${member}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
+
+/** The open member a name of the values file stands for: a call's name starts with it. */
+export const memberOfKey = (key: string): string => key.split('(')[0] ?? key;
+
+/**
+ * The name the value of an input a template gives a component it draws is read under
+ * (`CompiledRead.on`): `CardTitle.align`, which no member's name can be.
+ */
+export const inputKey = (component: string, input: string): string => `${component}.${input}`;
+
+/**
+ * For each open member the look calls: each set of arguments it is called with, once, in the order
+ * read; null for one called with an argument that is no literal, which no set can ask.
+ */
+export function callSets(component: IrComponent): Map<string, Rest[][] | null> {
+  const sets = new Map<string, Rest[][] | null>();
+  for (const { expr, look } of expressions(component)) {
+    if (!look) continue;
+    each(expr, (inner) => {
+      if (inner.kind !== 'call' || inner.callee.kind !== 'read' || inner.callee.from !== 'open')
+        return;
+      const name = inner.callee.name;
+      const known = sets.get(name);
+      if (known === null) return;
+      const args = inner.args.flatMap((arg) => (arg.kind === 'literal' ? [arg.value] : []));
+      if (args.length < inner.args.length) {
+        sets.set(name, null);
+        return;
+      }
+      const found = known ?? [];
+      if (!found.some((one) => JSON.stringify(one) === JSON.stringify(args))) found.push(args);
+      sets.set(name, found);
+    });
+  }
+  return sets;
+}
+
+/** For each prop a look expression reads: the string values it is compared with. */
+export function lookProps(component: IrComponent): Map<string, Set<string>> {
+  const read = new Map<string, Set<string>>();
+  for (const { expr, look } of expressions(component)) {
+    if (!look) continue;
+    each(expr, (inner) => {
+      if (inner.kind === 'read' && inner.from === 'prop' && !read.has(inner.name))
+        read.set(inner.name, new Set());
+      if (inner.kind !== 'binary' || !['===', '==', '!==', '!='].includes(inner.op)) return;
+      for (const [one, other] of [
+        [inner.left, inner.right],
+        [inner.right, inner.left],
+      ] as const)
+        if (
+          one.kind === 'read' &&
+          one.from === 'prop' &&
+          other.kind === 'literal' &&
+          typeof other.value === 'string'
+        ) {
+          const values = read.get(one.name) ?? new Set<string>();
+          values.add(other.value);
+          read.set(one.name, values);
+        }
+    });
+  }
+  return read;
+}

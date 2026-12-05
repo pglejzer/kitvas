@@ -38,4 +38,10 @@ export interface ProjectSetup extends ProjectFiles {
   size(relPath: string): number | undefined;
   /** Bytes of a project file; undefined when missing, a folder, or its real path leaves the project. */
   readBytes(relPath: string): Uint8Array | undefined;
+  /**
+   * The `.css` files of an installed package (found as `packageVersion` finds it) with their text,
+   * each path from the package's folder with forward slashes, sorted by path; a `node_modules`
+   * folder inside the package is not entered. [] when the name is no installed package.
+   */
+  packageStyles(name: string): { path: string; text: string }[];
 }

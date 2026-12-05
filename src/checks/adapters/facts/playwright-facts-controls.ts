@@ -1,5 +1,5 @@
-// Runs in the page, after the facts walk: the form fields, actions (buttons and links) and images
-// among its nodes. The accessible name approximates the browser's: aria-labelledby, aria-label, a
+// Runs in the page, after the facts walk: the form fields, actions (buttons, a details' summary
+// and links) and images among its nodes. The accessible name approximates the browser's: aria-labelledby, aria-label, a
 // label element, the text, title and alt. A label that exists but cannot be seen (the visually
 // hidden pattern) is `hidden`, so a field named only for screen readers is told apart from one
 // with a label on screen.
@@ -163,16 +163,19 @@ export function readControls(): ControlFacts[] {
 
     const group = element.closest('fieldset, [role="group"], [role="radiogroup"]');
     let groupName = '';
+    let groupLabel: Element | undefined;
     if (group !== null) {
       const legend = Array.from(group.children).find(
         (child) => child.tagName.toLowerCase() === 'legend',
       );
+      const own = group instanceof HTMLFieldSetElement && legend !== undefined ? [legend] : [];
       groupName =
-        (group instanceof HTMLFieldSetElement && legend !== undefined
-          ? textOf(legend, 'name')
-          : '') ||
+        (own[0] === undefined ? '' : textOf(own[0], 'name')) ||
         referenced(group, 'aria-labelledby') ||
         clean(group.getAttribute('aria-label') ?? '');
+      groupLabel = [...own, ...refs(group, 'aria-labelledby')].find(
+        (source) => shown(source) && textOf(source, 'visible') !== '',
+      );
     }
     const described = [
       ...refs(element, 'aria-describedby').map((target) => ({ target, errorMessage: false })),
@@ -203,6 +206,9 @@ export function readControls(): ControlFacts[] {
         : /\boptional\b/i.test(markText)
           ? 'optional'
           : null,
+      unreachable: element.getAttribute('aria-hidden') === 'true' && element.tabIndex < 0,
+      inRow: element.closest('tr, [role="row"]') !== null,
+      groupLabelBox: groupLabel === undefined ? null : tools.box(groupLabel),
     };
   };
 
@@ -256,7 +262,9 @@ export function readControls(): ControlFacts[] {
       element instanceof HTMLInputElement && BUTTON_TYPES.has(element.type) ? element : null;
     const link =
       ((tag === 'a' || tag === 'area') && element.hasAttribute('href')) || role === 'link';
-    const button = tag === 'button' || input !== null || role === 'button';
+    // A details' summary is the button that opens and closes it.
+    const summary = tag === 'summary' && element.parentElement instanceof HTMLDetailsElement;
+    const button = tag === 'button' || input !== null || role === 'button' || summary;
     if (!link && !button) return null;
     // An explicit role wins: a link styled and announced as a button is a button.
     const kind: ActionFacts['kind'] = role === 'button' ? 'button' : link ? 'link' : 'button';

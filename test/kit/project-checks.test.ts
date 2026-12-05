@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createProjectFiles } from '../../src/kit/adapters/project-files.ts';
 import {
   type Kit,
   type LoadedKit,
@@ -8,7 +9,13 @@ import {
   projectIssues,
 } from '../../src/kit/index.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
-import { type Json, npmKitJson, repoKitJson } from './helpers/project-kit.ts';
+import {
+  type Json,
+  npmKitJson,
+  repoKitJson,
+  tempProject,
+  webKitJson,
+} from './helpers/project-kit.ts';
 
 type Disk = {
   /** Project paths and where they really are. */
@@ -125,6 +132,44 @@ test('the project React must be 18 or later; a project without React is fine', (
   ]);
   const none = { ...NPM_DISK, packages: { '@acme/ui': '1.2.0' } };
   assert.deepEqual(projectIssues(fakeFiles(none), loadedOf(npmKitJson())), []);
+});
+
+test("a package code kit's package is checked as an npm kit's is", () => {
+  const compiled: Json = {
+    ...webKitJson(),
+    id: 'ng',
+    source: { type: 'code', package: '@acme/ng', version: '3.1.0' },
+  };
+  // Not installed: the issue an npm kit gets, and no folder is looked for.
+  assert.deepEqual(
+    projectIssues(fakeFiles({ packages: { react: '19.3.1' } }), loadedOf(compiled)),
+    [{ path: 'source.package', key: 'kitIssue.packageMissing', params: { name: '@acme/ng' } }],
+  );
+  assert.deepEqual(
+    projectIssues(
+      fakeFiles({ packages: { '@acme/ng': '3.1.0', react: '19.3.1' } }),
+      loadedOf(compiled),
+    ),
+    [],
+  );
+  // Installed in another version: an npm kit gets no issue for it, and neither does this one.
+  const npmMoved = { ...NPM_DISK, packages: { '@acme/ui': '1.3.0', react: '19.3.1' } };
+  assert.deepEqual(projectIssues(fakeFiles(npmMoved), loadedOf(npmKitJson())), []);
+  const moved = { packages: { '@acme/ng': '3.2.0', react: '19.3.1' } };
+  assert.deepEqual(projectIssues(fakeFiles(moved), loadedOf(compiled)), []);
+});
+
+test("a compiled kit's installed style file of its own package is no issue on disk", () => {
+  const theme = 'node_modules/@acme/ng/prebuilt/indigo.css';
+  const compiled: Json = {
+    ...webKitJson(),
+    id: 'ng',
+    source: { type: 'code', package: '@acme/ng', version: '3.1.0' },
+  };
+  (compiled.runtime as { styles: { imports: string[] } }).styles.imports = [theme];
+  // The project on disk, read by the real adapter, as `kit verify` reads it before any other step.
+  const project = tempProject({ [theme]: ':root {}\n' }, { '@acme/ng': { version: '3.1.0' } });
+  assert.deepEqual(projectIssues(createProjectFiles(project), loadedOf(compiled)), []);
 });
 
 test('imports that fit no shape are left to the source rules', () => {

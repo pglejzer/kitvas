@@ -81,6 +81,13 @@ const tidy = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
 export const sameText = (a: string, b: string): boolean => tidy(a) === tidy(b);
 
+/** A font stack's names in order, without the quotes around them: `"Segoe UI"` is `'Segoe UI'`. */
+const families = (stack: string): string =>
+  stack
+    .split(',')
+    .map((name) => tidy(name).replace(/^(["'])(.*)\1$/, '$2'))
+    .join(',');
+
 export type TokenExpected = {
   /** The token's type: `color`, `dimension`, … */
   type: string;
@@ -124,6 +131,9 @@ export function compareToken(expected: TokenExpected, seen: TokenSeen): TokenVer
     if (seen.length === null || toPx(seen.value) !== undefined) return different;
     const actual = `${Math.round(seen.length * 100) / 100}px`;
     return sameDimension(expected.css, actual) ? { result: 'same' } : { ...different, actual };
+  }
+  if (expected.type === 'fontFamily') {
+    return families(expected.css) === families(seen.value) ? { result: 'same' } : different;
   }
   return sameText(expected.css, seen.value) ? { result: 'same' } : different;
 }

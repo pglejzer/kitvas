@@ -135,3 +135,23 @@ test('the same component gives the tag back as it is', () => {
   const text = '<Badge tone="fix">1 to fix</Badge>';
   assert.deepEqual(replace(text, 'Badge', 'Badge'), { open: '<Badge tone="fix">', dropped: [] });
 });
+
+test('an open enum keeps a value it does not list, a string or a number', () => {
+  const badge = component('Badge');
+  const open: KitComponent = {
+    ...badge,
+    props: badge.props.map((prop) => (prop.name === 'tone' ? { ...prop, open: true } : prop)),
+  };
+  assert.deepEqual(replace('<Button tone="brand">Go</Button>', 'Button', open), {
+    open: '<Badge tone="brand">',
+    dropped: [],
+  });
+  assert.deepEqual(replace('<Button tone={36}>Go</Button>', 'Button', open), {
+    open: '<Badge tone={36}>',
+    dropped: [],
+  });
+  assert.deepEqual(replace('<Button tone="brand">Go</Button>', 'Button', 'Badge'), {
+    open: '<Badge>',
+    dropped: ['tone'],
+  });
+});

@@ -18,6 +18,8 @@ The example gives the style and the idea. It is never traced: no copied path, no
 
 Every agent's final message starts with a line `STATUS: DONE`, `STATUS: DONE_WITH_CONCERNS`, `STATUS: BLOCKED` or `STATUS: NEEDS_CONTEXT`. Read that line first: `DONE` go on; `DONE_WITH_CONCERNS` read the doubts and act on them; `NEEDS_CONTEXT` send the same task again with what is missing; `BLOCKED` give the missing context, or send the same task again with `model: "opus"` and tell the person which model ran it, and if it is blocked again stop and say what is missing.
 
+An agent writes only inside `.kitvas/`. Before you start the first agent, run `git status --short` in the project folder and keep its lines; in a folder without git, run `date "+%Y-%m-%d %H:%M:%S"` and keep the time. When the agents of a step have ended, run it again, once for the step (without git: `find . -type f -newermt "<the time>" -not -path "./.kitvas/*" -not -path "./node_modules/*" -not -path "./.git/*"`). A path that is new, lies outside `.kitvas/` and was written by no command of yours is a file an agent left where it must not. Name each one to the person in one line and leave it where it is: they decide. With none, say nothing.
+
 ## 1. Find the kit
 
 Run `KITVAS status --json`. If `data.workspace.exists` is false, ask the user, then run `KITVAS init --json`.
@@ -70,7 +72,7 @@ Run `KITVAS context <slug> --save --json`. A craft draft takes no `--section`. `
 
 Start one `kitvas:sketcher` agent on model Sonnet. Its prompt has: the draft folder and its latest version folder `v<N>`, the subject, the name and the description, the path of `reference/craft.md`, the path of the saved context, your note on the example, the paths of the images in `reference/`, and the lines: the three sketches A, B and C each differ in one clear idea (say which in the report), and each gets a one-line reasons file `why/A.json` (and B, C); the `locked` ids of the context, if any, are never changed; the example is style only, never traced; the look comes from the kit. For a component add the path of `reference/compose.md`.
 
-Do not start three agents for three sketches: one agent writes all three, so they stay distinct from each other. When a sketch needs tokens or a theme the kit lacks, follow "What the kit lacks" in step 3 of `${CLAUDE_PLUGIN_ROOT}/skills/compose/SKILL.md` before you start the sketcher; the component's own addition (step 8) is a different thing.
+Do not start three agents for three sketches: one agent writes all three, so they stay distinct from each other. When a sketch needs tokens or a theme the kit lacks, read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it before you start the sketcher; the component's own addition (step 8) is a different thing.
 
 When it is done, check the three files are there. A missing sketch: start the agent again for that one. For a logo or an icon, read its nearest-mark line: a sketch it calls only a stock pictogram or a common trope (R-CRAFT-19), or one that differs from its nearest mark only in a detail (R-CRAFT-20), goes back to the agent once, with that line as the reason, for a new idea in that sketch, before the build. A sketch that goes back, for this or any other reason, comes back with a nearest-mark line of its own: ask for it in that prompt.
 

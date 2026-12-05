@@ -6,6 +6,7 @@ kitvas can learn from:
 
 - an npm package (public or private) or a folder of your own components, with Tailwind 3 and 4 supported;
 - the code of your components, in any technology (`kitvas kit new <id> --from code:<folder>`);
+- an installed component package of another technology (`kitvas kit new <id> --from code:npm:<package>`): kitvas compiles its components with no agent (`kitvas kit compile`), and `kitvas kit brief` hands agents only the members it left open;
 - a Figma file, read through your own Figma MCP;
 - a website, or screenshots.
 
@@ -17,6 +18,14 @@ To set one up:
 4. `kitvas kit use <id>` makes it the project's kit.
 
 What craft adds goes to `.kitvas/additions/<kit-id>/`, next to the kit, never into the kit's package.
+
+## What a kit holds besides components
+
+- `helpers`: what the system's components need in use and is not a component, such as a function, a hook, an imperative API or a date library. A draft imports a helper from `@kit` by its name, as it imports a component (ADR 0111).
+- `styleProps`: the props every component takes for styling, written once. A component that takes them lists `styleProps` in its `styling`.
+- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
+- Tokens may also be shadows (`shadow`) and easing curves (`cubicBezier`). A kit keeps up to six breakpoints.
+- A component that only its parent uses is a gap with the reason `part`.
 
 ## A kit from code in any technology
 
@@ -41,6 +50,10 @@ Every component is labelled with how it was checked:
 A component carries its strongest label; under its examples the kit page shows each comparison that was made, with its numbers. kitvas never calls a component exact that it did not compare.
 
 The kit records the files of each component. When they change, `kitvas kit detect` and `kitvas kit show` name the component as out of date, and `/kitvas:learn` converts only those again. `kitvas kit verify <id> --current <Name>` marks a component that was looked at against the project as it is now and needed no change.
+
+`kitvas kit verify <id> --only <Name>[,<Name>…]` draws and compares only the named components, for a quick look after a change to them. A big kit takes minutes this way where the whole kit takes half an hour. The kit keeps the record of its last whole run.
+
+A whole `kit verify` compares its issues with the last whole run. kitvas keeps the problems a round fixed in `.kitvas/fixes.jsonl`: the rule, the place and the lines that changed. A problem counts as fixed only when a file it points to changed, and nothing is recorded after a failed schema, when a step ran in one run and not in the other, or for a run with `--only`. The file keeps the last 5,000 fixes, stays on your computer and is never sent. It is how the makers of kitvas find the fixes that repeat and turn them into rules (ADR 0110).
 
 ## Themes
 

@@ -1,0 +1,238 @@
+// The step `render` and the kit's fonts: the first family of each font token is asked on the page
+// of the first example (`Inspect.fonts`), and a family the page cannot draw is an issue of the
+// token that names it. And the class each component takes (`Inspect.classes`).
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { parseExamples } from '../../../src/checks/app/verify/example-parse.ts';
+import { renderStep } from '../../../src/checks/app/verify/render.ts';
+import type { InspectReport } from '../../../src/checks/index.ts';
+import type { FlatToken } from '../../../src/kit/index.ts';
+import { ACME_CATALOG, acmeLoaded, catalog, fakeBundler, fakeInspector } from './support.ts';
+
+const PAGE = catalog().path;
+
+const family = (name: string, value: string | string[]): FlatToken => ({
+  path: ['font', name],
+  type: 'fontFamily',
+  value,
+});
+
+/** `render` over two shown examples with these tokens; the first page answers `fonts`. */
+async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
+  const { kit } = acmeLoaded();
+  const bundler = fakeBundler();
+  const inspector = fakeInspector({ '?example=Button.1': { fonts } });
+  const result = await renderStep({
+    build: catalog({ shown: ['Button.1', 'Button.2'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(bundler, kit),
+    reported: new Set(),
+    heldWhole: new Set(),
+    inspect: inspector.inspect,
+    bundler,
+    forwards: [],
+    components: [],
+    tokens,
+    limit: 1,
+  });
+  return { result, asked: inspector.asked };
+}
+
+test('a font family the page cannot draw is a render issue', async () => {
+  const { result, asked } = await render(
+    [
+      family('plain', ['Invented Sans']),
+      family('brand', ['Invented Sans', 'serif']),
+      family('body', ['Inter', 'sans-serif']),
+      { path: ['font', 'weightBold'], type: 'fontWeight', value: 700 },
+    ],
+    { 'Invented Sans': false, Inter: true },
+  );
+  // Each family is asked once, on the first page only: the fonts are the page's, not an example's.
+  assert.deepEqual(asked, [
+    {
+      page: PAGE,
+      search: '?example=Button.1',
+      width: 1280,
+      height: 800,
+      vars: [],
+      fonts: ['Invented Sans', 'Inter'],
+      classes: [],
+    },
+    {
+      page: PAGE,
+      search: '?example=Button.2',
+      width: 1280,
+      height: 800,
+      vars: [],
+      fonts: [],
+      classes: [],
+    },
+  ]);
+  // One issue for each token whose family does not draw.
+  assert.deepEqual(result, {
+    state: 'failed',
+    issues: [
+      {
+        step: 'render',
+        path: 'tokens.font.plain',
+        key: 'kitIssue.fontMissing',
+        params: { family: 'Invented Sans', token: 'font.plain' },
+      },
+      {
+        step: 'render',
+        path: 'tokens.font.brand',
+        key: 'kitIssue.fontMissing',
+        params: { family: 'Invented Sans', token: 'font.brand' },
+      },
+    ],
+  });
+});
+
+test('a generic family is never one', async () => {
+  // A stack that starts with a generic family is asked by that family alone; the families after
+  // the first are never asked, though the second here would not draw.
+  const { result, asked } = await render(
+    [
+      family('code', 'monospace'),
+      family('ui', ['system-ui', 'Invented Sans']),
+      family('body', ['Inter', 'sans-serif']),
+    ],
+    { monospace: true, 'system-ui': true, Inter: true },
+  );
+  assert.deepEqual(asked[0]?.fonts, ['monospace', 'system-ui', 'Inter']);
+  assert.deepEqual(result, { state: 'passed', issues: [] });
+});
+
+/** `render` over the four shown examples, measuring the class of `components`. */
+async function classes(
+  components: { name: string; path: string; listed: boolean }[],
+  answers: Record<string, Partial<InspectReport>>,
+  forwards: { name: string; path: string }[] = [],
+  heldWhole: ReadonlySet<string> = new Set(),
+) {
+  const { kit } = acmeLoaded();
+  const bundler = fakeBundler();
+  const inspector = fakeInspector(answers);
+  const result = await renderStep({
+    build: catalog({ shown: ['Button.1', 'Button.2', 'TextField.1', 'Badge.1'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(bundler, kit),
+    reported: new Set(),
+    heldWhole,
+    inspect: inspector.inspect,
+    bundler,
+    forwards,
+    components,
+    tokens: [],
+    limit: 1,
+  });
+  return { result, asked: inspector.asked };
+}
+
+test('a component takes a class when one of its shown examples shows it on the page', async () => {
+  const { result, asked } = await classes(
+    [
+      { name: 'Button', path: 'components.0', listed: false },
+      { name: 'TextField', path: 'components.1', listed: false },
+      // Its entry lists className already: nothing to add.
+      { name: 'Badge', path: 'components.2', listed: true },
+    ],
+    {
+      // Button's class reaches the page in its second example only: enough.
+      '?example=Button.1': { classes: [] },
+      // TextField's class never does, and its entry does not claim it.
+      '?example=TextField.1': { classes: [] },
+    },
+  );
+  // Each page is asked about the class of each measured component its example writes.
+  assert.deepEqual(
+    asked.map((one) => [one.search, one.classes]),
+    [
+      ['?example=Button.1', ['Button.1:Button']],
+      ['?example=Button.2', ['Button.2:Button']],
+      ['?example=TextField.1', ['TextField.1:TextField']],
+      ['?example=Badge.1', ['Badge.1:Badge']],
+    ],
+  );
+  assert.deepEqual(result, { state: 'passed', issues: [], takesClass: ['Button'] });
+});
+
+test('a component whose entry lists className and whose class reaches no page is reported', async () => {
+  const { result } = await classes(
+    [
+      { name: 'Button', path: 'components.0', listed: true },
+      { name: 'TextField', path: 'components.1', listed: true },
+      // Its one example did not render: no word on its class.
+      { name: 'Badge', path: 'components.2', listed: true },
+      // Written in no example: nothing to say.
+      { name: 'Bad', path: 'components.3', listed: true },
+    ],
+    {
+      '?example=Button.1': { classes: [] },
+      '?example=Button.2': { classes: [] },
+      '?example=Badge.1': { example: 'failed', classes: [] },
+    },
+  );
+  assert.deepEqual(
+    result.issues.filter((issue) => issue.key === 'kitIssue.classNotTaken'),
+    [
+      {
+        step: 'render',
+        path: 'components.0',
+        key: 'kitIssue.classNotTaken',
+        params: { name: 'Button' },
+      },
+    ],
+  );
+  assert.equal(result.state, 'failed');
+  assert.equal(result.takesClass, undefined);
+});
+
+test('a part the package drew only whole, with the parts that hold it, says nothing of its id or class in any example that writes it', async () => {
+  const { result } = await classes(
+    [{ name: 'Button', path: 'components.0', listed: true }],
+    {
+      // Neither page shows Button's id or class: a parent draws what it holds, as the package's does.
+      '?example=Button.1': { classes: [], marks: [] },
+      '?example=Button.2': { classes: [], marks: [] },
+    },
+    [{ name: 'Button', path: 'components.0' }],
+    new Set(['Button']),
+  );
+  assert.deepEqual(
+    result.issues.filter((issue) => issue.params?.name === 'Button'),
+    [],
+  );
+});
+
+test("a written kit's component whose class reaches no page is reported though its entry lists none", async () => {
+  const { result } = await classes(
+    [
+      { name: 'Button', path: 'components.0', listed: false },
+      { name: 'TextField', path: 'components.1', listed: false },
+    ],
+    {
+      // Button writes its own class over the one it is given.
+      '?example=Button.1': { classes: [] },
+      '?example=Button.2': { classes: [] },
+    },
+    [
+      { name: 'Button', path: 'components.0' },
+      { name: 'TextField', path: 'components.1' },
+    ],
+  );
+  assert.deepEqual(
+    result.issues.filter((issue) => issue.key === 'kitIssue.classNotTaken'),
+    [
+      {
+        step: 'render',
+        path: 'components.0',
+        key: 'kitIssue.classNotTaken',
+        params: { name: 'Button' },
+      },
+    ],
+  );
+  assert.deepEqual(result.takesClass, ['TextField']);
+});

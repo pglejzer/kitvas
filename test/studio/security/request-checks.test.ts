@@ -53,12 +53,14 @@ test('the studio takes requests from itself, typed addresses and clients that ar
   assert.equal(studioSiteAllowed({ 'sec-fetch-site': 'cross-site' }), false);
 });
 
-test('the prototype origin: files for any page, but only the studio frames it', () => {
-  const nav = (site: string, dest: string) => ({
-    'sec-fetch-mode': 'navigate',
-    'sec-fetch-site': site,
-    'sec-fetch-dest': dest,
-  });
+/** A navigation's Fetch Metadata; no `sec-fetch-site` when `site` is undefined. */
+const nav = (site: string | undefined, dest: string) => ({
+  'sec-fetch-mode': 'navigate',
+  'sec-fetch-dest': dest,
+  ...(site === undefined ? {} : { 'sec-fetch-site': site }),
+});
+
+test('the prototype origin: its files load for any page', () => {
   const script = {
     'sec-fetch-mode': 'no-cors',
     'sec-fetch-site': 'cross-site',
@@ -66,11 +68,24 @@ test('the prototype origin: files for any page, but only the studio frames it', 
   };
   assert.equal(frameSiteAllowed({}), true);
   assert.equal(frameSiteAllowed(script), true);
-  assert.equal(frameSiteAllowed(nav('same-site', 'iframe')), true);
-  assert.equal(frameSiteAllowed(nav('same-origin', 'iframe')), true);
+});
+
+test('a framed navigation with any fetch site is let through', () => {
+  // A sandboxed page has an opaque origin, so its frames of its own files come as `cross-site`.
+  for (const dest of ['iframe', 'frame']) {
+    for (const site of ['cross-site', 'same-site', 'same-origin', 'none', undefined]) {
+      assert.equal(frameSiteAllowed(nav(site, dest)), true, `${dest} ${String(site)}`);
+    }
+  }
+});
+
+test('a top-level navigation from another site is still refused', () => {
+  for (const site of ['cross-site', 'same-site']) {
+    assert.equal(frameSiteAllowed(nav(site, 'document')), false, site);
+  }
+  // A person who opens a file, and a client that is no browser, still get it.
   assert.equal(frameSiteAllowed(nav('none', 'document')), true);
-  assert.equal(frameSiteAllowed(nav('cross-site', 'iframe')), false);
-  assert.equal(frameSiteAllowed(nav('same-site', 'document')), false);
+  assert.equal(frameSiteAllowed(nav(undefined, 'document')), true);
 });
 
 test('a write must come from the studio origin the request was sent to', () => {

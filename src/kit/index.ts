@@ -1,11 +1,19 @@
 // Public API of the kit module. Adapters are wired in src/main.ts, not exported here.
 
+export { type BriefKitDeps, type BriefReport, briefKit } from './app/brief-kit.ts';
+export {
+  type CompileKitDeps,
+  type CompileReport,
+  compileKit,
+  type ReferenceReport,
+} from './app/compile-kit.ts';
 export * from './app/craft-add.ts';
 export * from './app/describe.ts';
 export * from './app/detect.ts';
 export * from './app/generated.ts';
 export * from './app/load-kit.ts';
 export * from './app/merge-kit.ts';
+export type { NewBase } from './app/new-base.ts';
 export * from './app/new-kit.ts';
 export { type AddedImages, addImages, type SkippedImage } from './app/new-written-kit.ts';
 export * from './app/origins.ts';
@@ -19,11 +27,15 @@ export * from './domain/fragments.ts';
 export * from './domain/generated-entry.ts';
 export * from './domain/images.ts';
 export type * from './domain/issues.ts';
+export * from './domain/original-issue.ts';
 export type { OutdatedComponent, OutdatedReason } from './domain/origins.ts';
+export * from './domain/reference.ts';
 export * from './domain/rules.ts';
 export * from './domain/sources.ts';
 export * from './domain/themes.ts';
 export * from './domain/tokens.ts';
+export type * from './ports/kit-compiler.ts';
 export type * from './ports/kit-store.ts';
 export type * from './ports/kit-writer.ts';
+export type * from './ports/package-reference.ts';
 export type * from './ports/project-files.ts';

@@ -1,8 +1,10 @@
 // Step `tokens`: every token mapped onto a variable of the design system has the value the
-// browser reads from that variable, inside the kit's providers. For a written kit: every
+// browser reads from that variable, inside the kit's providers. Each theme with a token file of the
+// kit is opened in that theme and held to its own values (ADR 0114). For a written kit: every
 // `var(--kit-…)` of its components names a token of the kit.
 
 import {
+  cssVarProperty,
   type FlatToken,
   formatTokenValue,
   type LoadedKit,
@@ -11,12 +13,14 @@ import {
 import type { CatalogReport } from '../../../render/index.ts';
 import { nativeVariable } from '../../../shared/index.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
+import { compareMotion } from '../../domain/kit/motion-compare.ts';
 import {
   colorHex,
   compareToken,
   type TokenExpected,
   tokenRgba,
 } from '../../domain/kit/token-compare.ts';
+import type { Inspect, InspectReport } from '../../ports/browser.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from './render.ts';
 import { type Inspector, ran, SKIPPED, type StepResult } from './step.ts';
 
@@ -38,6 +42,8 @@ export type TokensInput = {
   inspect: Inspector;
 };
 
+const dotPath = (token: FlatToken): string => token.path.join('.');
+
 export async function tokensStep({ loaded, build, inspect }: TokensInput): Promise<StepResult> {
   const mapped = Object.entries(loaded.cssVarMap);
   // Nothing mapped: nothing to compare. No page: nothing to read from.
@@ -46,46 +52,87 @@ export async function tokensStep({ loaded, build, inspect }: TokensInput): Promi
   }
 
   // The first example puts the kit's providers on the page; a variable set on `:root` can be read
-  // without any example.
+  // without any example. The browser reads each by its property, without a sheet's escaping.
   const first = build.shown[0];
-  const report = await inspect({
+  const look: Inspect = {
     page: build.path,
     search: first === undefined ? '' : exampleSearch(first),
     ...EXAMPLE_VIEWPORT,
-    vars: mappedVariables(loaded),
-  });
+    vars: mappedVariables(loaded).map(cssVarProperty),
+    fonts: [],
+  };
+  const issues = compared(mapped, loaded.tokens, await inspect(look));
+  // A theme with a file of the kit: the base with the file laid on it. A theme with none (its
+  // provider props alone, or the project's additions) has no values of the system to hold.
+  for (const theme of loaded.kit.tokens.themes?.list ?? []) {
+    if (theme.file === undefined) continue;
+    const changed = loaded.themeTokens[theme.id] ?? [];
+    const own = new Map(changed.map((token) => [dotPath(token), token]));
+    const values = loaded.tokens.map((token) => own.get(dotPath(token)) ?? token);
+    const report = await inspect({ ...look, theme: theme.id });
+    issues.push(...compared(mapped, values, report, theme.id));
+  }
+  return ran(issues);
+}
 
-  const tokens = new Map(loaded.tokens.map((token) => [token.path.join('.'), token]));
+/**
+ * Each mapped token held to what the browser read from its variable. In a theme (`theme`) the
+ * issues name it.
+ */
+function compared(
+  mapped: readonly [string, string][],
+  values: readonly FlatToken[],
+  report: InspectReport,
+  theme?: string,
+): VerifyIssue[] {
+  const tokens = new Map(values.map((token) => [dotPath(token), token]));
   const issues: VerifyIssue[] = [];
   for (const [name, value] of mapped) {
-    const variable = nativeVariable(value);
+    const variable = cssVarProperty(nativeVariable(value));
     const token = tokens.get(name);
     // A map entry without a token is a `schema` issue.
     if (!token) continue;
-    const verdict = compareToken(expectedOf(token), {
-      value: report.vars[variable] ?? '',
-      color: report.colors[variable] ?? null,
-      length: report.lengths[variable] ?? null,
-    });
+    // A shadow or an easing is held to the browser's own writing of it, not to the variable's text.
+    const motion =
+      token.type === 'shadow'
+        ? report.shadows[variable]
+        : token.type === 'cubicBezier'
+          ? report.easings[variable]
+          : undefined;
+    const verdict =
+      token.type === 'shadow' || token.type === 'cubicBezier'
+        ? compareMotion(expectedOf(token), motion ?? report.vars[variable] ?? '')
+        : compareToken(expectedOf(token), {
+            value: report.vars[variable] ?? '',
+            color: report.colors[variable] ?? null,
+            length: report.lengths[variable] ?? null,
+          });
     if (verdict.result === 'same') continue;
     const path = `tokens.${name}`;
+    const inTheme = theme === undefined ? {} : { theme };
     if (verdict.result === 'unread') {
       issues.push({
         step: 'tokens',
         path,
-        key: 'kitIssue.tokenUnread',
-        params: { variable, token: name },
+        key: theme === undefined ? 'kitIssue.tokenUnread' : 'kitIssue.tokenUnreadTheme',
+        params: { variable, token: name, ...inTheme },
       });
       continue;
     }
     issues.push({
       step: 'tokens',
       path,
-      key: 'kitIssue.tokenMismatch',
-      params: { token: name, expected: verdict.expected, actual: verdict.actual, variable },
+      key: theme === undefined ? 'kitIssue.tokenMismatch' : 'kitIssue.tokenMismatchTheme',
+      params: {
+        token: name,
+        expected: verdict.expected,
+        actual: verdict.actual,
+        variable,
+        ...inTheme,
+      },
     });
   }
-  return ran(issues);
+  return issues;
 }
 
 /**

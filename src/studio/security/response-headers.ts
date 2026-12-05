@@ -40,8 +40,11 @@ export function studioHeaders(nonce: string, framePort: number): Record<string, 
 /**
  * The prototype origin. `sandbox` gives the page an opaque origin, so its own files load as
  * cross-origin requests: the resource policy has to allow that, and the frame key guards them.
+ * A page frames only this origin's files. Who frames one is guarded by the key alone, which only
+ * the studio knows: `frame-ancestors` cannot name a sandboxed page's opaque origin, so it would
+ * refuse a draft's frames of its own files.
  */
-export function frameHeaders(studioPort: number, framePort: number): Record<string, string> {
+export function frameHeaders(framePort: number): Record<string, string> {
   const self = loopback(framePort);
   const csp = [
     'sandbox allow-scripts',
@@ -50,7 +53,7 @@ export function frameHeaders(studioPort: number, framePort: number): Record<stri
     `style-src ${self} 'unsafe-inline'`,
     `img-src ${self} data: blob:`,
     `font-src ${self} data:`,
-    `frame-ancestors ${loopback(studioPort)}`,
+    `frame-src ${self}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ');

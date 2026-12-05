@@ -1,17 +1,29 @@
 // Step `render`: every example of the built catalog shows in the browser without an error, and in
-// a written kit every component puts the element id kitvas hands it on the page (W10).
+// a written kit every component puts the element id kitvas hands it on the page (W10). The page
+// draws the first family of each font token: one that is neither loaded nor installed falls back
+// to another font in every draft. Each page is opened with the class probe: a component takes a
+// class when one shown example that writes it shows its class on the page. A few examples are open
+// at once (`Pages`); their reports are read in the catalog's order.
 
+import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
-import { buildErrorText, type Inspector, type StepResult, toolIssue } from './step.ts';
+import {
+  buildErrorText,
+  eachPage,
+  type Inspector,
+  type Pages,
+  type StepResult,
+  toolIssue,
+} from './step.ts';
 
 /** The desktop viewport of the checks. */
 export const EXAMPLE_VIEWPORT = { width: 1280, height: 800 };
 
 export const exampleSearch = (key: string): string => `?example=${encodeURIComponent(key)}`;
 
-export type RenderInput = {
+export type RenderInput = Pages & {
   /** The catalog build made for this run. */
   build: CatalogReport;
   /** The kit's catalog folder. */
@@ -20,18 +32,46 @@ export type RenderInput = {
   examples: ParsedExample[];
   /** Keys of examples the `types` step already reported. */
   reported: ReadonlySet<string>;
+  /**
+   * The parts the package drew only whole, with the parts that hold them: such a part draws no
+   * element of its own where it stands, so no example says anything of the id or class it takes.
+   */
+  heldWhole: ReadonlySet<string>;
   inspect: Inspector;
   bundler: Bundler;
-  /** The components that must put the props they do not name on their root: a written kit's, by place. */
+  /**
+   * The components that must put the props they do not name on their root and take the class they
+   * are given: a written kit's, by place.
+   */
   forwards: { name: string; path: string }[];
+  /**
+   * The components measured for the class they take, by place; `listed`: their entry's `styling`
+   * lists `className`.
+   */
+  components: { name: string; path: string; listed: boolean }[];
+  /** The kit's tokens, for the families of its font tokens. */
+  tokens: readonly FlatToken[];
 };
+
+/** `takesClass`: the components that take a class their entry does not list; absent when none. */
+export type RenderResult = StepResult & { takesClass?: string[] };
 
 /** True when the example's code writes the component as an element: `<Button`, not `<ButtonGroup`. */
 const writes = (code: string, name: string): boolean =>
   new RegExp(`<${name}(?![\\w$.])`).test(code);
 
-export async function renderStep(input: RenderInput): Promise<StepResult> {
-  const { build, dir, examples, reported, inspect, bundler, forwards } = input;
+/** The first family of each font token, with the token's path. */
+function firstFamilies(tokens: readonly FlatToken[]): { token: string; family: string }[] {
+  return tokens.flatMap((token) => {
+    if (token.type !== 'fontFamily') return [];
+    const [family] = [token.value].flat();
+    return family === undefined ? [] : [{ token: token.path.join('.'), family }];
+  });
+}
+
+export async function renderStep(input: RenderInput): Promise<RenderResult> {
+  const { build, dir, examples, reported, heldWhole, inspect, bundler, forwards, components } =
+    input;
   if (!build.built) {
     const issues = build.errors.map((error) =>
       toolIssue('render', 'runtime.entry', buildErrorText(error)),
@@ -56,18 +96,36 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
     });
   }
 
-  // The element ids on the page of each example that rendered.
+  // The element ids on the page of each example that rendered, and the ids whose class reached it.
   const marks = new Map<string, Set<string>>();
-  for (const key of build.shown) {
-    const report = await inspect({
+  const classes = new Map<string, Set<string>>();
+  // The base is the page's, so one example that lacks it speaks for the kit.
+  const lacks = { margin: false, font: false };
+  // The fonts are the page's too: the first example's page is asked about each family once.
+  const fonts = firstFamilies(input.tokens);
+  const pages = await eachPage(build.shown, input, async (key, index) => ({
+    key,
+    report: await inspect({
       page: build.path,
       search: exampleSearch(key),
       ...EXAMPLE_VIEWPORT,
       vars: [],
-    });
+      fonts: index === 0 ? [...new Set(fonts.map((font) => font.family))] : [],
+      // The id of each measured component the example writes.
+      classes: components
+        .filter(({ name }) => writes(byKey.get(key)?.code ?? '', name))
+        .map(({ name }) => exampleMarkOf(key, name)),
+    }),
+  }));
+  const drawn: Record<string, boolean> = pages[0]?.report.fonts ?? {};
+  for (const { key, report } of pages) {
     const path = pathOf(key);
-    if (report.example === 'shown') marks.set(key, new Set(report.marks));
-    else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
+    if (report.example === 'shown') {
+      marks.set(key, new Set(report.marks));
+      classes.set(key, new Set(report.classes));
+      lacks.margin ||= !report.base.margin;
+      lacks.font ||= !report.base.font;
+    } else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
     for (const detail of [...report.errors, ...report.failed]) {
       issues.push({
         step: 'render',
@@ -77,16 +135,52 @@ export async function renderStep(input: RenderInput): Promise<StepResult> {
       });
     }
   }
+  if (lacks.margin || lacks.font) {
+    const missing = lacks.margin ? (lacks.font ? 'margin and font' : 'margin') : 'font';
+    issues.push({
+      step: 'render',
+      path: 'runtime.styles',
+      key: 'kitIssue.pageBase',
+      params: { missing },
+    });
+  }
+  // A family the page did not answer for counts as drawn: a failed read never blames the kit.
+  for (const { token, family } of fonts) {
+    if (drawn[family] !== false) continue;
+    issues.push({
+      step: 'render',
+      path: `tokens.${token}`,
+      key: 'kitIssue.fontMissing',
+      params: { family, token },
+    });
+  }
+  /**
+   * Whether the id of `name` is among what `read` holds for one shown example that writes it;
+   * undefined when no shown example writes it.
+   */
+  const reached = (name: string, read: Map<string, Set<string>>): boolean | undefined => {
+    const shown = examples.filter((example) => read.has(example.key) && writes(example.code, name));
+    if (shown.length === 0 || heldWhole.has(name)) return undefined;
+    return shown.some((example) => read.get(example.key)?.has(exampleMarkOf(example.key, name)));
+  };
   for (const { name, path } of forwards) {
-    const shown = examples.filter(
-      (example) => marks.has(example.key) && writes(example.code, name),
-    );
-    const reached = shown.some((example) =>
-      marks.get(example.key)?.has(exampleMarkOf(example.key, name)),
-    );
-    if (shown.length > 0 && !reached) {
+    if (reached(name, marks) === false) {
       issues.push({ step: 'render', path, key: 'kitIssue.restNotForwarded', params: { name } });
     }
   }
-  return { state: issues.length > 0 ? 'failed' : 'passed', issues };
+  // A written kit's component is kitvas's to fix, so it owes the class whether its entry lists it.
+  const owed = new Set(forwards.map(({ name }) => name));
+  const takesClass: string[] = [];
+  for (const { name, path, listed } of components) {
+    const takes = reached(name, classes);
+    if (takes === true && !listed) takesClass.push(name);
+    if (takes === false && (listed || owed.has(name))) {
+      issues.push({ step: 'render', path, key: 'kitIssue.classNotTaken', params: { name } });
+    }
+  }
+  return {
+    state: issues.length > 0 ? 'failed' : 'passed',
+    issues,
+    ...(takesClass.length > 0 ? { takesClass } : {}),
+  };
 }

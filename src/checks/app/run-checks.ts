@@ -13,7 +13,7 @@ import {
   waiversFor,
 } from '../../drafts/index.ts';
 import { elementSpan, offsetOf } from '../../edit/index.ts';
-import { cssVarName, type FlatToken, type LoadedKit } from '../../kit/index.ts';
+import { cssVarName, type FlatToken, iconPackageOf, type LoadedKit } from '../../kit/index.ts';
 import { type BuildError, type BuildFs, buildDraft, type RenderDeps } from '../../render/index.ts';
 import { KitvasError, TAILWIND_FILE, type Translate } from '../../shared/index.ts';
 import { importFindings, rawControlFindings } from '../domain/code/code.ts';
@@ -39,23 +39,28 @@ import {
   lockStates,
 } from '../domain/locks/locked-changed.ts';
 import { noEffectFindings, unknownOptionFindings } from '../domain/options/options-rules.ts';
-import { FACTS_NODE_CAP } from '../domain/page/facts.ts';
+import { FACTS_NODE_CAP, FORM_CAP, VIEW_CAP } from '../domain/page/facts.ts';
 import { VIEWPORTS } from '../domain/page/page.ts';
+import { acceptedByTypes } from '../domain/page/usage.ts';
 import type { Before } from '../domain/rework/before.ts';
 import { beforeProblemFindings, protectedFindings, reworkScore } from '../domain/rework/rework.ts';
 import type { VisitInput } from '../domain/rules/index.ts';
 import { sharedUnusedFindings } from '../domain/shared-values/shared-values-rules.ts';
 import type { Browser } from '../ports/browser.ts';
+import type { FixLog } from '../ports/fix-log.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
 import { readBefore, uncappedFindings } from './before.ts';
 import { type BrowserInput, browserChecks, type OptionShot } from './browser-checks.ts';
 import { shotMatches } from './option-effect.ts';
+import { recordDraftFixes } from './record-fixes.ts';
 
 export type CheckDeps = {
   render: RenderDeps;
   types: TypeChecker;
   /** Without one, a11y, ui, ux and runtime are skipped. */
   browser?: Browser;
+  /** Where the problems a round fixed are kept (ADR 0110); without one, none are. */
+  fixLog?: FixLog | undefined;
   t: Translate;
 };
 
@@ -131,16 +136,23 @@ function readJson(fs: BuildFs, file: string): unknown {
   }
 }
 
-/** The state ids, and the baseline the state rules compare with: `filled` when there, else the default. */
+/**
+ * The state ids, the baseline the state rules compare with (`filled` when there, else the default)
+ * and the default state, whose visit gives the start page's picture.
+ */
 function draftStates(
   drafts: DraftStore,
   slug: string,
   base: string,
-): { ids: string[]; baseline: string } {
+): { ids: string[]; baseline: string; defaultState: string } {
   const parsed = StatesSchema.safeParse(drafts.readJson(slug, `${base}/src/json/states.json`));
   const states = parsed.success ? parsed.data : DEFAULT_STATES;
   const ids = states.states.map((state) => state.id);
-  return { ids, baseline: ids.includes('filled') ? 'filled' : states.default };
+  return {
+    ids,
+    baseline: ids.includes('filled') ? 'filled' : states.default,
+    defaultState: states.default,
+  };
 }
 
 /** The folder of the board's things under `src/tsx/` and `src/scss/`. */
@@ -216,7 +228,11 @@ function dsFindings({ fs, versionDir, kit, ids, built, sources }: DsInput): RawF
   const raw: RawFinding[] = [];
   const { code, sheets } = sources;
   const components = new Set(kit.kit.components.map((component) => component.name));
-  for (const { file, text } of code) raw.push(...importFindings({ file, text, components }));
+  const helpers = new Set(kit.kit.helpers.map((helper) => helper.name));
+  const iconPackage = iconPackageOf(kit.kit);
+  for (const { file, text } of code) {
+    raw.push(...importFindings({ file, text, components, helpers, iconPackage }));
+  }
   raw.push(...rawControlFindings({ ids, catalog: kit.kit.components }));
 
   const tokens = new Set(kit.tokens.map((token) => cssVarName(token.path)));
@@ -262,12 +278,18 @@ async function pageChecks(
   if (!deps.browser) return none;
   if (!built) return { ...none, notes: [deps.t('check.note.buildFailed')] };
   try {
-    const { findings, shots, optionShots, browser, truncated, visits } = await browserChecks(
-      deps.browser,
-      input,
-    );
-    // The rules still ran on what was measured; the note says the rest was not.
-    const notes = truncated ? [deps.t('check.note.factsTruncated', { cap: FACTS_NODE_CAP })] : [];
+    const { findings, shots, optionShots, browser, truncated, leftOut, visits } =
+      await browserChecks(deps.browser, input);
+    // The rules still ran on what was measured; each note says what was left out.
+    const notes = [
+      ...(truncated ? [deps.t('check.note.factsTruncated', { cap: FACTS_NODE_CAP })] : []),
+      ...(leftOut.forms > 0
+        ? [deps.t('check.note.formsLeftOut', { cap: FORM_CAP, count: leftOut.forms })]
+        : []),
+      ...(leftOut.views > 0
+        ? [deps.t('check.note.viewsLeftOut', { cap: VIEW_CAP, count: leftOut.views })]
+        : []),
+    ];
     return { findings, shots, optionShots, browser, notes, visits };
   } catch (error) {
     if (!(error instanceof KitvasError && error.code === 'BROWSER_MISSING')) throw error;
@@ -353,11 +375,15 @@ export async function runChecks(
     versionDir,
     states: states.ids,
     ids,
+    sources: sources.code,
     catalog: kit.kit.components,
+    styleProps: kit.kit.styleProps,
     deep,
     screen: layout.screen,
     baseline: states.baseline,
+    defaultState: states.defaultState,
     kind: draft.kind,
+    t: deps.t,
   });
   raw.push(...page.findings);
   raw.push(...noEffectFindings(states.baseline, shotMatches(fs, versionDir, page.optionShots)));
@@ -365,7 +391,10 @@ export async function runChecks(
   if (rework !== null) raw.push(...rework.findings);
   const browserRan = page.browser === null ? 'skipped' : 'ran';
 
-  const all = sortFindings(mergeFindings(raw.map((item) => translateFinding(item, deps.t))));
+  // A prop outside the catalog that the kit's types accept is a review, not a fix.
+  const all = sortFindings(
+    mergeFindings(acceptedByTypes(raw).map((item) => translateFinding(item, deps.t))),
+  );
   // Accepted findings (spec 4c, goal 6) are listed apart and never counted as something to fix. A
   // waiver carries to this version only while its element is still one of the build's.
   const known = new Set(ids.map((entry) => entry.id));
@@ -395,6 +424,21 @@ export async function runChecks(
     findings,
     ...(waived.length > 0 ? { waived } : {}),
   };
+  // What this round fixed, against the last check before its answer is written over. A waived
+  // finding is still there, so it goes in with the kept ones and is never a fix.
+  recordDraftFixes({
+    fs,
+    log: deps.fixLog,
+    json,
+    versionDir,
+    place: `drafts/${slug}/${base}`,
+    kit: { id: kit.kit.id, source: kit.kit.source.type },
+    findings: [...findings, ...waived],
+    ids,
+    checks: file.checks,
+    deep: file.deep === true,
+    at: new Date().toISOString(),
+  });
   const path = join(json, 'checks.json');
   fs.writeText(path, serializeJson(file));
   return { ...file, built: build.built, path };

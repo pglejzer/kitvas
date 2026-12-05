@@ -1,0 +1,102 @@
+// One script in a blank page at a file address with the network off: where the reference run of a
+// compiled kit starts a package. The page is handed style texts, the script and data, nothing of Node; its
+// context is closed before the answer leaves, whatever happened in it. A walked run (ADR 0129)
+// keeps what the function answered in the page, walks its examples and each one it opens
+// (`playwright-walk.ts`) and answers with what its `end` gives.
+
+import { pathToFileURL } from 'node:url';
+import type { PageRun, PageRunReport, PageStarted } from '../../ports/browser.ts';
+import { firstLine } from '../images/playwright-images.ts';
+import { type Called, endIn, type WalkWindow, walkStates } from './playwright-walk.ts';
+
+type PlaywrightBrowser = import('playwright-core').Browser;
+
+const BLANK = '<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>';
+const NO_FUNCTION = 'the script left no function to call';
+
+/**
+ * Runs in the page: the global function `call` with `input`. `walked`: what it answered stays in
+ * the page for the walk, and the examples to walk are the answer.
+ */
+async function callIn({
+  call,
+  input,
+  walked,
+}: {
+  call: string;
+  input: unknown;
+  walked: boolean;
+}): Promise<Called> {
+  const made: unknown = Reflect.get(globalThis, call);
+  if (typeof made !== 'function') return { ok: false, error: null };
+  try {
+    const value: unknown = await Reflect.apply(made, undefined, [input]);
+    if (!walked) return { ok: true, value };
+    const run = value as PageStarted;
+    (window as unknown as WalkWindow).__KITVAS_WALK__ = {
+      run,
+      states: new Map(),
+      rest: '',
+      pressed: null,
+      hold: (event: Event) => event.stopImmediatePropagation(),
+      moved: [],
+    };
+    return { ok: true, value: run.walk };
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
+  }
+}
+
+/** The style texts, then the script, then the one call, in a context of its own. */
+export async function runScript(
+  browser: PlaywrightBrowser,
+  input: PageRun,
+): Promise<PageRunReport> {
+  // Nothing of a package may reach the network. Motion is asked to be reduced, as on the judge's
+  // page: a package whose code reads that draws there as it draws in the copy the judge holds it to.
+  const context = await browser.newContext({ offline: true, reducedMotion: 'reduce' });
+  // What the page threw by itself: a script that failed while it loaded leaves no function.
+  const thrown: string[] = [];
+  const { walk } = input;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let within: (ms: number) => void = () => undefined;
+  const late = new Promise<PageRunReport>((resolve) => {
+    within = (ms) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => resolve({ state: 'late' }), ms);
+    };
+  });
+  within(input.timeoutMs);
+  // Never rejects: a page that is late fails when its context closes, after the answer has left.
+  const answered = (async (): Promise<PageRunReport> => {
+    const page = await context.newPage();
+    page.on('pageerror', (error) => thrown.push(error.message));
+    // From a file address the files the styles name load, as on the judge's pages.
+    await page.goto(pathToFileURL(input.dir).href);
+    await page.setContent(BLANK);
+    for (const content of input.css) await page.addStyleTag({ content });
+    await page.addScriptTag({ content: input.script });
+    const failed = (called: Extract<Called, { ok: false }>): PageRunReport => ({
+      state: 'failed',
+      error: called.error ?? thrown[0] ?? NO_FUNCTION,
+    });
+    const called = await page.evaluate(callIn, {
+      call: input.call,
+      input: input.input,
+      walked: walk !== undefined,
+    });
+    if (!called.ok) return failed(called);
+    if (walk === undefined) return { state: 'returned', value: called.value };
+    // The start had its time; the walk has its own, and the openings and the end the start's again.
+    within(walk.ms + input.timeoutMs);
+    await walkStates(page, called.value, walk);
+    const ended = await page.evaluate(endIn);
+    return ended.ok ? { state: 'returned', value: ended.value } : failed(ended);
+  })().catch((cause): PageRunReport => ({ state: 'failed', error: firstLine(cause) }));
+  try {
+    return await Promise.race([answered, late]);
+  } finally {
+    clearTimeout(timer);
+    await context.close().catch(() => undefined);
+  }
+}

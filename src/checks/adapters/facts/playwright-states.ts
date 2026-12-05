@@ -21,7 +21,7 @@ export const CONTROLS =
 const STYLE_ID = 'kitvas-states-style';
 
 type StatesStore = { controls: Element[]; style: HTMLStyleElement };
-type StatesWindow = FactsWindow & { __KITVAS_STATES__?: StatesStore | undefined };
+export type StatesWindow = FactsWindow & { __KITVAS_STATES__?: StatesStore | undefined };
 
 /** Runs in the page, with the control as its argument: its name and whether it is switched on. */
 export function describeControl(element: Element): { name: string; on: boolean } {

@@ -81,3 +81,20 @@ test('agents: frontmatter fields and no Bash tool', () => {
   }
   assert.deepEqual(problems, []);
 });
+
+test('an agent that looks a library up reaches context7 whether it is installed as a server or a plugin', () => {
+  const lookups = ['resolve-library-id', 'query-docs'];
+  const installs = ['mcp__context7__', 'mcp__plugin_context7_context7__'];
+  const problems: string[] = [];
+  for (const path of agents) {
+    const tools = (frontmatter(path).tools ?? '').split(',').map((tool) => tool.trim());
+    if (!tools.some((tool) => tool.includes('context7'))) continue;
+    for (const install of installs) {
+      for (const lookup of lookups) {
+        if (!tools.includes(`${install}${lookup}`))
+          problems.push(`${path} lacks ${install}${lookup}`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});

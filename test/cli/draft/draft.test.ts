@@ -184,7 +184,7 @@ test('context of a craft draft needs no section and is saved as craft.json', asy
   assert.equal(await h.run('context', 'spark', '--json'), 0);
   const context = h.data<{ craft: { subject: string }; kit: { tokens: unknown[] } }>();
   assert.equal(context.craft.subject, 'logo');
-  assert.equal(context.kit.tokens.length, 8);
+  assert.equal(context.kit.tokens.length, 9);
   const file = join(h.draftDir('spark'), 'v1', 'build', 'context', 'craft.json');
   assert.equal(await h.run('context', 'spark', '--save', '--json'), 0);
   assert.deepEqual(h.data(), { path: file });

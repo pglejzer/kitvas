@@ -28,7 +28,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0019](0019-element-ids-from-compiled-jsx.md) | Element ids from compiled JSX | 2026-11-22 | accepted |
 | [0020](0020-checks-and-findings.md) | Checks and findings | 2026-11-22 | accepted |
 | [0021](0021-browser-checks.md) | Browser checks | 2026-11-22 | accepted |
-| [0022](0022-studio-server.md) | Studio server | 2026-11-22 | accepted |
+| [0022](0022-studio-server.md) | Studio server | 2026-11-22 | accepted, changed in part by ADR 0113 |
 | [0023](0023-studio-process.md) | Studio process | 2026-11-22 | accepted |
 | [0024](0024-studio-events-and-jobs.md) | Studio events and jobs | 2026-11-22 | accepted |
 | [0025](0025-shared-browser.md) | One shared browser for check jobs | 2026-11-22 | accepted |
@@ -89,9 +89,9 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0080](0080-client-imports-pure-src.md) | The client imports values from package-free files of `src/` | 2026-11-26 | accepted |
 | [0081](0081-learn-a-whole-package.md) | Learning a whole package: the schema as a file, the exports read from the package, fragments merged by kitvas | 2026-11-26 | accepted |
 | [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted |
-| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted |
+| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0114 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
-| [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0096 |
+| [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0109 |
 | [0086](0086-shared-values.md) | Sections share what a person chose through shared values, held by the bundle's entry | 2026-11-26 | accepted, changed in part by ADR 0088 |
 | [0087](0087-select-list-in-the-page.md) | The Base kit's Select draws its list in the page | 2026-11-26 | accepted, changed in part by ADR 0090 |
 | [0088](0088-handoff-keeps-shared-values.md) | A hand-off to code keeps a version's shared values as the page's state | 2026-11-27 | accepted |
@@ -99,7 +99,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0091 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
 | [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
-| [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted |
+| [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
 | [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted |
@@ -110,3 +110,34 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0103](0103-fast-refresh-of-a-draft-s-own-code-in-the-frame.md) | Fast Refresh of a draft's own code in the frame | 2026-11-29 | accepted |
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
+| [0106](0106-a-theme-may-set-its-provider-s-props.md) | A theme may set its provider's props | 2026-11-30 | accepted |
+| [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted |
+| [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted, changed in part by ADR 0129 |
+| [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
+| [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
+| [0111](0111-a-kit-holds-its-systems-helpers-and-style-props.md) | A kit holds its system's helpers and style props | 2026-12-01 | accepted |
+| [0112](0112-a-code-kit-compiled-from-its-source.md) | A `code` kit compiled from its source | 2026-12-02 | accepted, changed in part by ADR 0124 |
+| [0113](0113-a-draft-frames-its-prototype-origins-files.md) | A draft frames its prototype origin's files, and the key guards who frames | 2026-12-02 | accepted |
+| [0114](0114-a-themes-attributes-go-on-the-root-and-the-body.md) | A theme's attributes go on the root and the body | 2026-12-02 | accepted |
+| [0115](0115-a-compiled-part-stands-on-the-sheets-that-style-it.md) | A compiled part stands on the sheets that style it | 2026-12-02 | accepted, changed in part by ADR 0118 |
+| [0116](0116-a-values-file-marks-what-is-not-filled.md) | A values file marks what is not filled, and any other JSON is a value | 2026-12-02 | accepted, changed in part by ADR 0120 |
+| [0117](0117-a-partial-verify-keeps-its-own-record.md) | A partial verify keeps its own record | 2026-12-02 | accepted |
+| [0118](0118-an-original-stands-as-the-app-draws-it.md) | An original stands as the app draws it: the sheets that reach it, table parts, and nothing drawn | 2026-12-02 | accepted |
+| [0119](0119-a-compiled-kit-takes-its-originals-from-the-running-package.md) | A compiled kit takes its originals from the running package | 2026-12-02 | accepted |
+| [0120](0120-the-package-run-opens-what-its-code-opens-and-measures-more.md) | The package's run opens what its code opens, and measures more of each instance | 2026-12-03 | accepted, changed in part by ADR 0121 |
+| [0121](0121-a-copy-draws-what-one-item-of-a-list-holds-and-a-default-its-tag-sets.md) | A copy draws what one item of a list holds, and a default its element's tag sets | 2026-12-03 | accepted, changed in part by ADR 0123 |
+| [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
+| [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
+| [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted |
+| [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
+| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted |
+| [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
+| [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
+| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0136 |
+| [0130](0130-a-carried-class-is-made-on-the-element-its-copy-draws.md) | A carried class is made on the element its copy draws | 2026-12-04 | accepted |
+| [0131](0131-a-content-query-asks-for-a-class-as-the-framework-matches-it.md) | A content query asks for a class as the framework matches it | 2026-12-04 | accepted |
+| [0132](0132-an-examples-copy-stands-as-the-run-stood-it.md) | An example's copy stands as the run stood it | 2026-12-05 | accepted |
+| [0133](0133-content-a-slot-draws-late-is-still-content.md) | Content a slot draws only once a query holds it is still content | 2026-12-05 | accepted |
+| [0134](0134-a-part-made-in-a-copy-given-a-list-takes-the-next-item.md) | A part made inside a copy given a list takes the next item | 2026-12-05 | accepted |
+| [0135](0135-the-class-runtime-draws-at-once-when-the-class-asks-for-a-check.md) | The class runtime draws at once when the class asks for a check of its view | 2026-12-05 | accepted |
+| [0136](0136-each-window-of-the-runs-walk-mounts-the-examples-at-rest-anew.md) | Each window of the run's walk mounts the examples at rest anew | 2026-12-05 | accepted |

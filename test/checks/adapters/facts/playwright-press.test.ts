@@ -1,13 +1,24 @@
-// The `press` pass in a real browser: what using each control did to the page. The page is
-// test/fixtures/checks/press.html (read its README). Skips when this machine has no browser.
+// The `press` pass in a real browser: what using each control did to the page. The pages are
+// test/fixtures/checks/press*.html (read its README). Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { effectOf, pressPass } from '../../../../src/checks/adapters/facts/playwright-press.ts';
+import type { PageFacts } from '../../../../src/checks/domain/page/facts.ts';
 import { NO_BROWSER } from '../site.ts';
-import { closeBrowser, openBrowser, withFixture } from './fixture-page.ts';
+import { closeBrowser, openBrowser, type Page, withFixture } from './fixture-page.ts';
 
 const TEST_MS = 120_000;
+
+/** What using each control did, when only the reads matter. */
+const readsOf = async (page: Page) => (await pressPass(page)).press;
+
+/** The walk's index of the node with this id attribute. */
+function indexOf(facts: PageFacts, id: string): number {
+  const index = facts.nodes.findIndex((node) => node.domId === id);
+  assert.notEqual(index, -1, `no node #${id}`);
+  return index;
+}
 
 before(openBrowser);
 after(closeBrowser);
@@ -24,8 +35,11 @@ test('the effect is page for anything outside the scope, a dialog, an address, a
 });
 
 test('the press pass tells what each kind of control did', { timeout: TEST_MS }, async (t) => {
-  const reads = await withFixture('press.html', (page) => pressPass(page));
-  if (reads === undefined) return t.skip(NO_BROWSER);
+  const used = await withFixture('press.html', (page) => pressPass(page));
+  if (used === undefined) return t.skip(NO_BROWSER);
+  const reads = used.press;
+  // The pass ran to its end: no use left the page.
+  assert.equal(used.pressLeft, null);
   const byName = new Map(reads.map((read) => [read.name, read]));
   const shape = (name: string): [string, string] | undefined => {
     const read = byName.get(name);
@@ -56,8 +70,103 @@ test('the press pass tells what each kind of control did', { timeout: TEST_MS },
   assert.equal(reads.length, 10);
 });
 
-test('the press pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {
-  const reads = await withFixture('text.html', (page) => pressPass(page));
+test('a modal dialog a control opened is closed before the next control is used', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-modal.html', readsOf);
   if (reads === undefined) return t.skip(NO_BROWSER);
-  assert.deepEqual(reads, []);
+  const shapes = reads.map((read) => [read.name, read.kind, read.effect]);
+  // Behind an open modal the page is inert: without the close, the search reads `none`.
+  assert.deepEqual(shapes, [
+    ['Open details', 'button', 'page'],
+    ['After the dialog', 'button', 'own'],
+    ['Filter rows', 'search', 'page'],
+  ]);
+});
+
+test('a control is used with a real pointer, and a menu it opened is closed before the next', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('press-pointer.html', async (page) => {
+    const reads = await readsOf(page);
+    const menuHidden = await page.evaluate(() => document.getElementById('menu')?.hidden);
+    return { reads, menuHidden };
+  });
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  // A Radix menu trigger opens on pointer down: a bare click event reads it as dead.
+  assert.deepEqual(
+    seen.reads.map((read) => [read.name, read.kind, read.effect]),
+    [
+      ['More actions', 'button', 'page'],
+      ['Rename', 'button', 'own'],
+    ],
+  );
+  assert.equal(seen.menuHidden, true);
+});
+
+test('the press pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {
+  const used = await withFixture('text.html', (page) => pressPass(page));
+  if (used === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(used, { press: [], pressLeft: null });
+});
+
+test('a control of the current page is not used; its neighbours are', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-nav.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  const names = reads.map((read) => read.name);
+  // aria-current="page" marks where the person is: pressing it changes nothing by design.
+  assert.equal(names.includes('People'), false);
+  // aria-current="false" marks no current page.
+  assert.deepEqual(
+    reads
+      .filter((read) => read.name === 'Overview' || read.name === 'Reports')
+      .map((read) => [read.name, read.kind, read.effect]),
+    [
+      ['Overview', 'button', 'page'],
+      ['Reports', 'button', 'page'],
+    ],
+  );
+});
+
+test('a summary is used: opening its own details is own, a toggle that changes the page is page', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-nav.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  const shape = (name: string) => {
+    const read = reads.find((one) => one.name === name);
+    return read === undefined ? undefined : [read.kind, read.effect];
+  };
+  assert.deepEqual(shape('Shipping'), ['button', 'own']);
+  assert.deepEqual(shape('Returns'), ['button', 'page']);
+});
+
+test('a use that leaves the page ends the pass and tells how many controls it left unused', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('press-leave.html', async (page, facts) => ({
+    used: await pressPass(page),
+    install: indexOf(facts, 'install'),
+  }));
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  // Install is first of five and sets location.href: the four after it are never used.
+  assert.deepEqual(seen.used.pressLeft, { node: seen.install, name: 'Install', unused: 4 });
+  const names = seen.used.press.map((read) => read.name);
+  for (const name of ['Pricing', 'Docs', 'Blog', 'Contact']) {
+    assert.equal(names.includes(name), false, name);
+  }
+});
+
+test('a panel a use opened is covered when the next field paints over its middle', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-covered.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  const coveredOf = (name: string) => reads.find((read) => read.name === name)?.covered;
+  // Its field's z-index 0 makes a stacking context, so the field after it paints over the panel.
+  assert.equal(coveredOf('Department'), true);
+  // The same panel drawn on body is on top of every field.
+  assert.equal(coveredOf('Country'), false);
 });

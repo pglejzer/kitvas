@@ -22,7 +22,8 @@ export type IdsFile = {
 };
 
 const OPENING = /\bjsxDEV\d*\(\s*("[^"]*"|[A-Za-z_$][\w$.]*)/g;
-const SOURCE = /fileName:\s*"(?:[^"\\]|\\.)*",\s*lineNumber:\s*(\d+),\s*columnNumber:\s*(\d+)/g;
+const SOURCE =
+  /fileName:\s*"(?:[^"\\]|\\.)*",\s*lineNumber:\s*(\d+(?:e\d+)?),\s*columnNumber:\s*(\d+(?:e\d+)?)/g;
 const FRAGMENT = /^Fragment\d*$/;
 
 /** `undefined` when the calls and the source objects cannot be paired. */

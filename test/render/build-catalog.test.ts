@@ -1,19 +1,30 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { test } from 'node:test';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { after, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { CANDIDATES } from '../../src/checks/adapters/browser/playwright-browser.ts';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { loadKit } from '../../src/kit/index.ts';
 import {
   buildCatalog,
+  CATALOG_ENTRY,
   CATALOG_PAGE,
   CATALOG_STAMP,
   type CatalogReport,
   readCatalogStamp,
 } from '../../src/render/index.ts';
-import { KitvasError } from '../../src/shared/index.ts';
+import { KitvasError, loadDep, PLUGIN_ROOT } from '../../src/shared/index.ts';
+import { NO_BROWSER } from '../checks/adapters/site.ts';
 import { renderTools } from '../helpers/draft/render.ts';
-import { builtinKits, copyKit, tinyKitJson } from '../helpers/kit/kits.ts';
+import { builtinKits, copyKit, themedTiny, tinyKitJson } from '../helpers/kit/kits.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
 type Example = { title: string; code: string; imports: string[]; reference?: string };
@@ -72,6 +83,38 @@ test('each kit component written in an example gets an element id, a plain eleme
   }
 });
 
+test("says when a component's element ids cannot be read", async () => {
+  const kitsRoot = kitWith([button('Solid', '<Button>Save</Button>')]);
+  const dir = join(tempDir('kitvas-catalog-'), 'tiny');
+  const tools = renderTools();
+  // A compiled entry whose calls and source objects do not pair up: `readSites` answers undefined.
+  const bundler = {
+    ...tools.bundler,
+    transform: async (source: string, file: string): Promise<string | undefined> =>
+      file === CATALOG_ENTRY
+        ? 'jsxDEV("p", {}, void 0, false, void 0, this)'
+        : tools.bundler.transform(source, file),
+  };
+  try {
+    const report = await buildCatalog(
+      { kits: createFolderKitStore(kitsRoot), ...tools, bundler },
+      'tiny',
+      dir,
+    );
+    assert.equal(report.built, true);
+    assert.deepEqual(report.warnings, [
+      {
+        path: CATALOG_ENTRY,
+        key: 'renderIssue.idsUnreadable',
+        params: { file: CATALOG_ENTRY },
+      },
+    ]);
+  } finally {
+    await tools.bundler.dispose();
+    await tools.styles.dispose();
+  }
+});
+
 test('builds the page, the script, the sheet and the stamp', async () => {
   const shop = workshop(kitWith([button('Solid', '<Button>Save</Button>')]));
   try {
@@ -83,6 +126,7 @@ test('builds the page, the script, the sheet and the stamp', async () => {
       shown: ['Button.1'],
       skipped: [],
       errors: [],
+      warnings: [],
       path: join(shop.dir, CATALOG_PAGE),
     });
     assert.ok(shop.read('html', 'index.html').includes('<title>Tiny examples</title>'));
@@ -302,5 +346,301 @@ test('the kitvas UI kit builds: every example is shown or skipped, none fails th
   } finally {
     await tools.bundler.dispose();
     await tools.styles.dispose();
+  }
+});
+
+/** Changes the kit.json of the tiny copy under `root`. */
+function changeKit(root: string, change: (json: Record<string, unknown>) => void): void {
+  const file = join(root, 'tiny', 'kit.json');
+  const json = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  change(json);
+  writeFileSync(file, JSON.stringify(json, null, 2));
+}
+
+/** A tiny kit copy whose entry exports the helper `formatLabel` and whose kit.json names it. */
+function kitWithHelper(buttonExamples: Example[]): string {
+  const root = kitWith(buttonExamples);
+  appendFileSync(
+    join(root, 'tiny', 'tsx', 'index.ts'),
+    '\nexport function formatLabel(text: string): string {\n  return text.toUpperCase();\n}\n',
+  );
+  changeKit(root, (json) => {
+    json.helpers = [
+      {
+        name: 'formatLabel',
+        import: { from: '@kit', name: 'formatLabel' },
+        kind: 'function',
+        description: 'Writes a label in capitals.',
+      },
+    ];
+  });
+  return root;
+}
+
+/** The icon package `@acme/glyphs` with two icons, where the bundler finds it from `dir`. */
+function glyphPackage(dir: string): void {
+  const folder = join(dirname(dir), 'node_modules', '@acme', 'glyphs');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    join(folder, 'package.json'),
+    '{ "name": "@acme/glyphs", "version": "1.0.0", "main": "index.js" }\n',
+  );
+  writeFileSync(
+    join(folder, 'index.js'),
+    [
+      "export const GearGlyph = () => 'gear-glyph-drawn';",
+      "export const SpareGlyph = () => 'spare-glyph-drawn';",
+      '',
+    ].join('\n'),
+  );
+}
+
+test('an example that names a helper gets it from the kit', async () => {
+  const shop = workshop(
+    kitWithHelper([
+      {
+        title: 'Label',
+        code: '<Button>{formatLabel("save")}</Button>',
+        imports: ['Button', 'formatLabel'],
+      },
+    ]),
+  );
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(report.shown, ['Button.1']);
+    // The entry takes the helper out of the kit's exports, as it takes the components.
+    assert.match(shop.read('js', 'index.js'), /\{[^{}]*\bformatLabel\b[^{}]*\}\s*=\s*[\w$]+;/);
+  } finally {
+    await shop.close();
+  }
+});
+
+test("an example that names an icon of the kit's package imports it from the package", async () => {
+  const root = kitWith([
+    {
+      title: 'Settings',
+      code: '<Button>\n  <GearGlyph /> Settings\n</Button>',
+      imports: ['Button', 'GearGlyph'],
+    },
+  ]);
+  changeKit(root, (json) => {
+    json.icons = {
+      source: 'package',
+      package: '@acme/glyphs',
+      pattern: 'named-import',
+      importPath: '@acme/glyphs',
+      searchable: false,
+    };
+  });
+  const shop = workshop(root);
+  glyphPackage(shop.dir);
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(report.shown, ['Button.1']);
+    const js = shop.read('js', 'index.js');
+    assert.ok(js.includes('gear-glyph-drawn'));
+    // Imported by name: the package's other icons stay out of the bundle.
+    assert.equal(js.includes('spare-glyph-drawn'), false);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a kit with no icon package keeps unknownImport', async () => {
+  const root = kitWithHelper([
+    {
+      title: 'Settings',
+      code: '<Button>\n  <GearGlyph /> {formatLabel("settings")}\n</Button>',
+      imports: ['Button', 'formatLabel', 'GearGlyph'],
+    },
+  ]);
+  // The helper is known; the icon is not, since this kit's icons are its own component.
+  assert.deepEqual(loadKit(createFolderKitStore(root), 'tiny').issues, [
+    {
+      path: 'components.Button.examples',
+      key: 'kitIssue.unknownImport',
+      params: { component: 'Button', name: 'GearGlyph' },
+    },
+  ]);
+  const shop = workshop(root);
+  try {
+    await assert.rejects(
+      shop.build(),
+      (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
+    );
+    assert.equal(existsSync(shop.dir), false);
+  } finally {
+    await shop.close();
+  }
+});
+
+// The catalog page in a theme (ADR 0083, ADR 0106), read in a real browser. Skips without one.
+
+const BROWSER_MS = 120_000;
+
+type Playwright = typeof import('playwright-core');
+type PlaywrightBrowser = import('playwright-core').Browser;
+
+let launched: Promise<PlaywrightBrowser | undefined> | undefined;
+
+/** The browser of this file, started by the first test that asks; undefined without one. */
+function browserOnce(): Promise<PlaywrightBrowser | undefined> {
+  launched ??= (async () => {
+    const { chromium } = await loadDep<Playwright>('playwright-core', [PLUGIN_ROOT]);
+    for (const { channel } of CANDIDATES) {
+      try {
+        return await chromium.launch(channel ? { channel, headless: true } : { headless: true });
+      } catch {
+        // Not on this machine: try the next one.
+      }
+    }
+    return undefined;
+  })();
+  return launched;
+}
+
+after(async () => {
+  await (await launched)?.close();
+});
+
+/** The tiny kit's ink, `#1d2025`, and its dark theme's, `#cccccc`, as the browser paints them. */
+const LIGHT_INK = 'rgb(29, 32, 37)';
+const DARK_INK = 'rgb(204, 204, 204)';
+
+/** A provider of the kit copy: it writes the scheme it is given on a wrapper of the example. */
+const SCHEME_PROVIDER = [
+  '',
+  "export function Scheme({ mode, children }: { mode?: string; children?: import('react').ReactNode }) {",
+  "  return createElement('div', { 'data-mode': mode }, children);",
+  '}',
+  '',
+].join('\n');
+
+/**
+ * The tiny kit with themes: `light` (the default), `dark` (a token file and the attribute
+ * `data-tiny-scheme`) and `dim` (neither). Its provider `Scheme` takes `mode="light"`, and `dark`
+ * and `dim` from its props per theme.
+ */
+function themedKit(): string {
+  const root = themedTiny();
+  appendFileSync(join(root, 'tiny', 'tsx', 'index.ts'), SCHEME_PROVIDER);
+  changeKit(root, (json) => {
+    const tokens = json.tokens as { themes: { list: Record<string, unknown>[] } };
+    tokens.themes.list.push({ id: 'dim', label: 'Dim' });
+    (json.runtime as Record<string, unknown>).providers = [
+      {
+        import: { from: '@kit', name: 'Scheme' },
+        props: { mode: 'light' },
+        themes: { dark: { props: { mode: 'dark' } }, dim: { props: { mode: 'dim' } } },
+      },
+    ];
+  });
+  return root;
+}
+
+type Shown = {
+  example: string | null;
+  /** The root's value of the option `theme`. */
+  opt: string | null;
+  /** The dark theme's attribute on `<html>` and on `<body>`. */
+  root: string | null;
+  body: string | null;
+  /** The button's colour: the kit's `--kit-color-ink` where the button stands. */
+  ink: string;
+  /** What the provider was given. */
+  mode: string | null;
+};
+
+/** What the catalog page at `search` shows. */
+async function look(browser: PlaywrightBrowser, page: string, search: string): Promise<Shown> {
+  const context = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  try {
+    const tab = await context.newPage();
+    await tab.goto(`${pathToFileURL(page).href}${search}`, { waitUntil: 'load' });
+    return await tab.evaluate((): Shown => {
+      const html = document.documentElement;
+      const button = document.querySelector('.tiny-button');
+      return {
+        example: html.getAttribute('data-example'),
+        opt: html.getAttribute('data-opt-theme'),
+        root: html.getAttribute('data-tiny-scheme'),
+        body: document.body.getAttribute('data-tiny-scheme'),
+        ink: button === null ? '' : getComputedStyle(button).color,
+        mode: document.querySelector('[data-mode]')?.getAttribute('data-mode') ?? null,
+      };
+    });
+  } finally {
+    await context.close();
+  }
+}
+
+/** The default theme as the page shows it, with the provider's own props. */
+const LIGHT: Shown = {
+  example: 'shown',
+  opt: 'light',
+  root: null,
+  body: null,
+  ink: LIGHT_INK,
+  mode: 'light',
+};
+
+test('the catalog page shows the example in the theme its address names', {
+  timeout: BROWSER_MS,
+}, async (t) => {
+  const browser = await browserOnce();
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const shop = workshop(themedKit());
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    // The theme's values, its attributes on both elements, and its provider props.
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dark'), {
+      example: 'shown',
+      opt: 'dark',
+      root: 'dark',
+      body: 'dark',
+      ink: DARK_INK,
+      mode: 'dark',
+    });
+    // The same page with no theme in its address shows the default.
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1'), LIGHT);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('an id the kit lacks shows the default theme', { timeout: BROWSER_MS }, async (t) => {
+  const browser = await browserOnce();
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const shop = workshop(themedKit());
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=sepia'), LIGHT);
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=light'), LIGHT);
+  } finally {
+    await shop.close();
+  }
+});
+
+test("a theme's provider props reach the example", { timeout: BROWSER_MS }, async (t) => {
+  const browser = await browserOnce();
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const shop = workshop(themedKit());
+  try {
+    const report = await shop.build();
+    assert.deepEqual(report.errors, []);
+    // `dim` has no token file and no attributes: only its provider props tell it from the default.
+    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dim'), {
+      ...LIGHT,
+      opt: 'dim',
+      mode: 'dim',
+    });
+    const dark = await look(browser, report.path, '?example=Button.1&opt-theme=dark');
+    assert.equal(dark.mode, 'dark');
+  } finally {
+    await shop.close();
   }
 });

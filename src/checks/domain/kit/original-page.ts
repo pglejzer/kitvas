@@ -2,15 +2,39 @@
 // `code` kit, with the project's own compiled styles, standing as a catalog page stands. Pure: the
 // step `original` of `kit verify` reads the files, compiles the styles and gives the frame's rule.
 
-/** An original over this many characters is refused. */
-export const ORIGINAL_MAX = 200_000;
 /** The attribute on the root of every kit component in an original; its value is the name. */
 export const SCOPE_MARK = 'data-kv-scope';
+/**
+ * The attribute on the element a run of the package presses to open the example's component: the
+ * directive that opens it, in a compiled kit's mount.
+ */
+export const PRESS_MARK = 'data-kv-press';
+/**
+ * The attribute on the component a run of the package opens by calling its own method, in a
+ * compiled kit's mount; its value is the method.
+ */
+export const OPEN_MARK = 'data-kv-open';
 /**
  * The attribute on what a component passes into a nested one (a Vue slot's content, what Angular
  * projects); its value is the name of the component that passes it.
  */
 export const SLOT_MARK = 'data-kv-slot';
+/**
+ * The attribute on the element that has focus, in the markup of a state a run of the package kept
+ * (ADR 0129): the page that draws the state puts focus there.
+ */
+export const FOCUS_MARK = 'data-kv-focus';
+/**
+ * On the host of each example of a run of the package, its key: how the walk finds the example's
+ * elements in the page, and stands it alone there (ADR 0129).
+ */
+export const EXAMPLE_MARK = 'data-kv-example';
+/**
+ * On each element opening an example drew in a run of the package, the example's key: how the walk
+ * finds what it opened, and hides what the other examples opened (ADR 0129). Only in the run's
+ * page: no original and no state holds it.
+ */
+export const OPENED_MARK = 'data-kv-opened';
 
 export type OriginalStyle = {
   css: string;
@@ -38,28 +62,6 @@ export type OriginalPageInput = {
   /** The page's elements around this example's component (its `around`), inside the shell. */
   around?: OriginalShell['wrappers'] | undefined;
 };
-
-const REFUSED_TAGS =
-  'html|head|body|script|style|link|iframe|object|embed|base|meta|frame|frameset|applet';
-const ADDRESS_ATTRIBUTES = 'src|href|srcset|action|formaction|poster|data|ping|background';
-
-/** Why an original is not a fragment kitvas may open, in English; undefined when it is one. */
-export function originalIssue(markup: string): string | undefined {
-  if (markup.length > ORIGINAL_MAX) return `it is over ${ORIGINAL_MAX} characters`;
-  if (/<!doctype/i.test(markup)) return 'it holds a doctype';
-  if (!/^\s*<[A-Za-z]/.test(markup)) return 'it does not start with an element';
-  const tag = new RegExp(`<\\s*(${REFUSED_TAGS})(?![\\w-])`, 'i').exec(markup)?.[1];
-  if (tag !== undefined) return `it holds a <${tag.toLowerCase()}> tag`;
-  const handler = /<[^>]*?[\s"'/](on[a-z]+)\s*=/i.exec(markup)?.[1];
-  if (handler !== undefined) return `it holds the attribute "${handler.toLowerCase()}"`;
-  if (/javascript\s*:/i.test(markup)) return 'it holds a javascript: address';
-  const outside = new RegExp(
-    `(?:\\b(?:${ADDRESS_ATTRIBUTES})\\s*=\\s*["']?\\s*|url\\(\\s*["']?\\s*)(?:[a-z][a-z0-9+.-]*:)?//`,
-    'i',
-  );
-  if (outside.test(markup)) return 'it holds an outside address';
-  return undefined;
-}
 
 /** The names on the marks of an original, each once, in the order they first appear. */
 export function originalMarks(markup: string): string[] {
@@ -125,6 +127,45 @@ export function scopedCss(css: string, name: string): string {
 export const sheetCss = ({ css, scope }: OriginalStyle): string =>
   scope === undefined ? css : scopedCss(css, scope);
 
+/**
+ * The loader of the page, once it has loaded. First each `<template data-kv-in-place>` (an element
+ * HTML moves out of the table part its source draws it in) has what it holds put before it, as the
+ * copy's runtime makes that element beside its own template. Then `data-kv-prop-<name>="<JSON
+ * primitive>"` (a property the app sets from script, such as `indeterminate`) sets
+ * `element[<camelCase name>]` and the attribute goes. A value that is no JSON string, number or
+ * boolean is skipped. Only the page kitvas writes holds it, never a fragment (`originalIssue`
+ * refuses a script).
+ */
+const PROPERTY_LOADER = `<script>
+(function () {
+  var prefix = 'data-kv-prop-';
+  function apply() {
+    var places = document.querySelectorAll('template[data-kv-in-place]');
+    for (var k = 0; k < places.length; k += 1) places[k].before(places[k].content.cloneNode(true));
+    var all = document.querySelectorAll('*');
+    for (var i = 0; i < all.length; i += 1) {
+      var element = all[i];
+      var names = element.getAttributeNames();
+      for (var j = 0; j < names.length; j += 1) {
+        var name = names[j];
+        if (name.indexOf(prefix) !== 0) continue;
+        var raw = element.getAttribute(name);
+        element.removeAttribute(name);
+        var value;
+        try { value = JSON.parse(raw); } catch (error) { continue; }
+        var kind = typeof value;
+        if (kind !== 'string' && kind !== 'number' && kind !== 'boolean') continue;
+        element[name.slice(prefix.length).replace(/-([a-z0-9])/g, function (all, letter) {
+          return letter.toUpperCase();
+        })] = value;
+      }
+    }
+  }
+  if (document.readyState === 'complete') apply();
+  else window.addEventListener('load', apply);
+})();
+</script>`;
+
 const escapeAttribute = (text: string): string =>
   text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 
@@ -165,6 +206,7 @@ export function originalPage({
     `<base href="${escapeAttribute(base)}">`,
     ...styles.map((style) => sheet(sheetCss(style))),
     sheet(frame),
+    PROPERTY_LOADER,
     '</head>',
     `<body${attributesOf(shell?.body ?? {})}>`,
     ...wrappers.map((wrapper) => wrapper.open),
@@ -338,12 +380,16 @@ const ENGINE_NAME = /(?:^|[\s:(,@])-(?:webkit|moz|ms|o|khtml)-/i;
 /** A mark of a build step in a value: a function, a Sass or Less variable, an interpolation. */
 const BUILD_MARK = /[($@~]|#\{/;
 
+/** A pseudo-class after a pseudo-element (`::after:not(:empty)`): a selector browsers drop. */
+const AFTER_PSEUDO_ELEMENT = /::[\w-]+(?:\([^)]*\))?:(?!:)/;
+
 /**
  * What of the styles only the project's own build would make readable: at-rules that are not CSS,
  * an `@import` left in the text, and each selector or declaration (`property: value`) the page did
- * not read (`unread`), unless it is the name of one engine or is a declaration every browser
- * drops, the app's too (`cursor: hand`: no build mark in its value, and not `composes`). [] when the
- * page shows the styles as the app does.
+ * not read (`unread`), unless it is the name of one engine or is one every browser drops, the
+ * app's too: a declaration with no build mark in its value that is not `composes` (`cursor: hand`),
+ * or a selector with a pseudo-class after a pseudo-element. [] when the page shows the styles as
+ * the app does.
  */
 export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const found = scan.atRules
@@ -352,7 +398,8 @@ export function needsBuild(scan: StyleScan, unread: string[]): string[] {
   const declared = new Map(scan.declarations.map((pair) => [`${pair[0]}: ${pair[1]}`, pair]));
   const droppedEverywhere = (item: string): boolean => {
     const pair = declared.get(item);
-    return pair !== undefined && pair[0] !== 'composes' && !BUILD_MARK.test(pair[1]);
+    if (pair === undefined) return AFTER_PSEUDO_ELEMENT.test(item);
+    return pair[0] !== 'composes' && !BUILD_MARK.test(pair[1]);
   };
   return [...found, ...unread].filter(
     (item) => !ENGINE_NAME.test(item) && !droppedEverywhere(item),

@@ -72,6 +72,8 @@ export function fakeBrowser(
             deep: null,
             contrastUnsure: [],
             craft: null,
+            views: [],
+            leftOut: { forms: 0, views: 0 },
             ...answer(visit),
           };
         },

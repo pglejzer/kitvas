@@ -102,6 +102,12 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
   };
   const packageDir = (name: string): string => dirname(resolveDep(`${name}/package.json`, roots));
 
+  /** The dev runtime, and `createElement` for the bare source (a `key` after a spread). */
+  const jsxAlias = (): Record<string, string> => ({
+    [`${JSX_SOURCE}/jsx-dev-runtime`]: jsxRuntime,
+    [JSX_SOURCE]: join(dirname(jsxRuntime), 'create-element.ts'),
+  });
+
   /**
    * One copy of React for the draft, the kit and the runtime: the project's when it has React
    * (hooks of its design system need the same copy), else kitvas's.
@@ -183,7 +189,7 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
         jsxImportSource: JSX_SOURCE,
         alias: {
           ...alias,
-          [`${JSX_SOURCE}/jsx-dev-runtime`]: jsxRuntime,
+          ...jsxAlias(),
           ...reactDirs(project),
         },
         loader: LOADERS,
@@ -270,7 +276,7 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
           jsx: 'automatic',
           jsxDev: true,
           jsxImportSource: JSX_SOURCE,
-          alias: { [`${JSX_SOURCE}/jsx-dev-runtime`]: jsxRuntime, ...reactDirs(project) },
+          alias: { ...jsxAlias(), ...reactDirs(project) },
           loader: LOADERS,
           plugins: [
             exportsProbe(modules, workingDir),

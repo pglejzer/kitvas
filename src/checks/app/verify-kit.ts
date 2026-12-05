@@ -3,7 +3,15 @@
 
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
-import type { KitStore, KitWriter, LoadedKit, ProjectFiles } from '../../kit/index.ts';
+import {
+  type KitStore,
+  type KitWriter,
+  type LoadedKit,
+  loadKit,
+  type ProjectFiles,
+  parseReference,
+  REFERENCE_FILE,
+} from '../../kit/index.ts';
 import {
   type BuildFs,
   type Bundler,
@@ -12,26 +20,33 @@ import {
   type StylePipeline,
   type UtilityCss,
 } from '../../render/index.ts';
-import { catalogDir, KitvasError } from '../../shared/index.ts';
+import { catalogDir, isRecord, KitvasError } from '../../shared/index.ts';
 import { comparedLevels, type Drawn } from '../domain/kit/compared.ts';
 import {
   type LookEntry,
   type OriginalEntry,
   VERIFY_FILE,
+  VERIFY_ONLY_FILE,
   type VerifyFile,
   type VerifyIssue,
+  type VerifyStep,
 } from '../domain/kit/kit-verify.ts';
 import type { Browser } from '../ports/browser.ts';
+import type { FixLog } from '../ports/fix-log.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
+import { recordKitFixes } from './record-fixes.ts';
 import { type ParsedExample, parseExamples } from './verify/example-parse.ts';
 import { importsStep } from './verify/imports.ts';
 import { isWritten, lookStep } from './verify/look.ts';
 import { originalStep } from './verify/original.ts';
-import { renderStep } from './verify/render.ts';
+import { type RenderResult, renderStep } from './verify/render.ts';
 import { schemaStep } from './verify/schema.ts';
-import { SKIPPED, type StepResult } from './verify/step.ts';
+import { type Pages, SKIPPED, type StepResult } from './verify/step.ts';
 import { mappedVariables, tokensStep, writtenTokensStep } from './verify/tokens.ts';
 import { typesStep } from './verify/types.ts';
+
+/** Told after each example of `render` and each component of `look` and `original`. */
+export type VerifyProgress = (step: VerifyStep, done: number, total: number) => void;
 
 export type VerifyDeps = {
   kits: KitStore;
@@ -51,11 +66,16 @@ export type VerifyDeps = {
   projectStyles: ProjectStyles;
   /** Without one, `render`, `tokens` and `look` are skipped with a note. */
   browser?: Browser | undefined;
+  /** The most pages `render`, `look` and `original` keep open at once; the answer is the same. */
+  pages: number;
+  progress?: VerifyProgress | undefined;
+  /** Where the problems a whole run fixed are kept (ADR 0110); without one, none are. */
+  fixLog?: FixLog | undefined;
   now(): Date;
 };
 
 type PageSteps = {
-  render: StepResult;
+  render: RenderResult;
   tokens: StepResult;
   look: StepResult & { look?: LookEntry[] };
   original: StepResult & { originals?: OriginalEntry[]; drawn?: Drawn[] };
@@ -77,11 +97,16 @@ type PageInput = {
   examples: ParsedExample[];
   /** Keys of the examples `types` reported. */
   reported: ReadonlySet<string>;
+  /** The components a part of the kit is verified for; undefined for the whole kit. */
+  only: ReadonlySet<string> | undefined;
 };
+
+/** The name of the component an example key (`Button.2`) belongs to. */
+const componentOf = (key: string): string => key.slice(0, key.lastIndexOf('.'));
 
 /** `render`, `tokens` and `look`: one catalog build and one browser for both, closed whatever happens. */
 async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps> {
-  const { loaded, kitId, dir, examples, reported } = input;
+  const { loaded, kitId, dir, examples, reported, only } = input;
   if (!deps.browser) return NO_BROWSER;
   let session: Awaited<ReturnType<Browser['open']>>;
   try {
@@ -94,30 +119,53 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
     if (!session.inspect) return NO_BROWSER;
     const inspect = session.inspect.bind(session);
     // The probe makes a Tailwind build define the mapped variables even when no class uses them.
-    const build = await buildCatalog(
+    const whole = await buildCatalog(
       { kits: deps.kits, ...deps.render, kitWriter: deps.kitWriter },
       kitId,
       dir,
       { probe: mappedVariables(loaded) },
     );
+    // A part of the kit: the steps that open an example see the named components' examples alone.
+    const named = (key: string): boolean => only === undefined || only.has(componentOf(key));
+    const build = {
+      ...whole,
+      shown: whole.shown.filter(named),
+      skipped: whole.skipped.filter(named),
+    };
     const { bundler } = deps.render;
-    // A written kit's components are kitvas's to fix, so each must hand on its element id (W10).
-    const forwards = isWritten(loaded)
-      ? loaded.kit.components.map((component, index) => ({
-          name: component.name,
-          path: `components.${index}`,
-        }))
-      : [];
+    const pages = (step: VerifyStep): Pages => ({
+      limit: deps.pages,
+      progress: (done, total) => deps.progress?.(step, done, total),
+    });
+    // Every component is measured for the class it takes; a written kit's are kitvas's to fix, so
+    // each must also hand on its element id (W10).
+    const components = loaded.kit.components
+      .map((component, index) => ({
+        name: component.name,
+        path: `components.${index}`,
+        listed: component.styling.includes('className'),
+      }))
+      .filter(({ name }) => only === undefined || only.has(name));
+    const record = parseReference(deps.render.fs.readText(join(loaded.dir, REFERENCE_FILE)));
+    const heldWhole = new Set(
+      Object.entries(record?.examples ?? {})
+        .filter(([, drawn]) => drawn.by === 'package' && drawn.whole === true)
+        .map(([key]) => componentOf(key)),
+    );
     const render = await renderStep({
       build,
       dir,
       examples,
       reported,
+      heldWhole,
       inspect,
       bundler,
-      forwards,
+      forwards: isWritten(loaded) ? components : [],
+      components,
+      tokens: loaded.tokens,
+      ...pages('render'),
     });
-    const tokens = await tokensStep({ loaded, build, inspect });
+    const tokens = await tokensStep({ loaded, build: whole, inspect });
     // Each skipped step names its reason once.
     const notes: string[] = [];
     if (tokens.state === 'skipped') {
@@ -155,6 +203,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
         dir,
         examples,
         capture: (input) => capture.call(session, input),
+        ...pages('look'),
       });
     } else {
       notes.push('kits.verify.noBrowser');
@@ -171,6 +220,7 @@ async function pageSteps(deps: VerifyDeps, input: PageInput): Promise<PageSteps>
           measure: (input) => measure.call(session, input),
           projectStyles: deps.projectStyles,
           fs: deps.render.fs,
+          ...pages('original'),
         });
       } else {
         notes.push('kits.verify.originalNoBrowser');
@@ -193,6 +243,31 @@ function withoutRepeats(issues: VerifyIssue[]): VerifyIssue[] {
   });
 }
 
+/**
+ * Adds `className` after what the `styling` of each named entry lists, in a project kit's kit.json
+ * as it is on disk, so no default of the contract leaks into it; nothing else changes. A built-in
+ * kit is not the project's to change, and an addition has no entry there. True when it wrote.
+ */
+function addClassName(deps: VerifyDeps, kitId: string, names: readonly string[]): boolean {
+  const files = deps.kits.read(kitId);
+  const json = files?.project === undefined ? undefined : files.kitJson;
+  if (!isRecord(json) || !Array.isArray(json.components)) return false;
+  let added = false;
+  const components = json.components.map((entry: unknown) => {
+    if (!isRecord(entry) || typeof entry.name !== 'string' || !names.includes(entry.name)) {
+      return entry;
+    }
+    added = true;
+    const styling: unknown[] = Array.isArray(entry.styling) ? entry.styling : [];
+    return { ...entry, styling: [...styling, 'className'] };
+  });
+  if (added) {
+    const text = `${JSON.stringify({ ...json, components }, null, 2)}\n`;
+    deps.kitWriter.writeText(kitId, 'kit.json', text);
+  }
+  return added;
+}
+
 const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
   new Set(
     issues
@@ -203,11 +278,16 @@ const exampleKeys = (issues: VerifyIssue[]): Set<string> =>
 /**
  * Runs the six steps, writes verify.json into `catalogDir(project, kitId)` and returns it.
  * A kit that is not there throws `KIT_NOT_FOUND`; everything else is in the answer.
+ *
+ * With `only`, the steps that open an example in a browser (`render`, `look`, `original`) run
+ * for the named components alone; the answer names them and is written to `verify-only.json`, so
+ * `verify.json` stays the last whole run's. A name the kit lacks throws `KIT_COMPONENT_NOT_FOUND`.
  */
 export async function verifyKit(
   deps: VerifyDeps,
   kitId: string,
   project: string,
+  only?: readonly string[],
 ): Promise<VerifyFile> {
   const { fs, bundler } = deps.render;
   const schema = schemaStep(deps, kitId);
@@ -223,8 +303,16 @@ export async function verifyKit(
     notes: ['kits.verify.afterSchema'],
   };
 
-  const { loaded } = schema;
+  let { loaded } = schema;
+  // A written kit's component files: its `tokens` reads them, the log of fixes compares them.
+  const tree = deps.kits.readTree?.(kitId, 'components') ?? {};
+  const part = only === undefined ? undefined : new Set(only);
   if (loaded && schema.state === 'passed') {
+    for (const name of part ?? []) {
+      if (!loaded.kit.components.some((component) => component.name === name)) {
+        throw new KitvasError('KIT_COMPONENT_NOT_FOUND', { id: kitId, name });
+      }
+    }
     // The bundler and tsc are given the folder as their working directory: it has to exist.
     if (!fs.exists(dir)) fs.writeText(join(dir, 'build', 'json', '.gitkeep'), '');
     const examples = await parseExamples(bundler, loaded.kit);
@@ -236,13 +324,17 @@ export async function verifyKit(
       dir,
       examples,
       reported: exampleKeys(types.issues),
+      only: part,
     });
+    // What `render` measured is kept in kit.json; the answer is the kit's as it is now.
+    const { takesClass } = page.render;
+    if (takesClass && addClassName(deps, kitId, takesClass)) loaded = loadKit(deps.kits, kitId);
     // A written kit has no variables of a design system to read: its `tokens` holds the names its
     // components use, and needs no browser.
     if (isWritten(loaded)) {
       page = {
         ...page,
-        tokens: writtenTokensStep(loaded, deps.kits.readTree?.(kitId, 'components') ?? {}),
+        tokens: writtenTokensStep(loaded, tree),
         notes: page.notes.filter((note) => note !== 'kits.verify.noTokenMap'),
       };
     }
@@ -257,14 +349,37 @@ export async function verifyKit(
     look: page.look.state,
     original: page.original.state,
   };
-  const scores = page.look.look ?? [];
-  const originals = page.original.originals ?? [];
+  // What a part of the kit did not open is no finding of this run: a step still names every
+  // component (one with no reference, one that was not drawn).
+  const inPart = (name: string): boolean => part === undefined || part.has(name);
+  const ofPart = (issues: VerifyIssue[]): VerifyIssue[] =>
+    issues.filter((issue) => {
+      const index = /^components\.(\d+)/.exec(issue.path)?.[1];
+      const name = index === undefined ? undefined : loaded?.kit.components[Number(index)]?.name;
+      return name === undefined || inPart(name);
+    });
+  const scores = (page.look.look ?? []).filter((entry) => inPart(componentOf(entry.key)));
+  const originals = (page.original.originals ?? []).filter((entry) =>
+    inPart(componentOf(entry.key)),
+  );
   // Only a run that compared copies with originals says how each component was compared.
+  const record = loaded && parseReference(fs.readText(join(loaded.dir, REFERENCE_FILE)));
+  const packaged = new Set(
+    Object.entries(record ? record.examples : {})
+      .filter(([, drawn]) => drawn.by === 'package')
+      .map(([key]) => key),
+  );
   const compared =
     loaded && page.original.state !== 'skipped'
       ? {
           originals,
-          compared: comparedLevels(loaded.kit, scores, originals, page.original.drawn ?? []),
+          compared: comparedLevels(
+            loaded.kit,
+            scores,
+            originals,
+            page.original.drawn ?? [],
+            packaged,
+          ).filter((entry) => inPart(entry.component)),
         }
       : {};
   const file: VerifyFile = {
@@ -281,14 +396,32 @@ export async function verifyKit(
       ...types.issues,
       ...page.render.issues,
       ...page.tokens.issues,
-      ...page.look.issues,
-      ...page.original.issues,
+      ...ofPart(page.look.issues),
+      ...ofPart(page.original.issues),
     ]),
     notes: page.notes,
     // Only a run that scored something leaves scores: the file of a kit without references has none.
     ...(page.look.state === 'skipped' ? {} : { look: scores }),
     ...compared,
+    ...(only === undefined ? {} : { only: [...only] }),
   };
-  fs.writeText(join(dir, VERIFY_FILE), serializeJson(file));
+  if (only === undefined) {
+    // What this run fixed, against the last whole run before its answer is written over. A run of
+    // a part of the kit records nothing, so each fix is recorded once.
+    if (loaded) {
+      recordKitFixes({
+        fs,
+        log: deps.fixLog,
+        dir,
+        place: `kits/${kitId}`,
+        loaded,
+        steps,
+        issues: file.issues,
+        files: tree,
+        at: file.at,
+      });
+    }
+    fs.writeText(join(dir, VERIFY_FILE), serializeJson(file));
+  } else fs.writeText(join(dir, VERIFY_ONLY_FILE), serializeJson(file));
   return file;
 }

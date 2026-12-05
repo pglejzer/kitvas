@@ -119,7 +119,7 @@ test('without a build the example address is a 404, and the studio origin has no
   }
 });
 
-test('only GET and HEAD, and only the studio frames an example', async () => {
+test('only GET and HEAD; an example in any frame, never a page from another site', async () => {
   const { studio, project } = await shopStudio();
   try {
     writeCatalog(project);
@@ -127,17 +127,19 @@ test('only GET and HEAD, and only the studio frames an example', async () => {
     const post = await call(studio.framePort, { method: 'POST', path, body: '{}' });
     assert.equal(post.status, 405);
     assert.equal(post.headers.allow, 'GET, HEAD');
-    const nav = (site: string) =>
+    const nav = (site: string, dest: string) =>
       call(studio.framePort, {
         path,
         headers: {
           'sec-fetch-mode': 'navigate',
           'sec-fetch-site': site,
-          'sec-fetch-dest': 'iframe',
+          'sec-fetch-dest': dest,
         },
       });
-    assert.equal((await nav('same-site')).status, 200);
-    assert.equal((await nav('cross-site')).status, 403);
+    assert.equal((await nav('same-site', 'iframe')).status, 200);
+    // Who may frame it is the key's to say: only the studio knows it.
+    assert.equal((await nav('cross-site', 'iframe')).status, 200);
+    assert.equal((await nav('cross-site', 'document')).status, 403);
   } finally {
     await studio.close();
   }

@@ -29,6 +29,12 @@ test('normalise folds case, spacing, quotes and dashes', () => {
   assert.equal(normalise('ＡＢＣ'), 'abc');
 });
 
+test('normalise drops the invisible format characters a name may hold', () => {
+  // A word joiner keeps a link's last word with its icon; a reader of the name never hears it.
+  assert.equal(normalise('GitHub⁠ (opens in a new tab)'), 'github (opens in a new tab)');
+  assert.equal(normalise('re­work​ now﻿'), 'rework now');
+});
+
 test('normalise of nothing is nothing', () => {
   assert.equal(normalise(''), '');
   assert.equal(normalise(' \t\n '), '');

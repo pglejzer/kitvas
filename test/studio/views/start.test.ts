@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agoOf, byChange, groupByKit, startChoices } from '../../../src/studio/views/start.ts';
+import {
+  agoOf,
+  byChange,
+  chosenKit,
+  groupByKit,
+  kitChoices,
+  kitHref,
+  startChoices,
+} from '../../../src/studio/views/start.ts';
 
 /** Local time, so the calendar-day rule reads the same in any zone the tests run in. */
 const NOW = new Date(2026, 10, 25, 15, 0, 0);
@@ -156,4 +164,32 @@ test('drafts that cannot be read are the last group, and a group with no time fo
   ];
   assert.deepEqual(idsOf(items, 'tiny'), ['mui', 'abc', 'zed', null]);
   assert.equal(items[0]?.slug, 'bad', 'the list given is left as it was');
+});
+
+test('the kit menu lists the project kit first, leaves out the unreadable drafts and counts each kit', () => {
+  const items = [
+    item('a', 'mui', new Date(2026, 5, 1)),
+    item('b', 'tiny', new Date(2026, 0, 1)),
+    item('c', 'mui', new Date(2026, 6, 1)),
+    item('bad', null, null),
+  ];
+  assert.deepEqual(kitChoices(items, 'tiny'), [
+    { id: 'tiny', count: 1 },
+    { id: 'mui', count: 2 },
+  ]);
+  assert.deepEqual(kitChoices([], 'tiny'), []);
+});
+
+test('a kit in the address counts only when some draft names it', () => {
+  const choices = [{ id: 'tiny', count: 1 }];
+  assert.equal(chosenKit('tiny', choices), 'tiny');
+  assert.equal(chosenKit('gone', choices), null);
+  assert.equal(chosenKit(null, choices), null);
+});
+
+test('the address of a view keeps the kit, and the kit is made safe', () => {
+  assert.equal(kitHref('all', null), '/');
+  assert.equal(kitHref('all', 'mui'), '/?kit=mui');
+  assert.equal(kitHref('attention', null), '/?show=attention');
+  assert.equal(kitHref('attention', 'a b'), '/?show=attention&kit=a%20b');
 });

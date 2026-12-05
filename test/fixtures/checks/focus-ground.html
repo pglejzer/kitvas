@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The ground of a focus ring</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 64px 16px 16px; }
+      .item { position: relative; display: block; width: 140px; margin: 0 0 64px; }
+      button {
+        appearance: none; display: block; margin: 0; padding: 8px 12px; font: inherit;
+        color: #111111; background: #eeeeee; border: 1px solid #888888; border-radius: 0;
+      }
+      button:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+      /* The layer a focus opens right above the button. */
+      .tip {
+        display: none; position: absolute; left: 0; bottom: calc(100% + 4px); width: 120px;
+        height: 30px; background: #25292e; color: #ffffff; border-radius: 4px;
+      }
+      button:focus-visible + .tip-css { display: block; }
+      .tip-js-open { display: block; }
+      .bar { background: #25292e; padding: 12px; margin: 0 0 64px; }
+      .panel { background: #1f2328; padding: 16px; margin: 0 0 64px; }
+      .panel button { background: #d0d7de; margin: 0 0 24px; }
+      #inside:focus-visible { outline-offset: -2px; }
+      /* A ring inside the box with a light rim between it and the fill, as a primary button draws it. */
+      #rimmed { background: #1f883d; color: #ffffff; }
+      #rimmed:focus-visible { outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Ground:main">
+        <div class="item">
+          <button id="tip-js" type="button" data-ks="sections/Ground:main/tip-js">By script</button>
+          <div class="tip" role="tooltip" id="tip-js-layer">Save</div>
+        </div>
+        <div class="item">
+          <button id="tip-css" type="button" data-ks="sections/Ground:main/tip-css">By style</button>
+          <div class="tip tip-css" role="tooltip">Save</div>
+        </div>
+        <div class="bar">
+          <button id="bar" type="button" data-ks="sections/Ground:main/bar">In a bar</button>
+        </div>
+        <div class="panel">
+          <button id="inside" type="button" data-ks="sections/Ground:main/inside">Ring inside</button>
+          <button id="outside" type="button" data-ks="sections/Ground:main/outside">Ring outside</button>
+          <button id="rimmed" type="button" data-ks="sections/Ground:main/rimmed">Ring on a rim</button>
+        </div>
+      </main>
+    </div>
+    <script>
+      // The focus itself opens the layer; a blur closes it.
+      const layer = document.getElementById('tip-js-layer');
+      const button = document.getElementById('tip-js');
+      button.addEventListener('focus', () => layer.classList.add('tip-js-open'));
+      button.addEventListener('blur', () => layer.classList.remove('tip-js-open'));
+    </script>
+  </body>
+</html>

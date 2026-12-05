@@ -92,6 +92,39 @@ test('raw colours, unknown tokens and sizes off the scale are found where they a
   );
 });
 
+test('a token name that an SCSS interpolation completes is no unknown token', () => {
+  const text = [
+    '@mixin ty($role) {',
+    '  font-size: var(--kit-font-size-#{$role});',
+    '  line-height: var(--kit-line-height-#{$role}, 1.2);',
+    '}',
+  ].join('\n');
+  assert.deepEqual(styleFindings({ file: FILE, text, tokens: TOKENS, sizes: [] }), []);
+});
+
+test('twin: a whole unknown token name is reported, in a sheet that also interpolates', () => {
+  const text = [
+    '@mixin ty($role) {',
+    '  font-size: var(--kit-font-size-#{$role});',
+    '}',
+    '.a {',
+    '  font-size: var(--kit-font-size-nope);',
+    '  width: var(--kit-color-nope);',
+    '}',
+  ].join('\n');
+  assert.deepEqual(
+    styleFindings({ file: FILE, text, tokens: TOKENS, sizes: [] }).map((finding) => [
+      finding.rule,
+      finding.line,
+      finding.message.params,
+    ]),
+    [
+      ['ds/unknown-token', 5, { name: '--kit-font-size-nope' }],
+      ['ds/unknown-token', 6, { name: '--kit-color-nope' }],
+    ],
+  );
+});
+
 test('without size tokens of a kind there is nothing to compare sizes with', () => {
   const text = '.a {\n  margin: 10px;\n  font-size: 13px;\n}\n';
   assert.deepEqual(styleFindings({ file: FILE, text, tokens: TOKENS, sizes: [] }), []);

@@ -23,7 +23,6 @@ test('the framed address serves the page with the sandbox policy', async () => {
     assert.equal(page.headers['content-type'], 'text/html; charset=utf-8');
     const csp = String(page.headers['content-security-policy']);
     assert.match(csp, /^sandbox allow-scripts;/);
-    assert.ok(csp.includes(`frame-ancestors http://127.0.0.1:${studio.port} `));
     assert.equal(page.headers['cross-origin-resource-policy'], 'cross-origin');
     assert.equal(page.headers['x-content-type-options'], 'nosniff');
     assert.equal(page.text, '<!doctype html><title>Shop</title>');
@@ -103,8 +102,10 @@ test('a page on kitvas.localhost frames the prototype origin on that name', asyn
       },
     });
     assert.equal(frame.status, 200);
+    // The page on that name may frame its own files on that name.
     const csp = String(frame.headers['content-security-policy']);
-    assert.ok(csp.includes(`http://kitvas.localhost:${studio.port};`), csp);
+    const frames = /frame-src ([^;]+)/.exec(csp)?.[1]?.split(' ') ?? [];
+    assert.ok(frames.includes(`http://kitvas.localhost:${studio.framePort}`), csp);
   } finally {
     await studio.close();
   }
@@ -155,7 +156,7 @@ test('encoded separators, backslashes, NUL, drives and device names never reach 
   }
 });
 
-test('only GET and HEAD; only the studio frames it; only its own Host', async () => {
+test('only GET and HEAD; any frame, a page only when opened; only its own Host', async () => {
   const { studio } = await shopStudio();
   try {
     const key = await keyOf(studio);
@@ -169,7 +170,8 @@ test('only GET and HEAD; only the studio frames it; only its own Host', async ()
         headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-site': site, 'sec-fetch-dest': dest },
       });
     assert.equal((await nav('same-site', 'iframe')).status, 200);
-    assert.equal((await nav('cross-site', 'iframe')).status, 403);
+    // A sandboxed page frames its own files as `cross-site`: the key says who frames.
+    assert.equal((await nav('cross-site', 'iframe')).status, 200);
     assert.equal((await nav('cross-site', 'document')).status, 403);
     const script = await call(studio.framePort, {
       path: `/f/${key}/shop/v1/js/index.js`,

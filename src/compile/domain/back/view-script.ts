@@ -1,0 +1,227 @@
+// An IR expression as the script of a copy's view (`view.ts`): what it reads, by the names the
+// view gives the component's props, events and open members.
+
+import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
+import { KEPT_ITEM, OPEN_PROP } from '../ir.ts';
+import { MADE, makesClass } from './carried/carried.ts';
+import type { Measured } from './measured.ts';
+import type { Catalog } from './names.ts';
+import { IDENTIFIER, propNames } from './names.ts';
+
+/** An element the view draws: the host, or a node of the template. */
+export type Bound = {
+  tag: string;
+  attributes: Record<string, string>;
+  bound: IrBinding[];
+  listeners: IrListener[];
+  ref?: string;
+  directives?: Record<string, Record<string, IrExpr>>;
+};
+
+export type Emit = {
+  component: IrComponent;
+  props: Map<string, string>;
+  events: Map<string, string>;
+  open: Map<string, { called: boolean }>;
+  catalog: Catalog;
+  /** Names of the components the view draws. */
+  draws: Set<string>;
+  /**
+   * What the package's own render held on an element beyond the source: the root, or a node; and
+   * what only its elements at one index of a loop held.
+   */
+  fact: (item: Bound) => Measured['nodes'];
+  /** What it held there beyond that once open: drawn only while the open state holds. */
+  opened: (item: Bound) => Measured['nodes'];
+  /**
+   * What the package's own render held on an element of this component where a parent drew it,
+   * with that parent's name: drawn only while that parent names itself (`PARENT`).
+   */
+  parents: (item: Bound) => { parent: string; fact: Measured['nodes'][number] }[];
+  /** The components this one draws that it names itself to (`PARENT`). */
+  hands: Set<string>;
+  /**
+   * The node the package's code moves once open, and the element node it then stands in as the
+   * last child; null when it moves none.
+   */
+  moved: { node: IrNode; into: IrNode } | null;
+  /**
+   * The part drawn in place of the host when the component is open (`stand.trigger`): it takes
+   * what the host is given. Null for any other drawing.
+   */
+  host: IrNode | null;
+  /**
+   * What the package's own render held the same in every example, by name: an input given a
+   * component this one draws is there under `inputKey` when the run read it (`nestedReads`).
+   */
+  held: Measured['members'];
+  /**
+   * The names the loop under way gives its own elements, each with the script that reads it at that
+   * turn of the loop: a read of such a name inside the loop is the element of the same turn.
+   */
+  looped: ReadonlyMap<string, string>;
+};
+
+/** The prop a parent names itself to a part it draws by, so the part draws what it measured. */
+export const PARENT = 'kvParent';
+
+/** The view's name of the open state (`OPEN_PROP`). */
+export const opens = (emit: Emit): string => emit.props.get(OPEN_PROP) ?? OPEN_PROP;
+
+export const quote = (value: string): string => JSON.stringify(value);
+export const key = (name: string): string => (IDENTIFIER.test(name) ? name : quote(name));
+export const aside = (text: string): string =>
+  text.replace(/\s+/g, ' ').replaceAll('*/', '* /').slice(0, 80);
+
+/** The view's local that holds the parts its component's code finds (`keptOf`). */
+const KEPT = '$kept';
+
+/**
+ * The line that reads the member the component's code fills with the parts its content query finds
+ * (`stand.queried`) from the children of the part's type it is given: each by the part's members,
+ * the part's default where a child leaves one, its own template of its content as the children it
+ * is given, its index as its place among them, and each other member every part held alike in the
+ * package's own render. Then each member the part computes from the component, worked out on the
+ * part (`KEPT_ITEM`) with the component's own props. Where the copy makes its class (`made`, the
+ * local of its instance; null when it makes none), each item reads the part's instance its class
+ * keeps under that member (`keptBy`). Null for any other component.
+ */
+export function keptOf(emit: Emit, made: string | null): string | null {
+  const { queried } = emit.component.stand;
+  const part = emit.catalog.component(queried?.part ?? '');
+  if (queried === undefined || part === undefined) return null;
+  emit.draws.add(part.name);
+  const names = propNames(part);
+  const given = part.props.map(({ name, initial }) => {
+    const local = names.get(name) ?? name;
+    return initial === null ? local : `${local} = ${initial}`;
+  });
+  const read = part.props.map(({ name }) => `${key(name)}: ${names.get(name) ?? name}`);
+  const { content, index, computed = {}, held = {} } = queried;
+  const takes = content === null ? given : [...given, 'children'];
+  // A member the part gives of its own wins over what the package's parts held.
+  const own = new Set([...names.keys(), content, index]);
+  const more = [
+    ...(content === null ? [] : [`${key(content)}: children`]),
+    ...(index === null ? [] : [`${key(index)}: () => $index`]),
+    ...Object.entries(held).flatMap(([name, text]) =>
+      own.has(name) ? [] : [`${key(name)}: () => ${text}`],
+    ),
+  ];
+  const at = index === null ? '' : ', $index';
+  const each = `({ ${takes.join(', ')} }${at}) => ({ ${[...read, ...more].join(', ')} })`;
+  const worked = Object.entries(computed).map(
+    ([name, expr]) => `${key(name)}: () => ${js(emit, expr)}`,
+  );
+  const then =
+    worked.length === 0
+      ? ''
+      : `.map((${KEPT_ITEM}) => ({ ...${KEPT_ITEM}, ${worked.join(', ')} }))`;
+  const items = `partsIn(children, ${part.name}).map(${each})${then}`;
+  const kept = made === null ? items : `keptBy(${made}, ${quote(queried.member)}, ${items})`;
+  return `  const ${KEPT} = ${kept};`;
+}
+
+/**
+ * What a member holds is the node the class builds, drawn as it is; when the class is carried, an
+ * object it builds that names a part's class (`carried.parts`) draws that part's copy, and one that
+ * holds a template (a part that stands on one too) draws that template (`templateOf`).
+ */
+export function heldOf(emit: Emit, expr: IrExpr): string {
+  const made = makesClass(emit.component);
+  const parts = made ? (emit.component.carried?.parts ?? []) : [];
+  const copies = parts.flatMap((part, at) => {
+    if (emit.catalog.component(part) === undefined) return [];
+    emit.draws.add(part);
+    return [`[$carried.parts[${at}], ${part}]`];
+  });
+  const value = made ? `templateOf(${js(emit, expr)})` : js(emit, expr);
+  return copies.length === 0 ? `held(${value})` : `held(${value}, [${copies.join(', ')}])`;
+}
+
+/** An expression as a test: a literal is cast so the checker does not call the branch dead. */
+export const test = (emit: Emit, expr: IrExpr): string =>
+  expr.kind === 'literal' ? `(${js(emit, expr)} as unknown)` : js(emit, expr);
+
+function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
+  if (expr.from === 'prop') return emit.props.get(expr.name) ?? 'undefined';
+  if (expr.from === 'event') return emit.events.get(expr.name) ?? 'undefined';
+  if (expr.from === 'local') return expr.name;
+  if (expr.from === 'tag') {
+    const tags = emit.component.host.tags;
+    return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
+  }
+  if (expr.name === emit.component.stand.queried?.member) return KEPT;
+  const turn = emit.looped.get(expr.name);
+  if (turn !== undefined) return turn;
+  return emit.open.has(expr.name)
+    ? `self.${expr.name}`
+    : `undefined /* open: ${aside(expr.name)} */`;
+}
+
+function call(emit: Emit, expr: Extract<IrExpr, { kind: 'call' }>): string {
+  const args = expr.args.map((arg) => js(emit, arg));
+  const callee = expr.callee;
+  // `changed.emit(value)` calls the callback prop.
+  if (
+    callee.kind === 'member' &&
+    callee.name === 'emit' &&
+    callee.object.kind === 'read' &&
+    callee.object.from === 'event'
+  )
+    return `${js(emit, callee.object)}?.(${args.join(', ')})`;
+  if (callee.kind === 'read' && callee.from === 'open' && emit.open.has(callee.name))
+    return `self.${callee.name}(${args.join(', ')})`;
+  // A method keeps its receiver: `position.indexOf('below')` is called on `position`.
+  if (callee.kind === 'member')
+    return `send(${[js(emit, callee.object), quote(callee.name), ...args].join(', ')})`;
+  return `call(${[js(emit, callee), ...args].join(', ')})`;
+}
+
+export function js(emit: Emit, expr: IrExpr): string {
+  // The null of a member the copy's carried class answers is read from its instance.
+  if (expr.kind === 'literal')
+    return expr.member !== undefined && emit.open.has(expr.member)
+      ? `self.${expr.member}`
+      : JSON.stringify(expr.value);
+  if (expr.kind === 'read') return read(emit, expr);
+  if (expr.kind === 'member') return `get(${js(emit, expr.object)}, ${quote(expr.name)})`;
+  if (expr.kind === 'index') return `get(${js(emit, expr.object)}, ${js(emit, expr.key)})`;
+  if (expr.kind === 'math') {
+    const args = expr.args.map((arg) => `Number(${js(emit, arg)})`);
+    return `Math.${expr.member}(${args.join(', ')})`;
+  }
+  if (expr.kind === 'sequence') {
+    const steps = expr.steps.map((step) => js(emit, step));
+    return `(${steps.join(', ')})`;
+  }
+  if (expr.kind === 'call') return call(emit, expr);
+  if (expr.kind === 'unary') {
+    if (expr.op === '!') return `!${test(emit, expr.arg)}`;
+    // `-x` is `0 - x`; `+x` is `1 * x`, a number as `Number(x)` is.
+    return expr.op === '-'
+      ? `math('-', 0, ${js(emit, expr.arg)})`
+      : `math('*', 1, ${js(emit, expr.arg)})`;
+  }
+  if (expr.kind === 'binary') {
+    const right = js(emit, expr.right);
+    // A write to a member of the class the copy makes is set on its instance, by the member's own
+    // name: its setter runs where it has one, and the copies draw again.
+    if (expr.op === '=' && expr.member !== undefined && makesClass(emit.component))
+      return `write(${MADE}, ${quote(expr.member)}, ${right})`;
+    const left = js(emit, expr.left);
+    if (expr.op === '&&' || expr.op === '||' || expr.op === '??')
+      return `((${left} as unknown) ${expr.op} ${right})`;
+    if (expr.op === '===' || expr.op === '!==')
+      return `((${left} as unknown) ${expr.op} (${right} as unknown))`;
+    if (expr.op === '==') return `loose(${left}, ${right})`;
+    if (expr.op === '!=') return `!loose(${left}, ${right})`;
+    if (expr.op === '+') return `add(${left}, ${right})`;
+    return `math(${quote(expr.op)}, ${left}, ${right})`;
+  }
+  if (expr.kind === 'conditional')
+    return `(${test(emit, expr.test)} ? ${js(emit, expr.yes)} : ${js(emit, expr.no)})`;
+  // In parentheses, as a body `{}` would be a block.
+  if (expr.kind === 'object') return '({})';
+  return `undefined /* not read: ${aside(expr.source)} */`;
+}

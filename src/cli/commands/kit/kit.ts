@@ -4,9 +4,17 @@
 // screenshots into one (`kit-images.ts`), and say what changed in the project (`kit-detect.ts`).
 
 import { join } from 'node:path';
-import type { CropResult, PreviewsResult, ScanResult, VerifyFile } from '../../../checks/index.ts';
+import type {
+  CropResult,
+  PreviewsResult,
+  ScanResult,
+  VerifyFile,
+  VerifyProgress,
+} from '../../../checks/index.ts';
 import {
+  type CompileReport,
   findComponent,
+  type KitCompiler,
   type KitComponent,
   type KitIssue,
   type KitListItem,
@@ -17,8 +25,11 @@ import {
   type LoadedKit,
   listKits,
   loadKit,
+  type NewBase,
+  newCompiledKit,
   newKit,
   outdatedComponents,
+  type PackageReference,
   type ProjectSetup,
   parseSourceFlag,
   projectIssues,
@@ -42,6 +53,8 @@ import {
   requireWorkspace,
 } from '../../registry.ts';
 import type { RenderTools } from '../draft/build.ts';
+import { briefView, type KitBriefView, renderBrief } from './kit-brief.ts';
+import { compileView, type KitCompileView, renderCompile } from './kit-compile.ts';
 import { detectView, type KitDetectView, renderDetect } from './kit-detect.ts';
 import { exportsView, type KitExportsView, renderExports } from './kit-exports.ts';
 import { imagesView, type KitImagesView, renderImages } from './kit-images.ts';
@@ -73,6 +86,10 @@ export type KitView =
       source: KitSource;
       /** Files of an images folder that were not copied, with the reason. */
       skipped: { file: string; reason: string }[];
+      /** `code:npm:<package>`: the compile that wrote the kit at once. */
+      compiled?: CompileReport;
+      /** `code:npm:<package>`: the theme sheet the base took (null: the package has none) and its tokens. */
+      base?: NewBase;
     }
   | ({ view: 'scan' } & ScanResult)
   | ({ view: 'crop' } & CropResult)
@@ -81,7 +98,9 @@ export type KitView =
   | KitImagesView
   | KitVerifyView
   | KitExportsView
-  | KitMergeView;
+  | KitMergeView
+  | KitCompileView
+  | KitBriefView;
 
 const problems = (title: string, issues: IssueLine[]): string[] => [
   title,
@@ -101,7 +120,7 @@ const sourceLabel = (source: KitSource): string => {
     case 'images':
       return 'images';
     case 'code':
-      return source.path;
+      return source.path ?? [source.package, source.version].filter(Boolean).join(' ');
     case 'builtin':
       return source.type;
   }
@@ -114,6 +133,12 @@ function hostOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** What the base took from the package, or that the package has no theme sheet. */
+function renderBase(base: NewBase, t: Translate): string {
+  if (base.theme === null) return t('kits.new.noTheme');
+  return t('kits.new.base', { theme: base.theme, tokens: base.tokens });
 }
 
 function renderView(data: KitView, t: Translate): string {
@@ -156,7 +181,13 @@ function renderView(data: KitView, t: Translate): string {
         const list = kit.outdated.map((item) => `${item.name} (${t(`kits.show.${item.reason}`)})`);
         lines.push(t('kits.show.outdated', { list: list.join(', ') }));
       }
-      if (kit.gaps.length > 0) lines.push(t('kits.show.gaps', { count: kit.gaps.length }));
+      if (kit.gaps.length > 0) {
+        lines.push(t('kits.show.gaps', { count: kit.gaps.length }));
+        for (const gap of kit.gaps) {
+          const reason = gap.reason === 'part' ? t('kits.show.gapPart') : gap.reason;
+          lines.push(`  ${gap.path}  ${reason}`);
+        }
+      }
       if (kit.issues > 0) lines.push(t('kits.show.issues', { count: kit.issues, id: kit.id }));
       return lines.join('\n');
     }
@@ -203,7 +234,13 @@ function renderView(data: KitView, t: Translate): string {
         ...data.skipped.map((item) =>
           t('kits.new.skipped', { file: item.file, reason: t(item.reason) }),
         ),
+        ...(data.base === undefined ? [] : [renderBase(data.base, t)]),
+        ...(data.compiled === undefined ? [] : [renderCompile(data.id, data.compiled, t)]),
       ].join('\n');
+    case 'compile':
+      return renderCompile(data.id, data, t);
+    case 'brief':
+      return renderBrief(data, t);
     case 'scan':
       return [
         t('kits.scan.ok', { count: data.pages.length, id: data.id }),
@@ -238,8 +275,13 @@ export type KitDeps = {
   projectFiles(project: string): ProjectSetup;
   /** `render` is called once per catalog build, so the bundler and Sass only start when needed. */
   render(): RenderTools;
-  /** `kit verify`: the checks module's verifyKit, with its tools. */
-  verify(project: string, id: string): Promise<VerifyFile>;
+  /** `kit verify`: the checks module's verifyKit, with its tools; `progress` hears each page. */
+  verify(
+    project: string,
+    id: string,
+    only?: readonly string[],
+    progress?: VerifyProgress,
+  ): Promise<VerifyFile>;
   /** `kit scan`: the checks module's scanKit, with its browser and address lookup. */
   scan(
     project: string,
@@ -250,6 +292,10 @@ export type KitDeps = {
   crop(project: string, id: string): Promise<CropResult>;
   /** `kit previews`: the checks module's makePreviews, with its tools and browser (ADR 0075). */
   previews(project: string, id: string): Promise<PreviewsResult>;
+  /** `kit compile`, `kit brief` and `kit new --from code:npm:`: the compiler (ADR 0112). */
+  compiler: KitCompiler;
+  /** `kit compile` and `kit new --from code:npm:`: the package's own render in the check's browser. */
+  reference?: PackageReference | undefined;
 };
 
 export function createKitCommand(deps: KitDeps): Command {
@@ -346,17 +392,35 @@ export function createKitCommand(deps: KitDeps): Command {
           const from = parseSourceFlag(ctx.flags.from);
           if (!from) throw new KitvasError('USAGE', { detail: ctx.t('kits.usage.from') });
           requireWorkspace(ctx);
-          const created = newKit(
-            {
-              kits: deps.kits,
-              kitWriter: deps.kitWriter,
-              files: deps.projectFiles(ctx.cwd),
-              kitsDir: projectKitsDir(ctx.cwd),
-            },
-            id,
-            from,
-          );
+          const newDeps = {
+            kits: deps.kits,
+            kitWriter: deps.kitWriter,
+            files: deps.projectFiles(ctx.cwd),
+            kitsDir: projectKitsDir(ctx.cwd),
+          };
+          const created = from.package
+            ? await newCompiledKit(
+                {
+                  ...newDeps,
+                  compiler: deps.compiler,
+                  reference: deps.reference,
+                  project: ctx.cwd,
+                },
+                id,
+                from,
+              )
+            : newKit(newDeps, id, from);
           return { view: 'new', ...created };
+        }
+        case 'compile': {
+          const id = requiredId(ctx, 'compile');
+          requireWorkspace(ctx);
+          return compileView(deps, ctx, id);
+        }
+        case 'brief': {
+          const id = requiredId(ctx, 'brief');
+          requireWorkspace(ctx);
+          return briefView(deps, ctx, id);
         }
         case 'scan': {
           const id = requiredId(ctx, 'scan');

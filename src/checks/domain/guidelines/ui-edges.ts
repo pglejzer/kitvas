@@ -1,0 +1,56 @@
+// Guideline entries: ui-edges (edges the page's parts share: where sections start, where sticky
+// bars meet, whether a divider can be seen).
+
+import type { Guideline } from './types.ts';
+
+export const UI_SECTION_EDGES = {
+  id: 'ui/section-edges',
+  check: 'ui',
+  chapter: 'layout',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // At least `minSections` sections with text, each as wide as the widest section less `slack` px
+  // (columns side by side are never compared); one is off the edge most share by `minOffset` px.
+  thresholds: { minSections: 3, minOffset: 5, slack: 4 },
+  sources: [],
+  screens: null,
+  key: 'uiSectionEdges',
+} as const satisfies Guideline;
+
+export const UI_STICKY_GAP = {
+  id: 'ui/sticky-gap',
+  check: 'ui',
+  chapter: 'chrome',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // A wide bar sits more than `minGap` and at most `maxGap` px under the bottom of the bars above
+  // it: a near miss, not a panel pinned far down the window.
+  thresholds: { minGap: 1, maxGap: 64 },
+  sources: [],
+  screens: null,
+  key: 'uiStickyGap',
+} as const satisfies Guideline;
+
+export const UI_FAINT_DIVIDER = {
+  id: 'ui/faint-divider',
+  check: 'ui',
+  chapter: 'contrast',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // A line 1 px thick (a border on one or two sides, or a rule 1 px high) whose colour on its
+  // ground has a contrast ratio under `minContrast`. The line that vanished was 1.03 to 1; the
+  // quiet row lines of most systems are 1.24 and pass.
+  thresholds: { minContrast: 1.1 },
+  sources: [],
+  screens: null,
+  key: 'uiFaintDivider',
+} as const satisfies Guideline;
+
+export const UI_EDGES_GUIDELINES: readonly Guideline[] = [
+  UI_SECTION_EDGES,
+  UI_STICKY_GAP,
+  UI_FAINT_DIVIDER,
+];

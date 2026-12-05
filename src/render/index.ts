@@ -3,6 +3,7 @@
 export * from './app/build-catalog.ts';
 export * from './app/build-draft.ts';
 export * from './app/project-styles.ts';
+export * from './app/runtime-files.ts';
 export * from './domain/candidates.ts';
 export * from './domain/catalog-mount.ts';
 export * from './domain/catalog-stamp.ts';

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fields behind a system's controls, in rows and in groups; disclosures</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      section { margin: 0 0 24px; }
+      /* A select drawn by a system: the combobox shows the value, a native input holds it unseen. */
+      .picker { position: relative; display: inline-flex; flex-direction: column; min-width: 160px; }
+      .picker-display { padding: 8px 12px; border: 1px solid #5a5a5a; }
+      .picker-value {
+        position: absolute; left: 0; bottom: 0; width: 100%; box-sizing: border-box;
+        opacity: 0; pointer-events: none;
+      }
+      .offscreen {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      .cards-row { display: flex; gap: 16px; }
+      .range-label { display: block; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Settings:main">
+        <section data-ks="sections/Settings:main/picker">
+          <div class="picker" data-ks="sections/Settings:main/picker/div">
+            <span id="currency-label">Currency</span>
+            <div id="currency" class="picker-display" role="combobox" tabindex="0" aria-expanded="false" aria-labelledby="currency-label" data-ks="sections/Settings:main/picker/div/combobox">USD</div>
+            <input id="currency-value" class="picker-value" aria-hidden="true" tabindex="-1" value="usd" />
+          </div>
+          <input id="plain" aria-label="Company" data-ks="sections/Settings:main/picker/plain" />
+          <input id="hidden-focusable" aria-hidden="true" aria-label="Team" data-ks="sections/Settings:main/picker/team" />
+        </section>
+        <section data-ks="sections/People:section">
+          <table data-ks="sections/People:section/table">
+            <thead>
+              <tr><th><input id="all-rows" type="checkbox" aria-label="Select all rows" /></th><th>Name</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><input id="row-check" type="checkbox" aria-label="Select row" /></td><td>Ada Park</td></tr>
+            </tbody>
+          </table>
+          <div role="grid" aria-label="Cards" data-ks="sections/People:section/grid">
+            <div class="cards-row" role="row">
+              <div role="gridcell"><input id="card-check" type="checkbox" aria-label="Select card" /></div>
+              <div role="gridcell">Review queue</div>
+            </div>
+          </div>
+          <label data-ks="sections/People:section/remember"><input id="remember" type="checkbox" /> Remember me</label>
+        </section>
+        <section data-ks="sections/Filters:section">
+          <div role="group" aria-labelledby="range-label" data-ks="sections/Filters:section/range">
+            <span id="range-label" class="range-label">Last activity</span>
+            <input id="range-start" aria-label="Start date" />
+            <input id="range-end" aria-label="End date" />
+          </div>
+          <fieldset id="size" data-ks="sections/Filters:section/size">
+            <legend class="offscreen">Size</legend>
+            <label><input id="size-small" type="radio" name="size" value="small" /> Small</label>
+            <label><input id="size-large" type="radio" name="size" value="large" /> Large</label>
+          </fieldset>
+          <fieldset id="delivery" data-ks="sections/Filters:section/delivery">
+            <legend id="delivery-legend">Delivery</legend>
+            <label><input id="delivery-post" type="radio" name="delivery" value="post" /> By post</label>
+          </fieldset>
+        </section>
+        <section data-ks="sections/Faq:section">
+          <details id="faq-closed" data-ks="sections/Faq:section/closed"><summary id="question-closed">Do I need an account?</summary><p>No: the drafts stay on your machine.</p></details>
+          <details id="faq-open" open data-ks="sections/Faq:section/open"><summary id="question-open">What leaves my machine?</summary><p id="answer">Nothing you do not send.</p></details>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -4,8 +4,11 @@
 // Tailwind 4 (docs/spikes/07-tailwind-v4.md): `compile(css, { base, onDependency })`, then
 // `build(candidates)`. Its design system (`__unstable__loadDesignSystem`, when it exists) names the
 // classes that produce nothing (`candidatesToCss`), the prefix and the `--breakpoint-*` screens;
-// without it the classes come from the selectors in the output.
+// without it the classes come from the selectors in the output. Tailwind rewrites the `url()`s of
+// the sheets the entry imports (a font package's `@font-face`) to the entry's folder, and kitvas
+// inlines their files, since the built sheet is written far from them.
 
+import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 // One shared file at a time, not shared/index.ts: the worker process has no use for zod.
 import { loadDep } from '../../shared/deps/deps.ts';
@@ -14,6 +17,7 @@ import { KitvasError } from '../../shared/errors/errors.ts';
 import { isRecord } from '../../shared/values/guards.ts';
 import { parseTailwindFile, type TailwindTheme } from '../../shared/values/tailwind-file.ts';
 import { fileCandidates, looksLikeClass, probeRule, unbuiltClasses } from '../domain/candidates.ts';
+import { inlineUrls } from '../domain/style-blocks.ts';
 import type { UtilityInput } from '../ports/utility-css.ts';
 import {
   compileTailwind3,
@@ -32,7 +36,7 @@ type TailwindDesignSystem = {
 type TailwindNode = {
   compile(
     css: string,
-    options: { base: string; onDependency: (path: string) => void },
+    options: { base: string; onDependency: (path: string) => void; shouldRewriteUrls: boolean },
   ): Promise<TailwindCompiler>;
   __unstable__loadDesignSystem?: (
     css: string,
@@ -47,6 +51,14 @@ export type TailwindAnswer =
   | { ok: false; message: string };
 
 const NODE_PACKAGE = '@tailwindcss/node';
+
+const readBytes = (file: string): Uint8Array | undefined => {
+  try {
+    return readFileSync(file);
+  } catch {
+    return undefined;
+  }
+};
 
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
@@ -173,6 +185,7 @@ async function compileTailwind4(input: UtilityInput): Promise<TailwindAnswer> {
       onDependency: (path) => {
         files.add(path);
       },
+      shouldRewriteUrls: true,
     });
     const candidates = fileCandidates(input.sources, readText);
     const built = compiler.build(candidates);
@@ -180,7 +193,7 @@ async function compileTailwind4(input: UtilityInput): Promise<TailwindAnswer> {
     const design = typeof load === 'function' ? await load(css, { base }) : undefined;
     return {
       ok: true,
-      css: built,
+      css: inlineUrls(built, base, readBytes),
       unknown: unknownOf(design, candidates, built),
       files: [...files],
       theme: themeOf(design),

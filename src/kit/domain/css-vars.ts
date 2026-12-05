@@ -2,7 +2,7 @@
 
 import { nativeVariable, optionSelector, THEME_OPTION, themePathOf } from '../../shared/index.ts';
 import type { KitIssue } from './issues.ts';
-import type { FlatToken } from './tokens.ts';
+import type { ColorValue, FlatToken, ShadowLayer } from './tokens.ts';
 
 const kebab = (name: string): string =>
   name
@@ -36,6 +36,8 @@ export function unknownTokenVars(
     const named = new Set<string>();
     for (const use of text.matchAll(KIT_VAR_USE)) {
       const name = use[1] ?? '';
+      // A name that ends where an interpolation starts is built at run time: it is no name yet.
+      if (text.startsWith('${', use.index + use[0].length)) continue;
       if (known.has(name) || named.has(name)) continue;
       named.add(name);
       const meant = `--kit-${kebab(name.slice('--kit-'.length))}`;
@@ -45,10 +47,22 @@ export function unknownTokenVars(
   return found;
 }
 
-/** A custom property of the design system that a token may stand for: `--brand-ink`. */
-export const CSS_VAR_NAME = /^--[A-Za-z0-9_-]+$/;
+/**
+ * A custom property of the design system that a token may stand for, as its sheet writes it:
+ * `--brand-ink`, or `--brand-spacing-0\.5` with an escaped character.
+ */
+export const CSS_VAR_NAME = /^--(?:[A-Za-z0-9_-]|\\.)+$/;
 
-/** What a map may name: a custom property, or a theme path of Tailwind 3 (`theme(colors.primary)`). */
+/**
+ * The property a sheet's name declares, as the browser reads it back: the name without its
+ * escaping backslashes (`--brand-spacing-0\.5` is `--brand-spacing-0.5`).
+ */
+export const cssVarProperty = (name: string): string => name.replace(/\\(.)/g, '$1');
+
+/**
+ * What a map may name: a custom property, or a theme path of the utility framework
+ * (`theme(colors.primary)`).
+ */
 const isMapValue = (value: string): boolean =>
   CSS_VAR_NAME.test(value) || themePathOf(value) !== undefined;
 
@@ -56,23 +70,38 @@ const byte = (part: number): number => Math.round(part * 255);
 const hexPair = (part: number): string => byte(part).toString(16).padStart(2, '0');
 const quoteFamily = (name: string): string => (/^[A-Za-z-]+$/.test(name) ? name : `"${name}"`);
 
+function colorText({ components: [red, green, blue], alpha = 1 }: ColorValue): string {
+  if (alpha === 1) return `#${hexPair(red)}${hexPair(green)}${hexPair(blue)}`;
+  return `rgb(${byte(red)} ${byte(green)} ${byte(blue)} / ${alpha})`;
+}
+
+const measureText = (measure: { value: number; unit: string }): string =>
+  `${measure.value}${measure.unit}`;
+
+/** One layer as `box-shadow` writes it: `[inset] x y blur spread colour`. */
+const layerText = (layer: ShadowLayer): string =>
+  [
+    ...(layer.inset === true ? ['inset'] : []),
+    ...[layer.offsetX, layer.offsetY, layer.blur, layer.spread].map(measureText),
+    colorText(layer.color),
+  ].join(' ');
+
 export function formatTokenValue(token: FlatToken): string {
   switch (token.type) {
-    case 'color': {
-      const [red, green, blue] = token.value.components;
-      const alpha = token.value.alpha ?? 1;
-      if (alpha === 1) return `#${hexPair(red)}${hexPair(green)}${hexPair(blue)}`;
-      return `rgb(${byte(red)} ${byte(green)} ${byte(blue)} / ${alpha})`;
-    }
+    case 'color':
+      return colorText(token.value);
     case 'dimension':
-      return token.value.value === 0 ? '0' : `${token.value.value}${token.value.unit}`;
     case 'duration':
-      return `${token.value.value}${token.value.unit}`;
+      return measureText(token.value);
     case 'fontFamily':
       return [token.value].flat().map(quoteFamily).join(', ');
     case 'fontWeight':
     case 'number':
       return String(token.value);
+    case 'shadow':
+      return token.value.map(layerText).join(', ');
+    case 'cubicBezier':
+      return `cubic-bezier(${token.value.join(', ')})`;
   }
 }
 
@@ -93,11 +122,12 @@ const rule = (selector: string, lines: string[]): string[] =>
  * The kit's token sheet, the one every build and `kit css` write: the base under `:root`, then each
  * theme's tokens under its value of the option `theme` (`[data-opt-theme="dark"]`, ADR 0083).
  *
- * A token the map names follows the design system's own variable, `--kit-color-ink: var(--acme-ink);`,
- * so the system's theme stays the one source of the value; a name that is not a custom property is
- * ignored. Such a token is declared on the body too (`:root, body`): a `var()` is worked out on the
- * element that declares it, and a theme's attributes, which switch the system's variables, are on
- * the body. A theme's own value of a mapped token is declared on the body as well, or the body's
+ * A token the map names follows the design system's own variable, `--kit-color-ink: var(--acme-ink,
+ * #1a1a1a);`, so the system's theme stays the one source of the value; where the system has no such
+ * variable (a system that declares its own only inside its components) the token's value stands.
+ * A name that is not a custom property is ignored. Such a token is declared on the body too
+ * (`:root, body`): a `var()` is worked out on the element that declares it, and a theme's
+ * attributes, which switch the system's variables, are on the body. A theme's own value of a mapped token is declared on the body as well, or the body's
  * declaration would hide it there.
  */
 export function tokenSheet(kit: SheetTokens): string {
@@ -114,7 +144,9 @@ export function tokenSheet(kit: SheetTokens): string {
     ...rule(':root', free(kit.tokens).map(plain)),
     ...rule(
       ':root, body',
-      mapped(kit.tokens).map((token) => declare(token, `var(${native(token)})`)),
+      mapped(kit.tokens).map((token) =>
+        declare(token, `var(${native(token)}, ${formatTokenValue(token)})`),
+      ),
     ),
   ];
   for (const [id, tokens] of Object.entries(kit.themeTokens)) {

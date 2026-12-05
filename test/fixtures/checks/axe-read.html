@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>What axe says about symbols and focus guards</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      .chip { padding: 0 4px; background: #eeeeee; color: #333333; border-radius: 4px; }
+      .guard-fixed { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0.001; z-index: -1; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Log:main">
+        <!-- Symbols axe does not measure, on a flat ground. -->
+        <p data-ks="sections/Log:main/p">
+          Move with <code id="back" class="chip" data-ks="sections/Log:main/p/back">←</code> and
+          <code id="next" class="chip" data-ks="sections/Log:main/p/next">→</code>.
+        </p>
+        <!-- Focus guards a system's focus manager puts around its parts: empty, hidden, focusable, no box. -->
+        <div data-ks="sections/Toolbar:div">
+          <i tabindex="0" role="none" aria-hidden="true" data-ks="sections/Toolbar:i"></i>
+          <button type="button" data-ks="sections/Toolbar:button">Bold</button>
+        </div>
+        <i class="guard-fixed" tabindex="0" role="none" aria-hidden="true" data-ks="sections/Tabs:i"></i>
+        <!-- A real control inside a hidden region: not a guard. -->
+        <div aria-hidden="true" data-ks="sections/Panel:div">
+          <button type="button" data-ks="sections/Panel:button">Close</button>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

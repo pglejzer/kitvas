@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A page with no base</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+      dialog:modal {
+        inset-block-end: auto;
+        margin-block: 16px;
+        max-height: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="holder" style="--c-red: #ff0000;">
+        <span data-ks="Example:span">Text</span>
+      </div>
+    </div>
+    <script>
+      console.error('Invalid %s `%s` supplied to `%s`.', 'prop', 'size', 'Select');
+    </script>
+  </body>
+</html>

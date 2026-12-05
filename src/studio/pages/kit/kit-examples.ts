@@ -3,7 +3,8 @@
 // catalog when it is missing.
 
 import { extname } from 'node:path';
-import { type CatalogStamp, exampleKey } from '../../../render/index.ts';
+import { exampleKey } from '../../../kit/index.ts';
+import type { CatalogStamp } from '../../../render/index.ts';
 import type { Translate } from '../../../shared/index.ts';
 import { newChannel } from '../../security/token.ts';
 import type { LookView, OriginalEntry } from '../../views/kit-status.ts';
