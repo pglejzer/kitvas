@@ -4,11 +4,13 @@
 // kept from the framework's declarations), once it is drawn, and the copies are drawn again; a list
 // query announces each change. What its own view draws is not its content. A directive made on an
 // element of its content (`directed`) is given to it the same way, each time the copy is drawn
-// (`contained`). A list query holds an empty list from the start, as the framework's does. The
-// parts a copy keeps (`stand.queried`) are drawn off the page as its content (`apart`), and each
-// item its view reads for one reads that part's instance once its class keeps it (`keptBy`). Part
-// of the runtime's one script: `Emitter`, `changed`, `guarded`, `kept`, `shielded` and React's
-// functions are the runtime's.
+// (`contained`). A list query holds an empty list once its first inputs are given, as the framework's does. What a
+// copy is given that no slot of its view draws at the moment (the parts it keeps, `stand.queried`,
+// and what a slot inside an element its view does not draw now takes) is drawn off the page as its
+// content (`apart`): the framework's queries see all a component is given, drawn or not. Each item
+// its view reads for a part it keeps reads that part's instance once its class keeps it (`keptBy`).
+// Part of the runtime's one script: `Emitter`, `changed`, `guarded`, `kept`, `shielded`, `again`
+// and React's functions are the runtime's.
 
 /** The content queries' part of the class runtime's script. */
 export const QUERIES = `/**
@@ -83,20 +85,25 @@ function Projected({ of, children }) {
   return createElement(CONTENT.Provider, { value: [...outer, of] }, children);
 }
 
-/** What a slot of a copy's view draws, as the content of the copy's instance. */
+/** What a slot of a copy's view draws, as the content of the copy's instance; noted as drawn (apart). */
 export function projected(instance, value) {
-  return instance === null || value === undefined || value === null ? value : createElement(Projected, { of: instance }, value);
+  if (instance === null || value === undefined || value === null) return value;
+  kept.get(instance)?.slotted.add(value);
+  return createElement(Projected, { of: instance }, value);
 }
 
 /**
- * The parts a copy keeps, drawn off the page as the content of the copy's instance: their classes
- * start inside it and its content queries find them, though its view draws none of them.
+ * What a copy is given (its children, what each slot of its view takes) that no slot of its view
+ * drew in this drawing, drawn off the page as the content of the copy's instance: the classes of the
+ * parts there start inside it and its content queries find them. Once the view draws one in a slot,
+ * it stands there and no longer here.
  */
-export function apart(instance, children) {
+export function apart(instance, given) {
   const holder = kept.get(instance);
   if (holder === undefined || typeof document === 'undefined') return null;
+  const left = given.map((value, at) => (value === undefined || value === null || holder.slotted.has(value) ? null : createElement(Fragment, { key: at }, value)));
   holder.apart ??= document.createElement('div');
-  return createPortal(projected(instance, children), holder.apart);
+  return createPortal(createElement(Projected, { of: instance }, left), holder.apart);
 }
 
 /**
@@ -122,19 +129,28 @@ function lists(instance) {
     if (!first) instance[propertyName] ??= new Found();
 }
 
+/** True for the instance of a copy that has left the page. */
+const gone = (one) => kept.get(one)?.ended === true;
+
 /**
  * Gives the instance child to each of parents it is drawn in the content of (content) whose class
- * has a content query that asks for it; the copies are drawn again when one is given.
+ * has a content query that asks for it; the copies are drawn again when one is given. A part whose
+ * copy has left the page (one that stood off the page until a slot drew it) gives its place to the
+ * one found now. A first query that holds a part keeps it, and the one found now is that part
+ * drawn once more (again).
  */
 function found(child, parents, content) {
   for (const parent of parents) {
     if (!content.includes(parent)) continue;
     for (const { propertyName, first, predicate } of queriesOf(parent, '$queries')) {
       if (!asks(predicate, child)) continue;
-      if (first) parent[propertyName] ??= child;
-      else {
+      if (first) {
+        const before = parent[propertyName];
+        if (before === undefined || before === null || gone(before)) parent[propertyName] = child;
+        else again(child, before);
+      } else {
         const list = (parent[propertyName] ??= new Found());
-        list.push(child);
+        list.reset([...list.filter((one) => !gone(one)), child]);
         // What the class hears of the change may fail: what it sets is lost.
         guarded(() => list.notifyOnChanges());
       }

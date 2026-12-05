@@ -116,6 +116,7 @@ export function carriedImports(name: string, body: string): string[] {
     'outlet',
     'projected',
     'refer',
+    'templateOf',
     'useCarried',
     'write',
   ];

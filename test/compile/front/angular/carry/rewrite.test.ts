@@ -4,8 +4,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readModule } from '../../../../../src/compile/domain/front/angular/carry/module.ts';
 import {
   carriedClass,
+  itemOf,
   shapeOf,
 } from '../../../../../src/compile/domain/front/angular/carry/rewrite.ts';
 import { masked } from '../../../../../src/compile/domain/front/angular/carry/script.ts';
@@ -64,4 +66,53 @@ test("a hook's steps keep its names for the later steps, and it does not settle"
     carried,
     /_grow\(\) \{\n {4}this\._size \+= 1;\n {4}this\._items\.push\(1\);\n {2}\}/,
   );
+});
+
+/**
+ * A bud keeps the one made last in a static member of its own; the branch that draws a bud for each
+ * item writes the item on that one. A twig keeps its last one too, and nothing writes on it; a
+ * stem is written on through a member no constructor fills with the one made.
+ */
+const GROVE = readModule(
+  [
+    'class TinyBud {',
+    '  static newest = null;',
+    '  item;',
+    '  constructor() {',
+    '    TinyBud.newest = this;',
+    '  }',
+    '}',
+    'class TinyTwig {',
+    '  static newest = null;',
+    '  constructor() {',
+    '    TinyTwig.newest = this;',
+    '  }',
+    '}',
+    'class TinyStem {',
+    '  static first = null;',
+    '}',
+    'class TinyBranch {',
+    '  _grow(item, at) {',
+    '    this._place.createEmbeddedView(this._template, { $implicit: item }, at);',
+    '    if (TinyBud.newest) {',
+    '      TinyBud.newest.item = item;',
+    '    }',
+    '    TinyStem.first.item = item;',
+    '    if (TinyTwig.newest.item === item) this._same = true;',
+    '  }',
+    '}',
+    '',
+  ].join('\n'),
+);
+
+// Failed while nothing read what a parent's code writes on the part it made last: the copy's parts,
+// drawn from its children, never got the item their views are drawn for.
+test('the member a class takes its item in is the one code of its module writes on the instance the class keeps as made last', () => {
+  assert.equal(itemOf(GROVE, 'TinyBud'), 'item');
+});
+
+test('a class nothing writes on, or one written on through a member its constructor does not fill with itself, takes no item', () => {
+  assert.equal(itemOf(GROVE, 'TinyTwig'), undefined);
+  assert.equal(itemOf(GROVE, 'TinyStem'), undefined);
+  assert.equal(itemOf(GROVE, 'TinyBranch'), undefined);
 });

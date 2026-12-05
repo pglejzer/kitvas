@@ -1,0 +1,45 @@
+// The framework's own stand-ins of `framework.js` (`carry/framework.ts`), run as the kit runs them,
+// on a runtime that holds only the token a stand-in is made of.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  CARRIED_NAMES,
+  frameworkText,
+} from '../../../../../src/compile/domain/front/angular/carry/framework.ts';
+
+const asModule = (text: string): string =>
+  `data:text/javascript;base64,${Buffer.from(text).toString('base64')}`;
+
+/** The text of `framework.js` on a runtime whose token keeps its factory and whose other names are empty. */
+function frameworkOnBareRuntime(): string {
+  const names =
+    /^import \{ ([^}]*) \} from/m.exec(frameworkText('runtime'))?.[1]?.split(', ') ?? [];
+  const runtime = names.map((name) =>
+    name === 'Token'
+      ? 'export class Token { constructor(description, options) { this.factory = options?.factory; } }'
+      : `export const ${name} = undefined;`,
+  );
+  return frameworkText(asModule(runtime.join('\n')));
+}
+
+interface Differs {
+  factory: () => {
+    find: (list: unknown[]) => {
+      create: (track?: unknown) => { diff: (list: unknown[]) => unknown };
+    };
+  };
+}
+
+// Failed while the framework's differs were not carried: a class that asked for them lost that
+// field and the differ it makes of them, and its later read of the differ, outside any step, threw
+// on the page.
+test("the framework's differs are carried: a differ made of them reports no change in any list", async () => {
+  assert.ok(CARRIED_NAMES.has('IterableDiffers'));
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as { IterableDiffers: Differs };
+  const differ = loaded.IterableDiffers.factory()
+    .find([])
+    .create((_at: number, item: unknown) => item);
+  assert.equal(differ.diff([]), null);
+  assert.equal(differ.diff(['one', 'two', 'three']), null);
+});

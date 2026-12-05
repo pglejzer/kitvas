@@ -53,9 +53,17 @@ export function sharedFiles(provided: (Placed & { call: boolean })[]): CarriedFi
 
 /**
  * The text of a component's own carried file: its class (`made`), the classes of the package its
- * class names (`parts`), and the directives its view makes, by their class's name.
+ * class names (`parts`), the directives its view makes, by their class's name, and, for one that
+ * draws a part for each item of a list (`stand.defines`), the input it is given the list by
+ * (`list`): the class runtime gives each part drawn in it its item.
  */
-export function carriedText(made: Placed, parts: Placed[], directives: Placed[]): string {
+export function carriedText(
+  made: Placed,
+  parts: Placed[],
+  directives: Placed[],
+  list: string | undefined,
+): string {
+  const items = list === undefined ? '' : `, items: ${JSON.stringify(list)}`;
   const own = `components/${made.name}.carried.js`;
   const taken = (one: Placed, local: string): string =>
     `import { ${one.name} as ${local} } from '${relative(own, one.path)}';`;
@@ -68,7 +76,7 @@ export function carriedText(made: Placed, parts: Placed[], directives: Placed[])
     `import { hooks } from '${relative(own, FRAMEWORK_PATH)}';`,
     `import { providers } from '${relative(own, ROOT_PATH)}';`,
     '',
-    `export default { make: () => new Made(), hooks, providers, parts: [${parts.map((_part, at) => `$part${at}`).join(', ')}], directives: { ${directed.join(', ')} } };`,
+    `export default { make: () => new Made(), hooks, providers, parts: [${parts.map((_part, at) => `$part${at}`).join(', ')}], directives: { ${directed.join(', ')} }${items} };`,
     '',
   ].join('\n');
 }

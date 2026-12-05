@@ -18,6 +18,7 @@ const STAND_INS: Record<string, string> = {
   Injector: 'INJECTOR',
   ElementRef: 'HOST',
   ChangeDetectorRef: 'REDRAW',
+  HOST_TAG_NAME: 'TAG',
   DOCUMENT: 'PAGE',
   TemplateRef: 'TEMPLATE',
   ViewContainerRef: 'PLACE',
@@ -45,7 +46,9 @@ export const HOOKS = {
  * given, what runs after
  * the next drawing (a function, or its phases in order, each given what the one before returned)
  * once the drawing is done, a throw ending only that work as the framework's does, two functions
- * that only pass on, and a forward reference, worked out where it is read.
+ * that only pass on, a forward reference, worked out where it is read, and its differs of a list,
+ * whose differ reports no change: a copy draws its parts from what it is given, never by its
+ * class's code from a list's changes.
  */
 const OWN = [
   "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
@@ -57,6 +60,7 @@ const OWN = [
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',
   'export const untracked = (read) => read();',
+  "export const IterableDiffers = new Token('IterableDiffers', { factory: () => ({ find: () => ({ create: () => ({ diff: () => null }) }) }) });",
 ];
 
 /** Every name of the framework `framework.js` offers. */

@@ -12,7 +12,10 @@
 import { ANSWERS } from './answers.ts';
 import { DIRECTIVES } from './directives.ts';
 import { ELEMENT } from './element.ts';
+import { INPUTS } from './inputs.ts';
+import { ITEMS } from './items.ts';
 import { QUERIES } from './queries.ts';
+import { REDRAWS } from './redraws.ts';
 import { TEMPLATES } from './templates.ts';
 import { VALUES } from './values.ts';
 import { VIEW_QUERIES } from './view-queries.ts';
@@ -22,7 +25,7 @@ import { VIEW_QUERIES } from './view-queries.ts';
 const HEAD = [
   '// Written by the compiler on every run; do not edit.',
   "import { Fragment, cloneElement, createContext, createElement, isValidElement, useContext, useLayoutEffect, useRef, useState } from 'react';",
-  "import { createPortal } from 'react-dom';",
+  "import { createPortal, flushSync } from 'react-dom';",
 ];
 
 /** The class runtime's script, written once into a kit whose copies carry a class. */
@@ -152,10 +155,16 @@ export class HOST {
     this.nativeElement = nativeElement;
   }
 }
+/** The tag of that element, in small letters. */
+export const TAG = new Token('tag');
 /** The handle that draws a copy again, and its page. */
 export const REDRAW = new Token('redraw');
 export const PAGE = new Token('page');
-/** The framework's template, which a view query asks for, and the place a class's views are drawn in. */
+/**
+ * The framework's template: a view query that asks for it gets the template of its copy's view, a
+ * class that asks for it as it starts the template it stands on (partOf). And the place a class's
+ * views are drawn in.
+ */
 export const TEMPLATE = new Token('template');
 export const PLACE = new Token('place');
 
@@ -164,19 +173,7 @@ const later = (work) => {
   Promise.resolve().then(work);
 };
 
-/** Each copy that carries a class: drawn again once carried code changes something. */
-const holders = new Set();
-let drawing = false;
-let queued = false;
-function changed() {
-  if (drawing || queued) return;
-  queued = true;
-  later(() => {
-    queued = false;
-    for (const holder of holders) holder.redraw();
-  });
-}
-const HANDLE = { markForCheck: changed, detectChanges: changed, detach() {}, reattach() {}, checkNoChanges() {} };
+${REDRAWS}
 
 /** How the root makes what it gives, by token; what it made; what it is making. */
 const offers = new Map();
@@ -284,9 +281,11 @@ export function reach(token, options) {
   if (token === $absent) return missing(options);
   if (token === INJECTOR) return injectorOf(context);
   if (token === HOST) return context.host ?? missing(options);
+  if (token === TAG) return context.host?.nativeElement.tagName.toLowerCase() ?? missing(options);
   if (token === REDRAW) return context === ROOT ? missing(options) : HANDLE;
   if (token === PAGE) return typeof document === 'undefined' ? missing(options) : document;
   if (token === PLACE) return context === ROOT ? missing(options) : (context.place ??= placeOf());
+  if (token === TEMPLATE) return context === ROOT ? missing(options) : partOf(context.holder);
   for (const parent of context.parents ?? []) {
     if (typeof token === 'function' && parent instanceof token) return parent;
     const given = declared(parent, token);
@@ -346,49 +345,19 @@ function run(instance, name, args) {
   if (typeof hook === 'function') guarded(() => hook.apply(instance, args));
 }
 
-/**
- * The copy's props given to the instance (a copy as its drawn instance, drawnCopy), each that changed, then the changes
- * hook, and at a later drawing the check hook. A prop never takes the place of a method of its class (the copy's own prop of its open state may share one's name).
- */
-function giveInputs(holder, inputs, first) {
-  const changes = {};
-  for (const [name, value] of Object.entries(inputs).map(([key, given]) => [key, drawnCopy(given)])) {
-    if (value === undefined || (!first && Object.is(holder.last[name], value))) continue;
-    changes[name] = { previousValue: holder.last[name], currentValue: value, firstChange: first, isFirstChange: () => first };
-    holder.last[name] = value;
-    guarded(() => {
-      const instance = holder.instance;
-      const member = instance[name];
-      if (typeof member === 'function' && SET in member) member[SET](value);
-      else if (typeof member !== 'function' || Object.hasOwn(instance, name)) instance[name] = value;
-    });
-  }
-  if (Object.keys(changes).length > 0) run(holder.instance, holder.carried.hooks.changes, [changes]);
-  if (!first) run(holder.instance, holder.carried.hooks.check, []);
-}
+${INPUTS}
 
-/** Each output of the instance (or a model's change) handed the copy's callback prop. */
-function connect(instance, events) {
-  for (const [name, callback] of Object.entries(events)) {
-    guarded(() => {
-      const own = instance[name];
-      const model = name.endsWith('Change') ? instance[name.slice(0, -6)] : undefined;
-      if (own instanceof Emitter) own[TO] = callback;
-      else if (typeof model === 'function' && TO in model) model[TO] = callback;
-    });
-  }
-}
+${ITEMS}
 
 function started(carried, element, inputs, redraw, parents) {
   const host = element === null ? null : new HOST(element);
-  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, directives: [], within: new Set(), view: null, drawers: new Set() };
+  const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set() };
   register(carried.providers);
   const before = context;
-  const own = { host, effects: holder.effects, parents, place: null };
+  const own = { host, effects: holder.effects, parents, place: null, holder };
   context = own;
   try {
-    const instance = carried.make();
-    lists(instance);
+    const instance = itemed(carried.make());
     $settle(instance);
     holder.line = [instance, ...parents];
     kept.set(instance, holder);
@@ -403,6 +372,8 @@ function started(carried, element, inputs, redraw, parents) {
   holder.place = own.place;
   if (holder.instance === null) return holder;
   giveInputs(holder, inputs, true);
+  // A list query holds its list once the first inputs are given, as the framework's does: a setter that waits for the list starts nothing before the class has started.
+  guarded(() => lists(holder.instance));
   for (const hook of [...carried.hooks.start, carried.hooks.check]) run(holder.instance, hook, []);
   return holder;
 }
@@ -433,14 +404,14 @@ function arrive() {
  * copy draws again with what it draws inside, so each part's class is made after its parent's.
  * Where nothing is drawn (no window: a server's render) it is made on the first render, its host
  * what the document there gives. Each render gives it the props that changed and hands its outputs
- * the callbacks, and after it its view queries find what its view marks (refreshView); as the copy
- * ends, its end hook runs. Null until it is made, and when it could not start.
+ * the callbacks (giveInputs, connect), and after it its view queries find what its view marks
+ * (refreshView); as the copy ends, its end hook runs. Null until it is made, and when it could not start.
  */
 export function useCarried(carried, tag, inputs, events) {
   const [, setTick] = useState(0);
   const own = useRef(null);
   const drawn = useRef(null);
-  drawing = true;
+  began();
   const parents = useContext(PARENTS);
   const content = useContext(CONTENT);
   const start = (element) => started(carried, element, inputs, () => setTick((tick) => tick + 1), parents);
@@ -448,6 +419,8 @@ export function useCarried(carried, tag, inputs, events) {
     if (typeof window === 'undefined') own.current = start(typeof document === 'undefined' ? null : document.createElement(tag));
   } else if (own.current.instance !== null) giveInputs(own.current, inputs, false);
   const holder = own.current;
+  // What the slots of its view draw is noted anew at each drawing (projected).
+  holder?.slotted.clear();
   unmade = holder === null ? drawn : null;
   if (holder !== null && holder.instance !== null) connect(holder.instance, events);
   useLayoutEffect(() => {
@@ -483,6 +456,8 @@ export function useCarried(carried, tag, inputs, events) {
     holders.add(made);
     return () => {
       holders.delete(made);
+      // A query that holds its instance gives its place to the next part it finds (gone).
+      made.ended = true;
       if (made.instance !== null) run(made.instance, carried.hooks.end, []);
     };
   }, []);

@@ -3,8 +3,8 @@
 // alone first and its class is made on it; the parts drawn inside it then find the copy's instance
 // as their parent, and what the class's code writes on it stays as the copy draws again. A copy
 // given to another as a prop stands for its instance drawn on the page. Part of the runtime's one
-// script: `PARENTS`, `kept`, `instances`, `holders`, `unmade`, `keepClasses` and `noted` are the
-// runtime's.
+// script: `PARENTS`, `kept`, `instances`, `holders`, `unmade`, `keepClasses`, `noted` and
+// `drawnElsewhere` are the runtime's.
 
 /** The copy's element, a part of the class runtime's script. */
 export const ELEMENT = `/**
@@ -22,16 +22,18 @@ function drawnCopy(value) {
 /**
  * The copy's element: the parts drawn inside it find the copy's instance as a parent. While its
  * class waits for it (unmade), the element alone, with nothing inside: a part's class is made
- * after its parent's.
+ * after its parent's. A part on a template (partOf) stands whole where its template is drawn, and
+ * while it is drawn there (drawnElsewhere), nothing stands here.
  */
 export function asParent(instance, element) {
   const holder = instance === null ? undefined : kept.get(instance);
   if (holder === undefined)
     return unmade === null ? element : createElement(PARENTS.Provider, { value: [] }, cloneElement(element, { ref: unmade }, null));
   holder.forward = element.props.ref ?? null;
-  // What its view draws: what a template of that view draws somewhere else (Drawn).
-  holder.view = element.props.children;
-  return createElement(PARENTS.Provider, { value: holder.line }, cloneElement(element, { ref: attacher(holder) }));
+  const own = cloneElement(element, { ref: attacher(holder) });
+  // What a template draws somewhere else (Drawn): what its view draws, or the whole part on a template.
+  holder.view = holder.template === undefined ? element.props.children : own;
+  return drawnElsewhere(holder) ? null : createElement(PARENTS.Provider, { value: holder.line }, own);
 }
 
 /**

@@ -99,7 +99,7 @@ test('a copy that makes its class and keeps the parts it is given draws them off
     view,
     /^ {2}const \$kept = keptBy\(\$made, "_tabs", partsIn\(children, TinyTab\)\.map\(/m,
   );
-  assert.match(view, /^ {4}apart\(\$made, children\),$/m);
+  assert.match(view, /^ {4}apart\(\$made, \[children\]\),$/m);
 });
 
 test("the kit gets each carried class with its types, the runtime with its types, and the package's carried code", () => {

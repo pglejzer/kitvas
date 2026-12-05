@@ -1,8 +1,9 @@
 // What a copy that makes its class reads of a member that is null where its component stands
 // alone, in a real page: an optional inject of a token no root provider gives, which a provider the
 // kit carries does give there. A binding that calls a method of it is worked out on the instance,
-// so an input of a nested component bound to it follows what the class's code sets. Needs Chrome,
-// Edge or Chromium; skips when none starts. The package, the classes and their names are invented.
+// so an input of a nested component bound to it follows what the class's code sets. And a class
+// that asks for the tag of its host gets the tag its copy draws. Needs Chrome, Edge or Chromium;
+// skips when none starts. The packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -97,4 +98,51 @@ test('an input of a nested component bound to a call on a member that is null st
   const watch = await drawLive(page, compiled, 'TinyWatch', { ...first, code: '<TinyWatch />' });
   // The tick of the step its class moved to, by the clock the carried provider gives.
   assert.match(watch, /<i [^>]*data-at="40"/, watch);
+});
+
+/**
+ * A pill that stands as one of two tags, and whose class works out from the tag of its host whether
+ * it is the plain one, then says so on its element.
+ */
+const PILL = packageOf(
+  'wd-pill',
+  [
+    "import * as i0 from '@tiny/core';",
+    "import { ElementRef, HOST_TAG_NAME, inject } from '@tiny/core';",
+    declaration(
+      'class TinyPill',
+      'Component',
+      drawn(
+        'wd-pill, wd-plain-pill',
+        '<span class="wd-pill-text" [attr.data-size]="_size()"><ng-content></ng-content></span>',
+      ),
+      [
+        '_element = inject(ElementRef);',
+        '_tagName = inject(HOST_TAG_NAME);',
+        '_plain = false;',
+        'ngOnInit() {',
+        "  this._plain = this._tagName.toLowerCase() === 'wd-plain-pill';",
+        "  this._element.nativeElement.setAttribute('data-plain', String(this._plain));",
+        '}',
+        '_size() {',
+        '  const size = 1;',
+        '  return size;',
+        '}',
+      ],
+    ),
+  ],
+  ['TinyPill'],
+);
+
+// Failed while nothing gave a class the tag of its host: the member was lost, the step that read
+// it failed, and what the class works out from its tag was lost with it.
+test('a class that asks for the tag of its host gets the tag its copy draws', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(irOfPackage(PILL), noValues);
+  const [first] = componentOf(compiled, 'TinyPill').examples;
+  assert.ok(first, 'TinyPill has an example');
+  const code = '<TinyPill tag="wd-plain-pill">Plain</TinyPill>';
+  const pill = await drawLive(page, compiled, 'TinyPill', { ...first, code });
+  assert.match(pill, /<wd-plain-pill[^>]* data-plain="true"/, pill);
 });

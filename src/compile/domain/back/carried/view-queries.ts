@@ -35,12 +35,15 @@ export function refer(instance, name) {
   };
 }
 
+/** Two elements in the page's order. */
+const inPage = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+
 /** The elements of the holder's view the name marks that are on the page, in the page's order. */
 function marked(holder, name) {
   const nodes = holder.refs.get(name);
   if (nodes === undefined) return [];
   for (const node of nodes) if (!node.isConnected) nodes.delete(node);
-  return [...nodes].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  return [...nodes].sort(inPage);
 }
 
 /**
@@ -93,7 +96,8 @@ function refreshView(holder) {
 
 /**
  * Gives the instance child to the view queries that ask for it of the copy whose own view draws it:
- * the nearest it stands in that it is not drawn in the content of.
+ * the nearest it stands in that it is not drawn in the content of. A list holds it in the page's
+ * order of their elements, as the framework lists a view's: one drawn later may stand before.
  */
 function viewed(child, parents, content) {
   const parent = parents.find((one) => !content.includes(one));
@@ -101,7 +105,10 @@ function viewed(child, parents, content) {
   for (const { propertyName, first, predicate } of queriesOf(parent, '$viewQueries')) {
     if (Array.isArray(predicate) || !asks(predicate, child)) continue;
     if (first) parent[propertyName] ??= child;
-    else (parent[propertyName] ??= new Found()).push(child);
+    else {
+      const list = (parent[propertyName] ??= new Found());
+      list.reset([...list, child].sort((a, b) => inPage(kept.get(a).ref.nativeElement, kept.get(b).ref.nativeElement)));
+    }
     changed();
   }
 }`;

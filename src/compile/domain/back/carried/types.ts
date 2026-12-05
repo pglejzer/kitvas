@@ -24,14 +24,23 @@ export declare function useCarried(
   events: Record<string, unknown>,
 ): object | null;
 
-/** The copy's element: each part drawn inside it finds the copy's instance as a parent. */
-export declare function asParent(instance: object | null, element: ReactElement): ReactElement;
+/**
+ * The copy's element: each part drawn inside it finds the copy's instance as a parent. Null for a
+ * part on a template while its template is drawn somewhere else.
+ */
+export declare function asParent(
+  instance: object | null,
+  element: ReactElement,
+): ReactElement | null;
 
 /** What a slot of a copy's view draws, as the content of the copy's instance. */
 export declare function projected(instance: object | null, value: ReactNode): ReactNode;
 
-/** The parts a copy keeps, drawn off the page as the content of the copy's instance. */
-export declare function apart(instance: object | null, children: ReactNode): ReactNode;
+/** What a copy is given that no slot of its view drew, drawn off the page as its content. */
+export declare function apart(instance: object | null, given: ReactNode[]): ReactNode;
+
+/** What an outlet draws of the value it is given: the template an object holds, or the value. */
+export declare function templateOf(value: unknown): unknown;
 
 /** The items a copy reads for the parts it keeps: each reads its part's instance once its class keeps it. */
 export declare function keptBy<T>(instance: object | null, member: string, items: T[]): T[];

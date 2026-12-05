@@ -1,8 +1,9 @@
 // What the framework hands a carried class and when it calls it, in a real page: the injector a
 // class asks for as it is made reaches later, from where the class was made, what the class could
-// reach then; the check hook runs after the start hook and again at each later drawing; and a copy
-// that, open, draws a panel in place of its element still has its class made. Needs Chrome, Edge
-// or Chromium; skips when none starts. The packages, the classes and their names are invented.
+// reach then; the check hook runs after the start hook and again at each later drawing; a check of
+// its view the class asks for draws at once; and a copy that, open, draws a panel in place of its
+// element still has its class made. Needs Chrome, Edge or Chromium; skips when none starts. The
+// packages, the classes and their names are invented.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -162,6 +163,60 @@ test('the check hook runs after the start hook, and again when the copy draws ag
   const dial = await live(page, ir, 'TinyDial', '<TinyDial />');
   assert.match(dial, /<wd-dial[^>]* data-order="start,check,"/, dial);
   assert.match(dial, /<wd-dial[^>]* data-again="true"/, dial);
+});
+
+// Failed while the check a class asked for waited until its code had run, and a view query listed
+// what its view drew in the order it was drawn: the list still missed what the check drew, then held
+// it last, so a slider that draws its first thumb only once it knows it has two placed both on one.
+test("a check of its view the class asks for draws at once, and a view query lists what it finds in the view's order", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const ir = irOfPackage(
+    packageOf(
+      'wd-pair',
+      [
+        "import * as i0 from '@tiny/core';",
+        "import { ChangeDetectorRef, ElementRef, inject } from '@tiny/core';",
+        declaration(
+          'class TinyKnob',
+          'Directive',
+          ['selector: "[wd-knob]"', 'inputs: { at: ["wdKnobAt", "at"] }'],
+          ['at = 0;'],
+        ),
+        declaration(
+          'class TinyPair',
+          'Component',
+          [
+            ...drawn(
+              'wd-pair',
+              '@if (_isTwo()) {<i class="wd-pair-knob" wd-knob [wdKnobAt]="1"></i>}<i class="wd-pair-knob" wd-knob [wdKnobAt]="2" [attr.data-at]="_at()"></i>',
+            ),
+            'viewQueries: [{ propertyName: "_knobs", predicate: TinyKnob, descendants: true }]',
+          ],
+          [
+            '_host = inject(ElementRef).nativeElement;',
+            '_redraw = inject(ChangeDetectorRef);',
+            '_knobs;',
+            '_two = false;',
+            // Once drawn it learns it has two knobs, asks for a check and writes the knobs it finds.
+            'ngAfterViewInit() {',
+            '  this._two = true;',
+            '  this._redraw.detectChanges();',
+            "  this._host.setAttribute('data-knobs', this._knobs.map((knob) => knob.at).join(','));",
+            '}',
+            '_isTwo() {',
+            '  const two = this._two;',
+            '  return two;',
+            '}',
+            ...AT,
+          ],
+        ),
+      ],
+      ['TinyKnob', 'TinyPair'],
+    ),
+  );
+  const pair = await live(page, ir, 'TinyPair', '<TinyPair />');
+  assert.match(pair, /<wd-pair[^>]* data-knobs="1,2"/, pair);
 });
 
 // Failed before the class of such a copy was made on a detached element: no element of its own was

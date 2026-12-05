@@ -137,6 +137,32 @@ export function writtenIn(modules: Module[]): Set<string> {
   );
 }
 
+const UNBOUND = String.raw`(?<![\p{ID_Continue}$.])`;
+/** A class keeps an instance of it in a static member of its own: `Class.member = this`. */
+const KEEPS = new RegExp(String.raw`${UNBOUND}(${ID})\s*\.\s*(${ID})\s*=\s*this\b`, 'gu');
+/** A member written on what a class keeps in a static member: `Class.member.name = …`. */
+const ON_KEPT = new RegExp(
+  String.raw`${UNBOUND}(${ID})\s*\.\s*(${ID})\s*\.\s*(${ID})\s*=(?![=>])`,
+  'gu',
+);
+
+/**
+ * The member the class `name` of `module` takes the item it is drawn for in: the class keeps the
+ * instance of it made last in a static member (its own code writes `this` there), and code of the
+ * module writes that member on the one kept, as a parent does right after it makes the view of a
+ * part for an item of its list. Undefined when no code does.
+ */
+export function itemOf(module: Module, name: string): string | undefined {
+  const own = module.declared.get(name)?.code ?? '';
+  const keeps = new Set(
+    [...own.matchAll(KEEPS)].flatMap(([, on, member = '']) => (on === name ? [member] : [])),
+  );
+  for (const { code } of module.declared.values())
+    for (const [, on, kept = '', member] of code.matchAll(ON_KEPT))
+      if (on === name && keeps.has(kept)) return member;
+  return undefined;
+}
+
 const READ_ON_THIS = new RegExp(String.raw`\bthis\s*\.\s*(${ID})`, 'gu');
 
 /**

@@ -38,6 +38,7 @@ import {
   effectsIn,
   givenIn,
   inputsIn,
+  itemOf,
   queriedIn,
   readsIn,
   type Shaped,
@@ -372,11 +373,15 @@ export function carriedOf(
       return `${one.keyword} ${one.name}${one.text === '' ? '' : ` = $value(() => (${one.text}))`};`;
     if (unsettled(one)) return `const ${one.name} = $absent;`;
     const { chain } = chainOf(key, one);
-    return carriedClass(
+    const text = carriedClass(
       one.text,
       chain.map(({ shaped }) => shaped),
       EXTENDS.test(one.code),
     );
+    // The member a part takes its item in is named on its class: the class runtime writes it there.
+    const module = readOf(key)?.module;
+    const item = module === undefined ? undefined : itemOf(module, one.name);
+    return item === undefined ? text : `${text}\n${one.name}.$item = ${JSON.stringify(item)};`;
   };
   for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
     const { key, name } = next;
@@ -461,7 +466,8 @@ export function carriedOf(
         name,
         path: pathOf(key),
       }));
-      const text = carriedText(placed(component), named.map(placed), makes);
+      const list = component.stand.defines?.data;
+      const text = carriedText(placed(component), named.map(placed), makes, list);
       const own = { members, text, parts: named.map((part) => part.name) };
       return {
         ...component,
