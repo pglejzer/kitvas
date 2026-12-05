@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-04. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 137 fixed (in group 00 and in no count below; all committed), and the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-05. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 157 fixed (in group 00 and in no count below; all committed), and the 3 known from before.
 
 Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. Nothing was moved, shortened or deleted there; only the ids were added to the headings. This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -25,7 +25,7 @@ Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where
 
 | Group | Findings | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- |
-| 00 Baseline, existing fixes and benchmarks | 0 (137 fixed, 3 known) | | | | |
+| 00 Baseline, existing fixes and benchmarks | 0 (157 fixed, 3 known) | | | | |
 | 01 Critical engine and security | 2 | 1 | 1 | | |
 | 02 Universal component IR and kit contract | 5 | 1 | 4 | | |
 | 03 Cross-framework compiler and learning engine | 8 | 4 | 1 | 2 | 1 |
@@ -240,6 +240,26 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-180 | Markup HTML refuses in a table part, a part with no element, the states file and a focus move are told right (ADR 0129) |
 | KB-181 | The package run starts an Angular that needs a zone library: the starter tells it to run without one |
 | KB-182 | A content query finds a part by its own class or the token it gives, never by a class it only extends (ADR 0131) |
+| KB-183 | The run keeps a component's sheet after the framework drops it |
+| KB-184 | A part found by its class is read on the element its opening drew, never on a tip the walk drew |
+| KB-185 | A part its parent's code makes holds no label in its example |
+| KB-186 | A directive on a template has no tag of its own |
+| KB-187 | A part its parent shows once an input is true stands in that parent given the input |
+| KB-188 | The copy of an example the run held whole stands in the parts the run stood it in (ADR 0132) |
+| KB-189 | The copy of a part of two forms takes the attribute that chooses its other form as a prop (ADR 0132) |
+| KB-190 | A content query finds a part given to a slot the view draws only once the query holds it (ADR 0133) |
+| KB-191 | A part on a template a copy keeps is drawn where an outlet is given it (ADR 0133) |
+| KB-192 | A class that asks for its host's tag gets the tag its copy draws (ADR 0133) |
+| KB-193 | The framework's differs of a list are carried |
+| KB-194 | Parts drawn for each item of a list take the next item, and a list query's list is made after the first inputs (ADR 0134) |
+| KB-195 | The copy of a parent that draws a part for each item of a list is given the list (ADR 0134) |
+| KB-196 | Table parts stand in the table's own tag, and a row's definition keeps its row (ADR 0132) |
+| KB-197 | The judge keeps a kept state's scroll when it swaps the state in |
+| KB-198 | A check of its view the class asks for draws at once, and a view query lists in the page's order (ADR 0135) |
+| KB-199 | Each window of the run's walk after the first mounts the examples at rest anew (ADR 0136) |
+| KB-200 | A part a definition draws stands in its parent on the definition, with what the parent's code wrote on it (ADR 0132) |
+| KB-201 | A part only another component's view draws is compared as that view's example (ADR 0132) |
+| KB-202 | A part that stands for a table's column draws the cell it is asked for (ADR 0132) |
 
 **Acceptance.**
 1. The eight fixes are committed with their tests green in the gate (the commit waits for the owner's word).

@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-04):** 53 open · 137 fixed · 3 known from before.
+**Count (2026-12-05):** 53 open · 157 fixed · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -1718,7 +1718,7 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Seen:** 2026-12-04, plan 45, the bare compile of older Angular Material majors: on 20 and 19 the package's run refused every example (`NG0908: In this configuration Angular requires Zone.js`), so only 29 of 103 components were compared.
 - **Cause:** the run's page loads no zone library. Angular 21 and later run without one by default; 20 and older need to be told so.
 - **Fix (plan 45):** the starter asks the framework to run without a zone library through the call it has for that (the stable one, or the early one of older versions); a framework with neither starts as it does. Angular 20 then reached 79 of 103 and 19 reached 72 of 103; 22 is unchanged.
-- **Closed:** committed bfcdf17 (2026-12-04). Test: "a framework that can run with no zone library is told to, by the call it has for it" in `test/client/starters/angular.test.ts`.
+- **Closed:** committed bfcdf17 (2026-12-04). Test: "a framework that can run with no zone library is told to, by the call it has for it" in `test/client/starters/angular-mount.test.ts`.
 
 ### KB-182 · A content query finds a part by a class the part only extends (fixed 2026-12-04)
 
@@ -1726,6 +1726,146 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Cause:** the class runtime gave a part to a query that asks for a class the part's class extends. The framework does not, unless the part gives itself as that class (Material 22 does so for the sidenav's content, 21 does not).
 - **Fix (plan 45, ADR 0131):** a query that asks for a class finds a part whose own class is that class, or whose own providers give it as the part. Angular Material 22 is unchanged (103 of 103, the whole kit 149 of 181).
 - **Closed:** committed bfcdf17 (2026-12-04). Test: "a content query finds what the copy is given, never what its own view draws; a base class's list query starts empty" in `test/compile/back/carried/live-host.test.ts`.
+
+### KB-183 · The run reads a component's sheet after the framework dropped it (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a snack bar's text was gone by the end of the run.
+- **Cause:** the framework drops a component's sheet with the component, and the run read the sheets at its end.
+- **Fix (plan 45):** the starter keeps the sheets (`client/starters/angular.ts`, `start`).
+- **Closed:** committed 84f27d8 (2026-12-05). Test: "the sheet of a component that is gone by the end of the run is kept" in `test/checks/reference/live-opened-by-code.test.ts`.
+
+### KB-184 · A part found by its class is read again on a tip the walk drew (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a part found by its class in what opening drew was read again on a tip the walk drew.
+- **Cause:** the part was found by its class each time, so a second element of that class was read.
+- **Fix (plan 45):** the starter's `openedPart` marks the part with the opened mark and reads it by that mark.
+- **Closed:** committed 84f27d8 (2026-12-05). Test: "a part found by its class is read on the element its opening drew, never on a tip the walk drew" in `test/checks/reference/live-opened-walked.test.ts`.
+
+### KB-185 · A part its parent's code makes held its label in its example (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a part its parent's code makes held its label in its example.
+- **Cause:** the example gave the part a label the parent's code makes.
+- **Fix (plan 45):** the part holds none (`back/examples.ts`).
+- **Closed:** committed 5c0e8de (2026-12-05). Test: "a part its parent makes with no content holds none in its example either" in `test/compile/back/examples-drawn-by-parent.test.ts`.
+
+### KB-186 · A directive on a template took its host's tag (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a directive on a framework template had the tag of its host.
+- **Cause:** the framework's template is never an element of the page, and the directive was given a tag.
+- **Fix (plan 45):** the directive on a template has no tag of its own.
+- **Closed:** committed 5c0e8de (2026-12-05). Test: the assertion marked "Failed while the template's tag was the host's" in "a directive on a lazy template stands in its parent with the boolean input the parent's code reads where it draws it", `test/compile/front/angular/stand-opened.test.ts`.
+
+### KB-187 · A part its parent shows once an input is true stood in that parent closed (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a part its parent shows once an input is true stood in that parent with the input unset.
+- **Cause:** the stand did not give the parent that input.
+- **Fix (plan 45):** the part stands in the parent given the input, as the run stood it.
+- **Closed:** committed 5c0e8de (2026-12-05). Test: "a part its parent shows once an input is true stands in that parent given the input, as the run stood it" in `test/compile/back/mount/stand-whole.test.ts`.
+
+### KB-188 · The copy of an example the run held whole stood alone (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: the copy of an example the run held whole stood alone, not in the parts the run stood it in.
+- **Cause:** the copy's code took the example's own component only.
+- **Fix (plan 45, ADR 0132):** the copy stands in the parts the run stood it in (`back/stood.ts`, `stoodIn`).
+- **Closed:** committed 5c0e8de (2026-12-05). Tests: the five "the copy of …" tests in `test/compile/back/mount/stand-needed.test.ts`, the first being "the copy of a component that cannot start without a part holds one, given nothing, as the run does".
+
+### KB-189 · The copy of a part of two forms could not name the attribute that chooses its other form (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: the copy of a part of two forms had no prop for the attribute that chooses its other form.
+- **Cause:** the copy declared no such prop.
+- **Fix (plan 45, ADR 0132):** the attribute is a prop of the copy and reaches the root through the rest props.
+- **Closed:** committed 5c0e8de (2026-12-05). Test: "the copy of a part of two forms takes the attribute that chooses its other form, as a prop of its own" in `test/compile/back/mount/stand-needed.test.ts`.
+
+### KB-190 · A content query missed a part given to a slot the view draws only once the query holds it (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a chip's part given to a slot its view draws only once its query holds the part was never found.
+- **Cause:** the copy drew a given part only where its view drew the slot.
+- **Fix (plan 45, ADR 0133):** what a copy is given and no slot drew stands off the page as its content, so queries find it.
+- **Closed:** committed ae3ff00 (2026-12-05). Test: "a part given to a slot the view draws only once its content query holds that part is found, and then stands in the slot, once" in `test/compile/back/carried/live-content.test.ts`.
+
+### KB-191 · A part on a template a copy keeps was drawn nowhere (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a tab's label and a step's label drew nowhere.
+- **Cause:** a class that asks for the framework's template got none, and an outlet given the part or its template drew nothing.
+- **Fix (plan 45, ADR 0133):** the class gets a template that draws its copy's element, and an outlet given the part or the template draws it.
+- **Closed:** committed ae3ff00 (2026-12-05). Tests: "a part on a template that a copy keeps is drawn where an outlet is given the part, and nowhere else" and "a part on a template that a copy keeps is drawn where an outlet is given the template it holds, and nowhere else" in `test/compile/back/carried/live-content.test.ts`.
+
+### KB-192 · A class that asks for its host's tag lost that member (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a chip's edit part lost a member that holds the host's tag.
+- **Cause:** the framework's token for the host's tag was not carried, so the member was lost.
+- **Fix (plan 45, ADR 0133):** the class gets the tag its copy draws, in small letters.
+- **Closed:** committed ae3ff00 (2026-12-05). Test: "a class that asks for the tag of its host gets the tag its copy draws" in `test/compile/back/carried/live-injected.test.ts`.
+
+### KB-193 · The framework's differs of a list were not carried (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a class that asks for the differs of a list lost that member and threw when it asked for a diff.
+- **Cause:** the differs were not carried.
+- **Fix (plan 45, ADR 0134):** they are carried as a stand-in that reports no change in any list.
+- **Closed:** committed ae3ff00 (2026-12-05). Test: "the framework's differs are carried: a differ made of them reports no change in any list" in `test/compile/front/angular/carry/framework.test.ts`.
+
+### KB-194 · Parts drawn for each item of a list held no item (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a tree's nodes held no item, so all registered under one key and none was a tab stop or had its place in the set; giving the tree data threw on the page.
+- **Cause:** the copy draws its parts from its children, so the item the parent's code writes on each part was never written; and a list query's list was made before the first inputs, so a setter that subscribes at once ran before its outlet existed.
+- **Fix (plan 45, ADR 0134):** each part made inside a copy given a list takes the next item in the member the parent's code writes, and the list query's list is made after the first inputs.
+- **Closed:** committed ae3ff00 (2026-12-05). Tests: the three in `test/compile/back/carried/live-items.test.ts`, "the member a class takes its item in is the one code of its module writes on the instance the class keeps as made last" and "a class nothing writes on, or one written on through a member its constructor does not fill with itself, takes no item" in `test/compile/front/angular/carry/rewrite.test.ts`, and "the carried file of a component that draws a part for each item of a list names the input the list is given by" in `test/compile/front/angular/carry/carried-file.test.ts`.
+
+### KB-195 · The copy of a parent that draws a part for each item of a list was given no list (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: the copy of a tree held its nodes but no list.
+- **Cause:** the copy's code gave the parent neither the list the run fed nor what its class starts with.
+- **Fix (plan 45, ADR 0134):** the copy is given the list and its start inputs; a container that draws rows gets none.
+- **Closed:** committed 5c0e8de (2026-12-05). Tests: the first three in `test/compile/back/mount/stand-fed.test.ts`, the first being "the copy of a parent that draws a part for each item of a list is given the list and what it starts with, as the run feeds it".
+
+### KB-196 · Table parts stood in the table's own tag, and a row's definition lost its row (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a cell in a tag a table keeps stood in a `div` table, and a row's definition lost its row.
+- **Cause:** the parts stood in the example's first tag, not in the table's own form, and the definition's template replaced the row.
+- **Fix (plan 45, ADR 0132):** each part stands in the table tag HTML keeps, and a row's definition keeps its row after its own text.
+- **Closed:** committed 5c0e8de (2026-12-05). Tests: "a cell in the tag a table keeps stands in the table as a table element, each row and cell in the tag it keeps" and "a row's definition stands given the names of the columns, in place of its own, keeping its row after its text, in the table fed three items" in `test/compile/back/rows/run.test.ts`; "a cell in the tag a table keeps, held whole, stands in each row of its kind in the table as a table element, each row and cell in the tag it keeps" and "a row's definition the run held whole stands in the slot of its outlet before the row it keeps, as the run's template holds them" in `test/compile/back/rows/copy-whole.test.ts`.
+
+### KB-197 · The judge lost a kept state's scroll once it swapped the state in (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a state the run kept of a scrolled page was read unscrolled.
+- **Cause:** markup holds no scroll, and the swap put the state in at the top.
+- **Fix (plan 45, ADR 0129):** each element at the place of one the walk scrolled is scrolled as far.
+- **Closed:** committed 84f27d8 (2026-12-05). Test: "a state a run kept stands scrolled as the page stood when it is swapped in" in `test/checks/original/live-measure.test.ts`.
+
+### KB-198 · A check of its view the class asks for waited, and a view query listed parts in the order drawn (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a range slider placed both thumbs on one.
+- **Cause:** a check the class asked for waited until the class's code had run, so the class read its view query before the view had drawn; and a view query listed what it found in the order it was drawn.
+- **Fix (plan 45, ADR 0135):** the check draws at once (`back/carried/redraws.ts`) and a view query lists in the page's order (`back/carried/view-queries.ts`).
+- **Closed:** committed ae3ff00 (2026-12-05). Test: "a check of its view the class asks for draws at once, and a view query lists what it finds in the view's order" in `test/compile/back/carried/live-hooks.test.ts`.
+
+### KB-199 · The run's narrow window began from what the wide window's presses had left (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a range slider's moved thumb stayed moved in the narrow window.
+- **Cause:** the walk went on in the same mounted examples from one window to the next.
+- **Fix (plan 45, ADR 0136):** each window after the first mounts the examples that stand at rest anew, and an opened one stays open (`client/starters/angular-mount.ts`, `again`; `src/checks/adapters/reference/playwright-walk.ts`).
+- **Closed:** committed 84f27d8 (2026-12-05). Tests: "each window walks the example as it stood at rest: what a press left in one is gone in the next" in `test/checks/reference/live-opened-by-code.test.ts`; "an example opened by a press is walked once open: a press of each control it drew is kept, in each window" in `test/checks/reference/live-opened-walked.test.ts`, whose trigger now takes its panel off the page as it ends (`test/checks/reference/helpers/tiny-overlay.ts`).
+
+### KB-200 · A part a definition draws was read alone, without what its parent's code wrote on it (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a tree node's tab stop and its place among the items were missing in its copy.
+- **Cause:** the run read the first node alone, and the copy alone has no parent to write them.
+- **Fix (plan 45, ADR 0132):** the part stands in its parent on the definition with its root marked, so the run holds it whole, and its copy stands in the parent once for each item.
+- **Closed:** committed 5c0e8de and 84f27d8 (2026-12-05). Tests: the three added in `test/compile/back/mount/stand-fed.test.ts`, the first being "a part its parent draws from a definition stands in that parent, its root marked, and its copy held whole stands in the parent once for each item"; "the part a definition draws stands in its parent on the definition, its root marked: the run holds it whole, one for each item" in `test/checks/reference/live-drawn-by-parent.test.ts`.
+
+### KB-201 · A part only another component's view draws was never compared (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a calendar's body draws nothing visible alone, so there was nothing to compare.
+- **Cause:** the part had no place to stand: in no part, held by none, drawn by no code.
+- **Fix (plan 45, ADR 0132):** its example is the example of the first component whose template draws it. It passes exactly when that view does.
+- **Closed:** committed 5c0e8de and 84f27d8 (2026-12-05). Tests: the five in `test/compile/back/mount/stand-in-view.test.ts`; "a part that draws nothing alone stands again in the component whose template draws it, held whole there with nothing read on it" in `test/checks/reference/live-opened-by-code.test.ts`.
+
+### KB-202 · A part that stands for a table's column drew nothing, and its original was a lone header cell (fixed 2026-12-05)
+
+- **Seen:** 2026-12-05, plan 45, the bare compile: a text column's copy drew nothing, and its original was a lone header cell.
+- **Cause:** the package draws no element for the part, only the cells its view holds; the front end dropped the cell templates of a container that holds only definitions.
+- **Fix (plan 45, ADR 0132):** the run holds the part whole while its parent draws, the front end keeps each cell template named by its definition, and the copy's view returns the cell it is asked for.
+- **Closed:** committed 5c0e8de and 84f27d8 (2026-12-05). Tests: "a part whose parent draws only what its view holds, and no element of it, is held whole: its original is that parent, read on what holds its instance" in `test/checks/reference/live-held-whole.test.ts`; "a part that holds the column in its view stands in its place, named as the column, and the rows whose cells it holds list it" and "the copy of a part that holds the column in its view draws each cell it holds when asked for it by its definition, with what the cell gives its element" in `test/compile/front/angular/stand-rows.test.ts`; "a part that stands for the column, held whole, stands in each row whose cell it holds, asked for that cell and fed what the run fed it, in the table as a table element" and "the copy of a part that stands for the column draws the cell it is asked for, as its view holds it, and no element of its own" in `test/compile/back/rows/copy-whole.test.ts`; "a container of a column's definition holding only its cells' templates draws nothing where it stands, and keeps each cell as a part named by its definition's attribute" in `test/compile/front/angular/template-forms.test.ts`.
 
 ## Known from before (in the memory file `kitvas-next-steps`)
 

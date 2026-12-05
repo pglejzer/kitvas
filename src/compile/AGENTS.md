@@ -17,3 +17,8 @@ The compiler of a package's components into React copies. It imports nothing out
 - What the run reads on a mounted example: `back/reads.ts`.
 - An input the start reads through: `front/angular/starts.ts`.
 - A table's rows from its row, column and cell definitions (paired by shared name words): `front/angular/{words,stand,asked,outlets,trigger,starts}.ts`, `back/{rows,elements,mount,examples,in-place}.ts`. ADR 0128.
+- The copy of an example the run held whole stands in the parts the run stood it in, a part a definition draws in its parent on the definition, a part only another view draws as that view's example, a column's part in the table: `back/stood.ts`, `back/{mount,examples,rows}.ts`. ADR 0132.
+- A content slot drawn only once a query holds it, and a part on a template drawn where an outlet is given it: `back/carried/{queries,templates}.ts`. ADR 0133.
+- The item each part made inside a copy takes, and the first inputs before a list query's list: `back/carried/{items,inputs}.ts`. ADR 0134.
+- When copies draw again, and a check of its view the class asks for drawn at once: `back/carried/redraws.ts`, `back/carried/view-queries.ts`. ADR 0135.
+- The framework's start and one example's mount, mounted anew in each window of the walk: `client/starters/angular-mount.ts`. ADR 0136.

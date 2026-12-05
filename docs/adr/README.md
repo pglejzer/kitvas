@@ -129,10 +129,15 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0122](0122-a-parent-that-keeps-the-parts-it-is-given-gets-them-in-its-example.md) | A parent that keeps the parts it is given gets them in its example, and its copy reads them from its children | 2026-12-03 | accepted |
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted |
-| [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0131 |
+| [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
 | [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted |
 | [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
 | [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
-| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted |
+| [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0136 |
 | [0130](0130-a-carried-class-is-made-on-the-element-its-copy-draws.md) | A carried class is made on the element its copy draws | 2026-12-04 | accepted |
 | [0131](0131-a-content-query-asks-for-a-class-as-the-framework-matches-it.md) | A content query asks for a class as the framework matches it | 2026-12-04 | accepted |
+| [0132](0132-an-examples-copy-stands-as-the-run-stood-it.md) | An example's copy stands as the run stood it | 2026-12-05 | accepted |
+| [0133](0133-content-a-slot-draws-late-is-still-content.md) | Content a slot draws only once a query holds it is still content | 2026-12-05 | accepted |
+| [0134](0134-a-part-made-in-a-copy-given-a-list-takes-the-next-item.md) | A part made inside a copy given a list takes the next item | 2026-12-05 | accepted |
+| [0135](0135-the-class-runtime-draws-at-once-when-the-class-asks-for-a-check.md) | The class runtime draws at once when the class asks for a check of its view | 2026-12-05 | accepted |
+| [0136](0136-each-window-of-the-runs-walk-mounts-the-examples-at-rest-anew.md) | Each window of the run's walk mounts the examples at rest anew | 2026-12-05 | accepted |

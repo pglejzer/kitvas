@@ -1,6 +1,6 @@
 # 0129. The package run keeps the states its code sets, and the judge reads an original in them
 
-Date: 2026-12-04. Status: accepted. Extends ADR 0119 (the run of the package also walks each example as the judge walks a page). Changes ADR 0108 in part (a state the copy's script sets is compared when the package's run kept it; the advice stays for an original no run walked). Plan 45.
+Date: 2026-12-04. Status: accepted, changed in part by ADR 0136. Extends ADR 0119 (the run of the package also walks each example as the judge walks a page). Changes ADR 0108 in part (a state the copy's script sets is compared when the package's run kept it; the advice stays for an original no run walked). Plan 45.
 
 ## Context
 
