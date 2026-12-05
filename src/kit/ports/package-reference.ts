@@ -74,12 +74,14 @@ export type StartOutput = { examples: ReferenceDrawn[]; css: string };
  * examples the run may walk at rest, each with the selector of the elements its markup is read
  * from; `open`, which opens the next example that is opened, the ones before it left open, and
  * answers it as one to walk (with no `within` when opening drew nothing), or null once none is
- * left; an example's markup as it is now, and as its original holds it; and the rest of the run, given the states the walk kept
- * by key, which opens each example `open` was not asked for.
+ * left; `again`, which mounts an example that stands at rest anew, as it stood at rest; an
+ * example's markup as it is now, and as its original holds it; and the rest of the run, given the
+ * states the walk kept by key, which opens each example `open` was not asked for.
  */
 export type Started = {
   walk: { key: string; within: string }[];
   open(): Promise<{ key: string; within?: string | undefined } | null>;
+  again(key: string): void;
   read(key: string): string;
   original(key: string): string;
   end(states: Record<string, ReferenceState[]>): Promise<StartOutput>;

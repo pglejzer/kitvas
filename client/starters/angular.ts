@@ -10,7 +10,6 @@
 import type * as Core from '@angular/core';
 import type * as Platform from '@angular/platform-browser';
 import {
-  EXAMPLE_MARK,
   OPEN_MARK,
   OPENED_MARK,
   PRESS_MARK,
@@ -24,90 +23,30 @@ import type {
 } from '../../src/kit/ports/package-reference.ts';
 import { isRecord } from '../../src/shared/values/guards.ts';
 import { markupOf, withMark } from './angular-markup.ts';
+import {
+  firstLine,
+  type Modules,
+  mount,
+  noZone,
+  packageProviders,
+  type Standing,
+  type Stood,
+} from './angular-mount.ts';
+import { boxless, drawsNothing } from './boxes.ts';
 import { memberOf, NONE } from './data.ts';
 import { settle } from './settle.ts';
 import { type Opened, type Stand, walkOf, withStates } from './walked.ts';
 
-/** Bundled modules by the name they are imported under. */
-type Modules = Record<string, Record<string, unknown>>;
 type Read = ReferenceExample['reads'][number];
-/**
- * Where an example stands, the class its values are read from and what the run mounted there, or
- * the package's own words when it did not mount.
- */
-type Stood = Standing | { why: string };
-type Standing = {
-  host: Element;
-  type: Core.Type<object> | undefined;
-  mounted: Core.ComponentRef<object>;
-};
 /** The page's framework, its application, the package's modules, and the host of every example. */
 type Page = { core: typeof Core; app: Core.ApplicationRef; modules: Modules; hosts: Element[] };
 /** What opening an example drew, read again each time it is asked. */
 type Reads = Opened['read'];
 
-const WHY_MAX = 200;
 const DREW_NOTHING = 'pressing its trigger drew nothing';
 const OPENED_NOTHING = 'opening it drew nothing';
 const NO_PART = 'the package drew no element of the component';
 const NO_METHOD = 'the package has no such method to open it with';
-
-const firstLine = (cause: unknown): string => {
-  const text = cause instanceof Error ? cause.message : String(cause);
-  return (text.split('\n')[0] ?? '').slice(0, WHY_MAX);
-};
-
-/** What each provider function of the package that takes no argument gives, each called once. */
-function packageProviders(modules: Modules): Core.EnvironmentProviders[] {
-  const functions = new Set<() => unknown>();
-  for (const exported of Object.values(modules)) {
-    for (const [name, value] of Object.entries(exported)) {
-      if (typeof value === 'function' && value.length === 0 && /^provide[A-Z]/.test(name)) {
-        functions.add(value as () => unknown);
-      }
-    }
-  }
-  return Array.from(functions, (give) => give() as Core.EnvironmentProviders);
-}
-
-/** The run's page loads no zone library: a framework that runs on one by default is told not to. */
-export function noZone(core: object): Core.EnvironmentProviders[] {
-  const names = ['provideZonelessChangeDetection', 'provideExperimentalZonelessChangeDetection'];
-  for (const name of names) {
-    const make: unknown = Reflect.get(core, name);
-    if (typeof make === 'function') return [(make as () => Core.EnvironmentProviders)()];
-  }
-  return [];
-}
-
-/** One example in a host of its own, as the template of a component made for it. */
-function mount(
-  core: typeof Core,
-  app: Core.ApplicationRef,
-  modules: Modules,
-  example: ReferenceExample,
-): Stood {
-  const host = document.body.appendChild(document.createElement('div'));
-  host.setAttribute(EXAMPLE_MARK, example.key);
-  try {
-    // The component first, then each part it stands in.
-    const imports = example.imports.map(
-      ({ name, from }) => modules[from]?.[name] as Core.Type<object>,
-    );
-    const wrap = core.Component({ standalone: true, template: example.markup, imports });
-    const mounted = core.createComponent(wrap(class {}), {
-      environmentInjector: app.injector,
-      hostElement: host,
-    });
-    mounted.changeDetectorRef.detectChanges();
-    // Attached, so what the package changes while the page settles is drawn too.
-    app.attachView(mounted.hostView);
-    return { host, type: imports[0], mounted };
-  } catch (cause) {
-    host.remove();
-    return { why: firstLine(cause) };
-  }
-}
 
 /** The first instance of `type` an element of `elements` holds or stands inside, if any. */
 function instanceIn(page: Page, type: Standing['type'], elements: Element[]): object | undefined {
@@ -178,44 +117,26 @@ function drawnBy(page: Page, before: Set<Element>, pressed: Pressed): Element[] 
   });
 }
 
-/** Whether an element's box shows no area. */
-const noArea = (one: Element): boolean => {
-  const { width, height } = one.getBoundingClientRect();
-  return width === 0 || height === 0;
-};
-
-/** A part's element and each element inside it. */
-const boxesOf = (part: Element): Element[] => [part, ...part.querySelectorAll('*')];
-
-/** Whether a part draws nothing where it stands: no element, or no box of it shows an area. */
-const drawsNothing = (part: Element | undefined): boolean =>
-  part === undefined ||
-  boxesOf(part).every((one) => noArea(one) || getComputedStyle(one).visibility !== 'visible');
-
-/** Whether a part has no box with an area, seen or hidden: its own code may hide one it draws. */
-const boxless = (part: Element | undefined): boolean =>
-  part === undefined || boxesOf(part).every(noArea);
-
 /**
  * What an example drew at rest, read on its root, or why it drew nothing. One with no root is a
- * part another component draws, found in what its example drew (`partOf`); when that one stands to
- * be opened, opening finds it again (`calledOf`, `pressedOf`). One the run stood in a parent (its
- * root marked there), or that draws nothing there (`drawsNothing`), while the parent draws, is held
- * whole, as its class reads that parent: its original is all the run stood, the parent with it and
- * the components the parent's inputs take beside it. */
+ * part another component draws, found in what its example drew (`partOf`), or again by opening.
+ * One the run stood in a parent (its root marked in the mount, drawn or not; `viewed`: stood again
+ * in one whose template draws it, which gave it all, so nothing is read), or that draws nothing
+ * there, while the parent draws, is held whole: its original is all the run stood. */
 function drawnOf(page: Page, example: ReferenceExample, stood: Stood): ReferenceDrawn {
   const { key, reads } = example;
   if ('why' in stood) return { key, state: 'refused', why: stood.why };
   const root = stood.host.querySelector(`[${SCOPE_MARK}]`);
   const own = root ?? partIn(page, new Set(), stood.host, stood.type);
   const stand = [...stood.host.children].find((one) => own === undefined || one.contains(own));
-  const placed = root !== null || drawsNothing(own);
+  const viewed = root === null && example.held !== undefined;
+  const placed = example.markup.includes(SCOPE_MARK) || viewed || drawsNothing(own);
   if (stand && stand !== own && placed && !drawsNothing(stand)) {
-    const values = own === undefined ? {} : valuesOf(page, stood.type, [own, [own]], reads);
+    const values = own && !viewed ? valuesOf(page, stood.type, [own, [own]], reads) : {};
     const html = [...stood.host.children].map((one) => markupOf(one)).join('');
     return { key, state: 'drawn', html, values, whole: true };
   }
-  if (root === null) return partOf(page, example, [stood.type, undefined], [new Set(), stood.host]);
+  if (root === null) return partOf(page, example, [stood.type, undefined], own);
   const values = valuesOf(page, stood.type, [root, [root]], reads);
   return { key, state: 'drawn', html: markupOf(root), values };
 }
@@ -288,17 +209,16 @@ function partIn(
 }
 
 /**
- * A part's own element in what opening drew, marked as the component the example is of (its first
- * import), with what the run made for it (`made`) standing as what it holds; its values are read
- * on its own instance.
+ * A part's own element `part`, marked as the component the example is of (its first import), with
+ * what the run made for it (`made`) standing as what it holds; its values are read on its own
+ * instance.
  */
 function partOf(
   page: Page,
   { key, imports, reads }: ReferenceExample,
   [type, made]: [Standing['type'], Core.Type<object> | undefined],
-  [before, host]: [Set<Element>, Element | null],
+  part: Element | undefined,
 ): ReferenceDrawn {
-  const part = partIn(page, before, host, type);
   if (part === undefined) return { key, state: 'refused', why: NO_PART };
   const holder =
     made === undefined
@@ -312,12 +232,19 @@ function partOf(
 
 /**
  * A part in what opening drew (`partOf`), its own element carrying the example's key
- * (`OPENED_MARK`), which the walk finds it by.
+ * (`OPENED_MARK`), which the walk finds it by and each later read too: what the walk draws later
+ * (a tip on a hover) may hold the same component.
  */
-function openedPart(...given: Parameters<typeof partOf>): ReferenceDrawn {
-  const [page, { key }, [type], [before, host]] = given;
-  partIn(page, before, host, type)?.setAttribute(OPENED_MARK, key);
-  return partOf(...given);
+function openedPart(
+  page: Page,
+  example: ReferenceExample,
+  [type, made]: [Standing['type'], Core.Type<object> | undefined],
+  [before, host]: [Set<Element>, Element | null],
+): ReferenceDrawn {
+  const marked = document.querySelector(`[${OPENED_MARK}="${example.key}"]`);
+  const part = marked ?? partIn(page, before, host, type);
+  part?.setAttribute(OPENED_MARK, example.key);
+  return partOf(page, example, [type, made], part);
 }
 
 /** Calls the method `method` of `instance` with `args`; false when it has none. */
@@ -443,8 +370,10 @@ export async function start(
   const platform = framework['@angular/platform-browser'] as unknown as typeof Platform;
   // The kit's sheets stand in the page before the framework adds its own.
   const before = new Set(document.querySelectorAll('style'));
+  // A component gone before the run ends keeps its sheet, which the run reads at its end.
+  const kept = { provide: platform.REMOVE_STYLES_ON_COMPONENT_DESTROY, useValue: false };
   const app = await platform.createApplication({
-    providers: [...noZone(core), ...packageProviders(modules)],
+    providers: [...noZone(core), kept, ...packageProviders(modules)],
   });
   const mounted = input.examples.map((example) => ({
     example,
@@ -470,7 +399,9 @@ export async function start(
   const stands = mounted.flatMap(({ example, stood }, at): Stand[] => {
     const rest = examples[at];
     if (stood === null || 'why' in stood || rest === undefined) return [];
-    return [{ host: stood.host, rest, read: () => drawnOf(page, example, stood) }];
+    return [
+      { host: stood.host, rest, read: () => drawnOf(page, example, stood), again: stood.again },
+    ];
   });
   let next = 0;
   // One at a time, and none is closed: the next one starts from what this one drew.

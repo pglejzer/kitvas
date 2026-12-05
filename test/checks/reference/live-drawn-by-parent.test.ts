@@ -105,13 +105,19 @@ test('a component drawn from a definition is drawn by the package with a row for
   );
 });
 
-test("the part a definition holds is found among what its parent drew: the first, marked as the part's own", async (t) => {
+// Failed while the part was read alone in what its parent drew: what the parent's code wrote on it
+// (its place among the items, the focus it gives the first) stood in its original, which its copy
+// alone never draws.
+test('the part a definition draws stands in its parent on the definition, its root marked: the run holds it whole, one for each item', async (t) => {
   const ran = await live(t);
   if (!ran) return;
 
-  const { html } = drawn(ran, 'TinyRow.1');
-  assert.match(html, /^<wd-row data-kv-scope="TinyRow"[^>]*>Tiny row 1<\/wd-row>$/);
-  assert.match(html, /\brole="treeitem"/);
+  const { html, whole } = drawn(ran, 'TinyRow.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-tree\b/);
+  const rows = html.match(/<wd-row\b[^>]*\bdata-kv-scope="TinyRow"[^>]*>Tiny row 1<\/wd-row>/g);
+  assert.equal(rows?.length, 3, html);
+  assert.match(html, /<wd-row\b[^>]*\brole="treeitem"/);
 });
 
 test('a component given the input it throws without when it starts is drawn by the package', async (t) => {

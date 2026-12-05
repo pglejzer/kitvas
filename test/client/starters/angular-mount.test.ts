@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { noZone } from '../../../client/starters/angular.ts';
+import { noZone } from '../../../client/starters/angular-mount.ts';
 
 // Failed before the starter asked for this: a framework that runs on a zone library by default
 // refused to start in the run's page, and none of the package's examples was drawn.

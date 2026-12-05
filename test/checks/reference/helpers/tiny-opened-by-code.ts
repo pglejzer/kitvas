@@ -3,14 +3,15 @@
 // it, draws a panel in a pane at the end of the page that moves in and marks its grid in a timer
 // once drawn and while it moves, and a press of the field does nothing. A
 // toaster, a service, draws a shell in a pane holding a text it is given, or a component it is
-// given. A list of choices holds objects that keep a date beside the label the view draws. A list
+// given, and ends the one it drew before as it draws the next. A list of choices holds objects that keep a date beside the label the view draws. A list
 // of steps is kept in a list that is no array, each step's kind in a signal. A month gives the day
 // it draws a cell its own class works out. A tab draws the label it is given, a directive that takes
 // its template, where its own element stands. A cell reads its column's name as it is made. A field
 // throws once its content holds no control, and a nav once its view starts with no panel given; a
 // link in a nav reads, through the nav, whether it has a panel. A
 // page draws nothing where it stands, its book drawing its label above it; a stage stands nowhere,
-// its stages drawing only its label and never the stage itself. A card and a chip take their deck's
+// its stages drawing only its label and never the stage itself; a strip stands nowhere either, its
+// grid drawing the cell the strip's own view holds on a template. A card and a chip take their deck's
 // token as optional, the deck drawing the label of each card it holds: a card draws only inside a
 // template, so alone it draws nothing, and a chip draws its label alone; a shade draws its label
 // alone too, hidden by its own code until a deck holds it. A tile, 0 high alone with
@@ -18,7 +19,7 @@
 // parts whose own code answers a person: a lamp marks itself while it has focus, a rail hands the
 // focus its own element is given to the action inside it, and a key marks itself from a press until
 // it loses focus, and writes on a press what the page shows of its frame, of the face of its text
-// and where it lies.
+// and where it lies. A flip keeps what a press does until the next press.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -124,6 +125,7 @@ class TinyPicker {
   field = null;
   app = inject(ApplicationRef);
   injector = inject(EnvironmentInjector);
+  last = null;
   register(field) {
     this.field = field;
   }
@@ -163,12 +165,19 @@ class TinyToastShell {
 
 class TinyToastText {
   message = '';
-  ${declared('TinyToastText', version, 'wd-toast-text', '<span class="wd-toast-text__label">{{ message }}</span>')}
+  ${declared(
+    'TinyToastText',
+    version,
+    'wd-toast-text',
+    '<span class="wd-toast-text__label">{{ message }}</span>',
+    "\n    styles: ['wd-toast-text { letter-spacing: 1.5px; }'],",
+  )}
 }
 
 class TinyToaster {
   app = inject(ApplicationRef);
   injector = inject(EnvironmentInjector);
+  last = null;
   show(message) {
     return this.attach(TinyToastText, message);
   }
@@ -176,6 +185,9 @@ class TinyToaster {
     return this.attach(component, null);
   }
   attach(component, message) {
+    // One toast at a time: the one before is gone, and the framework drops its sheet with it.
+    this.last?.content.destroy();
+    this.last?.shell.destroy();
     const content = createComponent(component, { environmentInjector: this.injector });
     if (message !== null) content.instance.message = message;
     const shell = createComponent(TinyToastShell, {
@@ -186,6 +198,7 @@ class TinyToaster {
     inPane(shell.location.nativeElement);
     drawn(this.app, content);
     drawn(this.app, shell);
+    this.last = { content, shell };
     return { instance: content.instance, shell: shell.instance };
   }
   ${factory('TinyToaster', version, 'Injectable')}
@@ -248,6 +261,28 @@ class TinyMonth {
     'wd-month',
     '<wd-day [cell]="first - 1"></wd-day>',
     "\n    dependencies: [{ kind: 'component', type: TinyDay, selector: 'wd-day', inputs: ['cell'] }],",
+  )}
+}
+
+class TinySlats {
+  marks = [];
+  ${declared(
+    'TinySlats',
+    version,
+    '[wdSlats]',
+    '@for (mark of marks; track mark) {<span class="wd-slats__mark">{{ mark }}</span>}',
+    "\n    inputs: { marks: 'marks' },",
+  )}
+}
+
+class TinyBlind {
+  marks = ['One', 'Two'];
+  ${declared(
+    'TinyBlind',
+    version,
+    'wd-blind',
+    '<div wdSlats [marks]="marks"></div>',
+    "\n    dependencies: [{ kind: 'component', type: TinySlats, selector: '[wdSlats]', inputs: ['marks'] }],",
   )}
 }
 
@@ -384,6 +419,53 @@ class TinyStages {
     'wd-stages',
     '@for (stage of stages ?? []; track stage) {<span class="wd-stages__label">{{ stage.label }}</span>}',
     "\n    queries: [{ propertyName: 'stages', predicate: TinyStage }],",
+  )}
+}
+
+class TinyGridRow {
+  constructor() {
+    // As a package's outlet hands its table the place the rows are drawn in.
+    inject(TinyGrid).row = inject(ViewContainerRef);
+  }
+  ${directive('TinyGridRow', version, '[wdGridRow]')}
+}
+
+class TinyGrid {
+  row = undefined;
+  strip = undefined;
+  ngAfterContentInit() {
+    // As a package's table draws the cell a column gives it, and never the column's own element.
+    if (this.strip) this.row.createEmbeddedView(this.strip.cell);
+  }
+  ${declared(
+    'TinyGrid',
+    version,
+    'wd-grid',
+    '<div class="wd-grid__row"><ng-container wdGridRow></ng-container></div>',
+    "\n    dependencies: [{ kind: 'directive', type: TinyGridRow, selector: '[wdGridRow]' }],",
+  )}
+}
+
+class TinyStripCell {
+  constructor() {
+    inject(TinyStrip).cell = inject(TemplateRef);
+  }
+  ${directive('TinyStripCell', version, '[wdStripCell]')}
+}
+
+class TinyStrip {
+  label = '';
+  cell = undefined;
+  constructor() {
+    // As a package's column of its own registers with the table it stands in.
+    inject(TinyGrid).strip = this;
+  }
+  ${declared(
+    'TinyStrip',
+    version,
+    'wd-strip',
+    '<ng-template wdStripCell><b class="wd-strip__cell">{{ label }}</b></ng-template>',
+    "\n    inputs: { label: 'label' },\n    dependencies: [{ kind: 'directive', type: TinyStripCell, selector: '[wdStripCell]' }],",
   )}
 }
 
@@ -555,6 +637,21 @@ class TinyBand {
   )}
 }
 
+class TinyFlip {
+  constructor() {
+    // As a package whose press changes what it holds until it is pressed again.
+    const host = inject(ElementRef).nativeElement;
+    host.addEventListener('mousedown', () => host.classList.toggle('wd-flip--on'));
+  }
+  ${declared(
+    'TinyFlip',
+    version,
+    'button[wdFlip]',
+    '<ng-content></ng-content>',
+    "\n    host: { classAttribute: 'wd-flip' },",
+  )}
+}
+
 class TinyWake {
   constructor() {
     this.host = inject(ElementRef).nativeElement;
@@ -574,7 +671,7 @@ class TinyWake {
   )}
 }
 
-export { TinyBand, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinyStage, TinyStages, TinySteps, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };
+export { TinyBand, TinyBlind, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyFlip, TinyGrid, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinySlats, TinyStage, TinyStages, TinySteps, TinyStrip, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

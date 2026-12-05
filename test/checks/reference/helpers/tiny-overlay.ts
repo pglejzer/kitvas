@@ -6,7 +6,8 @@
 // list's trigger opens it on a click, in a pane in a layer above the page over a backdrop, both
 // closed on a click outside it, and its panel holds two options: the package's own code marks an
 // option from a press until it loses focus, writes on it where it lies then and how wide its list
-// is, and draws a tip at the end of the page while the pointer is on it.
+// is, and draws a tip at the start of the page, in a layer of its own, while the pointer is on it.
+// A trigger takes what it opened off the page as it ends.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -62,8 +63,13 @@ const trigger = (
   app = inject(ApplicationRef);
   injector = inject(Injector);
   element = inject(ElementRef);
+  pane = null;
   open() {
-    drawInPane(this.${input[1]}, this.app, this.injector, ${beside ? 'this.element.nativeElement' : 'null'});
+    this.pane = drawInPane(this.${input[1]}, this.app, this.injector, ${beside ? 'this.element.nativeElement' : 'null'});
+  }
+  ngOnDestroy() {
+    // As a trigger takes what it opened off the page as it ends.
+    this.pane?.remove();
   }
   ${factory(name, version, 'Directive')}
   static ɵdir = i0.ɵɵngDeclareDirective({
@@ -84,7 +90,7 @@ import { ApplicationRef, ElementRef, Injector, TemplateRef, inject } from '@angu
 
 /**
  * Draws the part of the owner's template in a pane of its own: right after the element beside, or
- * at the end of the page when there is none.
+ * at the end of the page when there is none. Answers the pane.
  */
 function drawInPane(owner, app, injector, beside) {
   const view = owner.parts.createEmbeddedView({}, injector);
@@ -119,7 +125,8 @@ function drawInPane(owner, app, injector, beside) {
   }
   // As a package marks an option from a press until it loses focus, and as one that places and
   // sizes what it draws on a press by where the option lies and how wide its list is. And as one
-  // that draws a tip of its own at the end of the page while the pointer is on an option.
+  // that draws a tip of its own at the start of the page, in a layer above it, while the pointer is
+  // on an option.
   for (const option of pane.querySelectorAll('.wd-list__option')) {
     option.addEventListener('mouseenter', () => {
       const tip = owner.parts.createEmbeddedView({}, injector);
@@ -127,7 +134,8 @@ function drawInPane(owner, app, injector, beside) {
       tip.detectChanges();
       for (const node of tip.rootNodes) {
         node.classList.add('wd-tip');
-        document.body.appendChild(node);
+        node.style.cssText = 'position: fixed; right: 0; bottom: 0;';
+        document.body.prepend(node);
       }
       option.addEventListener('mouseleave', () => tip.destroy(), { once: true });
     });
@@ -142,6 +150,7 @@ function drawInPane(owner, app, injector, beside) {
       option.removeAttribute('data-wd-width');
     });
   }
+  return pane;
 }
 
 ${opened('TinyMenu', 'wd-menu', '<div class="wd-menu__panel" role="menu"><ng-content></ng-content></div>', version)}

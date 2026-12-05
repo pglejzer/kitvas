@@ -358,6 +358,8 @@ export type PageStarted = {
    * nothing of it stands to walk; null once none is left.
    */
   open(): Promise<{ key: string; within?: string | undefined } | null>;
+  /** Mounts an example that stands at rest anew, as it stood at rest; one opened stays as it is. */
+  again(key: string): void;
   /** An example's markup as it is now. */
   read(key: string): string;
   /** An example's markup as its original holds it: as it was read before its walk. */

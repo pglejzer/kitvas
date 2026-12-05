@@ -102,14 +102,6 @@ const EXAMPLES: Opened[] = [
     imports: imported('TinyPickerPanel', 'TinyPicker', 'TinyPickerField'),
     reads: [asked('picker', [['label']])],
   },
-  // The toaster is given a component that holds the text.
-  {
-    key: 'TinyToastShell.1',
-    markup: 'Saved',
-    imports: imported('TinyToastShell'),
-    reads: [asked('shown')],
-    service: { name: 'TinyToaster', from: FROM, method: 'showFrom', gives: 'content' },
-  },
   // The toaster is given the text.
   {
     key: 'TinyToastText.1',
@@ -117,6 +109,14 @@ const EXAMPLES: Opened[] = [
     imports: imported('TinyToastText'),
     reads: [asked('message')],
     service: { name: 'TinyToaster', from: FROM, method: 'show', gives: 'text' },
+  },
+  // The toaster is given a component that holds the text: the toast before is gone.
+  {
+    key: 'TinyToastShell.1',
+    markup: 'Saved',
+    imports: imported('TinyToastShell'),
+    reads: [asked('shown')],
+    service: { name: 'TinyToaster', from: FROM, method: 'showFrom', gives: 'content' },
   },
   // At rest: each choice holds a date beside its label.
   {
@@ -278,6 +278,14 @@ const EXAMPLES: Opened[] = [
       imports: imported('TinyTile', 'TinyRack'),
     },
   },
+  // One that draws nothing alone and that a blind's own template draws, given what it holds.
+  {
+    key: 'TinySlats.1',
+    markup: `<div wdSlats ${SCOPE_MARK}="TinySlats"></div>`,
+    imports: imported('TinySlats'),
+    reads: [asked('marks')],
+    held: { markup: '<wd-blind></wd-blind>', imports: imported('TinySlats', 'TinyBlind') },
+  },
   // Parts whose own code answers a person: on focus, by moving focus, and on a press.
   {
     key: 'TinyLamp.1',
@@ -301,6 +309,12 @@ const EXAMPLES: Opened[] = [
     key: 'TinyBand.1',
     markup: `<wd-band ${SCOPE_MARK}="TinyBand">Band</wd-band>`,
     imports: imported('TinyBand'),
+    reads: [],
+  },
+  {
+    key: 'TinyFlip.1',
+    markup: `<button wdFlip ${SCOPE_MARK}="TinyFlip">Flip</button>`,
+    imports: imported('TinyFlip'),
     reads: [],
   },
   {
@@ -431,6 +445,14 @@ test('a service given a component holds what the example gives, with the compone
   );
   assert.doesNotMatch(html, /wd-overlay/);
   assert.deepEqual(values, { shown: true });
+});
+
+// Failed while the sheets were read once the run ended: the framework had dropped the sheet of a
+// toast the next one closed, and the toast's original lost its own style.
+test('the sheet of a component that is gone by the end of the run is kept', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+  assert.match(ran.css, /letter-spacing: 1\.5px/);
 });
 
 test('a service given a text draws the component its method answers, which is the original', async (t) => {
@@ -597,6 +619,20 @@ test('a part that draws only once the part it may be held in places it is held w
   assert.deepEqual(values, { label: 'Third' });
 });
 
+// Failed while a part found in the component that draws it was read alone there: its original was
+// its own element with what that component gave it, which no copy standing alone is given.
+test('a part that draws nothing alone stands again in the component whose template draws it, held whole there with nothing read on it', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values, whole } = drawn(ran, 'TinySlats.1');
+  assert.equal(whole, true);
+  assert.match(html, /^<wd-blind\b[\s\S]*<\/wd-blind>$/);
+  assert.match(html, /<span class="wd-slats__mark">One<\/span>/);
+  // What it holds there is what the blind gave it: none of it is its own at rest.
+  assert.deepEqual(values, {});
+});
+
 test('a part that draws alone keeps standing alone: its own element is its original', async (t) => {
   const ran = await live(t);
   if (!ran) return;
@@ -710,6 +746,21 @@ test('an example whose code marks the focus it gives at its start keeps its rest
     ],
   );
   for (const rest of rests) assert.match(rest.html, /^<button\b[^>]*\bclass="wd-wake"/);
+});
+
+// Failed while the windows were walked one after another on the same example: the narrow window
+// began from what the presses of the wide one had left, where the judge's page of each begins anew.
+test('each window walks the example as it stood at rest: what a press left in one is gone in the next', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const states = drawn(ran, 'TinyFlip.1').states ?? [];
+  const at = (width: number): [string, number, string][] =>
+    states
+      .filter((one) => one.width === width)
+      .map(({ state, control, html }): [string, number, string] => [state, control, html]);
+  assert.notDeepEqual(at(1280), []);
+  assert.deepEqual(at(390), at(1280));
 });
 
 test("an example is walked alone on a page with the judge's frame that loads the face its sheet names from a file", async (t) => {

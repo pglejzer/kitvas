@@ -15,8 +15,11 @@ import type {
   Started,
 } from '../../src/kit/ports/package-reference.ts';
 
-/** An example that stands in the page: its host, what it drew at rest, and what it draws now. */
-export type Stand = { host: Element; rest: ReferenceDrawn; read(): ReferenceDrawn };
+/**
+ * An example that stands in the page: its host, what it drew at rest, what it draws now, and how it
+ * is mounted anew as it stood at rest.
+ */
+export type Stand = { host: Element; rest: ReferenceDrawn; read(): ReferenceDrawn; again(): void };
 
 /**
  * An example the starter opened: what opening drew, each element of it carrying the example's key
@@ -40,8 +43,8 @@ function withinOf({ host, rest }: Stand): string | undefined {
 
 /**
  * The examples of `stands` the run may walk at rest, each example `opens` opens as one to walk
- * (`opens` answers undefined once none is left), and each one's markup as it is now and as its
- * original holds it.
+ * (`opens` answers undefined once none is left), each one's markup as it is now and as its
+ * original holds it, and each that stands at rest mounted anew (one opened is not opened again).
  */
 export function walkOf(
   stands: Stand[],
@@ -64,6 +67,9 @@ export function walkOf(
       if (opened.rest.state !== 'drawn') return { key };
       walked.set(key, opened);
       return { key, within: `[${OPENED_MARK}="${key}"]` };
+    },
+    again(key) {
+      stands.find((one) => one.rest.key === key)?.again();
     },
     read(key) {
       const now = walked.get(key)?.read();

@@ -49,14 +49,19 @@ function pressed(key: string, name: string, [by, attribute]: [string, string]): 
 }
 
 /**
- * Two lists whose panels hold options, a menu whose panel holds no control between them, and a tip
- * no press opens.
+ * Two lists whose panels hold options, a menu whose panel holds no control between them, a tip no
+ * press opens, and a third list whose panel the run finds by its class.
  */
 const EXAMPLES: ReferenceExample[] = [
   pressed('TinyList.1', 'TinyList', ['TinyListTrigger', 'wdListFor']),
   pressed('TinyMenu.1', 'TinyMenu', ['TinyMenuTrigger', 'wdMenuFor']),
   pressed('TinyList.2', 'TinyList', ['TinyListTrigger', 'wdListFor']),
   pressed('TinyTip.1', 'TinyTip', ['TinyTipTrigger', 'wdTipFor']),
+  // A part of the list its opening draws, with no root of its own marked: found by its class.
+  {
+    ...pressed('TinyList.3', 'TinyList', ['TinyListTrigger', 'wdListFor']),
+    markup: `<button wdListFor [wdListFor]="kvOpened" ${PRESS_MARK}></button><wd-list #kvOpened></wd-list>`,
+  },
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -202,4 +207,25 @@ test('an opened example that drew no control is walked with nothing kept, and on
   const tip = ran.examples.find((each) => each.key === 'TinyTip.1');
   assert.equal(tip?.state, 'refused');
   assert.equal(tip !== undefined && 'states' in tip, false);
+});
+
+// Failed while each read looked the part up again by its class: the walk had moved the part to the
+// end of the page, and the tip the pointer drew at its start was found first and kept as a state.
+test('a part found by its class is read on the element its opening drew, never on a tip the walk drew', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyList.3');
+  assert.match(html, /^<div\b[^>]*class="wd-list__panel"/);
+  // Only the presses differ from rest, as for the lists marked at their root.
+  assert.deepEqual(
+    states.map(({ state, control, width }) => [state, control, width]),
+    [
+      ['active', 0, 1280],
+      ['active', 1, 1280],
+      ['active', 0, 390],
+      ['active', 1, 390],
+    ],
+  );
+  for (const each of states) assert.doesNotMatch(each.html, /wd-tip/);
 });

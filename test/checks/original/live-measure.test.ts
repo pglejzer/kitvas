@@ -226,13 +226,17 @@ test('a state a run kept stands scrolled as the page stood when it is swapped in
         .join('')}</div>`;
     const page = writePage(join(dir, 'reel.html'), css, `<div id="root">${reel(-1)}</div>`);
     const report = await measureOf(session, page, [
+      { state: 'hover', control: 2, html: reel(-1), width: 1280 },
       { state: 'active', control: 2, html: reel(2), width: 1280 },
     ]);
-    const top = (state: MeasureState) =>
+    const top = (state: MeasureState, control = 2) =>
       report.frames
-        .find((frame) => frame.state === state && frame.control === 2)
+        .find((frame) => frame.state === state && frame.control === control)
         ?.facts.nodes.filter((node) => node.tag === 'button')[2]?.box[1];
-    // The pointer brought the third item into the middle of the list; the kept press holds it there.
+    // The pointer brought the third item into the middle of the list; the kept hover holds it there.
+    assert.notEqual(top('hover'), top('rest', -1));
+    // Failed while the page's own nodes came back unscrolled after a swap: the kept press, swapped
+    // in after the kept hover, stood at the list's top.
     assert.equal(top('active'), top('hover'));
   });
 });

@@ -112,17 +112,18 @@ function rootMarkup(): string {
   return document.getElementById('root')?.innerHTML ?? '';
 }
 
-type SwapWindow = { __KITVAS_REST__?: Node[] | undefined };
+/** The page's own nodes a swap took out, and how far each of their elements was scrolled. */
+type Scrolled = { one: Element; top: number; left: number };
+type SwapWindow = { __KITVAS_REST__?: { nodes: Node[]; scrolled: Scrolled[] } | undefined };
 
 /**
  * Runs in the page: `html` stands under the root in place of the page's own nodes, which are kept
- * as they are (the controls among them too) for `swapOut`. What a `<template data-kv-in-place>`
- * holds is put before it, as the original's page does on load.
+ * as they are (the controls among them too), with how far each element is scrolled, for `swapOut`.
+ * What a `<template data-kv-in-place>` holds is put before it, as the original's page does on load.
  */
 function swapIn(html: string): void {
   const root = document.getElementById('root');
   if (root === null) return;
-  (window as unknown as SwapWindow).__KITVAS_REST__ = Array.from(root.childNodes);
   // Markup holds no scroll: an element swapped in at the place of one scrolled now (its path of
   // child indices from the root) stands scrolled as far, as the page's own would.
   const pathOf = (one: Element): number[] => {
@@ -133,7 +134,11 @@ function swapIn(html: string): void {
   };
   const scrolled = [...root.querySelectorAll('*')]
     .filter((one) => one.scrollTop !== 0 || one.scrollLeft !== 0)
-    .map((one) => ({ path: pathOf(one), top: one.scrollTop, left: one.scrollLeft }));
+    .map((one) => ({ one, path: pathOf(one), top: one.scrollTop, left: one.scrollLeft }));
+  (window as unknown as SwapWindow).__KITVAS_REST__ = {
+    nodes: Array.from(root.childNodes),
+    scrolled,
+  };
   const holder = document.createElement('template');
   holder.innerHTML = html;
   for (const place of holder.content.querySelectorAll('template'))
@@ -145,10 +150,15 @@ function swapIn(html: string): void {
   }
 }
 
-/** Runs in the page: the page's own nodes stand under the root again. */
+/**
+ * Runs in the page: the page's own nodes stand under the root again, each element scrolled as far
+ * as it was: a node put back stands at its top.
+ */
 function swapOut(): void {
   const scope = window as unknown as SwapWindow;
-  document.getElementById('root')?.replaceChildren(...(scope.__KITVAS_REST__ ?? []));
+  const rest = scope.__KITVAS_REST__;
+  document.getElementById('root')?.replaceChildren(...(rest?.nodes ?? []));
+  for (const { one, top, left } of rest?.scrolled ?? []) one.scrollTo(left, top);
   scope.__KITVAS_REST__ = undefined;
 }
 

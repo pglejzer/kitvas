@@ -141,6 +141,11 @@ function dropExample(key: string): void {
   (window as unknown as WalkWindow).__KITVAS_WALK__?.states.delete(key);
 }
 
+/** Runs in the page: the started run mounts the example anew, as it stood at rest. */
+function againIn(key: string): void {
+  (window as unknown as WalkWindow).__KITVAS_WALK__?.run.again(key);
+}
+
 /**
  * Runs in the page: the started run opens its next example and answers it as one to walk; null once
  * none is left.
@@ -290,7 +295,8 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<b
 /**
  * Walks each of `examples` (what the started run answered as its `walk`), in order, in each of
  * `windows`; then has the started run open its examples one at a time, and walks each right after
- * it is opened, in each window too, before the next is opened. All for at most `ms`: once it is
+ * it is opened, in each window too, before the next is opened. Each window after the first walks
+ * the examples that stand at rest mounted anew; one opened stays open. All for at most `ms`: once it is
  * over the openings go on and nothing more is walked. The page's window is as it was at each
  * opening and at the end. An example the time did not reach, one whose control the pointer cannot
  * reach, and one whose walk failed in any window are left unwalked: nothing is said of them.
@@ -303,16 +309,20 @@ export async function walkStates(
   const until = Date.now() + ms;
   const before = page.viewportSize();
   const dropped = new Set<string>();
-  const inWindows = async (some: Example[]): Promise<void> => {
-    // The tools `prepareStates` keeps a control by, over every element the page holds now; what the
-    // walk itself answers is not needed here.
-    const walked = await page.evaluateHandle(walkNodes, {
-      cap: Number.MAX_SAFE_INTEGER,
-      root: 'page' as const,
-    });
-    await walked.dispose();
-    for (const size of windows) {
+  const inWindows = async (some: Example[], atRest: boolean): Promise<void> => {
+    for (const [at, size] of windows.entries()) {
       await page.setViewportSize(size);
+      // Each window after the first walks the examples as they stood at rest, mounted anew in it, as
+      // the judge's page of each window begins anew: what a press left in the one before is gone.
+      if (atRest && at > 0)
+        for (const { key } of some) await page.evaluate(againIn, key).catch(() => undefined);
+      // The tools `prepareStates` keeps a control by, over every element the page holds now; what
+      // the walk itself answers is not needed here.
+      const walked = await page.evaluateHandle(walkNodes, {
+        cap: Number.MAX_SAFE_INTEGER,
+        root: 'page' as const,
+      });
+      await walked.dispose();
       for (const example of some) {
         if (Date.now() > until || dropped.has(example.key)) continue;
         const done = await walkExample(page, example, controls).catch(() => false);
@@ -323,12 +333,12 @@ export async function walkStates(
     }
     if (before !== null) await page.setViewportSize(before);
   };
-  await inWindows(Array.isArray(examples) ? examples.filter(isExample) : []);
+  await inWindows(Array.isArray(examples) ? examples.filter(isExample) : [], true);
   for (;;) {
     const opened: unknown = await page.evaluate(openIn);
     // Data from a page that runs a package's code: null, or anything else that names no example,
     // ends the openings.
     if (!isRecord(opened)) return;
-    if (isExample(opened) && Date.now() <= until) await inWindows([opened]);
+    if (isExample(opened) && Date.now() <= until) await inWindows([opened], false);
   }
 }
