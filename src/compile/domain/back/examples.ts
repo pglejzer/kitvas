@@ -2,27 +2,19 @@
 // one for each value its look reads; one its own host hides at rest is shown in each. Each has the
 // JSX for the kit, its mount for a run of the real package, and, where nothing it reads is a guess,
 // its original. A table part stands in the table HTML keeps it in, on both sides; a part the run
-// held whole stands in the parts it stood in.
+// held whole stands in the parts it stood in, or is the example of the component that draws it.
 
-import { type IrComponent, OPEN_PROP } from '../ir.ts';
+import { type IrComponent, OPEN_PROP, placesOf } from '../ir.ts';
 import { literal, NotCompared, type Scope, valueAtRest } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
-import {
-  asks,
-  type CompiledMount,
-  type Given,
-  heldIn,
-  mountOf,
-  partsGiven,
-  partsHeld,
-  standsIn,
-} from './mount.ts';
+import { type CompiledMount, type Given, mountOf, partsGiven, partsHeld } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { label, lookProps, propNames, slotProp } from './names.ts';
 import type { Filled } from './original.ts';
-import { escapeText, NOT_FILLED, originalOf } from './original.ts';
+import { escapeText, NOT_FILLED, originalOf, SCOPE_MARK } from './original.ts';
 import { rowsWritten } from './rows.ts';
+import { listProp, propsOf, stoodIn } from './stood.ts';
 import { takesChildren } from './view.ts';
 
 /** The compiler's own examples of one component at most: the judge's time is the limit. */
@@ -36,8 +28,8 @@ export type Example = {
   code: string;
   /**
    * The components the code names: the component, then each part its content is made of, then the
-   * part a parent gives it, then each part it stands in when the run held it whole, and the
-   * components those parts' inputs take.
+   * part a parent gives it, then each part it stands in when the run held it whole, with what
+   * that part holds beside it, and the components those parts' inputs take.
    */
   imports: string[];
   /** The original's HTML, or null with the reason it could not be written. */
@@ -213,32 +205,19 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
 }
 
 /**
- * The props of a part an example stands in, as the run's mount gives them: the input its class
- * throws without when it starts (`stand.starts`), with its value, and each input that takes a
- * component of the package (`stand.refers`), given the copy of that component, which stands after
- * the example (the class runtime gives the input the instance of the copy drawn there).
- */
-const startProps = (part: IrComponent): string => {
-  const names = propNames(part);
-  return Object.entries({ ...part.stand.starts, ...part.stand.refers })
-    .map(([input, value]) => ` ${names.get(input) ?? input}={${value}}`)
-    .join('');
-};
-
-/**
  * At most three examples, and the titles of those the cap left out; `drawn` gives what the
  * package drew of each, by its index. The originals draw the component as the catalog gives it
  * (`copyOf`); the code and the mounts stay as the source makes them. A component whose content is
  * made of its parts (`partsHeld`) holds each, at rest, in its slot. One a parent of the package
  * fills with a part (`partsGiven`: three, or the one it cannot start without) holds them in place
- * of its text, each with its own; one that draws rows from definitions holds the rows its run
+ * of its text, each with its own; one that draws them from a definition is given, as the run's
+ * mount feeds it, the list of their texts (`listProp`) and what its class starts with; one that
+ * draws rows from definitions holds the rows its run
  * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
- * whole (`Drawn.whole`) stands in the parts its mount stands in (`standsIn`), the part that may
- * hold it when it stands alone (`heldIn`), as its original does, each given what it starts with
- * and the components its inputs take, which stand after it (`startProps`), and holding the one
- * inside it in the named slot whose selection asks for it (`asks`), else as its content.
+ * whole (`Drawn.whole`) stands in the parts its mount stands in, each holding what the run gave it,
+ * as its original does (`stoodIn`).
  */
-export function examplesOf(
+function standingOf(
   component: IrComponent,
   catalog: Catalog,
   given: OpenValues | null,
@@ -256,7 +235,9 @@ export function examplesOf(
   const parent = all.get(component.stand.within ?? '');
   const fromParent = parent === undefined ? null : partsGiven(parent, all);
   const first = fromParent?.part.name === name ? fromParent.texts[0] : undefined;
-  const text = takes && !outlet && byParent === null ? (first ?? label(name)) : '';
+  // One its parent's code makes holds what that parent gives it, else nothing.
+  const unmade = parent === undefined ? label(name) : '';
+  const text = takes && !outlet && byParent === null ? (first ?? unmade) : '';
   // An example of one a service draws (each is open) holds the text the run hands the service, as
   // the service draws it there, in an outlet too.
   const served = component.stand.service !== undefined && takes && byParent === null;
@@ -279,8 +260,13 @@ export function examplesOf(
   const examples = variants.slice(0, MOST).map(({ title, values, tag }, index): Example => {
     const shownAs = tag ?? component.host.tags[0] ?? 'div';
     const rows =
-      byParent === null ? null : rowsWritten(component, all, catalog, byParent.texts, shownAs);
+      byParent === null
+        ? null
+        : rowsWritten(component, all, catalog, byParent.texts, shownAs, null);
     const parts = byParent === null || rows !== null ? null : partsOf(byParent, catalog);
+    // Fed the list, its class reads it as it starts: it is given what it starts with too.
+    const list = byParent === null ? '' : listProp(component, byParent.texts);
+    const fed = list === '' ? '' : `${list}${propsOf(component, component.stand.starts ?? {})}`;
     const props = [
       ...(tag === null ? [] : [` tag=${JSON.stringify(tag)}`]),
       // In braces a value is a JavaScript string: a quote or a backslash in it stays the value.
@@ -290,6 +276,7 @@ export function examplesOf(
       ),
       ...holds.map(({ slot, part }) => ` ${slotProp(slot)}={<${part.name} />}`),
       rows?.props ?? '',
+      fed,
     ].join('');
     const own = served ? label(name) : text;
     const children = rows?.children.html ?? parts?.html ?? escapeText(own);
@@ -306,32 +293,17 @@ export function examplesOf(
     const element = shown === '' ? `<${name}${props} />` : `<${name}${props}>${shown}</${name}>`;
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
-    // Held whole by the run, its original is the parts it stood in, the one that may hold it when
-    // it stands alone: the copy stands in them too, each given what the run gave it to start, and
-    // the components their inputs take stand after it all, as in the run.
-    const around = theirs?.whole ? standsIn(heldIn(component), all) : [];
-    const beside = [...new Set(around.flatMap((part) => Object.values(part.stand.refers ?? {})))];
-    let stood = element;
-    let inner = component;
-    for (const part of around) {
-      const slot = part.slots.find((one) => one.select !== null && asks(one.select, inner));
-      stood = slot?.name
-        ? `<${part.name}${startProps(part)} ${slotProp(slot.name)}={${stood}} />`
-        : `<${part.name}${startProps(part)}>${stood}</${part.name}>`;
-      inner = part;
-    }
+    // Held whole by the run, its original is the parts it stood in with what each held: the copy
+    // stands in them too, as the run stood it.
+    const stood = theirs?.whole ? stoodIn(component, element, shownAs, all, catalog) : null;
     return {
       title,
-      code:
-        around.length === 0
-          ? placed(shownAs, element)
-          : `${stood}${beside.map((one) => `<${one} />`).join('')}`,
+      code: stood?.code ?? placed(shownAs, element),
       imports: [
         name,
         ...holds.map(({ part }) => part.name),
         ...(rows?.imports ?? (byParent === null ? [] : [byParent.part.name])),
-        ...around.map((part) => part.name),
-        ...beside,
+        ...(stood?.imports ?? []),
       ],
       original: split || original.html === null ? null : placed(shownAs, original.html),
       notCompared: split
@@ -348,4 +320,52 @@ export function examplesOf(
     };
   });
   return { examples, leftOut: variants.slice(MOST).map((variant) => variant.title) };
+}
+
+/** The first other component of the package whose own template draws `component`. */
+const drawnIn = (
+  component: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+): IrComponent | undefined =>
+  [...all.values()].find(
+    (other) =>
+      other.name !== component.name &&
+      [...placesOf(other).keys()].some(
+        (node) => node.kind === 'component' && node.name === component.name,
+      ),
+  );
+
+/**
+ * The examples of a component (`standingOf`). One that stands alone (in no part, held by none,
+ * drawn by no other's code) and that another component's own template draws may draw nothing
+ * alone: only what that template gives it shows it. So its first example's mount also holds the
+ * first example of the first such component (`drawnIn`), with no root marked, as the stand the run
+ * mounts in place of one that draws nothing alone (`held`). Held whole there by the run, its
+ * original is that component with it, and its copy is that component's example: its copy draws
+ * the part as its template does.
+ */
+export function examplesOf(
+  component: IrComponent,
+  catalog: Catalog,
+  given: OpenValues | null,
+  all: ReadonlyMap<string, IrComponent>,
+  drawn: (index: number) => Drawn | undefined,
+): { examples: Example[]; leftOut: string[] } {
+  const own = standingOf(component, catalog, given, all, drawn);
+  const [first, ...others] = own.examples;
+  const { inside, holder, within, from } = component.stand;
+  const alone = inside === null && holder === undefined && within === undefined;
+  const view = alone ? drawnIn(component, all) : undefined;
+  const seen = view && standingOf(view, catalog, {}, all, () => undefined).examples[0];
+  if (first === undefined || view === undefined || seen === undefined) return own;
+  const held = {
+    markup: seen.mount.markup.replace(` ${SCOPE_MARK}="${view.name}"`, () => ''),
+    imports: [
+      { name: component.name, from },
+      ...seen.mount.imports.filter((one) => one.name !== component.name),
+    ],
+  };
+  const stood = drawn(0)?.whole ? { code: seen.code, imports: seen.imports } : {};
+  const example: Example = { ...first, ...stood, mount: { ...first.mount, held } };
+  return { ...own, examples: [example, ...others] };
 }

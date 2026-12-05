@@ -12,7 +12,7 @@
 // part draws only where that parent names itself to it. Each element's props are written by
 // `view-fields.ts`, what the calls read by `view-script.ts`.
 
-import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
+import type { IrComponent, IrNode } from '../ir.ts';
 import { childLists, drawnFragments, placesOf } from '../ir.ts';
 import { fit } from '../selector.ts';
 import {
@@ -26,12 +26,13 @@ import {
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
-import { eventName, propNames, slotProp } from './names.ts';
+import { CELL, cellParts, eventName, formAttributes, propNames, slotProp } from './names.ts';
 import { fields, MEASURED_NOTE } from './view-fields.ts';
 import {
   aside,
   type Bound,
   type Emit,
+  heldOf,
   js,
   keptOf,
   key,
@@ -156,21 +157,6 @@ function nodes(emit: Emit, list: IrNode[], pad: string, parent: readonly string[
     const drawn = nodeOf(emit, node, pad, parent);
     return node === emit.moved?.node ? [`(${opens(emit)} ? null : ${group(drawn)})`] : drawn;
   });
-}
-
-/**
- * What a member holds is the node the class builds, drawn as it is; when the class is carried, an
- * object it builds that names a part's class (`carried.parts`) draws that part's copy.
- */
-function heldOf(emit: Emit, expr: IrExpr): string {
-  const parts = makesClass(emit.component) ? (emit.component.carried?.parts ?? []) : [];
-  const copies = parts.flatMap((part, at) => {
-    if (emit.catalog.component(part) === undefined) return [];
-    emit.draws.add(part);
-    return [`[$carried.parts[${at}], ${part}]`];
-  });
-  const value = js(emit, expr);
-  return copies.length === 0 ? `held(${value})` : `held(${value}, [${copies.join(', ')}])`;
 }
 
 /**
@@ -409,6 +395,11 @@ export function viewOf(
       ? ['children']
       : nodes(emit, parts ? [] : component.template, '    ', standsAs);
 
+  // Asked for a cell (`CELL`), one that stands for a column draws that cell and no element.
+  const cells = cellParts(component, catalog).map(([cell, one]) => {
+    const held = group(nodes(emit, one, '  ', []));
+    return `  if (${CELL} === ${quote(cell)}) return ${held};`;
+  });
   const tagType = tags.length === 0 ? 'string' : tags.map(quote).join(' | ');
   const own = [
     ...component.props.map((prop) => `  ${emit.props.get(prop.name)}?: ${TYPES[prop.kind]};`),
@@ -417,6 +408,9 @@ export function viewOf(
     ),
     ...slots.map((slot) => `  ${slot}?: ReactNode;`),
     ...(tags.length === 1 ? [] : [`  tag?: ${tagType};`]),
+    // The attribute that makes its element another form of its selector goes to the root as given.
+    ...formAttributes(component).map((attribute) => `  ${quote(attribute)}?: string;`),
+    ...(cells.length === 0 ? [] : [`  ${CELL}?: string;`]),
     ...(parents.length === 0 ? [] : [`  ${PARENT}?: string;`]),
     '  children?: ReactNode;',
   ];
@@ -439,6 +433,7 @@ export function viewOf(
     ...slots,
     ...(tags.length === 1 ? [] : [`tag = ${quote(tags[0] ?? 'div')}`]),
     ...(parents.length === 0 ? [] : [PARENT]),
+    ...(cells.length === 0 ? [] : [CELL]),
     'className',
     'children',
     '...rest',
@@ -448,9 +443,11 @@ export function viewOf(
   // What the package's own class code answers in the copy; the skeleton holds only the rest.
   const carried = carriedSelf(component, measured?.members ?? {}, tagValue);
   const kept = keptOf(emit, carried === null ? null : MADE);
-  // The parts it keeps start off the page as its content, where its class finds them.
-  const inside =
-    carried === null || kept === null ? children : [...children, `apart(${MADE}, children)`];
+  // What it is given that no slot of its view draws now (the parts it keeps, what a slot inside an
+  // element not drawn takes) starts off the page as its content, where its class finds it.
+  const off = carried === null ? [] : [...(kept === null ? [] : ['children']), ...slots];
+  const apart = `apart(${MADE}, [${off.join(', ')}])`;
+  const inside = off.length === 0 ? children : [...children, apart];
   const drawn = inside.length > 0 ? `\n    ${inside.join(',\n    ')},` : '';
   const answered = carriedMembers(component);
   const skeleton = [...emit.open.keys()].some((member) => !answered.has(member));
@@ -463,6 +460,7 @@ export function viewOf(
       : []),
     ...(kept === null ? [] : [kept]),
     ...defined,
+    ...cells,
     ...whenOpen,
     // The parts drawn inside a copy that carries its class find its instance as their parent.
     `  return ${carried === null ? element : `asParent(${MADE}, ${element})`};`,

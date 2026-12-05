@@ -27,12 +27,13 @@ const formsIn = (selector: string): string[] =>
     .split(',')
     .map((one) => one.trim());
 
-/** The selector's alternative for `tag`, else its first with no tag; '' when it has neither. */
+/** The selector's alternative for `tag`, else its first with no tag (a template's is none); '' when none. */
 function ownOf(selector: string, tag: string): string {
   const asked = formsIn(selector);
   return (
     asked.find((one) => /^[A-Za-z][\w-]*/.exec(one)?.[0].toLowerCase() === tag) ??
-    asked.find((one) => !/^[A-Za-z]/.test(one)) ??
+    // One with no tag, or on the framework's template, which is no element of the page.
+    asked.find((one) => !/^[A-Za-z]/.test(one) || one.startsWith('ng-template')) ??
     ''
   );
 }

@@ -172,7 +172,9 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
 
 function componentOf(context: Context, declared: Declared): IrComponent {
   const list = alternatives(declared.selector);
-  const host = [...new Set(list.flatMap((one) => (one.tag === null ? [] : [one.tag])))];
+  // The framework's template is never an element of the page: a directive on it has no tag.
+  const tags = list.flatMap(({ tag }) => (tag === null || tag === 'ng-template' ? [] : [tag]));
+  const host = [...new Set(tags)];
   const read = readOf(context, declared, host);
   const made: IrComponent = {
     name: declared.className,

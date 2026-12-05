@@ -3,13 +3,29 @@
 // context. With the two small helpers the walk of a template shares with them, and the name of the
 // slot a parent's content is drawn in.
 
-import type { AST, TmplAstBoundAttribute, TmplAstElement, TmplAstNode } from '@angular/compiler';
+import type {
+  AST,
+  TmplAstBoundAttribute,
+  TmplAstElement,
+  TmplAstNode,
+  TmplAstTemplate,
+} from '@angular/compiler';
 import type { IrComponent, IrExpr, IrNode } from '../../ir.ts';
 import { part, type Scope, toExpr, type Use } from './names.ts';
 import type { Walk } from './template.ts';
 
 /** What a template's variable is where nothing gives it a value. */
 export const NO_VALUE: IrExpr = { kind: 'literal', value: null };
+
+/**
+ * `locals` with the variables a template takes from the context its class draws it with, each with
+ * no value: read where the template stands, it has none.
+ */
+export const withVariables = (locals: Scope, node: TmplAstTemplate): Scope =>
+  new Map([
+    ...locals,
+    ...node.variables.map((variable): [string, IrExpr] => [variable.name, NO_VALUE]),
+  ]);
 
 /** A written part with no expression of its own: an element, a text, a slot. */
 export function plain<T>(walk: Walk, made: T): T {

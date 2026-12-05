@@ -8,7 +8,7 @@
 import type { IrComponent } from '../ir.ts';
 import { bindingsOf, definedBy, elementOf, ITEM, namesOf, scriptText } from './elements.ts';
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
-import { type Catalog, label, slotProp } from './names.ts';
+import { type Catalog, CELL, label, slotProp } from './names.ts';
 import { escapeText, type Filled, originalOf } from './original.ts';
 
 type Row = NonNullable<NonNullable<IrComponent['stand']['defines']>['rows']>[number];
@@ -43,12 +43,39 @@ function drawnOf(container: IrComponent, all: ReadonlyMap<string, IrComponent>):
   });
 }
 
+/** Whether HTML keeps an element of `tag` only in a table part. */
+const keptInTable = (tag: string): boolean => TABLE_PARTS.some((parent) => !refusedIn(parent, tag));
+
 /** The tag `part` takes in an element of `table`: in a table part, the first one a part keeps. */
 function tagIn(part: IrComponent, table: string): string {
   const [first = 'div'] = part.host.tags;
-  if (!TABLE_PARTS.includes(table)) return first;
-  const kept = part.host.tags.find((tag) => TABLE_PARTS.some((parent) => !refusedIn(parent, tag)));
-  return kept ?? first;
+  return (TABLE_PARTS.includes(table) ? part.host.tags.find(keptInTable) : undefined) ?? first;
+}
+
+/**
+ * The tag `part` stands in around an example whose own element is of `tag`: the table part among
+ * its tags when HTML keeps that element only in a table, on both sides, else its first.
+ */
+export function tagAround(part: IrComponent, tag: string): string {
+  const [first = 'div'] = part.host.tags;
+  const table = (one: string): boolean => TABLE_PARTS.includes(one);
+  return (keptInTable(tag) ? part.host.tags.find(table) : undefined) ?? first;
+}
+
+/**
+ * The tag an example of `component`, of `tag`, stands as among the parts around it (`tagAround`).
+ * The package draws no element of one that stands for a column (`stand.asColumn`), only the cells
+ * its view holds: it stands as the first of those HTML keeps only in a table.
+ */
+export function standsAs(component: IrComponent, tag: string): string {
+  if (component.stand.asColumn === undefined) return tag;
+  const cells = component.template.flatMap((node) =>
+    node.kind === 'fragment' ? node.children : [],
+  );
+  const tags = cells.flatMap((node) =>
+    node.kind === 'element' || node.kind === 'component' ? [node.tag] : [],
+  );
+  return tags.find(keptInTable) ?? tag;
 }
 
 /**
@@ -93,13 +120,51 @@ function cellsMarkup(drawn: Drawn[], table: string, own: Own | null): string {
 }
 
 /**
+ * The rows `container` draws from definitions, on both sides, around the example's own component
+ * `own` (none: the container's own example): its column, the rows that stand, the components the
+ * run's markup uses, and whether `own` is the row drawn only when the list is empty. Where `own`
+ * stands for the column (`stand.asColumn`: the cells it holds, `kept`), only the rows whose cells
+ * it holds, or that hold none, stand. Null for any other container, and when `own` is none of
+ * those components.
+ */
+function rowsFor(
+  container: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+  own: string | undefined,
+): {
+  column: IrComponent;
+  kept: string[] | undefined;
+  drawn: Drawn[];
+  uses: IrComponent[];
+  empty: boolean;
+} | null {
+  const column = all.get(container.stand.defines?.column ?? '');
+  if (column === undefined) return null;
+  const kept = all.get(own ?? '')?.stand.asColumn?.cells;
+  const drawn = drawnOf(container, all).filter(
+    ({ cells }) => kept === undefined || cells === null || kept.includes(cells.definition.name),
+  );
+  const uses = [
+    ...(kept === undefined ? [column] : []),
+    ...drawn.flatMap(({ definition, part, cells }) => [
+      definition,
+      ...(part === null ? [] : [part]),
+      ...(cells === null || kept !== undefined ? [] : [cells.definition, cells.part]),
+    ]),
+  ];
+  if (own !== undefined && kept === undefined && !uses.some((one) => one.name === own)) return null;
+  const empty = drawn.some(({ row }) => row.drawn === 'empty' && row.definition === own);
+  return { column, kept, drawn, uses, empty };
+}
+
+/**
  * The run's content of `container` in `table` when it draws rows from definitions: the column
  * holding each cell's definition, then each row's definition holding its row (one with no part
  * holds its label in a plain element), given the names of the columns. `own` stands in place of the
- * component of its name, or of the column when it stands for one (`stand.asColumn`): then only the
- * rows whose cells it holds, or that hold none, stand. With the components it uses, and whether
- * `own` is the row drawn only when the list is empty. Null for any other container, and when `own`
- * is none of those components.
+ * component of its name, or of the column when it stands for one (`rowsFor`); a row's definition
+ * of its own keeps its row after what it holds, as the table draws each row's cells in the row its
+ * definition drew last. With the components it uses, and whether `own` is the row drawn only when
+ * the list is empty. Null for any other container, and when `own` is none of those components.
  */
 export function rowsMarkup(
   container: IrComponent,
@@ -107,12 +172,9 @@ export function rowsMarkup(
   table: string,
   own: Own | null,
 ): { markup: string; uses: IrComponent[]; empty: boolean } | null {
-  const column = all.get(container.stand.defines?.column ?? '');
-  if (column === undefined) return null;
-  const kept = own === null ? undefined : all.get(own.name)?.stand.asColumn?.cells;
-  const drawn = drawnOf(container, all).filter(
-    ({ cells }) => kept === undefined || cells === null || kept.includes(cells.definition.name),
-  );
+  const around = rowsFor(container, all, own?.name);
+  if (around === null) return null;
+  const { column, kept, drawn, uses, empty } = around;
   const columnElement =
     own !== null && kept !== undefined
       ? own.markup
@@ -122,43 +184,63 @@ export function rowsMarkup(
       part === null
         ? `<div>${label(definition.name)}</div>`
         : or(own, part.name, elementOf(part, '', '', tagIn(part, table)));
+    if (own?.name === definition.name)
+      return own.markup.replace(/<\/ng-template>$/, (end) => `${part === null ? '' : inner}${end}`);
     const given = bindingsOf(definition, Object.entries(columnsGiven(definition, all)));
-    return or(own, definition.name, definedBy(definition, inner, row.drawn === 'each', given));
+    return definedBy(definition, inner, row.drawn === 'each', given);
   });
-  const uses = [
-    ...(kept === undefined ? [column] : []),
-    ...drawn.flatMap(({ definition, part, cells }) => [
-      definition,
-      ...(part === null ? [] : [part]),
-      ...(cells === null || kept !== undefined ? [] : [cells.definition, cells.part]),
-    ]),
-  ];
-  if (own !== null && kept === undefined && !uses.some((one) => one.name === own.name)) return null;
-  const empty = drawn.some(({ row }) => row.drawn === 'empty' && row.definition === own?.name);
   return { markup: `${columnElement}${rows.join('')}`, uses, empty };
 }
 
 /**
+ * The container that draws rows from the column `holder`, with its rows, when `name` is a cell the
+ * column holds or a cell's definition. Null for any other column, and for any other name.
+ */
+function cellsIn(
+  holder: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+  name: string,
+): { container: IrComponent; drawn: Drawn[] } | null {
+  const container = [...all.values()].find((one) => one.stand.defines?.column === holder.name);
+  const drawn = container === undefined ? [] : drawnOf(container, all);
+  const held = drawn.some(
+    ({ cells }) => cells !== null && [cells.definition.name, cells.part.name].includes(name),
+  );
+  return container === undefined || !held ? null : { container, drawn };
+}
+
+/**
+ * Whether `holder` is the column a container draws rows from and `name` a cell it holds or a cell's
+ * definition. A column draws nothing in the copy: what stands in it there stands in the rows the
+ * container's copy holds (`rowsWritten`).
+ */
+export const holdsCell = (
+  holder: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+  name: string,
+): boolean => cellsIn(holder, all, name) !== null;
+
+/**
  * The cells' definitions the column `holder` holds in the run, when a container draws rows from it
- * (`rowsMarkup`), with `own` in place of the one of its name or of its cell. Null for any other
- * column, and when `own` is none of those.
+ * (`rowsMarkup`), with `own` in place of the one of its name or of its cell, each cell as the
+ * container keeps it around an example of `tag` (`tagAround`). Null for any other column, and when
+ * `own` is none of those.
  */
 export function columnMarkup(
   holder: IrComponent,
   all: ReadonlyMap<string, IrComponent>,
   own: Own,
+  tag: string,
 ): string | null {
-  const container = [...all.values()].find((one) => one.stand.defines?.column === holder.name);
-  const drawn = container === undefined ? [] : drawnOf(container, all);
-  const held = drawn.some(
-    ({ cells }) => cells !== null && [cells.definition.name, cells.part.name].includes(own.name),
-  );
-  return container === undefined || !held
-    ? null
-    : cellsMarkup(drawn, container.host.tags[0] ?? 'div', own);
+  const held = cellsIn(holder, all, own.name);
+  return held === null ? null : cellsMarkup(held.drawn, tagAround(held.container, tag), own);
 }
 
 type Markup = { code: string; html: string };
+
+/** `code`, a copy's element, given `props` more, first. */
+export const withProps = (code: string, props: string): string =>
+  code.replace(/^<[\w$]+/, (head) => `${head}${props}`);
 
 /** `part` in an element of `table`, holding `inner`, as the copy's code and its original draw it. */
 function written(part: IrComponent, table: string, inner: Markup, catalog: Catalog): Markup {
@@ -182,6 +264,14 @@ function written(part: IrComponent, table: string, inner: Markup, catalog: Catal
  * Each kind stands in the slot of its outlet: as a prop of the code (several in a fragment) and as
  * the HTML of the original's slot; one with no slot as the children. With the components the code
  * names, once each, as they first stand. Null for any other container.
+ *
+ * Around an example the run held whole in the container, `own` (its name and its code; no HTML, as
+ * its original is the run's) stands where the run drew it: a cell or a cell's definition in place
+ * of that cell in each row of its kind, a row in place of that row, a row's definition before each
+ * row it keeps (`rowsMarkup`), the row drawn only when the list is empty in its slot, with no row
+ * drawn for an item; the column as the children, the container's content. One that stands for the
+ * column (`rowsFor`) stands in each row whose cell it holds, asked for that cell (`CELL`): the
+ * package draws no element of it, only its cells. Null when `own` is none of those.
  */
 export function rowsWritten(
   container: IrComponent,
@@ -189,23 +279,53 @@ export function rowsWritten(
   catalog: Catalog,
   texts: string[],
   table: string,
+  own: { name: string; code: string } | null,
 ): { props: string; children: Markup; slots: Record<string, string>; imports: string[] } | null {
-  if (container.stand.defines?.column === undefined) return null;
+  const around = rowsFor(container, all, own?.name);
+  if (around === null) return null;
+  const { column, kept, drawn, empty } = around;
+  const mine: Markup | null = own === null ? null : { code: own.code, html: '' };
+  const ownOf = (...names: string[]): Markup | null =>
+    own !== null && names.includes(own.name) ? mine : null;
   const placed = new Map<string | null, Markup[]>();
   const names = new Set<string>();
-  for (const { row, part, cells } of drawnOf(container, all)) {
-    if (row.drawn === 'empty' || part === null) continue;
+  const rowsOf = ({ row, definition, part, cells }: Drawn): Markup[] => {
+    const items = empty ? [] : texts;
+    const shown = row.drawn === 'each' ? items : [cells === null ? '' : label(cells.part.name)];
+    // The definition's own stands before the row it keeps, as its template holds them in the run.
+    const defined = ownOf(definition.name);
+    const before = defined === null ? [] : [defined];
+    if ((row.drawn === 'empty' && defined === null) || shown.length === 0) return [];
+    if (part === null) return shown.flatMap(() => before);
+    const whole = ownOf(part.name);
+    if (whole !== null) return shown.map(() => whole);
+    // One that stands for the column gives each row its cell of that kind, asked by its definition.
+    const asked = (cell: string): Markup | null =>
+      own === null ? null : { code: withProps(own.code, ` ${CELL}="${cell}"`), html: '' };
+    const inCell =
+      cells === null
+        ? null
+        : kept === undefined
+          ? ownOf(cells.definition.name, cells.part.name)
+          : asked(cells.definition.name);
     names.add(part.name);
-    if (cells !== null) names.add(cells.part.name);
-    const shown = row.drawn === 'each' ? texts : [label(cells?.part.name ?? part.name)];
-    const rows = shown.map((text) => {
+    if (cells !== null && inCell === null) names.add(cells.part.name);
+    return shown.flatMap((text) => {
       const item = { code: text, html: escapeText(text) };
       const cell =
-        cells === null ? { code: '', html: '' } : written(cells.part, table, item, catalog);
-      return written(part, table, cell, catalog);
+        cells === null
+          ? { code: '', html: '' }
+          : (inCell ?? written(cells.part, table, item, catalog));
+      return [...before, written(part, table, cell, catalog)];
     });
-    placed.set(row.slot, [...(placed.get(row.slot) ?? []), ...rows]);
+  };
+  for (const one of drawn) {
+    const rows = rowsOf(one);
+    const { slot } = one.row;
+    if (rows.length > 0) placed.set(slot, [...(placed.get(slot) ?? []), ...rows]);
   }
+  const apart = ownOf(column.name);
+  if (apart !== null) placed.set(null, [...(placed.get(null) ?? []), apart]);
   const joined = (list: Markup[]): Markup => ({
     code: list.map((one) => one.code).join(''),
     html: list.map((one) => one.html).join(''),

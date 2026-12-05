@@ -6,13 +6,16 @@
 // stands in the component that keeps it, or on the template of the definition of the one that
 // draws it, as does one that stands in a component that takes no content. A part of two forms
 // stands beside its other form. The copy of a component that cannot start without a part holds
-// one, given nothing.
+// one, given nothing. The copy of an example the run held whole stands as the run stood it: in a
+// part that holds the part it requires, beside its other form, beside the other parts in their
+// slots, and once for each item where a definition draws it.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { CompiledExample } from '../../../../src/compile/domain/back/describe.ts';
 import { type CompiledMount, mountOf } from '../../../../src/compile/domain/back/mount.ts';
 import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
+import { type Drawn, describeIr } from '../../../../src/compile/index.ts';
 import {
   CHILDREN,
   component,
@@ -278,4 +281,113 @@ test('the copy of a component that cannot start without a part holds one, given 
   assert.deepEqual(field.imports, ['Field', 'Input']);
   assert.equal(field.mount.markup, '<wd-field data-kv-scope="Field"><input wdInput></wd-field>');
   assert.match(field.original ?? '', /^<wd-field\b[\s\S]*<input\b/);
+});
+
+/** The example at rest of `name`, which the run held whole, among `parts`. */
+function heldWhole(parts: IrComponent[], name: string): CompiledExample {
+  const html = `<div><div data-kv-scope="${name}"></div></div>`;
+  const whole = (one: string, index: number): Drawn | undefined =>
+    one === name && index === 0 ? { html, values: {}, whole: true } : undefined;
+  const described = componentOf(describeIr(irOf(parts), noValues, whole), name);
+  const found = described.examples.find((example) => example.title === 'At rest');
+  assert.ok(found, `${name} has an example at rest`);
+  return found;
+}
+
+// Failed while the copy stood in the part alone, `<Field><FieldHint>…`: the run's field held the
+// input its class cannot start without, and the copy's held none.
+test('the copy of a part held whole stands in a part that holds the part it requires, as the run stood it', () => {
+  const hint = heldWhole([FIELD, INPUT, FIELD_HINT], 'FieldHint');
+  assert.equal(hint.code, '<Field><Input /><FieldHint>Field hint</FieldHint></Field>');
+  assert.deepEqual(hint.imports, ['FieldHint', 'Field', 'Input']);
+  // The part itself stands in it once.
+  const input = heldWhole([FIELD, INPUT, FIELD_HINT], 'Input');
+  assert.equal(input.code, '<Field><Input>Input</Input></Field>');
+});
+
+// Failed while the copy stood in the part alone: the run's field held both forms, which its class
+// takes together, and the copy's held one.
+test('the copy of a part of two forms held whole stands beside its other form, which is given the attribute that form asks', () => {
+  const range = heldWhole([FIELD, INPUT, RANGE_INPUT], 'RangeInput');
+  assert.equal(
+    range.code,
+    '<Field><RangeInput>Range input</RangeInput><RangeInput wdto="" /></Field>',
+  );
+  assert.deepEqual(range.imports, ['RangeInput', 'Field']);
+});
+
+// Failed while the copy's props named no such attribute: the code of the other form did not compile.
+test('the copy of a part of two forms takes the attribute that chooses its other form, as a prop of its own', () => {
+  const compiled = describeIr(irOf([FIELD, INPUT, RANGE_INPUT]), noValues);
+  const view = compiled.files.find((file) => file.path === 'components/RangeInput.tsx')?.text;
+  assert.match(view ?? '', /^ {2}"wdto"\?: string;$/m);
+  // One of one form takes none.
+  const single = compiled.files.find((file) => file.path === 'components/Input.tsx')?.text;
+  assert.doesNotMatch(single ?? '', /"wdinput"\?:/);
+});
+
+// Failed while the copy stood in the tree once, `<Tree><TreeNodeDef>…`: the run's tree drew the
+// definition's template once for each of its three items.
+test('the copy of the definition a part draws from, held whole, stands once for each item of the list the run fed', () => {
+  const tree = [TREE, TREE_NODE_DEF, TREE_NODE];
+  const fed = 'items={["Tree node 1","Tree node 2","Tree node 3"]} levelOf={() => 1}';
+  const definition = heldWhole(tree, 'TreeNodeDef');
+  const own = '<TreeNodeDef>Tree node def</TreeNodeDef>';
+  assert.equal(definition.code, `<Tree ${fed}>${own.repeat(3)}</Tree>`);
+  assert.deepEqual(definition.imports, ['TreeNodeDef', 'Tree']);
+});
+
+// Failed while the copy stood in the tree once, `<Tree><TreeLeaf>…`: the run's tree drew the
+// definition it stood on once for each of its three items.
+test('the copy of a part a definition draws, held whole, stands once for each item of the list the run fed', () => {
+  const tree = [TREE, TREE_NODE_DEF, TREE_NODE, TREE_TOGGLE, TREE_LEAF];
+  const leaf = '<TreeLeaf>Tree leaf</TreeLeaf>';
+  // The tree is given the list too, the texts of the nodes it holds, then what it starts with.
+  const fed = 'items={["Tree node 1","Tree node 2","Tree node 3"]} levelOf={() => 1}';
+  assert.equal(heldWhole(tree, 'TreeLeaf').code, `<Tree ${fed}>${leaf.repeat(3)}</Tree>`);
+  // One that stands in the part the definition holds stands in each of those.
+  const toggle = heldWhole(tree, 'TreeToggle');
+  const node = '<TreeNode><TreeToggle>Tree toggle</TreeToggle></TreeNode>';
+  assert.equal(toggle.code, `<Tree ${fed}>${node.repeat(3)}</Tree>`);
+  assert.deepEqual(toggle.imports, ['TreeToggle', 'TreeNode', 'Tree']);
+});
+
+/** A period made of its two parts, each in the slot that asks for it; it takes no other content. */
+const PERIOD = component('Period', {
+  selector: 'wd-period',
+  host: { tags: ['wd-period'], classes: ['wd-period'] },
+  slots: [
+    { name: 'start', select: 'input[wdPeriodStart]' },
+    { name: 'end', select: 'input[wdPeriodEnd]' },
+  ],
+  template: [slot('start'), slot('end')],
+});
+const periodPart = (name: string, attribute: string): IrComponent =>
+  component(name, {
+    selector: `input[${attribute}]`,
+    origin: { file: 'dist/widgets.mjs', kind: 'directive' },
+    host: { tags: ['input'] },
+    stand: { from: ENTRY, opens: [`<input ${attribute}`], gives: {}, inside: 'Period' },
+  });
+const PERIOD_START = periodPart('PeriodStart', 'wdPeriodStart');
+const PERIOD_END = periodPart('PeriodEnd', 'wdPeriodEnd');
+
+// Failed while the copy stood in its slot alone, `<Period start={…} />`: the run's period held
+// its other part too, and the copy's held none there.
+test('the copy of a part held whole in a part made of its parts stands in its slot beside the others in theirs, as the run stood it', () => {
+  const start = heldWhole([PERIOD, PERIOD_START, PERIOD_END], 'PeriodStart');
+  assert.equal(
+    start.code,
+    '<Period start={<PeriodStart>Period start</PeriodStart>} end={<PeriodEnd />} />',
+  );
+  assert.deepEqual(start.imports, ['PeriodStart', 'Period', 'PeriodEnd']);
+  assert.equal(
+    start.mount.markup,
+    '<wd-period><input wdPeriodStart data-kv-scope="PeriodStart"><input wdPeriodEnd></wd-period>',
+  );
+  const end = heldWhole([PERIOD, PERIOD_START, PERIOD_END], 'PeriodEnd');
+  assert.equal(
+    end.code,
+    '<Period start={<PeriodStart />} end={<PeriodEnd>Period end</PeriodEnd>} />',
+  );
 });

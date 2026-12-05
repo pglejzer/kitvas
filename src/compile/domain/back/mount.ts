@@ -22,7 +22,7 @@ import { placed } from './in-place.ts';
 import { label } from './names.ts';
 import { SCOPE_MARK, VOID } from './original.ts';
 import { type CompiledRead, EACH, fieldsOf, readsFor } from './reads.ts';
-import { columnMarkup, columnsGiven, rowsMarkup } from './rows.ts';
+import { columnMarkup, columnsGiven, rowsMarkup, standsAs, tagAround } from './rows.ts';
 
 /** The attribute on the element the run presses to open the example's component. */
 const PRESS_MARK = 'data-kv-press';
@@ -54,7 +54,9 @@ export type CompiledMount = {
   service?: NonNullable<IrComponent['stand']['service']>;
   /**
    * Only for one that may be held (`stand.holder`): the example standing in that part, with the
-   * classes it uses. The run stands it so when alone it draws nothing.
+   * classes it uses; and for the first example of one another component's template draws: that
+   * component's example, no root marked (`examplesOf`). The run stands it so when alone it draws
+   * nothing.
    */
   held?: Pick<CompiledMount, 'markup' | 'imports'>;
 };
@@ -209,9 +211,13 @@ type Variant = { tag: string | null; values: Record<string, string | boolean>; t
 /**
  * The example of `component` in the source's own markup. An example of one a service draws (each is
  * open) stands nowhere: the run hands the service its text, the component's name as text. An example
- * that sets nothing, of one another component's code draws (`stand.within`), is that component's
- * example (its open one when it opens) with no root marked, the part's classes first and each class
- * once: the run finds the part in what that component drew, and reads it there. Any other stands
+ * of one its parent draws from a definition for each item of a list (`drawnFor`) stands in that
+ * parent, on the definition, its root marked: the parent's code writes on it what its place among
+ * the others gives it, so the run holds it whole, with the parent, and its copy stands there too.
+ * An example that sets nothing, of any other one another component's code draws (`stand.within`),
+ * is that component's example (its open one when it opens) with no root marked, the part's classes
+ * first and each class once: the run finds the part in what that component drew, and reads it
+ * there. Any other stands
  * where it stands (`standing`); one that may be held also stands in the part that may hold it
  * (`held`).
  */
@@ -226,11 +232,12 @@ export function mountOf(
     const own = [importOf(component)];
     return { markup: label(component.name), imports: own, frame: ['', ''], reads, service };
   }
+  if (drawnFor(component, all) !== null) return standing(heldIn(component, all), variant, all);
   const parent = all.get(within ?? '');
   if (parent === undefined || variant.tag !== null || Object.keys(variant.values).length > 0) {
     const alone = standing(component, variant, all);
     if (component.stand.holder === undefined) return alone;
-    const { markup, imports } = standing(heldIn(component), variant, all);
+    const { markup, imports } = standing(heldIn(component, all), variant, all);
     return { ...alone, held: { markup, imports } };
   }
   const values = parent.stand.trigger ? { [OPEN_PROP]: true } : {};
@@ -271,7 +278,7 @@ function drawingOf(
  * (`defines.column`), else the component that draws it for each item of its list (`defines`).
  * Null when none: it stands alone.
  */
-function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): Up | null {
+export function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): Up | null {
   const inside = all.get(one.stand.inside ?? '');
   if (inside !== undefined)
     return { part: inside, definition: one.stand.template ? null : drawingOf(inside, all) };
@@ -291,10 +298,27 @@ function emptyOf(opening: string): string {
   return VOID.has(tag) ? `${opening}>` : `${opening}></${tag}>`;
 }
 
-/** `component` standing in the part that may hold it (`stand.holder`), when it stands alone. */
-export function heldIn(component: IrComponent): IrComponent {
+/**
+ * The parent whose code draws `component` (`stand.within`) for each item of its list, from the
+ * definition its content holds (`drawingOf`); null for any other.
+ */
+function drawnFor(
+  component: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+): IrComponent | null {
+  const parent = all.get(component.stand.within ?? '');
+  const draws = parent?.stand.defines?.part === component.name && drawingOf(parent, all) !== null;
+  return parent !== undefined && draws ? parent : null;
+}
+
+/**
+ * `component` standing in the part that may hold it (`stand.holder`), when it stands alone, or in
+ * the parent that draws it from a definition (`drawnFor`).
+ */
+export function heldIn(component: IrComponent, all: ReadonlyMap<string, IrComponent>): IrComponent {
   const { stand } = component;
-  return { ...component, stand: { ...stand, inside: stand.inside ?? stand.holder ?? null } };
+  const inside = stand.inside ?? stand.holder ?? drawnFor(component, all)?.name ?? null;
+  return { ...component, stand: { ...stand, inside } };
 }
 
 /**
@@ -328,14 +352,17 @@ export function standsIn(
  * A part a trigger opens stands opened, marked as `triggerIn` marks it, its trigger before it all,
  * as the package draws what stands in it only then; the part the example stands in first is given
  * true in the input that shows the example (`stand.shownWhen`). The components the inputs take,
- * those of the example's own (`beside`) first, stand after it all, then the triggers.
+ * those of the example's own (`beside`) first, stand after it all, then the triggers. Around an
+ * example whose own element, of `tag`, HTML keeps only in a table, each part stands in the table
+ * part it has (`tagAround`). With the tag of the outermost element.
  */
 function wrapped(
   component: IrComponent,
   markup: string,
+  tag: string,
   beside: IrComponent[],
   all: ReadonlyMap<string, IrComponent>,
-): { markup: string; uses: IrComponent[] } {
+): { markup: string; uses: IrComponent[]; tag: string } {
   const uses: IrComponent[] = [];
   const opening: IrComponent[] = [];
   const after = new Map(beside.map((one): [string, IrComponent] => [one.name, one]));
@@ -343,18 +370,20 @@ function wrapped(
   let triggers = '';
   let shown = markup;
   let below = component;
+  let outer = tag;
   for (const part of standsIn(component, all)) {
     const inner = below.name;
     const definition = upOf(below, all)?.definition ?? null;
     if (definition !== null) shown = definedBy(definition, shown, true);
     const own = { name: inner, markup: shown };
-    const rows = rowsMarkup(part, all, part.host.tags[0] ?? 'div', own);
+    outer = tagAround(part, tag);
+    const rows = rowsMarkup(part, all, outer, own);
     // The others the part holds stand beside the one inside it, each in its own slot.
     const row = partsHeld(part, all).map((one) => one.part);
     const slotted = row.some((one) => one.name === inner) ? row : [];
     const held =
       rows?.markup ??
-      columnMarkup(part, all, own) ??
+      columnMarkup(part, all, own, tag) ??
       (slotted.length === 0
         ? shown
         : slotted.map((one) => (one.name === inner ? shown : elementOf(one))).join(''));
@@ -372,7 +401,7 @@ function wrapped(
     const bound = bindingsOf(part, [...Object.entries(fed), ...shows]);
     const opened = triggerIn(part, all);
     const more = `${namesOf(part)}${bound}${refers.more}${opened?.marks ?? ''}`;
-    shown = elementOf(part, holds, more);
+    shown = elementOf(part, holds, more, outer);
     if (opened !== null) {
       triggers = `${opened.markup}${triggers}`;
       opening.push(...opened.uses);
@@ -388,6 +417,7 @@ function wrapped(
   return {
     markup: `${triggers}${shown}${named.join('')}`,
     uses: [...uses, ...others, ...opening],
+    tag: outer,
   };
 }
 
@@ -435,6 +465,7 @@ function standing(
   const around = wrapped(
     component,
     VOID.has(shownTag) ? head : `${head}${body}</${shownTag}>`,
+    standsAs(component, tag),
     refers.beside,
     all,
   );
@@ -448,7 +479,7 @@ function standing(
     uses.push(...trigger.uses);
   }
   const imports = [...new Map(uses.map((one) => [one.name, importOf(one)] as const)).values()];
-  const [before = '', after = ''] = placed(tag, ROOT).split(ROOT);
+  const [before = '', after = ''] = placed(around.tag, ROOT).split(ROOT);
   const set = new Set(literals.map(([member]) => member));
   return { markup, imports, frame: [before, after], reads: readsFor(component, set, open, all) };
 }

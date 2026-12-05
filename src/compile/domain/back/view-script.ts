@@ -122,6 +122,23 @@ export function keptOf(emit: Emit, made: string | null): string | null {
   return `  const ${KEPT} = ${kept};`;
 }
 
+/**
+ * What a member holds is the node the class builds, drawn as it is; when the class is carried, an
+ * object it builds that names a part's class (`carried.parts`) draws that part's copy, and one that
+ * holds a template (a part that stands on one too) draws that template (`templateOf`).
+ */
+export function heldOf(emit: Emit, expr: IrExpr): string {
+  const made = makesClass(emit.component);
+  const parts = made ? (emit.component.carried?.parts ?? []) : [];
+  const copies = parts.flatMap((part, at) => {
+    if (emit.catalog.component(part) === undefined) return [];
+    emit.draws.add(part);
+    return [`[$carried.parts[${at}], ${part}]`];
+  });
+  const value = made ? `templateOf(${js(emit, expr)})` : js(emit, expr);
+  return copies.length === 0 ? `held(${value})` : `held(${value}, [${copies.join(', ')}])`;
+}
+
 /** An expression as a test: a literal is cast so the checker does not call the branch dead. */
 export const test = (emit: Emit, expr: IrExpr): string =>
   expr.kind === 'literal' ? `(${js(emit, expr)} as unknown)` : js(emit, expr);

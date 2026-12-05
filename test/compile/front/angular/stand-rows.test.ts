@@ -84,11 +84,14 @@ const EXPORTED = [
   'TinyTextColumn',
 ];
 
-/** A column of its own: it holds the table's column in its view, with a header cell and a cell. */
+/**
+ * A column of its own: it holds the table's column in its view, with a header cell and a cell, each
+ * the table's own element with the cell's attribute, as a view that draws them in any table must.
+ */
 const TEXT_COLUMN_TEMPLATE = [
   '<ng-container wdColumnDef>',
-  '<wd-header-cell *wdHeaderCellDef>{{ title }}</wd-header-cell>',
-  '<wd-cell *wdCellDef="let item">{{ item }}</wd-cell>',
+  '<th wd-header-cell *wdHeaderCellDef>{{ title }}</th>',
+  '<td wd-cell *wdCellDef="let item">{{ item }}</td>',
   '</ng-container>',
 ].join('');
 
@@ -299,14 +302,28 @@ test('a part that holds the column in its view stands in its place, named as the
     (example) => example.title === 'At rest',
   );
   const columns = `"['Tiny column def']"`;
+  // Its cells are the table's own elements, which a page keeps only in a table: the table stands
+  // as one, each row in the tag it keeps there.
   const markup = [
-    `<wd-table [rows]="['Tiny cell 1', 'Tiny cell 2', 'Tiny cell 3']">`,
+    `<table wd-table [rows]="['Tiny cell 1', 'Tiny cell 2', 'Tiny cell 3']">`,
     `<wd-text-column [name]="'Tiny column def'" data-kv-scope="TinyTextColumn"></wd-text-column>`,
-    `<ng-template [wdHeaderRowDef]=${columns}><wd-header-row></wd-header-row></ng-template>`,
-    `<ng-template wdRowDef let-kvItem [wdRowDefColumns]=${columns}><wd-row></wd-row></ng-template>`,
+    `<ng-template [wdHeaderRowDef]=${columns}><tr wd-header-row></tr></ng-template>`,
+    `<ng-template wdRowDef let-kvItem [wdRowDefColumns]=${columns}><tr wd-row></tr></ng-template>`,
     // The footer's row draws a cell it does not hold: left out.
     '<ng-template wdNoDataRow><div>Tiny no data row</div></ng-template>',
-    '</wd-table>',
+    '</table>',
   ].join('');
   assert.equal(atRest?.mount.markup, markup);
+});
+
+// Failed while the view dropped the templates of the column's cells: the copy had no cell to draw.
+test('the copy of a part that holds the column in its view draws each cell it holds when asked for it by its definition, with what the cell gives its element', () => {
+  const files = describeIr(IR, noValues).files;
+  const view = files.find((file) => file.path === 'components/TinyTextColumn.tsx')?.text ?? '';
+  // A cell is a directive on the table's own element: that element, with the cell's host class,
+  // written as the view writes its own return.
+  assert.match(view, /^ {2}if \(cell === "TinyHeaderCellDef"\) return el\("th", /m);
+  assert.match(view, /el\("th", .*class.*wd-header-cell/);
+  assert.match(view, /^ {2}if \(cell === "TinyCellDef"\) return el\("td", .*class.*wd-cell/m);
+  assert.match(view, /el\("th", [^\n]*,\n {4}text\(title\),\n {2}\);$/m);
 });

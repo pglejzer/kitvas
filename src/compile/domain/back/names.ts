@@ -3,6 +3,7 @@
 // examples and the originals agree.
 
 import type { IrComponent, IrExpr, IrNode, Rest } from '../ir.ts';
+import { fit } from '../selector.ts';
 
 /**
  * The IR component of a name a template draws (a component's name in the kit is its IR name), and
@@ -102,6 +103,53 @@ export function reactAttribute(tag: string, name: string): string {
   if (SVG.has(tag)) return camel(name, /[-:](\w)/g);
   return lower;
 }
+
+/** An attribute of an opening, ` name` or ` name="value"`: its name, and its value when it has one. */
+export const ATTRIBUTE = / ([\w-]+)(?:="([^"]*)")?/g;
+
+/**
+ * Each other form of a component (`stand.forms`), as its copy is given it: the tag of that form,
+ * and each attribute its opening asks, by the name React takes, with its value. The copy's props
+ * name those attributes and its root takes them with the rest of what it is given, so its element
+ * is of that form, as `tag` makes it of another tag.
+ */
+export const otherForms = (
+  component: IrComponent,
+): { tag: string; attributes: [string, string][] }[] =>
+  (component.stand.forms ?? []).map((opening) => {
+    const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
+    const attributes = [...opening.matchAll(ATTRIBUTE)].map(
+      ([, name = '', value = '']): [string, string] => [reactAttribute(tag, name), value],
+    );
+    return { tag, attributes };
+  });
+
+/** The attributes that choose another form of a component (`otherForms`), by name, once each. */
+export const formAttributes = (component: IrComponent): string[] => [
+  ...new Set(otherForms(component).flatMap(({ attributes }) => attributes.map(([name]) => name))),
+];
+
+/**
+ * The cells a part that stands for a column gives the rows (`stand.asColumn`), each by the name of
+ * its definition: what its view holds on the template of that definition, the part named by the
+ * attribute the definition's selector asks. The package draws no element of such a part, only
+ * these, each in the rows of its kind; its copy draws the one it is asked for (`CELL`).
+ */
+export function cellParts(
+  component: IrComponent,
+  catalog: Pick<Catalog, 'component'>,
+): [string, IrNode[]][] {
+  return (component.stand.asColumn?.cells ?? []).flatMap((cell): [string, IrNode[]][] => {
+    const selector = catalog.component(cell)?.selector ?? '';
+    const held = component.template.find(
+      (node) => node.kind === 'fragment' && fit(selector, 'ng-template', [node.name], []) > 0,
+    );
+    return held?.kind === 'fragment' ? [[cell, held.children]] : [];
+  });
+}
+
+/** The prop a part that stands for a column is asked for one of its cells by (`cellParts`). */
+export const CELL = 'cell';
 
 const EVENTS: Record<string, string> = {
   click: 'onClick',

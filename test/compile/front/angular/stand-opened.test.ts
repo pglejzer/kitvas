@@ -199,6 +199,9 @@ test("a directive on a lazy template stands in its parent with the boolean input
   assert.equal(standOf('TinyPanelContent').template, true);
   // The input it reads in that statement, not one it reads elsewhere.
   assert.equal(standOf('TinyPanelContent').shownWhen, 'expanded');
+  // Failed while the template's tag was the host's: the framework's template is never an element
+  // of the page, so the directive on it has no tag of its own (its copy draws what the run draws).
+  assert.deepEqual(componentIn(IR, 'TinyPanelContent').host.tags, []);
   // A parent whose own code never reads its lazy content names none: what opens it draws it.
   assert.equal(standOf('TinyMenuContent').inside, 'TinyMenu');
   assert.equal(Object.hasOwn(standOf('TinyMenuContent'), 'shownWhen'), false);

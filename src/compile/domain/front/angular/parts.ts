@@ -7,6 +7,8 @@ import type { TmplAstElement, TmplAstNode, TmplAstTemplate } from '@angular/comp
 import type { IrNode } from '../../ir.ts';
 import { drawnFragments } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
+import type { Scope } from './names.ts';
+import { plain, withVariables } from './outlets.ts';
 import type { Walk } from './template.ts';
 
 /** True when a directive one of `names` matches on a template draws it where it stands. */
@@ -32,6 +34,25 @@ export function definitionsOnly(walk: Walk, node: TmplAstElement): boolean {
         child.templateAttrs.map((each) => each.name),
       ),
   );
+}
+
+/**
+ * The definitions a container holds (`definitionsOnly`), each a part named by the attribute its
+ * directive stands on, holding what its template holds as `read` reads it. No template draws one
+ * by name, so nothing stands where the container does; a copy that stands for the column draws
+ * the one it is asked for.
+ */
+export function definitionsOf(
+  walk: Walk,
+  node: TmplAstElement,
+  locals: Scope,
+  read: (held: TmplAstNode[], scope: Scope) => IrNode[],
+): IrNode[] {
+  return node.children.flatMap((child): IrNode[] => {
+    if (!(child instanceof walk.parser.TmplAstTemplate)) return [];
+    const children = read(child.children, withVariables(locals, child));
+    return [plain(walk, { kind: 'fragment', name: child.templateAttrs[0]?.name ?? '', children })];
+  });
 }
 
 /**

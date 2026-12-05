@@ -3,7 +3,8 @@
 // same parts, named with it. An example the package drew alone keeps its copy alone. A part that
 // stands alone and may be held by a part (`stand.holder`) is mounted alone, with its stand in that
 // part beside; held whole there by the run, its copy stands in that part too. A part the copy stands
-// in is given the input its class needs to start, as the run gave it.
+// in is given the input its class needs to start, as the run gave it, and the one it stands in first
+// the input that shows it.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -188,4 +189,28 @@ test('a part held whole in a part whose named slot asks for it stands in that sl
   const side = componentOf(described, 'Side').examples.find((one) => one.title === 'At rest');
   assert.ok(side, 'Side has an example at rest');
   assert.equal(side.code, '<Drawer side={<Side>Side</Side>} />');
+});
+
+/** A panel whose lazy content, on a template, shows only once the panel is expanded. */
+const PANEL = { ...holding('Panel', 'wd-panel'), props: [input('expanded', 'boolean', 'false')] };
+const LAZY_PART = holding('Lazy', 'wd-lazy', 'Panel');
+const LAZY = {
+  ...LAZY_PART,
+  stand: { ...LAZY_PART.stand, template: true as const, shownWhen: 'expanded' },
+};
+
+// Failed while the copy stood in its parent with nothing given: the panel stayed closed there and
+// drew nothing of what the run drew open.
+test('a part its parent shows once an input is true stands in that parent given the input, as the run stood it', () => {
+  const lazy = (name: string, index: number): Drawn | undefined =>
+    name === 'Lazy' && index === 0
+      ? {
+          html: '<wd-panel><div data-kv-scope="Lazy">Lazy</div></wd-panel>',
+          values: {},
+          whole: true,
+        }
+      : undefined;
+  const described = describeIr(irOf([PANEL, LAZY]), noValues, lazy);
+  const found = componentOf(described, 'Lazy').examples.find((one) => one.title === 'At rest');
+  assert.equal(found?.code, '<Panel expanded><Lazy>Lazy</Lazy></Panel>');
 });

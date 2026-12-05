@@ -4,7 +4,7 @@
 // the rows a table draws from definitions (`rows.ts`).
 
 import type { IrComponent } from '../ir.ts';
-import { label } from './names.ts';
+import { ATTRIBUTE, label } from './names.ts';
 import { VOID } from './original.ts';
 
 /** The name a definition hands each item of the list by. */
@@ -22,8 +22,6 @@ export const scriptText = (text: string): string => {
 
 /** What the source's markup gives an input, bound (` [name]="`) or as a text (` name="`): its name. */
 const GIVEN = / \[?([\w$.-]+)\]?="/g;
-/** An attribute of an opening: ` name` or ` name="value"`. */
-const ATTRIBUTE = / ([\w-]+)(?:="[^"]*")?/g;
 
 /**
  * `opening` and `more` after it, without each attribute of the opening that `more` gives again:

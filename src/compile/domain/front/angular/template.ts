@@ -28,15 +28,15 @@ import {
   contextOf,
   fragmentName,
   heldOutlet,
-  NO_VALUE,
   type Outlet,
   outletSlot,
   outletSlots,
   plain,
   slotName,
   sourced,
+  withVariables,
 } from './outlets.ts';
-import { definitionsOnly, drawnElsewhere, inPlace, onlyParts } from './parts.ts';
+import { definitionsOf, definitionsOnly, drawnElsewhere, inPlace, onlyParts } from './parts.ts';
 
 type DirectiveInput = { looks: Record<string, string>; member: string; directive: string | null };
 /**
@@ -201,7 +201,8 @@ function containerOf(walk: Walk, node: TmplAstElement, locals: Scope, where: str
   // A bare container only groups: its children stand in its place.
   if (node.inputs.length + node.attributes.length + node.outputs.length === 0)
     return nodesOf(walk, node.children, locals, where);
-  if (definitionsOnly(walk, node)) return plain(walk, []);
+  if (definitionsOnly(walk, node))
+    return definitionsOf(walk, node, locals, (held, scope) => nodesOf(walk, held, scope, where));
   const attributes = node.attributes.map((each) => each.name);
   const more =
     node.inputs.length + node.outputs.length + node.references.length + node.children.length;
@@ -255,12 +256,7 @@ function templateOf(walk: Walk, node: TmplAstTemplate, locals: Scope, where: str
   // `<ng-template #name>` is a fragment the template draws by name. One with no name is a part
   // its class draws somewhere else (a menu's panel, a tab's body).
   if (node.tagName === 'ng-template' && bound + node.attributes.length === 0) {
-    // Its variables come from the context its class draws it with; drawn here, it has none.
-    const inner: Scope = new Map([
-      ...locals,
-      ...node.variables.map((variable): [string, IrExpr] => [variable.name, NO_VALUE]),
-    ]);
-    const children = nodesOf(walk, node.children, inner, where);
+    const children = nodesOf(walk, node.children, withVariables(locals, node), where);
     return [plain(walk, { kind: 'fragment', name: node.references[0]?.name ?? '', children })];
   }
   // `*ngTemplateOutlet="name"` and `<ng-template [ngTemplateOutlet]="name">`: drawn in place.

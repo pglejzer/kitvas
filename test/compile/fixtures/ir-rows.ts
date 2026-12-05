@@ -4,7 +4,7 @@
 // each row is drawn in. Shared by the tests of the run and of the copy. The package, the components
 // and the classes are invented.
 
-import type { IrComponent } from '../../../src/compile/domain/ir.ts';
+import type { IrComponent, IrNode } from '../../../src/compile/domain/ir.ts';
 import { component, element, input, slot } from './ir.ts';
 
 /** The component with more of its stand, as the front end reads it from the package's source. */
@@ -129,6 +129,40 @@ const COLUMN_DEF = component('ColumnDef', {
   host: { tags: [] },
   props: [{ name: 'name', source: 'wdColumnDef', kind: 'string', initial: null }],
 });
+
+/**
+ * A cell a view holds on the template of the definition `attribute` names: the table's own element
+ * of `tag` with the cell's attribute `mark` and its host class, as the front end reads a directive.
+ */
+const held = (attribute: string, mark: string, tag: string, children: IrNode[]): IrNode => ({
+  kind: 'fragment',
+  name: attribute,
+  children: [element(tag, mark, children, { attributes: { [mark]: '' } })],
+});
+
+/**
+ * A part that stands in the table in place of the column: its own view holds the definitions of the
+ * header's cell, which holds its heading, and of the cell of the row drawn for each item, each cell
+ * in the table's own tag. Its class throws as it starts without a heading. Not in `TABLE_PACKAGE`.
+ */
+export const TEXT_COLUMN = standing(
+  component('TextColumn', {
+    selector: 'wd-text-column',
+    host: { tags: ['wd-text-column'] },
+    props: [input('name', 'string'), input('heading', 'string')],
+    template: [
+      held('wdHeaderCellDef', 'wd-header-cell', 'th', [
+        { kind: 'value', expr: { kind: 'read', from: 'prop', name: 'heading' } },
+      ]),
+      held('wdCellDef', 'wd-cell', 'td', []),
+    ],
+  }),
+  {
+    inside: 'Table',
+    asColumn: { input: 'name', cells: ['HeaderCellDef', 'CellDef'] },
+    starts: { heading: "'Heading'" },
+  },
+);
 
 /** Every component of the table's package; the cell a row drawn for each item holds stands within. */
 export const TABLE_PACKAGE: IrComponent[] = [

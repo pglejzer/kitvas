@@ -74,21 +74,21 @@ test('a table drawn from definitions stands fed three items, holding the column 
   assert.deepEqual(table.frame, ['', '']);
 });
 
+/** In a table element: the header's and the footer's cell, and each row's definition holding its row. */
+const TH = headerCell('<th wd-header-cell>Header cell</th>');
+const FOOTER_TD = footerCell('<td wd-footer-cell>Footer cell</td>');
+const TABLE_ROWS = [
+  `<ng-template [wdHeaderRowDef]=${COLUMNS}><tr wd-header-row></tr></ng-template>`,
+  `<ng-template wdRowDef let-kvItem [wdRowDefColumns]=${COLUMNS}><tr wd-row></tr></ng-template>`,
+  NO_DATA_ROW,
+  `<ng-template [wdFooterRowDef]=${COLUMNS}><tr wd-footer-row></tr></ng-template>`,
+].join('');
+
 test('in a table element each row and cell takes the tag a table keeps; the plain row stays as it is', () => {
-  const cells = [
-    headerCell('<th wd-header-cell>Header cell</th>'),
-    dataCell('<td wd-cell>{{ kvItem }}</td>'),
-    footerCell('<td wd-footer-cell>Footer cell</td>'),
-  ].join('');
-  const rows = [
-    `<ng-template [wdHeaderRowDef]=${COLUMNS}><tr wd-header-row></tr></ng-template>`,
-    `<ng-template wdRowDef let-kvItem [wdRowDefColumns]=${COLUMNS}><tr wd-row></tr></ng-template>`,
-    NO_DATA_ROW,
-    `<ng-template [wdFooterRowDef]=${COLUMNS}><tr wd-footer-row></tr></ng-template>`,
-  ].join('');
+  const cells = `${TH}${dataCell('<td wd-cell>{{ kvItem }}</td>')}${FOOTER_TD}`;
   assert.equal(
     mounted('Table', 'table', '').markup,
-    `<table wd-table ${FED} data-kv-scope="Table">${column(cells)}${rows}</table>`,
+    `<table wd-table ${FED} data-kv-scope="Table">${column(cells)}${TABLE_ROWS}</table>`,
   );
 });
 
@@ -99,15 +99,22 @@ test("the cell a row drawn for each item holds stands as the table's example, wi
   assert.deepEqual(names(cell), ['Cell', 'Table', ...USED.filter((name) => name !== 'Cell')]);
 });
 
-test('a cell stands in its definition in place of its own, in the column, in the table fed three items', () => {
+// Failed while a cell in the tag a table keeps stood in the table's own tag, `<wd-table>`, in rows
+// of their own tags: outside a table element the page keeps no such cell.
+test('a cell in the tag a table keeps stands in the table as a table element, each row and cell in the tag it keeps', () => {
   const cell = mounted('Cell', 'td', 'Cell 1');
   const own = '<td wd-cell data-kv-scope="Cell">Cell 1</td>';
   assert.equal(
     cell.markup,
-    `<wd-table ${FED}>${column(`${headerCell()}${dataCell(own)}${footerCell()}`)}${ROWS}</wd-table>`,
+    `<table wd-table ${FED}>${column(`${TH}${dataCell(own)}${FOOTER_TD}`)}${TABLE_ROWS}</table>`,
   );
   assert.deepEqual(new Set(names(cell)), new Set(['Table', ...USED]));
   assert.equal(names(cell)[0], 'Cell');
+  // The page needs nothing around a table.
+  assert.deepEqual(cell.frame, ['', '']);
+});
+
+test('a cell stands in its definition in place of its own, in the column, in the table fed three items', () => {
   const header = mounted('HeaderCell', null, 'Header cell');
   const marked = '<wd-header-cell data-kv-scope="HeaderCell">Header cell</wd-header-cell>';
   assert.equal(
@@ -126,9 +133,11 @@ test("a cell's definition stands on its template in place of its own, its text i
   assert.equal(names(definition)[0], 'CellDef');
 });
 
-test("a row's definition stands given the names of the columns, in place of its own, in the table fed three items", () => {
+// Failed while the definition's template held its text alone: with no row of its own to draw the
+// cells in, the table drew them in the row another definition drew last.
+test("a row's definition stands given the names of the columns, in place of its own, keeping its row after its text, in the table fed three items", () => {
   const definition = mounted('HeaderRowDef', null, 'Header row def');
-  const own = `<ng-template [wdHeaderRowDef]=${COLUMNS}><div data-kv-scope="HeaderRowDef">Header row def</div></ng-template>`;
+  const own = `<ng-template [wdHeaderRowDef]=${COLUMNS}><div data-kv-scope="HeaderRowDef">Header row def</div><wd-header-row></wd-header-row></ng-template>`;
   assert.equal(
     definition.markup,
     `<wd-table ${FED}>${column()}${own}${ROW}${NO_DATA_ROW}${FOOTER_ROW}</wd-table>`,

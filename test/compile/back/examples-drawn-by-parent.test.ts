@@ -201,7 +201,24 @@ const STRIP = standing(
   { queried: { member: '_tabs', part: 'StripTab', content: null, index: null } },
 );
 
+/** A calendar whose own code makes its header, with no content: the header takes content elsewhere. */
+const CALENDAR = component('Calendar', {
+  selector: 'wd-calendar',
+  host: { tags: ['wd-calendar'], classes: ['wd-calendar'] },
+});
+const CALENDAR_HEADER = standing(
+  component('CalendarHeader', {
+    selector: 'wd-calendar-header',
+    host: { tags: ['wd-calendar-header'], classes: ['wd-calendar-header'] },
+    slots: CHILDREN,
+    template: [element('div', 'wd-calendar-header__row', [slot()])],
+  }),
+  { within: 'Calendar' },
+);
+
 const PACKAGE = [
+  CALENDAR,
+  CALENDAR_HEADER,
   TREE,
   TREE_ROW_DEF,
   TREE_ROW,
@@ -249,11 +266,11 @@ test('a component drawn from a definition stands in the run with it holding its 
   });
 });
 
-test('its copy holds three of the part, each with its item, and its original draws them where the outlet stands', () => {
+test('its copy holds three of the part, each with its item, is given the list and what it starts with, and its original draws them where the outlet stands', () => {
   const tree = exampleOf('Tree', 'At rest');
   assert.equal(
     tree.code,
-    '<Tree><TreeRow>Tree row 1</TreeRow><TreeRow>Tree row 2</TreeRow><TreeRow>Tree row 3</TreeRow></Tree>',
+    '<Tree items={["Tree row 1","Tree row 2","Tree row 3"]} levelOf={() => 1}><TreeRow>Tree row 1</TreeRow><TreeRow>Tree row 2</TreeRow><TreeRow>Tree row 3</TreeRow></Tree>',
   );
   assert.deepEqual(tree.imports, ['Tree', 'TreeRow']);
   assert.equal(tree.notCompared, null);
@@ -266,18 +283,26 @@ test('its copy holds three of the part, each with its item, and its original dra
   );
 });
 
-test("the part a definition holds stands as its parent's example, with no root marked, and holds the text the parent gives the first", () => {
+// Failed while it stood as its parent's example with no root marked: the run read the first row
+// alone, with what the parent's code had written on it, which its copy alone never draws.
+test('the part a definition holds stands in its parent on that definition, its root marked, and holds the text the parent gives the first', () => {
   const row = exampleOf('TreeRow', 'At rest');
   assert.deepEqual(row.mount, {
-    // The tree as it stands, fed: the run finds the first row among what it drew.
-    markup: `<wd-tree [items]="${ITEMS}" [levelOf]="() => 1"><ng-template wdTreeRowDef let-kvItem><wd-tree-row>{{ kvItem }}</wd-tree-row></ng-template></wd-tree>`,
-    // The part first, then what the tree's example uses, each once.
-    imports: from('TreeRow', 'Tree', 'TreeRowDef'),
+    // The tree fed as it stands, the row itself on the definition: the run holds all of it.
+    markup: `<wd-tree [items]="${ITEMS}" [levelOf]="() => 1"><ng-template wdTreeRowDef let-kvItem><wd-tree-row data-kv-scope="TreeRow">Tree row 1</wd-tree-row></ng-template></wd-tree>`,
+    // The part first, then the definition it stands on, then the tree.
+    imports: from('TreeRow', 'TreeRowDef', 'Tree'),
     frame: ['', ''],
     reads: [],
   });
   // The copy holds what the package drew in the first row.
   assert.equal(row.code, '<TreeRow>Tree row 1</TreeRow>');
+});
+
+// Failed while it held its label: the parent's code gives it nothing, and the label stood in its copy
+// where the original drew none.
+test('a part its parent makes with no content holds none in its example either', () => {
+  assert.equal(exampleOf('CalendarHeader', 'At rest').code, '<CalendarHeader />');
 });
 
 test('an input the class throws without when it starts is given the value its stand names, and is not read back', () => {
