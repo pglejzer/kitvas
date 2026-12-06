@@ -76,7 +76,8 @@ function refreshView(holder) {
   let moved = holder.fresh;
   holder.fresh = false;
   for (const query of queriesOf(instance, '$viewQueries')) {
-    if (!Array.isArray(query.predicate)) continue;
+    // The template of the copy's view marks no element: its query holds what templated gave it.
+    if (!Array.isArray(query.predicate) || query.propertyName === holder.carried.viewTemplate) continue;
     const now = query.predicate.flatMap((name) => marked(holder, name)).map((node) => instances.get(node) ?? handleOf(node));
     if (query.first) {
       if (queried(instance, query) === now[0]) continue;
@@ -84,7 +85,7 @@ function refreshView(holder) {
     } else {
       const list = listOf(instance, query);
       if (list.length === now.length && list.every((one, at) => one === now[at])) continue;
-      list.splice(0, list.length, ...now);
+      list.reset(now);
       // What the class hears of the change may fail: what it sets is lost.
       guarded(() => list.notifyOnChanges());
     }

@@ -5,15 +5,16 @@
 // element's first drawing each directive is made with the element as its host, inside the copy that
 // draws it, given its inputs and to that copy's view queries that ask for it, kept by that copy for
 // the content queries of the copies the element stands in (`contained`), and its hooks run; each
-// drawing after gives it the inputs that changed, and puts back the classes code put on the element
+// drawing after gives it the inputs that changed, runs again its effects whose signals changed, and puts back the classes code put on the element
 // that the drawing of its own classes dropped; each drawing adds the classes its host binds, as it
 // answers them (`HOST_CLASSES`), and takes off those it gave last and no more; once the element has
 // left the page, its end hook
 // runs. The listeners the template sets on a directive's outputs hear them, from its making on.
 // The directives the framework makes on a class's host with it (its host directives) are made on
 // that element before the class, which is given them when it asks (`hostedOn`), and the mark of
-// the element finds them made. Until it is used, a directive adds nothing. Part of the runtime's one script: `started`,
-// `giveInputs`, `connect`, `run`, `kept`, `viewed`, `later`, `changed` and `handTo` are the runtime's; a copy's own
+// the element finds them made. Until it is used, a directive adds nothing. A pipe of the package the
+// view uses is made once for the copy, inside it (`piped`). Part of the runtime's one script: `started`,
+// `giveInputs`, `connect`, `run`, `kept`, `viewed`, `later`, `changed`, `drawing` and `handTo` are the runtime's; a copy's own
 // element keeps its classes the same way (`keepClasses`, `noted`).
 
 /**
@@ -130,13 +131,24 @@ export function directed(carried, instance, bound, heard, mark) {
     const classes = [];
     for (const [name, given] of Object.entries(bound)) {
       const { [HOST_CLASSES]: classesOf, ...reads } = given;
-      const inputs = Object.fromEntries(Object.entries(reads).map(([input, read]) => [input, read()]));
+      // What is bound is read as the view draws, though once its element is: a method of the class it
+      // calls there asks for no drawing of its own, as a template's read starts no check in the framework.
+      const held = drawing;
+      drawing = true;
+      let inputs;
+      try {
+        inputs = Object.fromEntries(Object.entries(reads).map(([input, read]) => [input, read()]));
+      } finally {
+        drawing = held;
+      }
       const holder = own.get(name);
       const listens = heard[name] ?? {};
       if (holder === undefined) own.set(name, placedOn(carried, instance, name, node, inputs, listens));
       else if (holder.instance !== null) {
         giveInputs(holder, inputs, false);
         connect(holder.instance, listens);
+        // Its effects run again on what changed since they last read it, as a class's do.
+        for (const effect of holder.effects) effect.again?.();
       }
       const made = own.get(name).instance;
       if (classesOf !== undefined && made !== null) classes.push(...hostClasses(classesOf, made));
@@ -149,6 +161,21 @@ export function directed(carried, instance, bound, heard, mark) {
     node.classList.add(...classes);
     gave.set(carried, classes);
   };
+}
+
+/** The pipes made for each copy, by its instance (by its carried file where it has none), then by name. */
+const pipes = new WeakMap();
+
+/**
+ * The instance of the pipe name of carried that the copy whose instance is instance uses, made once
+ * for that copy's view inside it, so what it injects is reached from there; null when it could not
+ * start.
+ */
+export function piped(carried, instance, name) {
+  const own = pipes.get(instance ?? carried) ?? new Map();
+  pipes.set(instance ?? carried, own);
+  if (!own.has(name)) own.set(name, started({ ...carried, type: carried.directives[name] }, null, {}, () => undefined, kept.get(instance)?.line ?? []).instance);
+  return own.get(name);
 }
 
 /** The classes the hosts of the directives on each element gave it at its last drawing, by carried. */

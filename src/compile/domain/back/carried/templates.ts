@@ -1,6 +1,7 @@
 // A template of a copy's view as a value its class holds, and where a class's code draws one, as
 // the class runtime (`runtime.ts`) gives them. A first view query that asks for the framework's
-// template is given, before the class's start hooks, the template of its copy's view: drawn
+// template, or for the reference name of the template that holds its copy's view (`viewTemplate` of
+// the carried file), is given, before the class's start hooks, the template of its copy's view: drawn
 // anywhere, it draws what that copy's view draws, inside that copy, and again each time the copy is
 // drawn. A class that asks for the template as it starts stands on one (`partOf`): its template
 // draws its copy's element, and while one is drawn, or that of the part a first query held before
@@ -34,10 +35,15 @@ function Drawn({ of }) {
   return createElement(PARENTS.Provider, { value: of.line }, ...[of.view].flat());
 }
 
-/** Gives each first view query of the holder's class that asks for the framework's template the template of its copy's view. */
+/**
+ * Gives each first view query of the holder's class that keeps the template of its copy's view that
+ * template: one that asks for the framework's template, or the one its carried file names
+ * (viewTemplate), which asks for the reference name of the template that holds that view.
+ */
 function templated(holder) {
   for (const query of queriesOf(holder.instance, '$viewQueries'))
-    if (query.first && query.predicate === TEMPLATE) fill(holder.instance, query, createElement(Drawn, { of: holder }));
+    if (query.first && (query.predicate === TEMPLATE || query.propertyName === holder.carried.viewTemplate))
+      fill(holder.instance, query, createElement(Drawn, { of: holder }));
 }
 
 /** The template the holder's class stands on, which it asked for as it started: its copy is a part on a template. */

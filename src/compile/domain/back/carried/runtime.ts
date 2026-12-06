@@ -15,6 +15,7 @@ import { ELEMENT } from './element.ts';
 import { INPUTS } from './inputs.ts';
 import { ITEMS } from './items.ts';
 import { QUERIES } from './queries.ts';
+import { REACH } from './reach.ts';
 import { REDRAWS } from './redraws.ts';
 import { TEMPLATES } from './templates.ts';
 import { VALUES } from './values.ts';
@@ -178,62 +179,6 @@ const later = (work) => {
 
 ${REDRAWS}
 
-/** How the root makes what it gives, by token; what it made; what it is making. */
-const offers = new Map();
-const made = new Map();
-const making = new Set();
-let registered = false;
-/** Where a class starts: the copy's host and the effects it adds; ROOT for what the root makes. */
-let context = null;
-const ROOT = { host: null, effects: null };
-
-/** How a provider ({ provide, use… }) makes what it gives; null for one that gives nothing. */
-const makerOf = (provider) =>
-  'useValue' in provider
-    ? () => provider.useValue
-    : provider.useClass
-      ? () => new provider.useClass()
-      : provider.useFactory
-        ? () => provider.useFactory(...(provider.deps ?? []).map((dep) => reach(dep)))
-        : 'useExisting' in provider
-          ? () => reach(provider.useExisting)
-          : null;
-
-function add(provider) {
-  if (Array.isArray(provider)) {
-    for (const one of provider) add(one);
-    return;
-  }
-  if (typeof provider === 'function') {
-    offers.set(provider, () => new provider());
-    return;
-  }
-  if (provider === null || typeof provider !== 'object' || !('provide' in provider)) return;
-  const make = makerOf(provider);
-  if (make === null) return;
-  const before = offers.get(provider.provide);
-  const many = provider.multi === true;
-  offers.set(provider.provide, many && before !== undefined ? () => [...before(), make()] : many ? () => [make()] : make);
-}
-
-/** What the root of every copy gives, once: each provider that fails gives nothing. */
-function register(providers) {
-  if (registered) return;
-  registered = true;
-  for (const given of providers) {
-    try {
-      add(given());
-    } catch {
-      // A provider the kit could not carry gives nothing.
-    }
-  }
-}
-
-const missing = (options) => {
-  if (options !== undefined && options !== null && options.optional === true) return null;
-  throw lost();
-};
-
 /** The instances of the copies a copy stands in, the nearest first. */
 const PARENTS = createContext([]);
 /**
@@ -242,85 +187,7 @@ const PARENTS = createContext([]);
  */
 const kept = new WeakMap();
 
-/**
- * What the own providers of a class (its declaration's, $providers) give for token, a class listed
- * bare giving an instance of itself; undefined when none of them gives it, or they cannot be worked
- * out.
- */
-function declared(type, token) {
-  const own = type.$providers;
-  if (typeof own !== 'function') return undefined;
-  let found;
-  try {
-    found = [own()].flat(Number.POSITIVE_INFINITY).find((one) => one === token || (one !== null && typeof one === 'object' && one.provide === token));
-  } catch {
-    return undefined;
-  }
-  const make = found === undefined ? null : found === token ? () => new token() : makerOf(found);
-  return make === null ? undefined : make();
-}
-
-/** The framework's injector: its get reaches as the class that asked for it could where it was made, or answers notFound when given one. */
-export const INJECTOR = new Token('injector');
-const injectorOf = (from) => ({
-  get(token, notFound) {
-    const before = context;
-    context = from;
-    try {
-      return notFound === undefined ? reach(token) : checked(() => reach(token), () => notFound);
-    } finally {
-      context = before;
-    }
-  },
-});
-
-/**
- * What a class asks for as it starts: the host, the handle, the page, the place its views are drawn
- * in, the injector, a directive made on its host with it or what its own providers give unless it
- * asks past itself (skipSelf), the nearest
- * copy it stands in that is of the class asked for or whose own providers give the token, or what
- * the root gives.
- */
-export function reach(token, options) {
-  if (context === null) throw lost();
-  // What the kit does not carry nothing gives: an optional ask of it answers null.
-  if (token === $absent) return missing(options);
-  if (token === INJECTOR) return injectorOf(context);
-  if (token === HOST) return context.host ?? missing(options);
-  if (token === TAG) return context.host?.nativeElement.tagName.toLowerCase() ?? missing(options);
-  if (token === REDRAW) return context === ROOT ? missing(options) : HANDLE;
-  if (token === PAGE) return typeof document === 'undefined' ? missing(options) : document;
-  if (token === PLACE) return context === ROOT ? missing(options) : (context.place ??= placeOf());
-  if (token === TEMPLATE) return context === ROOT ? missing(options) : partOf(context.holder);
-  // A directive made on its host with it (hostedOn) answers first, as the host's own.
-  const self = options?.skipSelf === true || typeof token !== 'function' ? undefined : context.hosted?.find((one) => one instanceof token);
-  if (self !== undefined) return self;
-  const own = context.type === undefined || options?.skipSelf === true ? undefined : declared(context.type, token);
-  if (own !== undefined) return own;
-  for (const parent of context.parents ?? []) {
-    if (typeof token === 'function' && parent instanceof token) return parent;
-    const given = declared(parent.constructor, token);
-    if (given !== undefined) return given;
-  }
-  if (made.has(token)) return made.get(token);
-  const make = offers.get(token) ?? (token instanceof Token ? token.factory : undefined);
-  if (make === undefined || making.has(token)) return missing(options);
-  making.add(token);
-  const before = context;
-  context = ROOT;
-  try {
-    const value = make();
-    if (value !== null && typeof value === 'object') $settle(value);
-    made.set(token, value);
-    return value;
-  } catch (error) {
-    if (options !== undefined && options !== null && options.optional === true) return null;
-    throw error;
-  } finally {
-    context = before;
-    making.delete(token);
-  }
-}
+${REACH}
 
 ${VALUES}
 
@@ -328,14 +195,33 @@ ${QUERIES}
 
 ${VIEW_QUERIES}
 
-/** An effect: run once its copy is drawn (one the root makes, once now). */
+/** How many times in a row an effect runs again: one that writes what it reads stops there. */
+const AGAIN = 10;
+
+/**
+ * An effect: run once its class is made, before the parts its view draws start (one the root makes,
+ * once now), and again at a drawing of its copy after a signal it read in its last run has changed
+ * (again), AGAIN times in a row at most.
+ */
 export function after(run) {
+  let read = new Map();
+  let runs = 0;
   const once = () => {
     try {
-      run(() => undefined);
+      watched((read = new Map()), () => run(() => undefined));
     } catch {
       // An effect that fails changes nothing.
     }
+  };
+  once.again = () => {
+    if (runs < AGAIN && [...read].some(([signal, version]) => signal[VERSION] !== version)) {
+      runs += 1;
+      once();
+      return;
+    }
+    // At rest, or stopped: what it read stands as read now.
+    runs = 0;
+    for (const signal of read.keys()) read.set(signal, signal[VERSION]);
   };
   const effects = context === null ? null : context.effects;
   if (effects === null) later(once);
@@ -395,15 +281,18 @@ let unmade = null;
 const arrived = [];
 
 /**
- * The hooks and effects of each copy whose class was just made, once every part drawn inside them
- * has its own: a part's before those of the copy it stands in. Their code may write on the class of
- * a copy drawn before, as a part that registers with its parent: the copies draw again once, as the
- * framework checks a view after its content has started.
+ * The later hooks of each copy whose class was just made, and its host directives' hooks and first
+ * effects, once every part drawn inside them has its own: a part's before those of the copy it stands
+ * in; its own effects, which ran as it was made, run again where they need to (again). Their code may
+ * write on the class of a copy drawn before, as a part that registers with its parent: the copies
+ * draw again once, as the framework checks a view after its content has started.
  */
 function arrive() {
   for (const holder of arrived.splice(0).sort((a, b) => b.line.length - a.line.length)) {
+    // Its view queries hold what its view marks by now, whatever drew it, before its hooks read them.
+    refreshView(holder);
     for (const hook of holder.carried.hooks.shown) run(holder.instance, hook, []);
-    for (const effect of holder.effects) effect();
+    for (const effect of holder.effects) (effect.again ?? effect)();
   }
   changed();
 }
@@ -439,6 +328,8 @@ export function useCarried(carried, tag, inputs, events) {
     if (holder !== null) {
       refreshView(holder);
       contained(holder, content);
+      // Its effects run again on what changed since they last read it; a host directive's run once.
+      for (const effect of holder.effects) effect.again?.();
       // What draws its view's template somewhere else draws it again.
       for (const redraw of holder.drawers) redraw();
       return;
@@ -458,6 +349,9 @@ export function useCarried(carried, tag, inputs, events) {
       }
       found(made.instance, parents, content);
       viewed(made.instance, parents, content);
+      // Its own effects first run now, before the parts its view draws start: the framework runs a
+      // class's effects as it checks its view, before that view's parts start.
+      for (const effect of made.effects) if (effect.again) effect();
       if (arrived.push(made) === 1) later(arrive);
     }
     made.redraw();

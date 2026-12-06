@@ -1,0 +1,156 @@
+// What a copy whose class draws the content templates of the parts it finds draws, in a real page:
+// the parts it is given start off the page as its content, each part's class is given the template
+// of its own view, which a view query asks for by the reference name of the `<ng-template>` that
+// holds that view, and the copy draws each part's content where its own elements draw that
+// template, in order. Two shapes: a parent that maps the parts it finds to their templates in its
+// code and draws that list, and one that draws the member of each part it finds in its view. Needs
+// Chrome, Edge or Chromium; skips when none starts. The packages, the classes and their names are
+// invented.
+
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { after, type TestContext, test } from 'node:test';
+import { createPlaywrightBrowser } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
+import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
+import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
+import { NO_BROWSER } from '../../../checks/adapters/site.ts';
+import { tempDir } from '../../../helpers/tmp.ts';
+import { componentOf, noValues } from '../../fixtures/ir.ts';
+import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
+import { drawLive, stopDrawing } from '../../helpers/parity.ts';
+
+const browser = createPlaywrightBrowser({
+  roots: [PLUGIN_ROOT],
+  browsersDir: join(tempDir(), 'browsers'),
+});
+
+let session: BrowserSession | undefined;
+after(async () => {
+  await session?.close();
+  await stopDrawing();
+});
+
+/** The browser, once; undefined (the test skipped) when this machine has none. */
+async function opened(t: TestContext): Promise<BrowserSession | undefined> {
+  try {
+    session ??= await browser.open();
+    return session;
+  } catch (error) {
+    if (error instanceof KitvasError && error.code === 'BROWSER_MISSING') {
+      t.skip(NO_BROWSER);
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** A view that is only a template of the content, which `field` keeps by the name `ref`. */
+const onlyContent = (tag: string, ref: string, field: string): string[] => [
+  ...drawn(tag, `<ng-template #${ref}><ng-content></ng-content></ng-template>`),
+  `viewQueries: [{ propertyName: "${field}", first: true, predicate: ["${ref}"], descendants: true, isSignal: true }]`,
+];
+
+/** A content query that keeps every match of `predicate` in `field`. */
+const every = (field: string, predicate: string): string =>
+  `queries: [{ propertyName: "${field}", predicate: ${predicate}, descendants: true, isSignal: true }]`;
+
+/** The markup of `name`, of the package `lines` make, drawn in a real page with `code`. */
+async function drawnOf(
+  page: BrowserSession,
+  lines: string[],
+  exported: string[],
+  name: string,
+  code: string,
+  imports: string[],
+): Promise<string> {
+  const head = [
+    "import * as i0 from '@tiny/core';",
+    "import { computed, contentChildren, viewChild } from '@tiny/core';",
+    ...lines,
+  ];
+  const compiled = describeIr(irOfPackage(packageOf('wd-drawn', head, exported)), noValues);
+  const [first] = componentOf(compiled, name).examples;
+  assert.ok(first, `${name} has an example`);
+  return drawLive(page, compiled, name, { ...first, code, imports });
+}
+
+// Failed while the copy dropped what it was given (no pane's class started, so its query found
+// none) and no pane's class was given the template its view query names: the panes drew nothing.
+test("a parent that maps the parts it finds to their templates in its code draws each part's content in its own elements, in order", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const panes = await drawnOf(
+    page,
+    [
+      declaration('class TinyPane', 'Component', onlyContent('wd-pane', 'body', 'bodyTemplate'), [
+        'bodyTemplate = viewChild("body");',
+      ]),
+      declaration(
+        'class TinyPanes',
+        'Component',
+        [
+          ...drawn(
+            'wd-panes',
+            '@for (pane of panes(); track $index) {<div class="wd-panes__pane"><ng-container *ngTemplateOutlet="pane"></ng-container></div>}',
+          ),
+          every('paneItems', 'TinyPane'),
+        ],
+        [
+          'paneItems = contentChildren(TinyPane);',
+          'panes = computed(() => this.paneItems().map((pane) => pane.bodyTemplate()));',
+        ],
+      ),
+    ],
+    ['TinyPane', 'TinyPanes'],
+    'TinyPanes',
+    '<TinyPanes><TinyPane>First</TinyPane><TinyPane>Second</TinyPane></TinyPanes>',
+    ['TinyPane'],
+  );
+  assert.match(
+    panes,
+    /<wd-panes[^>]*><div class="wd-panes__pane">First<\/div><div class="wd-panes__pane">Second<\/div><\/wd-panes>/,
+    panes,
+  );
+  // No pane stands on the page: its content shows only where the parent draws its template.
+  assert.doesNotMatch(panes, /<wd-pane[\s>]/, panes);
+});
+
+// Failed for the same two reasons: the thumbs drew an empty item for no slide.
+test("a parent that draws the template member of each part it finds in its view draws each part's content in its own elements, in order", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const thumbs = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinySlide',
+        'Component',
+        onlyContent('wd-slide', 'content', 'templateRef'),
+        ['templateRef = viewChild("content");'],
+      ),
+      declaration(
+        'class TinyThumbs',
+        'Component',
+        [
+          ...drawn(
+            'wd-thumbs',
+            '@for (item of slides(); track item) {<span class="wd-thumbs__item"><ng-container *ngTemplateOutlet="item.templateRef()"></ng-container></span>}',
+          ),
+          every('slides', 'TinySlide'),
+        ],
+        ['slides = contentChildren(TinySlide);'],
+      ),
+    ],
+    ['TinySlide', 'TinyThumbs'],
+    'TinyThumbs',
+    '<TinyThumbs><TinySlide>North</TinySlide><TinySlide>South</TinySlide><TinySlide>West</TinySlide></TinyThumbs>',
+    ['TinySlide'],
+  );
+  assert.match(
+    thumbs,
+    /<wd-thumbs[^>]*><span class="wd-thumbs__item">North<\/span><span class="wd-thumbs__item">South<\/span><span class="wd-thumbs__item">West<\/span><\/wd-thumbs>/,
+    thumbs,
+  );
+  assert.doesNotMatch(thumbs, /<wd-slide[\s>]/, thumbs);
+});

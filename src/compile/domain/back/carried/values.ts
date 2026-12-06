@@ -1,7 +1,8 @@
 // The framework's values as the class runtime (`runtime.ts`) gives them to carried code: a value
 // read by calling it (a signal, an input, a model), what a class emits (an output) as a stream a
 // library of streams takes and pipes through its operators, and an input's text read as a switch or
-// a number. Part of the runtime's one script: `markRead` and `changed` are the runtime's.
+// a number; and which signals an effect read, so it runs again once one changes (`after` of the
+// runtime). Part of the runtime's one script: `markRead` and `changed` are the runtime's.
 
 /** The framework's values, a part of the class runtime's script. */
 export const VALUES = `const SIGNAL = Symbol('signal');
@@ -11,6 +12,26 @@ const TO = Symbol('to');
 const UNSET = Symbol('unset');
 /** On a signal whose value a failed step may have set: reading it marks the check under way. */
 const LOST = Symbol('lost');
+/** How many times a signal's value has changed: an effect runs again once one it read has moved on. */
+const VERSION = Symbol('version');
+
+/** The signals the effect under way read, each at the version it read; null outside an effect. */
+let reading = null;
+const noteRead = (signal) => {
+  if (reading !== null && !reading.has(signal)) reading.set(signal, signal[VERSION]);
+};
+/** What work gives, the signals it reads noted in seen (null: noted nowhere). */
+function watched(seen, work) {
+  const before = reading;
+  reading = seen;
+  try {
+    return work();
+  } finally {
+    reading = before;
+  }
+}
+/** What read gives, its signals not taken as read by the effect under way. */
+export const unwatched = (read) => watched(null, read);
 
 function readable(read) {
   read[SIGNAL] = true;
@@ -28,17 +49,56 @@ export function cell(initial, options) {
   let value = initial;
   const equal = options !== undefined && options !== null && typeof options.equal === 'function' ? options.equal : Object.is;
   const read = readable(() => {
+    noteRead(read);
     if (read[LOST]) markRead();
     return value;
   });
   read[LOST] = false;
+  read[VERSION] = 0;
   read.set = (next) => {
     read[LOST] = false;
     if (equal(value, next)) return;
     value = next;
+    read[VERSION] += 1;
     changed();
   };
-  read.update = (change) => read.set(change(read()));
+  read.update = (change) => read.set(change(unwatched(read)));
+  read.asReadonly = () => readable(() => read());
+  return read;
+}
+
+/**
+ * A value that follows its source (a function, or an object with source and computation): what is
+ * set holds until the source changes, then the value is worked out from the source again.
+ */
+export function linked(spec) {
+  const { source, computation = (value) => value } = typeof spec === 'function' ? { source: spec } : spec;
+  let seen = UNSET;
+  let value;
+  const follow = () => {
+    const next = source();
+    if (Object.is(next, seen)) return;
+    value = computation(next, seen === UNSET ? undefined : { source: seen, value });
+    seen = next;
+    read[VERSION] += 1;
+  };
+  const read = readable(() => {
+    follow();
+    noteRead(read);
+    if (read[LOST]) markRead();
+    return value;
+  });
+  read[LOST] = false;
+  read[VERSION] = 0;
+  read.set = (next) => {
+    follow();
+    read[LOST] = false;
+    if (Object.is(value, next)) return;
+    value = next;
+    read[VERSION] += 1;
+    changed();
+  };
+  read.update = (change) => read.set(change(unwatched(read)));
   read.asReadonly = () => readable(() => read());
   return read;
 }
@@ -60,18 +120,22 @@ export const unfound = () =>
 function settable(initial, transform, model) {
   let value = initial;
   const read = readable(() => {
+    noteRead(read);
     if (value !== UNSET) return value;
     markRead();
     return undefined;
   });
+  read[VERSION] = 0;
   read[SET] = (next) => {
     value = typeof transform === 'function' ? transform(next) : next;
+    read[VERSION] += 1;
   };
   if (!model) return read;
   read[TO] = null;
   read.set = (next) => {
     if (Object.is(value, next)) return;
     value = next;
+    read[VERSION] += 1;
     changed();
     if (typeof read[TO] === 'function') read[TO](next);
   };

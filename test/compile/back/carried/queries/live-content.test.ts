@@ -8,15 +8,15 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, type TestContext, test } from 'node:test';
-import { createPlaywrightBrowser } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
-import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
-import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
-import { NO_BROWSER } from '../../../checks/adapters/site.ts';
-import { tempDir } from '../../../helpers/tmp.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
-import { drawLive, stopDrawing } from '../../helpers/parity.ts';
+import { createPlaywrightBrowser } from '../../../../../src/checks/adapters/browser/playwright-browser.ts';
+import type { BrowserSession } from '../../../../../src/checks/ports/browser.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { KitvasError, PLUGIN_ROOT } from '../../../../../src/shared/index.ts';
+import { NO_BROWSER } from '../../../../checks/adapters/site.ts';
+import { tempDir } from '../../../../helpers/tmp.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
+import { declaration, drawn, irOfPackage, packageOf } from '../../../helpers/inline-package.ts';
+import { drawLive, stopDrawing } from '../../../helpers/parity.ts';
 
 const browser = createPlaywrightBrowser({
   roots: [PLUGIN_ROOT],

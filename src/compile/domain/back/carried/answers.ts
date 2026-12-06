@@ -47,9 +47,16 @@ function valueOf(instance, name) {
 }
 
 /**
+ * A member the instance holds nothing in, which the run saw holding a value, was set by code outside
+ * the class (the one that opens it, a parent, a service), which the copy does not run: the value the
+ * run measured stands for it.
+ */
+const orMeasured = (own, measured) => (own === undefined ? measured : own);
+
+/**
  * Each member of fallback as the instance answers it, or as fallback holds it (what the package's
- * render measured) when the instance did not start, its code threw, or it read a lost member. A
- * call from the page (not a render) draws the copies again.
+ * render measured) when the instance did not start, its code threw, it read a lost member, or it
+ * holds nothing there (orMeasured). A call from the page (not a render) draws the copies again.
  */
 export function carry(instance, fallback) {
   if (instance === null) return fallback;
@@ -72,7 +79,7 @@ export function carry(instance, fallback) {
         : // What a name the template gives reads is the element or the instance itself, as in a
           // loop (named): the same at each drawing, so what is bound to it is not told again.
           (referenced(instance, name, 0) ??
-          shielded(checked(() => valueOf(instance, name), () => measured)));
+          orMeasured(shielded(checked(() => valueOf(instance, name), () => measured)), measured));
   }
   return answers;
 }

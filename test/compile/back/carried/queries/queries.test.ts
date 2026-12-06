@@ -4,11 +4,11 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import type { Drawn } from '../../../../src/compile/domain/back/measured.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
-import { drawCopy, stopDrawing } from '../../helpers/parity.ts';
+import type { Drawn } from '../../../../../src/compile/domain/back/measured.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
+import { declaration, drawn, irOfPackage, packageOf } from '../../../helpers/inline-package.ts';
+import { drawCopy, stopDrawing } from '../../../helpers/parity.ts';
 
 after(stopDrawing);
 

@@ -75,15 +75,15 @@ export const MADE = '$made';
  * (`made`: `useCarried` of the runtime, its host where nothing is drawn of the tag the view draws,
  * `tag` the view's text of it, given each prop the copy is given by its member, each template it
  * is given by its reference name and each callback by its output), and the
- * spread of what that instance answers (`carry`), with for each member the value the skeleton
- * would hold (`memberValues`), which answers when the class's code cannot. Null when the copy
- * makes no class (`makesClass`).
+ * entries of what that instance answers (`fallback`, for `carry`), each member with the value the
+ * skeleton would hold (`memberValues`), which answers when the class's code cannot. Null when the
+ * copy makes no class (`makesClass`).
  */
 export function carriedSelf(
   component: IrComponent,
   measured: Record<string, unknown>,
   tag: string,
-): { made: string; spread: string } | null {
+): { made: string; fallback: string[] } | null {
   if (!makesClass(component)) return null;
   const carried = carriedMembers(component);
   const names = propNames(component);
@@ -104,13 +104,13 @@ export function carriedSelf(
   );
   return {
     made: `  const ${MADE} = useCarried($carried, ${tag}, { ${inputs.join(', ')} }, { ${events.join(', ')} });`,
-    spread: `...carry(${MADE}, { ${fallback.join(', ')} })`,
+    fallback,
   };
 }
 
 /**
- * The lines of a view that carries its class, or makes a directive of the package on an element
- * (`directed`): its carried file and the runtime's functions its `body` calls; none when it calls
+ * The lines of a view that carries its class, makes a directive of the package on an element
+ * (`directed`) or a pipe of the package (`piped`): its carried file and the runtime's functions its `body` calls; none when it calls
  * none.
  */
 export function carriedImports(name: string, body: string): string[] {
@@ -122,6 +122,7 @@ export function carriedImports(name: string, body: string): string[] {
     'keptBy',
     'named',
     'outlet',
+    'piped',
     'projected',
     'refer',
     'templateOf',

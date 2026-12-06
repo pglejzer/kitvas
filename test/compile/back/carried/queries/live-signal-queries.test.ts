@@ -6,15 +6,15 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, type TestContext, test } from 'node:test';
-import { createPlaywrightBrowser } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
-import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
-import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
-import { NO_BROWSER } from '../../../checks/adapters/site.ts';
-import { tempDir } from '../../../helpers/tmp.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
-import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
-import { drawLive, stopDrawing } from '../../helpers/parity.ts';
+import { createPlaywrightBrowser } from '../../../../../src/checks/adapters/browser/playwright-browser.ts';
+import type { BrowserSession } from '../../../../../src/checks/ports/browser.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { KitvasError, PLUGIN_ROOT } from '../../../../../src/shared/index.ts';
+import { NO_BROWSER } from '../../../../checks/adapters/site.ts';
+import { tempDir } from '../../../../helpers/tmp.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
+import { declaration, drawn, irOfPackage, packageOf } from '../../../helpers/inline-package.ts';
+import { drawLive, stopDrawing } from '../../../helpers/parity.ts';
 
 const browser = createPlaywrightBrowser({
   roots: [PLUGIN_ROOT],
@@ -46,7 +46,7 @@ const AT = ['_at() {', '  const at = 1;', '  return at;', '}'];
 
 /** The framework's names the invented package imports, its query functions among them. */
 const CORE =
-  "import { ElementRef, inject, viewChild, viewChildren, contentChildren } from '@tiny/core';";
+  "import { ElementRef, effect, inject, viewChild, viewChildren, contentChildren } from '@tiny/core';";
 
 /** The markup of `name`, of the package `lines` make, drawn in a real page with `code`. */
 async function drawnOf(
@@ -186,4 +186,89 @@ test('a list content query declared as a signal is read by calling it: the class
     '<TinyCase />',
   );
   assert.match(shelf, /<wd-shelf[^>]* data-faces="one,two"/, shelf);
+});
+
+// Failed while a signal list query was a reader no effect noted, filled in place: the effect ran
+// once, before the parts it is given started, saw none, and never ran again (as panes that size
+// themselves from the parts they are given stayed unsized).
+test('an effect that reads a list content query declared as a signal runs again once the parts it is given start', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const rack = await drawnOf(
+    page,
+    [
+      FACE,
+      declaration(
+        'class TinyRack',
+        'Component',
+        [
+          ...drawn(
+            'wd-rack',
+            '<div class="wd-rack-row" [attr.data-at]="_at()"><ng-content></ng-content></div>',
+          ),
+          'queries: [{ propertyName: "_faces", predicate: TinyFace, isSignal: true }]',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_faces = contentChildren(TinyFace);',
+          'constructor() {',
+          '  effect(() => {',
+          "    this._host.setAttribute('data-faces', String(this._faces().length));",
+          '  });',
+          '}',
+          ...AT,
+        ],
+      ),
+      declaration(
+        'class TinyStand',
+        'Component',
+        drawn(
+          'wd-stand',
+          '<div class="wd-stand-box" [attr.data-at]="_at()"><wd-rack><wd-face label="one"></wd-face><wd-face label="two"></wd-face><wd-face label="three"></wd-face></wd-rack></div>',
+        ),
+        AT,
+      ),
+    ],
+    ['TinyFace', 'TinyRack', 'TinyStand'],
+    'TinyStand',
+    '<TinyStand />',
+  );
+  assert.match(rack, /<wd-rack[^>]* data-faces="3"/, rack);
+});
+
+// Failed while a signal list view query was filled in place with no change an effect could see:
+// the effect counted the marks before the view drew them, and kept that count.
+test('an effect that reads a list view query by name declared as a signal runs again once the view draws what it names', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const strip = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyStrip',
+        'Component',
+        [
+          ...drawn(
+            'wd-strip',
+            '<ul class="wd-strip-list" [attr.data-at]="_at()"><li #mark>a</li><li #mark>b</li></ul>',
+          ),
+          'viewQueries: [{ propertyName: "_marks", predicate: ["mark"], descendants: true, isSignal: true }]',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_marks = viewChildren("mark");',
+          'constructor() {',
+          '  effect(() => {',
+          "    this._host.setAttribute('data-marks', String(this._marks().length));",
+          '  });',
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyStrip'],
+    'TinyStrip',
+    '<TinyStrip />',
+  );
+  assert.match(strip, /<wd-strip[^>]* data-marks="2"/, strip);
 });

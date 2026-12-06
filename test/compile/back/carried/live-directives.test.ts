@@ -4,7 +4,8 @@
 // directive emits; a class a directive's code puts on its element stays when
 // the element's own classes are drawn again; a name the template gives an element of a loop reads,
 // inside the loop, the element of the same turn; a name the template gives an element reads that
-// element itself, the same at each drawing; the classes a directive's host binds stand on its
+// element itself, the same at each drawing; a directive bound to what a method of the view's class
+// makes anew at each call is told once per drawing; the classes a directive's host binds stand on its
 // element, read with a first content query that finds nothing and an input a plain attribute sets;
 // and the directive of a copy's outlet draws there
 // the template another copy's class handed on, only where its code draws it. Needs Chrome, Edge or
@@ -534,6 +535,101 @@ test('a name the template gives an element reads the element itself, the same at
   );
   assert.match(pad, /<i class="wd-pad-glow"[^>]* data-told="1"/, pad);
   assert.match(pad, /<i class="wd-pad-glow"[^>]* data-own="true"/, pad);
+});
+
+test("a directive bound to what a method of its view's class makes anew at each call is told once per drawing: the read is the view's, and asks for no drawing of its own", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const pane = await drawnOf(
+    page,
+    [
+      "import { ElementRef, inject } from '@tiny/core';",
+      declaration(
+        'class TinyTag',
+        'Directive',
+        ['selector: "[wd-tag]"', 'inputs: { attrs: ["wdTag", "attrs"] }'],
+        [
+          '_element = inject(ElementRef);',
+          '_told = 0;',
+          'set attrs(value) {',
+          '  this._told += 1;',
+          "  this._element.nativeElement.setAttribute('data-told', String(this._told));",
+          "  this._element.nativeElement.setAttribute('data-part', value.part);",
+          '}',
+        ],
+      ),
+      // A copy drawn ahead of the bound element: its drawing ends before that element's is read.
+      declaration('class TinyDot', 'Component', [...drawn('wd-dot', '<b>{{ _at() }}</b>')], AT),
+      declaration(
+        'class TinyPane',
+        'Component',
+        [
+          ...drawn(
+            'wd-pane',
+            '<wd-dot></wd-dot><i class="wd-pane-label" wd-tag [wdTag]="_part(\'label\')"></i>',
+          ),
+        ],
+        ['_part(name) {', '  const part = { part: name };', '  return part;', '}'],
+      ),
+    ],
+    ['TinyTag', 'TinyDot', 'TinyPane'],
+    'TinyPane',
+    '<TinyPane />',
+  );
+  assert.match(pane, /<i class="wd-pane-label"[^>]* data-part="label"/, pane);
+  assert.match(pane, /<i class="wd-pane-label"[^>]* data-told="[1-9]"/, pane);
+});
+
+test("a directive's signal input bound to what a method of its view's class answers the same at each call is told once, and checked once per drawing", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const card = await drawnOf(
+    page,
+    [
+      "import { ElementRef, inject, input } from '@tiny/core';",
+      declaration(
+        'class TinyMark',
+        'Directive',
+        [
+          'selector: "[wd-mark]"',
+          'inputs: { mark: { classPropertyName: "mark", publicName: "wdMark", isSignal: true, isRequired: false, transformFunction: null } }',
+        ],
+        [
+          'mark = input(undefined);',
+          '_element = inject(ElementRef);',
+          '_told = 0;',
+          'ngOnChanges() {',
+          '  this._told += 1;',
+          "  this._element.nativeElement.setAttribute('data-told', String(this._told));",
+          "  this._element.nativeElement.setAttribute('data-mark', this.mark());",
+          '}',
+          '_checked = 0;',
+          'ngDoCheck() {',
+          '  this._checked += 1;',
+          "  this._element.nativeElement.setAttribute('data-checked', String(this._checked));",
+          '}',
+        ],
+      ),
+      declaration('class TinyDot', 'Component', [...drawn('wd-dot', '<b>{{ _at() }}</b>')], AT),
+      declaration(
+        'class TinyCard',
+        'Component',
+        [
+          ...drawn(
+            'wd-card',
+            '<wd-dot></wd-dot><i class="wd-card-mark" wd-mark [wdMark]="_label()"></i>',
+          ),
+        ],
+        ['_label() {', "  const label = 'label';", '  return label;', '}'],
+      ),
+    ],
+    ['TinyMark', 'TinyDot', 'TinyCard'],
+    'TinyCard',
+    '<TinyCard />',
+  );
+  assert.match(card, /<i class="wd-card-mark"[^>]* data-told="1"/, card);
+  assert.match(card, /<i class="wd-card-mark"[^>]* data-mark="label"/, card);
+  assert.match(card, /<i class="wd-card-mark"[^>]* data-checked="[1-9]"/, card);
 });
 
 test("a copy's outlet draws what its directive's code draws there: the template of a kept part's view, handed on by the part's class, only where that code draws it", async (t) => {

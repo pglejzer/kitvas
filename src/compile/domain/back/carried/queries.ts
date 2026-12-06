@@ -12,18 +12,20 @@
 // A template the copy is given by its reference name fills each query that asks for that name
 // (`templateGiven`). A query its class declares as a signal holds a signal of what it is given,
 // which the class's code calls (`queried`, `fill`, `listOf`). Part of the runtime's one script:
-// `Emitter`, `changed`, `guarded`, `kept`, `shielded`, `again`, `readable`, `isSignal` and React's
-// functions are the runtime's.
+// `Emitter`, `changed`, `guarded`, `kept`, `shielded`, `again`, `readable`, `isSignal`, `noteRead`,
+// `VERSION` and React's functions are the runtime's.
 
 /** The content queries' part of the class runtime's script. */
 export const QUERIES = `/**
  * The copies a list query found, in order, read as the framework's list of them; carried code that
- * makes one of its own makes this.
+ * makes one of its own makes this. A signal query's list is a signal: each new set of copies moves
+ * its version on, so an effect that read it runs again.
  */
 export class Found extends Array {
   static get [Symbol.species]() {
     return Array;
   }
+  [VERSION] = 0;
   changes = new Emitter();
   get first() {
     return this[0];
@@ -36,6 +38,7 @@ export class Found extends Array {
   }
   reset(items) {
     this.splice(0, this.length, ...items);
+    this[VERSION] += 1;
   }
   notifyOnChanges() {
     this.changes.emit(this);
@@ -86,9 +89,17 @@ function queried(instance, { propertyName, isSignal }) {
   return isSignal && typeof value === 'function' ? value() : value;
 }
 
-/** Gives a query of the instance value: a signal query a signal of it, which its class's code calls. */
+/**
+ * Gives a query of the instance value: a signal query a signal of it, which its class's code calls;
+ * an effect that reads a list there runs again once the list holds other copies.
+ */
 function fill(instance, { propertyName, isSignal }, value) {
-  instance[propertyName] = isSignal ? readable(() => value) : value;
+  instance[propertyName] = isSignal
+    ? readable(() => {
+        if (value instanceof Found) noteRead(value);
+        return value;
+      })
+    : value;
 }
 
 /** The list a list query of the instance holds; an empty one given it when it holds none. */
