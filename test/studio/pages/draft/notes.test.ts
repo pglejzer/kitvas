@@ -41,9 +41,10 @@ const LINK = 'target="_blank" rel="noopener noreferrer"';
 const link: ChoiceLink = (change) => `/go/${change.state}/${change.width}`;
 /** Names its key and its values, so what the line says is checked apart from the English texts. */
 const echo: Translate = (key, params) => `[${key}${params ? ` ${JSON.stringify(params)}` : ''}]`;
-type Place = ReturnType<typeof findingsFor>['elsewhere'][number];
+type Place = ReturnType<typeof findingsFor>['elsewhere'][number] & { label: string };
 const place = (state: string, width: Place['width'], fix: number, review = 0): Place => ({
   state,
+  label: `Label of ${state}`,
   width,
   fix,
   review,
@@ -205,8 +206,27 @@ test('the line of other places links to each one, the most to fix first, and say
   assert.equal(text.split('href="/go/').length - 1, 2);
   // Each link says its state, its width and how many are to fix there (the text is escaped).
   assert.ok(text.includes('&quot;fix&quot;:5'));
-  assert.ok(text.includes('&quot;state&quot;:&quot;error-network&quot;'));
+  assert.ok(text.includes('&quot;label&quot;:&quot;Label of error-network&quot;'));
+  assert.ok(!text.includes('&quot;state&quot;'), 'the id is never said');
   assert.ok(text.includes('&quot;width&quot;:1280'));
+});
+
+test('other places stand with the counts, above the findings, once', () => {
+  // Before: the line sat at the bottom, under every review card, and named the state's id.
+  const elsewhere = [place('empty', 1280, 1, 3), place('error', 390, 2)];
+  const text = notesSection({
+    t: echo,
+    shown: [finding({ severity: 'review' })],
+    elsewhere,
+    link,
+    next: NEXT,
+  }).text;
+  const places = text.indexOf('checks-elsewhere');
+  assert.ok(places > text.indexOf('data-checks-filter="review"'), 'after the counts');
+  assert.ok(places < text.indexOf('<li class="note'), 'before the findings');
+  assert.equal(text.split('checks-elsewhere').length - 1, 1);
+  assert.ok(text.includes('href="/go/empty/1280"') && text.includes('href="/go/error/390"'));
+  assert.ok(text.includes('Label of empty') && text.includes('Label of error'));
 });
 
 test('more than three places are three links and a count of the rest', () => {

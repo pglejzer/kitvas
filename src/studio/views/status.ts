@@ -7,7 +7,7 @@ export type DraftStatus =
   | { kind: 'unreadable' }
   | { kind: 'notBuilt' }
   | { kind: 'notChecked' }
-  | { kind: 'checked'; fix: number; review: number };
+  | { kind: 'checked'; fix: number; review: number; away?: 'fix' | 'review' };
 
 /** A message key and its values; the page puts it into words. */
 export type Line = { key: string; params: Record<string, string | number> };
@@ -39,8 +39,12 @@ export function statusLine(status: DraftStatus): StatusLine {
       if (status.fix > 0) {
         return { key: 'studio.status.fix', params: { count: status.fix }, tone: 'fix' };
       }
+      if (status.away === 'fix') return { key: 'studio.status.fixAway', params: {}, tone: 'fix' };
       if (status.review > 0) {
         return { key: 'studio.status.review', params: { count: status.review }, tone: 'review' };
+      }
+      if (status.away === 'review') {
+        return { key: 'studio.status.reviewAway', params: {}, tone: 'review' };
       }
       return { key: 'studio.status.good', params: {}, tone: 'quiet' };
   }

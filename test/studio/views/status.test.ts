@@ -43,6 +43,28 @@ test('the status in words: what to fix first, then what to review', () => {
   assert.equal(statusLine({ kind: 'notChecked' }).key, 'studio.status.notChecked');
 });
 
+test('findings only in another state are said in the status, a fix before a review', () => {
+  // Before: the bar said "5 to review" or "good" while the finding sat in another state.
+  assert.deepEqual(statusLine({ kind: 'checked', fix: 0, review: 5, away: 'fix' }), {
+    key: 'studio.status.fixAway',
+    params: {},
+    tone: 'fix',
+  });
+  assert.deepEqual(statusLine({ kind: 'checked', fix: 0, review: 0, away: 'review' }), {
+    key: 'studio.status.reviewAway',
+    params: {},
+    tone: 'review',
+  });
+  assert.equal(
+    statusLine({ kind: 'checked', fix: 0, review: 2, away: 'review' }).key,
+    'studio.status.review',
+  );
+  assert.equal(
+    statusLine({ kind: 'checked', fix: 2, review: 5, away: 'fix' }).key,
+    'studio.status.fix',
+  );
+});
+
 test('a draft needs attention when it cannot be read, is not built or has something to fix', () => {
   assert.equal(needsAttention({ kind: 'unreadable' }), true);
   assert.equal(needsAttention({ kind: 'notBuilt' }), true);

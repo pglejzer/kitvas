@@ -536,10 +536,46 @@ test('findings of this state and width are numbered beside the frame, with the n
   assert.ok(phone.includes(numbered('fix', 1, 'The phone field has no label.', where)));
   assert.ok(!phone.includes('The total colour'));
   // The finding seen only at 1280 px is one place, as a link that goes there.
-  assert.ok(phone.includes('>filled at 1280 px: 0 to fix, 1 to review</a>'));
+  assert.ok(phone.includes('>With data at 1280 px: 0 to fix, 1 to review</a>'));
   assert.ok(phone.includes(escapeHtml(t('studio.next.fix', { slug: 'shop' }))));
   const desktop = await view('draft', { ...SHOP, query: 'width=1280' });
   assert.ok(desktop.includes(numbered('review', 2, 'The total colour is typed by hand.', where)));
+});
+
+test('findings only in other states: the panel names each state by its label, the bar says so', async () => {
+  // Before: the card said "1 to review", the panel "0 to review" and the bar "good", with no place named.
+  const { store } = shopDraft();
+  store.writeText(
+    'shop',
+    'v1/src/json/states.json',
+    serializeJson({
+      schemaVersion: 1,
+      default: 'filled',
+      states: [
+        { id: 'filled', label: 'With data' },
+        { id: 'loading', label: 'Fetching' },
+        { id: 'empty', label: 'No results' },
+      ],
+    }),
+  );
+  build(store);
+  const review = (state: string): ReturnType<typeof finding> =>
+    finding({ severity: 'review', rule: 'ds/raw-color', states: [state], widths: [1280] });
+  check(store, checksOf([review('loading')]));
+  const only = await pages(store)('draft', { ...SHOP, query: 'width=1280' });
+  assert.ok(only.includes('>Fetching at 1280 px: 0 to fix, 1 to review</a>'));
+  assert.ok(!only.includes('>loading at'), 'the id is never said');
+  assert.ok(only.includes(`<span>${t('studio.status.reviewAway')}</span>`));
+  // Fixes here and reviews in two other states: the counts here, then each place by its label.
+  check(
+    store,
+    checksOf([finding({ states: ['filled'], widths: [1280] }), review('loading'), review('empty')]),
+  );
+  const both = await pages(store)('draft', { ...SHOP, query: 'width=1280' });
+  assert.ok(both.includes('data-checks-filter="fix" data-count="1"'));
+  assert.ok(both.includes('>Fetching at 1280 px: 0 to fix, 1 to review</a>'));
+  assert.ok(both.includes('>No results at 1280 px: 0 to fix, 1 to review</a>'));
+  assert.ok(both.includes(`<span>${t('studio.status.fix', { count: 1 })}</span>`));
 });
 
 test('clean checks say so and suggest the next version; skipped checks are named', async () => {

@@ -78,7 +78,9 @@ test('findings are numbered across both groups, with their check and their detai
     }),
   ];
   const next = { key: 'studio.next.review', params: {} };
-  const elsewhere = [{ state: 'empty', width: 390 as const, fix: 2, review: 0 }];
+  const elsewhere = [
+    { state: 'empty', label: 'No results', width: 390 as const, fix: 2, review: 0 },
+  ];
   const text = notesSection({ t, shown, elsewhere, link: () => '/there', next }).text;
   assert.ok(text.includes('<h2 class="checks-group-title">1 to fix</h2>'));
   assert.ok(text.includes('<h2 class="checks-group-title">2 to review</h2>'));
@@ -100,7 +102,7 @@ test('findings are numbered across both groups, with their check and their detai
   assert.ok(text.includes('<p><code>a11y/label</code> src/tsx/Draft.tsx, line 12</p>'));
   assert.ok(text.includes('<p><code>ds/raw-color</code> src/scss/Draft.scss</p>'));
   assert.ok(text.includes('<p><code>runtime/console</code></p>'));
-  assert.ok(text.includes('<a href="/there">empty at 390 px: 2 to fix, 0 to review</a>'));
+  assert.ok(text.includes('<a href="/there">No results at 390 px: 2 to fix, 0 to review</a>'));
   assert.ok(text.includes(`<p class="k-meta checks-next">${t('studio.next.review')}</p>`));
 });
 
