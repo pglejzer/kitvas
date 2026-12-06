@@ -7,11 +7,16 @@ import type { AST, DomElementSchemaRegistry } from '@angular/compiler';
 import { HOST_TAG, type IrExpr, type IrOpen, type Rest } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
 import { stringOf } from '../../string-literal.ts';
+import { fold, literal, mathOf } from './expressions/fold.ts';
 import { HOST_HAS, pureMath } from './members.ts';
 import { type Sheets, seenBy } from './sheets.ts';
 
-/** The parser and its DOM schema, made once for a package. */
-export type Tools = { parser: AngularParser; registry: DomElementSchemaRegistry };
+/** The parser, its DOM schema and the classes of the package's pipes by name: one per package. */
+export type Tools = {
+  parser: AngularParser;
+  registry: DomElementSchemaRegistry;
+  pipes: ReadonlyMap<string, string>;
+};
 
 /** What the class gives a template to read. */
 export type Members = {
@@ -27,8 +32,11 @@ export type Members = {
    * component's user gives that template by.
    */
   templates: ReadonlyMap<string, string>;
-  /** Members that only return an expression; `call` is false for a getter. */
-  returns: ReadonlyMap<string, { expression: string; call: boolean }>;
+  /**
+   * Members that only return an expression; `call` is false for a getter, `params` are a method's
+   * parameters when it takes some.
+   */
+  returns: ReadonlyMap<string, { expression: string; call: boolean; params?: string[] }>;
   /** For each host tag (a `div` when there is none), the attributes its element holds at rest. */
   holds: ReadonlyMap<string, ReadonlySet<string>>;
 };
@@ -47,6 +55,8 @@ export type Reading = {
   misses: number;
   /** The returning members being read through now: one that reads itself stays open. */
   inside: Set<string>;
+  /** The classes of the package's pipes read. */
+  pipes: Set<string>;
 };
 
 /**
@@ -76,6 +86,7 @@ export const newReading = (tools: Tools, members: Members, sheets: Sheets): Read
   written: 0,
   misses: 0,
   inside: new Set(),
+  pipes: new Set(),
 });
 
 /** Counts `make` as one part, written when it met nothing open. */
@@ -160,10 +171,14 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     return { kind: 'read', from: 'open', name: read };
   };
 
-  /** What a member that only returns an expression returns, read in this component. */
+  /**
+   * What a member that only returns an expression returns, read in this component. One that takes
+   * parameters is read only where a call gives them (`returnedObject` of `outlets.ts`).
+   */
   const through = (read: string, call: boolean): IrExpr | null => {
     const member = reading.members.returns.get(read);
-    if (member === undefined || member.call !== call || reading.inside.has(read)) return null;
+    if (member === undefined || member.call !== call || member.params !== undefined) return null;
+    if (reading.inside.has(read)) return null;
     const returned = parsed(member.expression, parser);
     if (returned === null) return null;
     reading.inside.add(read);
@@ -227,24 +242,50 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
       // `null`, and `undefined`: a binding of either sets nothing.
       return literal(null);
     }
-    // `{ key: value }`, a shorthand key reading the name it spells: its values by key, after the
-    // objects it spreads first. One that spreads another after a key, which could overwrite that
-    // key, is not read.
+    // `{ key: value }`, a shorthand key reading the name it spells: its keys and the objects it
+    // spreads in the order written, a later one overwriting an earlier. Keys before a spread are an
+    // object spread first, so the spread after them may overwrite them.
     if (node instanceof parser.LiteralMap) {
-      if (node.keys.length === 0) return { kind: 'object' };
-      const own = node.keys.findIndex((key) => key.kind === 'property');
-      const ownKeys = own < 0 ? [] : node.keys.slice(own);
-      if (ownKeys.some((key) => key.kind !== 'property')) return unknown(node);
-      const spreads = node.values.slice(0, own < 0 ? node.keys.length : own).map(go);
-      const entries = node.keys.flatMap((key, at): [string, IrExpr][] => {
+      const spreads: IrExpr[] = [];
+      let entries: [string, IrExpr][] = [];
+      node.keys.forEach((key, at) => {
         const held = node.values[at];
-        return key.kind === 'property' && held !== undefined ? [[key.key, go(held)]] : [];
+        if (held === undefined) return;
+        if (key.kind === 'property') {
+          entries.push([key.key, go(held)]);
+          return;
+        }
+        if (entries.length > 0)
+          spreads.push({ kind: 'object', entries: Object.fromEntries(entries) });
+        entries = [];
+        spreads.push(go(held));
       });
       return {
         kind: 'object',
         ...(entries.length > 0 ? { entries: Object.fromEntries(entries) } : {}),
         ...(spreads.length > 0 ? { spreads } : {}),
       };
+    }
+    // `[a, ...b]`: a new array, each spread item adding the elements of the list it names.
+    if (node instanceof parser.LiteralArray)
+      return {
+        kind: 'array',
+        items: node.expressions.map((item) =>
+          item instanceof parser.SpreadElement
+            ? { value: go(item.expression), spread: true }
+            : { value: go(item), spread: false },
+        ),
+      };
+    // A template's `this` alone is the component's instance.
+    if (node instanceof parser.ThisReceiver) return { kind: 'read', from: 'this', name: 'this' };
+    // `value | name:arg`: what the transform of the package's pipe of that name returns for them.
+    if (node instanceof parser.BindingPipe) {
+      const pipe = reading.tools.pipes.get(node.name);
+      if (pipe === undefined) return unknown(node);
+      reading.pipes.add(pipe);
+      const object: IrExpr = { kind: 'read', from: 'pipe', name: pipe };
+      const args = [go(node.exp), ...node.args.map(go)];
+      return { kind: 'call', callee: { kind: 'member', object, name: 'transform' }, args };
     }
     if (node instanceof parser.ParenthesizedExpression) return go(node.expression);
     if (node instanceof parser.NonNullAssert) return go(node.expression);
@@ -340,7 +381,7 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     }
     // `a(); b()`: the statements of a handler, in order.
     if (node instanceof parser.Chain) return { kind: 'sequence', steps: node.expressions.map(go) };
-    // A pipe, an array literal.
+    // A pipe the package does not declare, and any other form.
     return unknown(node);
   };
   return fold(go(ast));
@@ -377,88 +418,4 @@ export function written(field: AST, source: string, reading: Reading, use: Use):
   const left = toExpr(field, source, reading, use);
   const event: IrExpr = { kind: 'read', from: 'local', name: '$event' };
   return assigned(left, event, memberSet(field, reading, use));
-}
-
-type Literal = Extract<IrExpr, { kind: 'literal' }>;
-const isLiteral = (expr: IrExpr): expr is Literal => expr.kind === 'literal';
-const literal = (value: Literal['value']): Literal => ({ kind: 'literal', value });
-
-/**
- * Rule 7: the parts of an expression that read only literals, worked out as the source would at
- * rest: `null?.inert ?? false` is `false`. A member of a missing value is `null`: the source drew,
- * so it was read safely. A member of `{}` is missing, and one of an object with entries is its
- * entry of that key. A null worked out from the null of a member
- * of the class is a value of its own: it does not keep that member's name.
- */
-function fold(expr: IrExpr): IrExpr {
-  if (expr.kind === 'member') {
-    const object = fold(expr.object);
-    if (object.kind === 'object') {
-      const own = Object.entries(object.entries ?? {}).find(([key]) => key === expr.name);
-      // A key it lacks may come from an object it spreads.
-      if (own === undefined && object.spreads !== undefined) return { ...expr, object };
-      return own?.[1] ?? literal(null);
-    }
-    return isLiteral(object) && object.value === null ? literal(null) : { ...expr, object };
-  }
-  if (expr.kind === 'unary') {
-    const arg = fold(expr.arg);
-    return isLiteral(arg) && expr.op === '!' ? literal(!arg.value) : { ...expr, arg };
-  }
-  if (expr.kind === 'conditional') {
-    const test = fold(expr.test);
-    if (isLiteral(test)) return fold(test.value ? expr.yes : expr.no);
-    return { ...expr, test, yes: fold(expr.yes), no: fold(expr.no) };
-  }
-  if (expr.kind === 'binary') {
-    const left = fold(expr.left);
-    const right = fold(expr.right);
-    if (isLiteral(left) && expr.op === '&&') return left.value ? right : literal(left.value);
-    if (isLiteral(left) && expr.op === '||') return left.value ? left : right;
-    if (isLiteral(left) && expr.op === '??') return left.value === null ? right : left;
-    if (isLiteral(left) && isLiteral(right) && expr.op === '===')
-      return literal(left.value === right.value);
-    if (isLiteral(left) && isLiteral(right) && expr.op === '!==')
-      return literal(left.value !== right.value);
-    const worked =
-      isLiteral(left) && isLiteral(right) ? workedOut(expr.op, left.value, right.value) : null;
-    return worked ?? { ...expr, left, right };
-  }
-  return expr;
-}
-
-const ARITHMETIC: Record<string, (left: number, right: number) => number> = {
-  '+': (left, right) => left + right,
-  '-': (left, right) => left - right,
-  '*': (left, right) => left * right,
-  '/': (left, right) => left / right,
-  '%': (left, right) => left % right,
-};
-
-/** Two known values worked out as the source would: arithmetic on numbers, `+` joining a text. */
-function workedOut(op: string, left: Literal['value'], right: Literal['value']): Literal | null {
-  if (typeof left === 'number' && typeof right === 'number') {
-    const value = ARITHMETIC[op]?.(left, right);
-    return value !== undefined && Number.isFinite(value) ? literal(value) : null;
-  }
-  const joins = (value: Literal['value']): value is string | number =>
-    typeof value === 'string' || typeof value === 'number';
-  return op === '+' && joins(left) && joins(right) ? literal(`${left}${right}`) : null;
-}
-
-/**
- * A member of the source's `Math` worked out on known numbers: `Math.PI`, `Math.round(62.8)`. Null
- * when an argument is not known or the member changes (`Math.random()`). `args` is null for a read
- * with no call.
- */
-function mathOf(member: string, args: IrExpr[] | null): Literal | null {
-  if (!pureMath(member)) return null;
-  const value: unknown = Reflect.get(Math, member);
-  if (args === null) return typeof value === 'number' ? literal(value) : null;
-  const numbers: number[] = [];
-  for (const arg of args.map(fold))
-    if (isLiteral(arg) && typeof arg.value === 'number') numbers.push(arg.value);
-  if (typeof value !== 'function' || numbers.length < args.length) return null;
-  const result: unknown = Reflect.apply(value, Math, numbers);
-  return typeof result === 'number' && Number.isFinite(result) ? literal(result) : null;
 }

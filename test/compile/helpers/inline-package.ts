@@ -77,10 +77,13 @@ export function declared(
   return [`declare class ${head} {`, ...members.map((one) => `    ${one}`), `    ${field}`, '}'];
 }
 
+/** The static field of each kind of declaration. */
+const FIELD = { Component: 'cmp', Directive: 'dir', Pipe: 'pipe' } as const;
+
 /** One class and its declaration: `members` are lines of its body, `fields` entries as text. */
 export function declaration(
   head: string,
-  kind: 'Component' | 'Directive',
+  kind: keyof typeof FIELD,
   fields: string[],
   members: string[] = [],
 ): string {
@@ -88,7 +91,7 @@ export function declaration(
   return [
     `${head} {`,
     ...members.map((one) => `  ${one}`),
-    `  static ɵ${kind === 'Component' ? 'cmp' : 'dir'} = i0.ɵɵngDeclare${kind}({`,
+    `  static ɵ${FIELD[kind]} = i0.ɵɵngDeclare${kind}({`,
     '    minVersion: "14.0.0",',
     '    version: "22.0.0",',
     `    type: ${type},`,

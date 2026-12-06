@@ -362,7 +362,7 @@ const FRAME = packageOf(
 
 // Failed while an object that spreads another was not read: the whole style bound as one was
 // nothing, so the copy drew none of the style the package's element holds.
-test('an object that spreads others before its keys is their entries, then its own, and the copy draws them', async () => {
+test('an object that spreads others is their entries and its own keys in the order written, a later one overwriting an earlier, and the copy draws them', async () => {
   const ir = irOfPackage(FRAME);
   const [frame] = componentIn(ir, 'TinyFrame').template;
   assert.ok(frame?.kind === 'element', 'the frame draws an element');
@@ -371,13 +371,20 @@ test('an object that spreads others before its keys is their entries, then its o
     spreads: [{ kind: 'object', entries: { order: { kind: 'literal', value: 2 } } }, prop('look')],
     entries: { color: { kind: 'literal', value: 'red' } },
   });
-  // A key before a spread could be overwritten by it: that object stays unread.
+  // A key before a spread is an object spread first: the spread after it may overwrite it.
   const [cell] = componentIn(ir, 'TinyCell').template;
   assert.ok(cell?.kind === 'element', 'the cell draws an element');
-  assert.equal(cell.bound.find((one) => one.target === 'style')?.value.kind, 'unknown');
+  assert.deepEqual(cell.bound.find((one) => one.target === 'style')?.value, {
+    kind: 'object',
+    spreads: [{ kind: 'object', entries: { order: { kind: 'literal', value: 1 } } }, prop('look')],
+  });
   const compiled = describeIr(ir, noValues);
   const [first] = componentOf(compiled, 'TinyFrame').examples;
   assert.ok(first !== undefined, 'an example');
   const copy = await drawCopy(compiled, 'TinyFrame', { ...first, code: '<TinyFrame />' });
   assert.match(copy, /<div[^>]*\sstyle="order:2;color:red"/, copy);
+  const [given] = componentOf(compiled, 'TinyCell').examples;
+  assert.ok(given !== undefined, 'an example');
+  const cellCopy = await drawCopy(compiled, 'TinyCell', { ...given, code: '<TinyCell />' });
+  assert.match(cellCopy, /<div[^>]*\sstyle="order:1"/, cellCopy);
 });

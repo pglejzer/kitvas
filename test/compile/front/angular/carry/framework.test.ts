@@ -54,3 +54,14 @@ test("the framework's platform id is carried as the browser's", async () => {
   };
   assert.equal(loaded.PLATFORM_ID.factory(), 'browser');
 });
+
+// Failed while the framework's contexts of security were not carried: a table a module built from
+// them was a lost value, and a binding directive's effect threw at its first look-up in it.
+test("the framework's contexts of security are carried by their numbers", async () => {
+  assert.ok(CARRIED_NAMES.has('SecurityContext'));
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as {
+    SecurityContext: Record<string, number>;
+  };
+  assert.equal(loaded.SecurityContext.HTML, 1);
+  assert.equal(loaded.SecurityContext.URL, 4);
+});

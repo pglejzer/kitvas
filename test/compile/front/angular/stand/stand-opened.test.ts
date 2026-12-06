@@ -10,14 +10,14 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
+import type { IrComponent } from '../../../../../src/compile/domain/ir.ts';
 import {
   componentIn,
   declaration,
   drawn,
   irOfPackage,
   packageOf,
-} from '../../helpers/inline-package.ts';
+} from '../../../helpers/inline-package.ts';
 
 /** A content query that keeps only its first match of `predicate` in `field`. */
 const firstOf = (field: string, predicate: string): string =>

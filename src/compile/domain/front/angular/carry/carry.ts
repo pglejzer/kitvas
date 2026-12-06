@@ -13,8 +13,8 @@
 // has no stand-in for) is `$absent`: using it throws, and the runtime loses what the piece would
 // have set.
 
-import { CARRIED_RUNTIME, type IrComponent, type IrNode } from '../../../ir.ts';
-import { childLists, directivesMade } from '../../../ir-walk.ts';
+import { CARRIED_RUNTIME, type IrComponent } from '../../../ir.ts';
+import { directivesMade, refsIn } from '../../../ir-walk.ts';
 import type { PackageSource } from '../../../source.ts';
 import {
   type CarriedFile,
@@ -26,7 +26,7 @@ import {
 } from './carried-file.ts';
 import { CARRIED_NAMES } from './framework.ts';
 import { type Declaration, type Module, readModule } from './module.ts';
-import { coreOf, joined, keyOf, packageNamed, packOf } from './packs.ts';
+import { coreOf, joined, keyOf, ofFramework, packageNamed, packOf } from './packs.ts';
 import { rootProvided, takesNone } from './provided.ts';
 import {
   askedIn,
@@ -81,15 +81,6 @@ const declaredIn = (
     .filter((one) => one.isStatic && one.name.startsWith('ɵ'))
     .flatMap((one) => read(shaped.code, text, one.span));
 
-/** The names a template gives its elements (`ref`), wherever they stand. */
-const namedIn = (nodes: IrNode[]): string[] =>
-  nodes.flatMap((node) => [
-    ...((node.kind === 'element' || node.kind === 'component') && node.ref !== undefined
-      ? [node.ref]
-      : []),
-    ...childLists(node).flatMap(namedIn),
-  ]);
-
 /**
  * Each component of `components` whose package's code can answer an open member, with
  * `carried`, and the carried files they share. `sources`: the package, then its bases.
@@ -142,7 +133,9 @@ export function carriedOf(
   );
   const fromTaken = (key: string, from: string, name: string, depth: number): Found => {
     const at = target(key, from);
-    if (at === 'core')
+    // A stand-in's name taken from another module of the framework is that stand-in too.
+    const stood = at === undefined && CARRIED_NAMES.has(name) && ofFramework(core, from);
+    if (at === 'core' || stood)
       return name === '*' || CARRIED_NAMES.has(name) ? { kind: 'framework', name } : ABSENT;
     if (asInstalled.has(packageNamed(from))) return { kind: 'installed', from, name };
     return at === undefined || name === '*' ? ABSENT : exported(at, name, depth + 1);
@@ -213,7 +206,9 @@ export function carriedOf(
    * package), or a content or view query of its class (the runtime gives it the copies drawn
    * inside, or what its view draws); and a member that reads such a field, however far, is not
    * answered either. A name the template gives an element is answered by the element, or the copy
-   * drawn there, as the framework reads it ahead of a member.
+   * drawn there, as the framework reads it ahead of a member; so is a query of a class that draws
+   * the templates of the parts it finds (`drawsTemplatesOf`), by the parts it is given, where any
+   * other content query the view reads holds nothing at rest.
    */
   const membersOf = (component: IrComponent): string[] => {
     const chain = wholeChainOf(component);
@@ -239,16 +234,28 @@ export function carriedOf(
       ),
     );
     const open = new Set(component.open.map((entry) => entry.name));
-    const named = new Set(namedIn(component.template));
+    // An event has no measured value to keep: a handler runs on a field nothing fills as the
+    // framework does, with nothing in it.
+    const heard = new Set(
+      [...open].filter((name) =>
+        component.open.every((entry) => entry.name !== name || entry.readBy === 'listener'),
+      ),
+    );
+    const named = new Set(refsIn(component.template));
+    const drawsTemplates = component.stand.drawsTemplatesOf !== undefined;
     return [...open].filter((name) => {
       if (!IDENTIFIER.test(name)) return false;
       if (named.has(name)) return true;
-      if (outside.has(name)) return false;
+      // A query of a class that draws the templates of the parts it finds holds those parts: the
+      // runtime fills it, however the class declares it.
+      if (drawsTemplates && queried.has(name)) return true;
+      if (outside.has(name) && !heard.has(name)) return false;
       for (const { key: at, shaped } of chain) {
         const member = shaped.members.find((one) => one.name === name && !one.isStatic);
         if (member === undefined) continue;
         const code = shaped.code.slice(member.span.start, member.span.end);
-        if ([...readsIn(code, shapes)].some((read) => outside.has(read))) return false;
+        if (!heard.has(name) && [...readsIn(code, shapes)].some((read) => outside.has(read)))
+          return false;
         return readsCarried(at, code);
       }
       return false;
@@ -256,8 +263,9 @@ export function carriedOf(
   };
 
   /**
-   * The directives the component's copy makes (`directivesMade`) that are classes, each with the
-   * module that declares it: the package's own, or a base's that hands the framework declarations.
+   * The directives and pipes the component's copy makes (`directivesMade`) that are classes, each
+   * with the module that declares it: the package's own, or a base's that hands the framework
+   * declarations.
    */
   const directedOf = (component: IrComponent): { key: string; name: string }[] =>
     directivesMade(component).flatMap((name) => {
@@ -472,7 +480,13 @@ export function carriedOf(
         path: pathOf(key),
       }));
       const list = component.stand.defines?.data;
-      const text = carriedText(placed(component), named.map(placed), makes, list);
+      const text = carriedText(
+        placed(component),
+        named.map(placed),
+        makes,
+        list,
+        component.viewTemplate,
+      );
       const own = { members, text, parts: named.map((part) => part.name) };
       return {
         ...component,

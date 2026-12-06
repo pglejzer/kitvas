@@ -237,7 +237,11 @@ test('a part that draws the template it would stand on in its part stands within
   // Failed while it stood on that template: it drew the template that holds it, without end.
   assert.equal(standOf('TinyScroll').inside, null);
   assert.equal(standOf('TinyScroll').within, 'TinySheet');
-  assert.equal(markupOf('TinyScroll'), '<wd-sheet [wide]="true"></wd-sheet>');
+  // The sheet draws what its own example draws: the template it draws its parts from, given.
+  assert.equal(
+    markupOf('TinyScroll'),
+    '<wd-sheet [wide]="true"><ng-template #head><tbody><tr><td>Tiny sheet</td></tr></tbody></ng-template></wd-sheet>',
+  );
   // Failed while its input stood alone, where nothing gives what it takes from the sheet: the sheet
   // sets its inputs, so it is drawn only as the sheet draws it.
   const examples = componentOf(describeIr(IR, noValues), 'TinyScroll').examples;

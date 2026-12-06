@@ -2,7 +2,7 @@
 // makes state, and the member a view query fills with the first template of the class's own.
 
 import { isMarker, isRecord } from './literal.ts';
-import { type ClassMembers, type ModuleScope, membersOf } from './members.ts';
+import { type ClassMembers, type ModuleScope, membersOf, pattern } from './members.ts';
 
 /** The last name of an expression's text: `i1.Item` and `forwardRef(() => Item)` are `Item`. */
 const lastName = (text: string): string | null => /[\w$]+(?=[^\w$]*$)/.exec(text)?.[0] ?? null;
@@ -36,10 +36,19 @@ export const queriesOf = (
       )
     : [];
 
-/** The field a view query fills with the first template of the class's own; null when none. */
-export const firstTemplateOf = (viewQueries: unknown): string | null =>
-  queriesOf(viewQueries).find(({ first, predicate }) => first && predicate === 'TemplateRef')
-    ?.name ?? null;
+/**
+ * The field a view query fills with the first template of the class's own: one that asks for the
+ * framework's template class, or for a reference name an `<ng-template>` of its `template` carries.
+ * Null when none.
+ */
+export const firstTemplateOf = (viewQueries: unknown, template: string): string | null =>
+  queriesOf(viewQueries).find(
+    ({ first, predicate, ref }) =>
+      first &&
+      (predicate === 'TemplateRef' ||
+        (ref !== null &&
+          new RegExp(`<ng-template\\b[^>]*\\s#${pattern(ref)}(?![\\w-])`).test(template))),
+  )?.name ?? null;
 
 /**
  * The class's members. A content query is a state empty at rest: an example puts only text in the

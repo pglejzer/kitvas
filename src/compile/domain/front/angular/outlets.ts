@@ -4,14 +4,24 @@
 // the two small helpers the walk of a template shares with them, the template's own named parts,
 // and the name of the slot a parent's content is drawn in.
 
-import type { AST, TmplAstBoundAttribute, TmplAstNode, TmplAstTemplate } from '@angular/compiler';
-import type { IrComponent, IrExpr, IrNode } from '../../ir.ts';
+import type {
+  AST,
+  LiteralMap,
+  TmplAstBoundAttribute,
+  TmplAstNode,
+  TmplAstTemplate,
+  TmplAstTextAttribute,
+} from '@angular/compiler';
+import { CONTEXT, type IrComponent, type IrExpr, type IrNode } from '../../ir.ts';
 import type { AngularParser } from '../../source.ts';
-import { part, type Scope, toExpr, type Use } from './names.ts';
+import { parsed, part, type Reading, type Scope, toExpr, type Use } from './names.ts';
 import type { Walk } from './template.ts';
 
 /** What a template's variable is where nothing gives it a value. */
 export const NO_VALUE: IrExpr = { kind: 'literal', value: null };
+
+/** The framework's outlets that draw the value they hold: a template's, and a component's. */
+export const FRAMEWORK_OUTLETS = ['ngTemplateOutlet', 'ngComponentOutlet'];
 
 /**
  * `locals` with the variables a template takes from the context its class draws it with, each with
@@ -44,30 +54,91 @@ export function sourced(walk: Walk, ast: AST): { inner: AST; source: string } {
   return { inner: ast.ast, source: cut ? `${' '.repeat(start)}${source}` : source };
 }
 
-/** Every `<ng-template #name>` of a template, at any depth, by name. */
-export function fragmentsOf(
-  parser: AngularParser,
-  nodes: TmplAstNode[],
-  into = new Map<string, TmplAstTemplate>(),
-): Map<string, TmplAstTemplate> {
-  for (const node of nodes) {
-    if (node instanceof parser.TmplAstTemplate && node.tagName === 'ng-template')
-      for (const reference of node.references) into.set(reference.name, node);
+/** Every node of a template, at any depth, in its order. */
+function everyNode(parser: AngularParser, nodes: TmplAstNode[]): TmplAstNode[] {
+  return nodes.flatMap((node) => {
+    const inside: TmplAstNode[] = [];
     if (
       node instanceof parser.TmplAstElement ||
       node instanceof parser.TmplAstTemplate ||
       node instanceof parser.TmplAstContent ||
       node instanceof parser.TmplAstForLoopBlock
     )
-      fragmentsOf(parser, node.children, into);
+      inside.push(...node.children);
     if (node instanceof parser.TmplAstForLoopBlock && node.empty !== null)
-      fragmentsOf(parser, node.empty.children, into);
+      inside.push(...node.empty.children);
     if (node instanceof parser.TmplAstIfBlock)
-      for (const branch of node.branches) fragmentsOf(parser, branch.children, into);
+      for (const branch of node.branches) inside.push(...branch.children);
     if (node instanceof parser.TmplAstSwitchBlock)
-      for (const group of node.groups) fragmentsOf(parser, group.children, into);
-  }
-  return into;
+      for (const group of node.groups) inside.push(...group.children);
+    return [node, ...everyNode(parser, inside)];
+  });
+}
+
+/** Every `<ng-template #name>` of a template, at any depth, by name. */
+export const fragmentsOf = (
+  parser: AngularParser,
+  nodes: TmplAstNode[],
+): Map<string, TmplAstTemplate> =>
+  new Map(
+    everyNode(parser, nodes).flatMap((node): [string, TmplAstTemplate][] =>
+      node instanceof parser.TmplAstTemplate && node.tagName === 'ng-template'
+        ? node.references.map((reference) => [reference.name, node])
+        : [],
+    ),
+  );
+
+/** The template's own `<ng-template #name>` each outlet of `nodes` names, at any depth. */
+function outletsIn(walk: Walk, nodes: TmplAstNode[]): string[] {
+  const { TmplAstElement, TmplAstTemplate } = walk.parser;
+  return everyNode(walk.parser, nodes).flatMap((node) => {
+    const bound: (TmplAstBoundAttribute | TmplAstTextAttribute)[] =
+      node instanceof TmplAstTemplate
+        ? [...node.templateAttrs, ...node.inputs]
+        : node instanceof TmplAstElement
+          ? node.inputs
+          : [];
+    return bound.flatMap((each) => {
+      const named =
+        'type' in each && each.name === 'ngTemplateOutlet' ? fragmentName(walk, each) : null;
+      return named === null ? [] : [named];
+    });
+  });
+}
+
+/**
+ * Whether drawing `<ng-template #name>` reaches an outlet of it again, through the templates of its
+ * own it draws by name too. The framework draws such a template anew at each outlet, with that
+ * outlet's context: the copy draws it as a function of its context, called by each.
+ */
+function drawsItself(walk: Walk, name: string): boolean {
+  const seen = new Set<string>();
+  const reaches = (from: string): boolean => {
+    seen.add(from);
+    return outletsIn(walk, walk.fragments.get(from)?.children ?? []).some(
+      (to) => to === name || (!seen.has(to) && reaches(to)),
+    );
+  };
+  return reaches(name);
+}
+
+/** What a template that draws itself reads its context by, inside the function it is drawn by. */
+const CONTEXT_READ: IrExpr = { kind: 'read', from: 'local', name: CONTEXT };
+
+/**
+ * `locals` with the variables of `<ng-template #name>`: one that draws itself (`drawsItself`) reads
+ * each `let-` name as its key of the context it is called with (`$implicit` for a name given none);
+ * any other's have no value where it stands (`withVariables`).
+ */
+export function variablesOf(walk: Walk, locals: Scope, node: TmplAstTemplate): Scope {
+  if (!drawsItself(walk, node.references[0]?.name ?? '')) return withVariables(locals, node);
+  return new Map([
+    ...locals,
+    ...node.variables.map((variable): [string, IrExpr] => [
+      variable.name,
+      { kind: 'member', object: CONTEXT_READ, name: variable.value || '$implicit' },
+    ]),
+  ]);
 }
 
 /** The name of the slot `<ng-content select>` draws: its selector's first word, once in `taken`. */
@@ -139,8 +210,9 @@ export function outletSlots(walk: Walk): void {
  * its template is such a value, none of the template's own: the value is drawn, empty or not. A
  * context written as an object goes with a value that may be a template the component's user gives
  * (`fromUser`), which a function given there is called with; it gives any other value nothing.
- * `inputs` are the outlet's bindings, in the bound form or on the container's own line. Null for
- * anything else, an outlet bound to a literal too.
+ * `inputs` are the outlet's bindings, in the bound form or on the container's own line; one a
+ * directive that draws nothing in place takes is that directive's, and leaves what the outlet draws
+ * as it is. Null for anything else, an outlet bound to a literal too.
  */
 export function heldOutlet(
   walk: Walk,
@@ -150,12 +222,16 @@ export function heldOutlet(
   use: Omit<Use, 'readBy'>,
 ): IrNode[] | null {
   const context = inputs.find((each) => each.name === 'ngTemplateOutletContext');
-  const [input, more] = inputs.filter((each) => each !== context);
+  const names = inputs.map((each) => each.name);
+  const directed = (each: TmplAstBoundAttribute): boolean =>
+    !walk.matchers.outlet(tag, each.name) &&
+    walk.matchers.directiveInput(tag, names, each.name) !== null;
+  const [input, more] = inputs.filter((each) => each !== context && !directed(each));
   if (input === undefined || more !== undefined || others > 0) return null;
   const given = input.name === 'ngTemplateOutlet' && fragmentName(walk, input) === null;
   if (context !== undefined && !given) return null;
   const { inner, source } = sourced(walk, input.value);
-  const outlet = input.name === 'ngTemplateOutlet' || walk.matchers.outlet(tag, input.name);
+  const outlet = FRAMEWORK_OUTLETS.includes(input.name) || walk.matchers.outlet(tag, input.name);
   if (!outlet || inner instanceof walk.parser.LiteralPrimitive) return null;
   const read: Use = { ...use, readBy: 'text' };
   const expr = part(walk.reading, () => toExpr(input.value, source, walk.reading, read));
@@ -217,12 +293,14 @@ export function chosenOutlet(
 }
 
 /**
- * An outlet of one of the template's own `<ng-template #name>` with its context (`{ key: value }`)
- * and nothing else (`inputs` are those two, in the bound form or on the container's own line;
- * `others` is 0) draws that template where it stands, as the framework does: each of its `let-`
- * names reads the context's value under its key, and nothing where the context
- * gives none. What `draw` makes of its children in that scope; null for anything else, and for a
- * template that is being drawn so already (one that draws itself).
+ * An outlet of one of the template's own `<ng-template #name>` with its context and nothing else
+ * (`inputs` are those two, in the bound form or on the container's own line; `others` is 0) draws
+ * that template where it stands, as the framework does: each of its `let-` names reads the
+ * context's value under its key, and nothing where the context gives none. The context is an
+ * object written there (`{ key: value }`), or a call of a member that only returns one
+ * (`returnedObject`). What `draw` makes of its children in that scope; a template that draws
+ * itself (`drawsItself`) is called instead, given those values by their keys, so each outlet of it
+ * draws it again. Null for anything else.
  */
 export function contextOf(
   walk: Walk,
@@ -238,26 +316,69 @@ export function contextOf(
   const name = fragmentName(walk, outlet) ?? '';
   const template = walk.fragments.get(name);
   const { inner, source } = sourced(walk, context.value);
-  if (template === undefined || walk.drawing.has(name)) return null;
-  if (!(inner instanceof walk.parser.LiteralMap)) return null;
+  if (template === undefined) return null;
+  const read: Use = { ...use, readBy: 'property' };
+  const map =
+    inner instanceof walk.parser.LiteralMap
+      ? { object: inner, source, locals: use.locals }
+      : returnedObject(inner, source, walk.reading, read);
+  if (map === null) return null;
+  const { object } = map;
   const given = new Map(
-    inner.keys.flatMap((key, at): [string, AST][] => {
-      const value = inner.values[at];
+    object.keys.flatMap((key, at): [string, AST][] => {
+      const value = object.values[at];
       return key.kind === 'property' && value !== undefined ? [[key.key, value]] : [];
     }),
   );
-  const read: Use = { ...use, readBy: 'property' };
+  const at: Use = { ...read, locals: map.locals };
+  // Each `let-` name, its key (`$implicit` for a name given none) and the value the context gives.
+  const values = template.variables.map((variable): [string, string, IrExpr] => {
+    const key = variable.value || '$implicit';
+    const value = given.get(key);
+    if (value === undefined) return [variable.name, key, NO_VALUE];
+    const valued = part(walk.reading, () => toExpr(value, map.source, walk.reading, at));
+    return [variable.name, key, valued];
+  });
+  if (drawsItself(walk, name)) {
+    const entries = Object.fromEntries(values.map(([, key, value]) => [key, value]));
+    return [plain(walk, { kind: 'draw', fragment: name, context: { kind: 'object', entries } })];
+  }
   const scope: Scope = new Map([
     ...use.locals,
-    ...template.variables.map((variable): [string, IrExpr] => {
-      // A `let-` name given no key reads the context's `$implicit` value.
-      const value = given.get(variable.value || '$implicit');
-      if (value === undefined) return [variable.name, NO_VALUE];
-      return [variable.name, part(walk.reading, () => toExpr(value, source, walk.reading, read))];
-    }),
+    ...values.map(([variable, , value]): [string, IrExpr] => [variable, value]),
   ]);
-  walk.drawing.add(name);
-  const children = draw(template.children, scope);
-  walk.drawing.delete(name);
-  return children;
+  return draw(template.children, scope);
+}
+
+/**
+ * A call of a member that only returns an object (`rowsOf(rows, kind)`, `ctx()`): that object, the
+ * text it is read from, and the names it is read with: each of the member's parameters stands for
+ * the call's argument, read where the call stands (nothing when the call gives none). The member's
+ * body sees no name of the template. Null for anything else.
+ */
+function returnedObject(
+  call: AST,
+  source: string,
+  reading: Reading,
+  use: Use,
+): { object: LiteralMap; source: string; locals: Scope } | null {
+  const { parser } = reading.tools;
+  if (!(call instanceof parser.Call) || !(call.receiver instanceof parser.PropertyRead))
+    return null;
+  const { args } = call;
+  const { receiver, name } = call.receiver;
+  const own =
+    receiver instanceof parser.ImplicitReceiver || receiver instanceof parser.ThisReceiver;
+  const member = reading.members.returns.get(name);
+  if (!own || use.locals.has(name) || member === undefined || !member.call) return null;
+  const returned = parsed(member.expression, parser);
+  const object = returned instanceof parser.ASTWithSource ? returned.ast : returned;
+  if (!(object instanceof parser.LiteralMap)) return null;
+  const locals: Scope = new Map(
+    (member.params ?? []).map((param, at): [string, IrExpr] => {
+      const given = args[at];
+      return [param, given === undefined ? NO_VALUE : toExpr(given, source, reading, use)];
+    }),
+  );
+  return { object, source: member.expression, locals };
 }

@@ -6,12 +6,14 @@
 // state the service draws it in. A component whose parts only the code of the component it stands
 // in draws, its own element never, stands alone (`alone`). One whose template draws nothing until a
 // state its code sets once an input is true is shown by that input (`showing`); one whose method
-// sets that state given a person's event gains an open state that method opens (`byEvent`). Read
+// sets that state given a person's event, or a number above an input, gains an open state that
+// method opens (`byEvent`). An effect counts whether it runs at once or after drawing. Read
 // from the classes' code and the declared types: nothing of the package runs.
 
 import { type IrComponent, type IrNode, OPEN_PROP } from '../../ir.ts';
 import { childLists } from '../../ir-walk.ts';
 import { balancedAt, pattern } from './members.ts';
+import { WRITES_DISPLAY } from './package/functions.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
 import { serviceOf } from './service.ts';
 import {
@@ -75,14 +77,16 @@ const nodeOf = (part: IrComponent): IrNode => ({
 /**
  * `one` with no element of its own (`stand.alone`), when its template is parts no trigger opens
  * (`stand.trigger` null) and the component it stands in, among `all`, draws nothing of what its
- * element holds (no slot but an outlet or a template its user gives): the package never puts its
- * element in the page, only its parts, where that component's code draws them. Its tag then leaves no choice: the first stands
- * for it in the run's markup. Any other as it is.
+ * element holds (no slot but an outlet or a template its user gives, and not the template of its
+ * content, `drawsTemplatesOf`): the package never puts its element in the page, only its parts,
+ * where that component's code draws them. Its tag then leaves no choice: the first stands for it
+ * in the run's markup. Any other as it is.
  */
 function alone(one: IrComponent, all: readonly IrComponent[]): IrComponent {
   const parent = all.find((other) => other.name === one.stand.inside);
   const kept =
     parent?.origin.kind !== 'component' ||
+    parent.stand.drawsTemplatesOf === one.name ||
     parent.slots.some((slot) => !slot.outlet && slot.template === undefined);
   if (one.stand.trigger !== null || kept) return one;
   return {
@@ -145,8 +149,11 @@ export function openedByCode(
   return showing(placed, drawn);
 }
 
-/** An effect of a class's code, up to the brace its function's body opens with. */
-const EFFECT = /\beffect\(\(\) => \{/g;
+/**
+ * An effect of a class's code, run at once or after the framework draws, up to the brace its
+ * function's body opens with.
+ */
+const EFFECT = /\b(?:effect|afterRenderEffect)\(\(\) => \{/g;
 /** A method of a class's body with its first parameter, up to the brace its body opens with. */
 const METHOD = /^ {2}([\w$]+)\(([\w$]+)[,)][^\n]*\{$/gm;
 /** What only an event a person makes holds: the element it happened on, and where. */
@@ -180,33 +187,100 @@ function ownShows(one: IrComponent, declared: Declared): string | undefined {
   const states = testedStates(one);
   if (states === undefined) return undefined;
   const code = declared.bodies.join('\n');
-  const effects = [...code.matchAll(EFFECT)].map((found) =>
-    balancedAt(code, (found.index ?? 0) + found[0].length - 1),
-  );
-  const reads = (effect: string, input: string): boolean =>
-    new RegExp(`\\bthis\\.${pattern(input)}\\(\\)`).test(effect);
   return one.props.find(({ name }) =>
-    effects.some((effect) => setsTrue(effect, states) && reads(effect, name)),
+    effectsOf(code).some((effect) => setsTrue(effect, states) && readsInput(code, effect, name)),
   )?.name;
 }
+
+/** The effects of a class's code, each as its body. */
+const effectsOf = (code: string): string[] =>
+  [...code.matchAll(EFFECT)].map((found) =>
+    balancedAt(code, (found.index ?? 0) + found[0].length - 1),
+  );
+
+/** The body of the member `name` of `code` that the class computes, as one expression or a block. */
+function computedBody(code: string, name: string): string {
+  const head = new RegExp(`\\b${pattern(name)} = computed\\(\\(\\) => `).exec(code);
+  if (head === null) return '';
+  const at = head.index + head[0].length;
+  return code.charAt(at) === '{' ? balancedAt(code, at) : (code.slice(at).split('\n')[0] ?? '');
+}
+
+/**
+ * True when `text` of the class code `code` reads the input `input`, itself or by a member the class
+ * computes that does (`seen` holds the members read already, so a cycle ends).
+ */
+function readsInput(
+  code: string,
+  text: string,
+  input: string,
+  seen: Set<string> = new Set(),
+): boolean {
+  if (new RegExp(`\\bthis\\.${pattern(input)}\\(\\)`).test(text)) return true;
+  return [...text.matchAll(/\bthis\.([\w$]+)\(\)/g)].some(([, name = '']) => {
+    if (seen.has(name)) return false;
+    seen.add(name);
+    return readsInput(code, computedBody(code, name), input, seen);
+  });
+}
+
+/**
+ * True when `text` writes a display, itself or by a call of a function of its module that does
+ * (`writers`).
+ */
+const writesIn = (text: string, writers: readonly string[]): boolean =>
+  WRITES_DISPLAY.test(text) ||
+  writers.some((name) => new RegExp(`(?<![\\w$.])${pattern(name)}\\(`).test(text));
+
+/** True when `effect` writes a display, itself or in a method of its class it calls. */
+function writesDisplay(declared: Declared, code: string, effect: string): boolean {
+  if (writesIn(effect, declared.writers)) return true;
+  return [...effect.matchAll(/\bthis\.([\w$]+)\(/g)].some(([, name = '']) => {
+    const head = new RegExp(`(?:^|\\s)${pattern(name)}\\([^)]*\\)\\s*\\{`).exec(code);
+    return (
+      head !== null && writesIn(balancedAt(code, head.index + head[0].length - 1), declared.writers)
+    );
+  });
+}
+
+/**
+ * The input that shows `one`, whose class `declared` is, when its template tests no state: an
+ * effect of its code reads the input and writes the display of its element, itself or by a method
+ * of its class. Undefined for any other.
+ */
+function hostShows(one: IrComponent, declared: Declared): string | undefined {
+  const code = declared.bodies.join('\n');
+  return one.props.find(({ name }) =>
+    effectsOf(code).some(
+      (effect) => readsInput(code, effect, name) && writesDisplay(declared, code, effect),
+    ),
+  )?.name;
+}
+
+/** True when `body` compares its parameter `given` above an input of `one`: `>` or `>=` it. */
+const comparedAbove = (one: IrComponent, body: string, given: string): boolean =>
+  one.props.some(({ name }) =>
+    new RegExp(`\\b${pattern(given)} >=? this\\.${pattern(name)}\\b`).test(body),
+  );
 
 /**
  * `one`, whose class `declared` is, opened by a person's event: with no prop of the open state's
  * name, and a template that draws nothing until a state of its class is true (`testedStates`), the
  * first method of its class that reads of its first parameter what only an event holds
- * (`EVENT_READ`) and sets one of those states true. It gains the open state, first among its props,
- * shown in each example (`stand.shows`), and that method (`stand.call`), which the run calls with
- * an event made on its own element. Any other as it is.
+ * (`EVENT_READ`), or compares that parameter above an input (`comparedAbove`, a scroll's depth), and
+ * sets one of those states true. It gains the open state, first among its props, shown in each
+ * example (`stand.shows`), and that method (`stand.call`), which the run calls with an event made
+ * on its own element, which stands above any number it is compared with. Any other as it is.
  */
 function byEvent(one: IrComponent, declared: Declared): IrComponent {
   const states = testedStates(one);
   if (namesOpen(one) || states === undefined) return one;
   const code = declared.bodies.join('\n');
   for (const found of code.matchAll(METHOD)) {
-    const [head, method = '', event = ''] = found;
+    const [head, method = '', given = ''] = found;
     const body = balancedAt(code, (found.index ?? 0) + head.length - 1);
-    const reads = new RegExp(`\\b${pattern(event)}\\.${EVENT_READ}\\b`).test(body);
-    if (reads && setsTrue(body, states))
+    const reads = new RegExp(`\\b${pattern(given)}\\.${EVENT_READ}\\b`).test(body);
+    if ((reads || comparedAbove(one, body, given)) && setsTrue(body, states))
       return {
         ...one,
         props: [OPEN, ...one.props],
@@ -217,7 +291,7 @@ function byEvent(one: IrComponent, declared: Declared): IrComponent {
 }
 
 /**
- * `made` with the input that shows each component its own code shows (`ownShows`), else the open
+ * `made` with the input that shows each component its own code shows (`ownShows`, `hostShows`), else the open
  * state of one a person's event opens (`byEvent`), and, for one whose template is one such
  * component, the prop of its own it gives that input.
  */
@@ -227,7 +301,7 @@ function showing(made: IrComponent[], drawn: readonly Declared[]): IrComponent[]
   const own = made.map((one, at) => {
     const declared = drawn[at];
     if (declared === undefined) return one;
-    const shows = ownShows(one, declared);
+    const shows = ownShows(one, declared) ?? hostShows(one, declared);
     return shows === undefined ? byEvent(one, declared) : shown(one, shows);
   });
   return own.map((one) => {

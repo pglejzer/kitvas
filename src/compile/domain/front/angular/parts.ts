@@ -56,17 +56,18 @@ export function definitionsOf(
 }
 
 /**
- * True when each binding of an `<ng-template>` is an input of a directive the package or its bases
- * declare, and none of those draws it where it stands (`drawnHere`): one hands it on to be drawn
- * somewhere else, and its bindings and listeners are that directive's. It draws nothing where it
- * stands. One a directive no source declares stays unread.
+ * True when a directive the package or its bases declare matches an `<ng-template>` (by its
+ * attributes alone too), each of its bindings is an input of such a directive, and none of those
+ * draws it where it stands (`drawnHere`): one hands it on to be drawn somewhere else, and its
+ * bindings and listeners are that directive's. It draws nothing where it stands. One a directive no
+ * source declares stays unread.
  */
 export function drawnElsewhere(walk: Walk, node: TmplAstTemplate): boolean {
   const names = [...node.attributes, ...node.inputs].map((each) => each.name);
   const known = (name: string): boolean =>
     walk.matchers.directiveInput('ng-template', names, name) !== null;
   return (
-    node.inputs.length > 0 &&
+    Object.keys(walk.matchers.directivesOf('ng-template', names, {})).length > 0 &&
     node.inputs.every((input) => known(input.name)) &&
     !drawnHere(walk, 'ng-template', names)
   );

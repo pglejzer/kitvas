@@ -19,6 +19,7 @@ import {
   isSheet,
   readPackage,
 } from './read-package.ts';
+import { fedByServices } from './service.ts';
 import { readSheets } from './sheets.ts';
 import { attributesAtRest, standOf } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
@@ -47,8 +48,8 @@ type Context = {
  * What reading a declaration's host and template gives; `parts`: the template is only parts its
  * class draws somewhere else.
  */
-type Read = Pick<IrComponent, 'slots' | 'template' | 'open' | 'counts' | 'why'> &
-  Pick<IrComponent['host'], 'bound' | 'listeners'> & { parts: boolean };
+type Read = Pick<IrComponent, 'slots' | 'template' | 'open' | 'counts' | 'why' | 'pipes'> &
+  Pick<IrComponent['host'], 'bound' | 'listeners' | 'motion'> & { parts: boolean };
 
 /** A version's major number; NaN when it names none. */
 const major = (version: string): number => Number.parseInt(version, 10);
@@ -94,8 +95,7 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
         const looks = Object.fromEntries(
           Object.entries(declared.host.properties).filter(([, value]) => read.test(value)),
         );
-        const directive = drawn.includes(declared) ? declared.className : null;
-        return { looks, member: input.name, directive };
+        return { looks, member: input.name, directive: declared.className };
       }
       return null;
     },
@@ -206,6 +206,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
     counts: { parts: reading.parts, written: reading.written },
     why: read.why,
     parts: read.parts,
+    ...(reading.pipes.size === 0 ? {} : { pipes: [...reading.pipes] }),
   };
 }
 
@@ -238,6 +239,7 @@ function componentOf(context: Context, declared: Declared): IrComponent {
               declared.hostDirectives.map((one) => [one, {}] as const),
             ),
           }),
+      ...(read.motion === undefined ? {} : { motion: read.motion }),
     },
     props: declared.inputs.map(({ name, source, kind, initial }) => ({
       name,
@@ -256,6 +258,8 @@ function componentOf(context: Context, declared: Declared): IrComponent {
     scoping: declared.scoping,
     open: read.open,
     definitions: definitionsOf(declared, read.open),
+    ...(declared.firstTemplate === null ? {} : { viewTemplate: declared.firstTemplate }),
+    ...(read.pipes === undefined ? {} : { pipes: read.pipes }),
     counts: read.counts,
     stand: standOf(
       declared,
@@ -295,7 +299,7 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
   // The components the templates read draw, by name.
   const named = new Set<string>();
   const context: Context = {
-    tools: { parser, registry: new parser.DomElementSchemaRegistry() },
+    tools: { parser, registry: new parser.DomElementSchemaRegistry(), pipes: pkg.pipes },
     shared: sheets.flatMap((one) => one.styles),
     drawn: drawn.map((declared) => ({ declared, heads: headsOf(declared.styles.join('\n')) })),
     matchers: {
@@ -319,8 +323,14 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     );
   for (let one = next(); one !== undefined; one = next())
     parts.push({ ...componentOf(context, one), exported: false });
+  const { declarations } = context.triggers;
   const byCode = [
-    ...openedByCode(made, drawn, pkg.services, context.triggers.declarations),
+    ...fedByServices(
+      openedByCode(made, drawn, pkg.services, declarations),
+      drawn,
+      pkg.services,
+      declarations,
+    ),
     ...parts,
   ];
   // The package's own class code, and its bases', answers each open member it can in the copies.

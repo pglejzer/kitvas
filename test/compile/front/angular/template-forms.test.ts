@@ -4,15 +4,23 @@
 // kept as a part nothing draws by name; and a
 // template no directive of which draws it in place (a base package's directive hands it to a
 // portal) draws nothing where it stands, its bindings and listeners left to that directive. A
-// template a directive makes its view of in place is not read so. The packages are invented
-// (`fixtures/template-forms.ts`).
+// template a directive makes its view of in place is not read so. And the classes an element takes
+// as it enters and as it leaves, bound, written plain or given by a handler, on an element and on the
+// host, are its motion, never left open; the older animation form still is. The packages are
+// invented (`fixtures/template-forms.ts`, and inline ones).
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { IrNode } from '../../../../src/compile/domain/ir.ts';
+import type { IrComponent, IrNode } from '../../../../src/compile/domain/ir.ts';
 import { childLists, stateOf } from '../../../../src/compile/domain/ir-walk.ts';
 import { FORMS_IR } from '../../fixtures/template-forms.ts';
-import { componentIn } from '../../helpers/inline-package.ts';
+import {
+  componentIn,
+  declaration,
+  drawn,
+  irOfPackage,
+  packageOf,
+} from '../../helpers/inline-package.ts';
 
 /** Every node of a list, at any depth. */
 const everyNode = (list: IrNode[]): IrNode[] =>
@@ -73,4 +81,85 @@ test('a template a directive makes its view of in place is not read as drawn som
 test('a template bound to an input no source declares is not read as drawn somewhere else', () => {
   const [only] = componentIn(FORMS_IR, 'TinyGuess').template;
   assert.equal(only?.kind, 'unknown');
+});
+
+/** `TinyPane`, drawn as `wd-pane` by `template`, with the declaration's `fields` beside. */
+const paneOf = (template: string, fields: string[] = []): IrComponent =>
+  componentIn(
+    irOfPackage(
+      packageOf(
+        'wd-motion',
+        [
+          declaration(
+            'class TinyPane',
+            'Component',
+            [...drawn('wd-pane', template), ...fields],
+            ['inClass = "wd-in";', 'outClass = "wd-out";', 'shown(event) {}', 'gone(event) {}'],
+          ),
+        ],
+        ['TinyPane'],
+      ),
+    ),
+    'TinyPane',
+  );
+
+/** The template's `div`, which each pane draws once. */
+function divOf(pane: IrComponent): Extract<IrNode, { kind: 'element' }> {
+  const found = everyNode(pane.template).find(
+    (node) => node.kind === 'element' && node.tag === 'div',
+  );
+  assert.ok(found?.kind === 'element', 'the pane draws a div');
+  return found;
+}
+
+/** The open entries of an entering or leaving binding: none is left. */
+const motionOpen = (pane: IrComponent): string[] =>
+  pane.open.flatMap((entry) => (entry.name.includes('animate') ? [entry.name] : []));
+
+// Failed while a binding of entering or leaving was an open property, which kept the pane from done.
+test('the classes an element takes as it enters and as it leaves are its motion, not open', () => {
+  const pane = paneOf(
+    '<div [animate.enter]="inClass" [animate.leave]="outClass"><span>x</span></div>',
+  );
+  assert.deepEqual(motionOpen(pane), []);
+  const div = divOf(pane);
+  assert.ok(div.motion?.enter !== undefined, 'the entering classes');
+  assert.ok(div.motion?.leave !== undefined, 'the leaving classes');
+  assert.deepEqual(
+    div.bound.filter((one) => one.name.includes('animate')),
+    [],
+  );
+});
+
+test("the host's entering classes and the handlers of entering and leaving are motion, not open", () => {
+  const pane = paneOf('<div (animate.enter)="shown($event)"><span>x</span></div>', [
+    'host: { properties: { "animate.enter": "inClass" }, listeners: { "animate.leave": "gone($event)" } }',
+  ]);
+  assert.deepEqual(motionOpen(pane), []);
+  assert.ok(pane.host.motion?.enter !== undefined, "the host's entering classes");
+  assert.ok(pane.host.motion?.onLeave !== undefined, "the host's handler of leaving");
+  assert.deepEqual(
+    pane.host.listeners.filter((one) => one.event.includes('animate')),
+    [],
+  );
+  const div = divOf(pane);
+  assert.ok(div.motion?.onEnter !== undefined, "the div's handler of entering");
+  assert.deepEqual(
+    div.listeners.filter((one) => one.event.includes('animate')),
+    [],
+  );
+});
+
+test('entering classes written plain are the motion of their element, not an attribute', () => {
+  const div = divOf(paneOf('<div animate.enter="wd-in wd-soft"><span>x</span></div>'));
+  assert.deepEqual(div.motion?.enter, { kind: 'literal', value: 'wd-in wd-soft' });
+  assert.equal(div.attributes['animate.enter'], undefined);
+});
+
+test('the older animation form is still left open', () => {
+  const pane = paneOf('<div [@fade]="inClass"><span>x</span></div>');
+  assert.ok(
+    pane.open.some((entry) => entry.name.includes('fade')),
+    pane.open.map((entry) => entry.name).join(', '),
+  );
 });

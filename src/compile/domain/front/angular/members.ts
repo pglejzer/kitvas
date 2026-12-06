@@ -21,10 +21,11 @@ export type ClassMembers = {
   /** Fields another line assigns: their value at rest. */
   states: Record<string, string>;
   /**
-   * Getters and methods without parameters whose body only returns, and fields set once from what
-   * is known: the expression they give. `call` is false for a getter and a field.
+   * Getters and methods whose body only returns, fields the class computes as an object, and fields
+   * set once from what is known: the expression they give. `call` is false for a getter and a field
+   * set once; `params` are a method's parameters, when it takes some.
    */
-  returns: Record<string, { expression: string; call: boolean }>;
+  returns: Record<string, { expression: string; call: boolean; params?: string[] }>;
 };
 
 /** An open member's definition is cut at this many lines. */
@@ -336,44 +337,70 @@ const readsOther = (text: string, allowed: string[]): boolean =>
 export const pureMath = (member: string): boolean =>
   Object.hasOwn(Math, member) && member !== 'random';
 
-/** A local or a global: neither `this`, a keyword value, nor a pure member of `Math`. */
-const readsBareName = (text: string): boolean =>
-  readsOther(text, ['this', 'true', 'false', 'null', 'undefined', 'Math']) ||
-  [...codeOf(text).matchAll(/(?<![\w$.])Math(?:\.([\w$]+))?/g)].some(
-    ([, member]) => member === undefined || !pureMath(member),
+/**
+ * A local or a global: neither `this`, a keyword value, one of `params`, nor a pure member of
+ * `Math`. The key an object writes (`{ key: value }`) reads nothing.
+ */
+function readsBareName(text: string, params: string[]): boolean {
+  const code = codeOf(text).replace(/([{,]\s*)[\w$]+\s*:/g, (_key, before: string) => before);
+  return (
+    readsOther(code, ['this', 'true', 'false', 'null', 'undefined', 'Math', ...params]) ||
+    [...code.matchAll(/(?<![\w$.])Math(?:\.([\w$]+))?/g)].some(
+      ([, member]) => member === undefined || !pureMath(member),
+    )
   );
+}
+
+/** `if (a) { return b; } return c;` as `(a) ? (b) : (c)`: '' unless the body is such lines only. */
+function linesReturned(inner: string): string {
+  const lines = inner.split('\n').map((line) => line.trim());
+  let expression = '';
+  for (let at = 0; at < lines.length; ) {
+    const condition = /^if \((.+)\) \{$/.exec(lines[at] ?? '')?.[1];
+    const returned = lines[condition === undefined ? at : at + 1] ?? '';
+    const value = /^return ([^;]+);$/.exec(returned)?.[1];
+    if (value === undefined || (condition !== undefined && lines[at + 2] !== '}')) return '';
+    if (condition === undefined) return at === lines.length - 1 ? `${expression}(${value})` : '';
+    expression += `(${condition}) ? (${value}) : `;
+    at += 3;
+  }
+  return expression;
+}
 
 /**
- * `if (a) { return b; } return c;` is `(a) ? (b) : (c)`: a body of such lines only, each constant
- * of the module it reads written as its literal. Anything else (a statement, a loop, a local, a
- * name that is no member, a constant that is no literal, a member of `Math` that changes) is not
- * read.
+ * What a member returns: a body of `if (a) { return b; } return c;` lines only, or of one
+ * `return { … };` over any lines, each constant of the module it reads written as its literal; a
+ * method's parameters are kept, which a call's arguments stand for. A field the class computes as
+ * an object (`name = computed(() => ({ … }), …);`) returns that object. Anything else (a
+ * statement, a loop, a local, a name that is no member, a constant that is no literal, a member of
+ * `Math` that changes) is not read.
  */
 function returnsOf(body: string, constants: ReadonlyMap<string, string>): ClassMembers['returns'] {
   const found: ClassMembers['returns'] = {};
-  const members = body.matchAll(/^ {2}(get )?([\w$]+)\(\) \{\r?\n([\s\S]*?)\r?\n {2}\}$/gm);
-  for (const [, getter, name, inner] of members) {
+  const members = body.matchAll(
+    /^ {2}(get )?([\w$]+)\(((?:[\w$]+(?:, [\w$]+)*)?)\) \{\r?\n([\s\S]*?)\r?\n {2}\}$/gm,
+  );
+  for (const [, getter, name, list = '', inner] of members) {
     if (name === undefined || inner === undefined) continue;
-    const lines = inner.split('\n').map((line) => line.trim());
-    let expression = '';
-    let simple = true;
-    for (let at = 0; at < lines.length && simple; ) {
-      const condition = /^if \((.+)\) \{$/.exec(lines[at] ?? '')?.[1];
-      const returned = lines[condition === undefined ? at : at + 1] ?? '';
-      const value = /^return ([^;]+);$/.exec(returned)?.[1];
-      if (value === undefined || (condition !== undefined && lines[at + 2] !== '}')) simple = false;
-      else if (condition === undefined) {
-        expression += `(${value})`;
-        simple = at === lines.length - 1;
-        at += 1;
-      } else {
-        expression += `(${condition}) ? (${value}) : `;
-        at += 3;
-      }
-    }
-    const known = withLocals(expression, constants);
-    if (simple && known !== '' && !known.endsWith(': ') && !readsBareName(known))
-      found[name] = { expression: known, call: getter === undefined };
+    const params = list === '' ? [] : list.split(', ');
+    const whole = inner.trim();
+    const object = whole.startsWith('return {') ? balancedAt(whole, 'return '.length) : '';
+    const returned = object !== '' && whole === `return ${object};` ? object : linesReturned(inner);
+    const known = withLocals(returned, constants);
+    if (known !== '' && !known.endsWith(': ') && !readsBareName(known, params))
+      found[name] = {
+        expression: known,
+        call: getter === undefined,
+        ...(params.length > 0 ? { params } : {}),
+      };
+  }
+  for (const head of body.matchAll(/^ {2}([\w$]+) = computed\(\(\) => \(\{/gm)) {
+    const at = (head.index ?? 0) + head[0].length - 1;
+    const object = balancedAt(body, at);
+    const known = withLocals(object, constants);
+    const only = object !== '' && body.charAt(at + object.length) === ')';
+    if (head[1] !== undefined && only && !readsBareName(known, []))
+      found[head[1]] = { expression: known, call: true };
   }
   return found;
 }
@@ -401,35 +428,6 @@ export function constantsOf(text: string): Map<string, string> {
     if (name !== undefined && value !== undefined && WHOLE_LITERAL.test(value))
       found.set(name, value);
   return found;
-}
-
-/**
- * The functions a module declares at its top level that throw: one whose body holds a `throw`, and
- * one that calls such a function, however far.
- */
-export function throwersOf(text: string): string[] {
-  const bodies = new Map<string, string>();
-  for (const found of text.matchAll(/^function ([\w$]+)\([^)]*\) \{/gm)) {
-    const [head, name = ''] = found;
-    bodies.set(name, balancedAt(text, (found.index ?? 0) + head.length - 1));
-  }
-  const throwing = new Set(
-    [...bodies].flatMap(([name, body]) => (/\bthrow\b/.test(body) ? [name] : [])),
-  );
-  for (let grown = true; grown; ) {
-    grown = false;
-    for (const [name, body] of bodies) {
-      if (throwing.has(name)) continue;
-      const calls = [...throwing].some((one) =>
-        new RegExp(`(?<![\\w$.])${pattern(one)}\\(`).test(body),
-      );
-      if (calls) {
-        throwing.add(name);
-        grown = true;
-      }
-    }
-  }
-  return [...throwing];
 }
 
 /**

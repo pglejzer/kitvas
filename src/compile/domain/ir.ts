@@ -19,6 +19,12 @@ export const OPEN_PROP = 'open';
 /** The name a kept part's computed member reads that part's own members by (`stand.queried`). */
 export const KEPT_ITEM = '$item';
 
+/**
+ * The local a template that draws itself reads the context it is drawn with by: each of its
+ * variables is that context's member under its key (`draw.context`).
+ */
+export const CONTEXT = '$context';
+
 export type Ir = {
   source: { package: string; version: string };
   /** The front end that read the package. */
@@ -56,6 +62,8 @@ export type IrComponent = {
      * host directives), as an element's `directives`. The copy makes them on its element.
      */
     directives?: Record<string, Record<string, IrExpr>>;
+    /** Only when there is some: how the host enters and leaves, as an element's `motion`. */
+    motion?: IrMotion;
   };
   props: {
     name: string;
@@ -96,6 +104,14 @@ export type IrComponent = {
    * asks for.
    */
   carried?: { members: string[]; text: string; parts: string[]; made?: true };
+  /**
+   * Only for a component a first view query of whose class keeps the template of its own view (one
+   * that asks for the framework's template, or for the reference name of the `<ng-template>` that
+   * holds its view): that query's member. The class runtime gives it that template.
+   */
+  viewTemplate?: string;
+  /** Only when there is some: the classes of the package's pipes its template and host use. */
+  pipes?: string[];
   /** For the compiled share: template nodes and bindings in all, and those written with nothing open. */
   counts: { parts: number; written: number };
   /** How the source's own markup stands the component, for a run of the real package. */
@@ -144,8 +160,9 @@ export type IrComponent = {
     controlled?: true;
     /**
      * Only for one that stands alone and takes as optional a token a declaration of the package
-     * gives whose content query asks for it: that declaration, by name. The run stands it there
-     * when alone it draws nothing.
+     * gives whose content query asks for it, or, when its own view draws nothing, that a component
+     * taking content gives: that declaration, by name. The run stands it there when alone it draws
+     * nothing.
      */
     holder?: string;
     /**
@@ -207,8 +224,9 @@ export type IrComponent = {
      * open state that asks for no argument: that method's name. The run calls it once the trigger
      * stands, and presses nothing. And for one with no trigger that draws nothing until a state of
      * its class is true, which a method of its class sets once given the event a person opens it
-     * with (`byEvent`): that method's name. The run calls it with an event made on the component's
-     * own element, in each example, as each sets the open state (`shows`).
+     * with, or a number above an input (`byEvent`): that method's name. The run calls it with an
+     * event made on the component's own element, which stands above any number, in each example,
+     * as each sets the open state (`shows`).
      */
     call?: string;
     /**
@@ -232,6 +250,18 @@ export type IrComponent = {
       method: string;
       gives: 'text' | 'content';
       settings?: number;
+    };
+    /**
+     * Only for a component whose class keeps what a stream of a service of the package it injects
+     * hands it: the service, by name, the module that offers it, its method whose body feeds that
+     * stream, and what the method is given: the example's text, or an object whose members each
+     * hold that text or the example's own element. The run calls it in each example.
+     */
+    fed?: {
+      name: string;
+      from: string;
+      method: string;
+      given: 'text' | Record<string, 'text' | 'element'>;
     };
     /**
      * Only for a component that draws a part for each item of a list, from a definition its content
@@ -271,6 +301,12 @@ export type IrComponent = {
      * sets a member its drawing reads from what that query holds: that component's name.
      */
     asks?: string;
+    /**
+     * Only for a component whose content query asks for a component of the package and whose code
+     * or view reads the template that part's view keeps of its content: that part, by name. It
+     * draws each part's content where it stands, so it holds three of the part, each with its text.
+     */
+    drawsTemplatesOf?: string;
     /**
      * Only for a component whose drawing reads a member its code fills, each time what it holds
      * changes, with the parts a content query of it finds of a component of the package: that
@@ -315,6 +351,14 @@ export type IrListener = {
   output?: { directive: string; member: string };
 };
 
+/**
+ * How an element enters the page and leaves it, each part only when bound: the classes it takes as
+ * it enters (`enter`) and as it leaves (`leave`), a text of names or a list, which it holds until
+ * its animation ends; and the handlers called then (`onEnter`, `onLeave`), whose `$event` holds the
+ * element and a function that ends the motion. A leaving element stays in the page until it ends.
+ */
+export type IrMotion = { enter?: IrExpr; leave?: IrExpr; onEnter?: IrExpr; onLeave?: IrExpr };
+
 type IrElement = {
   tag: string;
   attributes: Record<string, string>;
@@ -333,6 +377,8 @@ type IrElement = {
    * makes the directive's carried class on the element.
    */
   directives?: Record<string, Record<string, IrExpr>>;
+  /** Only when there is some: how the element enters and leaves. */
+  motion?: IrMotion;
 };
 
 export type IrNode =
@@ -353,7 +399,11 @@ export type IrNode =
   | { kind: 'switch'; on: IrExpr; cases: { test: IrExpr | null; children: IrNode[] }[] }
   | { kind: 'slot'; name: string | null; fallback: IrNode[] }
   | { kind: 'fragment'; name: string; children: IrNode[] }
-  | { kind: 'draw'; fragment: string }
+  /**
+   * Where a named fragment is drawn. `context`: only for a fragment that draws itself, drawn as a
+   * function of its context: the object its outlet gives, which it reads as `CONTEXT`.
+   */
+  | { kind: 'draw'; fragment: string; context?: IrExpr }
   /**
    * Where the node a value holds is drawn: a member the class builds, so it is open and look, or a
    * member of one of the template's own values (an item of a loop); or a template the component's
@@ -375,11 +425,12 @@ export type IrExpr =
   /**
    * `tag` is the tag the component's own element is drawn with. `rest` is the value at rest of an
    * open member that is state: known, while how it changes is not. A `slot` read is what the named
-   * slot of a template is given (`slots[].template`).
+   * slot of a template is given (`slots[].template`). A `this` read is the component's instance; a
+   * `pipe` read the instance of the pipe of the package `name` names, made once for the view.
    */
   | {
       kind: 'read';
-      from: 'prop' | 'event' | 'local' | 'open' | 'tag' | 'slot';
+      from: 'prop' | 'event' | 'local' | 'open' | 'tag' | 'slot' | 'this' | 'pipe';
       name: string;
       rest?: Rest;
     }
@@ -401,9 +452,12 @@ export type IrExpr =
   /**
    * An object literal with nothing in it, `{}`: each member it is asked for is missing. `entries`:
    * only for an object written in the context of a template outlet: its values, by key.
-   * `spreads`: the objects it spreads before its own keys (`{ ...a, ...b, key }`), in order.
+   * `spreads`: the objects it spreads before its own keys (`{ ...a, ...b, key }`), in order; keys
+   * written before a spread stand there as an object of their own.
    */
   | { kind: 'object'; entries?: Record<string, IrExpr>; spreads?: IrExpr[] }
+  /** An array literal, its items in order; a `spread` item adds the elements of the list it holds. */
+  | { kind: 'array'; items: { value: IrExpr; spread: boolean }[] }
   | { kind: 'unknown'; source: string };
 
 /** A name the template or the host reads that is no prop, event or local of the component. */

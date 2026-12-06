@@ -51,6 +51,12 @@ export function coreOf(packs: Pack[]): { specs: Set<string>; modules: Set<string
   return { specs, modules };
 }
 
+/** Whether `spec` is another module of the framework: one in the scope of a `core` specifier. */
+export function ofFramework(core: ReadonlySet<string>, spec: string): boolean {
+  const scope = /^@[^/]+\//.exec(spec)?.[0];
+  return scope !== undefined && [...core].some((one) => one.startsWith(scope));
+}
+
 /** The path `spec` names from the module `file`, both paths of one package. */
 export function joined(file: string, spec: string): string {
   const parts = file.split('/').slice(0, -1);

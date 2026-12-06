@@ -8,12 +8,14 @@ const STAND_INS: Record<string, string> = {
   signal: 'cell',
   isSignal: 'isSignal',
   computed: 'derived',
+  linkedSignal: 'linked',
   contentChild: 'unfound',
   viewChild: 'unfound',
   input: 'given',
   model: 'twoWay',
   output: 'sender',
   effect: 'after',
+  untracked: 'unwatched',
   EventEmitter: 'Emitter',
   QueryList: 'Found',
   InjectionToken: 'Token',
@@ -31,13 +33,13 @@ const STAND_INS: Record<string, string> = {
 /**
  * The hooks the framework calls, by when: once its inputs change, as it starts (before its first
  * drawing), at each check of it (once it has started, then before each later drawing), once it and
- * its content are drawn, and as it ends.
+ * its content are drawn (its view's check after its view starts), and as it ends.
  */
 export const HOOKS = {
   changes: 'ngOnChanges',
   start: ['ngOnInit', 'ngAfterContentInit'],
   check: 'ngDoCheck',
-  shown: ['ngAfterContentChecked', 'ngAfterViewInit'],
+  shown: ['ngAfterContentChecked', 'ngAfterViewInit', 'ngAfterViewChecked'],
   end: 'ngOnDestroy',
 };
 
@@ -49,10 +51,13 @@ export const HOOKS = {
  * what runs after
  * the next drawing (a function, or its phases in order, each given what the one before returned)
  * once the drawing is done, a throw ending only that work as the framework's does, an effect after
- * drawing run so once the class's effects have run, two functions
- * that only pass on, a forward reference, worked out where it is read, and its differs of a list,
+ * drawing run so once the class's effects have run, a function
+ * that only passes on, a forward reference, worked out where it is read, and its differs of a list,
  * whose differ reports no change: a copy draws its parts from what it is given, never by its
- * class's code from a list's changes.
+ * class's code from a list's changes. Its contexts of security, by their numbers: a table a module
+ * builds from them at its top is a table, not a lost value whose every read throws. Its sanitizer,
+ * whose trust methods give back the value they are given: what a page shows for trusted markup. Its
+ * platform checks, which compare the platform id they are given with theirs: a page is the browser.
  */
 const OWN = [
   "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
@@ -65,8 +70,11 @@ const OWN = [
   'export const afterRenderEffect = (work) => after(() => afterNextRender(work));',
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',
-  'export const untracked = (read) => read();',
+  'export const SecurityContext = { NONE: 0, HTML: 1, STYLE: 2, SCRIPT: 3, URL: 4, RESOURCE_URL: 5 };',
   "export const IterableDiffers = new Token('IterableDiffers', { factory: () => ({ find: () => ({ create: () => ({ diff: () => null }) }) }) });",
+  "export const DomSanitizer = new Token('DomSanitizer', { factory: () => Object.fromEntries(['Html', 'Style', 'Script', 'Url', 'ResourceUrl'].map((kind) => ['bypassSecurityTrust' + kind, (value) => value])) });",
+  "export const isPlatformBrowser = (id) => id === 'browser';",
+  "export const isPlatformServer = (id) => id === 'server';",
 ];
 
 /** Every name of the framework `framework.js` offers. */

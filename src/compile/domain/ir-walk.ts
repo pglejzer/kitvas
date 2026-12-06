@@ -24,12 +24,14 @@ function directivesIn(nodes: IrNode[]): string[] {
 
 /**
  * The classes of the directives a component's copy makes, once each: those on its host first, as
- * the framework makes them before the rest, then those the elements of its template make.
+ * the framework makes them before the rest, then those the elements of its template make; then the
+ * pipes its view uses, which it makes too.
  */
 export const directivesMade = (component: IrComponent): string[] => [
   ...new Set([
     ...Object.keys(component.host.directives ?? {}),
     ...directivesIn(component.template),
+    ...(component.pipes ?? []),
   ]),
 ];
 
@@ -54,6 +56,18 @@ export function drawnFragments(nodes: IrNode[]): Set<string> {
   };
   visit(nodes);
   return drawn;
+}
+
+/** What the fragment `name` of a template holds, wherever it stands; undefined when it has none. */
+export function fragmentNamed(list: IrNode[], name: string): IrNode[] | undefined {
+  for (const node of list) {
+    if (node.kind === 'fragment' && node.name === name) return node.children;
+    for (const children of childLists(node)) {
+      const found = fragmentNamed(children, name);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
 }
 
 /** The place of each node of a template, in its order from 1: 0 is the component's host. */

@@ -5,9 +5,11 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+import { angularPackage } from '../../../../src/compile/domain/front/angular/front.ts';
 import type { IrExpr, IrNode } from '../../../../src/compile/domain/ir.ts';
 import { childLists } from '../../../../src/compile/domain/ir-walk.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
+import type { PackageSource } from '../../../../src/compile/ports/source.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {
   componentIn,
@@ -17,7 +19,7 @@ import {
   packageOf,
 } from '../../helpers/inline-package.ts';
 import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
-import { named, opened, tinyIr } from '../../helpers/tiny-ir.ts';
+import { named, opened, parser, tinyIr } from '../../helpers/tiny-ir.ts';
 
 after(stopDrawing);
 
@@ -468,4 +470,70 @@ test('a binding of a custom style property names it as the page does, on the hos
   const [cell] = row.template;
   assert.ok(cell?.kind === 'element');
   assert.deepEqual(cell.bound, [{ target: 'style', name: '--wd-row-gap', value: gap }]);
+});
+
+/** A package whose view binds inputs of directives its base declares. */
+const bound = (view: string, fields: string[]): PackageSource =>
+  packageOf(
+    'wd-uses',
+    [declaration('class WdRow', 'Component', [...drawn('wd-row', view), ...fields])],
+    ['WdRow'],
+  );
+
+const FROM_BASE = packageOf(
+  'wd-base',
+  [
+    declaration(
+      'class WdLinkTarget',
+      'Directive',
+      [
+        'selector: "[wdLink]"',
+        'inputs: { target: ["wdLink", "target"] }',
+        'host: { properties: { "class.wd-linked": "target" } }',
+      ],
+      ['target = "";'],
+    ),
+    declaration(
+      'class WdActive',
+      'Directive',
+      [
+        'selector: "[wdActive]"',
+        'inputs: { state: ["wdActive", "state"], options: ["options", "options"] }',
+      ],
+      ['state = "";', 'options = [];'],
+    ),
+  ],
+  ['WdLinkTarget', 'WdActive'],
+);
+
+const rowIn = (source: PackageSource) =>
+  componentIn(angularPackage.ir({ source, bases: [FROM_BASE] }, parser), 'WdRow');
+
+test("an input bound on a directive a base declares is that directive's, given to the instance the element makes, and no property of the element", () => {
+  const row = rowIn(bound('<a [wdLink]="dest" class="wd-row"></a>', ['inputs: { dest: "dest" }']));
+  assert.deepEqual(opened(row), []);
+  const [link] = row.template;
+  assert.ok(link?.kind === 'element');
+  assert.deepEqual(link.directives, {
+    WdLinkTarget: { target: { kind: 'read', from: 'prop', name: 'dest' } },
+  });
+  assert.deepEqual(
+    link.bound.filter((one) => one.target === 'property'),
+    [],
+  );
+});
+
+test('two inputs of one base directive on one element, one of them a literal, are both given and none is open', () => {
+  const row = rowIn(
+    bound(`<li wdActive [wdActive]="'on'" [options]="opts"></li>`, ['inputs: { opts: "opts" }']),
+  );
+  assert.deepEqual(opened(row), []);
+  const [item] = row.template;
+  assert.ok(item?.kind === 'element');
+  assert.deepEqual(item.directives, {
+    WdActive: {
+      state: { kind: 'literal', value: 'on' },
+      options: { kind: 'read', from: 'prop', name: 'opts' },
+    },
+  });
 });

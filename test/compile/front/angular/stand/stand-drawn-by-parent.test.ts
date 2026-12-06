@@ -10,12 +10,12 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CompiledMount } from '../../../../src/compile/domain/back/describe.ts';
-import { angularPackage } from '../../../../src/compile/domain/front/angular/front.ts';
-import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
-import type { PackageSource } from '../../../../src/compile/ports/source.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
+import type { CompiledMount } from '../../../../../src/compile/domain/back/describe.ts';
+import { angularPackage } from '../../../../../src/compile/domain/front/angular/front.ts';
+import type { IrComponent } from '../../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import type { PackageSource } from '../../../../../src/compile/ports/source.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
@@ -23,8 +23,8 @@ import {
   drawn,
   packageWith,
   typesOf,
-} from '../../helpers/inline-package.ts';
-import { parser } from '../../helpers/tiny-ir.ts';
+} from '../../../helpers/inline-package.ts';
+import { parser } from '../../../helpers/tiny-ir.ts';
 
 /**
  * The base package: a definition that takes its element's template, a row that takes the tree, and

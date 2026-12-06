@@ -508,6 +508,190 @@ function panes(): PackageSource {
   });
 }
 
+/** A service's declaration in the shape the source's build writes it, after `members`. */
+const injectable = (type: string, members: string[]): string[] => [
+  `class ${type} {`,
+  ...members.map((one) => `  ${one}`),
+  '  static ɵprov = i0.ɵɵngDeclareInjectable({',
+  '    minVersion: "12.0.0",',
+  '    version: "22.0.0",',
+  '    ngImport: i0,',
+  `    type: ${type},`,
+  '    providedIn: "root"',
+  '  });',
+  '}',
+];
+
+const NOTES = '@tiny/notes';
+
+/**
+ * A note that keeps the text a notes service's stream hands it, which the service's `say` feeds; a
+ * counter that subscribes to the same stream but keeps nothing it is handed.
+ */
+function notes(): PackageSource {
+  const lines = [
+    "import { inject, signal } from '@angular/core';",
+    "import { Subject } from 'rxjs';",
+    ...injectable('TinyNotes', [
+      '_said = new Subject();',
+      'said = this._said.asObservable();',
+      'say(text) {',
+      '  this._said.next(text);',
+      '}',
+    ]),
+    declaration(
+      'class TinyNote',
+      'Component',
+      drawn('wd-note', '@if (line()) {<p class="wd-note__line">{{ line() }}</p>}'),
+      [
+        'notes = inject(TinyNotes);',
+        'line = signal("");',
+        'constructor() {',
+        '  this.notes.said.subscribe((text) => {',
+        '    this.line.set(text);',
+        '  });',
+        '}',
+      ],
+    ),
+    declaration('class TinyNoteCount', 'Component', drawn('wd-note-count', '<b>{{ count }}</b>'), [
+      'notes = inject(TinyNotes);',
+      'count = 0;',
+      'constructor() {',
+      '  this.notes.said.subscribe(() => {',
+      '    this.count += 1;',
+      '  });',
+      '}',
+    ]),
+  ];
+  const types = [
+    "import * as i0 from '@angular/core';",
+    "import { Observable } from 'rxjs';",
+    'declare class TinyNotes {',
+    '    said: Observable<string>;',
+    '    say(text: string): void;',
+    '    static ɵprov: i0.ɵɵInjectableDeclaration<TinyNotes>;',
+    '}',
+    'declare class TinyNote {',
+    componentField('TinyNote', 'wd-note'),
+    '}',
+    'declare class TinyNoteCount {',
+    componentField('TinyNoteCount', 'wd-note-count'),
+    '}',
+    'export { TinyNote, TinyNoteCount, TinyNotes };',
+    '',
+  ].join('\n');
+  return typedPackage(NOTES, 'tiny-notes', lines, ['TinyNote', 'TinyNoteCount', 'TinyNotes'], {
+    'types/tiny-notes.d.ts': types,
+  });
+}
+
+const ASKS = '@tiny/asks';
+
+/**
+ * A question bubble that keeps the request an asks service's stream hands it, when the request's key
+ * is its own: the stream is the service's own field, fed by `ask` (`clear` feeds it nothing it was
+ * given). The request holds texts, a key, the element it is anchored by, a tone and a callback.
+ */
+function asks(): PackageSource {
+  const lines = [
+    "import { inject } from '@angular/core';",
+    "import { Subject } from 'rxjs';",
+    ...injectable('TinyAsks', [
+      'asked = new Subject();',
+      'clear() {',
+      '  this.asked.next(null);',
+      '}',
+      'ask(request) {',
+      '  if (request) this.asked.next(request);',
+      '}',
+    ]),
+    declaration(
+      'class TinyAsk',
+      'Component',
+      [
+        ...drawn(
+          'wd-ask',
+          '@if (request) {<p class="wd-ask__question">{{ request.question }}</p>}',
+        ),
+        'inputs: { key: "key" }',
+      ],
+      [
+        'asks = inject(TinyAsks);',
+        'key;',
+        'request = null;',
+        'ngOnInit() {',
+        '  this.asks.asked.subscribe((request) => {',
+        '    if (request && request.key === this.key) this.keep(request);',
+        '  });',
+        '}',
+        'keep(request) {',
+        '  this.request = request;',
+        '}',
+      ],
+    ),
+  ];
+  const types = [
+    "import * as i0 from '@angular/core';",
+    "import { Subject } from 'rxjs';",
+    'interface TinyRequest {',
+    '    /**',
+    '     * The question: shown in the bubble.',
+    '     */',
+    '    question?: string;',
+    '    title?: string;',
+    '    key?: string;',
+    '    anchor?: HTMLElement;',
+    '    tone?: "soft" | "loud";',
+    '    onYes?: () => void;',
+    '}',
+    'declare class TinyAsks {',
+    '    asked: Subject<TinyRequest | null>;',
+    '    clear(): void;',
+    '    ask(request: TinyRequest): void;',
+    '    static ɵprov: i0.ɵɵInjectableDeclaration<TinyAsks>;',
+    '}',
+    'declare class TinyAsk {',
+    '    key: string;',
+    componentField('TinyAsk', 'wd-ask'),
+    '}',
+    'export { TinyAsk, TinyAsks };',
+    '',
+  ].join('\n');
+  return typedPackage(ASKS, 'tiny-asks', lines, ['TinyAsk', 'TinyAsks'], {
+    'types/tiny-asks.d.ts': types,
+  });
+}
+
+test("a component that keeps what a service's stream hands it is fed through the method whose body feeds that stream: a text", () => {
+  const note = componentIn(irOfPackage(notes()), 'TinyNote');
+  // Failed while only a service that draws a component was read: nothing fed the note, and it drew
+  // nothing to compare.
+  assert.deepEqual(standField(note.stand, 'fed'), {
+    name: 'TinyNotes',
+    from: NOTES,
+    method: 'say',
+    given: 'text',
+  });
+  assert.equal(standField(note.stand, 'service'), undefined);
+});
+
+test('a component that subscribes to a stream but keeps nothing it is handed is fed nothing', () => {
+  const count = componentIn(irOfPackage(notes()), 'TinyNoteCount');
+  assert.equal(standField(count.stand, 'fed'), undefined);
+});
+
+test("an object a service's stream hands is made of the example's text for its text members and the example's element for an element, none for a member named like an input", () => {
+  const ask = componentIn(irOfPackage(asks()), 'TinyAsk');
+  // `key` is the component's own input: the request is kept only while the two agree, and the
+  // example gives the input nothing.
+  assert.deepEqual(standField(ask.stand, 'fed'), {
+    name: 'TinyAsks',
+    from: ASKS,
+    method: 'ask',
+    given: { question: 'text', title: 'text', anchor: 'element' },
+  });
+});
+
 test('a service whose own field holds the component draws it, through a method that requires settings after the component', () => {
   const shell = componentIn(irOfPackage(panes()), 'TinyPaneShell');
   // Failed while only a method's answer could hold the component, and every parameter after the

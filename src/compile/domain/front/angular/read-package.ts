@@ -1,7 +1,8 @@
 // A compiled Angular package read as data: every component and directive declaration of its
-// fesm2022 files, what each class inherits from the class it extends, and what the package's entry
-// points offer. Reads only: nothing of the package runs (a declaration's object text is read as
-// data, each expression in it that is no data a marker of its text).
+// fesm2022 files, the classes of its pipes by name, what each class inherits from the class it
+// extends, and what the package's entry points offer. Reads only: nothing of the package runs (a
+// declaration's object text is read as data, each expression in it that is no data a marker of its
+// text).
 
 import type { PackageSource } from '../../source.ts';
 import { callsOf, isMarker, isRecord, signalTransform, typeOf } from './literal.ts';
@@ -12,9 +13,9 @@ import {
   initialOf,
   pattern,
   providedOf,
-  throwersOf,
 } from './members.ts';
 import { entriesOf, type Module, modulesOf, offeredBy, typesOf } from './package/entries.ts';
+import { displayWritersOf, throwersOf } from './package/functions.ts';
 import { declaredMembers, firstTemplateOf, queriesOf } from './queries.ts';
 
 export type DeclaredInput = {
@@ -69,6 +70,8 @@ export type Declared = ClassMembers & {
   bodies: string[];
   /** The functions of its module that throw (`throwersOf`), its bases' modules' too. */
   throwers: string[];
+  /** The functions of its module that write an element's display (`displayWritersOf`), its bases' too. */
+  writers: string[];
   /** What a root provider of the package or of a base gives, by name (`providedOf`). */
   provided: ReadonlySet<string>;
   /** The class draws views where its element stands (`drawsInPlace`). */
@@ -92,10 +95,12 @@ export type AngularPackage = {
   types: string[];
   /** The classes others inject that its entry points offer, in the package's order. */
   services: DeclaredService[];
+  /** The classes of the pipes it and its bases declare, by the name a template uses each by. */
+  pipes: ReadonlyMap<string, string>;
 };
 
-/** A class others inject (a service), and the entry point that offers it. */
-export type DeclaredService = { className: string; from: string };
+/** A class others inject (a service), the entry point that offers it, and its class's body. */
+export type DeclaredService = { className: string; from: string; body: string };
 
 const DECLARE = {
   component: 'ɵɵngDeclareComponent(',
@@ -105,6 +110,8 @@ const DECLARE = {
 const PROVIDE = ['ɵɵngDeclareInjectable(', 'ɵɵngDeclareService('] as const;
 /** The call that declares how the framework makes a class. */
 const FACTORY = 'ɵɵngDeclareFactory(';
+/** The call that declares a pipe. */
+const PIPE = 'ɵɵngDeclarePipe(';
 /** `inject(ViewContainerRef)` in a field, or the token in a factory's `deps`. */
 const VIEW_CONTAINER = /\b(?:inject\(|token: )(?:[\w$]+\.)?ViewContainerRef\b/;
 /** A class that takes its element's template: it stands on a template a class draws. */
@@ -201,6 +208,15 @@ const namedBy = (value: unknown, key: string): string[] =>
       })
     : [];
 
+/** The body of the class `className` a module's text declares, and the class it extends. */
+function classOf(text: string, className: string): { body: string; base: string | null } {
+  const head = new RegExp(`\\bclass ${pattern(className)}(?: extends ([\\w$]+))? \\{`).exec(text);
+  return {
+    body: head ? balancedAt(text, head.index + head[0].length - 1) : '',
+    base: head?.[1] ?? null,
+  };
+}
+
 /**
  * Every declaration of one module's text. `offered` gives the entry point that exports each name
  * the entry points export, `provided` what a root provider gives, and `home` the package's name.
@@ -214,16 +230,14 @@ function declarationsOf(
   const found: Declared[] = [];
   const scope = { constants: constantsOf(text), provided };
   const throwers = throwersOf(text);
+  const writers = displayWritersOf(text);
   for (const kind of ['component', 'directive'] as const)
     for (const call of callsOf(text, DECLARE[kind])) {
       const { data } = call;
       const className = typeOf(call);
       // The name is a file name and an identifier of the kit: only a class name is kept.
       if (!IDENTIFIER.test(className)) continue;
-      const head = new RegExp(`\\bclass ${pattern(className)}(?: extends ([\\w$]+))? \\{`).exec(
-        text,
-      );
-      const body = head ? balancedAt(text, head.index + head[0].length - 1) : '';
+      const { body, base } = classOf(text, className);
       const host: Record<string, unknown> = isRecord(data.host) ? data.host : {};
       found.push({
         className,
@@ -250,15 +264,16 @@ function declarationsOf(
           : [],
         scoping: kind === 'component' ? scopingOf(data.encapsulation) : 'none',
         ...declaredMembers(data, body, scope),
-        base: head?.[1] ?? null,
+        base,
         exported: offered.has(className),
         from: offered.get(className) ?? home,
         provides: namedBy(data.providers, 'provide'),
         hostDirectives: namedBy(data.hostDirectives, 'directive'),
         queries: queriesOf(data.queries),
-        firstTemplate: firstTemplateOf(data.viewQueries),
+        firstTemplate: firstTemplateOf(data.viewQueries, String(data.template)),
         bodies: [body],
         throwers,
+        writers,
         provided,
         viewContainer: drawsInPlace(body),
       });
@@ -297,6 +312,7 @@ function inherited(
     firstTemplate: own.firstTemplate ?? up.firstTemplate,
     bodies: [...own.bodies, ...up.bodies],
     throwers: [...own.throwers, ...up.throwers],
+    writers: [...own.writers, ...up.writers],
     viewContainer: own.viewContainer || up.viewContainer,
   };
 }
@@ -318,10 +334,18 @@ function servicesOf({ text }: Module, offered: ReadonlyMap<string, string>): Dec
       const className = typeOf(one);
       const from = offered.get(className);
       return IDENTIFIER.test(className) && from !== undefined && !unmade.has(className)
-        ? [{ className, from }]
+        ? [{ className, from, body: classOf(text, className).body }]
         : [];
     });
 }
+
+/** The pipes a module declares: each one's name and its class. */
+const pipesOf = ({ text }: Module): [string, string][] =>
+  callsOf(text, PIPE).flatMap((call) => {
+    const { name } = call.data;
+    const className = typeOf(call);
+    return typeof name === 'string' && IDENTIFIER.test(className) ? [[name, className]] : [];
+  });
 
 const byText = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
 
@@ -390,5 +414,7 @@ export function readPackage(source: PackageSource, bases: PackageSource[]): Angu
     // A class may declare a member in a base package's class: its type is in that package's files.
     types: [source, ...bases].flatMap(typesOf),
     services: ownModules.flatMap((module) => servicesOf(module, offered)),
+    // The package's own pipe wins over a base's of the same name.
+    pipes: new Map([...baseModules.flat(), ...ownModules].flatMap(pipesOf)),
   };
 }

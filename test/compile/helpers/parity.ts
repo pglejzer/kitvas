@@ -126,13 +126,15 @@ export async function drawCopy(
 
 /**
  * The markup of one example of `name` once React has drawn it in a real page (`session`) and its
- * effects have run and settled, with the compiled files as the kit.
+ * effects have run and settled, with the compiled files as the kit; `sheet`, when given, is the
+ * page's static sheet, in its head before anything is drawn.
  */
 export async function drawLive(
   session: BrowserSession,
   compiled: Compiled,
   name: string,
   example: CompiledExample,
+  sheet = '',
 ): Promise<string> {
   const entry = [
     "import { flushSync } from 'react-dom';",
@@ -140,6 +142,11 @@ export async function drawLive(
     ...[...new Set([name, ...example.imports])].map(
       (one) => `import { ${one} } from './components/${one}';`,
     ),
+    ...(sheet === ''
+      ? []
+      : [
+          `document.head.append(Object.assign(document.createElement('style'), { textContent: ${JSON.stringify(sheet)} }));`,
+        ]),
     'function Example() {',
     `  return <>${example.code}</>;`,
     '}',

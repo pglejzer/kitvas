@@ -85,6 +85,99 @@ test('a member that reads a field something outside its class fills, however far
   assert.deepEqual(range.carried?.members, ['_named']);
 });
 
+test("a member made with the framework's linked signal is carried, in its function form and its object form", () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { input, linkedSignal } from '@tiny/core';",
+    declaration(
+      'class TinyCounter',
+      'Component',
+      [
+        ...drawn('wd-counter', '<i class="wd-counter-mark" [attr.data-i]="_index()"></i>'),
+        'inputs: { start: { classPropertyName: "start", publicName: "start", isSignal: true, isRequired: false, transformFunction: null } }',
+      ],
+      ['start = input(0);', '_index = linkedSignal(() => this.start());'],
+    ),
+    declaration(
+      'class TinyCycle',
+      'Component',
+      [
+        ...drawn(
+          'wd-cycle',
+          '@for (item of [1, 2]; track item; let i = $index) {<i [class.wd-cycle-on]="_cur() === i"></i>}',
+        ),
+        'inputs: { start: { classPropertyName: "start", publicName: "start", isSignal: true, isRequired: false, transformFunction: null } }',
+      ],
+      [
+        'start = input(0);',
+        '_cur = linkedSignal({ source: () => this.start(), computation: (value) => value + 1 });',
+      ],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-counter', lines, ['TinyCounter', 'TinyCycle']));
+  for (const [name, member] of [
+    ['TinyCounter', '_index'],
+    ['TinyCycle', '_cur'],
+  ] as const) {
+    const part = componentIn(ir, name);
+    assert.ok(part.carried?.members.includes(member), `${member} is carried`);
+  }
+});
+
+test('a handler of an event is carried though it reads, however far, a field nothing fills; a member the template draws from that reads it is not', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyLatch',
+      'Component',
+      [...drawn('wd-latch', '<b class="wd-latch-body" (wdDone)="finish()">{{ label() }}</b>')],
+      [
+        'kept;',
+        '_seen = {};',
+        'finish() {',
+        '  this.reset();',
+        '}',
+        'reset() {',
+        '  this._seen = this.kept ? { ...this.kept } : {};',
+        '}',
+        'label() {',
+        "  const shown = this.kept ?? 'x';",
+        '  return shown;',
+        '}',
+      ],
+    ),
+  ];
+  const latch = componentIn(irOfPackage(packageOf('wd-latch', lines, ['TinyLatch'])), 'TinyLatch');
+  const open = new Set(latch.open.map((entry) => entry.name));
+  for (const name of ['finish', 'label']) assert.ok(open.has(name), `${name} is open`);
+  assert.deepEqual(latch.carried?.members, ['finish']);
+});
+
+test('a host listener whose handler reads a field nothing fills, through a getter, is carried', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyKeyed',
+      'Component',
+      [
+        ...drawn('wd-keyed', '<i class="wd-keyed-mark"></i>'),
+        'host: { listeners: { "keydown": "onKey($event)" } }',
+      ],
+      [
+        'kept;',
+        'get current() {',
+        '  return this.kept ? this.kept.id : null;',
+        '}',
+        'onKey(event) {',
+        '  return this.current;',
+        '}',
+      ],
+    ),
+  ];
+  const keyed = componentIn(irOfPackage(packageOf('wd-keyed', lines, ['TinyKeyed'])), 'TinyKeyed');
+  assert.deepEqual(keyed.carried?.members, ['onKey']);
+});
+
 test('a member that reads an input bound under another name or an aria-named one is carried; a real outside field still keeps its reader open', () => {
   const lines = [
     "import * as i0 from '@tiny/core';",

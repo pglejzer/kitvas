@@ -7,17 +7,17 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { CompiledExample } from '../../../../src/compile/domain/back/describe.ts';
-import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
-import { describeIr } from '../../../../src/compile/index.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
+import type { CompiledExample } from '../../../../../src/compile/domain/back/describe.ts';
+import type { IrComponent } from '../../../../../src/compile/domain/ir.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
   drawn,
   irOfPackage,
   packageOf,
-} from '../../helpers/inline-package.ts';
+} from '../../../helpers/inline-package.ts';
 
 /**
  * A tab, whose template is only its content for its parent to draw; tabs that draw a label for

@@ -26,7 +26,7 @@ import {
 import { computedOf } from './computed.ts';
 import { pattern } from './members.ts';
 import type { Tools } from './names.ts';
-import { FORM_CONTROL, providesOf, takenBy, tokensOf } from './needs.ts';
+import { drawnIn, drawsTemplatesOf, FORM_CONTROL, holderOf, providesOf, takenBy } from './needs.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
 import { holdsList, objectsOf, requiredOf, startsOf, thrownWithout } from './starts.ts';
 import { type Declarations, memberType, namesIn, typed, unaliased } from './trigger.ts';
@@ -147,21 +147,6 @@ function shownWhenOf(declared: Declared, parent: Declared): string | null {
     if (shown !== undefined) return shown;
   }
   return null;
-}
-
-/**
- * The declaration of the package that may hold `declared`: the first, not itself, that gives a
- * token it takes as optional and whose content query asks for it. Null when none.
- */
-function holderOf(declared: Declared, all: readonly Declared[]): string | null {
-  const optional = tokensOf(declared, all).flatMap(({ token, needed }) => (needed ? [] : [token]));
-  const found = all.find(
-    (one) =>
-      one.className !== declared.className &&
-      optional.some((token) => gives(one, token)) &&
-      one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
-  );
-  return found?.className ?? null;
 }
 
 type Defines = NonNullable<IrComponent['stand']['defines']>;
@@ -429,7 +414,8 @@ function formsOf(
  * with the types the package's declaration files give its members, the members its drawing reads
  * (`read`), the parser that reads a part's expressions (`tools`) and its template's slots. What a
  * parent of the package gives it, and what it needs beside it, are there only when there is some;
- * so is the input its parent draws it by, for one on a template (`shownWhenOf`). It starts with a
+ * so is the input its parent draws it by, for one on a template (`shownWhenOf`). One whose content
+ * a parent draws from its template stands in that parent (`drawnIn`). It starts with a
  * value in each input its declaration requires, then the one its start throws without; `services`
  * are the package's, of which it names those the run must give (`providesOf`).
  */
@@ -454,7 +440,8 @@ export function standOf(
   const queried = queriedOf(declared, all, read, tools);
   const requires = requiresOf(declared, all, thrown);
   const refers = refersOf(declared, all, declarations, thrown);
-  const placed = insideOf(declared, all);
+  const placed = drawnIn(declared, insideOf(declared, all), all);
+  const drawsTemplates = drawsTemplatesOf(declared, all);
   const host = all.find((one) => one.className === placed.inside);
   // One that draws the template it would stand on there stands within that part, which draws it.
   const within = drawsItsTemplate(declared, host, all) ? placed.inside : null;
@@ -489,6 +476,7 @@ export function standOf(
     ...(Object.keys(starts).length === 0 ? {} : { starts }),
     ...(asks === null ? {} : { asks }),
     ...(queried === null ? {} : { queried }),
+    ...(drawsTemplates === null ? {} : { drawsTemplatesOf: drawsTemplates }),
     ...(requires === null ? {} : { requires }),
     ...(Object.keys(refers).length === 0 ? {} : { refers }),
     ...(forms.length === 0 ? {} : { forms }),

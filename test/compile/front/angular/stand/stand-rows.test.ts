@@ -11,8 +11,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describeIr } from '../../../../src/compile/index.ts';
-import { componentOf, noValues } from '../../fixtures/ir.ts';
+import { describeIr } from '../../../../../src/compile/index.ts';
+import { componentOf, noValues } from '../../../fixtures/ir.ts';
 import {
   componentIn,
   declaration,
@@ -21,7 +21,7 @@ import {
   irOfPackage,
   packageWith,
   typesOf,
-} from '../../helpers/inline-package.ts';
+} from '../../../helpers/inline-package.ts';
 
 /** A directive by its selector whose class takes `taken`. */
 const directive = (name: string, selector: string, taken: string, more: string[] = []): string =>
