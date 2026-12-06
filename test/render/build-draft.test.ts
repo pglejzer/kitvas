@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { test } from 'node:test';
 import { createFsDraftStore } from '../../src/drafts/adapters/fs-draft-store.ts';
@@ -209,6 +217,39 @@ test('nothing changed: the build is skipped; a change builds again', async () =>
 
     rmSync(join(shop.dir, 'v1', 'build', 'html', 'index.html'));
     assert.equal((await shop.build()).cached, false);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('the built images match the source after a build, stale ones gone', async () => {
+  // Before the fix the folder was emptied first, so two builds at once left images missing.
+  const shop = workshop();
+  try {
+    shop.store.writeText('shop', 'v1/src/img/one.svg', '<svg id="one"/>');
+    shop.store.writeText('shop', 'v1/src/img/two.svg', '<svg id="two"/>');
+    await shop.build();
+    const built = join(shop.dir, 'v1', 'build', 'img');
+    writeFileSync(join(built, 'stale.svg'), '<svg/>');
+    rmSync(join(built, 'two.svg'));
+    shop.store.writeText('shop', 'v1/src/img/three.svg', '<svg id="three"/>');
+    await shop.build();
+    assert.deepEqual(readdirSync(built).sort(), ['one.svg', 'three.svg', 'two.svg']);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a build skipped as unchanged still restores images another process removed', async () => {
+  // Before the fix the skipped build left the damaged image folder as it was.
+  const shop = workshop();
+  try {
+    shop.store.writeText('shop', 'v1/src/img/one.svg', '<svg id="one"/>');
+    await shop.build();
+    const built = join(shop.dir, 'v1', 'build', 'img');
+    rmSync(join(built, 'one.svg'));
+    assert.equal((await shop.build()).cached, true);
+    assert.equal(readFileSync(join(built, 'one.svg'), 'utf8'), '<svg id="one"/>');
   } finally {
     await shop.close();
   }

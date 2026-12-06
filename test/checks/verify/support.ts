@@ -223,7 +223,7 @@ export function memoryFs(): MemoryFs {
     remove: (path) => {
       for (const file of [...files.keys()]) if (file.startsWith(path)) files.delete(file);
     },
-    copyDir: () => {},
+    syncDir: () => {},
     copyFile: () => {},
   };
 }

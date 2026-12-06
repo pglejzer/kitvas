@@ -179,6 +179,8 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   const previous = readStamp(fs.readText(stampFile));
   const before = keyOf(inputs, previous?.utility ?? []);
   if (previous?.key === before && fs.exists(page)) {
+    // Another process may have damaged the images since: they are brought level on every build.
+    fs.syncDir(join(sourceDir, 'img'), join(out, 'img'));
     return { ...report, cached: true, elements: previous.elements, script: previous.script };
   }
 
@@ -309,8 +311,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
   fs.writeText(page, pageHtml({ title: draft.title, scripts: DRAFT_SCRIPTS }));
   fs.writeText(join(out, 'json', 'ids.json'), serializeJson(idsFile(ids)));
   writeTailwindFile(fs, versionDir, utility);
-  fs.remove(join(out, 'img'));
-  fs.copyDir(join(sourceDir, 'img'), join(out, 'img'));
+  fs.syncDir(join(sourceDir, 'img'), join(out, 'img'));
   const utilityFiles = utility?.files ?? [];
   const key = sameFiles(utilityFiles, previous?.utility ?? [])
     ? before

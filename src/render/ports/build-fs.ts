@@ -13,8 +13,11 @@ export interface BuildFs {
   writeText(file: string, text: string): void;
   /** Removes a file or a folder. Does nothing when it is missing. */
   remove(path: string): void;
-  /** Does nothing when the source is missing. */
-  copyDir(from: string, to: string): void;
+  /**
+   * Brings the files under `to` level with those under `from`: copies what is new or differs,
+   * deletes what `from` no longer has, never removes the folder. A missing `from` holds no files.
+   */
+  syncDir(from: string, to: string): void;
   /** Copies one file, creating parent folders. Does nothing when the source is missing. */
   copyFile(from: string, to: string): void;
 }
