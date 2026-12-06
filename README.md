@@ -22,6 +22,11 @@ Each draft is opened in a real browser and checked before you see it, then shown
 
 The GIF leaves out the wait for the build; the draft it shows is version 1.
 
+- **[Compile.](#compile-your-angular-component-library)** An Angular component package becomes a React kit with no AI, checked against the running package.
+- **[Build.](#build-with-your-design-system)** Prototypes are made from your own components, tokens and icons.
+- **[Validate.](#validate-automatically)** A real browser checks each draft for accessibility, layout and runtime errors, and every control is tried.
+- **[Edit.](#edit-visually)** You change the draft visually in the studio, and the change is written to the draft's source files.
+
 ## Install
 
 ```bash
@@ -45,6 +50,22 @@ In your project folder, in Claude Code:
 
 ## What it does
 
+### Compile your Angular component library
+
+If your design system is an Angular component package, you do not have to write a kit by hand or have an agent copy each component. `kitvas kit new <id> --from code:npm:<package>` turns the installed package into a React kit. Each component becomes a React equivalent for prototyping, and your own code is not changed.
+
+To check each copy, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws, at rest and on hover, press and focus.
+
+| Library          | Framework  | Components that match the package | Agent |
+| ---------------- | ---------- | --------------------------------- | ----- |
+| Angular Material | Angular 22 | 181 of 181                        | none  |
+| Angular Material | Angular 21 | 180 of 180                        | none  |
+| PrimeNG 22.1.6   | Angular 22 | 255 of 302                        | none  |
+
+On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. The rest of PrimeNG still differs from the package in places, and that work goes on.
+
+A compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+
 ### Build with your design system
 
 kitvas has to know your design system before it can build with it. You give it a package, a folder, a Figma file, a website or screenshots, and it writes a kit from it.
@@ -53,17 +74,6 @@ kitvas has to know your design system before it can build with it. You give it a
 - `/kitvas:compose` turns a description of a screen into a brief and a layout, and writes each section with the kit's components and tokens. A draft uses only what the kit has, so it looks like your product.
 - `/kitvas:rework` takes a page you have, as a URL, a screenshot or a Figma link, builds a better version in your kit and checks it against a list of things that must stay.
 - `/kitvas:craft` draws a missing component, icon or logo as three sketches. The one you pick is added to your project's additions to the kit.
-
-#### Compiled kits: no agent, no tokens spent
-
-If your design system is an Angular component package, you do not have to write a kit by hand or have an agent copy each component. `kitvas kit new <id> --from code:npm:<package>` turns the installed package into a React kit. Each component becomes a React equivalent for prototyping, and your own code is not changed.
-
-To check each copy, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws, at rest and on hover, press and focus.
-
-- Angular Material: the whole kit of 181 components matches the package with no agent, including all 103 components measured one by one. This holds on Angular 22 and on Angular 21.
-- PrimeNG 22.1.6 is the second library. The running package draws all 445 of its examples to compare with, and none is refused. About two thirds of its 302 components already match with no agent. The rest still differ from the package in places, and that work goes on.
-
-A compile of either library takes two to three minutes on a laptop and uses no agent, so it takes nothing from your Claude plan.
 
 ### Validate automatically
 
@@ -121,7 +131,7 @@ More in [How it works](docs/how-it-works.md).
 | The start page                                                                   | A generated draft                                                                                                                                 | The Checks tab                                                                                                        |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | ![The studio's start page with the drafts of the project](docs/readme/start.png) | ![The generated revenue dashboard as a page: a top bar, filters, four key numbers, a chart, plans and a table of accounts](docs/readme/draft.png) | ![The Checks tab of the dashboard: nothing to fix, two notes to review, marked on the canvas](docs/readme/checks.png) |
-| Drafts grouped by kit, with live thumbnails.                                     | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
+| Every draft in one grid, newest first, with a picture from the check.            | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
 
 ## Use cases
 

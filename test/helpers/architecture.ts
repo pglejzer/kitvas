@@ -144,6 +144,16 @@ export const figmaClientViolations = (files: SourceFile[]): string[] =>
 export const compileViolations = (files: SourceFile[]): string[] =>
   ownFolderViolations('src/compile/', files);
 
+/** The compiler's back end serves every source framework, so it takes nothing from a front end (ADR 0139). */
+export const compileBackViolations = (files: SourceFile[]): string[] =>
+  files
+    .filter((file) => file.path.startsWith('src/compile/domain/back/'))
+    .flatMap((file) =>
+      file.imports
+        .filter((target) => target.startsWith('src/compile/domain/front/'))
+        .map((target) => `${file.path} -> ${target}: the compiler's back end imports no front end`),
+    );
+
 /** A module's own `index.ts`: it gathers the whole module, packages and Node built-ins too. */
 export const MODULE_INDEX = /^src\/[^/]+\/index\.ts$/;
 
