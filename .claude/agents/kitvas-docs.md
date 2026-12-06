@@ -32,7 +32,8 @@ You write the records of a change in the kitvas repo from the facts your brief g
   - Heading `### KB-NNN · what happens (open)`, or `(fixed <date>)`.
   - Then the bullets `Seen`, `Cause`, `Wanted` or `Fix`, and `Closed`.
   - A fix is closed only by a named test.
-  - A new id is the highest in the file plus one.
+  - Sections: `## Open`; `## Fixed in code, to confirm in the lab` (a fix with its test, not yet seen gone in the lab, ends with `- Confirm: <draft or kit in kitvas-lab>, <what must be gone>`); `## Fixed` (fixed, not yet committed and confirmed). An entry that is committed and confirmed is removed from the file, and its row from the backlog; git keeps it.
+  - A new id is the highest ever used plus one, never reused.
   - Update the count line at the top.
   - Add a row for the entry in `docs/design/kitvas-bugs-backlog.md`, in the table of its group.
 - **AGENTS.md map:** one short line per area in the root, pointing at the folder whose AGENTS.md holds the detail. The detail goes into that folder file, and the root stays at 80 lines or fewer.

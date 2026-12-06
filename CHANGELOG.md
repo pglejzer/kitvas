@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Originals from the running package:** With the checks' browser installed, a whole compile starts the package offline and keeps what it draws for each example. That covers what appears only on use, such as an opened menu, picker, snack bar or dialog, and parts that stand only inside a parent. A container whose code keeps the parts it is given, such as a tab group or a stepper, is compiled and compared with three of them inside. `kitvas kit verify` compares each copy with it at a new level, `package` (ADRs 0119, 0120, 0122).
 - **Originals from the running package, more of them:** A component the package hides at rest, such as a closed side panel, is now compared instead of skipped. A part that only makes sense inside another, such as the actions of a date picker, is compared there and looks as it does in the package.
 - **Originals from the running package, states:** A whole compile also tries each example the way a person does: pointer over, pressed, focused with a key. It keeps what the package shows in each state, such as a press ripple (ADR 0129).
-- **Copies that run the package's own code:** A compiled copy carries its component's class code, so it works out what the component computes from the props a draft gives it, not only what was measured. Parts find the parent they stand in, a container finds the parts it is given, and what the code writes on its element shows on the copy. A table draws its rows of cells from its row, column and cell definitions. With no agent at all, 97 of Angular Material's 103 components match the package's own render (ADRs 0124, 0125, 0128).
+- **Copies that run the package's own code:** A compiled copy carries its component's class code, so it works out what the component computes from the props a draft gives it, not only what was measured. Parts find the parent they stand in, a container finds the parts it is given, and what the code writes on its element shows on the copy. A table draws its rows of cells from its row, column and cell definitions (ADRs 0124, 0125, 0128).
 - **Copies that behave like the package:** More of the package's own code now runs in a copy. A tab group shows its tab's content and lays out as the package does, and parts that depend on one another find each other.
 - **Copies that behave like the package, press and focus:** The package's press ripples and keyboard-focus looks now appear in the copies too.
 - **Copies that behave like the package, settings and values:** A copy now sees the reduced-motion setting, as the package does. A handler that sets a value on its component, such as picking a date, reaches the component, so what the component does on that change happens in the copy too.
@@ -22,8 +22,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kit verify:** Checks up to 8 pages at once and gives the same answer as before.
 - **Kit verify, states:** It checks a copy's hover, press and focus against what the package itself shows in that state, including where focus lands (ADR 0129). It no longer asks for a part the package only draws inside another.
 - **Kit verify, states as the page stands:** Each state is tried with nothing focused to begin with, an opened part is tried where a person would see it, and a press let go off the page closes nothing. A list scrolled under the pointer stays scrolled when its state is compared (ADR 0129).
-- **Kit verify, no agent:** All 103 components measured of Angular Material now compile and match the package with no agent at all. The whole kit, all 181 components, matches as well, including the parts that only appear inside other components, such as a table's column, a tree's node and a calendar's body.
-- **Compiled kits (Angular), versions:** The compiler gives the same result on both Angular versions Angular itself supports: on 22 and on 21, all 103 measured components of Angular Material match the package with no agent, and so does the whole kit: 181 components on 22, 180 on 21. On 20 and 19, which Angular no longer supports, the package's own render now starts too, and 79 and 72 of the 103 match.
+- **Kit verify, no agent:** All 103 measured components of Angular Material match the package with no agent, and so does the whole kit of 181, including the parts that appear only inside other components, such as a table's column, a tree's node and a calendar's body.
+- **Compiled kits (Angular), versions:** The compiler gives the same result on Angular 22 and 21, the two versions Angular supports. The whole kit matches on both, 181 components on 22 and 180 on 21. On 20 and 19, which Angular no longer supports, the package's own render starts too, and 79 and 72 of the 103 match.
 - **Compiled kits (Angular), PrimeNG:** PrimeNG compiles with no agent too. Its running package draws every one of its 445 examples as an original to compare the copies with, and 255 of its 302 components already match. Its theme, which the package writes only once it runs, reaches the kit's look (ADR 0137).
 - **Compiled kits (Angular), more kinds of package:** The package's run now also draws dialogs a service opens, parts that need the framework's router or forms, parts a module declares, a component with no selector, and the parts of a tree table, so their copies are compared too. The compiler reads packages written with tabs and inputs that need a value to start, and it skips a template mark the package never asks for.
 - **Kit verify:** Checks each theme's token file in its own theme, so it finds a token that is wrong only in dark.
@@ -35,6 +35,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kits:** A `code` kit's original can set a DOM property that has no attribute (an indeterminate checkbox) with `data-kv-prop-<name>`, so it shows the state its copy shows.
 - **Drafts:** A page may show its own prototypes in an `<iframe>`. A frame of any other site stays blank (ADR 0113).
 - **Fixes log:** `kitvas check` and `kitvas kit verify` log the problems each round fixed in `.kitvas/fixes.jsonl`, on your computer only. In the repo, `npm run lessons` finds the fixes that repeat, and a guard holds the agents' rules to a budget (ADR 0110).
+- **Check rules:** New findings: `ui/section-edges` (a section that starts off the left edge the others share, measured from the filled panel it sits on), `ui/broken-word` (a line break that cuts a word in two), `ui/squeezed-column` (a table column far wider than its text beside one that wraps every few words), `ui/sticky-gap` (text showing through a gap under a sticky bar), `ux/same-name` (many buttons of one list that share one name, such as sixty "Options") and `ux/form-refused` (a form the browser would refuse to send, with the field and what it asks for).
+- **Check:** When a control leaves the page and ends the pass early, the check says so, with the control and how many were never used (`ux/press-stopped`). Until now such a check looked clean.
+- **Check:** With `--deep`, the check also opens the links a page handles itself, such as the articles of a docs page, up to 12, and checks each view they show. A note says how many were left out.
+- **kitvas UI kit:** A link that looks like a button, menu items that are links, a callout that does not interrupt a screen reader, and a Dialog size for wide content.
 
 ### Changed
 
@@ -43,17 +47,29 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Themes:** A theme's attributes go on both `<html>` and `<body>`, so a system whose dark selector sits on the root draws its dark theme (ADR 0114).
 - **Themes:** The `theme` option of a version may hold every theme of the kit, not only six.
 - **kitvas UI kit:** Running text is at most 448 px wide (about 66 characters) instead of 640 px. Its Dialog stays at 640 px.
+- **Kit compile:** A whole compile removes what the package no longer gives and lists the removed files beside the changed ones; a hand-written entry and a values file with an agent's work stay. A kit file the contract refuses is found before anything is written, and a name the kit lacks in `--names` or `--only` stops the run with that name.
+- **Kit brief:** A brief no longer asks an agent to fill a values file with nothing left to fill, or to work on a component whose only note is advice for a person.
+- **Editor:** A section made of several part files can be edited: an element in a part file gets its style rows and props, and a prop locked at this width or by an option says so in the panel.
+- **kitvas UI kit:** Its Grid collapses at 768 and 1024 px.
 
 ### Fixed
 
 - **Check:** The check presses Escape to close a dialog, menu or listbox that a control opened before it uses the next control, as a person would. Until now the page behind stayed blocked, and the next control was reported as doing nothing.
+- **Check:** That Escape also closes a panel marked as a dialog or an alert dialog that is not a native `<dialog>`, so a menu opened after it is no longer reported as covered (`ui/covered-popup`).
 - **Check:** The check presses controls as a mouse does, pointer down, then up, and waits for a smooth scroll to end. Menu, select and popover triggers of shadcn/ui and Radix open on pointer down, and were reported as doing nothing.
-- **Check rules:** `ux/protected` finds a name with an invisible character in it, such as the word joiner beside a link's icon.
-- **Check rules:** `ui/edge-gap` reads only text a person sees, and `ui/section-edges` starts a section at the filled panel it sits on.
+- **Check rules:** `ux/broken-anchor` follows an in-page link before it reports one. A link whose target the page draws only once the address changes is no longer reported as broken.
+- **Check rules:** `ui/edge-gap` reads only text a person sees.
 - **Check rules:** `a11y/text-spacing` no longer reports text moved out of view inside a scroll box, such as an older chat message.
 - **Check rules:** `a11y/focus-visible` sees a focus look shown only after a key press (MUI's ripple).
 - **Check rules:** `a11y/focus-contrast` measures a ring drawn inside a button against the button's light rim instead of its fill (Primer).
 - **Check rules:** `a11y/control-contrast` sees a field's edge drawn by its wrapper (Material's notched outline).
+- **Check rules:** `ux/visible-label` accepts a search field with a name and a placeholder, and no longer fires on a table's row checkboxes, a date range's second input or a select's hidden field. A label hidden inside a kit's own component is one review that names the kit, not a fix.
+- **Check rules:** `ux/protected` finds a name with an invisible character in it, such as the word joiner beside a link's icon. It also finds text past the 80th character of an element, such as a terminal's second line, counts a `<summary>` as an action, and no longer takes a sentence for a one-word link such as the logo.
+- **Check rules:** `ux/error-recovery` and `ux/empty-next-step` see a button inside a form in the page's main part. Until now they reported no way to go on while Save and Cancel were there.
+- **Check rules:** `ui/page-overflow` names the element that pushes the page sideways, with its file and line, instead of `<html>`. `ui/line-length` keeps its count on a kit component's paragraph. `a11y/contrast-unsure` names a symbol it cannot measure, such as an arrow, where it used to blame an image or a gradient, and `a11y/text-spacing` names an element you can find.
+- **Check rules:** An open tree item's folder no longer counts as its text (`a11y/label-content-name-mismatch`), and on a kit's own part it is a review that names the kit. `a11y/focus-contrast` no longer flags a ring the browser reads as clear, and `a11y/aria-hidden-focus` no longer asks you to fix the focus guards a kit adds.
+- **Check rules:** No more `ux/keeps-input` for every unchecked option of a radio group in an error state, `a11y/autocomplete` on a radio option labelled "Phone", or `a11y/contrast-on-image` on a badge with its own background. `ui/narrow-column` counts the small chips on a line, `ui/type-weights` no longer says "only one weight" on a text-heavy page, and `ui/nested-frame` leaves out a small monogram tile.
+- **Check rules:** `ds/unknown-prop` no longer reports props a kit's own callback hands on through a spread, and a native attribute the kit's types accept, such as `maxLength`, is a review. `ds/foreign-import` ignores an `import` inside a string, and `ds/unknown-token` skips a name an SCSS interpolation completes. The `ds` rules also hold the parts only a control shows, such as a drawer or a popover, to the kit.
 - **Kit verify:** A font stack in single quotes (Ant Design's 'Segoe UI') matches the kit's token.
 - **Kit verify:** A translucent colour reads back exactly, and React warnings show their arguments. Verify names a kit whose page keeps the browser's margin or serif font, so its drafts no longer get a white strip and serif text.
 - **Kit verify:** One example that never finishes no longer holds up the whole run: verify gives up on it after 60 s.
@@ -62,13 +78,20 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kits:** A token mapped onto a design system variable keeps its own value where that variable is not declared. Until now every `--kit-*` token of an Ant Design kit was empty in drafts.
 - **Kits:** A `code` kit's `source.styles` may name an installed package's style file (`node_modules/<package>/<file>.css`), so an original loads the same fonts and icons as its copy.
 - **Kits:** A design system with accessor exports (Ant Design's `ConfigProvider.SizeContext`) no longer gets a deprecation warning as its console error.
+- **Kits:** The kit catalog draws every theme of a kit, not only the first. A component that draws only a part fixed to the window, such as Ant Design's `Modal` and `Tour`, gets a picture in the Insert pane.
 - **Tailwind 4:** Every class of a kit's components makes CSS, including classes with parentheses, brackets or quotes (`gap-(--card-spacing)`, `[&>svg]:size-4`). In shadcn/ui a third of the classes were lost, so cards had no padding and switches were flat.
 - **Tailwind 4:** A font or an image a sheet imports (shadcn/ui's Geist) is inlined, so the font shows and no missing file is reported.
 - **Build:** A file with a JSX element on line 1000, 2000 and so on keeps its element ids. A long kit catalog lost them all, and verify flagged every component.
 - **Build:** A `key` written after a spread builds. Until now the build stopped with `Could not resolve "kitvas-jsx"`.
 - **Build:** A zero dimension token keeps its unit (`0px`), so a `calc()` that uses it works.
+- **Build:** A change to a kit's theme file shows after a rebuild, with no file removed by hand. A build in a folder reached through a link keeps its element ids.
 - **Check and editor:** The checks accept an open prop's value and a kit's style props. The editor offers an open prop's values with Custom… and keeps such a value when a component is replaced. An example inserted from the Insert pane brings the imports of its helpers and icons.
+- **Studio:** The bar and the Checks panel say when findings sit only in another state, and name it, such as "No results at 390 px: 1 to fix". Until now they showed 0 there, while the start page's card counted 1.
+- **Studio:** Two builds of one draft at once, a check's and the live editor's, no longer leave its images broken. Each build brings the images back in line, even when nothing else changed.
 - **Learner:** The learner reaches context7 whether it is installed as a server or as the Claude Code plugin. With only the plugin, it used to learn from the package's files without saying so.
+- **Learner:** A kit learned from a utility-class system such as Tailwind keeps its padding and margin.
+- **kitvas UI kit:** The `line` colour shows on `canvas` in the light theme, and an external link's icon no longer wraps onto a line of its own.
+- **Compiled kits (Angular):** A package whose module imports an optional package the project did not install no longer stops the whole run; only the component that needs it has no original.
 
 ## [1.2.0] - 2026-11-29
 

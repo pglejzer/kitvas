@@ -11,7 +11,7 @@
 ### High Priority
 
 - [ ] **1.2.x fixes**: finish the `[Unreleased]` work and release it.
-- [ ] **The bug list**: `docs/design/kitvas-bugs.md` (git-ignored) holds the bugs found while building real pages with kitvas, 68 open on 2026-12-01. Main groups:
+- [ ] **The bug list**: `docs/design/kitvas-bugs.md` (git-ignored) holds the bugs found while building real pages with kitvas, on 2026-12-06 27 open and 17 fixed in code, waiting to be seen gone in the lab. Main groups:
   - checks that report problems a page does not have (`ux/keeps-input`, `a11y/autocomplete`, `ux/visible-label`, `ux/protected`, `ds/unknown-prop`, and others);
   - checks that miss problems (sections at different left edges, words broken inside themselves, content under a sticky bar, a form the browser refuses to send);
   - gaps of the kitvas UI kit (a link that looks like a button, menu items as links, grid breakpoints, a wide dialog, a static callout);
