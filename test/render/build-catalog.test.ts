@@ -23,7 +23,7 @@ import {
 } from '../../src/render/index.ts';
 import { KitvasError, loadDep, PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { NO_BROWSER } from '../checks/adapters/site.ts';
-import { renderTools } from '../helpers/draft/render.ts';
+import { closeRenderTools, renderTools } from '../helpers/draft/render.ts';
 import { builtinKits, copyKit, themedTiny, tinyKitJson } from '../helpers/kit/kits.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
@@ -41,18 +41,18 @@ function kitWith(buttonExamples: Example[], iconExamples: Example[] = []): strin
   return root;
 }
 
+// One set of tools for the file, closed after its last test: esbuild runs one service a process, so
+// a test that timed out and closed its own tools later would stop the build of the next test.
+const tools = renderTools();
+after(() => closeRenderTools(tools));
+
 const button = (title: string, code: string): Example => ({ title, code, imports: ['Button'] });
 
 /** A catalog folder that does not exist yet, and a `build()` that uses the real tools. */
 function workshop(kitsRoot: string, kitId = 'tiny') {
   const dir = join(tempDir('kitvas-catalog-'), kitId);
-  const tools = renderTools();
   const kits = createFolderKitStore(kitsRoot);
   const build = (): Promise<CatalogReport> => buildCatalog({ kits, ...tools }, kitId, dir);
-  const close = async (): Promise<void> => {
-    await tools.bundler.dispose();
-    await tools.styles.dispose();
-  };
   const read = (...parts: string[]): string => readFileSync(join(dir, 'build', ...parts), 'utf8');
   const stamp = () =>
     readCatalogStamp(
@@ -60,7 +60,7 @@ function workshop(kitsRoot: string, kitId = 'tiny') {
         ? readFileSync(join(dir, CATALOG_STAMP), 'utf8')
         : undefined,
     );
-  return { dir, build, close, read, stamp };
+  return { dir, build, read, stamp };
 }
 
 test('each kit component written in an example gets an element id, a plain element none', async () => {
@@ -70,23 +70,18 @@ test('each kit component written in an example gets an element id, a plain eleme
       [{ title: 'Check', code: '<Icon name="check" />', imports: ['Icon'] }],
     ),
   );
-  try {
-    assert.equal((await shop.build()).built, true);
-    const js = shop.read('js', 'index.js');
-    // The ids are set before any example renders: the JSX dev runtime reads them at each call.
-    assert.ok(js.startsWith('globalThis.__KITVAS_IDS__ = {"kitvas-catalog.tsx:'));
-    const marks = js.matchAll(/"kitvas-catalog\.tsx:\d+:\d+":\s*"([^"]+)"/g);
-    const ids = [...marks].map((match) => match[1]);
-    assert.deepEqual(ids, ['Button.1:Button', 'Button.1:Button', 'Icon.1:Icon']);
-  } finally {
-    await shop.close();
-  }
+  assert.equal((await shop.build()).built, true);
+  const js = shop.read('js', 'index.js');
+  // The ids are set before any example renders: the JSX dev runtime reads them at each call.
+  assert.ok(js.startsWith('globalThis.__KITVAS_IDS__ = {"kitvas-catalog.tsx:'));
+  const marks = js.matchAll(/"kitvas-catalog\.tsx:\d+:\d+":\s*"([^"]+)"/g);
+  const ids = [...marks].map((match) => match[1]);
+  assert.deepEqual(ids, ['Button.1:Button', 'Button.1:Button', 'Icon.1:Icon']);
 });
 
 test("says when a component's element ids cannot be read", async () => {
   const kitsRoot = kitWith([button('Solid', '<Button>Save</Button>')]);
   const dir = join(tempDir('kitvas-catalog-'), 'tiny');
-  const tools = renderTools();
   // A compiled entry whose calls and source objects do not pair up: `readSites` answers undefined.
   const bundler = {
     ...tools.bundler,
@@ -95,59 +90,50 @@ test("says when a component's element ids cannot be read", async () => {
         ? 'jsxDEV("p", {}, void 0, false, void 0, this)'
         : tools.bundler.transform(source, file),
   };
-  try {
-    const report = await buildCatalog(
-      { kits: createFolderKitStore(kitsRoot), ...tools, bundler },
-      'tiny',
-      dir,
-    );
-    assert.equal(report.built, true);
-    assert.deepEqual(report.warnings, [
-      {
-        path: CATALOG_ENTRY,
-        key: 'renderIssue.idsUnreadable',
-        params: { file: CATALOG_ENTRY },
-      },
-    ]);
-  } finally {
-    await tools.bundler.dispose();
-    await tools.styles.dispose();
-  }
+  const report = await buildCatalog(
+    { kits: createFolderKitStore(kitsRoot), ...tools, bundler },
+    'tiny',
+    dir,
+  );
+  assert.equal(report.built, true);
+  assert.deepEqual(report.warnings, [
+    {
+      path: CATALOG_ENTRY,
+      key: 'renderIssue.idsUnreadable',
+      params: { file: CATALOG_ENTRY },
+    },
+  ]);
 });
 
 test('builds the page, the script, the sheet and the stamp', async () => {
   const shop = workshop(kitWith([button('Solid', '<Button>Save</Button>')]));
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report, {
-      id: 'tiny',
-      built: true,
-      cached: false,
-      shown: ['Button.1'],
-      skipped: [],
-      errors: [],
-      warnings: [],
-      path: join(shop.dir, CATALOG_PAGE),
-    });
-    assert.ok(shop.read('html', 'index.html').includes('<title>Tiny examples</title>'));
-    const css = shop.read('css', 'index.css');
-    assert.match(css, /^:root \{\n {2}--kit-/);
-    assert.ok(css.includes('.tiny-button--plain'));
-    assert.ok(css.indexOf('.tiny-button') < css.indexOf('body {'), 'the page rule comes last');
-    assert.ok(css.includes('padding: 16px'));
-    const js = shop.read('js', 'index.js');
-    assert.ok(js.includes('Button.1'));
-    assert.ok(js.includes('tiny-button'));
+  const report = await shop.build();
+  assert.deepEqual(report, {
+    id: 'tiny',
+    built: true,
+    cached: false,
+    shown: ['Button.1'],
+    skipped: [],
+    errors: [],
+    warnings: [],
+    path: join(shop.dir, CATALOG_PAGE),
+  });
+  assert.ok(shop.read('html', 'index.html').includes('<title>Tiny examples</title>'));
+  const css = shop.read('css', 'index.css');
+  assert.match(css, /^:root \{\n {2}--kit-/);
+  assert.ok(css.includes('.tiny-button--plain'));
+  assert.ok(css.indexOf('.tiny-button') < css.indexOf('body {'), 'the page rule comes last');
+  assert.ok(css.includes('padding: 16px'));
+  const js = shop.read('js', 'index.js');
+  assert.ok(js.includes('Button.1'));
+  assert.ok(js.includes('tiny-button'));
 
-    const stamp = shop.stamp();
-    assert.equal(stamp?.schemaVersion, 1);
-    assert.equal(stamp?.kit, 'tiny');
-    assert.match(stamp?.key ?? '', /^[0-9a-f]{64}$/);
-    assert.deepEqual(stamp?.shown, ['Button.1']);
-    assert.deepEqual(stamp?.skipped, []);
-  } finally {
-    await shop.close();
-  }
+  const stamp = shop.stamp();
+  assert.equal(stamp?.schemaVersion, 1);
+  assert.equal(stamp?.kit, 'tiny');
+  assert.match(stamp?.key ?? '', /^[0-9a-f]{64}$/);
+  assert.deepEqual(stamp?.shown, ['Button.1']);
+  assert.deepEqual(stamp?.skipped, []);
 });
 
 test('example keys follow the catalog order, one number per component', async () => {
@@ -160,12 +146,8 @@ test('example keys follow the catalog order, one number per component', async ()
       [{ title: 'Check', code: '<Icon name="check" />', imports: ['Icon'] }],
     ),
   );
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.shown, ['Button.1', 'Button.2', 'Icon.1']);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.shown, ['Button.1', 'Button.2', 'Icon.1']);
 });
 
 test('an example that does not parse is skipped and the rest still builds', async () => {
@@ -176,17 +158,13 @@ test('an example that does not parse is skipped and the rest still builds', asyn
       button('Also good', '<Button>Three</Button>'),
     ]),
   );
-  try {
-    const report = await shop.build();
-    assert.equal(report.built, true);
-    assert.deepEqual(report.errors, []);
-    assert.deepEqual(report.shown, ['Button.1', 'Button.3']);
-    assert.deepEqual(report.skipped, ['Button.2']);
-    assert.deepEqual(shop.stamp()?.skipped, ['Button.2']);
-    assert.ok(!shop.read('js', 'index.js').includes('Never-bundled-text'));
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.equal(report.built, true);
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.shown, ['Button.1', 'Button.3']);
+  assert.deepEqual(report.skipped, ['Button.2']);
+  assert.deepEqual(shop.stamp()?.skipped, ['Button.2']);
+  assert.ok(!shop.read('js', 'index.js').includes('Never-bundled-text'));
 });
 
 test('references of shown examples are copied to build/img/refs; a missing file is skipped', async () => {
@@ -199,131 +177,103 @@ test('references of shown examples are copied to build/img/refs; a missing file 
   writeFileSync(join(root, 'tiny', 'source', 'refs', 'Button.1.png'), 'png-bytes');
   writeFileSync(join(root, 'tiny', 'source', 'refs', 'Button.3.jpg'), 'jpg-bytes');
   const shop = workshop(root);
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.errors, []);
-    assert.deepEqual(report.shown, ['Button.1', 'Button.2']);
-    assert.equal(shop.read('img', 'refs', 'Button.1.png'), 'png-bytes');
-    assert.equal(existsSync(join(shop.dir, 'build', 'img', 'refs', 'Button.2.png')), false);
-    assert.equal(existsSync(join(shop.dir, 'build', 'img', 'refs', 'Button.3.jpg')), false);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.shown, ['Button.1', 'Button.2']);
+  assert.equal(shop.read('img', 'refs', 'Button.1.png'), 'png-bytes');
+  assert.equal(existsSync(join(shop.dir, 'build', 'img', 'refs', 'Button.2.png')), false);
+  assert.equal(existsSync(join(shop.dir, 'build', 'img', 'refs', 'Button.3.jpg')), false);
 });
 
 test('code that breaks out of its fragment is skipped, not bundled', async () => {
   const shop = workshop(kitWith([button('Escape', '</>); throw new Error("x"); (<>')]));
-  try {
-    const report = await shop.build();
-    assert.equal(report.built, true);
-    assert.equal(report.shown.length + report.skipped.length, 1);
-    if (report.shown.length === 1) assert.ok(shop.read('js', 'index.js').includes('Button.1'));
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.equal(report.built, true);
+  assert.equal(report.shown.length + report.skipped.length, 1);
+  if (report.shown.length === 1) assert.ok(shop.read('js', 'index.js').includes('Button.1'));
 });
 
 test('nothing changed: the second run is cached and reports the stamp', async () => {
   const shop = workshop(
     kitWith([button('Good', '<Button>One</Button>'), button('Broken', '<Button>Two')]),
   );
-  try {
-    await shop.build();
-    const again = await shop.build();
-    assert.equal(again.cached, true);
-    assert.equal(again.built, true);
-    assert.deepEqual(again.shown, ['Button.1']);
-    assert.deepEqual(again.skipped, ['Button.2']);
+  await shop.build();
+  const again = await shop.build();
+  assert.equal(again.cached, true);
+  assert.equal(again.built, true);
+  assert.deepEqual(again.shown, ['Button.1']);
+  assert.deepEqual(again.skipped, ['Button.2']);
 
-    rmSync(join(shop.dir, CATALOG_PAGE));
-    assert.equal((await shop.build()).cached, false);
-  } finally {
-    await shop.close();
-  }
+  rmSync(join(shop.dir, CATALOG_PAGE));
+  assert.equal((await shop.build()).cached, false);
 });
 
 test('a change in the kit builds again', async () => {
   const root = kitWith([button('Good', '<Button>One</Button>')]);
   const shop = workshop(root);
-  try {
-    await shop.build();
-    const sheet = join(root, 'tiny', 'scss', 'index.scss');
-    writeFileSync(sheet, `${readFileSync(sheet, 'utf8')}\n.added-by-test { margin: 0; }\n`);
-    const changed = await shop.build();
-    assert.equal(changed.cached, false);
-    assert.ok(shop.read('css', 'index.css').includes('.added-by-test'));
+  await shop.build();
+  const sheet = join(root, 'tiny', 'scss', 'index.scss');
+  writeFileSync(sheet, `${readFileSync(sheet, 'utf8')}\n.added-by-test { margin: 0; }\n`);
+  const changed = await shop.build();
+  assert.equal(changed.cached, false);
+  assert.ok(shop.read('css', 'index.css').includes('.added-by-test'));
 
-    const json = tinyKitJson() as { components: { name: string; examples?: Example[] }[] };
-    const first = json.components[0];
-    if (first)
-      first.examples = [
-        button('Good', '<Button>One</Button>'),
-        button('New', '<Button>Two</Button>'),
-      ];
-    writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json));
-    const more = await shop.build();
-    assert.equal(more.cached, false);
-    assert.deepEqual(more.shown, ['Button.1', 'Button.2']);
-  } finally {
-    await shop.close();
-  }
+  const json = tinyKitJson() as { components: { name: string; examples?: Example[] }[] };
+  const first = json.components[0];
+  if (first)
+    first.examples = [
+      button('Good', '<Button>One</Button>'),
+      button('New', '<Button>Two</Button>'),
+    ];
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(json));
+  const more = await shop.build();
+  assert.equal(more.cached, false);
+  assert.deepEqual(more.shown, ['Button.1', 'Button.2']);
 });
 
 test('an error in the kit leaves the old output, removes the stamp and builds again once fixed', async () => {
   const root = kitWith([button('Good', '<Button>One</Button>')]);
   const shop = workshop(root);
-  try {
-    await shop.build();
-    const before = shop.read('js', 'index.js');
-    const entry = join(root, 'tiny', 'tsx', 'index.ts');
-    const original = readFileSync(entry, 'utf8');
-    writeFileSync(entry, `${original}\nexport const = ;\n`);
+  await shop.build();
+  const before = shop.read('js', 'index.js');
+  const entry = join(root, 'tiny', 'tsx', 'index.ts');
+  const original = readFileSync(entry, 'utf8');
+  writeFileSync(entry, `${original}\nexport const = ;\n`);
 
-    const broken = await shop.build();
-    assert.equal(broken.built, false);
-    assert.equal(broken.cached, false);
-    assert.equal(broken.errors[0]?.source, 'bundle');
-    assert.ok((broken.errors[0]?.message ?? '').length > 0);
-    assert.equal(shop.stamp(), undefined);
-    assert.equal(shop.read('js', 'index.js'), before);
+  const broken = await shop.build();
+  assert.equal(broken.built, false);
+  assert.equal(broken.cached, false);
+  assert.equal(broken.errors[0]?.source, 'bundle');
+  assert.ok((broken.errors[0]?.message ?? '').length > 0);
+  assert.equal(shop.stamp(), undefined);
+  assert.equal(shop.read('js', 'index.js'), before);
 
-    writeFileSync(entry, original);
-    const fixed = await shop.build();
-    assert.equal(fixed.built, true);
-    assert.equal(fixed.cached, false);
-    assert.ok(shop.stamp());
-  } finally {
-    await shop.close();
-  }
+  writeFileSync(entry, original);
+  const fixed = await shop.build();
+  assert.equal(fixed.built, true);
+  assert.equal(fixed.cached, false);
+  assert.ok(shop.stamp());
 });
 
 test('a missing kit stylesheet is a styles error', async () => {
   const root = kitWith([button('Good', '<Button>One</Button>')]);
   writeFileSync(join(root, 'tiny', 'scss', 'index.scss'), '.a { color: $missing; }\n');
   const shop = workshop(root);
-  try {
-    const report = await shop.build();
-    assert.equal(report.built, false);
-    assert.ok(report.errors.some((error) => error.source === 'styles'));
-    assert.equal(existsSync(join(shop.dir, CATALOG_PAGE)), false);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.equal(report.built, false);
+  assert.ok(report.errors.some((error) => error.source === 'styles'));
+  assert.equal(existsSync(join(shop.dir, CATALOG_PAGE)), false);
 });
 
 test('a kit with problems is refused before anything is built', async () => {
   const root = copyKit('tiny');
   rmSync(join(root, 'tiny', 'scss', 'index.scss'));
   const shop = workshop(root);
-  try {
-    await assert.rejects(
-      shop.build(),
-      (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
-    );
-    assert.equal(existsSync(shop.dir), false);
-  } finally {
-    await shop.close();
-  }
+  await assert.rejects(
+    shop.build(),
+    (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
+  );
+  assert.equal(existsSync(shop.dir), false);
 });
 
 test('the kitvas UI kit builds: every example is shown or skipped, none fails the bundle', async () => {
@@ -333,20 +283,14 @@ test('the kitvas UI kit builds: every example is shown or skipped, none fails th
     0,
   );
   const dir = join(tempDir('kitvas-catalog-'), 'kitvas-ui');
-  const tools = renderTools();
-  try {
-    const report = await buildCatalog({ kits, ...tools }, 'kitvas-ui', dir);
-    assert.deepEqual(report.errors, []);
-    assert.equal(report.built, true);
-    assert.equal(report.shown.length + report.skipped.length, total);
-    assert.ok(report.shown.length >= 47, `shown: ${report.shown.length}`);
-    // The first example of an overlay component is shown too.
-    assert.ok(report.shown.includes('Dialog.1'));
-    assert.ok(existsSync(join(dir, CATALOG_PAGE)));
-  } finally {
-    await tools.bundler.dispose();
-    await tools.styles.dispose();
-  }
+  const report = await buildCatalog({ kits, ...tools }, 'kitvas-ui', dir);
+  assert.deepEqual(report.errors, []);
+  assert.equal(report.built, true);
+  assert.equal(report.shown.length + report.skipped.length, total);
+  assert.ok(report.shown.length >= 47, `shown: ${report.shown.length}`);
+  // The first example of an overlay component is shown too.
+  assert.ok(report.shown.includes('Dialog.1'));
+  assert.ok(existsSync(join(dir, CATALOG_PAGE)));
 });
 
 /** Changes the kit.json of the tiny copy under `root`. */
@@ -405,15 +349,11 @@ test('an example that names a helper gets it from the kit', async () => {
       },
     ]),
   );
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.errors, []);
-    assert.deepEqual(report.shown, ['Button.1']);
-    // The entry takes the helper out of the kit's exports, as it takes the components.
-    assert.match(shop.read('js', 'index.js'), /\{[^{}]*\bformatLabel\b[^{}]*\}\s*=\s*[\w$]+;/);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.shown, ['Button.1']);
+  // The entry takes the helper out of the kit's exports, as it takes the components.
+  assert.match(shop.read('js', 'index.js'), /\{[^{}]*\bformatLabel\b[^{}]*\}\s*=\s*[\w$]+;/);
 });
 
 test("an example that names an icon of the kit's package imports it from the package", async () => {
@@ -435,17 +375,13 @@ test("an example that names an icon of the kit's package imports it from the pac
   });
   const shop = workshop(root);
   glyphPackage(shop.dir);
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.errors, []);
-    assert.deepEqual(report.shown, ['Button.1']);
-    const js = shop.read('js', 'index.js');
-    assert.ok(js.includes('gear-glyph-drawn'));
-    // Imported by name: the package's other icons stay out of the bundle.
-    assert.equal(js.includes('spare-glyph-drawn'), false);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(report.shown, ['Button.1']);
+  const js = shop.read('js', 'index.js');
+  assert.ok(js.includes('gear-glyph-drawn'));
+  // Imported by name: the package's other icons stay out of the bundle.
+  assert.equal(js.includes('spare-glyph-drawn'), false);
 });
 
 test('a kit with no icon package keeps unknownImport', async () => {
@@ -465,15 +401,11 @@ test('a kit with no icon package keeps unknownImport', async () => {
     },
   ]);
   const shop = workshop(root);
-  try {
-    await assert.rejects(
-      shop.build(),
-      (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
-    );
-    assert.equal(existsSync(shop.dir), false);
-  } finally {
-    await shop.close();
-  }
+  await assert.rejects(
+    shop.build(),
+    (error: unknown) => error instanceof KitvasError && error.code === 'KIT_INVALID',
+  );
+  assert.equal(existsSync(shop.dir), false);
 });
 
 // The catalog page in a theme (ADR 0083, ADR 0106), read in a real browser. Skips without one.
@@ -592,55 +524,43 @@ test('the catalog page shows the example in the theme its address names', {
   const browser = await browserOnce();
   if (browser === undefined) return t.skip(NO_BROWSER);
   const shop = workshop(themedKit());
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.errors, []);
-    // The theme's values, its attributes on both elements, and its provider props.
-    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dark'), {
-      example: 'shown',
-      opt: 'dark',
-      root: 'dark',
-      body: 'dark',
-      ink: DARK_INK,
-      mode: 'dark',
-    });
-    // The same page with no theme in its address shows the default.
-    assert.deepEqual(await look(browser, report.path, '?example=Button.1'), LIGHT);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.errors, []);
+  // The theme's values, its attributes on both elements, and its provider props.
+  assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dark'), {
+    example: 'shown',
+    opt: 'dark',
+    root: 'dark',
+    body: 'dark',
+    ink: DARK_INK,
+    mode: 'dark',
+  });
+  // The same page with no theme in its address shows the default.
+  assert.deepEqual(await look(browser, report.path, '?example=Button.1'), LIGHT);
 });
 
 test('an id the kit lacks shows the default theme', { timeout: BROWSER_MS }, async (t) => {
   const browser = await browserOnce();
   if (browser === undefined) return t.skip(NO_BROWSER);
   const shop = workshop(themedKit());
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.errors, []);
-    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=sepia'), LIGHT);
-    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=light'), LIGHT);
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.errors, []);
+  assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=sepia'), LIGHT);
+  assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=light'), LIGHT);
 });
 
 test("a theme's provider props reach the example", { timeout: BROWSER_MS }, async (t) => {
   const browser = await browserOnce();
   if (browser === undefined) return t.skip(NO_BROWSER);
   const shop = workshop(themedKit());
-  try {
-    const report = await shop.build();
-    assert.deepEqual(report.errors, []);
-    // `dim` has no token file and no attributes: only its provider props tell it from the default.
-    assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dim'), {
-      ...LIGHT,
-      opt: 'dim',
-      mode: 'dim',
-    });
-    const dark = await look(browser, report.path, '?example=Button.1&opt-theme=dark');
-    assert.equal(dark.mode, 'dark');
-  } finally {
-    await shop.close();
-  }
+  const report = await shop.build();
+  assert.deepEqual(report.errors, []);
+  // `dim` has no token file and no attributes: only its provider props tell it from the default.
+  assert.deepEqual(await look(browser, report.path, '?example=Button.1&opt-theme=dim'), {
+    ...LIGHT,
+    opt: 'dim',
+    mode: 'dim',
+  });
+  const dark = await look(browser, report.path, '?example=Button.1&opt-theme=dark');
+  assert.equal(dark.mode, 'dark');
 });

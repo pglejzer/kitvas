@@ -20,6 +20,13 @@ export const OPEN_MARK = 'data-kv-open';
  */
 export const EVENT_MARK = 'data-kv-event';
 /**
+ * The attribute on a component a run of the package opens by calling a method of a service whose
+ * stream feeds it, in a compiled kit's mount; its value is JSON: the service (`name`, `from`), the
+ * method, what it is given (`given`: the text, or an object whose members hold the text or the
+ * component's own element) and the example's text.
+ */
+export const FEED_MARK = 'data-kv-feed';
+/**
  * The attribute on what a component passes into a nested one (a Vue slot's content, what Angular
  * projects); its value is the name of the component that passes it.
  */
@@ -40,6 +47,25 @@ export const EXAMPLE_MARK = 'data-kv-example';
  * page: no original and no state holds it.
  */
 export const OPENED_MARK = 'data-kv-opened';
+
+/**
+ * The frame an original and its copy stand in, whatever a project's styles or a package's code put
+ * on the page itself (a lock on the body that takes its padding or its overflow): every element
+ * `around` the examples is a plain block with no box and no ground of its own, and the `body` keeps
+ * the frame's 16 px. What a component inherits (font, colour, custom properties) is untouched.
+ */
+export const pinnedFrame = (around: string, body: string): string => `
+${around} {
+  display: block !important; position: static !important; float: none !important;
+  width: auto !important; min-width: 0 !important; max-width: none !important;
+  height: auto !important; min-height: 0 !important; max-height: none !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important;
+  overflow: visible !important; scrollbar-gutter: auto !important;
+  transform: none !important; columns: auto !important; contain: none !important;
+  background: none !important;
+}
+${body} { padding: 16px !important; }
+`;
 
 export type OriginalStyle = {
   css: string;

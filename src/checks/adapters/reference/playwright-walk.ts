@@ -21,6 +21,7 @@ import {
   endStates,
   focusControl,
   hovered,
+  MOTION_OFF,
   prepareStates,
   type StatesWindow,
 } from '../facts/playwright-states.ts';
@@ -190,6 +191,8 @@ async function walkControl(page: Page, { key, within }: Example, at: number): Pr
     await page.mouse.up();
     await page.evaluate(holdClicks, false);
     await page.evaluate(blurAll);
+    // What the blur closes finishes a frame later: focus is given on what it ended in.
+    await page.evaluate(settle);
   }
   await page.keyboard.press('Shift');
   await page.evaluate(focusControl, at);
@@ -279,7 +282,12 @@ async function walkExample(page: Page, example: Example, cap: number): Promise<b
     await page.evaluate(blurWithin, within);
     await page.evaluate(settle);
     if (!(await page.evaluate(beginExample, { key, selector }))) return true;
-    const count = await page.evaluate(prepareStates, { selector, cap, id: STYLE_ID });
+    const count = await page.evaluate(prepareStates, {
+      selector,
+      cap,
+      id: STYLE_ID,
+      motion: MOTION_OFF,
+    });
     for (let at = 0; at < count; at += 1) {
       if (!(await walkControl(page, example, at))) return false;
     }

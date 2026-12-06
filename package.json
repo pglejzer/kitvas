@@ -12,8 +12,8 @@
     "kitvas": "bin/kitvas.ts"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.ts\"",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=80 \"test/**/*.test.ts\"",
+    "test": "node --test --test-force-exit \"test/**/*.test.ts\"",
+    "test:coverage": "node --test --test-force-exit --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=80 \"test/**/*.test.ts\"",
     "lint": "biome check .",
     "format": "biome check --write .",
     "adr": "node scripts/adr-index.ts",

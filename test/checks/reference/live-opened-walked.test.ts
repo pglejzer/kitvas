@@ -14,6 +14,7 @@ import { createPlaywrightBrowser } from '../../../src/checks/adapters/browser/pl
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
 import {
   FOCUS_MARK,
+  OPEN_MARK,
   OPENED_MARK,
   PRESS_MARK,
   SCOPE_MARK,
@@ -53,6 +54,13 @@ function pressed(key: string, name: string, [by, attribute]: [string, string]): 
  * press opens, and a third list whose panel the run finds by its class.
  */
 const EXAMPLES: ReferenceExample[] = [
+  // At rest, first: its code locks the page as it starts, and never lets go.
+  {
+    key: 'TinyLock.1',
+    markup: `<wd-lock ${SCOPE_MARK}="TinyLock"></wd-lock>`,
+    imports: [{ name: 'TinyLock', from: PANELS_ENTRIES[0] ?? '' }],
+    reads: [],
+  },
   pressed('TinyList.1', 'TinyList', ['TinyListTrigger', 'wdListFor']),
   pressed('TinyMenu.1', 'TinyMenu', ['TinyMenuTrigger', 'wdMenuFor']),
   pressed('TinyList.2', 'TinyList', ['TinyListTrigger', 'wdListFor']),
@@ -62,6 +70,32 @@ const EXAMPLES: ReferenceExample[] = [
     ...pressed('TinyList.3', 'TinyList', ['TinyListTrigger', 'wdListFor']),
     markup: `<button wdListFor [wdListFor]="kvOpened" ${PRESS_MARK}></button><wd-list #kvOpened></wd-list>`,
   },
+  // A part its opener's panel holds, with no element of the opener's own: marked in the example.
+  {
+    key: 'TinyNote.1',
+    markup: `<button wdHolderFor [wdHolderFor]="kvOpened" ${PRESS_MARK}></button><wd-holder #kvOpened><wd-note ${SCOPE_MARK}="TinyNote"></wd-note></wd-holder>`,
+    imports: ['TinyNote', 'TinyHolderTrigger', 'TinyHolder'].map((name) => ({
+      name,
+      from: PANELS_ENTRIES[0] ?? '',
+    })),
+    reads: [],
+  },
+  // At rest, a field whose focus opens its panel and whose blur closes it a frame later.
+  {
+    key: 'TinyDrawer.1',
+    markup: `<wd-drawer ${SCOPE_MARK}="TinyDrawer"></wd-drawer>`,
+    imports: [{ name: 'TinyDrawer', from: PANELS_ENTRIES[0] ?? '' }],
+    reads: [],
+  },
+  // Opened in their own element by their own method, then closed by their own code during the walk.
+  ...['TinyFlyout', 'TinyNotice'].map(
+    (name): ReferenceExample => ({
+      key: `${name}.1`,
+      markup: `<wd-${name.slice('Tiny'.length).toLowerCase()} ${OPEN_MARK}="show" ${SCOPE_MARK}="${name}"></wd-${name.slice('Tiny'.length).toLowerCase()}>`,
+      imports: [{ name, from: PANELS_ENTRIES[0] ?? '' }],
+      reads: [],
+    }),
+  ),
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -197,6 +231,7 @@ test("an opened example is walked in the page's flow, as the judge's page holds 
   // wide as the page's content, inside the frame's 16 px on each side. A list that closes on a
   // click outside it stays open through each press, and the backdrop its code drew does not take
   // the pointer once the list stands in the flow under it: every state of both windows is kept.
+  // The lock an example before it left on the page moves none of that frame.
   assert.deepEqual(written(ran, 'TinyList.1', 'width'), ['1248', '1248', '358', '358']);
 });
 
@@ -229,4 +264,44 @@ test('a part found by its class is read on the element its opening drew, never o
     ],
   );
   for (const each of states) assert.doesNotMatch(each.html, /wd-tip/);
+});
+
+// Failed while each read looked the root up again: the walk had moved the part to the end of the
+// page, so the read took the part's own element for a root, then the holder's panel around it, and
+// kept that focusable panel as a rest of its own.
+test("a part in its opener's panel is read as that part at every read: the panel is never a rest", async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, states = [] } = drawn(ran, 'TinyNote.1');
+  assert.match(html, new RegExp(`^<wd-note\\b[^>]*\\s${SCOPE_MARK}="TinyNote"`));
+  assert.doesNotMatch(html, /wd-holder__panel/);
+  assert.deepEqual(states, []);
+});
+
+// Failed while focus came right after the blur: the blur's close, a frame later, hid the panel the
+// focus had opened, and the kept focus state showed it closed.
+test("the walk gives focus once the blur's close is done: the kept focus state holds the panel open", async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { states = [] } = drawn(ran, 'TinyDrawer.1');
+  for (const width of [1280, 390]) {
+    const focus = states.find((each) => each.state === 'focus' && each.width === width);
+    assert.ok(focus, `a focus state was kept at ${width}`);
+    assert.doesNotMatch(focus.html, /\bhidden\b/, `the panel is open at ${width}`);
+  }
+});
+
+// Failed while the walk, having stood an opened element at the end of the page, read it there as
+// what its code moved out of itself: once its code closed it, the empty element was kept as a rest
+// in each window, and the judge read the original closed.
+test('an opened example its own code closes during the walk is left unwalked: its original is what opening drew', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+  for (const key of ['TinyFlyout.1', 'TinyNotice.1']) {
+    const one = drawn(ran, key);
+    assert.doesNotMatch(one.html, /\bhidden\b/, `${key} is drawn open`);
+    assert.equal(one.states, undefined, `${key} keeps no state`);
+  }
 });

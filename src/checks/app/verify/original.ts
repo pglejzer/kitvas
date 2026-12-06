@@ -270,8 +270,10 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       // page never shows them (C6).
       const scripted = new Set<string>();
       let partial: string[] = [];
-      // An original that draws nothing where it stands has nothing to compare: advice, not a fault.
+      // An original that draws nothing at any width has nothing to compare: advice, not a fault.
+      // At a width where it draws nothing and at others it does, only those others are compared.
       let empty = false;
+      let drew = false;
       try {
         for (const width of widths) {
           const shot = (side: 'copy' | 'original') =>
@@ -288,8 +290,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
           });
           if (theirs.state === 'empty') {
             empty = true;
-            break;
+            continue;
           }
+          drew = true;
           if (theirs.state === 'failed') throw new Error(theirs.error);
           partial = needsBuild(scan, theirs.unread);
           if (partial.length > 0) break;
@@ -350,7 +353,11 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
               params: { key, count: more },
             });
           }
-          const score = lookScore(theirs.pixels, quiet(theirs.pixels, mine.pixels, ORIGINAL_NOISE));
+          // A picture of no area shows nothing: the layers hold what differs.
+          const score =
+            theirs.pixels.width < 1 || mine.pixels.width < 1
+              ? { score: 100, size: 100, colour: 100, structure: 100 }
+              : lookScore(theirs.pixels, quiet(theirs.pixels, mine.pixels, ORIGINAL_NOISE));
           if (score.score < ORIGINAL_LINE) {
             here.push({
               step: 'original',
@@ -385,7 +392,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         });
         continue;
       }
-      if (empty) {
+      if (empty && !drew) {
         found.push({
           step: 'original',
           path: at,

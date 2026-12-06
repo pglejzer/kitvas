@@ -11,6 +11,7 @@
 
 import { FOCUS_STOP_CAP, type FocusStop } from '../../domain/page/facts.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
+import { MOTION_OFF } from './playwright-states.ts';
 
 type Page = import('playwright-core').Page;
 
@@ -57,11 +58,10 @@ export type StopRead =
  * element (and of its parent and grandparent) kept, and focus put on a still element at the top of
  * the body, so the first Tab goes to the first stop of the page whatever had focus before.
  */
-export function prepareFocus(selector: string): void {
+export function prepareFocus({ selector, motion }: { selector: string; motion: string }): void {
   const scope = window as unknown as FocusWindow;
   const style = document.createElement('style');
-  style.textContent =
-    '*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}';
+  style.textContent = motion;
   document.head.append(style);
   const start = document.createElement('span');
   start.tabIndex = -1;
@@ -364,7 +364,7 @@ async function pixelsChanged(page: Page, [x, y, width, height]: Clip): Promise<b
 export async function focusWalk(page: Page): Promise<FocusStop[]> {
   const stops: FocusStop[] = [];
   try {
-    await page.evaluate(prepareFocus, FOCUSABLE);
+    await page.evaluate(prepareFocus, { selector: FOCUSABLE, motion: MOTION_OFF });
     for (let press = 0; press < FOCUS_STOP_CAP; press += 1) {
       await page.keyboard.press('Tab');
       const read = await page.evaluate(readStop, RING_MARGIN);

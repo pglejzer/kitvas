@@ -187,6 +187,32 @@ test('an example held whole is its original as the run stood it, with no frame, 
   assert.deepEqual(drawn?.('Button', 0), { html: drawnHtml('Button', 'Primary'), values: {} });
 });
 
+// Failed while the record kept only `whole`: the compiler never heard the run stood the example
+// as its mount's `held` gives it, and its copy stood otherwise than the original.
+test('an example the run stood again as its mount holds it says so in the record, read back, and to the compiler', () => {
+  const run = rowHeldWhole();
+  if (run.state !== 'ran') throw new Error('drawAll always runs');
+  const examples = run.examples.map((each) =>
+    each.key === 'Row.1' && each.state === 'drawn' ? { ...each, held: true as const } : each,
+  );
+  const { compiled, record } = withReference(kit(), { ...run, examples }, NOTHING_KEPT);
+  const markup = exampleIn(kit(), 'Row', 0).mount.markup;
+  assert.deepEqual(record?.examples['Row.1'], {
+    by: 'package',
+    markup,
+    values: {},
+    whole: true,
+    held: true,
+  });
+  assert.deepEqual(parseReference(`${JSON.stringify(record, null, 2)}\n`), record);
+  assert.deepEqual(drawnOf(compiled, record)?.('Row', 0), {
+    html: ROW_STAND,
+    values: {},
+    whole: true,
+    held: true,
+  });
+});
+
 test("an example the compiler could not draw gets the package's render and is compared", () => {
   assert.equal(exampleIn(kit(), 'Chip', 0).original, null);
   const { compiled } = withReference(kit(), drawAll(kit()), NOTHING_KEPT);

@@ -7,8 +7,13 @@
 // closed on a click outside it, and its panel holds two options: the package's own code marks an
 // option from a press until it loses focus, writes on it where it lies then and how wide its list
 // is, and draws a tip at the start of the page, in a layer of its own, while the pointer is on it.
-// A trigger takes what it opened off the page as it ends. A sheet its input shows moves its panel
-// to the end of the page as its view starts.
+// A drawer, at rest, is a field whose focus opens its panel and whose blur closes it a frame later.
+// A holder's panel, a focusable dialog, holds what its example puts in it: a note, a part with no
+// element of the holder's own. A trigger takes what it opened off the page as it ends. A sheet its input shows moves its panel
+// to the end of the page as its view starts. A flyout and a notice open in their own element by their
+// own method, and close by themselves: the flyout on a resize of the window after it opened, the
+// notice on a timer.
+// A lock, at rest, takes the page's frame as it starts.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -45,6 +50,36 @@ const opened = (
     template: '<ng-template>${part}</ng-template>',
     isInline: true,
     styles: ['${tag} { display: none; }'],
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}`;
+
+/**
+ * A component of `tag` that its own method `show` opens in its own element, its panel of two
+ * buttons, and that closes itself as `closes` says.
+ */
+const selfClosing = (
+  name: string,
+  tag: string,
+  closes: string,
+  version: string,
+): string => `class ${name} {
+  element = inject(ElementRef);
+  show() {
+    const panel = this.element.nativeElement.querySelector('.${tag}__panel');
+    panel.hidden = false;
+    ${closes}
+  }
+  ${factory(name, version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: ${name},
+    isStandalone: true,
+    selector: '${tag}',
+    ngImport: i0,
+    template: '<div class="${tag}__panel" hidden><button type="button">One</button><button type="button">Two</button></div>',
+    isInline: true,
     encapsulation: i0.ViewEncapsulation.None,
   });
 }`;
@@ -170,6 +205,66 @@ ${opened('TinyList', 'wd-list', '<div class="wd-list__panel"><button type="butto
 
 ${trigger('TinyListTrigger', '[wdListFor]', ['wdListFor', 'list'], ['click', false], version)}
 
+${opened('TinyHolder', 'wd-holder', '<div class="wd-holder__panel" role="dialog" tabindex="-1"><ng-content></ng-content></div>', version)}
+
+${trigger('TinyHolderTrigger', '[wdHolderFor]', ['wdHolderFor', 'holder'], ['click', false], version)}
+
+class TinyNote {
+  ${factory('TinyNote', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyNote,
+    isStandalone: true,
+    selector: 'wd-note',
+    ngImport: i0,
+    template: 'Note',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
+class TinyDrawer {
+  open = false;
+  element = inject(ElementRef);
+  ngAfterViewInit() {
+    // As a package whose field opens its panel on focus and closes it on blur: the blur hides the
+    // panel, and the close finishes two frames later by hiding it again whenever it is open, which
+    // undoes a focus that came between.
+    const root = this.element.nativeElement;
+    const field = root.querySelector('input');
+    const panel = root.querySelector('.wd-drawer__panel');
+    field.addEventListener('focus', () => {
+      this.open = true;
+      panel.hidden = false;
+    });
+    field.addEventListener('blur', () => {
+      panel.hidden = true;
+      // The leave starts a frame on and ends a frame after: later than the next key and focus the
+      // walk gives, sooner than the page settles.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!this.open) return;
+          this.open = false;
+          panel.hidden = true;
+        }),
+      );
+    });
+  }
+  ${factory('TinyDrawer', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyDrawer,
+    isStandalone: true,
+    selector: 'wd-drawer',
+    ngImport: i0,
+    template: '<input type="text"><div class="wd-drawer__panel" hidden>Pick</div>',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
 class TinySheet {
   shown = false;
   element = inject(ElementRef);
@@ -192,7 +287,33 @@ class TinySheet {
   });
 }
 
-export { TinyClock, TinyClockField, TinyList, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinySheet, TinyTip, TinyTipTrigger };
+${selfClosing('TinyFlyout', 'wd-flyout', "requestAnimationFrame(() => window.addEventListener('resize', () => { panel.hidden = true; }, { once: true }));", version)}
+
+${selfClosing('TinyNotice', 'wd-notice', 'setTimeout(() => { panel.hidden = true; }, 400);', version)}
+
+class TinyLock {
+  constructor() {
+    // As a package whose modal locks the page when it starts and never lets go: a class on the body
+    // that takes its padding and its overflow, and a margin on the page itself.
+    document.body.classList.add('wd-locked');
+    document.documentElement.style.margin = '4px';
+  }
+  ${factory('TinyLock', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinyLock,
+    isStandalone: true,
+    selector: 'wd-lock',
+    ngImport: i0,
+    template: 'Locked',
+    isInline: true,
+    styles: ['.wd-locked { padding-right: 0; overflow: hidden; }'],
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
+export { TinyClock, TinyClockField, TinyDrawer, TinyFlyout, TinyHolder, TinyHolderTrigger, TinyList, TinyLock, TinyNote, TinyNotice, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinySheet, TinyTip, TinyTipTrigger };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

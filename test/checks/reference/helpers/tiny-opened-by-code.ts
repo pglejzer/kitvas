@@ -19,7 +19,8 @@
 // parts whose own code answers a person: a lamp marks itself while it has focus, a rail hands the
 // focus its own element is given to the action inside it, and a key marks itself from a press until
 // it loses focus, and writes on a press what the page shows of its frame, of the face of its text
-// and where it lies. A flip keeps what a press does until the next press.
+// and where it lies. A flip keeps what a press does until the next press. A knob stands out of flow,
+// as high as the frame it stands in, which is only as high as the text it holds.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -670,7 +671,27 @@ class TinyWake {
   )}
 }
 
-export { TinyBand, TinyBlind, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyFlip, TinyGrid, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinySlats, TinyStage, TinyStages, TinySteps, TinyStrip, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };
+class TinyFrame {
+  ${declared(
+    'TinyFrame',
+    version,
+    'wd-frame',
+    '<ng-content></ng-content>',
+    "\n    host: { styleAttribute: 'display: flex; position: relative' },",
+  )}
+}
+
+class TinyKnob {
+  ${declared(
+    'TinyKnob',
+    version,
+    'wd-knob',
+    '',
+    "\n    host: { styleAttribute: 'position: absolute; width: 4px; height: 100%' },",
+  )}
+}
+
+export { TinyBand, TinyBlind, TinyBook, TinyCard, TinyCell, TinyChip, TinyChoices, TinyColumn, TinyDay, TinyDeck, TinyField, TinyFlip, TinyFrame, TinyGrid, TinyKnob, TinyInput, TinyKey, TinyLamp, TinyMonth, TinyNav, TinyNavLink, TinyNavPanel, TinyPage, TinyPicker, TinyPickerField, TinyPickerPanel, TinyRack, TinyRail, TinyShade, TinySlats, TinyStage, TinyStages, TinySteps, TinyStrip, TinyTab, TinyTabLabel, TinyTile, TinyToastShell, TinyToastText, TinyToaster, TinyVeil, TinyVeils, TinyWake };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

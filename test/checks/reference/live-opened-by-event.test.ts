@@ -1,7 +1,8 @@
 // The reference run of a component a person's event opens, with the real bundler and a real
 // browser: marked with its method and the event mark, the method is given an event made on the
 // component's own element, and what it drew inside that element alone is the original, the root
-// with it, without the run's marks. Marked with the method alone, it is given nothing. Needs
+// with it, without the run's marks; compared with a number, that event stands above it. Marked with
+// the method alone, it is given nothing. Needs
 // Chrome, Edge or Chromium; skips when none starts.
 
 import assert from 'node:assert/strict';
@@ -37,6 +38,12 @@ const bubble = (key: string, marks: string): ReferenceExample => ({
 const EXAMPLES: ReferenceExample[] = [
   bubble('TinyBubble.1', `${OPEN_MARK}="show" ${EVENT_MARK}`),
   bubble('TinyBubble.2', `${OPEN_MARK}="show"`),
+  {
+    key: 'TinyRise.1',
+    markup: `<wd-rise ${OPEN_MARK}="check" ${EVENT_MARK} ${SCOPE_MARK}="TinyRise"></wd-rise>`,
+    imports: [{ name: 'TinyRise', from: BUBBLES_ENTRIES[0] ?? '' }],
+    reads: [{ member: 'render', fields: [], args: null, as: 'render' }],
+  },
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -118,6 +125,18 @@ test('a root its opening drew inside is read where the walk stood it: no rest of
   const one = found(ran, 'TinyBubble.1');
   if (one.state !== 'drawn') assert.fail(`TinyBubble.1 was refused: ${one.why}`);
   assert.deepEqual(one.states, []);
+});
+
+// Failed while the event the run made stood for no number: the button's method compared it with
+// its threshold, drew nothing, and the example was refused.
+test('a method marked with the event that compares a number with its threshold is given one above it', async (t) => {
+  const ran = await live(t);
+  if (!ran) return;
+
+  const one = found(ran, 'TinyRise.1');
+  if (one.state !== 'drawn') assert.fail(`TinyRise.1 was refused: ${one.why}`);
+  assert.match(one.html, /<button class="wd-rise__up">Up<\/button>/);
+  assert.deepEqual(one.values, { render: true });
 });
 
 test('a method marked without the event is given nothing', async (t) => {

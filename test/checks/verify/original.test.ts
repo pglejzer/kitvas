@@ -202,6 +202,53 @@ test('an original that draws nothing where it stands is not compared, with its r
   assert.equal(measure.asked.length, 1, 'the copy is not measured');
 });
 
+test('two measures with layers and no picture are held to their layers only', async () => {
+  const none = { width: 0, height: 0, data: new Uint8Array() };
+  const { result } = await run({ measure: fakeMeasure(() => measured({ pixels: none })) });
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(
+    result.originals.map((entry) => entry.score),
+    [100],
+  );
+});
+
+const WITH_BREAKPOINT = {
+  'src/button.css': {
+    ok: true,
+    css: '.btn { padding: 4px; }\n@media (max-width: 600px) { .btn { display: none; } }',
+  },
+} as const;
+
+test('an original that draws nothing at one width is compared at the widths where it draws', async () => {
+  for (const hidden of [390, 1280]) {
+    const { result } = await run({
+      styles: WITH_BREAKPOINT,
+      measure: fakeMeasure((input) =>
+        input.search === '' && input.width === hidden ? DRAWS_NOTHING : measured({}),
+      ),
+    });
+    assert.equal(result.state, 'passed', `hidden at ${hidden}`);
+    assert.deepEqual(result.issues, [], `hidden at ${hidden}`);
+    assert.deepEqual(
+      result.originals.map((entry) => entry.width),
+      [1280, 390].filter((width) => width !== hidden),
+    );
+  }
+});
+
+test('an original that draws at no width is not compared', async () => {
+  const { result } = await run({
+    styles: WITH_BREAKPOINT,
+    measure: fakeMeasure((input) => (input.search === '' ? DRAWS_NOTHING : measured({}))),
+  });
+  assert.deepEqual(
+    result.issues.map((issue) => issue.key),
+    ['kitIssue.originalNotCompared'],
+  );
+  assert.deepEqual(result.originals, []);
+});
+
 test('a copy that draws nothing beside an original that draws is a failure, not advice', async () => {
   const { result } = await run({
     measure: fakeMeasure((input) => (input.search === '' ? measured({}) : DRAWS_NOTHING)),

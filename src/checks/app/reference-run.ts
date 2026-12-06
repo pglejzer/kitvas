@@ -11,6 +11,7 @@ import {
   type ProjectStyles,
 } from '../../render/index.ts';
 import { KitvasError, packageDirFrom, referenceDir, z } from '../../shared/index.ts';
+import { pinnedFrame } from '../domain/kit/original-page.ts';
 import type { Browser } from '../ports/browser.ts';
 import { CONTROLS_MAX, DESKTOP, HEIGHT, PHONE } from './verify/original.ts';
 
@@ -43,10 +44,13 @@ const GIVEN: Record<ReferenceRequest['technology'], string[]> = {
 /** The page run without its walk: from the blank page to every example at rest, and the openings. */
 const RUN_MS = 60_000;
 /**
- * The walk of the examples that stand at rest and of each one opened (ADR 0129), each as the judge
- * walks an original: an example this time does not reach is not walked, and the judge says so of it.
+ * The walk's time for each example in each window (ADR 0129), each walked as the judge walks an
+ * original: the walk of a kit has its examples' shares, so a larger kit has more time. An example
+ * that time does not reach is not walked, and the judge says so of it. One takes a fraction of it.
  */
-const WALK_MS = 300_000;
+const WALK_SHARE_MS = 5000;
+/** The windows the judge reads an original in. */
+const WINDOWS = [DESKTOP, PHONE].map((width) => ({ width, height: HEIGHT }));
 const ENTRY = 'reference.ts';
 /** The global function the bundle leaves in the page. */
 const CALL = 'kitvasReference';
@@ -77,6 +81,7 @@ const DrawnSchema = z.union([
     html: z.string(),
     values: z.record(z.string(), z.json()),
     whole: z.literal(true).optional(),
+    held: z.literal(true).optional(),
     states: z
       .array(
         z.strictObject({
@@ -180,8 +185,9 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
     // An empty sheet adds nothing, and the page refuses a style of no text.
     if (sheet.css.trim() !== '') css.push(sheet.css);
   }
-  // The frame the judge's pages have, last as there: what the walk keeps is drawn where it is read.
-  css.push(CATALOG_BODY_RULE);
+  // The frame the judge's pages have, last as there, held as firmly: what the walk keeps is drawn
+  // where it is read, whatever the package's code puts on the page.
+  css.push(CATALOG_BODY_RULE, pinnedFrame('html, body', 'body'));
 
   const workingDir = referenceDir(project);
   // The bundler finds the project's packages from this folder, and a person may have deleted it.
@@ -210,8 +216,8 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
       // In each window the judge reads an original in: a state the code sizes by it differs there.
       walk: {
         controls: CONTROLS_MAX,
-        ms: WALK_MS,
-        windows: [DESKTOP, PHONE].map((width) => ({ width, height: HEIGHT })),
+        ms: WALK_SHARE_MS * request.examples.length * WINDOWS.length,
+        windows: WINDOWS,
       },
     });
     if (report.state === 'late') return notRun(WHY.late);

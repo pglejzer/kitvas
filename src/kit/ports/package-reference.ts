@@ -52,8 +52,9 @@ export type ReferenceState = {
 /**
  * An example the package drew, with each value it could read, or the package's reason it did not.
  * `whole`: the part draws nothing where it stands, or has no element there, so `html` is the whole
- * stand, the parts the run stood it in with it. `states`: only for an example the run walked;
- * empty when its code sets no state.
+ * stand, the parts the run stood it in with it; `held`: the run stood it as its `held` gives it, as
+ * it drew no area where it stood first. `states`: only for an example the run walked; empty when
+ * its code sets no state.
  */
 export type ReferenceDrawn =
   | {
@@ -62,6 +63,7 @@ export type ReferenceDrawn =
       html: string;
       values: Record<string, unknown>;
       whole?: true | undefined;
+      held?: true | undefined;
       states?: ReferenceState[] | undefined;
     }
   | { key: string; state: 'refused'; why: string };

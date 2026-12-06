@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
+import { pinnedFrame } from '../../../src/checks/domain/kit/original-page.ts';
 import type { Browser, BrowserSession, PageRun, PageRunReport } from '../../../src/checks/index.ts';
 import type {
   ReferenceDrawn,
@@ -59,6 +60,9 @@ const EXAMPLES: ReferenceExample[] = [
     reads: [],
   },
 ];
+
+/** The frame the judge's pages have, last on the page: what a package's code puts there moves none of it. */
+const FRAME = [CATALOG_BODY_RULE, pinnedFrame('html, body', 'body')];
 
 const request = (project = PROJECT): ReferenceRequest => ({
   project,
@@ -359,8 +363,9 @@ test("the kit's sheets reach the page before the script, compiled as an original
     asked.styles.map((file) => ({ project: asked.project, file })),
   );
   // The page gets the compiled texts as its styles, which it adds before the script, and the frame
-  // the judge's pages have last; it stands in the run's folder, where the files the styles name load.
-  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', '/* src/base.css */', CATALOG_BODY_RULE]);
+  // the judge's pages have last, pinned as there; it stands in the run's folder, where the files the
+  // styles name load.
+  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', '/* src/base.css */', ...FRAME]);
   assert.equal(runs[0]?.script, BUNDLE_JS);
   assert.equal(runs[0]?.dir, referenceDir(asked.project));
 });
@@ -371,7 +376,7 @@ test('a sheet of the kit with nothing in it is not handed to the page', async ()
   });
   await referenceRun(deps, request());
   // Failed while the page was handed it: it refused a style of no text, and the run stopped.
-  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', CATALOG_BODY_RULE]);
+  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', ...FRAME]);
 });
 
 test("a sheet of the kit that does not compile is the run's reason, and the browser is never opened", async () => {
@@ -464,20 +469,25 @@ test('an example the page held whole comes back held whole', async () => {
   assert.deepEqual(run.examples[2], whole);
 });
 
-test('the page is asked to walk each example as the judge walks a page: four controls, in five minutes more', async () => {
+// Failed while the walk had five minutes whatever the kit: a kit of a few hundred examples ran out
+// of it in its last window, and the examples at its end were read there at rest only.
+test('the page is asked to walk each example as the judge walks a page: four controls, five seconds for each example in each window', async () => {
   const { deps, runs } = shop();
 
   await referenceRun(deps, request());
+  await referenceRun(deps, { ...request(), examples: [...EXAMPLES, ...EXAMPLES] });
 
   // In each window the judge reads an original in.
   assert.deepEqual(runs[0]?.walk, {
     controls: 4,
-    ms: 300_000,
+    ms: 3 * 2 * 5000,
     windows: [
       { width: 1280, height: 900 },
       { width: 390, height: 900 },
     ],
   });
+  // A kit with twice the examples has twice the time.
+  assert.equal(runs[1]?.walk?.ms, 6 * 2 * 5000);
   // The start and the end keep their own time.
   assert.equal(runs[0]?.timeoutMs, 60_000);
 });

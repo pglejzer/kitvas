@@ -4,6 +4,7 @@
 
 import {
   EVENT_MARK,
+  FEED_MARK,
   OPEN_MARK,
   OPENED_MARK,
   SCOPE_MARK,
@@ -12,7 +13,7 @@ import {
 /** The attributes the framework writes only for a person who debugs. */
 const DEBUG = 'ng-reflect-';
 /** The run's marks: how it opens an example, and what an example opened. */
-const RUN_MARKS = new Set([OPEN_MARK, EVENT_MARK, OPENED_MARK]);
+const RUN_MARKS = new Set([OPEN_MARK, EVENT_MARK, FEED_MARK, OPENED_MARK]);
 
 /**
  * The root's markup without the attributes written only for debugging and without the run's marks

@@ -358,6 +358,12 @@ test('a fixed root stands in the page', async (t) => {
         fixed,
         `<div id="root"><div class="bar-host">${bar}</div></div>`,
       ),
+      // A host that is an empty inline element: it has no size, and the fixed bar is its child.
+      writePage(
+        join(dir, 'inline.html'),
+        fixed,
+        `<div id="root"><span class="bar-inline">${bar}</span></div>`,
+      ),
     ];
     const header = async (page: string) =>
       (await measureOf(session, page)).frames[0]?.facts.nodes.find((node) => node.tag === 'header');
@@ -412,6 +418,68 @@ test('an element clipped to nothing is no part of the picture', async (t) => {
       const score = lookScore(plain.pixels, quiet(plain.pixels, anchored.pixels, ORIGINAL_NOISE));
       assert.equal(score.score, 100, `${kind}: ${JSON.stringify(score)}`);
     }
+  });
+});
+
+// Failed while focus came right after the blur: the close a frame later hid the panel the focus had
+// opened, and the focus frame read it closed.
+test("focus is given once the blur's close is done: the focus frame reads the panel open", async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const script = [
+      '<script>',
+      'const field = document.querySelector("input");',
+      'const panel = document.querySelector(".pick");',
+      'let open = false;',
+      'field.addEventListener("focus", () => { open = true; panel.hidden = false; });',
+      'field.addEventListener("blur", () => {',
+      '  panel.hidden = true;',
+      '  requestAnimationFrame(() => { if (open) { open = false; panel.hidden = true; } });',
+      '});',
+      '</script>',
+    ].join('\n');
+    const body = `<div id="root"><input type="text"><div class="pick" hidden>Pick</div></div>${script}`;
+    const report = await measureOf(
+      session,
+      writePage(join(dir, 'race.html'), '.pick { padding: 4px; }', body),
+    );
+    const nodes = (state: string) =>
+      report.frames.find((frame) => frame.state === state)?.facts.nodes.length;
+    const rest = nodes('rest') ?? 0;
+    assert.ok((nodes('focus') ?? 0) > rest, 'the panel stands in the focus frame');
+  });
+});
+
+// Failed while the page ended at the panel's border box: the shadow below it and beside it was
+// cut, the picture 85 x 47.
+test("a shadow at the page's own end is in the picture: the page reaches as far as the widened box", async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.panel { position: absolute; width: 85px; height: 47px; background: #e8e6ee; }',
+      '.low { top: 1500px; left: 20px; box-shadow: 0 8px 0 0 #3a3a8a; }',
+      '.edge { top: 40px; right: 0; box-shadow: 8px 0 0 0 #3a3a8a; }',
+    ].join('\n');
+    const low = await measureOf(
+      session,
+      writePage(join(dir, 'low.html'), css, '<div id="root"><div class="panel low"></div></div>'),
+    );
+    assert.deepEqual([low.pixels.width, low.pixels.height], [85, 55]);
+    const edge = await measureOf(
+      session,
+      writePage(join(dir, 'edge.html'), css, '<div id="root"><div class="panel edge"></div></div>'),
+    );
+    assert.deepEqual([edge.pixels.width, edge.pixels.height], [93, 47]);
+    // At the start edges the page has no room before the panel: the shadow is there all the same.
+    const start = await measureOf(
+      session,
+      writePage(
+        join(dir, 'start.html'),
+        '.panel { position: absolute; top: 0; left: 0; width: 85px; height: 47px; background: #e8e6ee; box-shadow: -8px -8px 0 0 #3a3a8a; }',
+        '<div id="root"><div class="panel"></div></div>',
+      ),
+    );
+    assert.deepEqual([start.pixels.width, start.pixels.height], [93, 55]);
   });
 });
 
@@ -476,6 +544,128 @@ test('what the code of an example moved out of the root to the end of the page i
     assert.ok(texts.includes('Moved'), `the moved panel is read: ${texts}`);
     assert.deepEqual([report.pixels.width, report.pixels.height], [160, 48]);
   });
+});
+
+// Failed while a picture was needed: an element with a width and no height drew "nothing", so a
+// layout spacer was never compared.
+test('an element with a box in one dimension only is walked and has no picture', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const spacer = (css: string, name: string) =>
+      writePage(
+        join(dir, `${name}.html`),
+        css,
+        '<div id="root"><div class="wd-spacer"></div></div>',
+      );
+    const boxOf = async (page: string) =>
+      (await measureOf(session, page)).frames[0]?.facts.nodes.find((node) => node.tag === 'div')
+        ?.box;
+    const full = await measureOf(session, spacer('.wd-spacer { display: block; }', 'full'));
+    assert.deepEqual([full.pixels.width, full.pixels.height], [0, 0]);
+    assert.deepEqual(
+      await boxOf(spacer('.wd-spacer { display: block; }', 'full')),
+      [16, 16, 1248, 0],
+    );
+    const fixed = '.wd-spacer { display: block; width: 120px; height: 0; }';
+    const wider = '.wd-spacer { display: block; width: 200px; height: 0; }';
+    const mine = await boxOf(spacer(fixed, 'mine'));
+    const theirs = await boxOf(spacer(wider, 'theirs'));
+    assert.deepEqual([mine?.[2], theirs?.[2]], [120, 200]);
+  });
+});
+
+// Failed while the count of the root's children came before the moved elements stood back: a root
+// the code emptied was told to be a page that rendered nothing.
+test('an element the code moved out of an empty root stands back before the root is judged empty', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.wd-sheet { display: block; width: 160px; height: 48px; background: #e8e6ee; font: 14px/20px Arial, sans-serif; }',
+      '.wd-frame { display: block; padding: 8px; }',
+    ].join('\n');
+    const scripts = {
+      one: [
+        "const sheet = document.createElement('div');",
+        "sheet.className = 'wd-sheet';",
+        "sheet.textContent = 'Moved';",
+        'document.body.append(sheet);',
+      ],
+      wrapped: [
+        "const frame = document.createElement('div');",
+        "frame.className = 'wd-frame';",
+        'frame.innerHTML = \'<div class="wd-sheet">Moved</div>\';',
+        'document.body.append(frame);',
+      ],
+    };
+    for (const [name, script] of Object.entries(scripts)) {
+      const body = ['<div id="root"></div>', '<script>', ...script, '</script>'].join('\n');
+      const report = await measureOf(session, writePage(join(dir, `${name}.html`), css, body));
+      const texts = report.frames[0]?.facts.nodes.map((node) => node.text?.characters) ?? [];
+      assert.ok(texts.includes('Moved'), `${name}: the moved element is read: ${texts}`);
+    }
+  });
+});
+
+// Failed while a fixed root with nothing in flow was stood in the page: its height came from an
+// auto-height parent, so it had no area and the page was told to draw nothing.
+test('a fixed root with nothing in flow keeps its fixed place', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css = [
+      '.wd-backdrop { position: fixed; inset: 0; width: 100%; height: 100%; background: #20304a; }',
+      '.wd-host { display: contents; }',
+    ].join('\n');
+    const bodies = {
+      direct: '<div id="root"><div class="wd-backdrop"></div></div>',
+      hosted: '<div id="root"><div class="wd-host"><div class="wd-backdrop"></div></div></div>',
+    };
+    for (const [name, body] of Object.entries(bodies)) {
+      const report = await measureOf(session, writePage(join(dir, `${name}.html`), css, body));
+      assert.deepEqual([report.pixels.width, report.pixels.height], [1280, 900], name);
+    }
+  });
+});
+
+// Failed while the roots and the moved elements stood once, before the rest read: what the code
+// moved to the page later was missing from every state's read.
+const MOVED_CSS =
+  '.wd-sheet { display: block; width: 160px; height: 48px; background: #e8e6ee; font: 14px/20px Arial, sans-serif; }';
+
+async function measureMovedLater(
+  t: TestContext,
+  script: string,
+  frameStates: string[],
+): Promise<void> {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const body = [
+      '<div id="root"><div class="wd-sheet" tabindex="0">Moved</div></div>',
+      `<script>${script}</script>`,
+    ].join('\n');
+    const report = await measureOf(session, writePage(join(dir, 'later.html'), MOVED_CSS, body));
+    const frames = report.frames.filter((frame) => frameStates.includes(frame.state));
+    assert.ok(frames.length > 0, 'a state is read');
+    for (const frame of frames) {
+      const texts = frame.facts.nodes.map((node) => node.text?.characters);
+      assert.ok(texts.includes('Moved'), `${frame.state} reads the moved element: ${texts}`);
+    }
+  });
+}
+
+test('an element the code moves to the page on a timer after rest is read in the root', async (t) => {
+  await measureMovedLater(
+    t,
+    "document.addEventListener('mousemove', () => setTimeout(() => document.body.append(document.querySelector('.wd-sheet')), 100), { once: true });",
+    ['focus'],
+  );
+});
+
+test('an element the code moves to the page when a control gains focus is read in the root', async (t) => {
+  await measureMovedLater(
+    t,
+    "const sheet = document.querySelector('.wd-sheet'); sheet.addEventListener('focus', () => setTimeout(() => document.body.append(sheet), 0));",
+    ['focus'],
+  );
 });
 
 test('an element its source draws in a table part stands there on the original page', async (t) => {

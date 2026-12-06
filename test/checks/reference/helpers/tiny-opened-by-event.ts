@@ -12,7 +12,10 @@ export const BUBBLES = '@tiny/bubbles';
 /** The package's entry points, as the compiler lists them. */
 export const BUBBLES_ENTRIES = [`${BUBBLES}/bubble`];
 
-/** The one module: a bubble its method `show` opens, given the event. */
+/**
+ * The one module: a bubble its method `show` opens, given the event, and a button its method `check`
+ * draws, given a number above its threshold.
+ */
 const bubble = (version: string): string => `import * as i0 from '@angular/core';
 import { signal } from '@angular/core';
 
@@ -41,7 +44,27 @@ class TinyBubble {
   });
 }
 
-export { TinyBubble };
+class TinyRise {
+  threshold = signal(300);
+  render = signal(false);
+  check(depth) {
+    if (depth > this.threshold()) this.render.set(true);
+  }
+  ${factory('TinyRise', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '17.0.0',
+    version: '${version}',
+    type: TinyRise,
+    isStandalone: true,
+    selector: 'wd-rise',
+    ngImport: i0,
+    template: '@if (render()) {<button class="wd-rise__up">Up</button>}',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
+export { TinyBubble, TinyRise };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

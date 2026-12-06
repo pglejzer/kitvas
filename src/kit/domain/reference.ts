@@ -21,13 +21,20 @@ export const PACKAGE_STYLES = 'styles/package.css';
 
 /**
  * For each example, by its key (`<Name>.<n>`), in the kit's order: who drew its original; `whole`
- * when the package's is the whole stand the run held the part in, which its copy stands in too.
+ * when the package's is the whole stand the run held the part in, which its copy stands in too;
+ * `held` when the run stood it as its mount's `held` gives it, which its copy stands as too.
  */
 export type ReferenceRecord = {
   source: { package: string; version: string };
   examples: Record<
     string,
-    | { by: 'package'; markup: string; values: Record<string, unknown>; whole?: true }
+    | {
+        by: 'package';
+        markup: string;
+        values: Record<string, unknown>;
+        whole?: true;
+        held?: true;
+      }
     | { by: 'compiler'; why: string }
   >;
 };
@@ -40,7 +47,8 @@ function entryOf(value: unknown): Entry | undefined {
   if (!isRecord(value)) return undefined;
   if (value.by === 'package' && isText(value.markup) && isRecord(value.values)) {
     const whole = value.whole === true ? { whole: true as const } : {};
-    return { by: 'package', markup: value.markup, values: value.values, ...whole };
+    const held = value.held === true ? { held: true as const } : {};
+    return { by: 'package', markup: value.markup, values: value.values, ...whole, ...held };
   }
   if (value.by === 'compiler' && isText(value.why)) return { by: 'compiler', why: value.why };
   return undefined;
@@ -153,12 +161,13 @@ function fromRun(compiled: KitCompiled, run: Extract<ReferenceRun, { state: 'ran
     if (issue !== undefined) return [{ key, entry: { by: 'compiler', why: issue } }];
     const { markup } = example.mount;
     const whole = answer.whole ? { whole: answer.whole } : {};
+    const held = answer.held ? { held: answer.held } : {};
     // A state stands where the original stands: one that may not leaves the example unwalked.
     const kept = answer.states?.map((each) => ({ ...each, html: framed(each.html) }));
     const states = kept?.every((each) => originalIssue(each.html) === undefined)
       ? { states: `${JSON.stringify(kept, null, 2)}\n` }
       : {};
-    const entry: Entry = { by: 'package', markup, values: answer.values, ...whole };
+    const entry: Entry = { by: 'package', markup, values: answer.values, ...whole, ...held };
     return [{ key, original, entry, ...states }];
   });
 }
@@ -297,7 +306,8 @@ export function drawnOf(
     const entry = record?.examples[key];
     if (entry?.by === 'package' && example.original !== null) {
       const whole = entry.whole ? { whole: entry.whole } : {};
-      drawn.set(key, { html: example.original, values: entry.values, ...whole });
+      const held = entry.held ? { held: entry.held } : {};
+      drawn.set(key, { html: example.original, values: entry.values, ...whole, ...held });
     }
   }
   const whole = compiled.components.some(

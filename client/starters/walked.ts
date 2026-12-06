@@ -4,6 +4,7 @@
 
 import {
   EXAMPLE_MARK,
+  FEED_MARK,
   OPEN_MARK,
   OPENED_MARK,
   PRESS_MARK,
@@ -35,7 +36,8 @@ export type Opened = Pick<Stand, 'rest' | 'read'>;
  */
 function withinOf({ host, rest }: Stand): string | undefined {
   if (rest.state !== 'drawn') return undefined;
-  if (host.querySelector(`[${OPEN_MARK}], [${PRESS_MARK}]`) !== null) return undefined;
+  if (host.querySelector(`[${OPEN_MARK}], [${PRESS_MARK}], [${FEED_MARK}]`) !== null)
+    return undefined;
   const own = `[${EXAMPLE_MARK}="${rest.key}"]`;
   if (rest.whole) return `${own} > *`;
   return host.querySelector(`[${SCOPE_MARK}]`) === null ? undefined : `${own} [${SCOPE_MARK}]`;
