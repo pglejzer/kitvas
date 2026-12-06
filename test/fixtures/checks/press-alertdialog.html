@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A control that opens an alert dialog by role, then a menu</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+      #wrap { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.3); }
+      #wrap[hidden] { display: none; }
+      #panel { margin: 100px auto; width: 400px; padding: 16px; background: #fff; }
+      #menu { border: 1px solid #555; padding: 8px; width: 160px; }
+      #menu[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Alert:main">
+        <h1 data-ks="sections/Alert:main/heading">Heading</h1>
+        <button id="open-alert" type="button" data-ks="sections/Alert:main/open-alert">Delete account</button>
+        <button id="open-menu" type="button" data-ks="sections/Alert:main/open-menu">Open menu</button>
+        <div id="menu" role="menu" hidden data-ks="sections/Alert:main/menu">
+          <div role="menuitem" tabindex="-1" data-ks="sections/Alert:main/menu/item">Rename</div>
+        </div>
+      </main>
+    </div>
+    <div id="wrap" hidden>
+      <div id="panel" role="alertdialog" aria-label="Delete account">
+        <p>Sure?</p>
+      </div>
+    </div>
+    <script>
+      // An alert dialog by role inside a fixed full-window wrapper; the page's own key handler
+      // closes it on Escape, as it does the menu.
+      const byId = (id) => document.getElementById(id);
+      byId('open-alert').addEventListener('click', () => {
+        byId('wrap').hidden = false;
+      });
+      byId('open-menu').addEventListener('click', () => {
+        byId('menu').hidden = false;
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        byId('wrap').hidden = true;
+        byId('menu').hidden = true;
+      });
+    </script>
+  </body>
+</html>

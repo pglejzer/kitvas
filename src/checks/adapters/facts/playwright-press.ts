@@ -168,14 +168,16 @@ export function otherOption(at: number): number {
 }
 
 /**
- * Runs in the page: the layers that take the page's input (modal dialogs, menus and listboxes: a
- * Radix menu or select keeps the page behind it from the pointer while it is open) shown now and
- * not at the last look, and whether one of them is painted under something else at its middle. A
- * layer whose middle is out of the window is brought into it first.
+ * Runs in the page: the layers that take the page's input (dialogs, native modal or by role, menus
+ * and listboxes: a menu or select keeps the page behind it from the pointer while it is open) shown
+ * now and not at the last look, and whether one of them is painted under something else at its
+ * middle. A layer whose middle is out of the window is brought into it first.
  */
 export function openLayers(): { opened: number; covered: boolean } {
   const store = (window as unknown as PressWindow).__KITVAS_PRESS__;
-  const layers = document.querySelectorAll('dialog:modal, [role="menu"], [role="listbox"]');
+  const layers = document.querySelectorAll(
+    'dialog:modal, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+  );
   const shown = [...layers].filter((layer) => layer.getClientRects().length > 0);
   const known = store?.layers ?? [];
   const opened = shown.filter((layer) => !known.includes(layer));

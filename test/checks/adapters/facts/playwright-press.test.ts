@@ -170,3 +170,31 @@ test('a panel a use opened is covered when the next field paints over its middle
   // The same panel drawn on body is on top of every field.
   assert.equal(coveredOf('Country'), false);
 });
+
+test('a dialog marked by its role is closed before the next use, so a later menu is not covered', {
+  timeout: TEST_MS,
+}, async (t) => {
+  // Before the fix: the dialog was never counted, stayed open, and its wrapper covered the menu.
+  const seen = await withFixture('press-dialog.html', async (page) => {
+    const reads = await readsOf(page);
+    const wrapHidden = await page.evaluate(() => document.getElementById('wrap')?.hidden);
+    return { reads, wrapHidden };
+  });
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  assert.equal(seen.reads.find((read) => read.name === 'Open menu')?.covered, false);
+  assert.equal(seen.wrapHidden, true);
+});
+
+test('an alert dialog marked by its role is closed before the next use, so a later menu is not covered', {
+  timeout: TEST_MS,
+}, async (t) => {
+  // Before the fix: the alert dialog was never counted, stayed open, and its wrapper covered the menu.
+  const seen = await withFixture('press-alertdialog.html', async (page) => {
+    const reads = await readsOf(page);
+    const wrapHidden = await page.evaluate(() => document.getElementById('wrap')?.hidden);
+    return { reads, wrapHidden };
+  });
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  assert.equal(seen.reads.find((read) => read.name === 'Open menu')?.covered, false);
+  assert.equal(seen.wrapHidden, true);
+});
