@@ -9,13 +9,20 @@ import { placesOf } from '../ir-walk.ts';
 import { itemsOf, literal, NotCompared, type Scope, valueAtRest } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
-import { type CompiledMount, mountOf } from './mount.ts';
+import {
+  type CompiledMount,
+  fillerOf,
+  mountOf,
+  namedGiven,
+  namedMarkup,
+  viewValues,
+} from './mount.ts';
 import type { Catalog } from './names.ts';
 import { label, lookProps, propNames, slotProp } from './names.ts';
 import type { Filled } from './original.ts';
 import { escapeText, NOT_FILLED, originalOf, SCOPE_MARK } from './original.ts';
 import { type Given, partsGiven, partsHeld } from './parts-given.ts';
-import { rowsWritten } from './rows.ts';
+import { rowsWritten, withProps } from './rows.ts';
 import { listProp, propsOf, stoodIn } from './stood.ts';
 import { takesChildren } from './view.ts';
 
@@ -224,7 +231,9 @@ function partsOf({ part, texts, named }: Given, catalog: Catalog): { code: strin
  * draws rows from definitions holds the rows its run
  * draws, written out in the slots of their outlets (`rowsWritten`). The code of one the run held
  * whole (`Drawn.whole`) stands in the parts its mount stands in, each holding what the run gave it,
- * as its original does (`stoodIn`).
+ * as its original does (`stoodIn`), behind the text the run stood it behind when it stood it as its
+ * mount's `held` gives it (`Drawn.held`, `fillerOf`). One whose view draws nothing but the template
+ * its user gives by a reference name is given that template (`namedGiven`).
  */
 function standingOf(
   component: IrComponent,
@@ -268,6 +277,10 @@ function standingOf(
   );
   // A list the view iterates that holds nothing is given the items the run is given (`itemsOf`).
   const items = byParent === null ? itemsOf(component) : {};
+  // The template its user gives by a reference name, when its view draws nothing but it.
+  const named = namedGiven(component);
+  const standIn = named === null ? '' : ` ${slotProp(named.slot)}={<>${named.held}</>}`;
+  const standInMarkup = namedMarkup(component);
   const examples = variants.slice(0, MOST).map(({ title, values, tag }, index): Example => {
     const shownAs = tag ?? component.host.tags[0] ?? 'div';
     const listed = Object.entries(items).filter(([member]) => !Object.hasOwn(values, member));
@@ -288,6 +301,7 @@ function standingOf(
           ` ${names.get(member) ?? member}${value === true ? '' : `={${JSON.stringify(value)}}`}`,
       ),
       ...holds.map(({ slot, part }) => ` ${slotProp(slot)}={<${part.name} />}`),
+      standIn,
       rows?.props ?? '',
       fed,
       propsOf(component, Object.fromEntries(itemProps)),
@@ -313,8 +327,9 @@ function standingOf(
     const broken = given === null && original.notCompared === NOT_FILLED;
     const theirs = drawn(index);
     // Held whole by the run, its original is the parts it stood in with what each held: the copy
-    // stands in them too, as the run stood it.
-    const stood = theirs?.whole ? stoodIn(component, element, shownAs, all, catalog) : null;
+    // stands in them too, as the run stood it, behind the text the run stood it behind (`held`).
+    const lead = theirs?.held ? fillerOf(component, all) : '';
+    const stood = theirs?.whole ? stoodIn(component, element, shownAs, all, catalog, lead) : null;
     return {
       title,
       code: stood?.code ?? placed(shownAs, element),
@@ -331,7 +346,7 @@ function standingOf(
           ? 'the values file does not parse'
           : original.notCompared,
       read: split ? [] : original.read,
-      mount: mountOf(component, { tag, values, text: content }, all),
+      mount: mountOf(component, { tag, values, text: `${content}${standInMarkup}` }, all),
       traced:
         theirs === undefined || split
           ? null
@@ -361,7 +376,9 @@ const drawnIn = (
  * first example of the first such component (`drawnIn`), with no root marked, as the stand the run
  * mounts in place of one that draws nothing alone (`held`). Held whole there by the run, its
  * original is that component with it, and its copy is that component's example: its copy draws
- * the part as its template does.
+ * the part as its template does. One that only a view's code draws (`stand.within`), which the run
+ * held whole in that view as its mount's `held` gives it, stands as that view's example too, given
+ * what the run set on the view to draw it (`viewValues`).
  */
 export function examplesOf(
   component: IrComponent,
@@ -373,6 +390,17 @@ export function examplesOf(
   const own = standingOf(component, catalog, given, all, drawn);
   const [first, ...others] = own.examples;
   const { inside, holder, within, from } = component.stand;
+  const parent = inside === null && drawn(0)?.held ? all.get(within ?? '') : undefined;
+  const shown = parent && standingOf(parent, catalog, {}, all, () => undefined).examples[0];
+  if (first !== undefined && parent !== undefined && shown !== undefined) {
+    const names = propNames(parent);
+    // What the view's own example sets already stands in its code.
+    const ownShows = shownBy(parent);
+    const set = Object.keys(viewValues(parent, component)).filter((one) => one !== ownShows);
+    const props = set.map((one) => ` ${names.get(one) ?? one}`).join('');
+    const code = withProps(shown.code, props);
+    return { ...own, examples: [{ ...first, code, imports: shown.imports }, ...others] };
+  }
   const alone = inside === null && holder === undefined && within === undefined;
   const view = alone ? drawnIn(component, all) : undefined;
   const seen = view && standingOf(view, catalog, {}, all, () => undefined).examples[0];

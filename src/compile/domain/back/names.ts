@@ -2,7 +2,7 @@
 // and the open members and the look's props a component reads. One place, so the view, the
 // examples and the originals agree.
 
-import type { IrComponent, IrExpr, IrNode, Rest } from '../ir.ts';
+import type { IrComponent, IrExpr, IrMotion, IrNode, Rest } from '../ir.ts';
 import { fit } from '../selector.ts';
 
 /**
@@ -16,7 +16,7 @@ export type Catalog = {
 
 /** The helpers of the kit's `compiled` module a view may import, by the names it calls them. */
 export const HELPERS =
-  'el beside part frag cx when attrs props styles text get call send list partsIn add loose math held'.split(
+  'el beside part frag cx when attrs props styles text get call send list partsIn add loose math held moving'.split(
     ' ',
   );
 
@@ -104,6 +104,7 @@ const HTML: Record<string, string> = {
   cellpadding: 'cellPadding',
   cellspacing: 'cellSpacing',
   charset: 'charSet',
+  class: 'className',
   classid: 'classID',
   colspan: 'colSpan',
   contenteditable: 'contentEditable',
@@ -256,12 +257,17 @@ export function expressions(component: IrComponent): Expression[] {
       bound: { value: IrExpr }[];
       listeners: { handler: IrExpr }[];
       directives?: Record<string, Record<string, IrExpr>>;
+      motion?: IrMotion;
     },
     loops: readonly Loop[],
   ): void => {
     for (const binding of item.bound) found.push({ expr: binding.value, look: true, loops });
     for (const listener of item.listeners)
       found.push({ expr: listener.handler, look: false, loops });
+    // A motion's classes are looks; its handlers run as listeners do.
+    const { enter, leave, onEnter, onLeave } = item.motion ?? {};
+    for (const expr of [enter, leave]) if (expr) found.push({ expr, look: true, loops });
+    for (const expr of [onEnter, onLeave]) if (expr) found.push({ expr, look: false, loops });
     for (const inputs of Object.values(item.directives ?? {}))
       for (const expr of Object.values(inputs)) found.push({ expr, look: false, loops });
   };
@@ -276,6 +282,8 @@ export function expressions(component: IrComponent): Expression[] {
       } else if (node.kind === 'value') read(node.expr);
       else if (node.kind === 'outlet') {
         read(node.expr);
+        if (node.context !== undefined) read(node.context);
+      } else if (node.kind === 'draw') {
         if (node.context !== undefined) read(node.context);
       } else if (node.kind === 'if')
         for (const branch of node.branches) {
@@ -324,6 +332,7 @@ export function each(expr: IrExpr, visit: (expr: IrExpr) => void): void {
   } else if (expr.kind === 'object')
     for (const value of [...(expr.spreads ?? []), ...Object.values(expr.entries ?? {})])
       each(value, visit);
+  else if (expr.kind === 'array') for (const { value } of expr.items) each(value, visit);
 }
 
 export type OpenMember = { called: boolean; rest?: Rest };

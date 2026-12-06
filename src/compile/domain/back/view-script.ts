@@ -1,7 +1,7 @@
 // An IR expression as the script of a copy's view (`view.ts`): what it reads, by the names the
 // view gives the component's props, events and open members.
 
-import type { IrBinding, IrComponent, IrExpr, IrListener, IrNode } from '../ir.ts';
+import type { IrBinding, IrComponent, IrExpr, IrListener, IrMotion, IrNode } from '../ir.ts';
 import { KEPT_ITEM, OPEN_PROP } from '../ir.ts';
 import { MADE, makesClass } from './carried/carried.ts';
 import type { Measured } from './measured.ts';
@@ -16,6 +16,7 @@ export type Bound = {
   listeners: IrListener[];
   ref?: string;
   directives?: Record<string, Record<string, IrExpr>>;
+  motion?: IrMotion;
 };
 
 export type Emit = {
@@ -156,6 +157,14 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
     const tags = emit.component.host.tags;
     return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
   }
+  // The instance of the class the copy makes, and a pipe the copy makes once for its view inside it.
+  if (expr.from === 'this' || expr.from === 'pipe') {
+    const made = makesClass(emit.component) ? MADE : 'null';
+    if (expr.from === 'this') return made;
+    return emit.component.carried === undefined
+      ? 'undefined'
+      : `piped($carried, ${made}, ${quote(expr.name)})`;
+  }
   if (expr.name === emit.component.stand.queried?.member) return KEPT;
   const turn = emit.looped.get(expr.name);
   if (turn !== undefined) return turn;
@@ -236,6 +245,13 @@ export function js(emit: Emit, expr: IrExpr): string {
       ),
     ];
     return `({${entries.join(', ')}})`;
+  }
+  // A spread item adds the elements of its list; a missing one adds none.
+  if (expr.kind === 'array') {
+    const items = expr.items.map(({ value, spread }) =>
+      spread ? `...list(${js(emit, value)})` : js(emit, value),
+    );
+    return `[${items.join(', ')}]`;
   }
   return `undefined /* not read: ${aside(expr.source)} */`;
 }

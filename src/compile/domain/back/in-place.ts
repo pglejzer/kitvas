@@ -4,7 +4,7 @@
 // template a table part draws, in a cell; an element HTML refuses in a table part stands there in
 // a template, which both sides keep.
 
-import type { IrComponent, IrNode } from '../ir.ts';
+import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
 import { childLists } from '../ir-walk.ts';
 import { headsOf, stylesHost } from '../owners.ts';
 import { type Catalog, each } from './names.ts';
@@ -147,6 +147,32 @@ export function held(tag: string, text: string): string {
   return kept ? text : wrapped(WITHIN.get(tag) ?? [], text);
 }
 
+/** True when `expr` reads what the slot `slot` of a template is given. */
+function readsSlot(expr: IrExpr, slot: string | null | undefined): boolean {
+  let found = false;
+  each(expr, (one) => {
+    found ||= one.kind === 'read' && one.from === 'slot' && one.name === slot;
+  });
+  return found;
+}
+
+/**
+ * True when the view of `component` draws content of its own in place of the template its slot
+ * `slot` is given: a condition of more than one branch tests that template, so without it another
+ * branch draws.
+ */
+export function inPlaceOfOwn(component: IrComponent, slot: string | null): boolean {
+  const inside = (nodes: IrNode[]): boolean =>
+    nodes.some(
+      (node) =>
+        (node.kind === 'if' &&
+          node.branches.length > 1 &&
+          node.branches.some(({ test }) => test !== null && readsSlot(test, slot))) ||
+        childLists(node).some(inside),
+    );
+  return inside(component.template);
+}
+
 /**
  * `markup`, what stands in `container` on the template it draws what stands in it from
  * (`stand.named`), inside the parts the element around that template's outlet holds text in
@@ -155,17 +181,9 @@ export function held(tag: string, text: string): string {
 export function onNamed(container: IrComponent, markup: string): string {
   const { named } = container.stand;
   const slot = container.slots.find((one) => one.template !== undefined && one.template === named);
-  const draws = (node: IrNode): boolean => {
-    let found = false;
-    if (node.kind === 'outlet')
-      each(node.expr, (one) => {
-        found ||= one.kind === 'read' && one.from === 'slot' && one.name === slot?.name;
-      });
-    return found;
-  };
   const around = (nodes: IrNode[], parent: string): string | null => {
     for (const node of nodes) {
-      if (draws(node)) return parent;
+      if (node.kind === 'outlet' && readsSlot(node.expr, slot?.name)) return parent;
       const tag = node.kind === 'element' || node.kind === 'component' ? node.tag : parent;
       for (const children of childLists(node)) {
         const found = around(children, tag);

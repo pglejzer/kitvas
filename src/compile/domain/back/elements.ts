@@ -88,6 +88,22 @@ export function emptyOf(opening: string): string {
   return VOID.has(tag) ? `${opening}>` : `${opening}></${tag}>`;
 }
 
+/**
+ * The attribute on the component a run of the package feeds through a service's stream; its value
+ * is what the run calls, as JSON.
+ */
+const FEED_MARK = 'data-kv-feed';
+
+/**
+ * The mark on the opening of one a service's stream feeds (`stand.fed`): the service, its method,
+ * what the method is given and the example's text, in single quotes, as JSON holds none. Nothing
+ * for any other.
+ */
+export const fedMark = (one: IrComponent): string =>
+  one.stand.fed === undefined
+    ? ''
+    : ` ${FEED_MARK}='${JSON.stringify({ ...one.stand.fed, text: label(one.name) })}'`;
+
 /** The reference the source's markup gives a component that stands beside the example. */
 export const referenceOf = (name: string): string => `kv${name}`;
 

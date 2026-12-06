@@ -1,6 +1,6 @@
 // The text of `components/compiled.ts`: the few helpers every compiled view reads. They hold the
-// source's own rules for a bound class, attribute, property, style and text, so a view is only the
-// source's elements.
+// source's own rules for a bound class, attribute, property, style and text, and for how an element
+// enters and leaves, so a view is only the source's elements.
 
 // The file's imports are strings of their own: a line of this file that starts with `import` is
 // read as this file's import by the guard that keeps src/compile free of packages.
@@ -66,6 +66,96 @@ function Beside({ tag, given, children }: { tag: string; given: Record<string, u
   return frag(null, createElement('template', { ref: anchor }), made === null ? null : createPortal(children, made));
 }
 
+/** What a handler of entering or leaving is given: the element, and a function that ends the motion. */
+type MotionHandler = (event: { target: Element; animationComplete: () => void }) => void;
+
+/** The longest a motion is waited for. */
+const MOTION_LIMIT = 4000;
+
+/** The elements whose entering has started: a ref called again on each drawing starts it once. */
+const entered = new WeakSet<Element>();
+
+/** The class names a motion's bound value gives: a text of names, or a list. */
+const motionClasses = (value: unknown): string[] =>
+  typeof value === 'string' ? value.split(/\\s+/).filter(Boolean) : Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
+
+/**
+ * Runs \`done\` once the element's motion is over: at the end of an animation or a transition of its
+ * own when none of its own still runs, at the next frame when none runs, at MOTION_LIMIT at the latest.
+ */
+function afterMotion(node: Element, done: () => void): void {
+  const heard = new AbortController();
+  const end = (): void => {
+    heard.abort();
+    done();
+  };
+  const settled = (): void => {
+    if (!node.getAnimations().some((one) => one.playState === 'running')) end();
+  };
+  for (const name of ['animationend', 'transitionend'])
+    node.addEventListener(
+      name,
+      (event) => {
+        if (event.target === node) settled();
+      },
+      { signal: heard.signal },
+    );
+  requestAnimationFrame(settled);
+  setTimeout(end, MOTION_LIMIT);
+}
+
+/** An element leaves: with its leaving classes until its motion is over, or until its handler ends it. */
+function leave(node: Element, { leave: classes, onLeave }: { leave?: unknown; onLeave?: MotionHandler }): void {
+  const gone = (): void => node.remove();
+  if (onLeave !== undefined) {
+    node.addEventListener('animationend', gone, { once: true });
+    setTimeout(gone, MOTION_LIMIT);
+    onLeave({ target: node, animationComplete: gone });
+    return;
+  }
+  const names = motionClasses(classes);
+  node.classList.add(...names);
+  if (names.length === 0) gone();
+  else afterMotion(node, gone);
+}
+
+/**
+ * The ref of an element that enters and leaves with a motion, handing the element on to \`ref\`. Made,
+ * it holds its entering classes until its motion is over, and its handler of entering is called. Once
+ * React takes it off the page, it is put back where it stood, if that still stands, and leaves.
+ */
+export function moving(
+  motion: { enter?: unknown; leave?: unknown; onEnter?: MotionHandler; onLeave?: MotionHandler },
+  ref: unknown,
+): (node: Element | null) => void {
+  let at: Element | null = null;
+  return (node) => {
+    if (typeof ref === 'function') (ref as (node: Element | null) => void)(node);
+    else if (typeof ref === 'object' && ref !== null) Reflect.set(ref, 'current', node);
+    if (node !== null) {
+      at = node;
+      if (entered.has(node)) return;
+      entered.add(node);
+      motion.onEnter?.({ target: node, animationComplete: () => undefined });
+      const names = motionClasses(motion.enter);
+      node.classList.add(...names);
+      if (names.length > 0) afterMotion(node, () => node.classList.remove(...names));
+      return;
+    }
+    // A ref made anew on each drawing is let go each time too: only one off the page leaves.
+    const left = at;
+    const parent = left?.parentNode;
+    if (left === null || !parent || (motion.leave === undefined && motion.onLeave === undefined)) return;
+    const after: ChildNode[] = [];
+    for (let next = left.nextSibling; next !== null; next = next.nextSibling) after.push(next);
+    queueMicrotask(() => {
+      if (left.isConnected || !parent.isConnected) return;
+      parent.insertBefore(left, after.find((one) => one.parentNode === parent) ?? null);
+      leave(left, motion);
+    });
+  };
+}
+
 /** Another component of the kit, with the values the source binds on it. */
 export function part<P>(component: (props: P) => ReactNode, given: Record<string, unknown>, ...children: ReactNode[]): ReactElement {
   return createElement(component as ElementType, given, ...children);
@@ -109,7 +199,8 @@ function attributeAfter(tag: string, name: string, value: unknown): string | und
  * does not have is an input of a directive on it, which draws nothing here. \`false\` where a fresh
  * element holds \`false\` already changes nothing and is left out, but for the switches React sets
  * itself: React writes any other name as an attribute, and refuses a boolean there. A bound \`checked\`
- * or \`value\` comes with an empty \`onChange\`; a \`value\` that holds nothing is the empty text.
+ * or \`value\` comes with an empty \`onChange\`; a \`value\` that holds nothing is the empty text. A
+ * bound \`innerHTML\` is the element's markup.
  */
 export function props(tag: string, bound: Record<string, unknown>): Record<string, unknown> {
   const element = document.createElement(tag);
@@ -118,11 +209,14 @@ export function props(tag: string, bound: Record<string, unknown>): Record<strin
     const name = PROPERTY[given] ?? given;
     // A bound value that holds nothing is the empty text, as the page writes null: the field stays
     // controlled when the value comes later. The source sets any other one too, and the element
-    // keeps the attribute it turns it into (the text \`undefined\`, a tab order of 0), or none.
-    const value = bare !== null && bare !== undefined ? bare : given === 'value' ? '' : attributeAfter(tag, name, bare);
+    // keeps the attribute it turns it into (the text \`undefined\`, a tab order of 0), or none. A
+    // number that is not one (NaN) is turned into the property's default as well: a tab order of 0.
+    const holdsNothing = bare === null || bare === undefined || (typeof bare === 'number' && Number.isNaN(bare));
+    const value = !holdsNothing ? bare : given === 'value' ? '' : attributeAfter(tag, name, bare);
     if (value === undefined) continue;
     const unchanged = value === false && !SWITCHES.has(name) && Reflect.get(element, name) === false;
     if (/^aria[A-Z]/.test(name)) out[\`aria-\${name.slice(4).toLowerCase()}\`] = value;
+    else if (name === 'innerHTML') out.dangerouslySetInnerHTML = { __html: String(value) };
     else if (name in element && !unchanged) out[name] = value;
   }
   // A field whose state is bound has its change heard elsewhere: a handler of the view's own, spread

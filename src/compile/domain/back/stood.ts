@@ -75,6 +75,8 @@ function alikeOf(component: IrComponent): string {
  * in a copy, so a cell stands in none, and one that stands for the column stands as the cells it
  * gives (`standsAs`), fed what the run feeds it. Around an example whose own element, of `tag`, HTML keeps
  * only in a table, each part stands in the table part it has (`tagAround`), as in the run.
+ * `before`: the text it stands behind in the part it stands in first, as the run stood it
+ * (`fillerOf` of `mount.ts`).
  */
 export function stoodIn(
   component: IrComponent,
@@ -82,6 +84,7 @@ export function stoodIn(
   tag: string,
   all: ReadonlyMap<string, IrComponent>,
   catalog: Catalog,
+  before: string,
 ): { code: string; imports: string[] } | null {
   const held = heldIn(component, all);
   const around = standsIn(held, all);
@@ -91,7 +94,7 @@ export function stoodIn(
   // One that stands for a column is given, as in the run, the column's name and what it starts with.
   const { asColumn, starts } = component.stand;
   const fed = asColumn ? propsOf(component, { ...columnsGiven(component, all), ...starts }) : '';
-  let stood = withProps(element, fed);
+  let stood = `${before}${withProps(element, fed)}`;
   let below = held;
   for (const part of around) {
     if (holdsCell(part, all, below.name)) continue;

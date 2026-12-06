@@ -21,9 +21,10 @@ import { MEASURED_NOTE } from './view-fields.ts';
 
 /**
  * What the package drew of one example: its original's text, and what its instance held; `whole`
- * when the text is the parts the run stood it in, with it, as it draws nothing where it stands.
+ * when the text is the parts the run stood it in, with it, as it draws nothing where it stands;
+ * `held` when the run stood it as its mount's `held` gives it.
  */
-export type Drawn = { html: string; values: Record<string, unknown>; whole?: true };
+export type Drawn = { html: string; values: Record<string, unknown>; whole?: true; held?: true };
 
 /**
  * An example a copy is measured by: what it sets, the host tag it is drawn with (null for the

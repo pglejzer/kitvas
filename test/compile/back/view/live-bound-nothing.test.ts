@@ -81,3 +81,25 @@ test('a property bound to nothing holds what the element turns it into, as the s
   // A switch of nothing stays off.
   assert.doesNotMatch(markup, /\sdisabled/, markup);
 });
+
+const CELL = component('Cell', {
+  props: [input('span', 'unknown')],
+  template: [element('td', 'wd-cell-in', [], { bound: [property('colSpan', prop('span'))] })],
+});
+
+// Failed while a number that is not one was written as it came: React refused NaN for the tab
+// order, where the page's property turns it into 0, and the copy drew nothing.
+test('a numeric property bound to NaN holds the property default, as the element turns it', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const field = describeIr(irOf([FIELD]), noValues);
+  const [first] = componentOf(field, 'Field').examples;
+  assert.ok(first, 'Field has an example');
+  const order = await drawLive(page, field, 'Field', { ...first, code: '<Field order={NaN} />' });
+  assert.match(order, /<div[^>]*\stabindex="0"/, order);
+  const cell = describeIr(irOf([CELL]), noValues);
+  const [second] = componentOf(cell, 'Cell').examples;
+  assert.ok(second, 'Cell has an example');
+  const span = await drawLive(page, cell, 'Cell', { ...second, code: '<Cell span={NaN} />' });
+  assert.match(span, /<td[^>]*\scolspan="\d+"/, span);
+});

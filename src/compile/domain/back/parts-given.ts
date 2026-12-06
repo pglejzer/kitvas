@@ -42,18 +42,19 @@ export type Given = {
 
 /**
  * What a parent of the package fills `component` with: three of the part its definition draws for
- * each item of its list (`defines`), of the part whose members its drawing reads (`queried`), or,
- * for one a trigger opens, of the part its content query asks for (`asks`), each with its label
- * numbered; else one of the part its class cannot start without (`requires`), with no text. Null
- * for any other, and for one whose part or definition is none of the package's components.
+ * each item of its list (`defines`), of the part whose members its drawing reads (`queried`), of
+ * the part whose template of its content it draws (`drawsTemplatesOf`), or, for one a trigger
+ * opens, of the part its content query asks for (`asks`), each with its label numbered; else one of
+ * the part its class cannot start without (`requires`), with no text. Null for any other, and for
+ * one whose part or definition is none of the package's components.
  */
 export function partsGiven(
   component: IrComponent,
   all: ReadonlyMap<string, IrComponent>,
 ): Given | null {
-  const { defines, asks, trigger, queried, requires } = component.stand;
+  const { defines, asks, trigger, queried, requires, drawsTemplatesOf } = component.stand;
   const definition = defines === undefined ? null : all.get(defines.definition);
-  const three = defines?.part ?? queried?.part ?? (trigger ? asks : undefined);
+  const three = defines?.part ?? queried?.part ?? drawsTemplatesOf ?? (trigger ? asks : undefined);
   const part = all.get(three ?? requires ?? '');
   if (part === undefined || definition === undefined) return null;
   const read = fieldsOf(component, 'open').get(queried?.member ?? '') ?? [];

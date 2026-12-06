@@ -3,7 +3,7 @@
 // the test it holds by: always, at one index of a loop, while open, or inside one parent. And the
 // line that reads the copy's behaviour, with what the package's instance held (`selfOf`).
 
-import type { IrBinding, IrComponent, IrNode } from '../ir.ts';
+import type { IrBinding, IrComponent, IrMotion, IrNode } from '../ir.ts';
 import { refsIn } from '../ir-walk.ts';
 import { MADE, makesClass, selfMembers } from './carried/carried.ts';
 import { HOST_CLASSES } from './carried/directives.ts';
@@ -25,11 +25,13 @@ export const MEASURED_NOTE = "/* Measured in the package's own render. */";
 
 /**
  * The line that reads the behaviour of `name`: its skeleton (`skeleton`: one is left), then what
- * its carried class answers (`carried`, `carriedSelf`). Inside each parent that names itself to it
- * (`parents`), what the package's instance held there answers ahead of both; while `open` holds,
- * what it held once opened (`opened`, by member) answers ahead of all. Each value is marked as
- * measured: a kept answer of a state at rest cannot draw otherwise than the package does. A member
- * the view calls (`members`) answers by a function that returns its value.
+ * its carried class answers (`carried`: the entries `carry` falls back on, `carriedSelf`). Inside
+ * each parent that names itself to it (`parents`), what the package's instance held there stands
+ * in where the class answers nothing (it joins `carried`, after its defaults); without a class it
+ * answers ahead of the skeleton. While `open` holds, what it held once opened (`opened`, by
+ * member) answers ahead of all. Each value is marked as measured: a kept answer of a state at rest
+ * cannot draw otherwise than the package does. A member the view calls (`members`) answers by a
+ * function that returns its value.
  */
 export function selfOf(
   name: string,
@@ -37,7 +39,7 @@ export function selfOf(
   opened: Record<string, unknown>,
   parents: Within[],
   members: Emit['open'],
-  { skeleton, carried }: { skeleton: boolean; carried: string | null },
+  { skeleton, carried }: { skeleton: boolean; carried: string[] | null },
 ): string[] {
   const hook = `use${name}(given)`;
   const answered = (holds: string, held: Record<string, unknown>): string[] => {
@@ -46,17 +48,21 @@ export function selfOf(
       const answer = members.get(member)?.called ? `() => (${one})` : one;
       return `${MEASURED_NOTE} ${key(member)}: ${answer}`;
     });
-    return answers.length === 0 ? [] : [`    ...(${holds} ? { ${answers.join(', ')} } : {}),`];
+    return answers.length === 0 ? [] : [`...(${holds} ? { ${answers.join(', ')} } : {})`];
   };
-  const lines = [
-    ...parents.flatMap(({ parent, members }) =>
-      answered(`${PARENT} === ${quote(parent)}`, members),
-    ),
-    ...answered(open, opened),
+  const within = parents.flatMap(({ parent, members }) =>
+    answered(`${PARENT} === ${quote(parent)}`, members),
+  );
+  const lines = answered(open, opened);
+  if (carried === null && within.length + lines.length === 0) return [`  const self = ${hook};`];
+  const own = [
+    ...(skeleton ? [`...${hook}`] : []),
+    ...(carried === null
+      ? within
+      : [`...carry(${MADE}, { ${[...carried, ...within].join(', ')} })`]),
+    ...lines,
   ];
-  if (lines.length === 0 && carried === null) return [`  const self = ${hook};`];
-  const own = [...(skeleton ? [`...${hook}`] : []), ...(carried === null ? [] : [carried])];
-  return ['  const self = {', ...own.map((one) => `    ${one},`), ...lines, '  };'];
+  return ['  const self = {', ...own.map((one) => `    ${one},`), '  };'];
 }
 
 /**
@@ -225,8 +231,16 @@ export function fields(
     if (listener.output !== undefined) continue;
     const output = nested?.events.find((one) => one.source === listener.event);
     const handler = output === undefined ? reactEvent(listener.event) : eventName(output.source);
+    // The framework's `(focus)` and `(blur)` run when the element itself gains or loses focus; the
+    // React prop bubbles, so a descendant's focus runs the handler only where the target is its own.
+    const own =
+      output === undefined && (listener.event === 'focus' || listener.event === 'blur')
+        ? 'if (($event as Event).target !== ($event as Event).currentTarget) return;\n      '
+        : '';
     if (handler !== null)
-      out.push(`${handler}: ($event: unknown) => {\n      ${js(emit, listener.handler)};\n    }`);
+      out.push(
+        `${handler}: ($event: unknown) => {\n      ${own}${js(emit, listener.handler)};\n    }`,
+      );
   }
   // An element the template names is marked for the class its copy carries: its view queries and
   // the template's reads by that name find it.
@@ -234,6 +248,7 @@ export function fields(
     item.ref !== undefined && makesClass(emit.component)
       ? `refer(${MADE}, ${quote(item.ref)})`
       : null;
+  let ref = named ?? undefined;
   // An element that makes directives of the package makes their carried classes, each given what
   // the template binds to its inputs and the listeners it sets on its outputs, inside the copy's
   // instance when it carries its class. An element has one mark: the mark of its directives takes
@@ -272,7 +287,29 @@ export function fields(
       `{ ${heard.join(', ')} }`,
       ...(mark === undefined ? [] : [mark]),
     ];
-    out.push(`ref: directed($carried, ${made}, ${marks.join(', ')})`);
-  } else if (named !== null) out.push(`ref: ${named}`);
+    ref = `directed($carried, ${made}, ${marks.join(', ')})`;
+  }
+  // An element that enters or leaves with a motion is handed on by `moving`, which gives it to its
+  // other ref: where it stands for the host, the ref the copy is given.
+  const moves = item.motion === undefined ? [] : motionFields(emit, item.motion);
+  if (moves.length > 0) ref = `moving({ ${moves.join(', ')} }, ${ref ?? extra.ref ?? 'undefined'})`;
+  if (ref !== undefined) out.push(`ref: ${ref}`);
   return standsFor ? ['...rest', ...out] : out;
+}
+
+/**
+ * The fields of an element's motion as `moving` takes them: its classes as they are bound, and its
+ * handlers as functions of `$event`.
+ */
+function motionFields(emit: Emit, motion: IrMotion): string[] {
+  return (['enter', 'leave', 'onEnter', 'onLeave'] as const).flatMap((name) => {
+    const expr = motion[name];
+    if (expr === undefined) return [];
+    const script = js(emit, expr);
+    return [
+      name.startsWith('on')
+        ? `${name}: ($event: unknown) => {\n      ${script};\n    }`
+        : `${name}: ${script}`,
+    ];
+  });
 }

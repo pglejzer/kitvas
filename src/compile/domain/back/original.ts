@@ -3,13 +3,13 @@
 // judge's step `original` says so.
 
 import type { IrBinding, IrComponent, IrExpr, IrNode } from '../ir.ts';
-import { OPEN_PROP } from '../ir.ts';
-import { childLists, placesOf } from '../ir-walk.ts';
+import { CONTEXT, OPEN_PROP } from '../ir.ts';
+import { fragmentNamed, placesOf } from '../ir-walk.ts';
 import { fit } from '../selector.ts';
 import { NeverCompared, NotCompared, type Open, type Scope, valueAtRest } from './at-rest.ts';
 import { held, inTemplate, refusedIn, shownNothing } from './in-place.ts';
 import { attributeValue, type Catalog } from './names.ts';
-import { nestedTag } from './view.ts';
+import { nestedTag } from './view/nodes.ts';
 
 export type Filled = {
   /** By the class member's name. */
@@ -131,6 +131,7 @@ function opened(expr: IrExpr, into: string[] = []): string[] {
   } else if (expr.kind === 'object')
     for (const value of [...(expr.spreads ?? []), ...Object.values(expr.entries ?? {})])
       opened(value, into);
+  else if (expr.kind === 'array') for (const { value } of expr.items) opened(value, into);
   return into;
 }
 
@@ -228,17 +229,6 @@ function tagHtml(
   return VOID.has(tag) ? head : `${head}${inner}</${tag}>`;
 }
 
-function find(list: IrNode[], name: string): IrNode[] | undefined {
-  for (const node of list) {
-    if (node.kind === 'fragment' && node.name === name) return node.children;
-    for (const children of childLists(node)) {
-      const found = find(children, name);
-      if (found !== undefined) return found;
-    }
-  }
-  return undefined;
-}
-
 /** A nested component: the values the source binds on it are its props, its children its slots'. */
 function nestedHtml(
   env: Env,
@@ -333,9 +323,14 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
       }
       if (node.kind === 'fragment') return '';
       if (node.kind === 'draw') {
-        const fragment = find(env.component.template, node.fragment);
+        const fragment = fragmentNamed(env.component.template, node.fragment);
         if (fragment === undefined) throw new NotCompared(`no fragment ${node.fragment}`);
-        return nodes({ ...env, item: null }, fragment, mark);
+        // One that draws itself reads the context this outlet calls it with.
+        const locals =
+          node.context === undefined
+            ? env.locals
+            : { ...env.locals, [CONTEXT]: valueAtRest(env, node.context) };
+        return nodes({ ...env, locals, item: null }, fragment, mark);
       }
       if (node.kind === 'unknown') throw new NotCompared(`not read: ${node.source.slice(0, 60)}`);
       if (node.kind === 'if') {

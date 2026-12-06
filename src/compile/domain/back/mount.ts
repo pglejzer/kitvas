@@ -12,6 +12,7 @@ import {
   definedBy,
   elementOf,
   emptyOf,
+  fedMark,
   headOf,
   namesOf,
   onTemplate,
@@ -20,12 +21,13 @@ import {
   referred,
   scriptText,
 } from './elements.ts';
-import { onNamed, placed } from './in-place.ts';
+import { inPlaceOfOwn, onNamed, placed } from './in-place.ts';
 import { label } from './names.ts';
-import { SCOPE_MARK, VOID } from './original.ts';
+import { escapeText, SCOPE_MARK, VOID } from './original.ts';
 import { type Given, givenMarkup, partsGiven, partsHeld } from './parts-given.ts';
 import { type CompiledRead, readsFor } from './reads.ts';
 import { columnMarkup, columnsGiven, rowsMarkup, standsAs, tagAround } from './rows.ts';
+import { takesChildren } from './view.ts';
 import { shownBy } from './within.ts';
 
 /** The attribute on the element the run presses to open the example's component. */
@@ -68,8 +70,9 @@ export type CompiledMount = {
   /**
    * Only for one that may be held (`stand.holder`): the example standing in that part, with the
    * classes it uses and the services an application gives them; and for the first example of one
-   * another component's template draws: that component's example, no root marked (`examplesOf`).
-   * The run stands it so when alone it draws nothing.
+   * another component's template draws: that component's example, no root marked (`examplesOf`);
+   * and for one that stands in a part that takes text: the example behind that part's name as text
+   * (`fillerOf`). The run stands it so when it draws no area where it stands.
    */
   held?: Pick<CompiledMount, 'markup' | 'imports' | 'provides'>;
 };
@@ -138,11 +141,12 @@ type Variant = { tag: string | null; values: Record<string, string | boolean>; t
  * parent, on the definition, its root marked: the parent's code writes on it what its place among
  * the others gives it, so the run holds it whole, with the parent, and its copy stands there too.
  * An example that sets nothing, of any other one another component's code draws (`stand.within`),
- * is that component's example (its open one when it opens) with no root marked, the part's classes
- * first and each class once: the run finds the part in what that component drew, and reads it
- * there. Any other stands
- * where it stands (`standing`); one that may be held also stands in the part that may hold it
- * (`held`).
+ * is that component's example (its open one when it opens, given the template it draws its parts
+ * from, `namedMarkup`) with no root marked, the part's classes first and each class once: the run
+ * finds the part in what that component drew, and reads it there; in a view that draws such a
+ * template, that stand is also its `held`, so the run holds it whole. Any other stands where it
+ * stands (`standing`); one that may be held also stands in the part that may hold it, and one in a
+ * part that takes text behind that part's name (`fillerOf`), in `held`.
  */
 export function mountOf(
   component: IrComponent,
@@ -159,20 +163,73 @@ export function mountOf(
   const parent = all.get(within ?? '');
   if (parent === undefined || variant.tag !== null || Object.keys(variant.values).length > 0) {
     const alone = standing(component, variant, all);
-    if (component.stand.holder === undefined) return alone;
-    const { markup, imports, provides } = standing(heldIn(component, all), variant, all);
+    const { holder } = component.stand;
+    const filler = fillerOf(component, all);
+    if (holder === undefined && filler === '') return alone;
+    const { markup, imports, provides } =
+      holder === undefined
+        ? standing(component, variant, all, filler)
+        : standing(heldIn(component, all), variant, all);
     return { ...alone, held: { markup, imports, ...providedTo(provides ?? []) } };
   }
-  const shown = Object.fromEntries(shownBy(parent, component.name).map((prop) => [prop, true]));
-  const values = { ...(parent.stand.trigger ? { [OPEN_PROP]: true } : {}), ...shown };
-  const drawn = standing(parent, { tag: null, values, text: '' }, all);
-  return {
-    markup: drawn.markup.replace(` ${SCOPE_MARK}="${parent.name}"`, ''),
-    imports: [importOf(component), ...drawn.imports.filter((one) => one.name !== component.name)],
-    frame: drawn.frame,
-    reads: readsFor(component, new Set(), false, all),
-    ...providedTo([...(component.stand.provides ?? []), ...(drawn.provides ?? [])]),
-  };
+  const values = viewValues(parent, component);
+  // The view draws what its own example draws: the template it draws its parts from, given.
+  const drawn = standing(parent, { tag: null, values, text: namedMarkup(parent) }, all);
+  const markup = drawn.markup.replace(` ${SCOPE_MARK}="${parent.name}"`, () => '');
+  const imports = [
+    importOf(component),
+    ...drawn.imports.filter((one) => one.name !== component.name),
+  ];
+  const provided = providedTo([...(component.stand.provides ?? []), ...(drawn.provides ?? [])]);
+  // In a view that draws such a template the run holds it whole, as its copy stands there too.
+  const held = namedGiven(parent) === null ? {} : { held: { markup, imports, ...provided } };
+  const reads = readsFor(component, new Set(), false, all);
+  return { markup, imports, frame: drawn.frame, reads, ...provided, ...held };
+}
+
+/**
+ * What the run sets on the view whose code draws `part` (`stand.within`) to draw it: open, when a
+ * trigger opens the view, and each input the view tests before it draws the part (`shownBy`).
+ */
+export function viewValues(view: IrComponent, part: IrComponent): Record<string, boolean> {
+  const shown = Object.fromEntries(shownBy(view, part.name).map((prop) => [prop, true]));
+  return { ...(view.stand.trigger ? { [OPEN_PROP]: true } : {}), ...shown };
+}
+
+/**
+ * The text an example of `component` stands behind in the part it stands in, when that part takes
+ * text: that part's name, as the part's own example holds it, which gives the part the height a
+ * part out of flow takes from it. Nothing for any other, nor for one that stands for a column
+ * (`stand.asColumn`): the package draws no element of it, so no text beside it gives it an area.
+ */
+export function fillerOf(component: IrComponent, all: ReadonlyMap<string, IrComponent>): string {
+  const part = all.get(component.stand.inside ?? '');
+  const drawn = component.stand.asColumn === undefined;
+  return drawn && part !== undefined && takesChildren(part) ? label(part.name) : '';
+}
+
+/**
+ * The template its user gives a component by a reference name, when its view draws nothing but it
+ * (`stand.named`) and draws nothing of its own in its place (`inPlaceOfOwn`): the slot it is given
+ * in, and what it holds, the component's name as text in the parts the element around its outlet
+ * holds text in (`onNamed`: a row with one cell in a table's head or body). A content query finds
+ * it only once given, and a loop of its view draws it for each item. Null for any other.
+ */
+export function namedGiven(component: IrComponent): { slot: string; held: string } | null {
+  const slot = component.slots.find(
+    (one) =>
+      one.template !== undefined &&
+      one.template === component.stand.named &&
+      !inPlaceOfOwn(component, one.name),
+  )?.name;
+  if (slot == null) return null;
+  return { slot, held: onNamed(component, escapeText(label(component.name))) };
+}
+
+/** That template (`namedGiven`) in the source's own markup; nothing for any other component. */
+export function namedMarkup(component: IrComponent): string {
+  const given = namedGiven(component);
+  return given === null ? '' : `<ng-template #${component.stand.named}>${given.held}</ng-template>`;
 }
 
 /**
@@ -365,12 +422,14 @@ function wrapped(
  * template, what it holds in an element of its own, which carries the scope mark. Its open example
  * stands after what opens it (`triggerIn`), which the run presses, or marked with the method the
  * run calls (`stand.call`); with no trigger, marked too as one the run gives a person's event made
- * on it. It asks what `readsFor` asks. Each class it uses is imported once.
+ * on it. It asks what `readsFor` asks. Each class it uses is imported once. `before`: the text it
+ * stands behind in the part it stands in first (`fillerOf`).
  */
 function standing(
   component: IrComponent,
   variant: Variant,
   all: ReadonlyMap<string, IrComponent>,
+  before = '',
 ): CompiledMount {
   const { stand } = component;
   const tag = variant.tag ?? component.host.tags[0] ?? 'div';
@@ -402,7 +461,7 @@ function standing(
     open && !stand.trigger && stand.call !== undefined
       ? ` ${OPEN_MARK}="${stand.call}" ${EVENT_MARK}`
       : '';
-  const head = `${own}${trigger?.marks ?? byEvent}${stand.template ? '' : mark}>`;
+  const head = `${own}${trigger?.marks ?? byEvent}${fedMark(component)}${stand.template ? '' : mark}>`;
   const holds = partsHeld(component, all).map(({ part }) => part);
   const rows = given === null ? null : rowsMarkup(component, all, tag, null);
   const parts = rows?.markup ?? (given === null ? '' : givenMarkup(given));
@@ -410,7 +469,7 @@ function standing(
   const body = stand.template ? `<div${mark}>${content}</div>` : content;
   const around = wrapped(
     component,
-    VOID.has(shownTag) ? head : `${head}${body}</${shownTag}>`,
+    `${before}${VOID.has(shownTag) ? head : `${head}${body}</${shownTag}>`}`,
     standsAs(component, tag),
     refers.beside,
     all,
@@ -426,9 +485,9 @@ function standing(
   }
   const imports = [...new Map(uses.map((one) => [one.name, importOf(one)] as const)).values()];
   if (stand.controlled) imports.push(FORMS);
-  const [before = '', after = ''] = placed(around.tag, ROOT).split(ROOT);
+  const [frameStart = '', frameEnd = ''] = placed(around.tag, ROOT).split(ROOT);
   const set = new Set(literals.map(([member]) => member));
   const reads = readsFor(component, set, open, all);
   const taken = uses.flatMap((one) => one.stand.provides ?? []);
-  return { markup, imports, frame: [before, after], reads, ...providedTo(taken) };
+  return { markup, imports, frame: [frameStart, frameEnd], reads, ...providedTo(taken) };
 }

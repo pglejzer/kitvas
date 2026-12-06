@@ -303,6 +303,38 @@ test('an example a method opens with an event stands marked with the method and 
     );
 });
 
+/**
+ * A bubble that keeps the request a service's stream hands it: it draws nothing until then. The
+ * service's method that feeds the stream takes an object of a text and the element it is anchored by.
+ */
+const ASK = component('Ask', {
+  selector: 'wd-ask',
+  host: { tags: ['wd-ask'], classes: ['wd-ask'] },
+  template: [when(open('request'), [element('p', 'wd-ask__question', [])])],
+  open: [member('request', 'condition', true, { source: 'request = null' })],
+  stand: standWith(alone('wd-ask'), {
+    fed: {
+      name: 'TinyAsks',
+      from: '@tiny/asks',
+      method: 'ask',
+      given: { question: 'text', anchor: 'element' },
+    },
+  }),
+});
+
+test("each example of one a service's stream feeds stands marked with the service, its method, what it is given and the example's text", () => {
+  // Failed while nothing marked it: the run never called the service, and the original drew nothing.
+  const examples = componentOf(describeIr(irOf([ASK]), noValues), 'Ask').examples;
+  assert.equal(examples.length > 0, true);
+  const fed =
+    '{"name":"TinyAsks","from":"@tiny/asks","method":"ask","given":{"question":"text","anchor":"element"},"text":"Ask"}';
+  for (const example of examples)
+    assert.equal(
+      example.mount?.markup,
+      `<wd-ask data-kv-feed='${fed}' data-kv-scope="Ask"></wd-ask>`,
+    );
+});
+
 /** The segment of a field's path that stands for each item of a list. */
 const EACH = '[]';
 

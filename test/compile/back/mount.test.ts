@@ -176,14 +176,20 @@ test('a void element has no closing tag', () => {
 test("an example that stands in a part is wrapped in that part's element, and both are imported", () => {
   const tab = part('Tab', 'wd-tab', 'TabGroup', { takes: true, from: TABS });
   const group = part('TabGroup', 'wd-tab-group', null, { takes: true, from: TABS });
+  const imports = [
+    { name: 'Tab', from: TABS },
+    { name: 'TabGroup', from: TABS },
+  ];
   assert.deepEqual(mountIn([tab, group], 'Tab', 'At rest'), {
     markup: '<wd-tab-group><wd-tab data-kv-scope="Tab">Tab</wd-tab></wd-tab-group>',
-    imports: [
-      { name: 'Tab', from: TABS },
-      { name: 'TabGroup', from: TABS },
-    ],
+    imports,
     frame: ['', ''],
     reads: [],
+    // The group takes text: the run stands it behind its name where it draws no area.
+    held: {
+      markup: '<wd-tab-group>Tab group<wd-tab data-kv-scope="Tab">Tab</wd-tab></wd-tab-group>',
+      imports,
+    },
   });
 });
 

@@ -4,8 +4,8 @@
 // value can make readable, `NeverCompared`. And the items an example gives a list the view
 // iterates that holds nothing at rest (`itemsOf`).
 
-import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
-import { childLists } from '../ir-walk.ts';
+import { CONTEXT, type IrComponent, type IrExpr, type IrNode } from '../ir.ts';
+import { childLists, fragmentNamed } from '../ir-walk.ts';
 import { stringOf } from '../string-literal.ts';
 import { callKey, callSets, each, label } from './names.ts';
 
@@ -166,6 +166,8 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
     // A template its user gives: an example at rest gives none.
     if (expr.from === 'slot') return null;
     if (expr.from === 'open') return expr.rest === undefined ? member(scope, expr.name) : expr.rest;
+    // Only a made instance holds what these are: the component's own, a pipe's.
+    if (expr.from === 'this' || expr.from === 'pipe') throw new NotCompared('an instance at rest');
     if (expr.name in scope.filled.values) return scope.filled.values[expr.name];
     const prop = scope.component.props.find((one) => one.name === expr.name);
     return literal(prop?.byTag?.[tag] ?? prop?.initial ?? null);
@@ -213,6 +215,13 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
         ]),
       ),
     );
+  // A spread item adds the elements of its list, as the copy's `list` does: none for a missing one.
+  if (expr.kind === 'array')
+    return expr.items.flatMap(({ value, spread }) => {
+      const held = valueAtRest(scope, value);
+      if (!spread) return [held];
+      return held === null || held === undefined ? [] : Array.from(held as Iterable<unknown>);
+    });
   throw new NotCompared(`not read: ${expr.source.slice(0, 60)}`);
 }
 
@@ -252,13 +261,24 @@ function iteratesItem(nodes: IrNode[], item: string): boolean {
  * component's name numbered. Each is an object holding its text in each member the loop draws as
  * text, or the text itself where it draws none. Any other member is left out: a flag left out
  * reads as off, as an application leaves it. A list whose items a loop inside it iterates is given
- * none: its items are lists, whose shape is a guess.
+ * none: its items are lists, whose shape is a guess. A loop of a fragment that draws itself iterates
+ * what the context it is drawn with gives (`context`), each outlet of it followed once.
  */
 export function itemsOf(component: IrComponent): Record<string, Item[]> {
   const items: Record<string, Item[]> = {};
-  const visit = (nodes: IrNode[]): void => {
+  const visit = (
+    nodes: IrNode[],
+    context: Record<string, IrExpr>,
+    drawing: ReadonlySet<string>,
+  ): void => {
     for (const node of nodes) {
-      const of = node.kind === 'for' ? node.of : null;
+      const looped = node.kind === 'for' ? node.of : null;
+      const own =
+        looped?.kind === 'member' &&
+        looped.object.kind === 'read' &&
+        looped.object.from === 'local' &&
+        looped.object.name === CONTEXT;
+      const of = own ? (context[looped.name] ?? looped) : looped;
       const name = of?.kind === 'read' && of.from === 'prop' ? of.name : null;
       const empty = component.props.some((one) => one.name === name && one.initial === null);
       // A loop that draws something for an empty list has a look at rest of its own.
@@ -277,9 +297,15 @@ export function itemsOf(component: IrComponent): Record<string, Item[]> {
             : Object.fromEntries(members.map((member) => [member, text]));
         });
       }
-      for (const children of childLists(node)) visit(children);
+      if (node.kind === 'draw' && node.context?.kind === 'object' && !drawing.has(node.fragment))
+        visit(
+          fragmentNamed(component.template, node.fragment) ?? [],
+          node.context.entries ?? {},
+          new Set([...drawing, node.fragment]),
+        );
+      for (const children of childLists(node)) visit(children, context, drawing);
     }
   };
-  visit(component.template);
+  visit(component.template, {}, new Set());
   return items;
 }
