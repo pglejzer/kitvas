@@ -129,7 +129,8 @@ export function directed(carried, instance, bound, heard, mark) {
     placed.set(node, own);
     const classes = [];
     for (const [name, given] of Object.entries(bound)) {
-      const { [HOST_CLASSES]: classesOf, ...inputs } = given;
+      const { [HOST_CLASSES]: classesOf, ...reads } = given;
+      const inputs = Object.fromEntries(Object.entries(reads).map(([input, read]) => [input, read()]));
       const holder = own.get(name);
       const listens = heard[name] ?? {};
       if (holder === undefined) own.set(name, placedOn(carried, instance, name, node, inputs, listens));

@@ -56,9 +56,9 @@ export declare function refer(
 export declare function named(instance: object | null, name: string, at: number): unknown;
 
 /**
- * The mark of an element of the view that makes directives of the package, given their inputs and
- * the listeners of their outputs, and the mark of the name its template gives it (refer), when it
- * gives one, or on a copy's own element the ref the copy was given.
+ * The mark of an element of the view that makes directives of the package, given the reads of their
+ * inputs and the listeners of their outputs, and the mark of the name its template gives it (refer),
+ * when it gives one, or on a copy's own element the ref the copy was given.
  */
 export declare function directed(
   carried: Carried,

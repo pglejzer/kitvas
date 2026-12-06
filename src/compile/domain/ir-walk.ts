@@ -33,6 +33,16 @@ export const directivesMade = (component: IrComponent): string[] => [
   ]),
 ];
 
+/** The names a template gives its elements and components (`#name`), wherever they stand. */
+export function refsIn(nodes: IrNode[]): string[] {
+  return nodes.flatMap((node) => [
+    ...((node.kind === 'element' || node.kind === 'component') && node.ref !== undefined
+      ? [node.ref]
+      : []),
+    ...childLists(node).flatMap(refsIn),
+  ]);
+}
+
 /** The names of the fragments a template draws by name, wherever it draws them. */
 export function drawnFragments(nodes: IrNode[]): Set<string> {
   const drawn = new Set<string>();

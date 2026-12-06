@@ -148,7 +148,7 @@ test("an input of a directive on an element is not written as the element's prop
   assert.match(view?.text ?? '', /^import \{ directed \} from '\.\/carried\/runtime';$/m);
   assert.match(
     view?.text ?? '',
-    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: null, centered: [^{}]*checked\b[^{}]* \} \}, \{ {2}\}\)/,
+    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: \(\) => \(null\), centered: \(\) => \([^{}]*checked\b[^{}]*\) \} \}, \{ {2}\}\)/,
   );
 });
 

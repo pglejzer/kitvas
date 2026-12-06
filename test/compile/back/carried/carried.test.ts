@@ -79,11 +79,12 @@ test('an element that makes a directive of the package makes its carried class t
   const view = fileIn(compiled, 'components/TinyPad.tsx') ?? '';
   assert.match(
     view,
-    /^import \{ asParent, carry, directed, refer, useCarried \} from '\.\/carried\/runtime';$/m,
+    /^import \{ asParent, carry, directed, named, refer, useCarried \} from '\.\/carried\/runtime';$/m,
   );
+  // What is bound is read once the element is drawn; the name the template gives an element reads it.
   assert.match(
     view,
-    /ref: directed\(\$carried, \$made, \{ TinyWave: \{ trigger: [^,]+, disabled: [^}]+ \} \}, \{ {2}\}\)/,
+    /ref: directed\(\$carried, \$made, \{ TinyWave: \{ trigger: \(\) => \(named\(\$made, "face", 0\)\), disabled: \(\) => \([^}]+\) \} \}, \{ {2}\}\)/,
   );
   assert.doesNotMatch(view, /\.\.\.props\(|wdWave\w*:/);
   assert.ok(fileIn(compiled, 'components/TinyPad.carried.js'), 'the pad carries its file');

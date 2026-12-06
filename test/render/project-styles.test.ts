@@ -8,7 +8,7 @@ import { createTailwindCss } from '../../src/render/adapters/tailwind-css.ts';
 import { createProjectStyles } from '../../src/render/app/project-styles.ts';
 import type { ProjectStyleResult } from '../../src/render/ports/project-styles.ts';
 import type { UtilityCss, UtilityInput } from '../../src/render/ports/utility-css.ts';
-import { PLUGIN_ROOT } from '../../src/shared/index.ts';
+import { PAGE_ORIGIN, PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { tempDir } from '../helpers/tmp.ts';
 import { TAILWIND_PACKAGES, tempProject } from './helpers/temp-project.ts';
 
@@ -223,7 +223,7 @@ test('a relative address becomes absolute only when its file exists', async () =
   });
   try {
     const out = css(await styles({ project, file: 'ui/a.scss', resolve: undefined }));
-    assert.match(out, /url\("file:\/\/\/.*a\.svg"\)/);
+    assert.match(out, new RegExp(`url\\("${PAGE_ORIGIN}/.*/ui/a\\.svg"\\)`));
     assert.match(out, /url\(\.\/none\.svg\)/);
     assert.match(out, /url\(data:image\/png;base64,AAAA\)/);
     assert.match(out, /url\(https:\/\/example\.com\/x\.png\)/);

@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-05):** 53 open · 198 fixed · 3 known from before.
+**Count (2026-12-06):** 53 open · 200 fixed · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -1872,287 +1872,301 @@ Every entry has a stable id in its heading. An open one is `KB-NNN`, and it keep
 - **Seen:** 2026-12-05, the macOS check of the pull request: `kit verify` said every component of a fixture kit takes no class and puts no element id on the page (W10), where the same kit passes on Windows. The temp folder on macOS is reached through a link (`/var` to `/private/var`).
 - **Cause:** esbuild takes the build's working folder in the system's own spelling, but not the folder an entry given as text resolves from: from a linked folder the entry's name in each dev JSX call climbed out of it (`../../…/kitvas-catalog.tsx`), so no element id of the build's map matched. A project opened through a link loses its ids the same way.
 - **Fix:** the bundler resolves the entry from the working folder's real path (`src/render/adapters/esbuild-bundler.ts`).
-- **Closed:** uncommitted (2026-12-05). Test: "a build in a folder reached through a link names its entry as in any other folder" in `test/render/esbuild-bundler.test.ts`.
+- **Closed:** committed 0d6718a (2026-12-05). Test: "a build in a folder reached through a link names its entry as in any other folder" in `test/render/esbuild-bundler.test.ts`.
 
 ### KB-204 · The package's run stops whole when one of its modules imports a package the project did not install (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 (with `@primeuix/themes` 3.1.1) in kitvas-lab, `kit new primeng-bare --from code:npm:primeng`, no agent: the run answered `not-run`, "the package did not bundle: Could not resolve \"chart.js/auto\"". No component got an original: 281 of 303 compared stay at the level `read`.
 - **Cause:** the run bundles every entry of the package at once; the chart's entry imports an optional peer the project leaves out, and one import that cannot be resolved fails the whole bundle.
 - **Fix:** an import a package's own module makes of a package nothing answers becomes a stand-in that throws only where code uses it, so only what needs the missing package fails; the person's own import of it stays a build error (`src/render/adapters/missing-package.ts`, last plugin of every bundle in `esbuild-bundler.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run in kitvas-lab ran (318 drawn). Test: "a package that imports one the project did not install fails only where that one is used" in `test/render/esbuild-bundler.test.ts`.
+- **Closed:** committed 0d6718a (2026-12-05); the PrimeNG run in kitvas-lab ran (318 drawn). Test: "a package that imports one the project did not install fails only where that one is used" in `test/render/esbuild-bundler.test.ts`.
 
 ### KB-205 · A template's SVG and attributes reach the copy in the wrong case and outside SVG (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 (with `@primeuix/themes` 3.1.1) in kitvas-lab, `kit new primeng-bare --from code:npm:primeng`, no agent: 275 examples report errors in `kit verify`'s render step: `viewbox` for `viewBox` (68), `path`, `rect`, `g`, `defs` and `clipPath` drawn as unknown HTML elements (29 to 53 each), `autocorrect` and `inputmode` for `autoCorrect` and `inputMode`.
 - **Cause:** an icon's selector names only an attribute, so its host got no tag and the copy drew it as a `div`: its `<svg:path>` elements landed in HTML and `viewBox` was lower-cased as an HTML attribute. The table of HTML attributes React spells in camel case held 12 names, without `inputMode` and `autoCorrect`.
 - **Fix:** a template that writes its elements in the SVG namespace with no `svg` of its own has an `svg` host (`componentOf` in `src/compile/domain/front/angular/front.ts`); the table holds every HTML attribute React spells otherwise than lower case (`src/compile/domain/back/names.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG verify has no such render error left. Test: "a template written in the SVG namespace with no svg of its own is drawn in its host, an svg, and each attribute keeps React's name" in `test/compile/front/angular/front.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG verify has no such render error left. Test: "a template written in the SVG namespace with no svg of its own is drawn in its host, an svg, and each attribute keeps React's name" in `test/compile/front/angular/front.test.ts`.
 
 ### KB-207 · The split button's copy throws as it draws (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 (with `@primeuix/themes` 3.1.1) in kitvas-lab, `kit new primeng-bare --from code:npm:primeng`, no agent: SplitButton's three examples are not shown, "TypeError: text4 is not a function" in the `<SplitButton>` component.
 - **Cause:** the component has an input named `text`, which as a local name in the copy's view hid the kit's helper `text()` the view draws text with.
 - **Fix:** the names of the helpers a view imports are reserved: a prop of such a name takes the `Value` suffix, as a word of the language does (`HELPERS` and `RESERVED` in `src/compile/domain/back/names.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG verify shows the split button. Test: "a prop named as a helper the view calls takes another name, so the view still draws" in `test/compile/front/angular/front.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG verify shows the split button. Test: "a prop named as a helper the view calls takes another name, so the view still draws" in `test/compile/front/angular/front.test.ts`.
 
 ### KB-208 · A part stands in the wrong parent, or in none, when it takes several of its parents' tokens (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the package's run refused 80 examples with "No provider found for `InjectionToken …_INSTANCE`" (the accordion's, tabs', gallery's, carousel's, scroll area's, stepper's, colour input's and compare's parts), each mounted alone.
 - **Cause:** where a part stands was read from the first token it takes. A token it takes from its own element only (`self: true`, a directive its own host carries) named that directive as its parent; a token its own `providers` give counted as one a parent must give; `inject(forwardRef(() => X))` was not read; and of several parents (a panel inside a list) the first token's one won, so a part that takes both stood in the outer one.
 - **Fix:** a token taken `self: true` or given by the class's own providers names no parent; a token wrapped in a forward reference is read; of the parts that give what it takes, it stands in the one none of the others stands in (`tokensOf`, `insideOf` in `src/compile/domain/front/angular/stand.ts`).
-- **Closed:** uncommitted (2026-12-05); the refused examples of the PrimeNG run went from 120 to 67. Test: "a part that takes what a panel gives, and the panel what a list gives, stands in the panel, which stands in the list" in `test/compile/front/angular/stand.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the refused examples of the PrimeNG run went from 120 to 67. Test: "a part that takes what a panel gives, and the panel what a list gives, stands in the panel, which stands in the list" in `test/compile/front/angular/stand.test.ts`.
 
 ### KB-206 · A theme the package makes in code at run time gives the kit no base (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 (with `@primeuix/themes` 3.1.1) in kitvas-lab, `kit new primeng-bare --from code:npm:primeng`, no agent: the base is `theme: null, tokens: 0` and the kit's page keeps the browser's margin and font (`pageBase`); 298 of 321 components compile without their look. After the first fix the Material run fell to 101 of 103: a style element the package added with nothing in it became an empty `package.css`, and the run's page refused a style of no text.
 - **Cause:** the package ships no theme sheet. Its theme is a preset of design tokens a provider turns into style rules in the page at run time, and the base reads only sheets.
 - **Fix:** `kit compile` reads the project's own calls of the package's provider functions (`src/kit/app/project-calls.ts`, `src/kit/domain/provider-calls.ts`) and the run makes each as the project does. The run answers the style elements the package's code added (`written`); the kit keeps them as `styles/package.css`, and a kit with no `tokens.cssVars` takes the custom properties of the written theme sheets as its base (`writtenBase` in `src/kit/app/new-base.ts`). Written styles with nothing in them are dropped (`withReference` in `src/kit/domain/reference.ts`) and the run hands the page no empty sheet (`src/checks/app/reference-run.ts`). ADR 0137.
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run in kitvas-lab reads the theme the provider writes, and Material stays at 103 of 103. Tests: "the sheets a package's code wrote in its run are one sheet of the kit, listed before the compiled ones" and "a style element the package added with nothing in it is no sheet of the kit" in `test/kit/compile/compile-written.test.ts`; "a call of the package's provider comes with the import of the preset by its absolute path and the constants it uses" in `test/kit/compile/project-calls.test.ts`; "the sheet the package's code wrote comes back among its own, with the theme the project's call gives" and "a sheet of the kit with nothing in it is not handed to the page" in `test/checks/reference/live-written.test.ts` and `test/checks/reference/reference-run.test.ts`.
+- **Closed:** committed 0d6718a and c27b3d8 and 74e864c (2026-12-05); the PrimeNG run in kitvas-lab reads the theme the provider writes, and Material stays at 103 of 103. Tests: "the sheets a package's code wrote in its run are one sheet of the kit, listed before the compiled ones" and "a style element the package added with nothing in it is no sheet of the kit" in `test/kit/compile/compile-written.test.ts`; "a call of the package's provider comes with the import of the preset by its absolute path and the constants it uses" in `test/kit/compile/project-calls.test.ts`; "the sheet the package's code wrote comes back among its own, with the theme the project's call gives" and "a sheet of the kit with nothing in it is not handed to the page" in `test/checks/reference/live-written.test.ts` and `test/checks/reference/reference-run.test.ts`.
 
 ### KB-209 · A part of a container that draws only named templates stands nowhere the package stands it (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: parts of containers that draw only templates they ask for by name were refused or stood in the wrong place.
 - **Cause:** a container whose view draws only templates it asks for by reference name, with no content, was not a place a part could stand; and a part that takes what two parents give stood in one only.
 - **Fix:** such a container names the first template its view draws, and a part stands on a template of that name there (`stand.named`); a part with several givers stands in the first and the mount wraps it in the others (`stand.around`). A directive that takes what a container gives counts as a giver in `insideOf` (`src/compile/domain/front/angular/{queries,asked,stand}.ts`, `back/{elements,mount,stood}.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a part that takes what such a component gives stands in it, on a template of that name" and "a part that takes what two parts give stands in the first and names the other beside" in `test/compile/front/angular/stand/named.test.ts`; "a part in one that draws only the templates it asks for by name stands on a template of that name" in `test/compile/back/mount/stand-named.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a part that takes what such a component gives stands in it, on a template of that name" and "a part that takes what two parts give stands in the first and names the other beside" in `test/compile/front/angular/stand/named.test.ts`; "a part in one that draws only the templates it asks for by name stands on a template of that name" in `test/compile/back/mount/stand-named.test.ts`.
 
 ### KB-210 · A part that needs a service only an application gives is refused (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: examples refused with "No provider found" for a service no declaration gives and the root does not give; a dialog's first example, standing in its holder without the services an application gives that holder.
 - **Cause:** the run mounted the example with the framework's own providers only, and the mount of a held part carried none of its holder's.
 - **Fix:** a service the package takes and nothing gives is listed as `stand.provides`, and `mount()` hands it to the example's component; the `held` mount and the `held` of `drawnIn` carry the holder's `provides` (`front/angular/needs.ts`, `back/{mount,examples}.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a service of the package no declaration gives is one the run gives the example" in `test/compile/front/angular/stand/named.test.ts`; "the services an application gives go with the mount of each example whose classes take them, once" in `test/compile/back/mount/stand-named.test.ts`; "the part it is held in, or drawn in, gives it the services an application gives that part" in `test/compile/back/mount/stand-in-view.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a service of the package no declaration gives is one the run gives the example" in `test/compile/front/angular/stand/named.test.ts`; "the services an application gives go with the mount of each example whose classes take them, once" in `test/compile/back/mount/stand-named.test.ts`; "the part it is held in, or drawn in, gives it the services an application gives that part" in `test/compile/back/mount/stand-in-view.test.ts`.
 
 ### KB-211 · A required input has no value at rest, and the component throws as it starts (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: examples of components with a required input were refused.
 - **Cause:** the example gave a required input no value.
 - **Fix:** a required input starts with the simplest value of its type, a literal type as that value (`front/angular/starts.ts`, `stand.starts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "an input the declaration requires starts with the first single value of its type" in `test/compile/front/angular/stand/named.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "an input the declaration requires starts with the first single value of its type" in `test/compile/front/angular/stand/named.test.ts`.
 
 ### KB-212 · A component with no selector is refused: it matches together with the run's own example component (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: "NG0300: Multiple components match node with tagname ng-component". A component declared with no selector, which the framework names `ng-component`, matched together with the component the run made for the example.
 - **Cause:** the component the run makes for each example had no selector either, so the framework gave it the same default name; a standalone component may draw itself, so both matched the example's element.
 - **Fix:** the run's example component has a selector of its own (`client/starters/angular-mount.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a part on a named template is drawn by its container, a service an application gives is given by the example, and one with no selector is drawn" in `test/checks/reference/live-named.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a part on a named template is drawn by its container, a service an application gives is given by the example, and one with no selector is drawn" in `test/checks/reference/live-named.test.ts`.
 
 ### KB-213 · An element is the wrong component when selectors differ only in the value of a plain attribute (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the icons of carousel parts, pick lists, the paginator, the speed dial, the split button, tiered menus, selects and the rating showed in the wrong component or in none (`structure` lines).
 - **Cause:** a selector that asks one value of a plain attribute matched an element that holds another.
 - **Fix:** an element is the component whose selector asks the value its attribute holds; an alternative that asks another value of a plain attribute does not fit, a bound value fits as before (`fit` in `src/compile/domain/selector.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "an element is the component whose selector asks the value its attribute holds" in `test/compile/front/angular/front.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "an element is the component whose selector asks the value its attribute holds" in `test/compile/front/angular/front.test.ts`.
 
 ### KB-214 · A binding of a whole style is not drawn (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the skeleton's first example differed from the package where the package gives a style as `[style]="value"`.
 - **Cause:** only a binding of one property was read.
 - **Fix:** a binding of the whole style is drawn from an object or from the text of declarations, the whole first (`front/angular/{front,template}.ts`, `back/runtime.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a binding of the whole style is drawn: an object of properties, or the text of declarations" in `test/compile/front/angular/front.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a binding of the whole style is drawn: an object of properties, or the text of declarations" in `test/compile/front/angular/front.test.ts`.
 
 ### KB-215 · A member a part calls with no argument is empty inside its parent (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the accordion content parts and a motion part differed from the package.
 - **Cause:** a method called with no argument was not among the members read inside the parent, so the part held no answer.
 - **Fix:** such a member is read inside its parent and answered by a function (`heldInside` in `back/reads.ts`, `back/within.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a member the part calls with no argument is asked on its instance and answered by a function inside the parent" in `test/compile/back/measured/measured-part-members.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a member the part calls with no argument is asked on its instance and answered by a function inside the parent" in `test/compile/back/measured/measured-part-members.test.ts`.
 
 ### KB-216 · An outlet of a choice draws nothing (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a tab panel's first example differed from the package, which draws `*ngTemplateOutlet="a ? a : name"`.
 - **Cause:** only an outlet of one name was read.
 - **Fix:** an outlet of a choice draws the branch its test picks (`chosenOutlet` in `front/angular/outlets.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "an outlet of a choice draws the branch its test picks: the template's own part by its name" in `test/compile/front/angular/front.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "an outlet of a choice draws the branch its test picks: the template's own part by its name" in `test/compile/front/angular/front.test.ts`.
 
 ### KB-217 · A select's copy shows no option chosen where the template marks one (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the editor's first example differed from the package where a template marks an option of a select as chosen.
 - **Cause:** the option a template marks as chosen was not the select's value.
 - **Fix:** it is the first value of its select, as `defaultValue` (`chosenOption` in `back/view-fields.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "the option a template marks as chosen is the first value of its select" in `test/compile/front/angular/front.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "the option a template marks as chosen is the first value of its select" in `test/compile/front/angular/front.test.ts`.
 
 ### KB-218 · A member the look calls with an argument is read as nothing (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a one-time-password input, whose list comes from a member called with a prop (`getRange(length())`), stayed "open values not filled".
 - **Cause:** a member called with an argument that is no literal gave the run nothing to read.
 - **Fix:** such a call is one read marked `calls`; before an example is mounted the run keeps what each call returned, per its arguments, the calls of all examples join, and the copy answers by its arguments (`CALLS`, `callsKey` in `back/names.ts`; `back/{reads,measured,behaviour}.ts`; `client/starters/data.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a member called with an argument that is no literal is asked by the calls the render makes of it" and "the skeleton answers a kept call by its arguments, and the copy draws what the package drew" in `test/compile/back/measured/measured-kept-calls.test.ts`; "each call the drawing made of the member comes back by its arguments, but one handed no data" in `test/checks/reference/live-kept-calls.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a member called with an argument that is no literal is asked by the calls the render makes of it" and "the skeleton answers a kept call by its arguments, and the copy draws what the package drew" in `test/compile/back/measured/measured-kept-calls.test.ts`; "each call the drawing made of the member comes back by its arguments, but one handed no data" in `test/checks/reference/live-kept-calls.test.ts`.
 
 ### KB-219 · A template drawn by an outlet written on the container's own line, or given an unnamed `let-`, is not drawn (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: parts that draw `*ngTemplateOutlet="name; context: { … }"` were not drawn in place, and a template with an unnamed `let-` read nothing from its context.
 - **Cause:** the outlet written on the container was not read as the bound form, an object inside a context was unknown, and an unnamed `let-` was not read as the context's `$implicit`.
 - **Fix:** such an outlet binds as the bound form: one of the view's own templates with a context is drawn in place, any other value as the node it holds; an object inside a context is read by its keys; an unnamed `let-` reads `$implicit` (`contextOf` in `front/angular/outlets.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "an outlet with a context written on the container's own line draws its template in place too" and "a `let-` name given an object written in the context reads each of its values by its key" in `test/compile/front/angular/context-outlet.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "an outlet with a context written on the container's own line draws its template in place too" and "a `let-` name given an object written in the context reads each of its values by its key" in `test/compile/front/angular/context-outlet.test.ts`.
 
 ### KB-220 · A template the user gives by a reference name is no slot of the copy (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a template the user gives a component by a reference name could not be given to its copy.
 - **Cause:** a content query that keeps the first template of a reference name was no slot, so the outlet of its member had nothing to draw.
 - **Fix:** such a query is a slot of the copy named `<ref>Template`; a read of the query's member is a read of that prop; the outlet draws a node as it is and a function with the outlet's context; a part that stands named and is held whole is written as that prop (`slots[].template` in `ir.ts`, `front/angular/{asked,names,outlets,template}.ts`, `back/{view,view-script,view-fields,stood}.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "each content query of a reference name is a slot of the copy, named apart from every input", "a template given as a node is drawn where the outlet of its member stands" and "a template given as a function is drawn with the context the outlet gives it" in `test/compile/back/view/given-template.test.ts`; "the copy of a part the run held whole there is given to the copy of that component as that template" in `test/compile/front/angular/stand/named.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "each content query of a reference name is a slot of the copy, named apart from every input", "a template given as a node is drawn where the outlet of its member stands" and "a template given as a function is drawn with the context the outlet gives it" in `test/compile/back/view/given-template.test.ts`; "the copy of a part the run held whole there is given to the copy of that component as that template" in `test/compile/front/angular/stand/named.test.ts`.
 
 ### KB-221 · A package whose modules are indented with tabs is read as empty (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a tree table row lost the start it needed.
 - **Cause:** the package's modules are tab-indented while the class reader reads two-space indents, so what a member returns and other per-member reads came back empty for every class of that package.
 - **Fix:** each leading tab is read as two spaces (`spaced` in `modulesOf`, `src/compile/domain/front/angular/read-package.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a package compiled with tabs is read as one compiled with spaces" in `test/compile/front/angular/read-package.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a package compiled with tabs is read as one compiled with spaces" in `test/compile/front/angular/read-package.test.ts`.
 
 ### KB-222 · An input that holds nothing at rest makes a component throw on a member of it (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a tree table row and its toggler were refused, throwing on a member of an input.
 - **Cause:** an input the component reads two members deep as it draws started with nothing.
 - **Fix:** such an input (its template, its host bindings and the getters those read) starts with the object those reads go through, when its selector's attribute names the input, or when it starts empty and the template reads a member of it outright (`objectsOf` in `front/angular/starts.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "an input its selector's attribute names, read two members deep as it draws, starts with the object those reads go through" and "an input that holds nothing and whose template reads a member of it outright starts with that object" in `test/compile/front/angular/stand/starts.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "an input its selector's attribute names, read two members deep as it draws, starts with the object those reads go through" and "an input that holds nothing and whose template reads a member of it outright starts with that object" in `test/compile/front/angular/stand/starts.test.ts`.
 
 ### KB-223 · A dialog a service opens is refused when the service keeps the component in a field of its own (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a dialog a service opens was refused.
 - **Cause:** the service keeps the components it opens in a field of its own class, and its method requires a settings object after the component; neither was read.
 - **Fix:** `serviceOf` counts a service whose own fields' types name the component; `stand.service.settings` counts the required parameters after the first that are typed as a class, and the starter hands an empty object for each (`front/angular/service.ts`, `servedOf` in `client/starters/angular.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a service whose own field holds the component draws it, through a method that requires settings after the component" in `test/compile/front/angular/opened-by-code.test.ts`; the live run in `test/checks/reference/live-opened-by-code.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "a service whose own field holds the component draws it, through a method that requires settings after the component" in `test/compile/front/angular/opened-by-code.test.ts`; the live run in `test/checks/reference/live-opened-by-code.test.ts`.
 
 ### KB-224 · A service the root does not give is refused with "No provider found" (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the same dialog was then refused with "NG0201: No provider found" for its service, which is not provided in root.
 - **Cause:** the starter made the service as the root does, and the root does not give it.
 - **Fix:** the starter makes such a service in an injector beside the root (`servedOf` in `client/starters/angular.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: `test/checks/reference/live-opened-by-code.test.ts`, whose invented service is no longer provided in root; four of its tests fail without the fix.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: `test/checks/reference/live-opened-by-code.test.ts`, whose invented service is no longer provided in root; four of its tests fail without the fix.
 
 ### KB-225 · Steps and a radio button are refused: the run bundles only the framework's core (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: steps (which take the framework's router) and a radio button (which takes the framework's forms) were refused.
 - **Cause:** the run bundled the framework's core and the platform only.
 - **Fix:** the run bundles the framework's router and forms packages when the project has them (`GIVEN` in `src/checks/app/reference-run.ts`), and the starter gives the router with no routes (`noRoutes` in `client/starters/angular-mount.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "the framework's router is bundled beside the framework when the project has it, and only then" in `test/checks/reference/reference-run.test.ts`; "the router the project has is given with no routes" in `test/client/starters/angular-mount.test.ts`.
+- **Closed:** committed c27b3d8 and 74e864c (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Tests: "the framework's router is bundled beside the framework when the project has it, and only then" in `test/checks/reference/reference-run.test.ts`; "the router the project has is given with no routes" in `test/client/starters/angular-mount.test.ts`.
 
 ### KB-226 · A class a module declares, not standalone, is refused (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a header and a footer declared by a module were refused.
 - **Cause:** the run imported such a class as if it were standalone.
 - **Fix:** a class a module declares is imported through the module that exports it (`importable` in `client/starters/angular-mount.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a class a module declares is imported through the module that exports it" in `test/client/starters/angular-mount.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a class a module declares is imported through the module that exports it" in `test/client/starters/angular-mount.test.ts`.
 
 ### KB-227 · A signal input's kind is unknown when its transform is in its own call (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: signal inputs with `booleanAttribute` or `numberAttribute` read as of unknown kind; seven Material components got no boolean example (a button's progress state, the time picker's inputs).
 - **Cause:** a signal input's transform is in its own `input(…, { transform })` call, while the declaration's is null.
 - **Fix:** the transform of that call gives the kind (`signalTransform` in `front/angular/literal.ts`, used by `inputsOf` in `read-package.ts`); the seven Material components gained boolean examples.
-- **Closed:** uncommitted (2026-12-05); Material stays at 103 of 103 and 181 of 181. Test: "a signal input's transform in its own call gives its kind" in `test/compile/front/angular/read-package.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); Material stays at 103 of 103 and 181 of 181. Test: "a signal input's transform in its own call gives its kind" in `test/compile/front/angular/read-package.test.ts`.
 
 ### KB-228 · A part that draws its own container's template draws itself without end (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the scroll view of a tree table was refused with "Maximum call stack size exceeded".
 - **Cause:** it stood on its container's named template, and its own view draws that same template through the container.
 - **Fix:** such a part (`drawsItsTemplate`, `front/angular/asked.ts`) stands `within` its container (`stand.ts`); the run draws the container with true in each boolean input its view tests on the way to the part (`shownBy` in `back/within.ts`, used by `mountOf`); a part only another draws, standing in nothing of its own, has its first example only, since the other one sets its values (`variantsOf` in `back/examples.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a part that draws the template it would stand on in its part stands within that part, which draws it when given true where its view tests" in `test/compile/front/angular/stand/named.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples. Test: "a part that draws the template it would stand on in its part stands within that part, which draws it when given true where its view tests" in `test/compile/front/angular/stand/named.test.ts`.
 
 ### KB-229 · A directive that takes the template it stands on, which nothing asks for, is drawn by no one (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: "the package drew no element of the component" for a mark on a template. The package asks for its templates by reference name instead.
 - **Cause:** such a directive stood on a template alone, which the run can never draw.
 - **Fix:** it is skipped with the reason "a mark on a template that nothing of the package asks for" (`unasked` in `front/angular/asked.ts`, `front.ts`).
-- **Closed:** uncommitted (2026-12-05); the PrimeNG run refuses 0 of 445 examples (120 at the start of this round, 67 after KB-208, 4 before the last four fixes). Tests: "a mark on a template that nothing of the package asks for draws nothing, and is skipped" in `test/compile/front/angular/front.test.ts`; `test/compile/front/angular/stand-needed.test.ts` changed to match.
+- **Closed:** committed c27b3d8 (2026-12-05); the PrimeNG run refuses 0 of 445 examples (120 at the start of this round, 67 after KB-208, 4 before the last four fixes). Tests: "a mark on a template that nothing of the package asks for draws nothing, and is skipped" in `test/compile/front/angular/front.test.ts`; `test/compile/front/angular/stand-needed.test.ts` changed to match.
 
 ### KB-230 · A part on a named template stands directly in a table part (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a part that stands on a named template drawn in a table part was put directly in that table part, an HTML nesting error.
 - **Cause:** the part stood in the element of the template's outlet, not in the parts that element holds.
 - **Fix:** it stands in the parts the element around that template's outlet holds (`onNamed` in `back/in-place.ts`, used by `wrapped` of `mountOf` in `back/mount.ts` and by `back/stood.ts`).
-- **Closed:** uncommitted (2026-12-05); of 302 components, 194 compared clean before round 7, 210 after it. Test: "a part on a template drawn in a table part stands in the parts that table part holds, on both sides" in `test/compile/front/angular/stand/named.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); of 302 components, 194 compared clean before round 7, 210 after it. Test: "a part on a template drawn in a table part stands in the parts that table part holds, on both sides" in `test/compile/front/angular/stand/named.test.ts`.
 
 ### KB-231 · A class a build writes as `var A = class A extends B` is carried as a value (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: classes the package's build writes as a `var` that holds a class were carried as values.
 - **Cause:** the declarations reader knew a class only by its own statement.
 - **Fix:** a `var` that holds a class of its own name is that class (`front/angular/carry/module.ts`).
-- **Closed:** uncommitted (2026-12-05); 210 of 302 after round 7. Test: "a `var` that holds a class of its own name is that class; one of another name or none stays a value" in `test/compile/front/angular/carry/module.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 210 of 302 after round 7. Test: "a `var` that holds a class of its own name is that class; one of another name or none stays a value" in `test/compile/front/angular/carry/module.test.ts`.
 
 ### KB-232 · The view does not call a member it calls elsewhere (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a member the view calls in one place was read as a value in another.
 - **Cause:** `read()` of the view script called a member only where it first met a call.
 - **Fix:** a member the view calls is called wherever it is read (`read()` in `back/view-script.ts`).
-- **Closed:** uncommitted (2026-12-05); 210 of 302 after round 7. Test: "a member the view calls is called wherever it is read" in `test/compile/back/view/view-called-member.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 210 of 302 after round 7. Test: "a member the view calls is called wherever it is read" in `test/compile/back/view/view-called-member.test.ts`.
 
 ### KB-233 · A component its own code opens from an effect on an input is drawn closed (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: components that open from an effect on one of their inputs were drawn closed in the run and in the copy.
 - **Cause:** no example gave that input a true value.
 - **Fix:** that input is true in each example (`stand.shows`, `front/angular/by-code.ts`; `shownBy` in `back/examples.ts`).
-- **Closed:** uncommitted (2026-12-05); 210 of 302 after round 7. Test: "the input an effect turns into the state its template tests shows the component" in `test/compile/front/angular/stand/shows.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 210 of 302 after round 7. Test: "the input an effect turns into the state its template tests shows the component" in `test/compile/front/angular/stand/shows.test.ts`.
 
 ### KB-234 · The run keeps no calls of a function an instance holds as a field (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a measured answer was missing when the class holds the function as a field.
 - **Cause:** the run watched the methods of the prototype only.
 - **Fix:** `watch` in `client/starters/data.ts` is called on each instance in `client/starters/angular-mount.ts`.
-- **Closed:** uncommitted (2026-12-05); 210 of 302 after round 7. Test: "the calls of a function the component holds as a field, on no prototype, come back too" in `test/checks/reference/live-kept-calls.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 210 of 302 after round 7. Test: "the calls of a function the component holds as a field, on no prototype, come back too" in `test/checks/reference/live-kept-calls.test.ts`.
 
 ### KB-235 · A list that holds nothing at rest and that the view loops over draws nothing (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the original had no box (level `read`, 36 components) because the list drew no item.
 - **Cause:** the example gave the list no item.
 - **Fix:** such a list is given three items, in the run and in the copy (`itemsOf` in `back/at-rest.ts`, used by `back/examples.ts` and `back/mount.ts`); a list whose item a loop inside it iterates itself gets none (`iteratesItem`).
-- **Closed:** uncommitted (2026-12-05); the `read` level went 36 → 22, 194 → 210 of 302 clean after round 7. Tests: "a list the view iterates that holds nothing at rest is given three items in the run, each with the text its loop draws" and "a list whose items a loop inside it iterates is given no items" in `test/compile/back/examples-items.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the `read` level went 36 → 22, 194 → 210 of 302 clean after round 7. Tests: "a list the view iterates that holds nothing at rest is given three items in the run, each with the text its loop draws" and "a list whose items a loop inside it iterates is given no items" in `test/compile/back/examples-items.test.ts`.
 
 ### KB-236 · The classes a directive's host binds never reach its element (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: an element a directive styles through its host classes drew without them.
 - **Cause:** the copy carried the directive's code but never wrote the classes its host binds.
 - **Fix:** the classes are written on the element at each drawing, and one the host no longer gives leaves (`hostClasses` and `HOST_CLASSES` in `back/carried/directives.ts` and `back/view-fields.ts`).
-- **Closed:** uncommitted (2026-12-05); 255 of 302 after round 8. Test: "the classes a directive's host binds stand on its element, as the directive made there answers them at each drawing, with the element's own" in `test/compile/back/carried/live-directives.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 255 of 302 after round 8. Test: "the classes a directive's host binds stand on its element, as the directive made there answers them at each drawing, with the element's own" in `test/compile/back/carried/live-directives.test.ts`.
 
 ### KB-237 · A bound value that holds nothing leaves the field uncontrolled (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: React threw when the text of a field came after a bound `value` that held nothing.
 - **Cause:** a value that holds nothing was left out, so the field was uncontrolled.
 - **Fix:** `props` in `back/runtime.ts` gives the empty text.
-- **Closed:** uncommitted (2026-12-05); 255 of 302 after round 8. Test: "a bound value that holds nothing keeps the field controlled, empty as the page writes it" in `test/compile/back/bound-field-state.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 255 of 302 after round 8. Test: "a bound value that holds nothing keeps the field controlled, empty as the page writes it" in `test/compile/back/bound-field-state.test.ts`.
 
 ### KB-238 · A listener on an output of a directive the element makes is dropped (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a press or change the directive's code emits reached no listener of the template.
 - **Cause:** the template's listener was read as a listener of the element's own events.
 - **Fix:** the listener says it is on an output (`IrListener.output` in `ir.ts`, `front/angular/template.ts`, `front.ts`), is handed to `directed` and connected in `placedOn` (`back/carried/directives.ts`).
-- **Closed:** uncommitted (2026-12-05); 255 of 302 after round 8. Test: "a listener the template sets on an output of a directive the element makes hears what the directive's code emits" in `test/compile/back/carried/live-directives.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 255 of 302 after round 8. Test: "a listener the template sets on an output of a directive the element makes hears what the directive's code emits" in `test/compile/back/carried/live-directives.test.ts`.
 
 ### KB-239 · An example at rest whose element draws nothing is read empty when its component drew elsewhere (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: for an overlay moved to the end of the page, the run read only the empty element.
 - **Cause:** the run read the example's own element and nothing else.
 - **Fix:** the run reads what the component drew at the end of the page, carrying the mark (`movedFrom` and `markedOf` in `client/starters/angular.ts`).
-- **Closed:** uncommitted (2026-12-05); the `read` level went 22 → 17 after round 8; the run draws all 445 examples and refuses none. Test: "an example at rest whose element draws nothing is what it drew at the end of the page, carrying the mark" in `test/checks/reference/live-opened.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); the `read` level went 22 → 17 after round 8; the run draws all 445 examples and refuses none. Test: "an example at rest whose element draws nothing is what it drew at the end of the page, carrying the mark" in `test/checks/reference/live-opened.test.ts`.
 
 ### KB-240 · A template given as a prop does not fill the carried class's content query (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a computed that tests whether the template is given drew the default too.
 - **Cause:** the class's query held nothing for a template given as a prop.
 - **Fix:** such a template fills the query that asks for it (`templateGiven` in `back/carried/queries.ts`, given through `back/carried/inputs.ts` and `carried.ts`).
-- **Closed:** uncommitted (2026-12-05); 255 of 302 after round 8. Test: "a template given as a prop fills the content query that asks for it: the class sees it and the copy draws no default" in `test/compile/back/carried/queries.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 255 of 302 after round 8. Test: "a template given as a prop fills the content query that asks for it: the class sees it and the copy draws no default" in `test/compile/back/carried/queries.test.ts`.
 
 ### KB-241 · An object written in a template is read as an unknown part (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a call given an object written in the template (`{ index: 0 }`, `{ item }`) missed its measured answer.
 - **Cause:** the expression reader had no form for an object with entries.
 - **Fix:** such an object is an object of its entries, each read as any expression (`toExpr` in `front/angular/names.ts`); the outlet's context reads it the same way (`outlets.ts`).
-- **Closed:** uncommitted (2026-12-05); 255 of 302 after round 8. Test: "an object written with entries is an object of its entries, each read as any expression" in `test/compile/front/angular/expressions/expression-forms.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 255 of 302 after round 8. Test: "an object written with entries is an object of its entries, each read as any expression" in `test/compile/front/angular/expressions/expression-forms.test.ts`.
 
 ### KB-242 · The framework's effect after drawing has no stand-in (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: a host its own effect hid after drawing stayed hidden.
 - **Cause:** the carried framework had nothing for an effect that runs after drawing.
 - **Fix:** it has one that runs then (`afterRenderEffect` in `front/angular/carry/framework.ts`).
-- **Closed:** uncommitted (2026-12-05); 255 of 302 after round 8. Test: "what a class asks the framework to run as an effect after drawing runs then: a host its effect hid shows again" in `test/compile/back/carried/live-host.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); 255 of 302 after round 8. Test: "what a class asks the framework to run as an effect after drawing runs then: a host its effect hid shows again" in `test/compile/back/carried/live-host.test.ts`.
 
 ### KB-243 · A carried class never asks its own providers, so class names from a package beside it are lost (fixed 2026-12-05)
 
 - **Seen:** 2026-12-05, PrimeNG 22.1.6 in kitvas-lab, `kit compile primeng-bare`: the class-name helpers a class imports through the main entry of a package installed beside it were `$absent`, and its class names were lost wherever examples differed.
 - **Cause:** the carry did not read that entry, and the class asked only the parents above it, never its own providers.
 - **Fix:** `reach` and `declared` in `back/carried/runtime.ts` ask the class's own providers first (a class listed bare included, unless `skipSelf`; a carried file gives `type`), and `carry/carry.ts` imports such a name from the installed package.
-- **Closed:** uncommitted (2026-12-05); taking the helpers as installed without the providers fix made 111 copies lose their classes; together, 47 components were fixed (255 of 302 after round 8). Material stays at 103 of 103 and 181 of 181. Tests: "a name from a package installed beside it whose manifest names its main entry, a module the carry does not read, is taken from it too" in `test/compile/front/angular/carry/carry.test.ts`; "a class that asks for a class its own providers list gets an instance of it, and one that asks past itself for a token its own providers give gets nothing" in `test/compile/back/carried/parents.test.ts`.
+- **Closed:** committed c27b3d8 (2026-12-05); taking the helpers as installed without the providers fix made 111 copies lose their classes; together, 47 components were fixed (255 of 302 after round 8). Material stays at 103 of 103 and 181 of 181. Tests: "a name from a package installed beside it whose manifest names its main entry, a module the carry does not read, is taken from it too" in `test/compile/front/angular/carry/carry.test.ts`; "a class that asks for a class its own providers list gets an instance of it, and one that asks past itself for a token its own providers give gets nothing" in `test/compile/back/carried/parents.test.ts`.
+
+### KB-244 · Every kit's page base is reported missing once checks open pages over http (fixed 2026-12-06)
+
+- **Seen:** 2026-12-06, the test folders after `74e864c`: `kit verify` failed `render` with `kitIssue.pageBase` (margin) for the tiny, npm and kitvas UI kits and for the e2e project kits (11 tests), whose sheets do set the body's margin.
+- **Cause:** the check reads the rules that match the body through DevTools, which keeps a sheet's written text only for a sheet it watched load. At the page address (ADR 0138) a sheet is answered by the context's routing and cannot be fetched again, so no declaration had its text and none counted as written.
+- **Fix:** `watchBase` in `src/checks/adapters/browser/playwright-base.ts` turns DevTools' view of the sheets on before the page opens (`inspect` in `playwright-browser.ts`).
+- **Closed:** uncommitted (2026-12-06). Tests, red before and green after: "the tiny fixture kit is valid: it bundles, compiles and shows its example" and the four other kit tests of `test/checks/verify/real-tools.test.ts`, and the project kit tests of `test/e2e/` (verify 154 of 154, e2e 35 of 35).
+
+### KB-245 · A directive bound to a name the template gives an element is told twice, first with nothing (fixed 2026-12-06)
+
+- **Seen:** 2026-12-06, after round 10 (`c27b3d8`): the directive's input setter ran with nothing, then with the element, where the framework tells it once.
+- **Cause:** round 10 gives an input bound to nothing, as the framework does, but the copy read the name while it drew, before the element was there. The framework binds only once it made the view's elements.
+- **Fix:** what the view binds to a directive's inputs is read once the element is drawn (`directed` in `back/carried/directives.ts`), and a name the template gives an element is read there as that element (`named`; `refsIn` of `ir-walk.ts`, `back/view-fields.ts`).
+- **Closed:** uncommitted (2026-12-06). Tests: "a name the template gives an element reads the element itself, the same at each drawing: the directive given it is told once" in `test/compile/back/carried/live-directives.test.ts`; the written bindings in `test/compile/back/carried/carried.test.ts` and `test/compile/front/angular/template.test.ts`.
 
 ## Known from before (in the memory file `kitvas-next-steps`)
 

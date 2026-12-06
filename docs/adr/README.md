@@ -142,3 +142,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0135](0135-the-class-runtime-draws-at-once-when-the-class-asks-for-a-check.md) | The class runtime draws at once when the class asks for a check of its view | 2026-12-05 | accepted |
 | [0136](0136-each-window-of-the-runs-walk-mounts-the-examples-at-rest-anew.md) | Each window of the run's walk mounts the examples at rest anew | 2026-12-05 | accepted |
 | [0137](0137-a-look-the-package-writes-at-run-time-reaches-the-kit.md) | A look the package writes at run time reaches the kit | 2026-12-05 | accepted |
+| [0138](0138-checks-open-pages-at-a-loopback-address-answered-from-disk.md) | Checks open pages at a loopback address answered from disk | 2026-12-05 | accepted |

@@ -4,6 +4,7 @@
 // line that reads the copy's behaviour, with what the package's instance held (`selfOf`).
 
 import type { IrBinding, IrComponent, IrNode } from '../ir.ts';
+import { refsIn } from '../ir-walk.ts';
 import { MADE, makesClass, selfMembers } from './carried/carried.ts';
 import { HOST_CLASSES } from './carried/directives.ts';
 import type { Measured } from './measured.ts';
@@ -236,12 +237,24 @@ export function fields(
   // An element that makes directives of the package makes their carried classes, each given what
   // the template binds to its inputs and the listeners it sets on its outputs, inside the copy's
   // instance when it carries its class. An element has one mark: the mark of its directives takes
-  // the mark of its name with it.
+  // the mark of its name with it. What is bound is read once the element is drawn, as the framework
+  // binds once it made the view's elements: a name the template gives an element reads that element.
   if (item.directives !== undefined && emit.component.carried !== undefined) {
     const made = makesClass(emit.component) ? MADE : 'null';
+    const drawn = makesClass(emit.component)
+      ? {
+          ...emit,
+          looped: new Map([
+            ...refsIn(emit.component.template).map(
+              (ref) => [ref, `named(${MADE}, ${quote(ref)}, 0)`] as const,
+            ),
+            ...emit.looped,
+          ]),
+        }
+      : emit;
     const bound = Object.entries(item.directives).map(([name, inputs]) => {
       const given = Object.entries(inputs).map(
-        ([input, value]) => `${key(input)}: ${js(emit, value)}`,
+        ([input, value]) => `${key(input)}: () => (${js(drawn, value)})`,
       );
       return `${key(name)}: { ${[...given, ...hostClasses(emit, name)].join(', ')} }`;
     });

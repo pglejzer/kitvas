@@ -42,7 +42,7 @@ import { surveyPage } from '../scan/playwright-survey.ts';
 import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
 import { drawnFonts } from './font-draws.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
-import { readBase } from './playwright-base.ts';
+import { watchBase } from './playwright-base.ts';
 import { readVars } from './playwright-vars.ts';
 import { finishEntrances, settle } from './settle.ts';
 
@@ -379,6 +379,7 @@ function createSession(
           report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
         });
         onMissing(page, (url, reason) => report.failed.push(`${url} (${reason})`));
+        const readBase = await watchBase(page);
 
         // A theme of the kit, as a draft's address names it (ADR 0114).
         const themed =
@@ -399,7 +400,7 @@ function createSession(
         report.marks = await page.evaluate(readMarks);
         if (classes !== undefined) report.classes = await page.evaluate(readClasses, classes);
         if (vars.length > 0) Object.assign(report, await page.evaluate(readVars, vars));
-        report.base = await readBase(page);
+        report.base = await readBase();
         if (fonts.length > 0) report.fonts = await drawnFonts(page, fonts);
         return report;
       } finally {

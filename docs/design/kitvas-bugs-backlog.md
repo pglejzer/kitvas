@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-05. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 198 fixed (in group 00 and in no count below; all committed but KB-203 to KB-243, which wait for the owner's word), and the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-06. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 200 fixed (in group 00 and in no count below; all committed but KB-244 and KB-245, which wait for the owner's word), and the 3 known from before.
 
 Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. Nothing was moved, shortened or deleted there; only the ids were added to the headings. This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -301,6 +301,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-241 | An object written in a template is an object of its entries |
 | KB-242 | The framework's effect after drawing has a stand-in |
 | KB-243 | A carried class asks its own providers, and takes class names from the package beside it |
+| KB-244 | A check reads a page's sheets at its page address as written |
+| KB-245 | A directive is told what a name the template gives an element reads once that element is drawn |
 
 **Acceptance.**
 1. The eight fixes are committed with their tests green in the gate (the commit waits for the owner's word).
