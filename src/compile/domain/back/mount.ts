@@ -6,30 +6,38 @@
 // component (`reads.ts`).
 
 import { type IrComponent, OPEN_PROP } from '../ir.ts';
-import { alternatives, fit } from '../selector.ts';
+import { itemsOf } from './at-rest.ts';
 import {
   bindingsOf,
   definedBy,
   elementOf,
+  emptyOf,
   headOf,
-  ITEM,
   namesOf,
   onTemplate,
   openingOf,
+  referenceOf,
+  referred,
   scriptText,
 } from './elements.ts';
-import { placed } from './in-place.ts';
+import { onNamed, placed } from './in-place.ts';
 import { label } from './names.ts';
 import { SCOPE_MARK, VOID } from './original.ts';
-import { type CompiledRead, EACH, fieldsOf, readsFor } from './reads.ts';
+import { type Given, givenMarkup, partsGiven, partsHeld } from './parts-given.ts';
+import { type CompiledRead, readsFor } from './reads.ts';
 import { columnMarkup, columnsGiven, rowsMarkup, standsAs, tagAround } from './rows.ts';
+import { shownBy } from './within.ts';
 
 /** The attribute on the element the run presses to open the example's component. */
 const PRESS_MARK = 'data-kv-press';
 /** The attribute on the component the run opens by calling its method; its value is the method. */
 const OPEN_MARK = 'data-kv-open';
+/** Beside that mark, on one whose method takes a person's event: the run makes one on it. */
+const EVENT_MARK = 'data-kv-event';
 /** The reference the source's markup gives the opened component to its trigger by. */
 const OPENED = 'kvOpened';
+/** The framework's module of the form model a form control stands with (`stand.controlled`). */
+const FORMS = { name: 'FormsModule', from: '@angular/forms' };
 
 export type CompiledMount = {
   /** The example in the source's own markup; its own element carries the scope mark. */
@@ -47,6 +55,11 @@ export type CompiledMount = {
   frame: [string, string];
   reads: CompiledRead[];
   /**
+   * Only when a class the markup uses takes a service an application gives (`stand.provides`):
+   * each, once. The component the run makes for the example gives them.
+   */
+  provides?: NonNullable<IrComponent['stand']['provides']>;
+  /**
    * Only for the open example of a component a service draws (`stand.service`): the run calls the
    * service's method with the markup, as text or as the content of a component of its own, and
    * finds the component in what it drew; the markup stands nowhere.
@@ -54,11 +67,11 @@ export type CompiledMount = {
   service?: NonNullable<IrComponent['stand']['service']>;
   /**
    * Only for one that may be held (`stand.holder`): the example standing in that part, with the
-   * classes it uses; and for the first example of one another component's template draws: that
-   * component's example, no root marked (`examplesOf`). The run stands it so when alone it draws
-   * nothing.
+   * classes it uses and the services an application gives them; and for the first example of one
+   * another component's template draws: that component's example, no root marked (`examplesOf`).
+   * The run stands it so when alone it draws nothing.
    */
-  held?: Pick<CompiledMount, 'markup' | 'imports'>;
+  held?: Pick<CompiledMount, 'markup' | 'imports' | 'provides'>;
 };
 
 /** How many parts deep an example stands at most. */
@@ -70,96 +83,6 @@ const importOf = (one: IrComponent): { name: string; from: string } => ({
   name: one.name,
   from: one.stand.from,
 });
-
-/** True when the slot's selection `select` asks for the element `one`'s selector makes. */
-export const asks = (select: string, one: IrComponent): boolean =>
-  alternatives(one.selector).some(
-    ({ tag, attributes, classes }) => fit(select, tag ?? 'div', attributes, classes) > 0,
-  );
-
-/**
- * The parts a component's content is made of: when it takes no content of its own (no default
- * slot), each named slot that asks for a part that must stand inside it, with that part, in the
- * slots' order. The run needs them there, and the copy draws them there too.
- */
-export function partsHeld(
-  component: IrComponent,
-  all: ReadonlyMap<string, IrComponent>,
-): { slot: string; part: IrComponent }[] {
-  if (component.slots.some((slot) => slot.name === null)) return [];
-  const inside = [...all.values()].filter((one) => one.stand.inside === component.name);
-  return component.slots.flatMap(({ name, select }) => {
-    const part = select === null ? undefined : inside.find((one) => asks(select, one));
-    return name === null || part === undefined ? [] : [{ slot: name, part }];
-  });
-}
-
-/** What a parent of the package fills a component with: one part or three, each with its text. */
-export type Given = {
-  part: IrComponent;
-  texts: string[];
-  /** The part's text inputs the component's drawing reads of each part: each is given its text. */
-  named: string[];
-  /** The definition that draws the part for each item of a list; null: the parts stand as given. */
-  definition: IrComponent | null;
-};
-
-/**
- * What a parent of the package fills `component` with: three of the part its definition draws for
- * each item of its list (`defines`), of the part whose members its drawing reads (`queried`), or,
- * for one a trigger opens, of the part its content query asks for (`asks`), each with its label
- * numbered; else one of the part its class cannot start without (`requires`), with no text. Null
- * for any other, and for one whose part or definition is none of the package's components.
- */
-export function partsGiven(
-  component: IrComponent,
-  all: ReadonlyMap<string, IrComponent>,
-): Given | null {
-  const { defines, asks, trigger, queried, requires } = component.stand;
-  const definition = defines === undefined ? null : all.get(defines.definition);
-  const three = defines?.part ?? queried?.part ?? (trigger ? asks : undefined);
-  const part = all.get(three ?? requires ?? '');
-  if (part === undefined || definition === undefined) return null;
-  const read = fieldsOf(component, 'open').get(queried?.member ?? '') ?? [];
-  const named = part.props.flatMap(({ name, kind }) =>
-    kind === 'string' && read.some((path) => path[0] === EACH && path[1] === name) ? [name] : [],
-  );
-  const texts = three === undefined ? [''] : [1, 2, 3].map((at) => `${label(part.name)} ${at}`);
-  return { part, texts, named, definition };
-}
-
-/**
- * The parts a parent gives, in the source's own markup: the part on the template of its
- * definition, which draws it for each item of the list and hands it the item; else the parts, each
- * with its text, in itself and in each input `named`.
- */
-function givenMarkup({ part, texts, named, definition }: Given): string {
-  const inputs = (text: string): string =>
-    named.map((name) => part.stand.gives[name]?.join(scriptText(text)) ?? '').join('');
-  if (definition === null) return texts.map((text) => elementOf(part, text, inputs(text))).join('');
-  return definedBy(definition, elementOf(part, `{{ ${ITEM} }}`), true);
-}
-
-/** The reference the source's markup gives a component that stands beside the example. */
-const referenceOf = (name: string): string => `kv${name}`;
-
-/**
- * What gives `one` each component of the package its class needs (`stand.refers`): the bindings,
- * each to the reference of one that stands beside the example, and those components.
- */
-function referred(
-  one: IrComponent,
-  all: ReadonlyMap<string, IrComponent>,
-): { more: string; beside: IrComponent[] } {
-  const refers = Object.entries(one.stand.refers ?? {});
-  return {
-    more: bindingsOf(
-      one,
-      refers.map(([input, name]): [string, string] => [input, referenceOf(name)]),
-    ),
-    beside: refers.flatMap(([, name]) => all.get(name) ?? []),
-  };
-}
 
 /**
  * What a parent of the package gives the component, by member, as script literals: the list its
@@ -237,16 +160,18 @@ export function mountOf(
   if (parent === undefined || variant.tag !== null || Object.keys(variant.values).length > 0) {
     const alone = standing(component, variant, all);
     if (component.stand.holder === undefined) return alone;
-    const { markup, imports } = standing(heldIn(component, all), variant, all);
-    return { ...alone, held: { markup, imports } };
+    const { markup, imports, provides } = standing(heldIn(component, all), variant, all);
+    return { ...alone, held: { markup, imports, ...providedTo(provides ?? []) } };
   }
-  const values = parent.stand.trigger ? { [OPEN_PROP]: true } : {};
+  const shown = Object.fromEntries(shownBy(parent, component.name).map((prop) => [prop, true]));
+  const values = { ...(parent.stand.trigger ? { [OPEN_PROP]: true } : {}), ...shown };
   const drawn = standing(parent, { tag: null, values, text: '' }, all);
   return {
     markup: drawn.markup.replace(` ${SCOPE_MARK}="${parent.name}"`, ''),
     imports: [importOf(component), ...drawn.imports.filter((one) => one.name !== component.name)],
     frame: drawn.frame,
     reads: readsFor(component, new Set(), false, all),
+    ...providedTo([...(component.stand.provides ?? []), ...(drawn.provides ?? [])]),
   };
 }
 
@@ -292,12 +217,6 @@ export function upOf(one: IrComponent, all: ReadonlyMap<string, IrComponent>): U
   return definer === undefined ? null : { part: definer, definition };
 }
 
-/** The element an opening (`stand.forms`) makes, holding nothing. */
-function emptyOf(opening: string): string {
-  const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
-  return VOID.has(tag) ? `${opening}>` : `${opening}></${tag}>`;
-}
-
 /**
  * The parent whose code draws `component` (`stand.within`) for each item of its list, from the
  * definition its content holds (`drawingOf`); null for any other.
@@ -323,7 +242,8 @@ export function heldIn(component: IrComponent, all: ReadonlyMap<string, IrCompon
 
 /**
  * The parts an example of `component` stands in, the one inside first: the part its stand names,
- * then each that one stands in (`upOf`), three deep at most.
+ * then each that one stands in (`upOf`), then each other it takes from (`stand.around`) that is
+ * not among those, three deep at most.
  */
 export function standsIn(
   component: IrComponent,
@@ -335,7 +255,15 @@ export function standsIn(
     parts.push(part);
     part = upOf(part, all)?.part;
   }
-  return parts;
+  const more = (component.stand.around ?? []).flatMap((name) => all.get(name) ?? []);
+  const others = more.filter((one) => !parts.includes(one));
+  return [...parts, ...others].slice(0, DEEPEST);
+}
+
+/** The services an application gives (`stand.provides`) of `each`, once: a mount's, when some. */
+function providedTo(each: NonNullable<CompiledMount['provides']>): Pick<CompiledMount, 'provides'> {
+  const provides = [...new Map(each.map((one) => [one.name, one] as const)).values()];
+  return provides.length === 0 ? {} : { provides };
 }
 
 /**
@@ -348,7 +276,9 @@ export function standsIn(
  * of a part of other forms stands beside one of each in place of that (`stand.forms`). A container
  * that draws rows from definitions, and its column, hold all of theirs, the one inside in its place
  * (`rowsMarkup`, `columnMarkup`). A part a definition draws stands on the definition's template, as
- * does one in a container that takes no content (`upOf`).
+ * does one in a container that takes no content (`upOf`); what a part that draws only the templates
+ * it asks for by name holds stands on a template of that name (`stand.named`), in the parts the
+ * element around that template's outlet holds (`onNamed`).
  * A part a trigger opens stands opened, marked as `triggerIn` marks it, its trigger before it all,
  * as the package draws what stands in it only then; the part the example stands in first is given
  * true in the input that shows the example (`stand.shownWhen`). The components the inputs take,
@@ -373,7 +303,9 @@ function wrapped(
   let outer = tag;
   for (const part of standsIn(component, all)) {
     const inner = below.name;
-    const definition = upOf(below, all)?.definition ?? null;
+    // A part it only takes from (`stand.around`) draws no definition of the one inside it.
+    const up = upOf(below, all);
+    const definition = up?.part === part ? up.definition : null;
     if (definition !== null) shown = definedBy(definition, shown, true);
     const own = { name: inner, markup: shown };
     outer = tagAround(part, tag);
@@ -395,7 +327,10 @@ function wrapped(
     const given = partsGiven(part, all);
     const fed = fedOf(part, given !== null && rows?.empty ? { ...given, texts: [] } : given, all);
     const alike = forms.map(emptyOf).join('');
-    const holds = `${needs.map((one) => elementOf(one)).join('')}${held}${alike}`;
+    const from = part.stand.named;
+    const drawn =
+      from === undefined ? held : `<ng-template #${from}>${onNamed(part, held)}</ng-template>`;
+    const holds = `${needs.map((one) => elementOf(one)).join('')}${drawn}${alike}`;
     const shows: [string, string][] =
       inner === component.name && shownWhen !== undefined ? [[shownWhen, 'true']] : [];
     const bound = bindingsOf(part, [...Object.entries(fed), ...shows]);
@@ -429,7 +364,8 @@ function wrapped(
  * and wrapped in each part it stands in (`wrapped`). One that takes its template stands on a
  * template, what it holds in an element of its own, which carries the scope mark. Its open example
  * stands after what opens it (`triggerIn`), which the run presses, or marked with the method the
- * run calls (`stand.call`). It asks what `readsFor` asks. Each class it uses is imported once.
+ * run calls (`stand.call`); with no trigger, marked too as one the run gives a person's event made
+ * on it. It asks what `readsFor` asks. Each class it uses is imported once.
  */
 function standing(
   component: IrComponent,
@@ -440,23 +376,33 @@ function standing(
   const tag = variant.tag ?? component.host.tags[0] ?? 'div';
   const opening = openingOf(component, tag);
   const given = partsGiven(component, all);
+  // A list the view iterates that holds nothing is given its items where no parent gives parts:
+  // their texts are a name's words, with no quote, so the list is its JSON in single quotes.
+  const items = Object.entries(given === null ? itemsOf(component) : {}).map(
+    ([member, list]) => [member, JSON.stringify(list).replaceAll('"', () => "'")] as const,
+  );
+  const fed = { ...fedOf(component, given, all), ...Object.fromEntries(items) };
   const literals = [
     ...Object.entries(variant.values).map(([member, value]): [string, string] => [
       member,
       typeof value === 'boolean' ? String(value) : scriptText(value),
     ]),
-    ...Object.entries(fedOf(component, given, all)).filter(
-      ([member]) => !Object.hasOwn(variant.values, member),
-    ),
+    ...Object.entries(fed).filter(([member]) => !Object.hasOwn(variant.values, member)),
   ];
   const open = variant.values[OPEN_PROP] === true;
   const trigger = open ? triggerIn(component, all) : null;
   const refers = referred(component, all);
   const shownTag = stand.template ? 'ng-template' : tag;
   const tagged = stand.template ? onTemplate(opening) : opening;
-  const own = headOf(tagged, `${bindingsOf(component, literals)}${refers.more}`);
+  const model = stand.controlled ? ' ngModel' : '';
+  const own = headOf(tagged, `${bindingsOf(component, literals)}${refers.more}${model}`);
   const mark = ` ${SCOPE_MARK}="${component.name}"`;
-  const head = `${own}${trigger?.marks ?? ''}${stand.template ? '' : mark}>`;
+  // One a person's event opens, with no trigger: its method is called with an event made on it.
+  const byEvent =
+    open && !stand.trigger && stand.call !== undefined
+      ? ` ${OPEN_MARK}="${stand.call}" ${EVENT_MARK}`
+      : '';
+  const head = `${own}${trigger?.marks ?? byEvent}${stand.template ? '' : mark}>`;
   const holds = partsHeld(component, all).map(({ part }) => part);
   const rows = given === null ? null : rowsMarkup(component, all, tag, null);
   const parts = rows?.markup ?? (given === null ? '' : givenMarkup(given));
@@ -479,7 +425,10 @@ function standing(
     uses.push(...trigger.uses);
   }
   const imports = [...new Map(uses.map((one) => [one.name, importOf(one)] as const)).values()];
+  if (stand.controlled) imports.push(FORMS);
   const [before = '', after = ''] = placed(around.tag, ROOT).split(ROOT);
   const set = new Set(literals.map(([member]) => member));
-  return { markup, imports, frame: [before, after], reads: readsFor(component, set, open, all) };
+  const reads = readsFor(component, set, open, all);
+  const taken = uses.flatMap((one) => one.stand.provides ?? []);
+  return { markup, imports, frame: [before, after], reads, ...providedTo(taken) };
 }

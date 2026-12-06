@@ -1,18 +1,20 @@
 // The examples the compiler writes alone: the component at rest, each other tag of its host, then
-// one for each value its look reads; one its own host hides at rest is shown in each. Each has the
+// one for each value its look reads; one that draws nothing at rest is shown in each. Each has the
 // JSX for the kit, its mount for a run of the real package, and, where nothing it reads is a guess,
 // its original. A table part stands in the table HTML keeps it in, on both sides; a part the run
 // held whole stands in the parts it stood in, or is the example of the component that draws it.
 
-import { type IrComponent, OPEN_PROP, placesOf } from '../ir.ts';
-import { literal, NotCompared, type Scope, valueAtRest } from './at-rest.ts';
+import { type IrComponent, OPEN_PROP } from '../ir.ts';
+import { placesOf } from '../ir-walk.ts';
+import { itemsOf, literal, NotCompared, type Scope, valueAtRest } from './at-rest.ts';
 import { held, placed } from './in-place.ts';
 import { type Drawn, type Measuring, measuredKept, measuredProps } from './measured.ts';
-import { type CompiledMount, type Given, mountOf, partsGiven, partsHeld } from './mount.ts';
+import { type CompiledMount, mountOf } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { label, lookProps, propNames, slotProp } from './names.ts';
 import type { Filled } from './original.ts';
 import { escapeText, NOT_FILLED, originalOf, SCOPE_MARK } from './original.ts';
+import { type Given, partsGiven, partsHeld } from './parts-given.ts';
 import { rowsWritten } from './rows.ts';
 import { listProp, propsOf, stoodIn } from './stood.ts';
 import { takesChildren } from './view.ts';
@@ -90,12 +92,15 @@ const HIDES = new Map([
 ]);
 
 /**
- * The prop that shows a component its own host hides at rest: a binding of its host gives a style
- * the value that hides (`HIDES`) with nothing set, and another once that prop is true. The first
- * such prop that may be true (a boolean, or one of no known kind), the binding read as an original
- * reads it at rest, an open member with no value. Undefined for any other component.
+ * The prop that shows a component that draws nothing at rest: the one its code shows it by
+ * (`stand.shows`), else, for one its own host hides at rest, the prop with which a binding of its
+ * host gives a style the value that hides (`HIDES`) with nothing set, and another once that prop
+ * is true. The first such prop that may be true (a boolean, or one of no known kind), the binding
+ * read as an original reads it at rest, an open member with no value. Undefined for any other
+ * component.
  */
 function shownBy(component: IrComponent): string | undefined {
+  if (component.stand.shows !== undefined) return component.stand.shows;
   const flags = component.props.filter(({ kind }) => kind === 'boolean' || kind === 'unknown');
   for (const { target, name, value } of component.host.bound) {
     const hides = target === 'style' ? HIDES.get(name) : undefined;
@@ -122,11 +127,13 @@ function shownBy(component: IrComponent): string | undefined {
 
 /**
  * Every example a component's look asks for, in order: at rest, each other tag of its host, then
- * each value a prop is compared with and each boolean prop. One its own host hides at rest is shown
+ * each value a prop is compared with and each boolean prop. One that draws nothing at rest is shown
  * in every one: each sets true in the prop that shows it (`shownBy`), which names the first, as
  * the package draws nothing of it to compare until then. The open state a service draws a
  * component in counts as read: the service draws it so, and only so, so its open example is its
- * only one: none stands alone. The first three are its examples.
+ * only one: none stands alone. One only another draws (`within`), standing in nothing of its own,
+ * is drawn as that one draws it, with the values that one gives it: its first example is its only
+ * one. The first three are its examples.
  */
 function variantsOf(component: IrComponent): Variant[] {
   const names = propNames(component);
@@ -155,6 +162,8 @@ function variantsOf(component: IrComponent): Variant[] {
     if (prop.kind === 'boolean' && initial !== true)
       variants.push({ title: shown, values: { ...each, [prop.name]: true }, tag: null });
   }
+  if (component.stand.within !== undefined && component.stand.inside === null)
+    return variants.slice(0, 1);
   return served ? variants.filter(({ values }) => values[OPEN_PROP] === true) : variants;
 }
 
@@ -257,8 +266,12 @@ function standingOf(
       return [slot, own.html ?? ''];
     }),
   );
+  // A list the view iterates that holds nothing is given the items the run is given (`itemsOf`).
+  const items = byParent === null ? itemsOf(component) : {};
   const examples = variants.slice(0, MOST).map(({ title, values, tag }, index): Example => {
     const shownAs = tag ?? component.host.tags[0] ?? 'div';
+    const listed = Object.entries(items).filter(([member]) => !Object.hasOwn(values, member));
+    const itemProps = listed.map(([member, list]) => [member, JSON.stringify(list)] as const);
     const rows =
       byParent === null
         ? null
@@ -277,10 +290,16 @@ function standingOf(
       ...holds.map(({ slot, part }) => ` ${slotProp(slot)}={<${part.name} />}`),
       rows?.props ?? '',
       fed,
+      propsOf(component, Object.fromEntries(itemProps)),
     ].join('');
     const own = served ? label(name) : text;
     const children = rows?.children.html ?? parts?.html ?? escapeText(own);
-    const filled: Filled = { values, tag, children, slots: { ...slots, ...rows?.slots } };
+    const filled: Filled = {
+      values: { ...Object.fromEntries(listed), ...values },
+      tag,
+      children,
+      slots: { ...slots, ...rows?.slots },
+    };
     const original = originalOf(copy, filled, catalog, given?.[title] ?? {}, false);
     // The text stands in the parts each place of the default slot needs; the original held it
     // there. Places that need different parts can hold no one text.
@@ -364,6 +383,7 @@ export function examplesOf(
       { name: component.name, from },
       ...seen.mount.imports.filter((one) => one.name !== component.name),
     ],
+    ...(seen.mount.provides === undefined ? {} : { provides: seen.mount.provides }),
   };
   const stood = drawn(0)?.whole ? { code: seen.code, imports: seen.imports } : {};
   const example: Example = { ...first, ...stood, mount: { ...first.mount, held } };

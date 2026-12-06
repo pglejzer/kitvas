@@ -256,8 +256,11 @@ test('a member the view calls at rest is asked with its arguments, once for each
     { member: '_forwards', fields: [], args: ['touched'], as: '_forwards("touched")' },
     { member: '_forwards', fields: [], args: ['dirty'], as: '_forwards("dirty")' },
   ]);
-  // Called with an argument that is no literal: no call can ask it.
-  assert.deepEqual(readsOf(UNWRAP), []);
+  // Called with an argument that is no literal: no call can ask it, so the run keeps the calls
+  // the package's own render makes of it.
+  assert.deepEqual(readsOf(UNWRAP), [
+    { member: '_unwrap', fields: [], args: null, as: '_unwrap(...)', calls: true },
+  ]);
   // Every example's mount asks each set.
   assert.deepEqual(
     examplesIn([FORWARD], 'Forward').map((example) => example.mount.reads),

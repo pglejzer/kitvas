@@ -62,6 +62,7 @@ function runOnce(): Promise<ReferenceRun> {
         technology: 'angular',
         entries: WEEKS_ENTRIES,
         styles: [],
+        providers: [],
         examples: [weeksExample(project)],
       });
     } finally {

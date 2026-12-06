@@ -194,6 +194,53 @@ test('a component that takes a token two components give stands in the first tha
   });
 });
 
+test('a part that takes what a panel gives, and the panel what a list gives, stands in the panel, which stands in the list', () => {
+  // Each provides its own sheet and takes a marker from its own element only: neither is a parent.
+  const own = '_marker = inject(TinyMarker, { self: true });';
+  const source = mainOnly(
+    [
+      "const TINY_LIST = new InjectionToken('TinyList');",
+      "const TINY_PANEL = new InjectionToken('TinyPanel');",
+      declaration('class TinyMarker', 'Directive', ['selector: "[wdMarker]"']),
+      declaration(
+        'class TinyList',
+        'Component',
+        [
+          ...drawn('wd-list', '<ng-content></ng-content>'),
+          'providers: [TinySheet, { provide: TINY_LIST, useExisting: TinyList }]',
+        ],
+        ['_sheet = inject(TinySheet);', own],
+      ),
+      declaration(
+        'class TinyPanel',
+        'Component',
+        [
+          ...drawn('wd-panel', '<ng-content></ng-content>'),
+          'providers: [TinySheet, { provide: TINY_PANEL, useExisting: TinyPanel }]',
+        ],
+        ['_list = inject(TINY_LIST);', '_sheet = inject(TinySheet);', own],
+      ),
+      declaration('class TinyBody', 'Component', drawn('wd-body', '<ng-content></ng-content>'), [
+        '_list = inject(TINY_LIST);',
+        '_panel = inject(TINY_PANEL);',
+        '_sheet = inject(TinySheet);',
+        own,
+      ]),
+      declaration('class TinyTitle', 'Component', drawn('wd-title', '<ng-content></ng-content>'), [
+        '_panel = inject(forwardRef(() => TinyPanel));',
+      ]),
+    ],
+    ['TinyMarker', 'TinyList', 'TinyPanel', 'TinyBody', 'TinyTitle'],
+  );
+  // Failed while the first token's giver won (the list), a token taken from the part's own element
+  // or provided by its own class named a parent, and a token wrapped in a forward reference was not
+  // read.
+  assert.deepEqual(standIn(source, 'TinyBody'), { ...alone('<wd-body'), inside: 'TinyPanel' });
+  assert.deepEqual(standIn(source, 'TinyPanel'), { ...alone('<wd-panel'), inside: 'TinyList' });
+  assert.deepEqual(standIn(source, 'TinyList'), alone('<wd-list'));
+  assert.deepEqual(standIn(source, 'TinyTitle'), { ...alone('<wd-title'), inside: 'TinyPanel' });
+});
+
 test('an optional inject gives no part to stand in', () => {
   const source = tabs(
     'inject(TinyTabGroup, { optional: true })',

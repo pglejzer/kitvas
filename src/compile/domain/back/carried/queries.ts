@@ -9,8 +9,11 @@
 // and what a slot inside an element its view does not draw now takes) is drawn off the page as its
 // content (`apart`): the framework's queries see all a component is given, drawn or not. Each item
 // its view reads for a part it keeps reads that part's instance once its class keeps it (`keptBy`).
-// Part of the runtime's one script: `Emitter`, `changed`, `guarded`, `kept`, `shielded`, `again`
-// and React's functions are the runtime's.
+// A template the copy is given by its reference name fills each query that asks for that name
+// (`templateGiven`). A query its class declares as a signal holds a signal of what it is given,
+// which the class's code calls (`queried`, `fill`, `listOf`). Part of the runtime's one script:
+// `Emitter`, `changed`, `guarded`, `kept`, `shielded`, `again`, `readable`, `isSignal` and React's
+// functions are the runtime's.
 
 /** The content queries' part of the class runtime's script. */
 export const QUERIES = `/**
@@ -77,6 +80,26 @@ function queriesOf(instance, name) {
   return all;
 }
 
+/** What a query of the instance holds: a signal query's, read by calling it, as its class's code reads it. */
+function queried(instance, { propertyName, isSignal }) {
+  const value = instance[propertyName];
+  return isSignal && typeof value === 'function' ? value() : value;
+}
+
+/** Gives a query of the instance value: a signal query a signal of it, which its class's code calls. */
+function fill(instance, { propertyName, isSignal }, value) {
+  instance[propertyName] = isSignal ? readable(() => value) : value;
+}
+
+/** The list a list query of the instance holds; an empty one given it when it holds none. */
+function listOf(instance, query) {
+  const held = queried(instance, query);
+  if (held !== undefined && held !== null) return held;
+  const list = new Found();
+  fill(instance, query, list);
+  return list;
+}
+
 /** The instances whose content a part is drawn in, through a slot of their copy's view. */
 const CONTENT = createContext([]);
 
@@ -113,7 +136,8 @@ export function apart(instance, given) {
  * the copy made of the part's props.
  */
 export function keptBy(instance, member, items) {
-  const parts = instance?.[member];
+  const held = instance?.[member];
+  const parts = isSignal(held) ? held() : held;
   if (!Array.isArray(parts)) return items;
   return items.map((item, at) => {
     const part = parts[at];
@@ -125,8 +149,17 @@ export function keptBy(instance, member, items) {
 
 /** Each list query of the instance's class, content or view, an empty list until something is given to it. */
 function lists(instance) {
-  for (const { propertyName, first } of [...queriesOf(instance, '$queries'), ...queriesOf(instance, '$viewQueries')])
-    if (!first) instance[propertyName] ??= new Found();
+  for (const query of [...queriesOf(instance, '$queries'), ...queriesOf(instance, '$viewQueries')])
+    if (!query.first) listOf(instance, query);
+}
+
+/**
+ * Gives each content query of the instance's class that asks for a template by the reference name
+ * ref the template the copy is given by that name.
+ */
+function templateGiven(instance, ref, template) {
+  for (const query of queriesOf(instance, '$queries'))
+    if (Array.isArray(query.predicate) && query.predicate.includes(ref)) fill(instance, query, template);
 }
 
 /** True for the instance of a copy that has left the page. */
@@ -142,14 +175,14 @@ const gone = (one) => kept.get(one)?.ended === true;
 function found(child, parents, content) {
   for (const parent of parents) {
     if (!content.includes(parent)) continue;
-    for (const { propertyName, first, predicate } of queriesOf(parent, '$queries')) {
-      if (!asks(predicate, child)) continue;
-      if (first) {
-        const before = parent[propertyName];
-        if (before === undefined || before === null || gone(before)) parent[propertyName] = child;
+    for (const query of queriesOf(parent, '$queries')) {
+      if (!asks(query.predicate, child)) continue;
+      if (query.first) {
+        const before = queried(parent, query);
+        if (before === undefined || before === null || gone(before)) fill(parent, query, child);
         else again(child, before);
       } else {
-        const list = (parent[propertyName] ??= new Found());
+        const list = listOf(parent, query);
         list.reset([...list.filter((one) => !gone(one)), child]);
         // What the class hears of the change may fail: what it sets is lost.
         guarded(() => list.notifyOnChanges());

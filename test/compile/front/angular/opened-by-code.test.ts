@@ -451,3 +451,72 @@ test('the declared types a named declaration file takes from another file of the
     gives: 'content',
   });
 });
+
+const PANES = '@tiny/panes';
+
+/**
+ * A pane service that keeps the shells it made in a field of its own, whose method requires the
+ * pane's settings after the component and answers a reference that does not hold the shell.
+ */
+function panes(): PackageSource {
+  const lines = [
+    declaration(
+      'class TinyPaneShell',
+      'Component',
+      drawn('wd-pane-shell', '<ng-content></ng-content>'),
+    ),
+    'class TinyPanes {',
+    '  open(component, settings) {',
+    '    return this._attach(component, settings);',
+    '  }',
+    '  static ɵprov = i0.ɵɵngDeclareInjectable({',
+    '    minVersion: "12.0.0",',
+    '    version: "22.0.0",',
+    '    ngImport: i0,',
+    '    type: TinyPanes,',
+    '    providedIn: "root"',
+    '  });',
+    '}',
+  ];
+  const types = [
+    "import * as i0 from '@angular/core';",
+    'interface TinyType<T> {',
+    '    new (...args: unknown[]): T;',
+    '}',
+    'declare class TinyPaneShell {',
+    componentField('TinyPaneShell', 'wd-pane-shell'),
+    '}',
+    'declare class TinyPaneRef<T> {',
+    '    close(): void;',
+    '}',
+    'interface TinyPaneSettings<D = unknown> {',
+    '    data?: D;',
+    '}',
+    'declare class TinyPanes {',
+    '    shells: Map<TinyPaneRef<unknown>, TinyRef<TinyPaneShell>>;',
+    '    open<T, D = unknown>(component: TinyType<T>, settings: TinyPaneSettings<D>): TinyPaneRef<T> | null;',
+    '    static ɵprov: i0.ɵɵInjectableDeclaration<TinyPanes>;',
+    '}',
+    'declare class TinyRef<C> {',
+    '    instance: C;',
+    '}',
+    'export { TinyPaneShell, TinyPanes };',
+    '',
+  ].join('\n');
+  return typedPackage(PANES, 'tiny-panes', lines, ['TinyPaneShell', 'TinyPanes'], {
+    'types/tiny-panes.d.ts': types,
+  });
+}
+
+test('a service whose own field holds the component draws it, through a method that requires settings after the component', () => {
+  const shell = componentIn(irOfPackage(panes()), 'TinyPaneShell');
+  // Failed while only a method's answer could hold the component, and every parameter after the
+  // first had to be optional.
+  assert.deepEqual(standField(shell.stand, 'service'), {
+    name: 'TinyPanes',
+    from: PANES,
+    method: 'open',
+    gives: 'content',
+    settings: 1,
+  });
+});

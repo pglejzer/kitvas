@@ -83,7 +83,7 @@ test('an element that makes a directive of the package makes its carried class t
   );
   assert.match(
     view,
-    /ref: directed\(\$carried, \$made, \{ TinyWave: \{ trigger: [^,]+, disabled: [^}]+ \} \}\)/,
+    /ref: directed\(\$carried, \$made, \{ TinyWave: \{ trigger: [^,]+, disabled: [^}]+ \} \}, \{ {2}\}\)/,
   );
   assert.doesNotMatch(view, /\.\.\.props\(|wdWave\w*:/);
   assert.ok(fileIn(compiled, 'components/TinyPad.carried.js'), 'the pad carries its file');
@@ -100,6 +100,43 @@ test('a copy that makes its class and keeps the parts it is given draws them off
     /^ {2}const \$kept = keptBy\(\$made, "_tabs", partsIn\(children, TinyTab\)\.map\(/m,
   );
   assert.match(view, /^ {4}apart\(\$made, \[children\]\),$/m);
+});
+
+// Failed while a copy started off the page only the content of the parts it keeps: a class whose
+// view draws its content only once its query has found a part there found none, so it never drew it.
+test('a copy whose view draws its content only in a branch starts that content off the page, and one that draws it only in a template does not', () => {
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration('class TinySlide', 'Component', drawn('wd-slide', '<ng-content></ng-content>')),
+    declaration(
+      'class TinyDeck',
+      'Component',
+      [
+        ...drawn(
+          'wd-deck',
+          '@if (_composed()) {<ng-content></ng-content>} @else {<b class="wd-deck-empty">Empty</b>}',
+        ),
+        'queries: [{ propertyName: "_slides", predicate: TinySlide }]',
+      ],
+      ['_slides;', '_composed() {', '  return this._slides.length > 0;', '}'],
+    ),
+    declaration(
+      'class TinySheet',
+      'Component',
+      drawn(
+        'wd-sheet',
+        '<ng-template #body><ng-content></ng-content></ng-template><i class="wd-sheet-mark">{{ _mark() }}</i>',
+      ),
+      ['_mark() {', "  return 'sheet';", '}'],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-deck', lines, ['TinySlide', 'TinyDeck', 'TinySheet']));
+  const compiled = describeIr(ir, noValues);
+  assert.match(
+    fileIn(compiled, 'components/TinyDeck.tsx') ?? '',
+    /^ {4}apart\(\$made, \[children\]\),$/m,
+  );
+  assert.doesNotMatch(fileIn(compiled, 'components/TinySheet.tsx') ?? '', /apart\(/);
 });
 
 test("the kit gets each carried class with its types, the runtime with its types, and the package's carried code", () => {

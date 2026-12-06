@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { stateOf } from '../../src/compile/domain/ir.ts';
+import { stateOf } from '../../src/compile/domain/ir-walk.ts';
 import { BROKEN, BUTTON, CHIP, METER, NOTICE } from './fixtures/ir.ts';
 
 test('the four states of stateOf', () => {

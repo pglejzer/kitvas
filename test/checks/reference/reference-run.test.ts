@@ -3,6 +3,7 @@
 // it to the port's shape.
 
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { type ReferenceRunDeps, referenceRun } from '../../../src/checks/app/reference-run.ts';
@@ -65,6 +66,7 @@ const request = (project = PROJECT): ReferenceRequest => ({
   technology: 'angular',
   entries: TINY_ENTRIES,
   styles: ['src/theme.scss', 'src/base.css'],
+  providers: [],
   examples: EXAMPLES,
 });
 
@@ -86,6 +88,7 @@ const answer = (): StartOutput => ({
     { key: 'TinyListItem.1', state: 'refused', why: 'wd-list-item must stand in a wd-list.' },
   ],
   css: '.wd-button { display: inline-flex; }',
+  written: [],
 });
 
 /** The answer with its example at `index` swapped for `other`. */
@@ -312,6 +315,27 @@ test("the page is asked once, with every example in the request's order", async 
   assert.ok(source.includes(run.call), source);
 });
 
+test("the framework's router is bundled beside the framework when the project has it, and only then", async () => {
+  const project = namedProject();
+  try {
+    const router = join(project, 'node_modules', '@angular', 'router');
+    mkdirSync(router, { recursive: true });
+    writeFileSync(join(router, 'package.json'), '{"name":"@angular/router","version":"1.0.0"}\n');
+    const { deps, bundles } = shop();
+    await referenceRun(deps, request(project));
+    await referenceRun(deps, request());
+    const [had = '', lacked = ''] = bundles.map((bundle) => bundle.entry.source);
+    // Failed while the run bundled the framework's four packages only: a class that reads the
+    // router threw that it has no provider.
+    const handed = /import \* as (\w+) from "@angular\/router";/.exec(had)?.[1];
+    assert.ok(handed !== undefined, had);
+    assert.match(had, new RegExp(`start\\(\\{[^}]*"@angular/router": ${handed}\\b`));
+    assert.ok(!lacked.includes('@angular/router'), lacked);
+  } finally {
+    removeProject(project);
+  }
+});
+
 test("the package is bundled in the project's own folder for it, which the run makes first", async () => {
   const { deps, steps } = shop();
   const asked = request();
@@ -339,6 +363,15 @@ test("the kit's sheets reach the page before the script, compiled as an original
   assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', '/* src/base.css */', CATALOG_BODY_RULE]);
   assert.equal(runs[0]?.script, BUNDLE_JS);
   assert.equal(runs[0]?.dir, referenceDir(asked.project));
+});
+
+test('a sheet of the kit with nothing in it is not handed to the page', async () => {
+  const { deps, runs } = shop({
+    sheet: ({ file }) => (file === 'src/base.css' ? { ok: true, css: '\n' } : undefined),
+  });
+  await referenceRun(deps, request());
+  // Failed while the page was handed it: it refused a style of no text, and the run stopped.
+  assert.deepEqual(runs[0]?.css, ['/* src/theme.scss */', CATALOG_BODY_RULE]);
 });
 
 test("a sheet of the kit that does not compile is the run's reason, and the browser is never opened", async () => {
@@ -505,5 +538,61 @@ test('the session is closed after a run and after a failure', async () => {
     await referenceRun(deps, request());
     assert.equal(opened(), 1, what);
     assert.equal(closed(), 1, what);
+  }
+});
+
+test("the page's script makes each call the project makes of a provider function, with what the call imports and the constants it uses", async () => {
+  const { deps, bundles } = shop();
+  const preset = `import { Ink } from "${PROJECT.replaceAll('\\', '/')}/src/ink";`;
+  const asked: ReferenceRequest = {
+    ...request(),
+    providers: [
+      {
+        name: 'provideTinyTheme',
+        imports: [`import { provideTinyTheme as themed } from "${TINY}/theme";`, preset],
+        consts: ['const depth = 2;'],
+        call: 'themed({ theme: { ink: Ink, depth } })',
+      },
+      // A second call of the same file imports the same preset: the script imports it once.
+      { name: 'provideTinyTone', imports: [preset], consts: [], call: 'provideTinyTone(Ink)' },
+    ],
+  };
+
+  await referenceRun(deps, asked);
+
+  const source = bundles[0]?.entry.source ?? '';
+  // Failed while the script held nothing of the project's calls.
+  assert.equal(source.split(preset).length, 2, source);
+  assert.ok(source.includes(`import { provideTinyTheme as themed } from "${TINY}/theme";`), source);
+  // Each call under the name the package exports it by, its constants inside its own function.
+  assert.match(
+    source,
+    /"provideTinyTheme": \(\) => \{\nconst depth = 2;\n\s*return themed\(\{ theme: \{ ink: Ink, depth \} \}\);\n\s*\},/,
+  );
+  assert.match(source, /"provideTinyTone": \(\) => \{\n\s*return provideTinyTone\(Ink\);\n\s*\},/);
+  // The starter is handed them after the page's input.
+  assert.match(source, /start\(\{[^\n]*\}, \{[^\n]*\}, input, (\w+)\);/);
+  const handed = /input, (\w+)\);/.exec(source)?.[1] ?? '';
+  assert.ok(source.includes(`const ${handed} = {`), source);
+});
+
+test("the sheets the package's own code wrote come back in page order, and an answer without them is refused", async () => {
+  const written = [':root{--wd-ink:#102030}', '.wd-swatch{color:var(--wd-ink)}'];
+  const wrote = shop({ page: () => ({ state: 'returned', value: { ...answer(), written } }) });
+
+  const run = await referenceRun(wrote.deps, request());
+
+  // Failed while the answer's shape had no such field: the whole answer was refused.
+  assert.ok(run.state === 'ran');
+  assert.deepEqual(run.written, written);
+
+  const { written: _left, ...without } = answer();
+  for (const value of [
+    without,
+    { ...answer(), written: ':root{}' },
+    { ...answer(), written: [1] },
+  ]) {
+    const { deps } = shop({ page: () => ({ state: 'returned', value }) });
+    assert.deepEqual(await referenceRun(deps, request()), NO_ANSWER, JSON.stringify(value));
   }
 });

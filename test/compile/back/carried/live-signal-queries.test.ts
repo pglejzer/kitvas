@@ -1,0 +1,189 @@
+// A query a class declares as a signal (the framework's query functions) is read by calling it: the
+// class runtime gives such a query what it finds as a signal of it, a view query and a content query
+// alike, the first one and a list, in a real page. Needs Chrome, Edge or Chromium; skips when none
+// starts. The packages, the classes and their names are invented.
+
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { after, type TestContext, test } from 'node:test';
+import { createPlaywrightBrowser } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
+import type { BrowserSession } from '../../../../src/checks/ports/browser.ts';
+import { describeIr } from '../../../../src/compile/index.ts';
+import { KitvasError, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
+import { NO_BROWSER } from '../../../checks/adapters/site.ts';
+import { tempDir } from '../../../helpers/tmp.ts';
+import { componentOf, noValues } from '../../fixtures/ir.ts';
+import { declaration, drawn, irOfPackage, packageOf } from '../../helpers/inline-package.ts';
+import { drawLive, stopDrawing } from '../../helpers/parity.ts';
+
+const browser = createPlaywrightBrowser({
+  roots: [PLUGIN_ROOT],
+  browsersDir: join(tempDir(), 'browsers'),
+});
+
+let session: BrowserSession | undefined;
+after(async () => {
+  await session?.close();
+  await stopDrawing();
+});
+
+/** The browser, once; undefined (the test skipped) when this machine has none. */
+async function opened(t: TestContext): Promise<BrowserSession | undefined> {
+  try {
+    session ??= await browser.open();
+    return session;
+  } catch (error) {
+    if (error instanceof KitvasError && error.code === 'BROWSER_MISSING') {
+      t.skip(NO_BROWSER);
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** A method of a class whose local keeps the member open: the view reads it from the class. */
+const AT = ['_at() {', '  const at = 1;', '  return at;', '}'];
+
+/** The framework's names the invented package imports, its query functions among them. */
+const CORE =
+  "import { ElementRef, inject, viewChild, viewChildren, contentChildren } from '@tiny/core';";
+
+/** The markup of `name`, of the package `lines` make, drawn in a real page with `code`. */
+async function drawnOf(
+  page: BrowserSession,
+  lines: string[],
+  exported: string[],
+  name: string,
+  code: string,
+): Promise<string> {
+  const head = ["import * as i0 from '@tiny/core';", CORE, ...lines];
+  const compiled = describeIr(irOfPackage(packageOf('wd-signal', head, exported)), noValues);
+  const [first] = componentOf(compiled, name).examples;
+  assert.ok(first, `${name} has an example`);
+  return drawLive(page, compiled, name, { ...first, code, imports: [] });
+}
+
+/** A face the views below draw twice, each with its label. */
+const FACE = declaration(
+  'class TinyFace',
+  'Component',
+  [
+    ...drawn('wd-face', '<span class="wd-face-dot" [attr.data-at]="_at()"></span>'),
+    'inputs: { label: "label" }',
+  ],
+  ["label = '';", ...AT],
+);
+
+// Failed while the runtime gave a signal view query the element's handle itself: the class's code
+// called it, which threw, so the class wrote nothing on its element (as a press that should open a
+// panel and focus a field did nothing).
+test('a first view query declared as a signal is read by calling it: the class reaches the element its template names', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const field = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyField',
+        'Component',
+        [
+          ...drawn('wd-field', '<input class="wd-field-entry" #entry [attr.data-at]="_at()" />'),
+          'viewQueries: [{ propertyName: "_entry", first: true, predicate: ["entry"], descendants: true, isSignal: true }]',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_entry = viewChild("entry");',
+          'ngAfterViewInit() {',
+          "  this._host.setAttribute('data-entry', this._entry().nativeElement.tagName);",
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyField'],
+    'TinyField',
+    '<TinyField />',
+  );
+  assert.match(field, /<wd-field[^>]* data-entry="INPUT"/, field);
+});
+
+// Failed while the runtime gave a signal list view query the list itself: the class's code called
+// it, which threw, so the class wrote nothing of the parts its view draws.
+test('a list view query declared as a signal is read by calling it: the class reads each part its view draws', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const deck = await drawnOf(
+    page,
+    [
+      FACE,
+      declaration(
+        'class TinyDeck',
+        'Component',
+        [
+          ...drawn(
+            'wd-deck',
+            '<div class="wd-deck-row" [attr.data-at]="_at()"><wd-face label="one"></wd-face><wd-face label="two"></wd-face></div>',
+          ),
+          'viewQueries: [{ propertyName: "_faces", predicate: TinyFace, descendants: true, isSignal: true }]',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_faces = viewChildren(TinyFace);',
+          'ngAfterViewInit() {',
+          "  this._host.setAttribute('data-faces', this._faces().map((face) => face.label).join(','));",
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyFace', 'TinyDeck'],
+    'TinyDeck',
+    '<TinyDeck />',
+  );
+  assert.match(deck, /<wd-deck[^>]* data-faces="one,two"/, deck);
+});
+
+// Failed while the runtime gave a signal content query the list itself: the class's code called
+// it, which threw, so the class wrote nothing of the parts it is given.
+test('a list content query declared as a signal is read by calling it: the class reads each part it is given', async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const shelf = await drawnOf(
+    page,
+    [
+      FACE,
+      declaration(
+        'class TinyShelf',
+        'Component',
+        [
+          ...drawn(
+            'wd-shelf',
+            '<div class="wd-shelf-row" [attr.data-at]="_at()"><ng-content></ng-content></div>',
+          ),
+          'queries: [{ propertyName: "_faces", predicate: TinyFace, isSignal: true }]',
+        ],
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_faces = contentChildren(TinyFace);',
+          'ngAfterViewInit() {',
+          "  this._host.setAttribute('data-faces', this._faces().map((face) => face.label).join(','));",
+          '}',
+          ...AT,
+        ],
+      ),
+      declaration(
+        'class TinyCase',
+        'Component',
+        drawn(
+          'wd-case',
+          '<div class="wd-case-box" [attr.data-at]="_at()"><wd-shelf><wd-face label="one"></wd-face><wd-face label="two"></wd-face></wd-shelf></div>',
+        ),
+        AT,
+      ),
+    ],
+    ['TinyFace', 'TinyShelf', 'TinyCase'],
+    'TinyCase',
+    '<TinyCase />',
+  );
+  assert.match(shelf, /<wd-shelf[^>]* data-faces="one,two"/, shelf);
+});

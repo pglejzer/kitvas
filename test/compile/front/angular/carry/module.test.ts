@@ -49,6 +49,26 @@ test('what a module declares: each name of a list, a function and a class; a des
   assert.equal(read.declared.get('k')?.text, 'function k() {}');
 });
 
+test('a `var` that holds a class of its own name is that class; one of another name or none stays a value', () => {
+  // Failed while a `var A = class A …` was read as a value: no class of the package was carried.
+  const read = readModule(
+    [
+      'var Pane = class Pane extends Base {',
+      '  size = 1;',
+      '};',
+      'var Other = class Shown {};',
+      'var Bare = class {};',
+      '',
+    ].join('\n'),
+  );
+  const pane = read.declared.get('Pane');
+  assert.equal(pane?.kind, 'class');
+  assert.equal(pane?.text, 'class Pane extends Base {\n  size = 1;\n}');
+  assert.equal(pane?.code.startsWith('class Pane extends Base {'), true);
+  assert.equal(read.declared.get('Other')?.kind, 'value');
+  assert.equal(read.declared.get('Bare')?.kind, 'value');
+});
+
 test('a `var` the next statement fills by calling a function with it, as an enum is written, holds what that call fills', () => {
   const read = readModule(
     [

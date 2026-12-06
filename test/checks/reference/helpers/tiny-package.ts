@@ -360,7 +360,69 @@ class TinyPing {
 export { TinyGauge, TinyPing };
 `;
 
-const MODULES = { button, gauge, hint, list };
+/** The entry point whose look its code writes into the page; no entry of `TINY_ENTRIES`. */
+export const TINY_THEME_ENTRY = `${TINY}/theme`;
+
+/**
+ * A package that gives its look only as it runs: a provider function that takes a theme (and, with
+ * no argument, gives one that sets nothing), a service that writes the theme into the page's head
+ * as a sheet of its own, once, and a component that asks the service for it and has a sheet the
+ * framework adds.
+ */
+const theme = (version: string): string => String.raw`import * as i0 from '@angular/core';
+import { InjectionToken, inject, makeEnvironmentProviders } from '@angular/core';
+
+const TINY_THEME = new InjectionToken('TINY_THEME');
+
+function provideTinyTheme(config = {}) {
+  const theme = config.theme ?? { ink: 'unset', depth: 0 };
+  return makeEnvironmentProviders([{ provide: TINY_THEME, useValue: theme }]);
+}
+
+class TinyPaint {
+  theme = inject(TINY_THEME);
+  painted = false;
+  paint() {
+    if (this.painted) return;
+    this.painted = true;
+    const sheet = document.createElement('style');
+    sheet.textContent =
+      ':root{--wd-ink:' + this.theme.ink + ';--wd-depth:' + this.theme.depth + 'px}';
+    document.head.appendChild(sheet);
+  }
+  ${factory('TinyPaint', version, 'Injectable')}
+  static ɵprov = i0.ɵɵngDeclareInjectable({
+    minVersion: '12.0.0',
+    version: '${version}',
+    ngImport: i0,
+    type: TinyPaint,
+    providedIn: 'root',
+  });
+}
+
+class TinySwatch {
+  constructor() {
+    inject(TinyPaint).paint();
+  }
+  ${factory('TinySwatch', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinySwatch,
+    isStandalone: true,
+    selector: 'wd-swatch',
+    host: { classAttribute: 'wd-swatch' },
+    ngImport: i0,
+    template: '<span class="wd-swatch__chip"></span>',
+    isInline: true,
+    styles: ['.wd-swatch__chip { width: 8px; height: 8px; }\n'],
+  });
+}
+
+export { TINY_THEME, TinyPaint, TinySwatch, provideTinyTheme };
+`;
+
+const MODULES = { button, gauge, hint, list, theme };
 
 /** The package's files by their path in the project, forward slashes. */
 function packageFiles(): Record<string, string> {
@@ -388,12 +450,14 @@ function packageFiles(): Record<string, string> {
 
 /**
  * A new project with the invented package installed, the framework's packages linked beside it (a
- * junction on Windows, a plain link elsewhere) and the kit's one sheet. It has no folder of kitvas.
+ * junction on Windows, a plain link elsewhere), the kit's one sheet and `files` of its own, by
+ * project path. It has no folder of kitvas.
  */
-export function tinyProject(): string {
+export function tinyProject(files: Record<string, string> = {}): string {
   return tempProject([...STARTED, ...BESIDE], {
     ...packageFiles(),
     [TINY_SHEET]: `$gap: ${TINY_GAP};\n:root {\n  --wd-gap: #{$gap};\n}\n`,
+    ...files,
   });
 }
 

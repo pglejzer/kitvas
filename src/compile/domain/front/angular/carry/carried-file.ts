@@ -76,7 +76,7 @@ export function carriedText(
     `import { hooks } from '${relative(own, FRAMEWORK_PATH)}';`,
     `import { providers } from '${relative(own, ROOT_PATH)}';`,
     '',
-    `export default { make: () => new Made(), hooks, providers, parts: [${parts.map((_part, at) => `$part${at}`).join(', ')}], directives: { ${directed.join(', ')} }${items} };`,
+    `export default { type: Made, hooks, providers, parts: [${parts.map((_part, at) => `$part${at}`).join(', ')}], directives: { ${directed.join(', ')} }${items} };`,
     '',
   ].join('\n');
 }

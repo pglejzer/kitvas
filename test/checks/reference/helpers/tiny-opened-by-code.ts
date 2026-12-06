@@ -181,8 +181,8 @@ class TinyToaster {
   show(message) {
     return this.attach(TinyToastText, message);
   }
-  showFrom(component) {
-    return this.attach(component, null);
+  showFrom(component, settings) {
+    return this.attach(component, settings.message ?? null);
   }
   attach(component, message) {
     // One toast at a time: the one before is gone, and the framework drops its sheet with it.
@@ -207,7 +207,6 @@ class TinyToaster {
     version: '${version}',
     ngImport: i0,
     type: TinyToaster,
-    providedIn: 'root',
   });
 }
 

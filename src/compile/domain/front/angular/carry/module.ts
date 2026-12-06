@@ -134,11 +134,18 @@ function declarationsIn(text: string, code: string, { start, end }: Span): Decla
   const keyword = values[1] ?? 'const';
   // The declarators, with the closing `;` left out; one that destructures is no name of its own.
   const last = code.slice(start, end).trimEnd().endsWith(';') ? end - 1 : end;
-  return listed(code, start + values[0].length, last).flatMap((part) => {
+  return listed(code, start + values[0].length, last).flatMap((part): Declaration[] => {
     const one = DECLARATOR.exec(text.slice(part.start, part.end));
     if (one === null) return [];
     const [, name = '', value = ''] = one;
     const from = part.end - value.length;
+    // `var A = class A …`, as a build writes a class: the class A.
+    if (CLASS.exec(value.trim())?.[1] === name) {
+      const at = from + value.length - value.trimStart().length;
+      const to = at + value.trim().length;
+      const kind = 'class' as const;
+      return [{ name, kind, at, text: text.slice(at, to), code: code.slice(at, to), keyword: '' }];
+    }
     return [
       {
         name,

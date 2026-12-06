@@ -45,6 +45,9 @@ export const $absent = new Proxy(function absent() {}, {
   set: refuse,
 });
 
+/** A module the code loads when it asks: not carried, so the load never settles. */
+export const $import = () => new Promise(() => {});
+
 /** The checks under way, the innermost last: each marks whether its code read a lost member. */
 const frames = [];
 const markRead = () => {
@@ -240,19 +243,20 @@ const PARENTS = createContext([]);
 const kept = new WeakMap();
 
 /**
- * What a parent's own providers (its declaration's, $providers) give for token; undefined when
- * none of them gives it, or they cannot be worked out.
+ * What the own providers of a class (its declaration's, $providers) give for token, a class listed
+ * bare giving an instance of itself; undefined when none of them gives it, or they cannot be worked
+ * out.
  */
-function declared(parent, token) {
-  const own = parent.constructor.$providers;
+function declared(type, token) {
+  const own = type.$providers;
   if (typeof own !== 'function') return undefined;
   let found;
   try {
-    found = [own()].flat(Number.POSITIVE_INFINITY).find((one) => one !== null && typeof one === 'object' && one.provide === token);
+    found = [own()].flat(Number.POSITIVE_INFINITY).find((one) => one === token || (one !== null && typeof one === 'object' && one.provide === token));
   } catch {
     return undefined;
   }
-  const make = found === undefined ? null : makerOf(found);
+  const make = found === undefined ? null : found === token ? () => new token() : makerOf(found);
   return make === null ? undefined : make();
 }
 
@@ -272,8 +276,10 @@ const injectorOf = (from) => ({
 
 /**
  * What a class asks for as it starts: the host, the handle, the page, the place its views are drawn
- * in, the injector, the nearest copy it stands in that is of the class asked for or whose own
- * providers give the token, or what the root gives.
+ * in, the injector, a directive made on its host with it or what its own providers give unless it
+ * asks past itself (skipSelf), the nearest
+ * copy it stands in that is of the class asked for or whose own providers give the token, or what
+ * the root gives.
  */
 export function reach(token, options) {
   if (context === null) throw lost();
@@ -286,9 +292,14 @@ export function reach(token, options) {
   if (token === PAGE) return typeof document === 'undefined' ? missing(options) : document;
   if (token === PLACE) return context === ROOT ? missing(options) : (context.place ??= placeOf());
   if (token === TEMPLATE) return context === ROOT ? missing(options) : partOf(context.holder);
+  // A directive made on its host with it (hostedOn) answers first, as the host's own.
+  const self = options?.skipSelf === true || typeof token !== 'function' ? undefined : context.hosted?.find((one) => one instanceof token);
+  if (self !== undefined) return self;
+  const own = context.type === undefined || options?.skipSelf === true ? undefined : declared(context.type, token);
+  if (own !== undefined) return own;
   for (const parent of context.parents ?? []) {
     if (typeof token === 'function' && parent instanceof token) return parent;
-    const given = declared(parent, token);
+    const given = declared(parent.constructor, token);
     if (given !== undefined) return given;
   }
   if (made.has(token)) return made.get(token);
@@ -354,10 +365,10 @@ function started(carried, element, inputs, redraw, parents) {
   const holder = { carried, instance: null, last: {}, effects: [], redraw, ref: host, node: null, forward: null, early: [], refs: new Map(), fresh: false, directives: [], within: new Set(), view: null, drawers: new Set(), slotted: new Set() };
   register(carried.providers);
   const before = context;
-  const own = { host, effects: holder.effects, parents, place: null, holder };
+  const own = { host, effects: holder.effects, parents, place: null, holder, type: carried.type, hosted: hostedOn(carried, element, redraw, parents, holder.effects) };
   context = own;
   try {
-    const instance = itemed(carried.make());
+    const instance = itemed(new carried.type());
     $settle(instance);
     holder.line = [instance, ...parents];
     kept.set(instance, holder);

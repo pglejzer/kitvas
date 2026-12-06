@@ -1,5 +1,6 @@
 // Parts drawn inside a copy that carries its class: a part's class that asks for its parent's
-// class, or for a token its parent's own providers give, gets the parent's instance; and an object
+// class, or for a token its parent's own providers give, gets the parent's instance; a class that
+// asks for what its own providers give gets it, unless it asks past itself; and an object
 // the parent's class builds that names a part's class draws that part's copy where an outlet holds
 // it. The package, the classes and their names are invented.
 
@@ -62,6 +63,26 @@ const LINES = [
       '}',
     ],
   ),
+  "const TINY_BADGE = new InjectionToken('badge');",
+  'class TinyBadgeStyle {',
+  "  classes = { root: 'wd-badge wd-badge-round' };",
+  '}',
+  declaration(
+    'class TinyBadge',
+    'Component',
+    [
+      ...drawn('wd-badge', '<span [class]="_classOf()">Badge</span>'),
+      'providers: [TinyBadgeStyle, { provide: TINY_BADGE, useExisting: forwardRef(() => TinyBadge) }]',
+    ],
+    [
+      '_style = inject(TinyBadgeStyle);',
+      '_outer = inject(TINY_BADGE, { optional: true, skipSelf: true });',
+      '_classOf() {',
+      '  const outer = this._outer;',
+      "  return outer === null ? this._style.classes.root : '';",
+      '}',
+    ],
+  ),
   declaration(
     'class TinyOutlet',
     'Directive',
@@ -91,6 +112,7 @@ const COMPILED = describeIr(
       'TinyItem',
       'TinyGroup',
       'TinyMember',
+      'TinyBadge',
       'TinyOutlet',
       'TinyHeading',
       'TinyFrame',
@@ -118,6 +140,13 @@ test("a part whose class asks for a token gets what its parent's own providers g
     'TinyMember',
   ]);
   assert.match(drawnGroup, /<span class="wd-member">From the group<\/span>/);
+});
+
+test('a class that asks for a class its own providers list gets an instance of it, and one that asks past itself for a token its own providers give gets nothing', async () => {
+  // Failed while a class's own providers gave it nothing: the class it asked for was lost, and the
+  // member that reads it drew no class.
+  const badge = await copyOf(COMPILED, 'TinyBadge', '<TinyBadge />');
+  assert.match(badge, /<span class="wd-badge wd-badge-round">Badge<\/span>/);
 });
 
 test("an object the class builds that names a part's class draws that part's copy where the outlet holds it", async () => {

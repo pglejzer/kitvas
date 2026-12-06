@@ -3,7 +3,8 @@
 // judge's step `original` says so.
 
 import type { IrBinding, IrComponent, IrExpr, IrNode } from '../ir.ts';
-import { childLists, OPEN_PROP, placesOf } from '../ir.ts';
+import { OPEN_PROP } from '../ir.ts';
+import { childLists, placesOf } from '../ir-walk.ts';
 import { fit } from '../selector.ts';
 import { NeverCompared, NotCompared, type Open, type Scope, valueAtRest } from './at-rest.ts';
 import { held, inTemplate, refusedIn, shownNothing } from './in-place.ts';
@@ -127,7 +128,9 @@ function opened(expr: IrExpr, into: string[] = []): string[] {
     opened(expr.test, into);
     opened(expr.yes, into);
     opened(expr.no, into);
-  }
+  } else if (expr.kind === 'object')
+    for (const value of [...(expr.spreads ?? []), ...Object.values(expr.entries ?? {})])
+      opened(value, into);
   return into;
 }
 
@@ -316,8 +319,12 @@ function nodes(env: Env, list: IrNode[], mark: string | null): string {
     .map((node): string => {
       if (node.kind === 'text') return escapeText(node.value);
       if (node.kind === 'value') return escapeText(shown(valueAtRest(env, node.expr)));
-      // The node a member holds is built by the class: no value of the values file draws it.
-      if (node.kind === 'outlet') throw new NeverCompared('content the class builds');
+      // A template its user gives is none at rest. Any other node a member holds is built by the
+      // class: no value of the values file draws it.
+      if (node.kind === 'outlet') {
+        if (node.expr.kind === 'read' && node.expr.from === 'slot') return '';
+        throw new NeverCompared('content the class builds');
+      }
       if (node.kind === 'slot') {
         const passed =
           node.name === null ? env.filled.children : (env.filled.slots[node.name] ?? '');

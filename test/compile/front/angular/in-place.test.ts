@@ -10,7 +10,8 @@ import {
   type Declared,
   readPackage,
 } from '../../../../src/compile/domain/front/angular/read-package.ts';
-import { type IrComponent, stateOf } from '../../../../src/compile/domain/ir.ts';
+import type { IrComponent } from '../../../../src/compile/domain/ir.ts';
+import { stateOf } from '../../../../src/compile/domain/ir-walk.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {

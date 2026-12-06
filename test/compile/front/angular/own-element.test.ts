@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { stateOf } from '../../../../src/compile/domain/ir.ts';
+import { stateOf } from '../../../../src/compile/domain/ir-walk.ts';
 import {
   componentIn,
   declaration,

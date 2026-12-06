@@ -5,7 +5,7 @@
 // standing alone. The part's copy draws both only inside that parent, which names itself to it.
 
 import type { IrComponent, IrNode } from '../ir.ts';
-import { placesOf } from '../ir.ts';
+import { placesOf } from '../ir-walk.ts';
 import { endOf, type Part, rootOf } from './markup.ts';
 import {
   beyond,
@@ -18,8 +18,9 @@ import {
   same,
   unbound,
 } from './measured.ts';
-import { type Catalog, inputKey, openMembers } from './names.ts';
+import { type Catalog, inputKey } from './names.ts';
 import { SCOPE_MARK } from './original.ts';
+import { heldInside } from './reads.ts';
 
 /**
  * What a parent's every example holds on the inner elements of a part it draws, and what the part's
@@ -93,8 +94,8 @@ function innerFacts(
  * What `parent`'s every example (`drawn`, by index) holds on the inner elements of each part it
  * draws (`innerFacts`), an attribute as `counting` counts it by `named`, beyond what each one's
  * node binds (`unbound`) and the part's own facts (`measured`). A part several nodes draw holds
- * what it holds under every one. And each member the part's view reads and does not call that its
- * instance held alike in every example of the parent (`nestedReads`, in the parent's `measured`),
+ * what it holds under every one. And each member the part's copy can answer there (`heldInside`)
+ * that its instance held alike in every example of the parent (`nestedReads`, in its `measured`),
  * where that differs from what it held alike standing alone, or it held nothing alike there.
  */
 export function withinOf(
@@ -123,9 +124,9 @@ export function withinOf(
     const held = measured.get(parent.name)?.members ?? {};
     const alone = measured.get(name)?.members ?? {};
     const members = Object.fromEntries(
-      [...openMembers(part)].flatMap(([member, { called }]): [string, unknown][] => {
+      [...heldInside(part).keys()].flatMap((member): [string, unknown][] => {
         const key = inputKey(name, member);
-        if (called || !Object.hasOwn(held, key)) return [];
+        if (!Object.hasOwn(held, key)) return [];
         const kept = Object.hasOwn(alone, member) && same(alone[member], held[key]);
         return kept ? [] : [[member, held[key]]];
       }),
@@ -133,4 +134,32 @@ export function withinOf(
     if (facts.length === 0 && Object.keys(members).length === 0) return [];
     return [{ parent: parent.name, part: name, facts, members }];
   });
+}
+
+/**
+ * The boolean props `parent`'s view tests before it draws the component `part`: on the first path
+ * to it whose every block is the first branch of a test of one such prop alone. Empty when it draws
+ * the part with no test, or not at all.
+ */
+export function shownBy(parent: IrComponent, part: string): string[] {
+  const props = new Set(
+    parent.props.filter((one) => one.kind === 'boolean').map((one) => one.name),
+  );
+  const path = (nodes: IrNode[]): string[] | null => {
+    for (const node of nodes) {
+      if (node.kind === 'component' && node.name === part) return [];
+      let found: string[] | null = null;
+      if (node.kind === 'element' || node.kind === 'component') found = path(node.children);
+      else if (node.kind === 'if') {
+        const [first] = node.branches;
+        const test = first?.test;
+        const tested = test?.kind === 'read' && test.from === 'prop' && props.has(test.name);
+        const inner = tested && first !== undefined ? path(first.children) : null;
+        found = inner === null || !tested ? null : [test.name, ...inner];
+      }
+      if (found !== null) return found;
+    }
+    return null;
+  };
+  return path(parent.template) ?? [];
 }

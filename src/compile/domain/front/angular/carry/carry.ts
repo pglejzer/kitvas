@@ -9,16 +9,12 @@
 // (`framework.js`); and what every copy's root gives (`root.js`): the classes of the package the
 // root provides, and what each provider function of its entry points that takes no argument gives,
 // as the package's own run is given. Anything else a carried piece names from a module (one of a
-// package that is not read, one of the framework the runtime has no stand-in for) is `$absent`:
-// using it throws, and the runtime loses what the piece would have set.
+// package neither read nor installed with the package or a base, one of the framework the runtime
+// has no stand-in for) is `$absent`: using it throws, and the runtime loses what the piece would
+// have set.
 
-import {
-  CARRIED_RUNTIME,
-  childLists,
-  directivesIn,
-  type IrComponent,
-  type IrNode,
-} from '../../../ir.ts';
+import { CARRIED_RUNTIME, type IrComponent, type IrNode } from '../../../ir.ts';
+import { childLists, directivesMade } from '../../../ir-walk.ts';
 import type { PackageSource } from '../../../source.ts';
 import {
   type CarriedFile,
@@ -117,6 +113,13 @@ export function carriedOf(
   };
   const declarationOf = (key: string, name: string): Declaration | undefined =>
     readOf(key)?.module.declared.get(name);
+  /** The module of a component's class: the first pack's whose file of it declares it. */
+  const homeOf = ({ name, origin }: IrComponent): string => {
+    const at = packs.findIndex(
+      (_, pack) => declarationOf(keyOf(pack, origin.file), name) !== undefined,
+    );
+    return keyOf(Math.max(at, 0), origin.file);
+  };
 
   /** The module a specifier names from the module `key`: the framework, another, or none. */
   const target = (key: string, spec: string): string | 'core' | undefined => {
@@ -128,17 +131,20 @@ export function carriedOf(
     const file = packs[at]?.entries.get(spec);
     return file === undefined ? undefined : keyOf(at, file);
   };
-  // The packages installed beside the package whose modules are not read: the copy takes them as
-  // they are.
+  // The packages installed beside the package, or with one of its bases (a manifest's
+  // `dependencies`), whose modules are not read: the copy takes them as they are, whatever entry
+  // their manifest names.
+  const withModules = new Set(packs.filter((pack) => pack.files.size > 0).map((pack) => pack.name));
   const asInstalled = new Set(
-    packs.filter((pack) => pack.files.size === 0).map((pack) => pack.name),
+    [...packs.map((pack) => pack.name), ...packs.flatMap((pack) => pack.needs)].filter(
+      (name) => !withModules.has(name),
+    ),
   );
   const fromTaken = (key: string, from: string, name: string, depth: number): Found => {
     const at = target(key, from);
     if (at === 'core')
       return name === '*' || CARRIED_NAMES.has(name) ? { kind: 'framework', name } : ABSENT;
-    if (at === undefined && asInstalled.has(packageNamed(from)))
-      return { kind: 'installed', from, name };
+    if (asInstalled.has(packageNamed(from))) return { kind: 'installed', from, name };
     return at === undefined || name === '*' ? ABSENT : exported(at, name, depth + 1);
   };
   const exported = (key: string, name: string, depth: number): Found => {
@@ -192,7 +198,7 @@ export function carriedOf(
   const written = writtenIn([...built].flatMap((at) => readOf(at)?.module ?? []));
   /** The chain of a component's class (`chainOf`), when its module is built and it is whole. */
   const wholeChainOf = (component: IrComponent) => {
-    const key = keyOf(0, component.origin.file);
+    const key = homeOf(component);
     const own = declarationOf(key, component.name);
     const found = own?.kind === 'class' && built.has(key) ? chainOf(key, own) : undefined;
     return found?.whole ? found.chain : undefined;
@@ -250,13 +256,13 @@ export function carriedOf(
   };
 
   /**
-   * The directives the component's view makes (`directivesIn`) that are classes, each with the
+   * The directives the component's copy makes (`directivesMade`) that are classes, each with the
    * module that declares it: the package's own, or a base's that hands the framework declarations.
    */
   const directedOf = (component: IrComponent): { key: string; name: string }[] =>
-    directivesIn(component.template).flatMap((name) => {
+    directivesMade(component).flatMap((name) => {
       const own = components.find((one) => one.origin.kind === 'directive' && one.name === name);
-      const keys = own === undefined ? [...built] : [keyOf(0, own.origin.file)];
+      const keys = own === undefined ? [...built] : [homeOf(own)];
       const key = keys.find((at) => declarationOf(at, name)?.kind === 'class');
       return key === undefined ? [] : [{ key, name }];
     });
@@ -277,7 +283,7 @@ export function carriedOf(
       .flatMap((one) => declaredIn(one, askedIn)),
   );
   const givenBy = (one: IrComponent): string[] => {
-    const own = declarationOf(keyOf(0, one.origin.file), one.name);
+    const own = declarationOf(homeOf(one), one.name);
     return own?.kind === 'class'
       ? declaredIn({ shaped: shapedOf(own), text: own.text }, givenIn)
       : [];
@@ -319,7 +325,7 @@ export function carriedOf(
    * left out), beside itself: what an object the class builds may name to have it drawn.
    */
   const partsOf = (component: IrComponent): IrComponent[] => {
-    const key = keyOf(0, component.origin.file);
+    const key = homeOf(component);
     const own = declarationOf(key, component.name);
     if (own?.kind !== 'class') return [];
     const named = chainOf(key, own).chain.flatMap(({ key: at, shaped }) =>
@@ -333,9 +339,7 @@ export function carriedOf(
         other !== component &&
         named.some(
           (found) =>
-            found.kind === 'declared' &&
-            found.name === other.name &&
-            found.key === keyOf(0, other.origin.file),
+            found.kind === 'declared' && found.name === other.name && found.key === homeOf(other),
         ),
     );
   };
@@ -344,8 +348,8 @@ export function carriedOf(
     carrying.map(({ component }) => [component, directedOf(component)] as const),
   );
   const provided: { key: string; name: string; call: boolean }[] = [];
-  for (const { component } of carrying) keep(keyOf(0, component.origin.file), component.name);
-  for (const one of [...parts.values()].flat()) keep(keyOf(0, one.origin.file), one.name);
+  for (const { component } of carrying) keep(homeOf(component), component.name);
+  for (const one of [...parts.values()].flat()) keep(homeOf(one), one.name);
   for (const one of [...directed.values()].flat()) keep(one.key, one.name);
   for (const file of new Set(packs[0]?.entries.values() ?? [])) {
     const module = readOf(keyOf(0, file))?.module;
@@ -425,7 +429,7 @@ export function carriedOf(
     const declared = [...(texts.get(key)?.values() ?? [])].sort((a, b) => a.at - b.at);
     const lines = [
       `// Carried by kitvas from ${packs[read?.pack ?? 0]?.name ?? ''}, ${read?.file ?? ''}: the package's own code as a copy runs it.`,
-      `import { $absent, $done, $fail, $field, $settle, $step, $value } from '${relative(path, CARRIED_RUNTIME)}';`,
+      `import { $absent, $done, $fail, $field, $import, $settle, $step, $value } from '${relative(path, CARRIED_RUNTIME)}';`,
       ...(framework.length === 0
         ? []
         : [`import { ${framework.join(', ')} } from '${relative(path, FRAMEWORK_PATH)}';`]),
@@ -441,7 +445,8 @@ export function carriedOf(
       ...[...own.absent].map((name) => `const ${name} = $absent;`),
       ...(own.dev ? [`const ${DEV_FLAG} = false;`] : []),
       '',
-      ...declared.map((one) => one.text),
+      // A module loaded when the code asks is not carried: `$import` loads nothing.
+      ...declared.map((one) => one.text.replace(/(?<![\w$.])import\(/g, () => '$import(')),
       '',
       `export { ${[...own.names].join(', ')} };`,
       '',
@@ -455,7 +460,7 @@ export function carriedOf(
   const byName = new Map(carrying.map(({ component, members }) => [component, members] as const));
   const placed = (one: IrComponent): Placed => ({
     name: one.name,
-    path: pathOf(keyOf(0, one.origin.file)),
+    path: pathOf(homeOf(one)),
   });
   return {
     components: components.map((component) => {

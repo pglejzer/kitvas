@@ -3,6 +3,7 @@
 // function) is a marker that keeps its text. A spread, a computed key or a method is left out.
 
 import { QUOTES, quoteEnd, stringOf } from '../../string-literal.ts';
+import { balancedAt, pattern } from './members.ts';
 
 /** An expression that is no data, by its text: `i0.ViewEncapsulation.None`, `booleanAttribute`. */
 export type Marker = { readonly $ref: string };
@@ -119,4 +120,30 @@ export function readLiteral(text: string): Record<string, unknown> {
     // A code point past the last one, or nesting deeper than the stack.
     return {};
   }
+}
+
+/** A declaring call in a module's text: where it starts, and its object literal read. */
+export type Call = { at: number; data: Record<string, unknown> };
+
+/** Each call of `call` (`ɵɵngDeclareFactory(`) in a module's text, in order. */
+export const callsOf = (text: string, call: string): Call[] =>
+  [...text.matchAll(new RegExp(pattern(call), 'g'))].map(({ index: at }) => ({
+    at,
+    data: readLiteral(balancedAt(text, text.indexOf('{', at))),
+  }));
+
+/** The class a declaring call is of: its `type`, or nothing. */
+export const typeOf = ({ data }: Call): string => (isMarker(data.type) ? data.type.$ref : '');
+
+/**
+ * The transform the field `name` of a class body gives the signal input it makes, by its text
+ * (`name = input(…, { transform: booleanAttribute })`); '' when it gives none.
+ */
+export function signalTransform(body: string, name: string): string {
+  const field = new RegExp(`^ {2}${pattern(name)} = input(?:\\.required)?\\([^{\\n]*\\{`, 'm').exec(
+    body,
+  );
+  if (field === null) return '';
+  const options = balancedAt(body, field.index + field[0].length - 1);
+  return /\btransform: ([\w$.]+)/.exec(options)?.[1] ?? '';
 }

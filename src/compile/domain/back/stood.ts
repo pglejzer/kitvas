@@ -3,9 +3,11 @@
 // holding what the run's mount gave it (`wrapped` of `mount.ts`), in the copy's form.
 
 import type { IrComponent } from '../ir.ts';
-import { asks, heldIn, partsGiven, partsHeld, standsIn, upOf } from './mount.ts';
+import { onNamed } from './in-place.ts';
+import { heldIn, standsIn, upOf } from './mount.ts';
 import type { Catalog } from './names.ts';
 import { otherForms, propNames, slotProp } from './names.ts';
+import { asks, partsGiven, partsHeld } from './parts-given.ts';
 import { columnsGiven, holdsCell, rowsWritten, standsAs, tagAround, withProps } from './rows.ts';
 
 /** Each of `values`, a script literal by input, as a prop of the copy of `part`. */
@@ -65,8 +67,10 @@ function alikeOf(component: IrComponent): string {
  * stands beside one of each of its other forms in place of that (`alikeOf`), and what a definition
  * draws, or that definition itself, stands once for each item of the list the run feeds the part
  * (`partsGiven`). A part holds
- * the one inside it in the named slot whose selection asks for it (`asks`), the others it is made
- * of in theirs (`partsHeld`), else as its content. A container that draws rows from definitions
+ * the one inside it in the named slot whose selection asks for it (`asks`), or in the slot of the
+ * template it draws what it holds from (`stand.named`), in the parts the element around that
+ * template's outlet holds (`onNamed`), the others it is made of in theirs
+ * (`partsHeld`), else as its content. A container that draws rows from definitions
  * holds its rows written out, the one inside in its place (`rowsWritten`); its column draws nothing
  * in a copy, so a cell stands in none, and one that stands for the column stands as the cells it
  * gives (`standsAs`), fed what the run feeds it. Around an example whose own element, of `tag`, HTML keeps
@@ -96,12 +100,18 @@ export function stoodIn(
     const { defines } = part.stand;
     // The part draws the template of its definition, the one inside it, as it draws its parts.
     const itself = defines?.rows === undefined && defines?.definition === below.name;
-    if (upOf(below, all)?.definition || itself) stood = stood.repeat(texts.length);
+    // A part it only takes from (`stand.around`) draws no definition of the one inside it.
+    const up = upOf(below, all);
+    if ((up?.part === part && up.definition) || itself) stood = stood.repeat(texts.length);
     const table = tagAround(part, standsAs(component, tag));
     const tagged = table === (part.host.tags[0] ?? 'div') ? '' : ` tag=${JSON.stringify(table)}`;
     const rows = rowsWritten(part, all, catalog, texts, table, { name: below.name, code: stood });
     const made = partsHeld(part, all);
-    const asked = part.slots.find((one) => one.select !== null && asks(one.select, below))?.name;
+    const asked = part.slots.find((one) =>
+      one.select === null
+        ? one.template !== undefined && one.template === part.stand.named
+        : asks(one.select, below),
+    )?.name;
     // The others the part is made of stand beside the one inside it, each in its own slot.
     const filled: [string, string][] = made.some((one) => one.part.name === below.name)
       ? made.map((one): [string, string] => [
@@ -112,7 +122,8 @@ export function stoodIn(
         ? [[asked, '']]
         : [];
     const slots = filled.map(
-      ([slot, other]) => ` ${slotProp(slot)}={${other === '' ? stood : `<${other} />`}}`,
+      ([slot, other]) =>
+        ` ${slotProp(slot)}={${other === '' ? onNamed(part, stood) : `<${other} />`}}`,
     );
     const others = filled.flatMap(([, other]) => (other === '' ? [] : [other]));
     const forms = first ? alikeOf(component) : '';

@@ -1,6 +1,7 @@
 // A component's element in the source's own markup, as a run of the package stands it: its opening
 // for a tag, the bindings that give its inputs script literals, a text in each attribute that names
-// one of its inputs, and the template a definition stands on. Shared by the mount (`mount.ts`) and
+// one of its inputs, the components its inputs take beside it, and the template a definition stands
+// on. Shared by the mount (`mount.ts`) and
 // the rows a table draws from definitions (`rows.ts`).
 
 import type { IrComponent } from '../ir.ts';
@@ -80,6 +81,33 @@ export const bindingsOf = (one: IrComponent, literals: readonly [string, string]
       return around === undefined ? '' : `${around[0]}${literal}${around[1]}`;
     })
     .join('');
+
+/** The element an opening (`stand.forms`) makes, holding nothing. */
+export function emptyOf(opening: string): string {
+  const tag = /^<([\w-]+)/.exec(opening)?.[1] ?? 'div';
+  return VOID.has(tag) ? `${opening}>` : `${opening}></${tag}>`;
+}
+
+/** The reference the source's markup gives a component that stands beside the example. */
+export const referenceOf = (name: string): string => `kv${name}`;
+
+/**
+ * What gives `one` each component of the package its class needs (`stand.refers`): the bindings,
+ * each to the reference of one that stands beside the example, and those components.
+ */
+export function referred(
+  one: IrComponent,
+  all: ReadonlyMap<string, IrComponent>,
+): { more: string; beside: IrComponent[] } {
+  const refers = Object.entries(one.stand.refers ?? {});
+  return {
+    more: bindingsOf(
+      one,
+      refers.map(([input, name]): [string, string] => [input, referenceOf(name)]),
+    ),
+    beside: refers.flatMap(([, name]) => all.get(name) ?? []),
+  };
+}
 
 /**
  * Each attribute the opening of `one` writes without a value that names one of its inputs, given

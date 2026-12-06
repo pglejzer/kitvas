@@ -4,7 +4,8 @@
 // given, read from its children (and from their instances, drawn off the page, where it makes its
 // class). Where it makes its class, its outlet draws what the outlet's directive draws there
 // (`outlet`), and a name its template gives an element of a loop is read, inside that loop, at that
-// turn (`named`). Opened, a component a trigger opens draws its parts in place of its root, the
+// turn (`named`). A template its user gives by a slot's prop (`slots[].template`) is drawn where
+// its outlet stands, one given as a function called with the outlet's context. Opened, a component a trigger opens draws its parts in place of its root, the
 // first taking what the root is given, and what the package's instance held once opened answers
 // ahead of the behaviour file; an element its code moves once open stands where the code moved it.
 // One whose root the package never draws (`stand.alone`) draws its parts so in every state. What a
@@ -13,7 +14,7 @@
 // `view-fields.ts`, what the calls read by `view-script.ts`.
 
 import type { IrComponent, IrNode } from '../ir.ts';
-import { childLists, drawnFragments, placesOf } from '../ir.ts';
+import { childLists, drawnFragments, placesOf } from '../ir-walk.ts';
 import { fit } from '../selector.ts';
 import {
   carriedImports,
@@ -26,8 +27,16 @@ import {
 import { refusedIn, TABLE_PARTS } from './in-place.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
-import { CELL, cellParts, eventName, formAttributes, propNames, slotProp } from './names.ts';
-import { fields, MEASURED_NOTE } from './view-fields.ts';
+import {
+  CELL,
+  cellParts,
+  eventName,
+  formAttributes,
+  HELPERS,
+  propNames,
+  slotProp,
+} from './names.ts';
+import { chosenOption, fields, selfOf } from './view-fields.ts';
 import {
   aside,
   type Bound,
@@ -42,6 +51,19 @@ import {
   test,
 } from './view-script.ts';
 import type { Within } from './within.ts';
+
+/**
+ * Whether `nodes` hold the default slot inside a branch (`branched`: under one already), so the view
+ * may not draw it now; never one inside a template, which something else may draw later.
+ */
+function slotInBranch(nodes: IrNode[], branched = false): boolean {
+  return nodes.some((node) => {
+    if (node.kind === 'slot' && node.name === null) return branched;
+    if (node.kind === 'fragment') return false;
+    const inBranch = branched || node.kind === 'if' || node.kind === 'switch';
+    return childLists(node).some((list) => slotInBranch(list, inBranch));
+  });
+}
 
 /** Several children as one value. */
 const group = (children: string[]): string =>
@@ -125,6 +147,7 @@ function nestedNode(
   const rest: IrNode[] = [];
   const named = new Map<string, IrNode[]>();
   for (const child of node.children) {
+    // A named template written inside it goes to the slot that takes a template by that name.
     const slot =
       child.kind === 'element' || child.kind === 'component'
         ? nested.slots.find(
@@ -137,8 +160,11 @@ function nestedNode(
                 (child.attributes.class ?? '').split(/\s+/),
               ) > 0,
           )
-        : undefined;
-    if (slot?.name) named.set(slot.name, [...(named.get(slot.name) ?? []), child]);
+        : child.kind === 'fragment' && child.name !== ''
+          ? nested.slots.find((one) => one.template === child.name)
+          : undefined;
+    const passed = child.kind === 'fragment' ? child.children : [child];
+    if (slot?.name) named.set(slot.name, [...(named.get(slot.name) ?? []), ...passed]);
     else rest.push(child);
   }
   // What it passes stands where the nested one draws it: no parent known here.
@@ -166,7 +192,7 @@ function nodes(emit: Emit, list: IrNode[], pad: string, parent: readonly string[
 function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]): string[] {
   if (node.kind === 'text') return [quote(node.value)];
   if (node.kind === 'value') return [`text(${js(emit, node.expr)})`];
-  if (node.kind === 'outlet') return [heldOf(emit, node.expr)];
+  if (node.kind === 'outlet') return [heldOf(emit, node.expr, node.context)];
   if (node.kind === 'slot') {
     const given = node.name === null ? 'children' : slotProp(node.name);
     // What a slot of a copy that carries its class draws is its content: its queries look there.
@@ -213,6 +239,8 @@ function nodeOf(emit: Emit, node: IrNode, pad: string, parent: readonly string[]
   if (nested !== undefined && node.kind === 'component')
     return [nestedNode(emit, node, nested, pad)];
   const given = fields(emit, node, undefined, { classes: [] });
+  const chosen = node.tag === 'select' ? chosenOption(node.children) : undefined;
+  if (chosen !== undefined) given.push(`defaultValue: ${quote(chosen)}`);
   const props = `${quote(node.tag)}, ${given.length === 0 ? 'null' : `{ ${given.join(', ')} }`}`;
   const refusing = parent.filter((one) => refusedIn(one, node.tag));
   const refused =
@@ -242,65 +270,15 @@ const TYPES = {
   string: 'string',
   unknown: 'unknown',
 } as const;
-const HELPERS = [
-  'el',
-  'beside',
-  'part',
-  'frag',
-  'cx',
-  'when',
-  'attrs',
-  'props',
-  'styles',
-  'text',
-  'get',
-  'call',
-  'send',
-  'list',
-  'partsIn',
-  'add',
-  'loose',
-  'math',
-  'held',
-];
+
+/** The type of the prop a template its user gives is taken by (`slots[].template`). */
+const GIVEN_TEMPLATE = 'ReactNode | ((context: Record<string, unknown>) => ReactNode)';
 
 export type View = { code: string; draws: string[] };
 
 /** Whether a component takes what stands inside its element: a default slot, or a directive. */
 export const takesChildren = (component: IrComponent): boolean =>
   component.slots.some((slot) => slot.name === null) || component.origin.kind === 'directive';
-
-/**
- * The line that reads the behaviour of `name`: its skeleton (`skeleton`: one is left), then what
- * its carried class answers (`carried`, `carriedSelf`). Inside each parent that names itself to it
- * (`parents`), what the package's instance held there answers ahead of both; while `open` holds,
- * what it held once opened (`opened`, by member) answers ahead of all. Each value is marked as
- * measured: a kept answer of a state at rest cannot draw otherwise than the package does.
- */
-function selfOf(
-  name: string,
-  open: string,
-  opened: Record<string, unknown>,
-  parents: Within[],
-  { skeleton, carried }: { skeleton: boolean; carried: string | null },
-): string[] {
-  const hook = `use${name}(given)`;
-  const answered = (holds: string, held: Record<string, unknown>): string[] => {
-    const answers = Object.entries(held).map(
-      ([member, value]) => `${MEASURED_NOTE} ${key(member)}: ${JSON.stringify(value)}`,
-    );
-    return answers.length === 0 ? [] : [`    ...(${holds} ? { ${answers.join(', ')} } : {}),`];
-  };
-  const lines = [
-    ...parents.flatMap(({ parent, members }) =>
-      answered(`${PARENT} === ${quote(parent)}`, members),
-    ),
-    ...answered(open, opened),
-  ];
-  if (lines.length === 0 && carried === null) return [`  const self = ${hook};`];
-  const own = [...(skeleton ? [`...${hook}`] : []), ...(carried === null ? [] : [carried])];
-  return ['  const self = {', ...own.map((one) => `    ${one},`), ...lines, '  };'];
-}
 
 /**
  * The parts a component a trigger opens draws when open (`stand.trigger`: its template is those
@@ -336,6 +314,8 @@ export function viewOf(
     attributes: component.host.attributes,
     bound: component.host.bound,
     listeners: component.host.listeners,
+    // Its host directives are made on its element.
+    ...(component.host.directives === undefined ? {} : { directives: component.host.directives }),
   };
   const placed = placesOf(component);
   const places = new Map<object, number>([[root, 0], ...placed]);
@@ -368,9 +348,16 @@ export function viewOf(
   const slots = component.slots.flatMap((slot) =>
     slot.name === null ? [] : [slotProp(slot.name)],
   );
+  // A template its user gives is a node, or a function of the context its outlet gives.
+  const templates = new Set(
+    component.slots.flatMap(({ name, template }) =>
+      name === null || template === undefined ? [] : [slotProp(name)],
+    ),
+  );
 
   const given = fields(emit, root, undefined, {
     classes: [...component.host.classes.map(quote), 'className'],
+    ref: '("ref" in rest ? rest.ref : undefined)',
   });
   // A fragment nothing draws by name (one drawn in place with a context) gets no function.
   const byName = drawnFragments(component.template);
@@ -406,7 +393,7 @@ export function viewOf(
     ...component.events.map(
       (event) => `  ${eventName(event.source)}?: (...args: unknown[]) => void;`,
     ),
-    ...slots.map((slot) => `  ${slot}?: ReactNode;`),
+    ...slots.map((slot) => `  ${slot}?: ${templates.has(slot) ? GIVEN_TEMPLATE : 'ReactNode'};`),
     ...(tags.length === 1 ? [] : [`  tag?: ${tagType};`]),
     // The attribute that makes its element another form of its selector goes to the root as given.
     ...formAttributes(component).map((attribute) => `  ${quote(attribute)}?: string;`),
@@ -427,7 +414,9 @@ export function viewOf(
       const byTag = Object.entries(prop.byTag ?? {}).map(
         ([tag, value]) => `given.tag === ${quote(tag)} ? ${value} : `,
       );
-      return prop.initial === null ? local : `${local} = ${byTag.join('')}${prop.initial}`;
+      // A default holds only where the prop is not given: one given nothing holds nothing.
+      const absent = `${quote(local)} in given ? undefined : `;
+      return prop.initial === null ? local : `${local} = ${absent}${byTag.join('')}${prop.initial}`;
     }),
     ...component.events.map((event) => eventName(event.source)),
     ...slots,
@@ -444,8 +433,12 @@ export function viewOf(
   const carried = carriedSelf(component, measured?.members ?? {}, tagValue);
   const kept = keptOf(emit, carried === null ? null : MADE);
   // What it is given that no slot of its view draws now (the parts it keeps, what a slot inside an
-  // element not drawn takes) starts off the page as its content, where its class finds it.
-  const off = carried === null ? [] : [...(kept === null ? [] : ['children']), ...slots];
+  // element not drawn takes, its children where a branch holds its default slot) starts off the
+  // page as its content, where its class finds it. A template its user gives is drawn only where
+  // its outlet draws it.
+  const content = slots.filter((slot) => !templates.has(slot));
+  const offChildren = kept !== null || slotInBranch(component.template);
+  const off = carried === null ? [] : [...(offChildren ? ['children'] : []), ...content];
   const apart = `apart(${MADE}, [${off.join(', ')}])`;
   const inside = off.length === 0 ? children : [...children, apart];
   const drawn = inside.length > 0 ? `\n    ${inside.join(',\n    ')},` : '';
@@ -456,7 +449,10 @@ export function viewOf(
   const body = [
     ...(carried === null ? [] : [carried.made]),
     ...(emit.open.size > 0
-      ? selfOf(name, open, opened, parents, { skeleton, carried: carried?.spread ?? null })
+      ? selfOf(name, open, opened, parents, emit.open, {
+          skeleton,
+          carried: carried?.spread ?? null,
+        })
       : []),
     ...(kept === null ? [] : [kept]),
     ...defined,

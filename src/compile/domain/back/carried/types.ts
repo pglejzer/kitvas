@@ -7,7 +7,8 @@ import type { ReactElement, ReactNode } from 'react';
 
 /** A class of the package a copy carries (<Name>.carried.js). */
 export type Carried = {
-  make: () => object;
+  /** The class: what asks for a provider it lists gets that provider's value. */
+  type: new () => object;
   hooks: { changes: string; start: string[]; check: string; shown: string[]; end: string };
   providers: (() => unknown)[];
   /** The classes of the package its class names: what something it builds may name to be drawn. */
@@ -55,14 +56,16 @@ export declare function refer(
 export declare function named(instance: object | null, name: string, at: number): unknown;
 
 /**
- * The mark of an element of the view that makes directives of the package, given their inputs, and
- * the mark of the name its template gives it (refer), when it gives one.
+ * The mark of an element of the view that makes directives of the package, given their inputs and
+ * the listeners of their outputs, and the mark of the name its template gives it (refer), when it
+ * gives one, or on a copy's own element the ref the copy was given.
  */
 export declare function directed(
   carried: Carried,
   instance: object | null,
   bound: Record<string, Record<string, unknown>>,
-  mark?: (node: Element | null) => void,
+  heard: Record<string, Record<string, ($event: unknown) => void>>,
+  mark?: unknown,
 ): (node: Element | null) => void;
 
 /** The outlet of a copy's view: what its directive's code draws there, or what the copy is given. */

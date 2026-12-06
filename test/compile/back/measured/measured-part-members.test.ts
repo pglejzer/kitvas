@@ -1,6 +1,7 @@
 // What the package's code sets on a part where a parent draws it once (from what the parent gives
 // it, from the date of the day), which the part's own example never shows. Every example of the
-// parent asks each member the part's view reads and does not call, on the part's instance. When the
+// parent asks each member the part's view reads and does not call, or calls with no argument, on the
+// part's instance. When the
 // package drew every example of the parent and each held one value, the part's copy holds that value
 // inside that parent, marked as measured, where it differs from what the part held standing alone.
 // The parent's copy names itself to the part; alone, the part draws as before.
@@ -13,6 +14,7 @@ import { SCOPE_MARK } from '../../../../src/compile/domain/back/original.ts';
 import type { IrNode } from '../../../../src/compile/domain/ir.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import {
+  call,
   classOn,
   component,
   componentOf,
@@ -24,6 +26,7 @@ import {
   noValues,
   open,
   prop,
+  when,
 } from '../../fixtures/ir.ts';
 import { drawCopy, sameMarkup, stopDrawing } from '../../helpers/parity.ts';
 
@@ -132,4 +135,72 @@ test('inside the parent, the part holds what its instance held there, marked as 
 test('a parent whose examples held different values, or that the package did not draw whole, hands the part nothing', () => {
   for (const labels of [['May', 'June'], ['May']])
     assert.doesNotMatch(viewOf(compiledWith(labels), 'Grid'), /kvParent/, labels.join(', '));
+});
+
+/** A fold: it draws its body only while a member its view calls with no argument holds. */
+const FOLD = component('Fold', {
+  selector: 'wd-fold',
+  host: { tags: ['wd-fold'], classes: ['wd-fold'] },
+  template: [when(call(open('_shown')), [element('span', 'wd-fold__body')])],
+  open: [member('_shown', 'condition', true, { source: '_shown()' })],
+});
+
+/** A shelf that draws the fold once; compact by a prop, so it has two examples. */
+const SHELF = component('Shelf', {
+  selector: 'wd-shelf',
+  host: {
+    tags: ['wd-shelf'],
+    classes: ['wd-shelf'],
+    bound: [classOn('wd-shelf--compact', prop('compact'))],
+  },
+  props: [input('compact', 'boolean', 'false')],
+  template: [
+    {
+      kind: 'component',
+      name: 'Fold',
+      tag: 'wd-fold',
+      attributes: {},
+      bound: [],
+      listeners: [],
+      children: [],
+    },
+  ],
+  styles: ['.wd-shelf--compact { gap: 0; }'],
+});
+
+const FOLD_SHOWN = '<wd-fold class="wd-fold"><span class="wd-fold__body"></span></wd-fold>';
+
+test('a member the part calls with no argument is asked on its instance and answered by a function inside the parent', async () => {
+  const compiled = describeIr(irOf([SHELF, FOLD]), noValues, (name): Drawn | undefined =>
+    name === 'Fold'
+      ? {
+          html: `<wd-fold ${SCOPE_MARK}="Fold" class="wd-fold"></wd-fold>\n`,
+          values: { _shown: false },
+        }
+      : {
+          html: `<wd-shelf ${SCOPE_MARK}="Shelf" class="wd-shelf">${FOLD_SHOWN}</wd-shelf>\n`,
+          values: { 'Fold._shown': true },
+        },
+  );
+  // Failed while only a member the view does not call was asked: the run was asked nothing here.
+  assert.deepEqual(
+    atRest(compiled, 'Shelf').mount.reads.filter((one) => one.on !== undefined),
+    [
+      {
+        member: '_shown',
+        fields: [],
+        args: [],
+        as: 'Fold._shown',
+        on: { name: 'Fold', from: ENTRY },
+      },
+    ],
+  );
+  // Failed while the part answered as it does alone: the fold drew no body inside the shelf.
+  assert.match(
+    viewOf(compiled, 'Fold'),
+    /\.\.\.\(kvParent === "Shelf" \? \{ \/\* Measured in the package's own render\. \*\/ _shown: \(\) => \(true\) \} : \{\}\),/,
+  );
+  const copy = await drawCopy(compiled, 'Shelf', atRest(compiled, 'Shelf'));
+  const expected = `<wd-shelf class="wd-shelf">${FOLD_SHOWN}</wd-shelf>`;
+  assert.ok(sameMarkup(copy, expected), `copy:     ${copy}\nexpected: ${expected}`);
 });

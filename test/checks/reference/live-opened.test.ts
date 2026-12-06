@@ -2,8 +2,9 @@
 // browser: an example that stands with a trigger marked for pressing is pressed as a person opens
 // it (focus, then a click), and its original is what the press drew, at the end of the page or
 // beside the trigger, the first element carrying the mark. The component's own element, which its
-// sheet hides, and the panes around what it drew stay out. Needs Chrome, Edge or Chromium; skips
-// when none starts.
+// sheet hides, and the panes around what it drew stay out. An example at rest whose own element
+// draws nothing is what its component drew outside every example. Needs Chrome, Edge or Chromium;
+// skips when none starts.
 
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -64,6 +65,13 @@ const EXAMPLES: ReferenceExample[] = [
     '<button wdTipFor [wdTipFor]="kvOpened" data-kv-press></button>',
     '<wd-tip>Hint</wd-tip>',
   ),
+  // At rest, shown by its input: its panel moves to the end of the page.
+  {
+    key: 'TinySheet.1',
+    markup: `<wd-sheet [shown]="true" ${SCOPE_MARK}="TinySheet">Note</wd-sheet>`,
+    imports: [{ name: 'TinySheet', from: PANELS_ENTRIES[0] ?? '' }],
+    reads: [{ member: 'shown', fields: [], args: null, as: 'shown' }],
+  },
 ];
 
 let shared: Promise<ReferenceRun> | undefined;
@@ -89,6 +97,7 @@ function runOnce(): Promise<ReferenceRun> {
         technology: 'angular',
         entries: PANELS_ENTRIES,
         styles: [],
+        providers: [],
         examples: EXAMPLES,
       });
     } finally {
@@ -160,6 +169,16 @@ test('what the instance holds is read after the press', async (t) => {
 
   assert.deepEqual(drawn(ran, 'TinyMenu.1').values, { opened: true });
   assert.deepEqual(drawn(ran, 'TinyClock.1').values, { opened: true });
+});
+
+test('an example at rest whose element draws nothing is what it drew at the end of the page, carrying the mark', async (t) => {
+  // Failed while the run read only the example's element: the original was `<wd-sheet>` alone.
+  const ran = await live(t);
+  if (!ran) return;
+
+  const { html, values } = drawn(ran, 'TinySheet.1');
+  assert.equal(unmarked(html, 'TinySheet'), '<div class="wd-sheet__panel">Note</div>');
+  assert.deepEqual(values, { shown: true });
 });
 
 test('a press that draws nothing is refused, and says so', async (t) => {

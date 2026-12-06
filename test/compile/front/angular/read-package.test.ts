@@ -144,6 +144,41 @@ test("an input's first value is read from the field or the constructor, never fr
   assert.equal(first('shape'), "'round'");
 });
 
+test("a signal input's transform in its own call gives its kind", () => {
+  const signal = (name: string): string =>
+    `${name}: { classPropertyName: "${name}", publicName: "${name}", isSignal: true, isRequired: false, transformFunction: null }`;
+  const module = [
+    "import * as i0 from '@angular/core';",
+    declaration(
+      'class TinyFlag',
+      'Component',
+      [
+        ...drawn('wd-flag', '<i></i>'),
+        `inputs: { ${['on', 'count', 'label'].map(signal).join(', ')} }`,
+      ],
+      [
+        'on = input(void 0, {',
+        '    ...ngDevMode ? { debugName: "on" } : {},',
+        '    transform: booleanAttribute',
+        '  });',
+        'count = input.required({ transform: numberAttribute });',
+        'label = input(...ngDevMode ? [void 0, { debugName: "label" }] : []);',
+      ],
+    ),
+    'export { TinyFlag };',
+  ].join('\n');
+  const flag = declared('TinyFlag', readPackage(inline('tiny-flag', module), []));
+  // Failed while only the declaration's transform was read: a signal input's is null there.
+  assert.deepEqual(
+    flag.inputs.map(({ name, kind }) => [name, kind]),
+    [
+      ['on', 'boolean'],
+      ['count', 'number'],
+      ['label', 'unknown'],
+    ],
+  );
+});
+
 test('a member that only returns is folded', () => {
   // What a member that reads `Math` or a constant of the module folds to: `names.test.ts`.
   const { _big, _tone } = declared('TinyDial').returns;
@@ -161,6 +196,18 @@ test('the folded members read the same with CRLF line ends', () => {
   const crlf: PackageSource = { ...lf, read: (path) => lf.read(path)?.replace(/\n/g, '\r\n') };
   const found = readPackage(crlf, [folderSource(TINY_BASE)]);
   assert.deepEqual(declared('TinyDial', found).returns, declared('TinyDial').returns);
+});
+
+test('a package compiled with tabs is read as one compiled with spaces', () => {
+  const spaces = folderSource(TINY);
+  const tabs: PackageSource = {
+    ...spaces,
+    read: (path) =>
+      spaces.read(path)?.replace(/^(?: {2})+/gm, (lead) => '\t'.repeat(lead.length / 2)),
+  };
+  const found = readPackage(tabs, [folderSource(TINY_BASE)]);
+  // Failed while a class's members were read at two spaces only: one written with tabs had none.
+  assert.deepEqual(found.declared, tiny.declared);
 });
 
 test('a declaration whose type is no identifier is not kept', () => {

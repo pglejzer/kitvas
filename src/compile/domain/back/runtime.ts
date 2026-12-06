@@ -97,19 +97,30 @@ export function attrs(bound: Record<string, unknown>): Record<string, string | b
 /** The names the source's own table gives a bound property. */
 const PROPERTY: Record<string, string> = { for: 'htmlFor', class: 'className', readonly: 'readOnly', tabindex: 'tabIndex' };
 
+/** The text of the attribute a fresh element of \`tag\` holds once its property \`name\` is set to \`value\`. */
+function attributeAfter(tag: string, name: string, value: unknown): string | undefined {
+  const made = document.createElement(tag);
+  Reflect.set(made, name, value);
+  return made.attributes[0]?.value;
+}
+
 /**
  * Bound properties of the element; \`ariaLabel\` is the attribute \`aria-label\`. A name the element
  * does not have is an input of a directive on it, which draws nothing here. \`false\` where a fresh
  * element holds \`false\` already changes nothing and is left out, but for the switches React sets
  * itself: React writes any other name as an attribute, and refuses a boolean there. A bound \`checked\`
- * or \`value\` comes with an empty \`onChange\`.
+ * or \`value\` comes with an empty \`onChange\`; a \`value\` that holds nothing is the empty text.
  */
 export function props(tag: string, bound: Record<string, unknown>): Record<string, unknown> {
   const element = document.createElement(tag);
   const out: Record<string, unknown> = {};
-  for (const [given, value] of Object.entries(bound)) {
-    if (value === null || value === undefined) continue;
+  for (const [given, bare] of Object.entries(bound)) {
     const name = PROPERTY[given] ?? given;
+    // A bound value that holds nothing is the empty text, as the page writes null: the field stays
+    // controlled when the value comes later. The source sets any other one too, and the element
+    // keeps the attribute it turns it into (the text \`undefined\`, a tab order of 0), or none.
+    const value = bare !== null && bare !== undefined ? bare : given === 'value' ? '' : attributeAfter(tag, name, bare);
+    if (value === undefined) continue;
     const unchanged = value === false && !SWITCHES.has(name) && Reflect.get(element, name) === false;
     if (/^aria[A-Z]/.test(name)) out[\`aria-\${name.slice(4).toLowerCase()}\`] = value;
     else if (name in element && !unchanged) out[name] = value;
@@ -120,12 +131,25 @@ export function props(tag: string, bound: Record<string, unknown>): Record<strin
   return out;
 }
 
-/** Bound styles, by their CSS names. */
+/**
+ * Bound styles, by their CSS names. The empty name binds the whole style: an object of properties,
+ * or the text of declarations.
+ */
 export function styles(bound: Record<string, unknown>): CSSProperties {
   const out: Record<string, string> = {};
-  for (const [name, value] of Object.entries(bound))
+  const set = (name: string, value: unknown): void => {
     if (value !== null && value !== undefined)
       out[name.startsWith('--') ? name : name.replace(/-(\\w)/g, (_all, letter: string) => letter.toUpperCase())] = String(value);
+  };
+  for (const [name, value] of Object.entries(bound)) {
+    if (name !== '') set(name, value);
+    else if (typeof value === 'string')
+      for (const one of value.split(';')) {
+        const at = one.indexOf(':');
+        if (at > 0) set(one.slice(0, at).trim(), one.slice(at + 1).trim());
+      }
+    else if (typeof value === 'object' && value !== null) for (const [key, one] of Object.entries(value)) set(key, one);
+  }
   return out as CSSProperties;
 }
 

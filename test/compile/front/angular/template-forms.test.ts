@@ -9,7 +9,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { childLists, type IrNode, stateOf } from '../../../../src/compile/domain/ir.ts';
+import type { IrNode } from '../../../../src/compile/domain/ir.ts';
+import { childLists, stateOf } from '../../../../src/compile/domain/ir-walk.ts';
 import { FORMS_IR } from '../../fixtures/template-forms.ts';
 import { componentIn } from '../../helpers/inline-package.ts';
 

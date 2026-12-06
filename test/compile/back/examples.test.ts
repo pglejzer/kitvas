@@ -1,7 +1,8 @@
 // The examples the compiler writes alone: the component at rest, then one for each host tag and
 // each value its look reads, at most three, the rest named. A value is written as a JavaScript
 // string, and an original writes only the attribute names a page holds as they are. A component its
-// own host hides at rest is shown in each example through the prop that shows it.
+// own host hides at rest, or its code shows once an input is set, is shown in each example through
+// the prop that shows it.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -150,6 +151,39 @@ test('a component its own host hides at rest is shown in each example through th
   const [shown] = described(FLAP).examples;
   assert.ok(shown?.original, 'the shown example has an original');
   assert.doesNotMatch(shown.original, /display/, 'which the host does not hide');
+});
+
+/** Draws nothing until its state `_shade` is true, which its code sets once `shown` is. */
+const SHADED_BASE = component('Shaded', {
+  host: {
+    tags: ['div'],
+    bound: [
+      classOn('wd-shaded-end', {
+        kind: 'binary',
+        op: '===',
+        left: prop('side'),
+        right: literal('end'),
+      }),
+    ],
+  },
+  props: [input('side', 'string', "'start'"), input('shown', 'boolean', 'false')],
+  slots: CHILDREN,
+  template: [{ kind: 'if', branches: [{ test: open('_shade', false), children: [slot()] }] }],
+  open: [member('_shade', 'condition', true)],
+});
+const SHADED: IrComponent = { ...SHADED_BASE, stand: { ...SHADED_BASE.stand, shows: 'shown' } };
+
+test('a component its code shows once an input is set is shown through that input in each example', () => {
+  // Failed while only a host that hides counted: the first example stood at rest, drawing nothing.
+  const { examples } = described(SHADED);
+  assert.deepEqual(
+    examples.map((example) => example.title),
+    ['shown', 'side: end'],
+  );
+  for (const example of examples) {
+    assert.match(example.code, /^<Shaded shown[ >]/, example.code);
+    assert.ok(example.mount.markup.includes(' [shown]="true"'), example.mount.markup);
+  }
 });
 
 test('a component its host hides only once a prop is set keeps its example at rest', () => {

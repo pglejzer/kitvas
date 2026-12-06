@@ -1,16 +1,12 @@
 // Where a template draws what it does not spell out in place: an outlet. The parent's content (rule
-// 10), the node a value holds, and the template's own `<ng-template #name>`, by its name or with a
-// context. With the two small helpers the walk of a template shares with them, and the name of the
-// slot a parent's content is drawn in.
+// 10), the node a value holds (a template the component's user gives too, with the context it is
+// called with), and the template's own `<ng-template #name>`, by its name or with a context. With
+// the two small helpers the walk of a template shares with them, the template's own named parts,
+// and the name of the slot a parent's content is drawn in.
 
-import type {
-  AST,
-  TmplAstBoundAttribute,
-  TmplAstElement,
-  TmplAstNode,
-  TmplAstTemplate,
-} from '@angular/compiler';
+import type { AST, TmplAstBoundAttribute, TmplAstNode, TmplAstTemplate } from '@angular/compiler';
 import type { IrComponent, IrExpr, IrNode } from '../../ir.ts';
+import type { AngularParser } from '../../source.ts';
 import { part, type Scope, toExpr, type Use } from './names.ts';
 import type { Walk } from './template.ts';
 
@@ -34,12 +30,44 @@ export function plain<T>(walk: Walk, made: T): T {
   return made;
 }
 
-/** The text an expression was parsed from, and the expression inside its wrapper. */
+/**
+ * The text an expression was parsed from, and the expression inside its wrapper. A binding written
+ * on a container's own line (`*outlet="name; context: value"`) holds its expression's text cut out
+ * of that line while its places are counted from the line's start: its text is put back there.
+ */
 export function sourced(walk: Walk, ast: AST): { inner: AST; source: string } {
   const { ASTWithSource } = walk.parser;
-  return ast instanceof ASTWithSource
-    ? { inner: ast.ast, source: ast.source ?? '' }
-    : { inner: ast, source: '' };
+  if (!(ast instanceof ASTWithSource)) return { inner: ast, source: '' };
+  const { start, end } = ast.ast.span;
+  const source = ast.source ?? '';
+  const cut = source.length < end;
+  return { inner: ast.ast, source: cut ? `${' '.repeat(start)}${source}` : source };
+}
+
+/** Every `<ng-template #name>` of a template, at any depth, by name. */
+export function fragmentsOf(
+  parser: AngularParser,
+  nodes: TmplAstNode[],
+  into = new Map<string, TmplAstTemplate>(),
+): Map<string, TmplAstTemplate> {
+  for (const node of nodes) {
+    if (node instanceof parser.TmplAstTemplate && node.tagName === 'ng-template')
+      for (const reference of node.references) into.set(reference.name, node);
+    if (
+      node instanceof parser.TmplAstElement ||
+      node instanceof parser.TmplAstTemplate ||
+      node instanceof parser.TmplAstContent ||
+      node instanceof parser.TmplAstForLoopBlock
+    )
+      fragmentsOf(parser, node.children, into);
+    if (node instanceof parser.TmplAstForLoopBlock && node.empty !== null)
+      fragmentsOf(parser, node.empty.children, into);
+    if (node instanceof parser.TmplAstIfBlock)
+      for (const branch of node.branches) fragmentsOf(parser, branch.children, into);
+    if (node instanceof parser.TmplAstSwitchBlock)
+      for (const group of node.groups) fragmentsOf(parser, group.children, into);
+  }
+  return into;
 }
 
 /** The name of the slot `<ng-content select>` draws: its selector's first word, once in `taken`. */
@@ -108,8 +136,11 @@ export function outletSlots(walk: Walk): void {
  * a value: a member the class builds (`<ng-template [portalOutlet]="_header">`), so the member is
  * open and look; an input (`[ngTemplateOutlet]="prefix()"`); a member of one of the template's own
  * values (`[ngTemplateOutlet]="item.content"`). A template outlet may have its context too when
- * its template is such a value, none of the template's own: the value is drawn, empty or not, and
- * the context gives it nothing. Null for anything else, an outlet bound to a literal too.
+ * its template is such a value, none of the template's own: the value is drawn, empty or not. A
+ * context written as an object goes with a value that may be a template the component's user gives
+ * (`fromUser`), which a function given there is called with; it gives any other value nothing.
+ * `inputs` are the outlet's bindings, in the bound form or on the container's own line. Null for
+ * anything else, an outlet bound to a literal too.
  */
 export function heldOutlet(
   walk: Walk,
@@ -128,7 +159,19 @@ export function heldOutlet(
   if (!outlet || inner instanceof walk.parser.LiteralPrimitive) return null;
   const read: Use = { ...use, readBy: 'text' };
   const expr = part(walk.reading, () => toExpr(input.value, source, walk.reading, read));
-  return [{ kind: 'outlet', expr }];
+  const handed = context === undefined ? undefined : sourced(walk, context.value);
+  if (handed === undefined || !fromUser(expr) || !(handed.inner instanceof walk.parser.LiteralMap))
+    return [{ kind: 'outlet', expr }];
+  const by: Use = { ...use, readBy: 'property' };
+  const value = part(walk.reading, () => toExpr(handed.inner, handed.source, walk.reading, by));
+  return [{ kind: 'outlet', expr, context: value }];
+}
+
+/** True when a value may be a template the component's user gives: a slot's, or a choice of such. */
+function fromUser(expr: IrExpr): boolean {
+  if (expr.kind === 'binary') return fromUser(expr.left) || fromUser(expr.right);
+  if (expr.kind === 'conditional') return fromUser(expr.yes) || fromUser(expr.no);
+  return expr.kind === 'read' && expr.from === 'slot';
 }
 
 /** The fragment a `[ngTemplateOutlet]` names, when it is one of the template's own. */
@@ -140,21 +183,58 @@ export function fragmentName(walk: Walk, outlet: TmplAstBoundAttribute): string 
 }
 
 /**
- * A container with an outlet of one of the template's own `<ng-template #name>` and its context
- * (`{ key: value }`), and nothing else, draws that template where it stands, as the framework
- * does: each of its `let-` names reads the context's value under its key, and nothing where the
- * context gives none. Its name, children and scope; null for anything else, and for a template
- * that is being drawn so already (one that draws itself).
+ * A template outlet of a choice (`test ? one : other`) draws the branch its test picks: one of the
+ * template's own `<ng-template #name>` by its name, any other value as the node it holds
+ * (`heldOutlet`). Null for an outlet of anything else.
+ */
+export function chosenOutlet(
+  walk: Walk,
+  outlet: TmplAstBoundAttribute,
+  use: Omit<Use, 'readBy'>,
+): IrNode[] | null {
+  const { PropertyRead, ImplicitReceiver, Conditional } = walk.parser;
+  const { inner, source } = sourced(walk, outlet.value);
+  if (!(inner instanceof Conditional)) return null;
+  const drawn = (branch: AST): IrNode[] => {
+    const own = branch instanceof PropertyRead && branch.receiver instanceof ImplicitReceiver;
+    if (own && walk.fragments.has(branch.name))
+      return [plain(walk, { kind: 'draw', fragment: branch.name })];
+    const read: Use = { ...use, readBy: 'text' };
+    const expr = part(walk.reading, () => toExpr(branch, source, walk.reading, read));
+    return [{ kind: 'outlet', expr }];
+  };
+  const by: Use = { ...use, readBy: 'condition' };
+  const test = part(walk.reading, () => toExpr(inner.condition, source, walk.reading, by));
+  return [
+    {
+      kind: 'if',
+      branches: [
+        { test, children: drawn(inner.trueExp) },
+        { test: null, children: drawn(inner.falseExp) },
+      ],
+    },
+  ];
+}
+
+/**
+ * An outlet of one of the template's own `<ng-template #name>` with its context (`{ key: value }`)
+ * and nothing else (`inputs` are those two, in the bound form or on the container's own line;
+ * `others` is 0) draws that template where it stands, as the framework does: each of its `let-`
+ * names reads the context's value under its key, and nothing where the context
+ * gives none. What `draw` makes of its children in that scope; null for anything else, and for a
+ * template that is being drawn so already (one that draws itself).
  */
 export function contextOf(
   walk: Walk,
-  node: TmplAstElement,
+  inputs: TmplAstBoundAttribute[],
+  others: number,
   use: Omit<Use, 'readBy'>,
-): { name: string; children: TmplAstNode[]; scope: Scope } | null {
-  const outlet = node.inputs.find((input) => input.name === 'ngTemplateOutlet');
-  const context = node.inputs.find((input) => input.name === 'ngTemplateOutletContext');
+  draw: (children: TmplAstNode[], scope: Scope) => IrNode[],
+): IrNode[] | null {
+  const outlet = inputs.find((input) => input.name === 'ngTemplateOutlet');
+  const context = inputs.find((input) => input.name === 'ngTemplateOutletContext');
   if (outlet === undefined || context === undefined) return null;
-  if (node.inputs.length !== 2 || node.attributes.length > 0) return null;
+  if (inputs.length !== 2 || others > 0) return null;
   const name = fragmentName(walk, outlet) ?? '';
   const template = walk.fragments.get(name);
   const { inner, source } = sourced(walk, context.value);
@@ -170,10 +250,14 @@ export function contextOf(
   const scope: Scope = new Map([
     ...use.locals,
     ...template.variables.map((variable): [string, IrExpr] => {
-      const value = given.get(variable.value);
+      // A `let-` name given no key reads the context's `$implicit` value.
+      const value = given.get(variable.value || '$implicit');
       if (value === undefined) return [variable.name, NO_VALUE];
       return [variable.name, part(walk.reading, () => toExpr(value, source, walk.reading, read))];
     }),
   ]);
-  return { name, children: template.children, scope };
+  walk.drawing.add(name);
+  const children = draw(template.children, scope);
+  walk.drawing.delete(name);
+  return children;
 }

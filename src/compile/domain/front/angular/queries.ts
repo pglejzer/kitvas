@@ -7,13 +7,20 @@ import { type ClassMembers, type ModuleScope, membersOf } from './members.ts';
 /** The last name of an expression's text: `i1.Item` and `forwardRef(() => Item)` are `Item`. */
 const lastName = (text: string): string | null => /[\w$]+(?=[^\w$]*$)/.exec(text)?.[0] ?? null;
 
+/** The first reference name a query asks for (`predicate: ["header"]`); null when it asks for none. */
+const refOf = (predicate: unknown): string | null => {
+  const first: unknown = Array.isArray(predicate) ? predicate[0] : null;
+  return typeof first === 'string' ? first : null;
+};
+
 /**
  * The fields a declaration's queries fill, whether each keeps only its first match, and the class
- * or token it asks for; null for a template's reference names.
+ * or token it asks for (null for a template's reference names), or the first reference name it
+ * asks for (`ref`; null when it asks for a class or a token).
  */
 export const queriesOf = (
   value: unknown,
-): { name: string; first: boolean; predicate: string | null }[] =>
+): { name: string; first: boolean; predicate: string | null; ref: string | null }[] =>
   Array.isArray(value)
     ? value.flatMap((query) =>
         isRecord(query) && typeof query.propertyName === 'string'
@@ -22,6 +29,7 @@ export const queriesOf = (
                 name: query.propertyName,
                 first: query.first === true,
                 predicate: isMarker(query.predicate) ? lastName(query.predicate.$ref) : null,
+                ref: refOf(query.predicate),
               },
             ]
           : [],

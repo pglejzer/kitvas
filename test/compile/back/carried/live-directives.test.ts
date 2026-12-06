@@ -1,9 +1,12 @@
 // The directives of the package a copy's view makes on its elements, in a real page: an element its
 // template also names keeps both marks; a content query of a copy finds the directives made on the
-// elements of its content, in their order; a class a directive's code puts on its element stays when
+// elements of its content, in their order; a listener on a directive's output hears what the
+// directive emits; a class a directive's code puts on its element stays when
 // the element's own classes are drawn again; a name the template gives an element of a loop reads,
 // inside the loop, the element of the same turn; a name the template gives an element reads that
-// element itself, the same at each drawing; and the directive of a copy's outlet draws there
+// element itself, the same at each drawing; the classes a directive's host binds stand on its
+// element, read with a first content query that finds nothing and an input a plain attribute sets;
+// and the directive of a copy's outlet draws there
 // the template another copy's class handed on, only where its code draws it. Needs Chrome, Edge or
 // Chromium; skips when none starts. The packages, the classes and their names are invented.
 
@@ -212,6 +215,233 @@ test("a class a directive's code puts on its element stays when the element's ow
   );
   assert.match(flag, /<i class="[^"]*\bwd-flag-up\b/, flag);
   assert.match(flag, /<i class="[^"]*\bwd-pin-set\b/, flag);
+});
+
+test("a listener the template sets on an output of a directive the element makes hears what the directive's code emits", async (t) => {
+  // Failed while the copy kept only the element's own events: the directive's output reached no one.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const drum = await drawnOf(
+    page,
+    [
+      "import { ElementRef, EventEmitter, inject } from '@tiny/core';",
+      declaration(
+        'class TinyBeat',
+        'Directive',
+        ['selector: "[wd-beat]"', 'outputs: { struck: "wdBeatStruck" }'],
+        ['struck = new EventEmitter();', 'ngAfterViewInit() {', '  this.struck.emit(3);', '}'],
+      ),
+      declaration(
+        'class TinyDrum',
+        'Component',
+        drawn(
+          'wd-drum',
+          '<i class="wd-drum-skin" wd-beat (wdBeatStruck)="_heard($event)" [attr.data-at]="_at()"></i>',
+        ),
+        [
+          '_host = inject(ElementRef).nativeElement;',
+          '_heard(count) {',
+          "  this._host.setAttribute('data-heard', String(count));",
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyBeat', 'TinyDrum'],
+    'TinyDrum',
+    '<TinyDrum />',
+  );
+  assert.match(drum, /<wd-drum[^>]* data-heard="3"/, drum);
+});
+
+test("the classes a directive's host binds stand on its element, as the directive made there answers them at each drawing, with the element's own", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const spot = await drawnOf(
+    page,
+    [
+      declaration(
+        'class TinyDot',
+        'Directive',
+        [
+          'selector: "[wd-dot]"',
+          'inputs: { size: ["wdDotSize", "size"] }',
+          `host: { properties: { "class": "_name('wd-dot')", "class.wd-dot-on": "_on()" } }`,
+        ],
+        [
+          'size = 0;',
+          '_name(head) {',
+          "  const name = head + '-' + this.size;",
+          '  return name;',
+          '}',
+          '_on() {',
+          '  const on = this.size > 2;',
+          '  return on;',
+          '}',
+        ],
+      ),
+      // Once drawn, the spot grows its dot: its view then gives the dot another size.
+      declaration(
+        'class TinySpot',
+        'Component',
+        drawn(
+          'wd-spot',
+          '<i class="wd-spot-dot" wd-dot [wdDotSize]="_size()" [attr.data-at]="_at()"></i>',
+        ),
+        [
+          '_grown = false;',
+          'ngAfterViewInit() {',
+          '  this._grown = true;',
+          '}',
+          '_size() {',
+          '  const grown = this._grown;',
+          '  return grown ? 3 : 2;',
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyDot', 'TinySpot'],
+    'TinySpot',
+    '<TinySpot />',
+  );
+  // Failed while a directive's host bindings of its classes were left out of the copy: the element
+  // held only its own class, as no binding of the view writes the directive's. A class the host
+  // gave at the first drawing (`wd-dot-2`) leaves once the host gives it no more.
+  assert.match(spot, /<i class="wd-spot-dot wd-dot-3 wd-dot-on"/, spot);
+  assert.doesNotMatch(spot, /wd-dot-2/, spot);
+});
+
+test("the classes a directive's host binds read a first content query that finds nothing as nothing, and an input its element sets by a plain attribute", async (t) => {
+  // Failed while the framework's query for one part was not carried: the member it made was lost,
+  // the host's classes called it and threw, and the element held only its own class. And failed
+  // while a plain attribute named for the directive's input stayed on the element alone: the
+  // directive kept its own default.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const dial = await drawnOf(
+    page,
+    [
+      "import { contentChild } from '@tiny/core';",
+      declaration(
+        'class TinyKnob',
+        'Directive',
+        [
+          'selector: "[wd-knob]"',
+          'inputs: { round: ["wdRound", "round"] }',
+          'host: { properties: { "class": "_name()" } }',
+        ],
+        [
+          'round = false;',
+          "_cap = contentChild('cap');",
+          '_name() {',
+          '  const bare = this._cap() === undefined;',
+          "  return bare && this.round === '' ? 'wd-knob-round' : 'wd-knob-flat';",
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyDial',
+        'Component',
+        drawn('wd-dial', '<i class="wd-dial-knob" wd-knob wdRound [attr.data-at]="_at()"></i>'),
+        AT,
+      ),
+    ],
+    ['TinyKnob', 'TinyDial'],
+    'TinyDial',
+    '<TinyDial />',
+  );
+  assert.match(dial, /<i class="wd-dial-knob wd-knob-round"/, dial);
+});
+
+/**
+ * A directive others declare as their host directive: its host binds a class, and it writes on its
+ * element the name it is told, once its host's class asks for it.
+ */
+const RING = declaration(
+  'class TinyRing',
+  'Directive',
+  ['selector: "[wd-ring]"', 'host: { properties: { "class": "_name()" } }'],
+  [
+    '_element = inject(ElementRef);',
+    '_name() {',
+    "  const name = 'wd-ring';",
+    '  return name;',
+    '}',
+    'mark(by) {',
+    "  this._element.nativeElement.setAttribute('data-rung', by);",
+    '}',
+  ],
+);
+
+test("a component's host directive is made on its copy's element: its host's class is given it when it asks, and its host's classes stand there", async (t) => {
+  // Failed while the declaration's host directives were not read: the class asked for one it
+  // stands on and was given one made nowhere, which wrote on no element, and the copy's element
+  // lacked the class the host directive's host binds.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const bell = await drawnOf(
+    page,
+    [
+      "import { ElementRef, inject } from '@tiny/core';",
+      RING,
+      declaration(
+        'class TinyBell',
+        'Component',
+        [
+          ...drawn('wd-bell', '<i class="wd-bell-knob" [attr.data-at]="_at()"></i>'),
+          'hostDirectives: [{ directive: TinyRing }]',
+        ],
+        [
+          '_ring = inject(TinyRing, { self: true });',
+          'ngAfterViewInit() {',
+          "  this._ring.mark('bell');",
+          '}',
+          ...AT,
+        ],
+      ),
+    ],
+    ['TinyRing', 'TinyBell'],
+    'TinyBell',
+    '<TinyBell />',
+  );
+  assert.match(bell, /<wd-bell[^>]* class="[^"]*\bwd-ring\b/, bell);
+  assert.match(bell, /<wd-bell[^>]* data-rung="bell"/, bell);
+});
+
+test("a directive's host directive is made on the element that makes the directive: the directive is given it when it asks, and its host's classes stand there", async (t) => {
+  // Failed while the declaration's host directives were not read: the element made the directive
+  // alone, which was given one made nowhere, and the element lacked the host directive's class.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const pad = await drawnOf(
+    page,
+    [
+      "import { ElementRef, inject } from '@tiny/core';",
+      RING,
+      declaration(
+        'class TinyPress',
+        'Directive',
+        ['selector: "[wd-press]"', 'hostDirectives: [{ directive: TinyRing }]'],
+        [
+          '_ring = inject(TinyRing, { self: true });',
+          'ngOnInit() {',
+          "  this._ring.mark('press');",
+          '}',
+        ],
+      ),
+      declaration(
+        'class TinyKeypad',
+        'Component',
+        drawn('wd-keypad', '<i class="wd-keypad-key" wd-press [attr.data-at]="_at()"></i>'),
+        AT,
+      ),
+    ],
+    ['TinyRing', 'TinyPress', 'TinyKeypad'],
+    'TinyKeypad',
+    '<TinyKeypad />',
+  );
+  assert.match(pad, /<i class="wd-keypad-key wd-ring"[^>]* data-rung="press"/, pad);
 });
 
 test('a name the template gives an element of a loop reads, inside the loop, the element of the same turn', async (t) => {

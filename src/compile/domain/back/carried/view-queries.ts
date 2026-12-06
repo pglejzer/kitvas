@@ -5,8 +5,9 @@
 // is given each copy the view draws that it asks for, once drawn: what a slot of the view draws is
 // content, not the view. The template's own reads of a name (`carry`) take the element itself, or
 // the instance; a read inside the loop that draws the named element takes the one of its own turn
-// (`named`). Part of the runtime's one script: `kept`, `Found`, `HOST`, `asks`, `queriesOf`,
-// `changed` and `guarded` are the runtime's.
+// (`named`). A query its class declares as a signal is read by calling it (`queried`, `fill`,
+// `listOf`). Part of the runtime's one script: `kept`, `HOST`, `asks`, `queriesOf`, `queried`,
+// `fill`, `listOf`, `changed` and `guarded` are the runtime's.
 
 /** The view queries' part of the class runtime's script. */
 export const VIEW_QUERIES = `/** The instance of the copy that draws each element, by that element (attacher). */
@@ -74,16 +75,14 @@ function refreshView(holder) {
   if (instance === null) return;
   let moved = holder.fresh;
   holder.fresh = false;
-  for (const { propertyName, first, predicate } of queriesOf(instance, '$viewQueries')) {
-    if (!Array.isArray(predicate)) continue;
-    const now = predicate.flatMap((name) => marked(holder, name)).map((node) => instances.get(node) ?? handleOf(node));
-    if (first) {
-      if (instance[propertyName] === now[0]) continue;
-      guarded(() => {
-        instance[propertyName] = now[0];
-      });
+  for (const query of queriesOf(instance, '$viewQueries')) {
+    if (!Array.isArray(query.predicate)) continue;
+    const now = query.predicate.flatMap((name) => marked(holder, name)).map((node) => instances.get(node) ?? handleOf(node));
+    if (query.first) {
+      if (queried(instance, query) === now[0]) continue;
+      guarded(() => fill(instance, query, now[0]));
     } else {
-      const list = (instance[propertyName] ??= new Found());
+      const list = listOf(instance, query);
       if (list.length === now.length && list.every((one, at) => one === now[at])) continue;
       list.splice(0, list.length, ...now);
       // What the class hears of the change may fail: what it sets is lost.
@@ -102,11 +101,13 @@ function refreshView(holder) {
 function viewed(child, parents, content) {
   const parent = parents.find((one) => !content.includes(one));
   if (parent === undefined) return;
-  for (const { propertyName, first, predicate } of queriesOf(parent, '$viewQueries')) {
-    if (Array.isArray(predicate) || !asks(predicate, child)) continue;
-    if (first) parent[propertyName] ??= child;
-    else {
-      const list = (parent[propertyName] ??= new Found());
+  for (const query of queriesOf(parent, '$viewQueries')) {
+    if (Array.isArray(query.predicate) || !asks(query.predicate, child)) continue;
+    if (query.first) {
+      const before = queried(parent, query);
+      if (before === undefined || before === null) fill(parent, query, child);
+    } else {
+      const list = listOf(parent, query);
       list.reset([...list, child].sort((a, b) => inPage(kept.get(a).ref.nativeElement, kept.get(b).ref.nativeElement)));
     }
     changed();

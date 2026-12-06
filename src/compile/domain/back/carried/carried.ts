@@ -2,9 +2,10 @@
 // members that code answers, the component as left open without them, the view's part that reads
 // them, and the files the kit gets.
 
-import { CARRIED_RUNTIME, directivesIn, type Ir, type IrComponent, stateOf } from '../../ir.ts';
+import { CARRIED_RUNTIME, type Ir, type IrComponent } from '../../ir.ts';
+import { directivesMade, stateOf } from '../../ir-walk.ts';
 import { memberValues } from '../behaviour.ts';
-import { each, eventName, expressions, openMembers, propNames } from '../names.ts';
+import { each, eventName, expressions, openMembers, propNames, slotProp } from '../names.ts';
 import { key } from '../view-script.ts';
 import { CLASS_RUNTIME } from './runtime.ts';
 import { CARRIED_TYPES, CLASS_RUNTIME_TYPES } from './types.ts';
@@ -72,7 +73,8 @@ export const MADE = '$made';
 /**
  * What a view reads of its carried class: the line that keeps the instance its copy keeps
  * (`made`: `useCarried` of the runtime, its host where nothing is drawn of the tag the view draws,
- * `tag` the view's text of it, given each prop the copy is given by its member and each callback by its output), and the
+ * `tag` the view's text of it, given each prop the copy is given by its member, each template it
+ * is given by its reference name and each callback by its output), and the
  * spread of what that instance answers (`carry`), with for each member the value the skeleton
  * would hold (`memberValues`), which answers when the class's code cannot. Null when the copy
  * makes no class (`makesClass`).
@@ -85,9 +87,15 @@ export function carriedSelf(
   if (!makesClass(component)) return null;
   const carried = carriedMembers(component);
   const names = propNames(component);
-  const inputs = component.props.map(
-    (prop) => `${key(prop.name)}: given.${names.get(prop.name) ?? prop.name}`,
-  );
+  // Only a prop the copy is given is bound: one given nothing is given nothing, one not given is not.
+  const inputs = component.props.map((prop) => {
+    const local = names.get(prop.name) ?? prop.name;
+    return `...(${JSON.stringify(local)} in given ? { ${key(prop.name)}: given.${local} } : {})`;
+  });
+  // A template the user gives by a reference name goes to the class by that name (`#label`).
+  for (const { name, template } of component.slots)
+    if (template !== undefined && name !== null)
+      inputs.push(`${JSON.stringify(`#${template}`)}: given.${slotProp(name)}`);
   const events = component.events.map((event) => `${key(event.name)}: ${eventName(event.source)}`);
   const values = memberValues(component, measured);
   // A member that is no open one is null standing alone: that is what answers for it.
@@ -141,7 +149,7 @@ export function carriedFiles(ir: Ir, reached: ReadonlySet<string>): [string, str
     seen.add(name);
     if (carried === undefined || !reached.has(name) || stateOf(component) === 'not-compiled')
       return [];
-    if (!makesClass(component) && directivesIn(component.template).length === 0) return [];
+    if (!makesClass(component) && directivesMade(component).length === 0) return [];
     return [
       [`components/${name}.carried.js`, carried.text],
       [`components/${name}.carried.d.ts`, CARRIED_TYPES],

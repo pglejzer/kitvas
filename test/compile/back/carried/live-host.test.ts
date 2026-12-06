@@ -462,6 +462,54 @@ test("a listener a class adds through the framework's renderer, asked for or mad
   assert.match(heard, /<wd-heard[^>]* data-near="heard"/, heard);
 });
 
+// Failed while the renderer only listened: making the element threw, and the veil was never drawn.
+test("an element a class makes through the framework's renderer, written on and put before its view's own, is drawn there", async (t) => {
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-veiled',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { ElementRef, Renderer2, inject } from '@tiny/core';",
+          declaration(
+            'class TinyVeiled',
+            'Component',
+            drawn('wd-veiled', '<i class="wd-veiled-mark" [attr.data-at]="_at()"></i>'),
+            [
+              '_host = inject(ElementRef).nativeElement;',
+              '_renderer = inject(Renderer2);',
+              'ngAfterViewInit() {',
+              "  const veil = this._renderer.createElement('div');",
+              "  this._renderer.addClass(veil, 'wd-veil');",
+              "  this._renderer.setAttribute(veil, 'data-veil', 'on');",
+              "  this._renderer.setStyle(veil, 'z-index', '3');",
+              "  const mark = this._host.querySelector('.wd-veiled-mark');",
+              '  this._renderer.insertBefore(mark.parentNode, veil, mark);',
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyVeiled'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyVeiled').examples;
+  assert.ok(first, 'TinyVeiled has an example');
+  const veiled = await drawLive(page, compiled, 'TinyVeiled', { ...first, code: '<TinyVeiled />' });
+  assert.match(
+    veiled,
+    /<wd-veiled[^>]*><div class="wd-veil" data-veil="on" style="z-index: 3;"><\/div><i class="wd-veiled-mark"/,
+    veiled,
+  );
+});
+
 test('what a class asks the framework to run after its next drawing runs then, a function or its phases in order', async (t) => {
   const page = await opened(t);
   if (page === undefined) return;
@@ -501,6 +549,46 @@ test('what a class asks the framework to run after its next drawing runs then, a
   assert.ok(first, 'TinyLater has an example');
   const later = await drawLive(page, compiled, 'TinyLater', { ...first, code: '<TinyLater />' });
   assert.match(later, /<wd-later[^>]* class="[^"]*\bwd-later-run\b[^"]*\bwd-later-phased\b/, later);
+});
+
+test('what a class asks the framework to run as an effect after drawing runs then: a host its effect hid shows again', async (t) => {
+  // Failed while the framework's effect after drawing was `$absent`: the host stayed hidden.
+  const page = await opened(t);
+  if (page === undefined) return;
+  const compiled = describeIr(
+    irOfPackage(
+      packageOf(
+        'wd-fade',
+        [
+          "import * as i0 from '@tiny/core';",
+          "import { ElementRef, afterRenderEffect, effect, inject } from '@tiny/core';",
+          declaration(
+            'class TinyFade',
+            'Component',
+            drawn('wd-fade', '<i class="wd-fade-mark" [attr.data-at]="_at()"></i>'),
+            [
+              '_host = inject(ElementRef).nativeElement;',
+              'constructor() {',
+              "  effect(() => { this._host.style.display = 'none'; });",
+              "  afterRenderEffect(() => { this._host.style.display = ''; this._host.classList.add('wd-fade-shown'); });",
+              '}',
+              '_at() {',
+              '  const at = 1;',
+              '  return at;',
+              '}',
+            ],
+          ),
+        ],
+        ['TinyFade'],
+      ),
+    ),
+    noValues,
+  );
+  const [first] = componentOf(compiled, 'TinyFade').examples;
+  assert.ok(first, 'TinyFade has an example');
+  const fade = await drawLive(page, compiled, 'TinyFade', { ...first, code: '<TinyFade />' });
+  assert.match(fade, /<wd-fade[^>]* class="[^"]*\bwd-fade-shown\b/, fade);
+  assert.doesNotMatch(fade, /<wd-fade[^>]* style="display: none;"/, fade);
 });
 
 test('a view query that asks for a directive of the package finds the one an element of its view makes: the class reads it', async (t) => {

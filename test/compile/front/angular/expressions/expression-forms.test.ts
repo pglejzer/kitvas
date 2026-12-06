@@ -1,6 +1,6 @@
 // The expression forms the front end reads: a keyed read whose key is an expression, a call of a
 // pure member of `Math` over inputs, a handler of two statements, a two-way binding, `undefined`
-// and an object literal with nothing in it. Each is a form of the IR and leaves nothing open; a
+// and an object literal, with nothing in it, with entries or spreading others first. Each is a form of the IR and leaves nothing open; a
 // `Math` member that changes (`random`) stays open, and a call of `Math` on known numbers still
 // folds to its value. The packages and the classes are invented.
 
@@ -289,4 +289,95 @@ test('`{}` is an object: a test of it holds, a member of it is missing, and the 
   assert.match(original, /class="wd-tab wd-tab--set"/);
   const copy = await drawCopy(compiled, 'TinyTab', atRest);
   assert.ok(sameMarkup(copy, original), `copy:     ${copy}\noriginal: ${original}`);
+});
+
+/** A dial that hands a method of its class an object written in place. */
+const DIAL = packageOf(
+  'wd-dial',
+  [
+    declaration(
+      'class TinyDial',
+      'Component',
+      [
+        ...drawn(
+          'wd-dial',
+          '<span class="wd-dial" [attr.data-at]="place(\'knob\', { index: 1, edge: size })"></span>',
+        ),
+        'inputs: { size: "size" }',
+      ],
+      ['size = 2;', 'place(key, at) {', '  return key + at.index + at.edge;', '}'],
+    ),
+  ],
+  ['TinyDial'],
+);
+
+// Failed while an object written with entries was read as an unknown part: the call was given
+// nothing in its place, so the copy asked its class (or what the run measured) for another call.
+test('an object written with entries is an object of its entries, each read as any expression', () => {
+  const dial = componentIn(irOfPackage(DIAL), 'TinyDial');
+  const [span] = dial.template;
+  assert.ok(span?.kind === 'element', 'the dial draws an element');
+  const call = span.bound.find((one) => one.name === 'data-at')?.value;
+  assert.ok(call?.kind === 'call', 'the attribute is a call');
+  assert.deepEqual(call.args, [
+    { kind: 'literal', value: 'knob' },
+    {
+      kind: 'object',
+      entries: {
+        index: { kind: 'literal', value: 1 },
+        edge: prop('size'),
+      },
+    },
+  ]);
+});
+
+/** A frame whose style is objects spread into one, and a cell that spreads one after a key. */
+const FRAME = packageOf(
+  'wd-frame',
+  [
+    declaration(
+      'class TinyFrame',
+      'Component',
+      [
+        ...drawn(
+          'wd-frame',
+          '<div class="wd-frame" [style]="{ ...{ order: 2 }, ...look, color: \'red\' }"></div>',
+        ),
+        'inputs: { look: "look" }',
+      ],
+      ['look = null;'],
+    ),
+    declaration(
+      'class TinyCell',
+      'Component',
+      [
+        ...drawn('wd-cell', '<div class="wd-cell" [style]="{ order: 1, ...look }"></div>'),
+        'inputs: { look: "look" }',
+      ],
+      ['look = null;'],
+    ),
+  ],
+  ['TinyFrame', 'TinyCell'],
+);
+
+// Failed while an object that spreads another was not read: the whole style bound as one was
+// nothing, so the copy drew none of the style the package's element holds.
+test('an object that spreads others before its keys is their entries, then its own, and the copy draws them', async () => {
+  const ir = irOfPackage(FRAME);
+  const [frame] = componentIn(ir, 'TinyFrame').template;
+  assert.ok(frame?.kind === 'element', 'the frame draws an element');
+  assert.deepEqual(frame.bound.find((one) => one.target === 'style')?.value, {
+    kind: 'object',
+    spreads: [{ kind: 'object', entries: { order: { kind: 'literal', value: 2 } } }, prop('look')],
+    entries: { color: { kind: 'literal', value: 'red' } },
+  });
+  // A key before a spread could be overwritten by it: that object stays unread.
+  const [cell] = componentIn(ir, 'TinyCell').template;
+  assert.ok(cell?.kind === 'element', 'the cell draws an element');
+  assert.equal(cell.bound.find((one) => one.target === 'style')?.value.kind, 'unknown');
+  const compiled = describeIr(ir, noValues);
+  const [first] = componentOf(compiled, 'TinyFrame').examples;
+  assert.ok(first !== undefined, 'an example');
+  const copy = await drawCopy(compiled, 'TinyFrame', { ...first, code: '<TinyFrame />' });
+  assert.match(copy, /<div[^>]*\sstyle="order:2;color:red"/, copy);
 });

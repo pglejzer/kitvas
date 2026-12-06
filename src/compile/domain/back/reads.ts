@@ -4,17 +4,12 @@
 // example asks once opened; and, of a component it draws once, each input the copy cannot work out
 // and each member that component's own view reads.
 
-import {
-  childLists,
-  type IrComponent,
-  type IrExpr,
-  type IrNode,
-  placesOf,
-  type Rest,
-} from '../ir.ts';
+import type { IrComponent, IrExpr, IrNode, Rest } from '../ir.ts';
+import { childLists, placesOf } from '../ir-walk.ts';
 import {
   callKey,
   callSets,
+  callsKey,
   each,
   expressions,
   IDENTIFIER,
@@ -34,6 +29,12 @@ export type CompiledRead = {
   args: Rest[] | null;
   /** The name its value is given under, in the drawn example's values and in the values file. */
   as: string;
+  /**
+   * Only for a member the view calls with an argument that is no literal: the run keeps each call
+   * the package's own render makes of it on the example's component, what it returned under its
+   * arguments as JSON, where both are data.
+   */
+  calls?: true;
   /**
    * Only for a read of a component the component's template draws (`nestedReads`): that
    * component's class. The run reads the member on its first instance in what the example drew.
@@ -156,7 +157,8 @@ function handedOf(
  * One entry for each open member the look reads, in open order: the fields read on it
  * (`fieldsOf`), and the arguments it is called with. A member called with several sets of
  * arguments has an entry for each, under its call (`callKey`); one called with an argument that is
- * no literal cannot be asked, as at rest (`at-rest.ts`).
+ * no literal cannot be asked by a call, so its entry asks for the calls the package's own render
+ * makes of it (`calls`, under `callsKey`).
  */
 export function readsOf(component: IrComponent): CompiledRead[] {
   const paths = fieldsOf(component, 'open');
@@ -166,7 +168,8 @@ export function readsOf(component: IrComponent): CompiledRead[] {
     const fields = paths.get(member) ?? [];
     const called = sets.get(member);
     if (called === undefined) return [{ member, fields, args: null, as: member }];
-    if (called === null) return [];
+    if (called === null)
+      return [{ member, fields: [], args: null, as: callsKey(member), calls: true }];
     return called.map((args) => ({
       member,
       fields,
@@ -195,6 +198,22 @@ function moreReads(component: IrComponent, asked: CompiledRead[], open: boolean)
   );
 }
 
+/**
+ * The open members of a component whose value a parent that draws it can read on its instance and
+ * its copy can answer inside that parent: each one its view reads and does not call, and each one
+ * its look calls with no argument only, what its class works out from what it is given. By name,
+ * with whether the view calls it.
+ */
+export function heldInside(component: IrComponent): Map<string, boolean> {
+  const sets = callSets(component);
+  return new Map(
+    [...openMembers(component)].flatMap(([member, { called }]): [string, boolean][] => {
+      const bare = JSON.stringify(sets.get(member)) === '[[]]';
+      return called && !bare ? [] : [[member, called]];
+    }),
+  );
+}
+
 /** Each value `expr` calls a method of that is null where the component stands alone. */
 export function calledOnNull(expr: IrExpr): Extract<IrExpr, { kind: 'literal' }>[] {
   const found: Extract<IrExpr, { kind: 'literal' }>[] = [];
@@ -210,8 +229,8 @@ export function calledOnNull(expr: IrExpr): Extract<IrExpr, { kind: 'literal' }>
  * What the run reads on the components the template draws once, in no loop and no fragment, on
  * that component's instance, each under `inputKey`: each input it gives it whose value calls a
  * method of a value that is null where the component stands alone (one the package's own app gives
- * it), which the copy cannot work out; and each member that component's own view reads and does not
- * call, states too, which its code may set from what it is given there (`withinOf`).
+ * it), which the copy cannot work out; and each member of that component its copy can answer there
+ * (`heldInside`), states too, which its code may set from what it is given there (`withinOf`).
  */
 function nestedReads(
   component: IrComponent,
@@ -241,12 +260,10 @@ function nestedReads(
       const as = inputKey(nested.name, input.name);
       return [{ member: input.name, fields: [], args: null, as, on }];
     });
-    const members = openMembers(nested);
+    const members = heldInside(nested);
     const asked = readsOf(nested);
     const own = [...asked, ...moreReads(nested, asked, false)].flatMap((read): CompiledRead[] =>
-      members.get(read.member)?.called === false
-        ? [{ ...read, as: inputKey(nested.name, read.member), on }]
-        : [],
+      members.has(read.member) ? [{ ...read, as: inputKey(nested.name, read.member), on }] : [],
     );
     return [...given, ...own];
   });

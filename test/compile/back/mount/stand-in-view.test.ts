@@ -1,6 +1,7 @@
 // A part that stands alone and that another component's own template draws: its first example is
 // mounted alone, with the first example of the first such component beside, no root marked there,
-// for a run in which it draws nothing alone. Held whole there by the run, its copy is that
+// for a run in which it draws nothing alone, with the services an application gives that component.
+// Held whole there by the run, its copy is that
 // component's example, as that component's copy draws it; drawn alone, its copy stays alone. A part
 // that stands in another, may be held by one, or that another's code draws keeps its own stand.
 
@@ -122,4 +123,23 @@ test('a part that stands in another, may be held by one, or that code draws keep
   assert.match(held[0]?.mount.held?.markup ?? '', /^<wd-shutter\b[^>]*><div wdSlats data-kv-scope/);
   const within = examplesOf('Slats', undefined, [standing({ within: 'Shutter' }), BLIND, SHUTTER]);
   assert.equal(within[0]?.mount.held, undefined);
+});
+
+test('the part it is held in, or drawn in, gives it the services an application gives that part', () => {
+  const weather = [{ name: 'TinyWeather', from: ENTRY }];
+  const giving = (one: IrComponent): IrComponent => ({
+    ...one,
+    stand: { ...one.stand, provides: weather },
+  });
+  const slats = { ...SLATS, stand: { ...SLATS.stand, holder: 'Shutter' } };
+  // Failed while the stand there kept only its markup and classes: the run stood the part there
+  // without the service, and the framework refused to make the part that needs it.
+  assert.deepEqual(
+    examplesOf('Slats', undefined, [SLATS, giving(BLIND), SHUTTER])[0]?.mount.held?.provides,
+    weather,
+  );
+  assert.deepEqual(
+    examplesOf('Slats', undefined, [slats, BLIND, giving(SHUTTER)])[0]?.mount.held?.provides,
+    weather,
+  );
 });

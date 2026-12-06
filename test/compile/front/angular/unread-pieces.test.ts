@@ -5,7 +5,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { childLists, type IrComponent, type IrNode } from '../../../../src/compile/domain/ir.ts';
+import type { IrComponent, IrNode } from '../../../../src/compile/domain/ir.ts';
+import { childLists } from '../../../../src/compile/domain/ir-walk.ts';
 import {
   componentIn,
   declaration,

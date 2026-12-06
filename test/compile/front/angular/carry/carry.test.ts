@@ -207,6 +207,43 @@ test("a part that injects its parent and writes the parent's field fills that fi
   assert.deepEqual(pair.carried?.members, ['_empty']);
 });
 
+test('classes a build writes as `var A = class A …` are carried: a part that injects its parent, declared after it, too', () => {
+  // Failed while such a class was read as a value: neither copy carried a member.
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { inject } from '@tiny/core';",
+    `${declaration(
+      'var TinySheetPart = class TinySheetPart',
+      'Directive',
+      ['selector: "[wdSheetPart]"', 'host: { properties: { "class": "_sheet.partClass()" } }'],
+      ['_sheet = inject(TinySheet);'],
+    )};`,
+    `${declaration(
+      'var TinySheet = class TinySheet',
+      'Component',
+      [
+        ...drawn('wd-sheet', '<span class="wd-sheet">{{ _mark() }}</span>'),
+        'inputs: { gap: "gap" }',
+      ],
+      [
+        'gap;',
+        'partClass() {',
+        "  return 'wd-sheet-part';",
+        '}',
+        '_mark() {',
+        '  const gap = this.gap;',
+        "  return gap + '!';",
+        '}',
+      ],
+    )};`,
+  ];
+  const ir = irOfPackage(packageOf('wd-sheet', lines, ['TinySheet', 'TinySheetPart']));
+  assert.deepEqual(componentIn(ir, 'TinySheet').carried?.members, ['_mark']);
+  assert.deepEqual(componentIn(ir, 'TinySheetPart').carried?.members, ['_sheet']);
+  const text = ir.carried?.find((file) => file.path.endsWith('/wd-sheet.js'))?.text ?? '';
+  assert.match(text, /^class TinySheet \{$/m);
+});
+
 test('a field a content query of its class fills is carried, and the class keeps its queries and providers', () => {
   const ir = irOfPackage(RAIL);
   assert.deepEqual(componentIn(ir, 'TinyRail').carried?.members, ['_count']);
@@ -311,6 +348,58 @@ test("a directive of a base package an element's bare attribute matches is the e
     (file) => file.path === 'components/carried/wd-base/fesm2022/wd-base.js',
   );
   assert.match(module?.text ?? '', /^export \{[^}]*\bTinyGlint\b[^}]*\};$/m);
+});
+
+test("a host directive of a component stands on its copy's host, one of a directive on the element that makes it, and the carried code keeps each class's host directives by name", () => {
+  // Failed while the declaration's host directives were not read: the host held only the classes
+  // of its own selector, and nothing made the host directive where its host stands.
+  const core = "import * as i0 from '@tiny/core';";
+  const ring = [
+    core,
+    declaration('class TinyRing', 'Directive', [
+      'selector: "[wd-ring]"',
+      'host: { properties: { "class": "_name()" } }',
+    ]),
+    'export { TinyRing };',
+    '',
+  ].join('\n');
+  const bell = [
+    core,
+    "import { inject } from '@tiny/core';",
+    "import * as i1 from './wd-ring.mjs';",
+    "import { TinyRing } from './wd-ring.mjs';",
+    declaration(
+      'class TinyPress',
+      'Directive',
+      ['selector: "[wd-press]"', 'hostDirectives: [{ directive: i1.TinyRing }]'],
+      ['_ring = inject(TinyRing, { self: true });'],
+    ),
+    declaration(
+      'class TinyBell',
+      'Component',
+      [
+        ...drawn('wd-bell', '<i class="wd-bell-knob" wd-press></i>'),
+        'hostDirectives: [{ directive: i1.TinyRing }]',
+      ],
+      ['_ring = inject(TinyRing, { self: true });'],
+    ),
+    'export { TinyPress, TinyBell };',
+    '',
+  ].join('\n');
+  const ir = irOfPackage(modulesOf('wd-bell', { 'wd-ring.mjs': ring, 'wd-bell.mjs': bell }));
+  const own = componentIn(ir, 'TinyBell');
+  assert.deepEqual(own.host.directives, { TinyRing: {} });
+  const [knob] = own.template;
+  assert.ok(knob?.kind === 'element', 'the knob is an element');
+  assert.deepEqual(knob.directives, { TinyPress: {}, TinyRing: {} });
+  // The host's own come first, as the framework makes them before the rest.
+  assert.match(
+    own.carried?.text ?? '',
+    /directives: \{ TinyRing: \$directive0, TinyPress: \$directive1 \}/,
+  );
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-bell.js'))?.text ?? '';
+  assert.match(module, /static \$hostDirectives = \(\) => \[TinyRing\];/);
+  assert.match(module, /^import \{ TinyRing \} from '\.\/wd-ring\.js';$/m);
 });
 
 test('a class whose hook writes a style on its element and its parts is carried, though its view reads no member, with each part it may hold; one whose hook only reads a style is not', () => {
@@ -439,6 +528,63 @@ test("a name from a package installed beside it whose modules are not read is ta
   assert.doesNotMatch(module, /\$absent;$/m);
 });
 
+test('a name from a package installed beside it whose manifest names its main entry, a module the carry does not read, is taken from it too', () => {
+  // Failed while such a package was read as one whose modules the carry reads: each name taken
+  // from it was `$absent`, and the member that used it was not carried.
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    "import { joined } from 'tiny-marks';",
+    declaration(
+      'class TinyChip',
+      'Component',
+      drawn('wd-chip', '<span [class]="_classOf()">Chip</span>'),
+      ['_classOf() {', "  return joined('wd-chip', 'wd-chip-round');", '}'],
+    ),
+  ];
+  const marks = modulesOf('tiny-marks', {});
+  const manifest = JSON.stringify({
+    name: 'tiny-marks',
+    version: '1.0.0',
+    exports: { '.': { default: './dist/index.mjs' } },
+  });
+  const base = {
+    ...marks,
+    read: (path: string) => (path === 'package.json' ? manifest : marks.read(path)),
+  };
+  const ir = angularPackage.ir(
+    { source: packageOf('wd-chip', lines, ['TinyChip']), bases: [base] },
+    parser,
+  );
+  assert.deepEqual(componentIn(ir, 'TinyChip').carried?.members, ['_classOf']);
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-chip.js'))?.text ?? '';
+  assert.match(module, /^import \{ joined \} from 'tiny-marks';$/m);
+  assert.doesNotMatch(module, /\$absent;$/m);
+});
+
+test("a dynamic import in carried code is the runtime's, which loads nothing", () => {
+  // Failed while the carried code kept its own `import("tiny-editor")`: the page could not resolve
+  // the name, the code logged the failure, and the example was refused with that error.
+  const lines = [
+    "import * as i0 from '@tiny/core';",
+    declaration(
+      'class TinyNote',
+      'Component',
+      drawn('wd-note', '<span class="wd-note-text">{{ _text() }}</span>'),
+      [
+        '_later = null;',
+        '_text() {',
+        "  import('tiny-editor').then((loaded) => { this._later = loaded; });",
+        "  return 'note';",
+        '}',
+      ],
+    ),
+  ];
+  const ir = irOfPackage(packageOf('wd-note', lines, ['TinyNote']));
+  const module = ir.carried?.find((file) => file.path.endsWith('/wd-note.js'))?.text ?? '';
+  assert.match(module, /\$import\('tiny-editor'\)\.then/);
+  assert.doesNotMatch(module, /(?<![$\w])import\('tiny-editor'\)/);
+});
+
 test('the carried code is a file per module of the package, beside the stand-ins and the root', () => {
   assert.deepEqual(
     IR.carried?.map((file) => file.path),
@@ -450,7 +596,7 @@ test("a module's file takes the runtime and the framework's stand-ins, marks wha
   const text = carriedFile(STEPPER_MODULE);
   assert.match(
     text,
-    /^import \{ \$absent, \$done, \$fail, \$field, \$settle, \$step, \$value \} from '\.\.\/\.\.\/runtime\.js';$/m,
+    /^import \{ \$absent, \$done, \$fail, \$field, \$import, \$settle, \$step, \$value \} from '\.\.\/\.\.\/runtime\.js';$/m,
   );
   const framework = /^import \{ ([^}]*) \} from '\.\.\/\.\.\/framework\.js';$/m.exec(text)?.[1];
   assert.deepEqual(framework?.split(', ').sort(), ['InjectionToken', 'inject', 'signal']);
@@ -478,4 +624,48 @@ test('a module that does not import the framework as a build writes it carries n
   const ir = irOfPackage(packageOf('wd-stepper', lines, STEPPER_EXPORTS));
   assert.equal(ir.carried, undefined);
   assert.equal(componentIn(ir, 'TinyStepper').carried, undefined);
+});
+
+test("a base's component a template draws carries its class from the base's module, and a name that module takes from a package the base's manifest names is taken from it", () => {
+  const core = "import * as i0 from '@tiny/core';";
+  const glyphs = packageOf(
+    'wd-glyphs',
+    [
+      core,
+      "import { starPath } from 'tiny-paths';",
+      declaration(
+        'class WdGlyphStar',
+        'Component',
+        drawn('i[wdGlyph]', '<b class="wd-glyph-path">{{ _path() }}</b>'),
+        ['_path() {', '  return starPath;', '}'],
+      ),
+    ],
+    ['WdGlyphStar'],
+  );
+  const manifest = JSON.stringify({
+    name: 'wd-glyphs',
+    version: '1.0.0',
+    dependencies: { 'tiny-paths': '1.0.0' },
+  });
+  const base = {
+    ...glyphs,
+    read: (path: string) => (path === 'package.json' ? manifest : glyphs.read(path)),
+  };
+  const lines = [
+    core,
+    declaration('class WdRate', 'Component', drawn('wd-rate', '<span><i wdGlyph></i></span>')),
+  ];
+  const ir = angularPackage.ir(
+    { source: packageOf('wd-rate', lines, ['WdRate']), bases: [base] },
+    parser,
+  );
+  // Failed while the class was looked for in the package's own modules, and `starPath` was
+  // `$absent`: the copy drew no path.
+  assert.deepEqual(componentIn(ir, 'WdGlyphStar').carried?.members, ['_path']);
+  const module = ir.carried?.find(
+    (file) => file.path === 'components/carried/wd-glyphs/fesm2022/wd-glyphs.js',
+  );
+  assert.ok(module, "the base's module is carried");
+  assert.match(module.text, /^import \{ starPath \} from 'tiny-paths';$/m);
+  assert.doesNotMatch(module.text, /\$absent;$/m);
 });

@@ -2,9 +2,15 @@
 // modules that hand the framework their declarations, and what a specifier of a module names.
 
 import type { PackageSource } from '../../../source.ts';
-import { entriesOf, modulesOf } from '../read-package.ts';
+import { dependenciesOf, entriesOf, modulesOf } from '../package/entries.ts';
 
-type Pack = { name: string; files: Map<string, string>; entries: Map<string, string> };
+/** `needs`: the packages its manifest's `dependencies` name. */
+type Pack = {
+  name: string;
+  files: Map<string, string>;
+  entries: Map<string, string>;
+  needs: string[];
+};
 
 /** The package a specifier of one names: `@scope/name` or `name`, before any path in it. */
 export function packageNamed(spec: string): string {
@@ -19,7 +25,7 @@ export function packOf(source: PackageSource): Pack {
   // A package whose manifest names no entry point is its own one: its first module.
   const first = [...files.keys()].find((file) => !file.startsWith('fesm2022/_'));
   if (entries.size === 0 && first !== undefined) entries.set(source.name, first);
-  return { name: source.name, files, entries };
+  return { name: source.name, files, entries, needs: dependenciesOf(source) };
 }
 
 /** A module of the packs, by the index of its pack and its file. */

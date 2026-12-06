@@ -148,6 +148,7 @@ function runTwice(): Promise<Live> {
         technology: 'angular',
         entries: TINY_ENTRIES,
         styles: [TINY_SHEET],
+        providers: [],
         examples: examplesOf(`${site.origin}/ping`),
       };
       const first = await referenceRun(deps, asked);

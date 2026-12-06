@@ -6,7 +6,7 @@ import { KEPT_ITEM, OPEN_PROP } from '../ir.ts';
 import { MADE, makesClass } from './carried/carried.ts';
 import type { Measured } from './measured.ts';
 import type { Catalog } from './names.ts';
-import { IDENTIFIER, propNames } from './names.ts';
+import { IDENTIFIER, propNames, slotProp } from './names.ts';
 
 /** An element the view draws: the host, or a node of the template. */
 export type Bound = {
@@ -125,9 +125,11 @@ export function keptOf(emit: Emit, made: string | null): string | null {
 /**
  * What a member holds is the node the class builds, drawn as it is; when the class is carried, an
  * object it builds that names a part's class (`carried.parts`) draws that part's copy, and one that
- * holds a template (a part that stands on one too) draws that template (`templateOf`).
+ * holds a template (a part that stands on one too) draws that template (`templateOf`). A template
+ * the component's user gives as a function is called with the `context` its outlet gives, and
+ * what it returns is drawn; one given as a node is drawn as it is.
  */
-export function heldOf(emit: Emit, expr: IrExpr): string {
+export function heldOf(emit: Emit, expr: IrExpr, context: IrExpr | undefined): string {
   const made = makesClass(emit.component);
   const parts = made ? (emit.component.carried?.parts ?? []) : [];
   const copies = parts.flatMap((part, at) => {
@@ -135,7 +137,9 @@ export function heldOf(emit: Emit, expr: IrExpr): string {
     emit.draws.add(part);
     return [`[$carried.parts[${at}], ${part}]`];
   });
-  const value = made ? `templateOf(${js(emit, expr)})` : js(emit, expr);
+  const read = js(emit, expr);
+  const given = context === undefined ? read : `(call(${read}, ${js(emit, context)}) ?? ${read})`;
+  const value = made ? `templateOf(${given})` : given;
   return copies.length === 0 ? `held(${value})` : `held(${value}, [${copies.join(', ')}])`;
 }
 
@@ -147,6 +151,7 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
   if (expr.from === 'prop') return emit.props.get(expr.name) ?? 'undefined';
   if (expr.from === 'event') return emit.events.get(expr.name) ?? 'undefined';
   if (expr.from === 'local') return expr.name;
+  if (expr.from === 'slot') return slotProp(expr.name);
   if (expr.from === 'tag') {
     const tags = emit.component.host.tags;
     return tags.length === 1 ? quote(tags[0] ?? 'div') : 'tag';
@@ -154,9 +159,10 @@ function read(emit: Emit, expr: Extract<IrExpr, { kind: 'read' }>): string {
   if (expr.name === emit.component.stand.queried?.member) return KEPT;
   const turn = emit.looped.get(expr.name);
   if (turn !== undefined) return turn;
-  return emit.open.has(expr.name)
-    ? `self.${expr.name}`
-    : `undefined /* open: ${aside(expr.name)} */`;
+  const held = emit.open.get(expr.name);
+  if (held === undefined) return `undefined /* open: ${aside(expr.name)} */`;
+  // A member the view calls anywhere is a function in the behaviour: read bare, it is called.
+  return held.called ? `self.${expr.name}()` : `self.${expr.name}`;
 }
 
 function call(emit: Emit, expr: Extract<IrExpr, { kind: 'call' }>): string {
@@ -222,6 +228,14 @@ export function js(emit: Emit, expr: IrExpr): string {
   if (expr.kind === 'conditional')
     return `(${test(emit, expr.test)} ? ${js(emit, expr.yes)} : ${js(emit, expr.no)})`;
   // In parentheses, as a body `{}` would be a block.
-  if (expr.kind === 'object') return '({})';
+  if (expr.kind === 'object') {
+    const entries = [
+      ...(expr.spreads ?? []).map((one) => `...(${js(emit, one)} as unknown as object)`),
+      ...Object.entries(expr.entries ?? {}).map(
+        ([name, value]) => `${quote(name)}: ${js(emit, value)}`,
+      ),
+    ];
+    return `({${entries.join(', ')}})`;
+  }
   return `undefined /* not read: ${aside(expr.source)} */`;
 }

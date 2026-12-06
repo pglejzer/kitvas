@@ -43,3 +43,14 @@ test("the framework's differs are carried: a differ made of them reports no chan
   assert.equal(differ.diff([]), null);
   assert.equal(differ.diff(['one', 'two', 'three']), null);
 });
+
+// Failed while the framework's platform id was not carried: a class that asked for it lost that
+// field, its check of the browser platform failed, and the work it does only in a browser (a
+// listener on the window's width that sets a class at a narrow width) never ran in the copy.
+test("the framework's platform id is carried as the browser's", async () => {
+  assert.ok(CARRIED_NAMES.has('PLATFORM_ID'));
+  const loaded = (await import(asModule(frameworkOnBareRuntime()))) as {
+    PLATFORM_ID: { factory: () => unknown };
+  };
+  assert.equal(loaded.PLATFORM_ID.factory(), 'browser');
+});

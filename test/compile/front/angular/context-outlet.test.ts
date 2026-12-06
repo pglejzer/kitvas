@@ -2,7 +2,8 @@
 // the copy draws it in place, as the framework does, each of its `let-` names reading the value
 // the context gives under that key (a shorthand key reads the name it spells), and a name the
 // context does not give reading nothing. A template drawn so may draw another the same way, and
-// one that draws itself is drawn once. The package is invented.
+// one that draws itself is drawn once. The outlet may be written on the container's own line, and
+// an object written in the context is read by its keys. The package is invented.
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
@@ -72,8 +73,26 @@ const LISTS = packageOf(
       ],
       ['root = null;'],
     ),
+    // A board whose outlet is written on the container's own line (`*ngTemplateOutlet="…; context:
+    // …"`), its context holding an object written in place.
+    declaration(
+      'class TinyBoard',
+      'Component',
+      [
+        ...drawn(
+          'wd-board',
+          [
+            '<ng-template #sheet let-entries let-shape="shape"><ol class="wd-board__sheet" [attr.data-kind]="shape.kind">@for (entry of entries; track entry) {<li>{{ entry }}</li>}</ol></ng-template>',
+            '<ng-container *ngTemplateOutlet="sheet; context: { $implicit: rows, shape: { kind } }"></ng-container>',
+          ].join(''),
+        ),
+        'inputs: { rows: "rows", kind: "kind" }',
+        'host: { classAttribute: "wd-board" }',
+      ],
+      ['rows = [];', "kind = '';"],
+    ),
   ],
-  ['TinyList', 'TinyMenu', 'TinyTree'],
+  ['TinyBoard', 'TinyList', 'TinyMenu', 'TinyTree'],
 );
 
 const COMPILED = describeIr(irOfPackage(LISTS), noValues);
@@ -107,4 +126,16 @@ test('a template that draws itself through an outlet with a context is drawn in 
   const root = '{ name: "Top", children: [{ name: "Leaf", children: [] }] }';
   const copy = await copyOf('TinyTree', `<TinyTree root={${root}} />`);
   assert.match(copy, /<i class="wd-tree__node">Top<\/i>/, copy);
+});
+
+test("an outlet with a context written on the container's own line draws its template in place too", async () => {
+  const copy = await copyOf('TinyBoard', '<TinyBoard kind="flat" rows={["Apple", "Pear"]} />');
+  // Failed while only the bound form was read: the copy drew `null` where the list stands.
+  assert.match(copy, /<ol class="wd-board__sheet"[^>]*><li>Apple<\/li><li>Pear<\/li><\/ol>/, copy);
+});
+
+test('a `let-` name given an object written in the context reads each of its values by its key', async () => {
+  const copy = await copyOf('TinyBoard', '<TinyBoard kind="flat" rows={[]} />');
+  // Failed while an object written in a context was not read: its member read nothing.
+  assert.match(copy, /<ol class="wd-board__sheet" data-kind="flat"><\/ol>/, copy);
 });

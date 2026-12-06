@@ -4,13 +4,25 @@
 // template draws that the code of an opened one hands to a call, or that one's code draws by
 // default, stand within the first component that draws them so. And a component a service of the package draws (`serviceOf`) gains the open
 // state the service draws it in. A component whose parts only the code of the component it stands
-// in draws, its own element never, stands alone (`alone`). Read from the classes' code and the
-// declared types: nothing of the package runs.
+// in draws, its own element never, stands alone (`alone`). One whose template draws nothing until a
+// state its code sets once an input is true is shown by that input (`showing`); one whose method
+// sets that state given a person's event gains an open state that method opens (`byEvent`). Read
+// from the classes' code and the declared types: nothing of the package runs.
 
-import { childLists, type IrComponent, type IrNode } from '../../ir.ts';
+import { type IrComponent, type IrNode, OPEN_PROP } from '../../ir.ts';
+import { childLists } from '../../ir-walk.ts';
+import { balancedAt, pattern } from './members.ts';
 import type { Declared, DeclaredService } from './read-package.ts';
 import { serviceOf } from './service.ts';
-import { callOf, type Declarations, opened, served, triggerOf } from './trigger.ts';
+import {
+  callOf,
+  type Declarations,
+  namesOpen,
+  OPEN,
+  opened,
+  served,
+  triggerOf,
+} from './trigger.ts';
 
 /** A call whose first argument is a name: `new Portal(Panel, this)` hands `Panel`. */
 const HANDED = /([\w$]+)\(\s*([\w$]+)\s*[,)]/g;
@@ -63,13 +75,15 @@ const nodeOf = (part: IrComponent): IrNode => ({
 /**
  * `one` with no element of its own (`stand.alone`), when its template is parts no trigger opens
  * (`stand.trigger` null) and the component it stands in, among `all`, draws nothing of what its
- * element holds (no slot but an outlet): the package never puts its element in the page, only its
- * parts, where that component's code draws them. Its tag then leaves no choice: the first stands
+ * element holds (no slot but an outlet or a template its user gives): the package never puts its
+ * element in the page, only its parts, where that component's code draws them. Its tag then leaves no choice: the first stands
  * for it in the run's markup. Any other as it is.
  */
 function alone(one: IrComponent, all: readonly IrComponent[]): IrComponent {
   const parent = all.find((other) => other.name === one.stand.inside);
-  const kept = parent?.origin.kind !== 'component' || parent.slots.some((slot) => !slot.outlet);
+  const kept =
+    parent?.origin.kind !== 'component' ||
+    parent.slots.some((slot) => !slot.outlet && slot.template === undefined);
   if (one.stand.trigger !== null || kept) return one;
   return {
     ...one,
@@ -86,7 +100,8 @@ function alone(one: IrComponent, all: readonly IrComponent[]): IrComponent {
  * part of its definition, or, for a component no template draws, the first opened one whose code
  * hands it to a call, or the first whose code hands it as the fallback of a call's first argument
  * (it draws that one by default). The run finds such a part in what that one drew. One whose own
- * element the package never draws stands alone (`alone`).
+ * element the package never draws stands alone (`alone`). Each gains the input that shows it,
+ * when one does (`showing`).
  */
 export function openedByCode(
   made: readonly IrComponent[],
@@ -120,11 +135,108 @@ export function openedByCode(
       !templated.has(one.name) &&
       ((Boolean(other.stand.trigger) && handed[at]?.has(one.name) === true) ||
         defaulted[at]?.has(one.name) === true));
-  return opening.map((one) => {
+  const placed = opening.map((one) => {
     if (one.stand.trigger) return one;
     const parent = opening.find((other, at) => other !== one && standsIn(one, other, at));
     return parent === undefined
       ? alone(one, opening)
       : { ...one, stand: { ...one.stand, within: parent.name } };
+  });
+  return showing(placed, drawn);
+}
+
+/** An effect of a class's code, up to the brace its function's body opens with. */
+const EFFECT = /\beffect\(\(\) => \{/g;
+/** A method of a class's body with its first parameter, up to the brace its body opens with. */
+const METHOD = /^ {2}([\w$]+)\(([\w$]+)[,)][^\n]*\{$/gm;
+/** What only an event a person makes holds: the element it happened on, and where. */
+const EVENT_READ = '(?:currentTarget|target|pageX|pageY|clientX|clientY)';
+
+/**
+ * The states of its class `one`'s template draws nothing until: each node of it stands in the one
+ * branch of a test of such a state alone. Undefined when a node draws otherwise.
+ */
+function testedStates(one: IrComponent): string[] | undefined {
+  const states = one.template.flatMap((node) => {
+    const test = node.kind === 'if' && node.branches.length === 1 ? node.branches[0]?.test : null;
+    const read = test?.kind === 'call' && test.args.length === 0 ? test.callee : test;
+    return read?.kind === 'read' && read.from === 'open' ? [read.name] : [];
+  });
+  return states.length === one.template.length ? states : undefined;
+}
+
+/** True when `code` sets one of `states` true. */
+const setsTrue = (code: string, states: string[]): boolean =>
+  states.some((state) =>
+    new RegExp(`\\bthis\\.${pattern(state)}(?:\\.set\\(true\\)| = true\\b)`).test(code),
+  );
+
+/**
+ * The input that shows `one`, whose class `declared` is: its template draws nothing until a state
+ * of its class is true (`testedStates`), and an effect of its code reads the input and sets one of
+ * those states true. Undefined for any other.
+ */
+function ownShows(one: IrComponent, declared: Declared): string | undefined {
+  const states = testedStates(one);
+  if (states === undefined) return undefined;
+  const code = declared.bodies.join('\n');
+  const effects = [...code.matchAll(EFFECT)].map((found) =>
+    balancedAt(code, (found.index ?? 0) + found[0].length - 1),
+  );
+  const reads = (effect: string, input: string): boolean =>
+    new RegExp(`\\bthis\\.${pattern(input)}\\(\\)`).test(effect);
+  return one.props.find(({ name }) =>
+    effects.some((effect) => setsTrue(effect, states) && reads(effect, name)),
+  )?.name;
+}
+
+/**
+ * `one`, whose class `declared` is, opened by a person's event: with no prop of the open state's
+ * name, and a template that draws nothing until a state of its class is true (`testedStates`), the
+ * first method of its class that reads of its first parameter what only an event holds
+ * (`EVENT_READ`) and sets one of those states true. It gains the open state, first among its props,
+ * shown in each example (`stand.shows`), and that method (`stand.call`), which the run calls with
+ * an event made on its own element. Any other as it is.
+ */
+function byEvent(one: IrComponent, declared: Declared): IrComponent {
+  const states = testedStates(one);
+  if (namesOpen(one) || states === undefined) return one;
+  const code = declared.bodies.join('\n');
+  for (const found of code.matchAll(METHOD)) {
+    const [head, method = '', event = ''] = found;
+    const body = balancedAt(code, (found.index ?? 0) + head.length - 1);
+    const reads = new RegExp(`\\b${pattern(event)}\\.${EVENT_READ}\\b`).test(body);
+    if (reads && setsTrue(body, states))
+      return {
+        ...one,
+        props: [OPEN, ...one.props],
+        stand: { ...one.stand, call: method, shows: OPEN_PROP },
+      };
+  }
+  return one;
+}
+
+/**
+ * `made` with the input that shows each component its own code shows (`ownShows`), else the open
+ * state of one a person's event opens (`byEvent`), and, for one whose template is one such
+ * component, the prop of its own it gives that input.
+ */
+function showing(made: IrComponent[], drawn: readonly Declared[]): IrComponent[] {
+  const shown = (one: IrComponent, shows: string | undefined): IrComponent =>
+    shows === undefined ? one : { ...one, stand: { ...one.stand, shows } };
+  const own = made.map((one, at) => {
+    const declared = drawn[at];
+    if (declared === undefined) return one;
+    const shows = ownShows(one, declared);
+    return shows === undefined ? byEvent(one, declared) : shown(one, shows);
+  });
+  return own.map((one) => {
+    const [node, ...more] = one.template;
+    if (node?.kind !== 'component' || more.length > 0) return one;
+    const part = own.find((other) => other.name === node.name);
+    const shows = part?.stand.shows;
+    const input = part?.props.find(({ name }) => name === shows)?.source;
+    const given = node.bound.find(({ name }) => name === input)?.value;
+    return given?.kind === 'read' && given.from === 'prop' ? shown(one, given.name) : one;
   });
 }

@@ -12,6 +12,7 @@ export const NO_MEMBERS: Members = {
   events: new Set(),
   constants: new Map(),
   states: new Map(),
+  templates: new Map(),
   returns: new Map(),
   holds: new Map(),
 };

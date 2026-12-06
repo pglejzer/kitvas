@@ -7,12 +7,13 @@
 // held once opened, for the copy's open state, past the one element the package's code moved, if
 // it moved one.
 
-import { type IrBinding, type IrComponent, type IrNode, OPEN_PROP, placesOf } from '../ir.ts';
+import { type IrBinding, type IrComponent, type IrNode, OPEN_PROP } from '../ir.ts';
+import { placesOf } from '../ir-walk.ts';
 import { selectorsOf } from '../owners.ts';
 import { alternatives } from '../selector.ts';
 import { literal } from './at-rest.ts';
 import { elementsOf, endOf, type Part, rootOf } from './markup.ts';
-import { openMembers } from './names.ts';
+import { CALLS, openMembers } from './names.ts';
 import { ITEM_MARK, PLACE_MARK, REFLECTED, SCOPE_MARK } from './original.ts';
 import { keptCalls } from './reads.ts';
 import { openedParts } from './view.ts';
@@ -243,14 +244,33 @@ function sorted(value: unknown): unknown {
 export const same = (one: unknown, other: unknown): boolean =>
   JSON.stringify(sorted(one)) === JSON.stringify(sorted(other));
 
-/** What every other example's instance held with the same data as the first's, in its order. */
+/**
+ * What every other example's instance held with the same data as the first's, in its order. Of a
+ * member whose calls the run kept (`CALLS`): each call an example kept, by its arguments, but for
+ * one the examples answer differently, which is no fact; no entry when none is left.
+ */
 function membersOf(
   first: Record<string, unknown>,
   others: Record<string, unknown>[],
 ): Record<string, unknown> {
-  const held = (name: string, value: unknown): boolean =>
-    others.every((one) => Object.hasOwn(one, name) && same(one[name], value));
-  return Object.fromEntries(Object.entries(first).filter(([name, value]) => held(name, value)));
+  const all = [first, ...others];
+  const names = [...new Set(all.flatMap((one) => Object.keys(one)))];
+  return Object.fromEntries(
+    names.flatMap((name): [string, unknown][] => {
+      if (!name.endsWith(CALLS)) {
+        const held = all.every((one) => Object.hasOwn(one, name) && same(one[name], first[name]));
+        return held ? [[name, first[name]]] : [];
+      }
+      const calls = all.flatMap((one): [string, unknown][] => {
+        const kept = one[name];
+        return typeof kept === 'object' && kept !== null ? Object.entries(kept) : [];
+      });
+      const agreed = calls.filter(([args, answer]) =>
+        calls.every(([other, theirs]) => other !== args || same(theirs, answer)),
+      );
+      return agreed.length === 0 ? [] : [[name, Object.fromEntries(agreed)]];
+    }),
+  );
 }
 
 /** Whether a sheet of `css` names an attribute in a selector. */
@@ -321,17 +341,20 @@ export function measuredOf(
 
 type Prop = IrComponent['props'][number];
 
-/** A value a prop can start at in the copy: of its kind; any plain one for the kind `unknown`. */
+/**
+ * A value a prop can start at in the copy: of its kind; for the kind `unknown`, any plain one or an
+ * object, never a list.
+ */
 const fits = (kind: Prop['kind'], value: unknown): boolean =>
   kind === 'unknown'
-    ? value === null || ['string', 'number', 'boolean'].includes(typeof value)
+    ? ['string', 'number', 'boolean', 'object'].includes(typeof value) && !Array.isArray(value)
     : typeof value === kind;
 
 /** The one value of the prop's kind every example of `list` held; undefined when there is none. */
 const heldBy = (prop: Prop, list: Measuring[]): unknown => {
   const held = list.map(({ drawn }) => drawn?.values[prop.name]);
   const [value] = held;
-  return fits(prop.kind, value) && held.every((one) => one === value) ? value : undefined;
+  return fits(prop.kind, value) && held.every((one) => same(one, value)) ? value : undefined;
 };
 
 /** A measured default in the source's text, with the note before it. */

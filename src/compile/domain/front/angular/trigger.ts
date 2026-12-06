@@ -39,7 +39,7 @@ export type Declarations = {
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g;
 
 /** The open state: false at rest, so the example at rest draws what the package draws there. */
-const OPEN: IrComponent['props'][number] = {
+export const OPEN: IrComponent['props'][number] = {
   name: OPEN_PROP,
   source: OPEN_PROP,
   kind: 'boolean',

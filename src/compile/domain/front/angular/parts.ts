@@ -5,7 +5,7 @@
 
 import type { TmplAstElement, TmplAstNode, TmplAstTemplate } from '@angular/compiler';
 import type { IrNode } from '../../ir.ts';
-import { drawnFragments } from '../../ir.ts';
+import { drawnFragments } from '../../ir-walk.ts';
 import type { AngularParser } from '../../source.ts';
 import type { Scope } from './names.ts';
 import { plain, withVariables } from './outlets.ts';

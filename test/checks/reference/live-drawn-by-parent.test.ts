@@ -63,6 +63,7 @@ function runOnce(): Promise<ReferenceRun> {
         technology: 'angular',
         entries: ROWS_ENTRIES,
         styles: [],
+        providers: [],
         examples: examplesOf(project, ['TinyTree', 'TinyGrid', 'TinyRow']),
       });
     } finally {

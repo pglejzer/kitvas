@@ -51,7 +51,11 @@ const attacher = (holder) => (node) => {
     holder.ref.nativeElement = node;
   }
   holder.node = node;
-  const forward = holder.forward;
-  if (typeof forward === 'function') forward(node);
-  else if (forward !== null && typeof forward === 'object') forward.current = node;
-};`;
+  handTo(holder.forward, node);
+};
+
+/** Hands node to ref, a function or an object that holds it; nothing when ref is none. */
+function handTo(ref, node) {
+  if (typeof ref === 'function') ref(node);
+  else if (ref !== null && typeof ref === 'object') ref.current = node;
+}`;

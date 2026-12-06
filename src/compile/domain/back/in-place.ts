@@ -1,11 +1,13 @@
 // What an example draws where it stands. An element hidden at rest shows nothing, and so does one
 // of its own tag with nothing in it and nothing that styles it: that example is not compared, and
-// says why. A table part stands only inside the table HTML keeps it in, and text in a cell; an
-// element HTML refuses in a table part stands there in a template, which both sides keep.
+// says why. A table part stands only inside the table HTML keeps it in, and text, or a part on a
+// template a table part draws, in a cell; an element HTML refuses in a table part stands there in
+// a template, which both sides keep.
 
-import type { IrComponent } from '../ir.ts';
+import type { IrComponent, IrNode } from '../ir.ts';
+import { childLists } from '../ir-walk.ts';
 import { headsOf, stylesHost } from '../owners.ts';
-import type { Catalog } from './names.ts';
+import { type Catalog, each } from './names.ts';
 
 /** The example's own element as the original draws it. */
 type Drawn = { tag: string; classes: string[]; attributes: [string, string][]; inner: string };
@@ -143,4 +145,34 @@ export function held(tag: string, text: string): string {
   const first = /^<([\w-]+)/.exec(text)?.[1];
   const kept = first !== undefined && !refusedIn(tag, first);
   return kept ? text : wrapped(WITHIN.get(tag) ?? [], text);
+}
+
+/**
+ * `markup`, what stands in `container` on the template it draws what stands in it from
+ * (`stand.named`), inside the parts the element around that template's outlet holds text in
+ * (`held`): a table part keeps only its own parts, on both sides.
+ */
+export function onNamed(container: IrComponent, markup: string): string {
+  const { named } = container.stand;
+  const slot = container.slots.find((one) => one.template !== undefined && one.template === named);
+  const draws = (node: IrNode): boolean => {
+    let found = false;
+    if (node.kind === 'outlet')
+      each(node.expr, (one) => {
+        found ||= one.kind === 'read' && one.from === 'slot' && one.name === slot?.name;
+      });
+    return found;
+  };
+  const around = (nodes: IrNode[], parent: string): string | null => {
+    for (const node of nodes) {
+      if (draws(node)) return parent;
+      const tag = node.kind === 'element' || node.kind === 'component' ? node.tag : parent;
+      for (const children of childLists(node)) {
+        const found = around(children, tag);
+        if (found !== null) return found;
+      }
+    }
+    return null;
+  };
+  return held(around(container.template, '') ?? '', markup);
 }

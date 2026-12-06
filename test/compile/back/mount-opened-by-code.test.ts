@@ -279,6 +279,30 @@ test("a component a service draws, opened, stands nowhere: its mount names the s
   });
 });
 
+/**
+ * A bubble a person's event opens: it draws nothing until its state is set, which its method `show`
+ * sets once given the event; its open state is set in each example.
+ */
+const BUBBLE = component('Bubble', {
+  selector: 'wd-bubble',
+  host: { tags: ['wd-bubble'], classes: ['wd-bubble'] },
+  props: [input('open', 'boolean', 'false')],
+  template: [when(open('shown'), [element('div', 'wd-bubble__panel', [])])],
+  open: [member('shown', 'condition', true, { source: 'shown = false' })],
+  stand: standWith(alone('wd-bubble'), { call: 'show', shows: 'open' }),
+});
+
+test('an example a method opens with an event stands marked with the method and the event, nothing before it', () => {
+  // Failed while only a trigger's example was marked: the bubble stood at rest and drew nothing.
+  const examples = componentOf(describeIr(irOf([BUBBLE]), noValues), 'Bubble').examples;
+  assert.equal(examples.length > 0, true);
+  for (const example of examples)
+    assert.match(
+      example.mount?.markup ?? '',
+      /^<wd-bubble data-kv-open="show" data-kv-event data-kv-scope="Bubble"><\/wd-bubble>$/,
+    );
+});
+
 /** The segment of a field's path that stands for each item of a list. */
 const EACH = '[]';
 
@@ -335,7 +359,8 @@ test('a list the view loops over is asked by the fields each of its items is rea
 test('a prop the view loops over is asked by the fields of its items too', () => {
   const rows = component('Rows', {
     host: { tags: ['wd-rows'], classes: ['wd-rows'] },
-    props: [input('rows', 'unknown')],
+    // A first value of its own: a list that holds nothing at rest is given items instead (`itemsOf`).
+    props: [input('rows', 'unknown', '[]')],
     template: [loopOver(prop('rows'), 'row')],
     stand: { ...alone('wd-rows'), gives: { rows: [' [rows]="', '"'] } },
   });

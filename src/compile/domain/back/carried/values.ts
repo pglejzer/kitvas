@@ -46,6 +46,16 @@ export function cell(initial, options) {
 /** A value worked out from others each time it is read. */
 export const derived = (compute) => readable(() => compute());
 
+/**
+ * A query for one part, until the runtime gives it what it finds (fill): reading it gives nothing
+ * and marks the check under way, as a lost member does.
+ */
+export const unfound = () =>
+  readable(() => {
+    markRead();
+    return undefined;
+  });
+
 /** A value read by calling it that its copy's props set; or, for a model, its own code too. */
 function settable(initial, transform, model) {
   let value = initial;

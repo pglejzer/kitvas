@@ -5,7 +5,8 @@
 
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { childLists, type IrExpr, type IrNode } from '../../../../src/compile/domain/ir.ts';
+import type { IrExpr, IrNode } from '../../../../src/compile/domain/ir.ts';
+import { childLists } from '../../../../src/compile/domain/ir-walk.ts';
 import { describeIr } from '../../../../src/compile/index.ts';
 import { componentOf, noValues } from '../../fixtures/ir.ts';
 import {
@@ -108,6 +109,34 @@ test('an element whose attribute alone matches a directive makes it, with no inp
   assert.equal(mark.directives, undefined);
 });
 
+/** A directive with an input its element sets by a plain attribute. */
+const KNOB = packageOf(
+  'wd-knob',
+  [
+    declaration(
+      'class WdKnob',
+      'Directive',
+      ['selector: "[wdKnob]"', 'inputs: { round: ["wdRound", "round"] }'],
+      ['round = false;'],
+    ),
+    declaration(
+      'class WdDial',
+      'Component',
+      drawn('wd-dial', '<i class="wd-dial-knob" wdKnob wdRound></i>'),
+    ),
+  ],
+  ['WdKnob', 'WdDial'],
+);
+
+test("a plain attribute named for an input of a directive the element makes gives that input the attribute's text, and stays on the element", () => {
+  // Failed while only a bound input reached a directive: the plain attribute stayed on the element
+  // alone, and the directive kept its own default.
+  const [knob] = componentIn(irOfPackage(KNOB), 'WdDial').template;
+  assert.ok(knob?.kind === 'element');
+  assert.deepEqual(knob.directives, { WdKnob: { round: { kind: 'literal', value: '' } } });
+  assert.equal(knob.attributes.wdRound, '');
+});
+
 test("an input of a directive on an element is not written as the element's property: one the directive's class takes is given to it there", () => {
   const view = describeIr(tinyIr, noValues).files.find(
     (file) => file.path === 'components/TinyToggle.tsx',
@@ -119,7 +148,7 @@ test("an input of a directive on an element is not written as the element's prop
   assert.match(view?.text ?? '', /^import \{ directed \} from '\.\/carried\/runtime';$/m);
   assert.match(
     view?.text ?? '',
-    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: null, centered: [^{}]*checked\b[^{}]* \} \}\)/,
+    /ref: directed\(\$carried, null, \{ TinyRipple: \{ trigger: null, centered: [^{}]*checked\b[^{}]* \} \}, \{ {2}\}\)/,
   );
 });
 

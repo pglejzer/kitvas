@@ -59,6 +59,7 @@ async function run(): Promise<ReferenceRun> {
       technology: 'angular',
       entries: OPENERS_ENTRIES,
       styles: [FACE_SHEET],
+      providers: [],
       examples: [STRIP],
     });
   } finally {

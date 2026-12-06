@@ -31,10 +31,18 @@ const ENTRY = 'example.tsx';
 const NAMESPACE = 'compiled';
 
 /** The properties every element of a page has: a view asks its element which bound names it holds. */
-const ON_EVERY_ELEMENT = { id: '', title: '', lang: '', dir: '', hidden: false, tabIndex: -1 };
+const ON_EVERY_ELEMENT = {
+  id: '',
+  title: '',
+  lang: '',
+  dir: '',
+  hidden: false,
+  tabIndex: -1,
+  attributes: [],
+};
 /** What a fresh element of a tag holds beyond those, as far as a test asks it. */
 const ON_TAG: Record<string, Record<string, unknown>> = {
-  input: { indeterminate: false, checked: false },
+  input: { indeterminate: false, checked: false, value: '' },
 };
 
 /** The globals a CommonJS bundle reads, and the page's document as far as a view asks it. */
@@ -118,7 +126,7 @@ export async function drawCopy(
 
 /**
  * The markup of one example of `name` once React has drawn it in a real page (`session`) and its
- * effects have run, with the compiled files as the kit.
+ * effects have run and settled, with the compiled files as the kit.
  */
 export async function drawLive(
   session: BrowserSession,
@@ -140,7 +148,13 @@ export async function drawLive(
     "    const box = document.createElement('div');",
     '    document.body.append(box);',
     '    flushSync(() => createRoot(box).render(<Example />));',
-    '    await new Promise((done) => setTimeout(done, 50));',
+    '    // Read once 50 ms pass with nothing new, for at most a second: a slow machine runs what the',
+    '    // effects and their timers do later than a fixed wait.',
+    "    let drawn = '';",
+    '    for (let round = 0; round < 20 && drawn !== box.innerHTML; round += 1) {',
+    '      drawn = box.innerHTML;',
+    '      await new Promise((done) => setTimeout(done, 50));',
+    '    }',
     '    return box.innerHTML;',
     '  },',
     '});',

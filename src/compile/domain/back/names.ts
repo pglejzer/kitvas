@@ -14,7 +14,16 @@ export type Catalog = {
   owners(component: IrComponent): IrComponent[];
 };
 
-/** Words a prop cannot be as a local name: the language's, its modifiers, and the view's own. */
+/** The helpers of the kit's `compiled` module a view may import, by the names it calls them. */
+export const HELPERS =
+  'el beside part frag cx when attrs props styles text get call send list partsIn add loose math held'.split(
+    ' ',
+  );
+
+/**
+ * Words a prop cannot be as a local name: the language's, its modifiers, the view's own, and the
+ * helpers it imports, which a prop of that name would hide.
+ */
 const RESERVED = new Set(
   [
     'class for default new switch case if else return function var let const this true false null',
@@ -22,7 +31,8 @@ const RESERVED = new Set(
     'readonly public private protected package tag children className rest self given',
   ]
     .join(' ')
-    .split(' '),
+    .split(' ')
+    .concat(HELPERS),
 );
 
 /** The React prop of each input, by its class member: the member's name without its underscores. */
@@ -80,19 +90,69 @@ const SVG = new Set([
   'linearGradient',
   'stop',
 ]);
+/** Each HTML attribute React spells otherwise than lower case, by its lower-case name. */
 const HTML: Record<string, string> = {
-  tabindex: 'tabIndex',
-  for: 'htmlFor',
-  readonly: 'readOnly',
-  maxlength: 'maxLength',
-  minlength: 'minLength',
+  'accept-charset': 'acceptCharset',
+  accesskey: 'accessKey',
+  allowfullscreen: 'allowFullScreen',
+  autocapitalize: 'autoCapitalize',
   autocomplete: 'autoComplete',
+  autocorrect: 'autoCorrect',
   autofocus: 'autoFocus',
+  autoplay: 'autoPlay',
+  autosave: 'autoSave',
+  cellpadding: 'cellPadding',
+  cellspacing: 'cellSpacing',
+  charset: 'charSet',
+  classid: 'classID',
   colspan: 'colSpan',
+  contenteditable: 'contentEditable',
+  contextmenu: 'contextMenu',
+  controlslist: 'controlsList',
+  crossorigin: 'crossOrigin',
+  datetime: 'dateTime',
+  disablepictureinpicture: 'disablePictureInPicture',
+  disableremoteplayback: 'disableRemotePlayback',
+  enctype: 'encType',
+  enterkeyhint: 'enterKeyHint',
+  fetchpriority: 'fetchPriority',
+  for: 'htmlFor',
+  formaction: 'formAction',
+  formenctype: 'formEncType',
+  formmethod: 'formMethod',
+  formnovalidate: 'formNoValidate',
+  formtarget: 'formTarget',
+  frameborder: 'frameBorder',
+  hreflang: 'hrefLang',
+  'http-equiv': 'httpEquiv',
+  imagesizes: 'imageSizes',
+  imagesrcset: 'imageSrcSet',
+  inputmode: 'inputMode',
+  itemid: 'itemID',
+  itemprop: 'itemProp',
+  itemref: 'itemRef',
+  itemscope: 'itemScope',
+  itemtype: 'itemType',
+  marginheight: 'marginHeight',
+  marginwidth: 'marginWidth',
+  maxlength: 'maxLength',
+  mediagroup: 'mediaGroup',
+  minlength: 'minLength',
+  nomodule: 'noModule',
+  novalidate: 'noValidate',
+  playsinline: 'playsInline',
+  popovertarget: 'popoverTarget',
+  popovertargetaction: 'popoverTargetAction',
+  radiogroup: 'radioGroup',
+  readonly: 'readOnly',
+  referrerpolicy: 'referrerPolicy',
   rowspan: 'rowSpan',
   spellcheck: 'spellCheck',
-  novalidate: 'noValidate',
-  contenteditable: 'contentEditable',
+  srcdoc: 'srcDoc',
+  srclang: 'srcLang',
+  srcset: 'srcSet',
+  tabindex: 'tabIndex',
+  usemap: 'useMap',
 };
 
 /** An attribute's name as React takes it on that tag. */
@@ -213,8 +273,11 @@ export function expressions(component: IrComponent): Expression[] {
       if (node.kind === 'element' || node.kind === 'component') {
         bound(node, loops);
         walk(node.children, loops);
-      } else if (node.kind === 'value' || node.kind === 'outlet') read(node.expr);
-      else if (node.kind === 'if')
+      } else if (node.kind === 'value') read(node.expr);
+      else if (node.kind === 'outlet') {
+        read(node.expr);
+        if (node.context !== undefined) read(node.context);
+      } else if (node.kind === 'if')
         for (const branch of node.branches) {
           if (branch.test !== null) read(branch.test);
           walk(branch.children, loops);
@@ -258,7 +321,9 @@ export function each(expr: IrExpr, visit: (expr: IrExpr) => void): void {
     each(expr.test, visit);
     each(expr.yes, visit);
     each(expr.no, visit);
-  }
+  } else if (expr.kind === 'object')
+    for (const value of [...(expr.spreads ?? []), ...Object.values(expr.entries ?? {})])
+      each(value, visit);
 }
 
 export type OpenMember = { called: boolean; rest?: Rest };
@@ -293,6 +358,14 @@ export function openMembers(component: IrComponent): Map<string, OpenMember> {
 export const callKey = (member: string, args: readonly unknown[]): string =>
   `${member}(${args.map((arg) => JSON.stringify(arg)).join(', ')})`;
 
+/**
+ * The name the calls kept of a member are given under, when it is called with an argument that is
+ * no literal: `_join(...)`, which no call's name can be. Its value holds each call the package's
+ * own render made, what it returned under its arguments as JSON (`JSON.stringify(args)`).
+ */
+export const CALLS = '(...)';
+export const callsKey = (member: string): string => `${member}${CALLS}`;
+
 /** The open member a name of the values file stands for: a call's name starts with it. */
 export const memberOfKey = (key: string): string => key.split('(')[0] ?? key;
 
@@ -304,7 +377,8 @@ export const inputKey = (component: string, input: string): string => `${compone
 
 /**
  * For each open member the look calls: each set of arguments it is called with, once, in the order
- * read; null for one called with an argument that is no literal, which no set can ask.
+ * read; null for one called with an argument that is no literal, which no set can ask: the run
+ * keeps the calls made of it (`callsKey`).
  */
 export function callSets(component: IrComponent): Map<string, Rest[][] | null> {
   const sets = new Map<string, Rest[][] | null>();

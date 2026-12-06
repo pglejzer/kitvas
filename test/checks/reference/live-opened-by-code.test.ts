@@ -4,7 +4,8 @@
 // the mark; a call that throws is refused with what it threw. A part with no root marked is found in
 // what opening drew: its own element is its original, read on its own instance. An example a service
 // draws is not mounted: the service's method is given the example's text, or a component holding
-// it, and the original is the component's own element in what the service drew, with the holder
+// it, and an empty object for each settings object it requires (one the root does not give is made
+// beside it); the original is the component's own element in what the service drew, with the holder
 // left out. A list whose items hold more than data keeps the fields the view reads of each item,
 // also a list that iterates and is no array, a signal read by calling it. An input a template gives
 // a component it draws is read on that component's instance. An example stands where its code needs
@@ -55,11 +56,6 @@ const OPEN_MARK = 'data-kv-open';
 /** The segment of a field's path that stands for each item of a list. */
 const EACH = '[]';
 
-/** An example as the compiler hands it, with the service that draws it when one does. */
-type Opened = ReferenceExample & {
-  service?: { name: string; from: string; method: string; gives: 'text' | 'content' };
-};
-
 const FROM = OPENERS_ENTRIES[0] ?? '';
 const imported = (...names: string[]): ReferenceExample['imports'] =>
   names.map((name) => ({ name, from: FROM }));
@@ -80,7 +76,7 @@ const PICKER = `<wd-picker #kvOpened ${OPEN_MARK}="open"></wd-picker>`;
 const rooted = (html: string, name: string): string =>
   html.replace('>', ` ${SCOPE_MARK}="${name}">`);
 
-const EXAMPLES: Opened[] = [
+const EXAMPLES: ReferenceExample[] = [
   // Opened by its own method, once its field has registered it.
   {
     key: 'TinyPicker.1',
@@ -110,13 +106,13 @@ const EXAMPLES: Opened[] = [
     reads: [asked('message')],
     service: { name: 'TinyToaster', from: FROM, method: 'show', gives: 'text' },
   },
-  // The toaster is given a component that holds the text: the toast before is gone.
+  // The toaster is given a component that holds the text, and its settings: the toast before is gone.
   {
     key: 'TinyToastShell.1',
     markup: 'Saved',
     imports: imported('TinyToastShell'),
     reads: [asked('shown')],
-    service: { name: 'TinyToaster', from: FROM, method: 'showFrom', gives: 'content' },
+    service: { name: 'TinyToaster', from: FROM, method: 'showFrom', gives: 'content', settings: 1 },
   },
   // At rest: each choice holds a date beside its label.
   {
@@ -348,6 +344,7 @@ function runOnce(): Promise<ReferenceRun> {
         technology: 'angular',
         entries: OPENERS_ENTRIES,
         styles: [FACE_SHEET],
+        providers: [],
         examples: EXAMPLES,
       });
     } finally {

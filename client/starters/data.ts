@@ -1,5 +1,6 @@
 // What a starter reads of a member of the package's instance, as data: JSON values only, a signal
-// read by calling it, and of a value that is no data as a whole only the fields asked of it.
+// read by calling it, and of a value that is no data as a whole only the fields asked of it; and,
+// of a member the view calls with what no read can know, the calls the package's own drawing made.
 
 import type * as Core from '@angular/core';
 import type { ReferenceExample } from '../../src/kit/ports/package-reference.ts';
@@ -79,12 +80,64 @@ function pickedOf(core: typeof Core, value: object, fields: string[][]): unknown
   return picked === NONE && !Array.isArray(value) ? {} : picked;
 }
 
-/** One member of the instance as data; NONE when it is none. */
+/** The calls kept of each watched member of an instance, by member, then by the call's arguments. */
+const kept = new WeakMap<object, Record<string, Record<string, unknown>>>();
+/** Each function that keeps the calls made of a member. */
+const watching = new WeakSet<object>();
+
+/**
+ * Watches on `on` each member whose calls a read asks for (`calls`), before the framework's first
+ * drawing calls it, ahead of any read: a class's prototype before an instance is made, for a
+ * method, the class's own or one it inherits; or an instance made and not drawn yet, for a function
+ * it holds as a field, set as it was made, that no prototype has. Each is covered on `on` by one
+ * that calls it and keeps, for the instance called on, what it returned under its arguments as
+ * JSON, where both are data; a later call with the same arguments replaces the earlier one. One
+ * watched already stays as it is.
+ */
+export function watch(on: unknown, reads: Read[]): void {
+  if (typeof on !== 'object' || on === null) return;
+  for (const { member, calls } of reads) {
+    if (calls !== true) continue;
+    let own: unknown;
+    try {
+      own = Reflect.get(on, member);
+    } catch {
+      // A member that throws when it is read off an instance is no method.
+      continue;
+    }
+    if (typeof own !== 'function' || watching.has(own)) continue;
+    const method = own;
+    const watched = function (this: object, ...args: unknown[]): unknown {
+      const answer: unknown = Reflect.apply(method, this, args);
+      try {
+        const data = dataOf(answer, DEPTH);
+        if (data !== NONE && dataOf(args, DEPTH) !== NONE) {
+          const held = kept.get(this) ?? {};
+          kept.set(this, held);
+          const made = held[member] ?? {};
+          held[member] = made;
+          made[JSON.stringify(args)] = data;
+        }
+      } catch {
+        // A call whose arguments or answer throw when they are read is no data.
+      }
+      return answer;
+    };
+    watching.add(watched);
+    Reflect.defineProperty(on, member, { value: watched, writable: true, configurable: true });
+  }
+}
+
+/**
+ * One member of the instance as data; NONE when it is none. One whose calls are asked (`calls`) is
+ * the calls kept of it on this instance (`watch`).
+ */
 export function memberOf(
   core: typeof Core,
   instance: object,
-  { member, fields, args }: Read,
+  { member, fields, args, calls }: Read,
 ): unknown {
+  if (calls) return kept.get(instance)?.[member] ?? NONE;
   try {
     let value: unknown = Reflect.get(instance, member);
     if (args !== null) {

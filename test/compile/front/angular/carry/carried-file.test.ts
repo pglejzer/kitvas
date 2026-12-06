@@ -11,7 +11,7 @@ const BRANCH = { name: 'TinyBranch', path: 'components/carried/wd-grove/wd-grove
 // holds the items its parts are drawn for.
 test('the carried file of a component that draws a part for each item of a list names the input the list is given by', () => {
   const text = carriedText(BRANCH, [], [], 'buds');
-  assert.match(text, /^export default \{ make: \(\) => new Made\(\), .*, items: "buds" \};$/m);
+  assert.match(text, /^export default \{ type: Made, .*, items: "buds" \};$/m);
 });
 
 test('the carried file of any other component names none', () => {

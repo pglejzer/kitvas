@@ -11,7 +11,7 @@
 // that asks for that place as it starts) is made there, inside the copy; until its code draws
 // something, the outlet draws what the copy is given to draw there. A place of a class whose copy's
 // view has no outlet shows nothing. Part of the runtime's one script: `started`, `run`, `viewed`,
-// `queriesOf`, `kept`, `later`, `changed`, `isClass`, `PARENTS`, `TEMPLATE` and React's functions
+// `queriesOf`, `fill`, `kept`, `later`, `changed`, `isClass`, `PARENTS`, `TEMPLATE` and React's functions
 // are the runtime's.
 
 /** The templates' part of the class runtime's script. */
@@ -36,8 +36,8 @@ function Drawn({ of }) {
 
 /** Gives each first view query of the holder's class that asks for the framework's template the template of its copy's view. */
 function templated(holder) {
-  for (const { propertyName, first, predicate } of queriesOf(holder.instance, '$viewQueries'))
-    if (first && predicate === TEMPLATE) holder.instance[propertyName] = createElement(Drawn, { of: holder });
+  for (const query of queriesOf(holder.instance, '$viewQueries'))
+    if (query.first && query.predicate === TEMPLATE) fill(holder.instance, query, createElement(Drawn, { of: holder }));
 }
 
 /** The template the holder's class stands on, which it asked for as it started: its copy is a part on a template. */
@@ -95,7 +95,7 @@ function placeOf() {
 function outletOf(owner) {
   for (const { first, predicate } of queriesOf(owner.instance, '$viewQueries')) {
     if (!first || typeof predicate !== 'function' || !isClass(predicate)) continue;
-    const holder = started({ ...owner.carried, make: () => new predicate() }, null, {}, changed, owner.line);
+    const holder = started({ ...owner.carried, type: predicate }, null, {}, changed, owner.line);
     if (holder.instance !== null && holder.place !== null) return holder;
   }
   return null;

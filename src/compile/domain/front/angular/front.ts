@@ -7,11 +7,18 @@ import type { Ir, IrComponent, IrOpen } from '../../ir.ts';
 import { type Head, headsOf, stylesHost } from '../../owners.ts';
 import { type Alternative, alternatives, fit } from '../../selector.ts';
 import type { AngularParser, PackageSource } from '../../source.ts';
+import { templateSlots, unasked } from './asked.ts';
 import { openedByCode } from './by-code.ts';
 import { carriedOf } from './carry/carry.ts';
 import { definitionOf, pattern } from './members.ts';
 import { newReading, type Tools } from './names.ts';
-import { type Declared, holdsDeclarations, isSheet, readPackage } from './read-package.ts';
+import {
+  type Declared,
+  type DeclaredService,
+  holdsDeclarations,
+  isSheet,
+  readPackage,
+} from './read-package.ts';
 import { readSheets } from './sheets.ts';
 import { attributesAtRest, standOf } from './stand.ts';
 import { type Matchers, readHost, readTemplate } from './template.ts';
@@ -32,6 +39,8 @@ type Context = {
    * what opens a part, and the types of the members its stand gives.
    */
   triggers: { drawn: Declared[]; declarations: Declarations };
+  /** The classes others inject that the package offers: a stand names those the run must give. */
+  services: readonly DeclaredService[];
 };
 
 /**
@@ -53,7 +62,8 @@ const byAttributes = (one: Alternative, tag: string, has: ReadonlySet<string>): 
 
 /**
  * What the package's selectors make of an element: its components, and the directives on it.
- * `drawn`: the package's own declarations; `directives` its bases' too.
+ * `drawn`: the package's own declarations, then its bases' components; `directives` its bases'
+ * too.
  */
 function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
   const components = drawn.filter((one) => one.kind === 'component');
@@ -65,11 +75,13 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
     );
   };
   return {
-    // The component whose alternative asks the most of the element wins.
-    componentOf: (tag, attributes) => {
+    // The component whose alternative asks the most of the element wins, the first on a tie (the
+    // package's own before a base's); one that asks another value of an attribute the template
+    // writes plainly is not the element's.
+    componentOf: (tag, attributes, held) => {
       let best: { name: string; weight: number } | null = null;
       for (const declared of components) {
-        const weight = fit(declared.selector, tag, attributes, []);
+        const weight = fit(declared.selector, tag, attributes, [], held);
         if (weight > (best?.weight ?? 0)) best = { name: declared.className, weight };
       }
       return best?.name ?? null;
@@ -87,8 +99,32 @@ function matchersOf(drawn: Declared[], directives: Declared[]): Matchers {
       }
       return null;
     },
-    directivesOf: (tag, attributes) =>
-      matching(tag, attributes).map((declared) => declared.className),
+    directiveOutput: (tag, attributes, name) => {
+      for (const declared of matching(tag, attributes)) {
+        const output = declared.outputs.find((one) => one.source === name);
+        if (output !== undefined) return { directive: declared.className, member: output.name };
+      }
+      return null;
+    },
+    // A directive's host directives stand on its element after it, given nothing: the class runtime
+    // makes them with it, and its mark finds them made.
+    directivesOf: (tag, attributes, plain) =>
+      Object.fromEntries(
+        matching(tag, attributes).flatMap((declared) => [
+          [
+            declared.className,
+            Object.fromEntries(
+              declared.inputs
+                .filter((input) => Object.hasOwn(plain, input.source))
+                .map(
+                  (input) =>
+                    [input.name, { kind: 'literal', value: plain[input.source] ?? '' }] as const,
+                ),
+            ),
+          ] as const,
+          ...declared.hostDirectives.map((name) => [name, {}] as const),
+        ]),
+      ),
     outlet: (tag, name) => matching(tag, [name]).some((declared) => declared.viewContainer),
     hostOf: (tag, attributes) => {
       const found = matching(tag, attributes);
@@ -134,11 +170,14 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
   const own = (name: string): boolean => declared.inputs.some((input) => input.name === name);
   const unlessInput = (values: Record<string, string>): Map<string, string> =>
     new Map(Object.entries(values).filter(([name]) => !own(name)));
+  // A directive draws nothing: only a component's view draws the templates its user gives.
+  const templates = declared.template === null ? [] : templateSlots(declared);
   const members = {
     props: new Map(declared.inputs.map((input) => [input.name, input.signal] as const)),
     events: new Set(declared.outputs.map((output) => output.name)),
     constants: unlessInput(declared.constants),
     states: unlessInput(declared.states),
+    templates: new Map(templates.map(({ member, slot }) => [member, slot.name])),
     returns: new Map(Object.entries(declared.returns)),
     holds: attributesAtRest(declared, tags),
   };
@@ -161,7 +200,7 @@ function readOf(context: Context, declared: Declared, tags: string[]): Read {
       : readTemplate(declared.template, reading, context.matchers);
   return {
     ...onHost,
-    slots: read.slots,
+    slots: [...read.slots, ...templates.map(({ slot }) => slot)],
     template: read.nodes,
     open: reading.open,
     counts: { parts: reading.parts, written: reading.written },
@@ -174,7 +213,11 @@ function componentOf(context: Context, declared: Declared): IrComponent {
   const list = alternatives(declared.selector);
   // The framework's template is never an element of the page: a directive on it has no tag.
   const tags = list.flatMap(({ tag }) => (tag === null || tag === 'ng-template' ? [] : [tag]));
-  const host = [...new Set(tags)];
+  // A template that writes its elements in the SVG namespace (`<svg:path>`) with no `svg` of its
+  // own is drawn inside its host, which is then an `svg`, whatever the selector names.
+  const template = declared.template ?? '';
+  const inSvg = tags.length === 0 && /<svg:\w/.test(template) && !/<svg[\s/>]/.test(template);
+  const host = inSvg ? ['svg'] : [...new Set(tags)];
   const read = readOf(context, declared, host);
   const made: IrComponent = {
     name: declared.className,
@@ -188,6 +231,13 @@ function componentOf(context: Context, declared: Declared): IrComponent {
       attributes: declared.host.attributes,
       bound: read.bound,
       listeners: read.listeners,
+      ...(declared.hostDirectives.length === 0
+        ? {}
+        : {
+            directives: Object.fromEntries(
+              declared.hostDirectives.map((one) => [one, {}] as const),
+            ),
+          }),
     },
     props: declared.inputs.map(({ name, source, kind, initial }) => ({
       name,
@@ -215,6 +265,7 @@ function componentOf(context: Context, declared: Declared): IrComponent {
       new Set(read.open.map((one) => one.name)),
       context.tools,
       read.slots,
+      context.services,
     ),
   };
   if (!read.parts) return made;
@@ -224,26 +275,55 @@ function componentOf(context: Context, declared: Declared): IrComponent {
 }
 
 /**
- * The package as the IR: its components, its sheets (and its bases' its code loads), and the base
- * classes it skips.
+ * The package as the IR: its components (and its bases' its templates draw), its sheets (and its
+ * bases' its code loads), and what it skips: the base classes, and the marks on templates nothing
+ * of it draws (`unasked`).
  */
 function ir(input: FrontInput, parser: AngularParser): Ir {
   const pkg = readPackage(input.source, input.bases);
   const sheets = [...pkg.declared.filter(isSheet), ...pkg.loads];
-  const drawn = pkg.declared.filter((one) => one.selector !== '' && !isSheet(one));
+  const drawn = pkg.declared.filter(
+    (one) => one.selector !== '' && !isSheet(one) && !unasked(one, pkg.declared),
+  );
   const directives = [...pkg.declared, ...pkg.based].filter(
     (one) => one.kind === 'directive' && one.selector !== '',
   );
+  const offered = pkg.based.filter(
+    (one) => one.kind === 'component' && one.selector !== '' && !isSheet(one),
+  );
+  const matchers = matchersOf([...drawn, ...offered], directives);
+  // The components the templates read draw, by name.
+  const named = new Set<string>();
   const context: Context = {
     tools: { parser, registry: new parser.DomElementSchemaRegistry() },
     shared: sheets.flatMap((one) => one.styles),
     drawn: drawn.map((declared) => ({ declared, heads: headsOf(declared.styles.join('\n')) })),
-    matchers: matchersOf(drawn, directives),
+    matchers: {
+      ...matchers,
+      componentOf: (tag, attributes, held) => {
+        const name = matchers.componentOf(tag, attributes, held);
+        if (name !== null) named.add(name);
+        return name;
+      },
+    },
     triggers: { drawn, declarations: declarationsOf(pkg.types) },
+    services: pkg.services,
   };
   const made = drawn.map((one) => componentOf(context, one));
-  const byCode = openedByCode(made, drawn, pkg.services, context.triggers.declarations);
-  // The package's own class code answers each open member it can in the copies.
+  // Each base's component a template read draws, its own template read in turn: a part of the
+  // kit, which the package does not offer.
+  const parts: IrComponent[] = [];
+  const next = (): Declared | undefined =>
+    offered.find(
+      (one) => named.has(one.className) && !parts.some((part) => part.name === one.className),
+    );
+  for (let one = next(); one !== undefined; one = next())
+    parts.push({ ...componentOf(context, one), exported: false });
+  const byCode = [
+    ...openedByCode(made, drawn, pkg.services, context.triggers.declarations),
+    ...parts,
+  ];
+  // The package's own class code, and its bases', answers each open member it can in the copies.
   const carried = carriedOf([input.source, ...input.bases], byCode);
   return {
     source: { package: pkg.name, version: pkg.version },
@@ -251,9 +331,17 @@ function ir(input: FrontInput, parser: AngularParser): Ir {
     entries: pkg.entries,
     components: carried.components,
     sheets: sheets.map((one) => ({ name: one.className, css: one.styles.join('\n') })),
-    skipped: pkg.declared
-      .filter((one) => one.selector === '' && !isSheet(one))
-      .map((one) => ({ name: one.className, why: 'a base class with no selector' })),
+    skipped: [
+      ...pkg.declared
+        .filter((one) => one.selector === '' && !isSheet(one))
+        .map((one) => ({ name: one.className, why: 'a base class with no selector' })),
+      ...pkg.declared
+        .filter((one) => unasked(one, pkg.declared))
+        .map((one) => ({
+          name: one.className,
+          why: 'a mark on a template that nothing of the package asks for',
+        })),
+    ],
     ...(carried.files.length === 0 ? {} : { carried: carried.files }),
   };
 }

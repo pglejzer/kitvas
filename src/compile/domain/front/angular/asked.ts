@@ -1,6 +1,8 @@
 // What a declaration of the package gives and what its content queries ask for, read from the
-// declarations alone: a definition, the column a container draws rows of cells from, and the part
-// that stands in place of that column. Shared by where a part stands (`stand.ts`) and what its class
+// declarations alone: a definition, the column a container draws rows of cells from, the part that
+// stands in place of that column, the named template a container draws what it holds from, and the
+// slots of the templates its user gives by name.
+// Shared by where a part stands (`stand.ts`) and what its class
 // throws without when it starts (`starts.ts`).
 
 import type { IrComponent } from '../../ir.ts';
@@ -14,6 +16,17 @@ export const onTemplate = (declared: Declared): boolean =>
 /** True when `one` gives what `name` asks for: it is that class, extends it, or provides it. */
 export const gives = (one: Declared, name: string): boolean =>
   one.className === name || one.base === name || one.provides.includes(name);
+
+/**
+ * True when `declared` is a mark on a template (`onTemplate`) that draws nothing where it stands
+ * and that no content query of the package asks for: nothing of the package draws its template.
+ */
+export const unasked = (declared: Declared, all: readonly Declared[]): boolean =>
+  onTemplate(declared) &&
+  !declared.viewContainer &&
+  !all.some((one) =>
+    one.queries.some(({ predicate }) => predicate !== null && gives(declared, predicate)),
+  );
 
 /** The attribute a selector asks for first (`[wdRowDef]` asks `wdRowDef`); '' when it asks none. */
 export const attributeOf = (selector: string): string => /\[([\w-]+)/.exec(selector)?.[1] ?? '';
@@ -40,6 +53,61 @@ export const columnOf = (declared: Declared, all: readonly Declared[]): Declared
   askedOf(declared, all).find(
     ({ one }) => !onTemplate(one) && askedOf(one, all).some((cell) => onTemplate(cell.one)),
   )?.one;
+
+/** True when a component draws what its element holds where its template says. */
+export const takesContent = (declared: Declared): boolean =>
+  /<ng-content\b/.test(declared.template ?? '');
+
+/**
+ * The reference name of the template `declared` draws what stands in it from, when it draws nothing
+ * else its element holds: a component that takes no content, none of whose content queries asks for
+ * a declaration of the package, and whose view draws at a template outlet what a content query finds
+ * by a reference name. The name the first such query asks for; null for any other.
+ */
+export function namedOf(declared: Declared, all: readonly Declared[]): string | null {
+  if (declared.kind !== 'component' || takesContent(declared)) return null;
+  if (askedOf(declared, all).length > 0) return null;
+  const template = declared.template ?? '';
+  const drawn = (member: string): boolean =>
+    new RegExp(`\\bngTemplateOutlet\\]?="[^"]*(?<![\\w$])${pattern(member)}(?![\\w$])`).test(
+      template,
+    );
+  return declared.queries.find(({ name, ref }) => ref !== null && drawn(name))?.ref ?? null;
+}
+
+/**
+ * True when `declared`, standing in `container` on the template that one draws what stands in it
+ * from (`namedOf`), draws that template itself: its code reads the container's member that holds
+ * it, so it would draw itself without end.
+ */
+export function drawsItsTemplate(
+  declared: Declared,
+  container: Declared | undefined,
+  all: readonly Declared[],
+): boolean {
+  const ref = container === undefined ? null : namedOf(container, all);
+  const member = container?.queries.find((one) => ref !== null && one.ref === ref)?.name;
+  const code = [...declared.bodies, declared.template ?? ''].join('\n');
+  return member !== undefined && new RegExp(`\\.${pattern(member)}\\b`).test(code);
+}
+
+/**
+ * The slot of each template the user of `declared` marks by a reference name: one for each content
+ * query that keeps the first template of such a name, named for it apart from every input and from
+ * each other, with the member the query fills.
+ */
+export function templateSlots(
+  declared: Declared,
+): { member: string; slot: { name: string; select: null; template: string } }[] {
+  const taken = new Set(declared.inputs.map((input) => input.name.replace(/^_+/, '')));
+  return declared.queries.flatMap(({ name: member, first, ref }) => {
+    if (!first || ref === null) return [];
+    let name = `${ref}Template`;
+    for (let n = 2; taken.has(name); n += 1) name = `${ref}Template${n}`;
+    taken.add(name);
+    return [{ member, slot: { name, select: null, template: ref } }];
+  });
+}
 
 /**
  * For a part whose view holds the column of the container it stands in (`columnOf`), its template

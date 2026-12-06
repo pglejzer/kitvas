@@ -8,6 +8,8 @@ const STAND_INS: Record<string, string> = {
   signal: 'cell',
   isSignal: 'isSignal',
   computed: 'derived',
+  contentChild: 'unfound',
+  viewChild: 'unfound',
   input: 'given',
   model: 'twoWay',
   output: 'sender',
@@ -40,12 +42,14 @@ export const HOOKS = {
 };
 
 /**
- * The framework's values a class reads at their defaults, its zone, which runs what it is given at
+ * The framework's values a class reads at their defaults (its platform a browser), its zone, which runs what it is given at
  * once, inside it or outside, its renderer, asked for or made by its factory, whose listener is the
  * element's own (the window's, the page's or its body's by those names) with the options it is
- * given, what runs after
+ * given and which makes, writes on and puts elements in the page as the page's own methods do,
+ * what runs after
  * the next drawing (a function, or its phases in order, each given what the one before returned)
- * once the drawing is done, a throw ending only that work as the framework's does, two functions
+ * once the drawing is done, a throw ending only that work as the framework's does, an effect after
+ * drawing run so once the class's effects have run, two functions
  * that only pass on, a forward reference, worked out where it is read, and its differs of a list,
  * whose differ reports no change: a copy draws its parts from what it is given, never by its
  * class's code from a list's changes.
@@ -53,10 +57,12 @@ export const HOOKS = {
 const OWN = [
   "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
   "export const LOCALE_ID = new Token('LOCALE_ID', { factory: () => 'en-US' });",
+  "export const PLATFORM_ID = new Token('PLATFORM_ID', { factory: () => 'browser' });",
   "export const NgZone = new Token('NgZone', { factory: () => ({ run: (work) => work(), runOutsideAngular: (work) => work() }) });",
-  "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard, options) => { const at = { window, document, body: document.body }[target] ?? target; at.addEventListener(name, heard, options); return () => at.removeEventListener(name, heard, options); } }) });",
+  "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard, options) => { const at = { window, document, body: document.body }[target] ?? target; at.addEventListener(name, heard, options); return () => at.removeEventListener(name, heard, options); }, createElement: (name, space) => (space ? document.createElementNS(space === 'svg' ? 'http://www.w3.org/2000/svg' : space, name) : document.createElement(name)), createText: (value) => document.createTextNode(value), createComment: (value) => document.createComment(value), appendChild: (parent, child) => parent.appendChild(child), insertBefore: (parent, child, before) => parent.insertBefore(child, before), removeChild: (parent, child) => child.remove(), parentNode: (node) => node.parentNode, nextSibling: (node) => node.nextSibling, setAttribute: (element, name, value) => element.setAttribute(name, value), removeAttribute: (element, name) => element.removeAttribute(name), addClass: (element, name) => element.classList.add(name), removeClass: (element, name) => element.classList.remove(name), setStyle: (element, name, value, flags) => { if (flags) element.style.setProperty(name, value, flags & 1 ? 'important' : ''); else element.style[name] = value; }, removeStyle: (element, name) => element.style.removeProperty(name), setProperty: (element, name, value) => { element[name] = value; }, setValue: (node, value) => { node.nodeValue = value; } }) });",
   "export const RendererFactory2 = new Token('RendererFactory2', { factory: () => ({ createRenderer: () => Renderer2.factory() }) });",
   "export const afterNextRender = (work) => { const later = setTimeout(() => { try { if (typeof work === 'function') return work(); let value; for (const phase of ['earlyRead', 'write', 'mixedReadWrite', 'read']) if (work[phase]) value = work[phase](value); } catch {} }, 0); return { destroy: () => clearTimeout(later) }; };",
+  'export const afterRenderEffect = (work) => after(() => afterNextRender(work));',
   'export const makeEnvironmentProviders = (providers) => providers;',
   'export const forwardRef = (refer) => refer();',
   'export const untracked = (read) => read();',

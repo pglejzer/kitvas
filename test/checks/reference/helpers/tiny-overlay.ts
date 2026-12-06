@@ -7,7 +7,8 @@
 // closed on a click outside it, and its panel holds two options: the package's own code marks an
 // option from a press until it loses focus, writes on it where it lies then and how wide its list
 // is, and draws a tip at the start of the page, in a layer of its own, while the pointer is on it.
-// A trigger takes what it opened off the page as it ends.
+// A trigger takes what it opened off the page as it ends. A sheet its input shows moves its panel
+// to the end of the page as its view starts.
 // Built as `tiny-package.ts` builds its package: the framework's own declarations, the framework
 // linked from kitvas's node_modules.
 
@@ -169,7 +170,29 @@ ${opened('TinyList', 'wd-list', '<div class="wd-list__panel"><button type="butto
 
 ${trigger('TinyListTrigger', '[wdListFor]', ['wdListFor', 'list'], ['click', false], version)}
 
-export { TinyClock, TinyClockField, TinyList, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinyTip, TinyTipTrigger };
+class TinySheet {
+  shown = false;
+  element = inject(ElementRef);
+  ngAfterViewInit() {
+    // As a package that moves what an input shows to the end of the page.
+    if (this.shown) document.body.appendChild(this.element.nativeElement.querySelector('.wd-sheet__panel'));
+  }
+  ${factory('TinySheet', version, 'Component')}
+  static ɵcmp = i0.ɵɵngDeclareComponent({
+    minVersion: '14.0.0',
+    version: '${version}',
+    type: TinySheet,
+    isStandalone: true,
+    selector: 'wd-sheet',
+    inputs: { shown: 'shown' },
+    ngImport: i0,
+    template: '<div class="wd-sheet__panel"><ng-content></ng-content></div>',
+    isInline: true,
+    encapsulation: i0.ViewEncapsulation.None,
+  });
+}
+
+export { TinyClock, TinyClockField, TinyList, TinyListTrigger, TinyMenu, TinyMenuTrigger, TinySheet, TinyTip, TinyTipTrigger };
 `;
 
 /** The package's files by their path in the project, forward slashes. */

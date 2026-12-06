@@ -22,6 +22,11 @@ export type Members = {
   constants: ReadonlyMap<string, string>;
   /** Fields other lines assign, and content queries: the literal text of their value at rest. */
   states: ReadonlyMap<string, string>;
+  /**
+   * Content queries that keep the first template of a reference name, by member: the slot the
+   * component's user gives that template by.
+   */
+  templates: ReadonlyMap<string, string>;
   /** Members that only return an expression; `call` is false for a getter. */
   returns: ReadonlyMap<string, { expression: string; call: boolean }>;
   /** For each host tag (a `div` when there is none), the attributes its element holds at rest. */
@@ -196,6 +201,8 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     if (read === HOST_TAG) return { kind: 'read', from: 'tag', name: read };
     if (reading.members.props.has(read)) return { kind: 'read', from: 'prop', name: read };
     if (reading.members.events.has(read)) return { kind: 'read', from: 'event', name: read };
+    const slot = reading.members.templates.get(read);
+    if (slot !== undefined) return { kind: 'read', from: 'slot', name: slot };
     const constant = reading.members.constants.get(read);
     // A member that is null standing alone keeps its name: where the copy makes its class, the
     // class's code may hold a value there (an optional inject of what a provider it carries gives).
@@ -220,7 +227,25 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
       // `null`, and `undefined`: a binding of either sets nothing.
       return literal(null);
     }
-    if (node instanceof parser.LiteralMap && node.keys.length === 0) return { kind: 'object' };
+    // `{ key: value }`, a shorthand key reading the name it spells: its values by key, after the
+    // objects it spreads first. One that spreads another after a key, which could overwrite that
+    // key, is not read.
+    if (node instanceof parser.LiteralMap) {
+      if (node.keys.length === 0) return { kind: 'object' };
+      const own = node.keys.findIndex((key) => key.kind === 'property');
+      const ownKeys = own < 0 ? [] : node.keys.slice(own);
+      if (ownKeys.some((key) => key.kind !== 'property')) return unknown(node);
+      const spreads = node.values.slice(0, own < 0 ? node.keys.length : own).map(go);
+      const entries = node.keys.flatMap((key, at): [string, IrExpr][] => {
+        const held = node.values[at];
+        return key.kind === 'property' && held !== undefined ? [[key.key, go(held)]] : [];
+      });
+      return {
+        kind: 'object',
+        ...(entries.length > 0 ? { entries: Object.fromEntries(entries) } : {}),
+        ...(spreads.length > 0 ? { spreads } : {}),
+      };
+    }
     if (node instanceof parser.ParenthesizedExpression) return go(node.expression);
     if (node instanceof parser.NonNullAssert) return go(node.expression);
     if (node instanceof parser.PropertyRead || node instanceof parser.SafePropertyRead) {
@@ -315,7 +340,7 @@ export function toExpr(root: AST, rootSource: string, reading: Reading, use: Use
     }
     // `a(); b()`: the statements of a handler, in order.
     if (node instanceof parser.Chain) return { kind: 'sequence', steps: node.expressions.map(go) };
-    // A pipe, an array literal, an object literal with entries.
+    // A pipe, an array literal.
     return unknown(node);
   };
   return fold(go(ast));
@@ -361,13 +386,19 @@ const literal = (value: Literal['value']): Literal => ({ kind: 'literal', value 
 /**
  * Rule 7: the parts of an expression that read only literals, worked out as the source would at
  * rest: `null?.inert ?? false` is `false`. A member of a missing value is `null`: the source drew,
- * so it was read safely. A member of `{}` is missing. A null worked out from the null of a member
+ * so it was read safely. A member of `{}` is missing, and one of an object with entries is its
+ * entry of that key. A null worked out from the null of a member
  * of the class is a value of its own: it does not keep that member's name.
  */
 function fold(expr: IrExpr): IrExpr {
   if (expr.kind === 'member') {
     const object = fold(expr.object);
-    if (object.kind === 'object') return literal(null);
+    if (object.kind === 'object') {
+      const own = Object.entries(object.entries ?? {}).find(([key]) => key === expr.name);
+      // A key it lacks may come from an object it spreads.
+      if (own === undefined && object.spreads !== undefined) return { ...expr, object };
+      return own?.[1] ?? literal(null);
+    }
     return isLiteral(object) && object.value === null ? literal(null) : { ...expr, object };
   }
   if (expr.kind === 'unary') {

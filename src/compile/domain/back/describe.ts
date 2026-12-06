@@ -2,7 +2,8 @@
 // files of the components its users can reach, as text.
 
 import type { Ir, IrComponent, IrNode, IrOpen, IrState, Rest } from '../ir.ts';
-import { childLists, OPEN_PROP, stateOf } from '../ir.ts';
+import { OPEN_PROP } from '../ir.ts';
+import { childLists, stateOf } from '../ir-walk.ts';
 import { type Head, type Host, headsOf, stylesHost } from '../owners.ts';
 import { literal } from './at-rest.ts';
 import { behaviourOf } from './behaviour.ts';

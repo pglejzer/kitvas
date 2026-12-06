@@ -259,6 +259,7 @@ function memberText(text: string, member: Member, chain: Shaped[], derived: bool
 const PROVIDERS = /\bproviders\s*:\s*\[/u;
 const QUERIES = /\bqueries\s*:\s*\[/u;
 const VIEW_QUERIES = /\bviewQueries\s*:\s*\[/u;
+const HOST_DIRECTIVES = /\bhostDirectives\s*:\s*\[/u;
 
 /** The lists of the framework's own static declaration of a class a copy keeps, by their name. */
 const KEPT_LISTS = [
@@ -281,13 +282,18 @@ function listAt(code: string, list: RegExp, from: number, to: number): Span | nu
  * it, each worked out when the runtime asks: the providers it lists (`$providers`), for a part
  * drawn inside the copy that asks for one, its content queries (`$queries`), which the runtime
  * gives the copies drawn inside it, and its view queries (`$viewQueries`), which it gives what the
- * copy's own view draws; nothing of a list it lacks.
+ * copy's own view draws; nothing of a list it lacks. And the classes the framework makes on its
+ * host with it (`$hostDirectives`), by their own names, which its module imports as well.
  */
 function declaredOf(text: string, code: string, span: Span): string {
-  return KEPT_LISTS.flatMap(({ list, as }) => {
-    const at = listAt(code, list, span.start, span.end);
-    return at === null ? [] : [`static ${as} = () => (${text.slice(at.start, at.end)});`];
-  }).join(' ');
+  const hosted = namedBy(code, text, span, [HOST_DIRECTIVES], 'directive');
+  return [
+    ...KEPT_LISTS.flatMap(({ list, as }) => {
+      const at = listAt(code, list, span.start, span.end);
+      return at === null ? [] : [`static ${as} = () => (${text.slice(at.start, at.end)});`];
+    }),
+    ...(hosted.length === 0 ? [] : [`static $hostDirectives = () => [${hosted.join(', ')}];`]),
+  ].join(' ');
 }
 
 /**

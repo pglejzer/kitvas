@@ -87,6 +87,7 @@ function runOnce(): Promise<ReferenceRun> {
         technology: 'angular',
         entries: PANELS_ENTRIES,
         styles: [],
+        providers: [],
         examples: EXAMPLES,
       });
     } finally {

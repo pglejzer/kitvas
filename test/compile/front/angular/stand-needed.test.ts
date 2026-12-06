@@ -6,7 +6,8 @@
 // holds the directive that gives the first match of a content query its start throws without, read
 // through a getter or a method, and through a function of its module that throws. An input it needs
 // whose declared type is a component of the package names that component. A directive that takes
-// the template it stands on stands in the declaration whose content query asks for it. A member the
+// the template it stands on stands in the declaration whose content query asks for it; one nothing
+// asks for is skipped. A member the
 // part it hands itself to throws without as it starts is one it throws without, and a part that
 // part asks for in a list it throws without stands beside its other forms. The packages are
 // invented.
@@ -323,6 +324,8 @@ test('an input the start throws without, or one the declaration requires, names 
   assert.deepEqual(standOf('TinyNav').refers, { panel: 'TinyNavPanel' });
   // A required text takes no component.
   assert.deepEqual(standOf('TinyClockToggle').refers, { clock: 'TinyClock' });
+  // Failed while a required text had no value: the framework threw as the class read it.
+  assert.deepEqual(standOf('TinyClockToggle').starts, { label: "'a'" });
   // A component of the package is no value to start with.
   assert.equal(Object.hasOwn(standOf('TinyNav'), 'starts'), false);
   assert.equal(Object.hasOwn(standOf('TinyNavPanel'), 'refers'), false);
@@ -338,10 +341,13 @@ test('a directive that takes its template stands on one, in the declaration whos
   // Asked for by its class, and by a token it provides.
   assert.equal(standOf('TinyStepLabel').inside, 'TinyStep');
   assert.equal(standOf('TinyTabLabel').inside, 'TinyTab');
-  for (const name of ['TinyStepLabel', 'TinyTabLabel', 'TinyRowDef'])
+  for (const name of ['TinyStepLabel', 'TinyTabLabel'])
     assert.equal(standOf(name).template, true, name);
-  // One nothing asks for stands on a template alone.
-  assert.equal(standOf('TinyRowDef').inside, null);
+  // One nothing asks for draws nothing: it is skipped (`front.test.ts`).
+  assert.equal(
+    IR.components.some((one) => one.name === 'TinyRowDef'),
+    false,
+  );
   // A component never stands on a template.
   assert.equal(Object.hasOwn(standOf('TinyStep'), 'template'), false);
 });

@@ -1,11 +1,13 @@
 // An expression read at rest, for an original: a prop from the example's values or its first value
 // (the tag's, where it has one by the tag), a local, the host's tag, and an open member from the
 // values file. A part whose value would be a guess throws `NotCompared` with the reason; a part no
-// value can make readable, `NeverCompared`.
+// value can make readable, `NeverCompared`. And the items an example gives a list the view
+// iterates that holds nothing at rest (`itemsOf`).
 
-import type { IrComponent, IrExpr } from '../ir.ts';
+import type { IrComponent, IrExpr, IrNode } from '../ir.ts';
+import { childLists } from '../ir-walk.ts';
 import { stringOf } from '../string-literal.ts';
-import { callKey, callSets } from './names.ts';
+import { callKey, callSets, each, label } from './names.ts';
 
 /** A part of an example whose value would be a guess: the example has no original. */
 export class NotCompared extends Error {}
@@ -31,13 +33,15 @@ export type Scope = {
 
 /**
  * A prop's first value, from its text in the source: a string's escapes read as the source does. A
- * block comment before it (the note a default the package's render measured has) is no part of it.
+ * block comment before it (the note a default the package's render measured has) is no part of it;
+ * an object that render measured is written as data.
  */
 export function literal(text: string | null): unknown {
   if (text === null) return undefined;
   const bare = text.replace(/^\/\*[\s\S]*?\*\/\s*/, '');
   if (bare === 'true' || bare === 'false') return bare === 'true';
   if (bare === 'null') return null;
+  if (bare.startsWith('{')) return JSON.parse(bare);
   return /^-?\d/.test(bare) ? Number(bare) : (stringOf(bare) ?? bare);
 }
 
@@ -159,6 +163,8 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
     if (expr.from === 'local') return scope.locals[expr.name];
     if (expr.from === 'event') return undefined;
     if (expr.from === 'tag') return tag;
+    // A template its user gives: an example at rest gives none.
+    if (expr.from === 'slot') return null;
     if (expr.from === 'open') return expr.rest === undefined ? member(scope, expr.name) : expr.rest;
     if (expr.name in scope.filled.values) return scope.filled.values[expr.name];
     const prop = scope.component.props.find((one) => one.name === expr.name);
@@ -196,6 +202,84 @@ export function valueAtRest(scope: Scope, expr: IrExpr): unknown {
     return valueAtRest(scope, valueAtRest(scope, expr.test) ? expr.yes : expr.no);
   if (expr.kind === 'binary') return binary(scope, expr);
   if (expr.kind === 'call') return call(scope, expr);
-  if (expr.kind === 'object') return {};
+  if (expr.kind === 'object')
+    return Object.assign(
+      {},
+      ...(expr.spreads ?? []).map((one) => valueAtRest(scope, one)),
+      Object.fromEntries(
+        Object.entries(expr.entries ?? {}).map(([name, value]) => [
+          name,
+          valueAtRest(scope, value),
+        ]),
+      ),
+    );
   throw new NotCompared(`not read: ${expr.source.slice(0, 60)}`);
+}
+
+/** An item of a list an example gives: a text, or an object holding a text in each member. */
+type Item = string | Record<string, string>;
+
+/** The members of the loop's item `item` that `nodes` draw as text, in a value they show. */
+function textsOf(nodes: IrNode[], item: string, into: Set<string>): Set<string> {
+  for (const node of nodes) {
+    if (node.kind === 'value')
+      each(node.expr, (inner) => {
+        if (inner.kind !== 'member') return;
+        const { object } = inner;
+        if (object.kind === 'read' && object.from === 'local' && object.name === item)
+          into.add(inner.name);
+      });
+    for (const children of childLists(node)) textsOf(children, item, into);
+  }
+  return into;
+}
+
+/** Whether a loop in `nodes` iterates the loop's item `item` itself. */
+function iteratesItem(nodes: IrNode[], item: string): boolean {
+  return nodes.some(
+    (node) =>
+      (node.kind === 'for' &&
+        node.of.kind === 'read' &&
+        node.of.from === 'local' &&
+        node.of.name === item) ||
+      childLists(node).some((children) => iteratesItem(children, item)),
+  );
+}
+
+/**
+ * The items an example gives each prop that holds nothing at rest and that a loop of the view
+ * iterates, drawing nothing for an empty list, as an application gives its list: three, the
+ * component's name numbered. Each is an object holding its text in each member the loop draws as
+ * text, or the text itself where it draws none. Any other member is left out: a flag left out
+ * reads as off, as an application leaves it. A list whose items a loop inside it iterates is given
+ * none: its items are lists, whose shape is a guess.
+ */
+export function itemsOf(component: IrComponent): Record<string, Item[]> {
+  const items: Record<string, Item[]> = {};
+  const visit = (nodes: IrNode[]): void => {
+    for (const node of nodes) {
+      const of = node.kind === 'for' ? node.of : null;
+      const name = of?.kind === 'read' && of.from === 'prop' ? of.name : null;
+      const empty = component.props.some((one) => one.name === name && one.initial === null);
+      // A loop that draws something for an empty list has a look at rest of its own.
+      if (
+        node.kind === 'for' &&
+        node.empty.length === 0 &&
+        name !== null &&
+        empty &&
+        !iteratesItem(node.children, node.item)
+      ) {
+        const members = [...textsOf(node.children, node.item, new Set())];
+        items[name] = [1, 2, 3].map((at) => {
+          const text = `${label(component.name)} ${at}`;
+          return members.length === 0
+            ? text
+            : Object.fromEntries(members.map((member) => [member, text]));
+        });
+      }
+      for (const children of childLists(node)) visit(children);
+    }
+  };
+  visit(component.template);
+  return items;
 }

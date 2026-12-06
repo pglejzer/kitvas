@@ -1,12 +1,13 @@
-// What a class throws without when it starts, and the value its stand gives it: the members the
-// class's start asks for, read from the class's own code and from the method of a part it hands
+// What a class throws without when it starts, the inputs its declaration requires, the inputs it
+// reads through as objects, and the value its stand gives each: the members the class's start asks
+// for, read from the class's own code and from the method of a part it hands
 // itself to, and for an input the simplest value of the type the declaration files say the class
 // reads it as. Read only: nothing of the package runs.
 
 import { gives } from './asked.ts';
 import { balancedAt, definitionOf, pattern } from './members.ts';
 import type { Declared } from './read-package.ts';
-import { type Declarations, memberType } from './trigger.ts';
+import { type Declarations, memberType, unaliased } from './trigger.ts';
 
 /**
  * The hooks the framework calls as a component starts: as its inputs are set, then once its inputs,
@@ -76,11 +77,14 @@ const FIRST = new Map([
   ['string', "''"],
 ]);
 
+/** A type that is one value: a text in quotes with no quote or escape inside, or a number. */
+const LITERAL = /^(?:'[^'"\\]*'|"[^'"\\]*"|-?\d+(?:\.\d+)?)$/;
+
 /**
  * The simplest value of a type, as a script literal: the one of `values` for its kind, an empty
- * list for a list, and for a function one that answers the first value of its answer (`FIRST`);
- * the first member of a union that has one. Null when none has: a class, an interface or an alias
- * may hold anything.
+ * list for a list, a type that is one value as that value (a text in single quotes), and for a
+ * function one that answers the first value of its answer (`FIRST`); the first member of a union
+ * that has one. Null when none has: a class, an interface or an alias may hold anything.
  */
 function simplestOf(type: string, values: ReadonlyMap<string, string>): string | null {
   const answer = answerOf(type);
@@ -91,6 +95,7 @@ function simplestOf(type: string, values: ReadonlyMap<string, string>): string |
   for (const one of unionOf(type)) {
     const value = values.get(one) ?? (LIST.test(one) ? '[]' : undefined);
     if (value !== undefined) return value;
+    if (LITERAL.test(one)) return one.replaceAll('"', () => "'");
   }
   return null;
 }
@@ -203,6 +208,98 @@ export function thrownWithout(declared: Declared, all: readonly Declared[]): str
     }
   }
   return [...asked];
+}
+
+/** A read through members of a value, one after another: `.a`, `?.a`, `["a"]`, `?.["a"]`. */
+const THROUGH = String.raw`((?:\??\.[\w$]+|(?:\?\.)?\[["'][\w$]+["']\])*)`;
+
+/** A read of a value: the members it goes through, and whether it reads the first outright. */
+type Chain = { members: string[]; outright: boolean };
+
+/** Each read by `reader` in `text`, one that reads the value alone too (no members). */
+function chainsOf(text: string, reader: string): Chain[] {
+  return [...text.matchAll(new RegExp(`${reader}${THROUGH}`, 'g'))].map(([, tail = '']) => ({
+    members: [...tail.matchAll(/[\w$]+/g)].map(([member = '']) => member),
+    outright: !tail.startsWith('?'),
+  }));
+}
+
+/** The object literal that holds each path as objects inside each other: `{ node: {} }`. */
+function objectOf(paths: string[][]): string {
+  const keys = [...new Set(paths.flatMap(([first]) => (first === undefined ? [] : [first])))];
+  const held = keys.map((key) => {
+    const inner = paths.filter(([first]) => first === key).map((path) => path.slice(1));
+    return `${key}: ${objectOf(inner)}`;
+  });
+  return held.length === 0 ? '{}' : `{ ${held.join(', ')} }`;
+}
+
+/**
+ * A member declared with nothing: a field declared bare, an input given no first value. It starts
+ * with nothing when no code of the class assigns it either.
+ */
+const NOTHING = String.raw`(?:;| = input\((?:\)|void 0\b|\.\.\.ngDevMode \? \[void 0\b))`;
+
+/**
+ * Each read of the input `name` as the class draws: in its template and host bindings, and in the
+ * expression of each member read there that only returns.
+ */
+function drawnReads(declared: Declared, name: string): Chain[] {
+  const view = [declared.template ?? '', ...Object.values(declared.host.properties)].join('\n');
+  const named = new Set([...view.matchAll(/(?<![\w$.])[\w$]+/g)].map(([one]) => one));
+  const code = [...named].flatMap((one) => declared.returns[one]?.expression ?? []).join('\n');
+  const read = `${pattern(name)}(?:\\(\\))?`;
+  return [...chainsOf(view, `(?<![\\w$.])${read}`), ...chainsOf(code, `\\bthis\\.${read}`)];
+}
+
+/**
+ * Each input the class reads through as an object of objects as it draws, with that object, when
+ * what it holds otherwise throws on those reads: the empty text the framework gives it for the
+ * selector's attribute of its public name (`[wdRow]`), read two members deep; nothing, read a
+ * member deep outright. A read whose holder is read on its own there (tested) throws on neither.
+ * The object holds every member of each read but its last.
+ */
+export function objectsOf(declared: Declared): Record<string, string> {
+  const code = declared.bodies.join('\n');
+  return Object.fromEntries(
+    declared.inputs.flatMap((input): [string, string][] => {
+      const reads = drawnReads(declared, input.name);
+      const tested = (holder: string[]): boolean =>
+        reads.some(({ members }) => members.join('.') === holder.join('.'));
+      const named = new RegExp(`\\[${pattern(input.source)}\\]`).test(declared.selector);
+      const text =
+        named && reads.some(({ members }) => members.length > 1 && !tested(members.slice(0, 1)));
+      const empty =
+        new RegExp(`^[ \\t]*${pattern(input.name)}${NOTHING}`, 'm').test(code) &&
+        !new RegExp(`\\bthis\\.${pattern(input.name)} = `).test(code);
+      const nothing =
+        empty &&
+        !tested([]) &&
+        reads.some(({ members, outright }) => outright && members.length > 0);
+      if (!text && !nothing) return [];
+      return [[input.name, objectOf(reads.map(({ members }) => members.slice(0, -1)))]];
+    }),
+  );
+}
+
+/** A signal input's type, `InputSignal<T>` or `ModelSignal<T>`: what it holds. */
+const SIGNAL = /\b(?:Input|Model)Signal<(.+)>$/;
+
+/**
+ * Each input the declaration of `declared` requires, with the simplest value of the type the class
+ * reads it as (what a signal input holds, an alias as its text): the framework throws when one is
+ * read with no value. One whose type has no simplest value is left out.
+ */
+export function requiredOf(declared: Declared, declarations: Declarations): Record<string, string> {
+  return Object.fromEntries(
+    declared.inputs.flatMap((input): [string, string][] => {
+      const type = input.required ? memberType(declared.className, input.name, declarations) : null;
+      if (type === null) return [];
+      const held = unaliased(SIGNAL.exec(type)?.[1] ?? type, declarations);
+      const value = simplestOf(held, TRUTHY);
+      return value === null ? [] : [[input.name, value]];
+    }),
+  );
 }
 
 /**
