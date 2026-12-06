@@ -92,7 +92,7 @@ test('a view whose carried class leads to carried code that does not parse is le
   const carried = [
     {
       path: 'components/Select.carried.js',
-      text: "import { Select as Made } from './carried/tiny/select.js';\n\nexport default { make: () => new Made() };\n",
+      text: "import { Select as Made } from './carried/tiny/select.js';\n\nexport default { type: Made };\n",
     },
     { path: 'components/carried/tiny/select.js', text: 'class Select {\n' },
   ];

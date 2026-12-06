@@ -20,8 +20,12 @@ export async function compileView(
   ctx: CommandContext,
   id: string,
 ): Promise<KitCompileView> {
-  const { kits, kitWriter, compiler, reference } = deps;
-  const report = await compileKit({ kits, kitWriter, compiler, reference }, id, chosenNames(ctx));
+  const { kits, kitWriter, compiler, reference, projectFiles } = deps;
+  const report = await compileKit(
+    { kits, kitWriter, compiler, reference, projectFiles },
+    id,
+    chosenNames(ctx),
+  );
   return { view: 'compile', id, ...report };
 }
 

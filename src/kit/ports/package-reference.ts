@@ -5,12 +5,21 @@ import type { CompiledMount } from '../../compile/index.ts';
 
 /**
  * One example to mount, under its key (`<Name>.<n>`); `service` only for one a service draws,
- * `held` only for one that may be held, mounted so when alone it draws nothing.
+ * `held` only for one that may be held, mounted so when alone it draws nothing, `provides` only for
+ * one whose classes take a service an application gives.
  */
 export type ReferenceExample = { key: string } & Pick<
   CompiledMount,
-  'markup' | 'imports' | 'reads' | 'service' | 'held'
+  'markup' | 'imports' | 'reads' | 'service' | 'held' | 'provides'
 >;
+
+/**
+ * A call of a provider function of the package that the project's own code makes, as a script can
+ * make it again: `name` is the name the package exports the function under, `imports` the import
+ * statements the call uses (a file of the project by its absolute path), `consts` the constants of
+ * its file it uses, in the file's order, and `call` the call's own text.
+ */
+export type ProviderCall = { name: string; imports: string[]; consts: string[]; call: string };
 
 export type ReferenceRequest = {
   /** Absolute. */
@@ -20,6 +29,8 @@ export type ReferenceRequest = {
   entries: string[];
   /** `source.styles` of the kit, as kit.json has them: the page loads them before the package starts. */
   styles: string[];
+  /** The project's own calls of the package's provider functions: the run makes each as it stands. */
+  providers: ProviderCall[];
   /** Every example of the kit, in the kit's order. */
   examples: ReferenceExample[];
 };
@@ -56,9 +67,7 @@ export type ReferenceDrawn =
   | { key: string; state: 'refused'; why: string };
 
 /** The answer of a run, or why the run did not happen. */
-export type ReferenceRun =
-  | { state: 'ran'; examples: ReferenceDrawn[]; css: string }
-  | { state: 'not-run'; why: string };
+export type ReferenceRun = ({ state: 'ran' } & StartOutput) | { state: 'not-run'; why: string };
 
 export interface PackageReference {
   /** Never throws for an example or for a run that cannot happen: both are answers. */
@@ -67,7 +76,12 @@ export interface PackageReference {
 
 /** What the starter is asked and answers, inside the page. */
 export type StartInput = { examples: ReferenceExample[] };
-export type StartOutput = { examples: ReferenceDrawn[]; css: string };
+/**
+ * `css`: the text of every style element added to the page during the run, as it stood there.
+ * `written`: of those, in page order, the text of each the package's own code wrote, none of them
+ * a sheet the framework added for a component.
+ */
+export type StartOutput = { examples: ReferenceDrawn[]; css: string; written: string[] };
 
 /**
  * What a starter answers once every example stands at rest, before it opens any (ADR 0129): the

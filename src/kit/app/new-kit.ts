@@ -234,8 +234,11 @@ export async function newCompiledKit(
         ? Promise.resolve(compiled)
         : deps.compiler.compile(project, pkg, values, drawn),
   };
-  const { kits, kitWriter, reference } = deps;
-  const report = await compileKit({ kits, kitWriter, compiler: once, reference }, id);
+  const { kits, kitWriter, reference, files } = deps;
+  const report = await compileKit(
+    { kits, kitWriter, compiler: once, reference, projectFiles: () => files },
+    id,
+  );
   return {
     id,
     path: join(deps.kitsDir, id),

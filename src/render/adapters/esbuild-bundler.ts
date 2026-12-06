@@ -18,6 +18,8 @@ import {
 import type { BuildError } from '../domain/report.ts';
 import type { BundleInput, BundleOutput, Bundler } from '../ports/bundler.ts';
 import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
+import { missingPackagePlugin } from './missing-package.ts';
+import { realPath } from './real-path.ts';
 import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
 import { draftPartPlugin, vendorSource } from './vendor-part.ts';
@@ -177,7 +179,9 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
         stdin: {
           contents: entry.source,
           sourcefile: entry.name,
-          resolveDir: workingDir,
+          // In the system's own spelling, as esbuild takes the working folder: from a linked one
+          // the entry's name would climb out of it and match no element id.
+          resolveDir: realPath(workingDir),
           loader: 'tsx',
         },
         bundle: true,
@@ -193,7 +197,11 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
           ...reactDirs(project),
         },
         loader: LOADERS,
-        plugins: sass ? [...plugins, scssPlugin({ compile: sass, lookup, workingDir })] : plugins,
+        plugins: [
+          ...plugins,
+          ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
+          missingPackagePlugin(),
+        ],
         define: defineFor(project),
         ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
         logLevel: 'silent',

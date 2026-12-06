@@ -20,7 +20,7 @@ import {
 } from '../../../src/compile/index.ts';
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
-import type { CompileKitDeps } from '../../../src/kit/app/compile-kit.ts';
+import type { CompileWriteDeps } from '../../../src/kit/app/compile-kit.ts';
 import type { KitCompiled } from '../../../src/kit/domain/compiled-entry.ts';
 import {
   exampleKey,
@@ -485,7 +485,13 @@ export const compileDeps = (
   compiler: KitCompiler,
   kitWriter: KitWriter = createFolderKitWriter(projectKitsDir(project)),
   reference?: PackageReference,
-): CompileKitDeps => ({ kits: layeredStore(project), kitWriter, compiler, reference });
+): CompileWriteDeps => ({
+  kits: layeredStore(project),
+  kitWriter,
+  compiler,
+  reference,
+  projectFiles: createProjectFiles,
+});
 
 /** The style text the fake package's framework puts in the page. */
 export const PACKAGE_CSS = '.pkg-button { color: #0b57d0; }\n';
@@ -515,7 +521,7 @@ export function drawAll(compiled: Compiled, refused: Record<string, string> = {}
       ? { key, state: 'drawn', html: drawnHtml(name, title), values: {} }
       : { key, state: 'refused', why };
   });
-  return { state: 'ran', examples, css: PACKAGE_CSS };
+  return { state: 'ran', examples, css: PACKAGE_CSS, written: [] };
 }
 
 /** A package reference that hands out `runs` one call each, the last one again for every later call. */

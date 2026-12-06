@@ -22,7 +22,7 @@ function kit(): KitCompiled {
 }
 
 test('the request hands the run the service that draws an example, beside its markup', () => {
-  const [first] = requestOf(kit(), PROJECT, []).examples;
+  const [first] = requestOf(kit(), PROJECT, [], []).examples;
   assert.equal(first?.markup, 'Toast');
   assert.deepEqual(first === undefined ? undefined : Reflect.get(first, 'service'), SERVICE);
 });

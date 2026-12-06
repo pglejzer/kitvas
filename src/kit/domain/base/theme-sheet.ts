@@ -5,7 +5,8 @@ export type ThemeProperty = { name: string; value: string };
 
 const COMMENT = /\/\*[\s\S]*?\*\//g;
 const RULE = /([^{}]*)\{([^{}]*)\}/g;
-const ROOTS = new Set(['html', ':root', 'body']);
+/** `:host` is the root of a shadow tree: a sheet written for both names it beside the page's root. */
+const ROOTS = new Set(['html', ':root', 'body', ':host']);
 const PROPERTY = /^--[A-Za-z0-9_-]+$/;
 
 /**
@@ -39,7 +40,8 @@ export function splitTop(text: string, at: RegExp): string[] {
 /**
  * The custom properties of a theme sheet in the order it sets them, a property set twice with its
  * last value; `undefined` for a sheet that is not one: any rule for something other than `html`,
- * `:root` or `body`, any declaration that is no custom property, any at-rule, or no property at all.
+ * `:root`, `body` or `:host`, any declaration that is no custom property, any at-rule, or no
+ * property at all.
  */
 export function themeProperties(css: string): ThemeProperty[] | undefined {
   const text = css.replace(COMMENT, () => '');

@@ -1,6 +1,6 @@
 # 0126. A compiled kit's base comes from the package's theme sheet
 
-Date: 2026-12-04. Status: accepted. Builds on ADR 0112. Plan 45.
+Date: 2026-12-04. Status: accepted, changed in part by ADR 0137. Builds on ADR 0112. Plan 45.
 
 ## Context
 

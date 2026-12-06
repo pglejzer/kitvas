@@ -1,11 +1,12 @@
 // Use case: the base of a package kit, written by `kit new` itself before it compiles: the
 // package's theme sheet in the styles, its custom properties as tokens that follow it, the sheets
 // of the project's packages that load its fonts, and the page sheet. A package with no theme sheet
-// gets no base. `kit compile` never touches it.
+// gets no base here: `kit compile` gives it the one its code wrote into the page of its own run
+// (`writtenBase`), and never touches a base the kit has.
 
 import { fontSheets, type StyleFile } from '../domain/base/font-sheets.ts';
 import { themeProperties } from '../domain/base/theme-sheet.ts';
-import { themeBase } from '../domain/base/theme-tokens.ts';
+import { type ThemeBase, themeBase } from '../domain/base/theme-tokens.ts';
 import type { Kit } from '../domain/contract.ts';
 import { isPackageSpecifier, packageOf } from '../domain/sources.ts';
 import type { TextFile } from '../ports/kit-writer.ts';
@@ -30,9 +31,34 @@ export type PackageBase = {
   cssVars: { prefix: string; map: string } | undefined;
 };
 
-const PAGE = 'styles/page.css';
+export const PAGE = 'styles/page.css';
 const MAP = 'json/css-var-map.json';
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
+
+/**
+ * A theme's base in the kit folder: the token file, the map and the page sheet, and what kit.json
+ * says of the map.
+ */
+export type BaseFiles = { files: TextFile[]; cssVars: { prefix: string; map: string } };
+
+export const baseFiles = (base: ThemeBase): BaseFiles => ({
+  files: [
+    { path: EMPTY_TOKENS.path, text: json(base.tokens) },
+    { path: MAP, text: json(base.map) },
+    { path: PAGE, text: base.page },
+  ],
+  cssVars: { prefix: base.prefix, map: MAP },
+});
+
+/**
+ * The base of the sheets a package's own code wrote into the page (`written`, in page order): the
+ * custom properties of each of them that is a theme sheet, taken together, a property set twice
+ * with its last value. Undefined when none of them is a theme sheet.
+ */
+export function writtenBase(written: string[]): BaseFiles | undefined {
+  const properties = written.flatMap((sheet) => themeProperties(sheet) ?? []);
+  return properties.length === 0 ? undefined : baseFiles(themeBase(properties));
+}
 
 /**
  * The style files, by import path, of each package the project depends on whose name holds the
@@ -67,15 +93,10 @@ export function packageBase(files: ProjectSetup, pkg: string, kitFolder: string)
     });
     return {
       report: { theme, tokens: base.count },
-      files: [
-        { path: EMPTY_TOKENS.path, text: json(base.tokens) },
-        { path: MAP, text: json(base.map) },
-        { path: PAGE, text: base.page },
-      ],
+      ...baseFiles(base),
       sourceStyles: [theme, ...fonts.map((font) => `node_modules/${font}`), `${kitFolder}/${PAGE}`],
       runtimeStyles: { files: [PAGE], imports: [theme, ...fonts] },
       packages,
-      cssVars: { prefix: base.prefix, map: MAP },
     };
   }
   return {

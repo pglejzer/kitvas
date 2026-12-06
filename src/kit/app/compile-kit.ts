@@ -19,6 +19,7 @@ import { exampleKey, parseKit, parseKitSource } from '../domain/contract.ts';
 import {
   drawnOf,
   PACKAGE_SHEET,
+  PACKAGE_STYLES,
   parseReference,
   REFERENCE_FILE,
   type ReferenceRecord,
@@ -31,6 +32,8 @@ import type { KitWriter } from '../ports/kit-writer.ts';
 import type { PackageReference, ReferenceRun } from '../ports/package-reference.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
+import { type BaseFiles, PAGE, writtenBase } from './new-base.ts';
+import { projectProviderCalls, type SourceFiles } from './project-calls.ts';
 
 export type CompileKitDeps = {
   kits: KitStore;
@@ -39,6 +42,12 @@ export type CompileKitDeps = {
   /** The package's own render; without it the run did not happen. */
   reference?: PackageReference | undefined;
 };
+
+/**
+ * What `compileKit` needs besides: the project's own files, read for its calls of the package's
+ * provider functions.
+ */
+export type CompileWriteDeps = CompileKitDeps & { projectFiles(project: string): SourceFiles };
 
 /** What the package's own render gave this compile, for people. */
 export type ReferenceReport =
@@ -214,9 +223,15 @@ function staleFiles(
   return { files, gone };
 }
 
+/** `list` with `path` when the kit `has` it, where it stood or else last, and without it when not. */
+const listed = (list: string[], path: string, has: boolean): string[] =>
+  has ? (list.includes(path) ? list : [...list, path]) : list.filter((each) => each !== path);
+
 /**
  * kit.json with the compiled entries and sheets; the base tailor's own entries keep their place.
- * `gone` entries are dropped, and `source.version` moves only for a whole compile.
+ * `gone` entries are dropped, and `source.version` moves only for a whole compile. `own` is what
+ * the package's run gave the kit's styles: whether its code wrote sheets of its own, listed before
+ * the compiled ones, and the base of its theme with its page sheet, for a kit that had none.
  */
 function nextKitJson(
   raw: Record<string, unknown>,
@@ -224,6 +239,7 @@ function nextKitJson(
   entries: { name: string }[],
   kitFolder: string,
   whole: { gone: ReadonlySet<string> } | undefined,
+  own: { written: boolean; base: BaseFiles | undefined },
 ): Record<string, unknown> {
   const fresh = new Map(entries.map((entry) => [entry.name, entry]));
   const nameOf = (entry: unknown): unknown => (isRecord(entry) ? entry.name : undefined);
@@ -238,13 +254,25 @@ function nextKitJson(
   const source = recordOf(raw.source);
   const runtime = recordOf(raw.runtime);
   const styles = recordOf(runtime.styles);
+  const withOwn = (list: string[], folder: string): string[] => {
+    const sheets = listed(list, `${folder}${PACKAGE_STYLES}`, own.written);
+    return own.base === undefined ? sheets : listed(sheets, `${folder}${PAGE}`, true);
+  };
   const lists = styleLists(
-    { files: strings(styles.files), styles: strings(source.styles) },
+    {
+      files: withOwn(strings(styles.files), ''),
+      styles: withOwn(strings(source.styles), `${kitFolder}/`),
+    },
     compiled.sheets,
     kitFolder,
   );
+  const tokens =
+    own.base === undefined
+      ? {}
+      : { tokens: { ...recordOf(raw.tokens), cssVars: own.base.cssVars } };
   return {
     ...raw,
+    ...tokens,
     source: {
       ...source,
       ...(whole === undefined ? {} : { version: compiled.source.version }),
@@ -341,7 +369,7 @@ function report(
  * written.
  */
 export async function compileKit(
-  deps: CompileKitDeps,
+  deps: CompileWriteDeps,
   id: string,
   names?: readonly string[],
 ): Promise<CompileReport> {
@@ -352,7 +380,14 @@ export async function compileKit(
   const run =
     deps.reference === undefined
       ? NO_BROWSER
-      : await deps.reference.run(requestOf(fresh, project, strings(recordOf(raw.source).styles)));
+      : await deps.reference.run(
+          requestOf(
+            fresh,
+            project,
+            strings(recordOf(raw.source).styles),
+            projectProviderCalls(deps.projectFiles(project), project, fresh.source.package),
+          ),
+        );
   const kitRecord = parseReference(deps.kitWriter.readText(id, REFERENCE_FILE));
   const read = (path: string): string | undefined => deps.kitWriter.readText(id, path);
   const kit = { record: kitRecord, read };
@@ -377,7 +412,17 @@ export async function compileKit(
     names === undefined
       ? staleFiles(deps, id, raw, compiled, new Set(entries.map((entry) => entry.name)))
       : undefined;
-  const next = nextKitJson(raw, compiled, entries, kitFolder, stale);
+  const record =
+    names === undefined
+      ? referenced.record
+      : namedRecord(compiled, chosen, referenced.record, kitRecord);
+  // With nothing of the package's kept, the sheets its code wrote leave with its record.
+  const ownSheet = record === undefined ? undefined : referenced.written;
+  // A kit with no theme of its own takes the one the package's code wrote into the page.
+  const themed = run.state !== 'ran' || recordOf(raw.tokens).cssVars !== undefined;
+  const base = themed ? undefined : writtenBase(run.written);
+  const own = { written: ownSheet !== undefined, base };
+  const next = nextKitJson(raw, compiled, entries, kitFolder, stale, own);
   // A kit with no component is no kit yet (the contract wants one): its entry waits for the first.
   const hasComponents = Array.isArray(next.components) && next.components.length > 0;
   // The contract refuses before a file is written, so a refused kit.json leaves nothing behind.
@@ -403,27 +448,30 @@ export async function compileKit(
     changed.push(file.path);
   }
 
-  const record =
-    names === undefined
-      ? referenced.record
-      : namedRecord(compiled, chosen, referenced.record, kitRecord);
-  if (record === undefined) {
-    // Nothing of the package's is kept: its record and sheet are the compile's own and leave.
-    for (const path of [REFERENCE_FILE, PACKAGE_SHEET]) {
-      if (read(path) === undefined) continue;
-      deps.kitWriter.remove(id, path);
-      removed.push(path);
-    }
-  } else {
-    const own = [
-      { path: REFERENCE_FILE, text: `${JSON.stringify(record, null, 2)}\n` },
-      ...(referenced.sheet === undefined ? [] : [{ path: PACKAGE_SHEET, text: referenced.sheet }]),
-    ];
-    for (const file of own) {
-      if (read(file.path) === file.text) continue;
-      deps.kitWriter.writeText(id, file.path, file.text);
-      changed.push(file.path);
-    }
+  // Nothing of the package's is kept: its record and sheet are the compile's own and leave. The
+  // sheet of what its code wrote leaves whenever a run gave none.
+  const leaving = [
+    ...(record === undefined ? [REFERENCE_FILE, PACKAGE_SHEET] : []),
+    ...(ownSheet === undefined ? [PACKAGE_STYLES] : []),
+  ];
+  for (const path of leaving) {
+    if (read(path) === undefined) continue;
+    deps.kitWriter.remove(id, path);
+    removed.push(path);
+  }
+  const { sheet } = referenced;
+  const kept = [
+    ...(record === undefined
+      ? []
+      : [{ path: REFERENCE_FILE, text: `${JSON.stringify(record, null, 2)}\n` }]),
+    ...(record === undefined || sheet === undefined ? [] : [{ path: PACKAGE_SHEET, text: sheet }]),
+    ...(ownSheet === undefined ? [] : [{ path: PACKAGE_STYLES, text: ownSheet }]),
+    ...(base?.files ?? []),
+  ];
+  for (const file of kept) {
+    if (read(file.path) === file.text) continue;
+    deps.kitWriter.writeText(id, file.path, file.text);
+    changed.push(file.path);
   }
 
   const text = `${JSON.stringify(next, null, 2)}\n`;

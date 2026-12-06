@@ -174,6 +174,7 @@ const BADGE_RUN: ReferenceRun = {
   state: 'ran',
   examples: [{ key: 'Badge.1', state: 'drawn', html: BADGE_HTML, values: {} }],
   css: PACKAGE_CSS,
+  written: [],
 };
 
 /** The back end over an IR, with the values and the drawing each pass is handed. */
@@ -304,6 +305,7 @@ test("a prop the package sets at run time becomes the copy's default, and the re
       { key: 'Badge.2', state: 'drawn', html: FILLED_HTML, values: {} },
     ],
     css: PACKAGE_CSS,
+    written: [],
   });
   const report = await compileKit(
     compileDeps(project, irCompiler(tonedIr()), undefined, reference),

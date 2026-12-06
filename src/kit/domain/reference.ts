@@ -4,7 +4,7 @@
 
 import type { CompiledExample, Drawn } from '../../compile/index.ts';
 import { isRecord } from '../../shared/index.ts';
-import type { ReferenceRequest, ReferenceRun, ReferenceState } from '../index.ts';
+import type { ProviderCall, ReferenceRequest, ReferenceRun, ReferenceState } from '../index.ts';
 import type { KitCompiled } from './compiled-entry.ts';
 import { exampleKey } from './contract.ts';
 import { originalIssue } from './original-issue.ts';
@@ -13,6 +13,11 @@ import { originalIssue } from './original-issue.ts';
 export const REFERENCE_FILE = 'reference.json';
 /** The style text the framework put in the page, as it stood there. */
 export const PACKAGE_SHEET = 'originals/package.css';
+/**
+ * The sheets the package's own code wrote into the page, joined in page order: a sheet of the kit,
+ * listed in its styles, so its copies draw with the look the package gives only as it runs.
+ */
+export const PACKAGE_STYLES = 'styles/package.css';
 
 /**
  * For each example, by its key (`<Name>.<n>`), in the kit's order: who drew its original; `whole`
@@ -98,11 +103,15 @@ const keyed = (compiled: KitCompiled): { key: string; example: CompiledExample }
 
 const originalPath = (key: string): string => `originals/${key}.html`;
 
-/** What a run of the package is asked: every example of the kit, in the kit's order. */
+/**
+ * What a run of the package is asked: every example of the kit, in the kit's order, and the
+ * project's own calls of the package's provider functions.
+ */
 export function requestOf(
   compiled: KitCompiled,
   project: string,
   styles: string[],
+  providers: ProviderCall[],
 ): ReferenceRequest {
   return {
     project,
@@ -110,6 +119,7 @@ export function requestOf(
     technology: compiled.reference.technology,
     entries: compiled.reference.entries,
     styles,
+    providers,
     examples: keyed(compiled).map(({ key, example: { mount } }) => ({
       key,
       markup: mount.markup,
@@ -117,6 +127,7 @@ export function requestOf(
       reads: mount.reads,
       ...(mount.service === undefined ? {} : { service: mount.service }),
       ...(mount.held === undefined ? {} : { held: mount.held }),
+      ...(mount.provides === undefined ? {} : { provides: mount.provides }),
     })),
   };
 }
@@ -228,14 +239,20 @@ function withOriginals(
 }
 
 /**
- * The compiled kit with each example the package drew as its original, the record, and the
- * package's sheet. `kept` is the kit's record and what its files hold, for a run that did not happen.
+ * The compiled kit with each example the package drew as its original, the record, the package's
+ * sheet, and the sheets its own code wrote as one (`written`; undefined when it wrote none). `kept`
+ * is the kit's record and what its files hold, for a run that did not happen.
  */
 export function withReference(
   compiled: KitCompiled,
   run: ReferenceRun,
   kept: { record: ReferenceRecord | undefined; read(path: string): string | undefined },
-): { compiled: KitCompiled; record: ReferenceRecord | undefined; sheet: string | undefined } {
+): {
+  compiled: KitCompiled;
+  record: ReferenceRecord | undefined;
+  sheet: string | undefined;
+  written: string | undefined;
+} {
   const decided = run.state === 'ran' ? fromRun(compiled, run) : fromKept(compiled, run.why, kept);
   const drawn = new Map(
     decided.flatMap(({ key, original }): [string, string][] =>
@@ -243,7 +260,7 @@ export function withReference(
     ),
   );
   if (run.state === 'not-run' && drawn.size === 0) {
-    return { compiled, record: undefined, sheet: undefined };
+    return { compiled, record: undefined, sheet: undefined, written: undefined };
   }
   const walked = new Map(
     decided.flatMap(({ key, states }): [string, string][] =>
@@ -255,7 +272,15 @@ export function withReference(
     examples: Object.fromEntries(decided.map(({ key, entry }) => [key, entry])),
   };
   const sheet = run.state === 'ran' ? run.css : kept.read(PACKAGE_SHEET);
-  return { compiled: withOriginals(compiled, drawn, walked), record, sheet };
+  // A style element the package added with nothing in it is no sheet.
+  const wrote = run.state === 'not-run' ? [] : run.written.filter((one) => one.trim() !== '');
+  const written =
+    run.state === 'not-run'
+      ? kept.read(PACKAGE_STYLES)
+      : wrote.length === 0
+        ? undefined
+        : `${wrote.join('\n')}\n`;
+  return { compiled: withOriginals(compiled, drawn, walked), record, sheet, written };
 }
 
 /**

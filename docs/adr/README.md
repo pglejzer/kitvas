@@ -130,7 +130,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0123](0123-a-copy-draws-what-the-package-s-code-changes-once-drawn.md) | A copy draws what the package's code changes once drawn: a moved element, and a mark on a part's inner element inside its parent | 2026-12-03 | accepted |
 | [0124](0124-a-compiled-copy-carries-its-package-s-own-class-code.md) | A compiled copy carries its package's own class code | 2026-12-03 | accepted |
 | [0125](0125-carried-copies-find-their-parent-their-parts-and-their-element.md) | Carried copies find their parent, their parts and their element as the framework links them | 2026-12-03 | accepted, changed in part by ADR 0133 |
-| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted |
+| [0126](0126-a-compiled-kits-base-comes-from-the-packages-theme-sheet.md) | A compiled kit's base comes from the package's theme sheet | 2026-12-04 | accepted, changed in part by ADR 0137 |
 | [0127](0127-kit-verify-measures-whether-a-component-takes-a-class.md) | `kit verify` measures whether a component takes a class | 2026-12-04 | accepted |
 | [0128](0128-a-tables-rows-are-compiled-from-its-definitions.md) | A table's rows are compiled from its definitions | 2026-12-04 | accepted |
 | [0129](0129-the-package-run-keeps-the-states-its-code-sets.md) | The package run keeps the states its code sets, and the judge reads an original in them | 2026-12-04 | accepted, changed in part by ADR 0136 |
@@ -141,3 +141,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0134](0134-a-part-made-in-a-copy-given-a-list-takes-the-next-item.md) | A part made inside a copy given a list takes the next item | 2026-12-05 | accepted |
 | [0135](0135-the-class-runtime-draws-at-once-when-the-class-asks-for-a-check.md) | The class runtime draws at once when the class asks for a check of its view | 2026-12-05 | accepted |
 | [0136](0136-each-window-of-the-runs-walk-mounts-the-examples-at-rest-anew.md) | Each window of the run's walk mounts the examples at rest anew | 2026-12-05 | accepted |
+| [0137](0137-a-look-the-package-writes-at-run-time-reaches-the-kit.md) | A look the package writes at run time reaches the kit | 2026-12-05 | accepted |

@@ -119,7 +119,7 @@ const NOTHING_KEPT = { record: undefined, read: () => undefined };
 
 test("the request holds every example in the kit's order, under its key", () => {
   const compiled = kit();
-  const request = requestOf(compiled, PROJECT, [THEME]);
+  const request = requestOf(compiled, PROJECT, [THEME], []);
   assert.deepEqual(
     request.examples.map((each) => each.key),
     KEYS,
@@ -130,6 +130,7 @@ test("the request holds every example in the kit's order, under its key", () => 
     technology: 'angular',
     entries: [PACKAGE],
     styles: [THEME],
+    providers: [],
     examples: compiled.components.flatMap((one) =>
       one.examples.map((each, index) => ({
         key: exampleKey(one.name, index),
