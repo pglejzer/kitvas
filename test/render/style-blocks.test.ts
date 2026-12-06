@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pathToFileURL } from 'node:url';
 import {
   decoratorStyles,
   inlineUrls,
   rebaseUrls,
   styleBlocks,
 } from '../../src/render/domain/style-blocks.ts';
+import { PAGE_ORIGIN, pageAddress } from '../../src/shared/index.ts';
 
 test('blocks of another file, in order', () => {
   const text = [
@@ -57,7 +57,8 @@ test("an Angular component's styles are the strings of its decorator, one or a l
   assert.deepEqual(decoratorStyles("@Component({ styleUrl: './a.css' })"), []);
 });
 
-test('a relative address becomes absolute only when its file exists', () => {
+// Failed while a check's pages stood at file addresses: a sheet named its files by file addresses.
+test("a relative address becomes the file's page address only when its file exists", () => {
   const folder = process.platform === 'win32' ? 'C:\\proj\\src' : '/proj/src';
   const there = new Set<string>();
   const exists = (file: string): boolean => there.has(file.split('\\').join('/'));
@@ -81,9 +82,10 @@ test('a relative address becomes absolute only when its file exists', () => {
     exists,
   );
   const lines = out.split('\n');
-  assert.equal(lines[0], `.a { background: url("${pathToFileURL(`${folder}/a.svg`).href}"); }`);
-  assert.match(lines[1] ?? '', /url\("file:\/\/\/.*b\.png"\)/);
-  assert.match(lines[2] ?? '', /url\("file:\/\/\/.*c\.woff2\?v=2#x"\)/);
+  assert.equal(lines[0], `.a { background: url("${pageAddress(`${folder}/a.svg`)}"); }`);
+  assert.ok(lines[1]?.startsWith(`.b { background: url("${PAGE_ORIGIN}/`), lines[1] ?? '');
+  assert.match(lines[1] ?? '', /\/b\.png"\)/);
+  assert.match(lines[2] ?? '', /\/c\.woff2\?v=2#x"\)/);
   assert.equal(lines[3], '.d { background: url(./none.svg); }');
   assert.equal(lines[4], '.e { background: url(data:image/png;base64,AAAA); }');
   assert.equal(lines[5], '.f { background: url("https://example.com/x.png"); }');

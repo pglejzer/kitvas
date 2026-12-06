@@ -327,8 +327,8 @@ export type ShotReport =
  */
 export type PageRun = {
   /**
-   * The folder the page stands at: a page at a file address loads the files its styles name (their
-   * fonts), as the judge's pages do, while nothing reaches the network.
+   * The folder the page stands at: at its page address the page loads the files its styles name
+   * (their fonts), as the judge's pages do, while nothing reaches the network.
    */
   dir: string;
   /** Style texts added to the page, in order. */

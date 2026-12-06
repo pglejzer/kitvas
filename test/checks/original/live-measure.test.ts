@@ -455,6 +455,29 @@ test('a page whose example draws nothing where it stands is told apart from a pa
   });
 });
 
+// Failed while the measure read the root alone: the element left there drew nothing, so the page
+// was told to draw nothing, as a copy whose code moves its panel to the end of the page was.
+test('what the code of an example moved out of the root to the end of the page is read in the root', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const css =
+      '.wd-sheet { display: block; width: 160px; height: 48px; background: #e8e6ee; font: 14px/20px Arial, sans-serif; }';
+    const body = [
+      '<div id="root"><wd-sheet-host></wd-sheet-host></div>',
+      '<script>',
+      "const sheet = document.createElement('div');",
+      "sheet.className = 'wd-sheet';",
+      "sheet.textContent = 'Moved';",
+      'document.body.append(sheet);',
+      '</script>',
+    ].join('\n');
+    const report = await measureOf(session, writePage(join(dir, 'moved.html'), css, body));
+    const texts = report.frames[0]?.facts.nodes.map((node) => node.text?.characters) ?? [];
+    assert.ok(texts.includes('Moved'), `the moved panel is read: ${texts}`);
+    assert.deepEqual([report.pixels.width, report.pixels.height], [160, 48]);
+  });
+});
+
 test('an element its source draws in a table part stands there on the original page', async (t) => {
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-measure-');

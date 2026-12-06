@@ -7,8 +7,7 @@
 // components are compared at once (`Pages`), the examples of one after another; the answer is put
 // together in the kit's order.
 
-import { join, posix, relative } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, posix, relative, sep } from 'node:path';
 import { keptInPlace } from '../../../compile/index.ts';
 import {
   exampleKey,
@@ -27,6 +26,7 @@ import {
   type CatalogReport,
   type ProjectStyles,
 } from '../../../render/index.ts';
+import { pageAddress } from '../../../shared/index.ts';
 import type { Drawn } from '../../domain/kit/compared.ts';
 import { isAdvice, type OriginalEntry, type VerifyIssue } from '../../domain/kit/kit-verify.ts';
 import { lookScore, ORIGINAL_LINE, ORIGINAL_NOISE, quiet } from '../../domain/kit/look-score.ts';
@@ -103,7 +103,7 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   const packageSheet = input.fs.readText(join(loaded.dir, ...PACKAGE_SHEET.split('/')));
   const byKey = new Map(examples.map((example) => [example.key, example]));
   const shown = new Set(build.shown);
-  const base = `${pathToFileURL(project).href.replace(/\/$/, '')}/`;
+  const base = pageAddress(join(project, sep));
   const compiled = new Map<string, Awaited<ReturnType<ProjectStyles>>>();
   // `sources` are the files whose class names a Tailwind sheet is built for; the same sheet for
   // other files is another result.

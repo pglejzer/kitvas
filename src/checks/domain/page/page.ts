@@ -1,5 +1,6 @@
 // The browser checks: what one visit of the page reports, turned into findings.
 
+import { PAGE_ORIGIN } from '../../../shared/index.ts';
 import { elementPlace, type IdEntry } from '../code/ids.ts';
 import { type Message, type RawFinding, toolText } from '../findings/finding.ts';
 import type { CraftFacts } from './craft-facts.ts';
@@ -80,10 +81,10 @@ const LOAD_FAILED = /^Failed to load resource\b/;
 
 const hint = (key: string): Message => ({ key, params: {} });
 
-/** `file:///…/v1/build/img/a.png` becomes `build/img/a.png`; other addresses stay as they are. */
+/** The page address of `…/v1/build/img/a.png` becomes `build/img/a.png`; others stay as they are. */
 export function buildPath(url: string): string {
   const at = url.lastIndexOf('/build/');
-  if (!url.startsWith('file:') || at === -1) return url;
+  if (!url.startsWith(`${PAGE_ORIGIN}/`) || at === -1) return url;
   const path = url.slice(at + 1);
   try {
     return decodeURIComponent(path);

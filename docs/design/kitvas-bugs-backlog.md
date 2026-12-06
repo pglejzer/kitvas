@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-05. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 157 fixed (in group 00 and in no count below; all committed), and the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-05. Covers 51 open findings of `kitvas-bugs.md` (beside this file; `KB-152` and `KB-153` wait under "Reassess after the compiler"), the 198 fixed (in group 00 and in no count below; all committed but KB-203 to KB-243, which wait for the owner's word), and the 3 known from before.
 
 Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. Nothing was moved, shortened or deleted there; only the ids were added to the headings. This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -25,7 +25,7 @@ Every finding stays whole in `kitvas-bugs.md` under its id: what was seen, where
 
 | Group | Findings | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- |
-| 00 Baseline, existing fixes and benchmarks | 0 (157 fixed, 3 known) | | | | |
+| 00 Baseline, existing fixes and benchmarks | 0 (184 fixed, 3 known) | | | | |
 | 01 Critical engine and security | 2 | 1 | 1 | | |
 | 02 Universal component IR and kit contract | 5 | 1 | 4 | | |
 | 03 Cross-framework compiler and learning engine | 8 | 4 | 1 | 2 | 1 |
@@ -260,6 +260,47 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-200 | A part a definition draws stands in its parent on the definition, with what the parent's code wrote on it (ADR 0132) |
 | KB-201 | A part only another component's view draws is compared as that view's example (ADR 0132) |
 | KB-202 | A part that stands for a table's column draws the cell it is asked for (ADR 0132) |
+| KB-203 | A build in a folder reached through a link keeps its element ids |
+| KB-204 | A package that imports one the project did not install fails only where that one is used |
+| KB-205 | A template in the SVG namespace has an svg host, and every attribute keeps the name React gives it |
+| KB-206 | The base of a compiled kit comes from the theme the package's code writes at run time (ADR 0137) |
+| KB-207 | A prop named as a helper of the view takes another name |
+| KB-208 | A part stands in the innermost of the parts that give what it takes |
+| KB-209 | A part stands on a named template of a container that draws only such templates, and in the first of its several parents |
+| KB-210 | A service only an application gives is given to the example, and to a part held in a holder |
+| KB-211 | A required input starts with the simplest value of its type |
+| KB-212 | The run's example component has a selector of its own, so a component with no selector is drawn |
+| KB-213 | An element is the component whose selector asks the value its attribute holds |
+| KB-214 | A binding of a whole style is drawn |
+| KB-215 | A member a part calls with no argument is read inside its parent |
+| KB-216 | An outlet of a choice draws the branch its test picks |
+| KB-217 | The option a template marks as chosen is the first value of its select |
+| KB-218 | A member called with an argument that is no literal is answered by the calls the run kept |
+| KB-219 | An outlet written on the container's own line, and an unnamed `let-`, are drawn in place |
+| KB-220 | A template the user gives by a reference name is a slot of the copy |
+| KB-221 | A package indented with tabs is read as one indented with spaces |
+| KB-222 | An input the component reads two members deep starts with the object those reads go through |
+| KB-223 | A service that keeps the component in a field of its own and requires settings opens it |
+| KB-224 | A service the root does not give is made in an injector beside the root |
+| KB-225 | The run bundles the framework's router and forms when the project has them |
+| KB-226 | A class a module declares is imported through the module that exports it |
+| KB-227 | A signal input's transform in its own call gives its kind |
+| KB-228 | A part that draws its container's template stands within the container |
+| KB-229 | A mark on a template that nothing of the package asks for is skipped |
+| KB-230 | A part on a named template stands in the parts a table part holds |
+| KB-231 | A `var` that holds a class of its own name is carried as that class |
+| KB-232 | A member the view calls is called wherever it is read |
+| KB-233 | The input an effect turns into the open state is true in each example |
+| KB-234 | The run keeps the calls of a function an instance holds as a field |
+| KB-235 | A list the view loops over that holds nothing at rest is given three items |
+| KB-236 | The classes a directive's host binds stand on its element |
+| KB-237 | A bound value that holds nothing keeps the field controlled |
+| KB-238 | A listener on an output of a directive the element makes hears it |
+| KB-239 | An example whose element draws nothing is read where its component drew |
+| KB-240 | A template given as a prop fills the carried class's content query |
+| KB-241 | An object written in a template is an object of its entries |
+| KB-242 | The framework's effect after drawing has a stand-in |
+| KB-243 | A carried class asks its own providers, and takes class names from the package beside it |
 
 **Acceptance.**
 1. The eight fixes are committed with their tests green in the gate (the commit waits for the owner's word).

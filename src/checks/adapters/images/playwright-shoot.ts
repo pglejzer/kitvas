@@ -5,8 +5,9 @@
 
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pageAddress } from '../../../shared/index.ts';
 import type { PreviewShot, ShotBatch, ShotReport } from '../../ports/browser.ts';
+import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
 import { firstLine } from './playwright-images.ts';
 import { NO_REACH, pageSize, REACH_MAX, shadowReach, widened } from './playwright-reach.ts';
@@ -99,7 +100,7 @@ async function shootOne(
   shot: PreviewShot,
 ): Promise<ShotReport> {
   try {
-    await page.goto(`${pathToFileURL(file).href}${shot.search}`, { waitUntil: 'load' });
+    await openPage(page, `${pageAddress(file)}${shot.search}`);
   } catch (cause) {
     return { state: 'failed', error: firstLine(cause) };
   }
@@ -147,6 +148,7 @@ export async function shootExamples(
     return allFailed(input.shots, firstLine(cause));
   }
   try {
+    await answerFromDisk(context, buildOf(input.page));
     const page = await context.newPage();
     page.setDefaultTimeout(PAGE_TIMEOUT_MS);
     const reports: ShotReport[] = [];

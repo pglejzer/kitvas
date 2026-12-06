@@ -9,6 +9,7 @@ import {
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
+import { PAGE_ORIGIN } from '../../../src/shared/index.ts';
 
 const IDS: IdEntry[] = [
   {
@@ -35,7 +36,7 @@ const REPORT: PageReport = {
   ],
   pageErrors: ['boom'],
   failedRequests: [
-    { url: 'file:///C:/w/v1/build/img/my%20cat.png', reason: 'net::ERR_FILE_NOT_FOUND' },
+    { url: `${PAGE_ORIGIN}/C:/w/v1/build/img/my%20cat.png`, reason: 'net::ERR_FILE_NOT_FOUND' },
   ],
   violations: [],
   usage: [],
@@ -183,8 +184,9 @@ test('the page itself: blank, errors, console and files that did not load', () =
   );
 });
 
-test('a file address of the build is shown from the build folder on', () => {
-  assert.equal(buildPath('file:///C:/w/v1/build/img/a.png'), 'build/img/a.png');
+// Failed while a check's pages stood at file addresses: the page address was shown whole.
+test('a page address of the build is shown from the build folder on', () => {
+  assert.equal(buildPath(`${PAGE_ORIGIN}/C:/w/v1/build/img/a.png`), 'build/img/a.png');
   assert.equal(buildPath('https://example.test/a.png'), 'https://example.test/a.png');
 });
 

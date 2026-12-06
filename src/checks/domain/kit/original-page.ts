@@ -15,6 +15,11 @@ export const PRESS_MARK = 'data-kv-press';
  */
 export const OPEN_MARK = 'data-kv-open';
 /**
+ * Beside `OPEN_MARK`, on a component whose method takes the event a person opens it with: the run
+ * gives that method an event made on the component's own element.
+ */
+export const EVENT_MARK = 'data-kv-event';
+/**
  * The attribute on what a component passes into a nested one (a Vue slot's content, what Angular
  * projects); its value is the name of the component that passes it.
  */
@@ -54,7 +59,7 @@ export type OriginalPageInput = {
   markup: string;
   /** In the order they apply. */
   styles: OriginalStyle[];
-  /** The `file:` address of the project folder, ending in `/`: relative addresses start there. */
+  /** The page address of the project folder, ending in `/`: relative addresses start there. */
   base: string;
   /** The rule of kitvas's own frame, the one a catalog page has (`CATALOG_BODY_RULE`). */
   frame: string;

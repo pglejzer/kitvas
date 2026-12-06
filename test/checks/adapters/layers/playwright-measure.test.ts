@@ -16,6 +16,7 @@ test('a page that never answers fails its measure at the limit, and its context 
     let closed = 0;
     const browser = {
       newContext: async () => ({
+        route: async () => undefined,
         newPage: () => new Promise(() => undefined),
         close: async () => {
           closed += 1;

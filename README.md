@@ -14,7 +14,9 @@
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
 </p>
 
-kitvas is a Claude Code plugin that builds UI prototypes from your project's own design system, checks them in a real browser and shows them in a local studio with a visual editor. It is for developers and design-system maintainers who want a screen made of their own components and tokens. You end up with a checked React draft that you can edit, version and hand off to your code. Without a learned kit it builds from the built-in kit, the kitvas UI kit.
+A prototype made by an AI usually looks like nobody's product. It uses generic buttons and invented colours, and you rebuild it in your own components anyway. kitvas is a Claude Code plugin that builds the screen from your project's own design system instead: your components, your tokens, your icons.
+
+Each draft is opened in a real browser and checked before you see it, then shown in a local studio with a visual editor. You get a React draft that you can edit, version and hand off to your code. For developers and design-system maintainers, that means a new screen starts from what you already ship. Without a learned kit it builds from the built-in kit, the kitvas UI kit.
 
 ![A request typed in Claude Code, then the generated revenue dashboard in the local studio: its controls answer, the kit's dark themes switch in place, the Checks tab has nothing to fix, and at the phone width a kit button's variant is changed in the editor and written to the draft's file](docs/readme/demo.gif)
 
@@ -45,17 +47,34 @@ In your project folder, in Claude Code:
 
 ### Build with your design system
 
-- `/kitvas:learn` reads an npm package, a components folder, a Figma file, a website or screenshots and writes a kit: components, tokens and icons. It then verifies the kit against the real packages and a browser. A folder of components written in any technology is read as code and written again in React; each copy is compared with the original and labelled by how it was checked (see [Your design system](docs/kits.md)).
-- `/kitvas:compose` writes a brief and a layout, then one agent writes each section in the kit's components and `--kit-*` tokens. Drafts import only from the kit.
+kitvas has to know your design system before it can build with it. You give it a package, a folder, a Figma file, a website or screenshots, and it writes a kit from it.
+
+- `/kitvas:learn` reads your design system and writes a kit: components, tokens and icons. It then verifies the kit against the real packages and a browser. A folder of components written in any technology is read as code, and kitvas makes a React equivalent of each one for prototyping. Each copy is compared with the original and labelled by how it was checked (see [Your design system](docs/kits.md)).
+- `/kitvas:compose` turns a description of a screen into a brief and a layout, and writes each section with the kit's components and tokens. A draft uses only what the kit has, so it looks like your product.
 - `/kitvas:rework` takes a page you have, as a URL, a screenshot or a Figma link, builds a better version in your kit and checks it against a list of things that must stay.
 - `/kitvas:craft` draws a missing component, icon or logo as three sketches. The one you pick is added to your project's additions to the kit.
 
+#### Compiled kits: no agent, no tokens spent
+
+If your design system is an Angular component package, you do not have to write a kit by hand or have an agent copy each component. `kitvas kit new <id> --from code:npm:<package>` turns the installed package into a React kit. Each component becomes a React equivalent for prototyping, and your own code is not changed.
+
+To check each copy, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws, at rest and on hover, press and focus.
+
+- Angular Material: the whole kit of 181 components matches the package with no agent, including all 103 components measured one by one. This holds on Angular 22 and on Angular 21.
+- PrimeNG 22.1.6 is the second library. The running package draws all 445 of its examples to compare with, and none is refused. About two thirds of its 302 components already match with no agent. The rest still differ from the package in places, and that work goes on.
+
+A compile of either library takes two to three minutes on a laptop and uses no agent, so it takes nothing from your Claude plan.
+
 ### Validate automatically
+
+A generated screen that looks right but breaks at phone width, or has a button that does nothing, costs you the time you hoped to save. So kitvas checks the draft before you see it, and fixes what it can.
 
 - Every draft is built, type-checked and held to the kit's rules, which flag raw colours and sizes. Then a real browser opens it at several widths and in every state and looks for accessibility, layout and runtime errors. [docs/checks.md](docs/checks.md) lists the widths and what `--deep` adds.
 - In the browser, every control is hovered with a real pointer and given keyboard focus, and the contrast of its text is measured in both. Each button, toggle group, select and search field is used once, and a control that changes nothing is reported.
 
 ### Edit visually
+
+Not every change needs a sentence to Claude. Select an element in the studio and change it, as in a design tool.
 
 - A change in the studio lands in the draft's own TSX and SCSS, or Tailwind classes, touching only the lines it changes. Kit tokens come first, every step can be undone, and a change that cannot be written is refused with the reason.
 - One version can hold options, such as the number of columns, a kind of card or a theme. They share one build, and the check visits each value. Values a person chooses on the page, such as a date range, can be shared between sections.
@@ -110,6 +129,8 @@ More in [How it works](docs/how-it-works.md).
 - A page you already have that needs a better version, with its content and purpose kept.
 - A component, icon or logo that your kit does not have yet.
 - A screen for a project with no design system yet, built from the built-in kit, the kitvas UI kit.
+- An Angular component package that you want prototypes in, without writing a kit for it.
+- A project in any stack, such as Next.js, Vue, Angular, Svelte, Rails, Laravel, Django or .NET, where the prototype is React and the hand-off writes your stack.
 - A finished draft that has to go into your project, in the project's own technology.
 
 ## Skills

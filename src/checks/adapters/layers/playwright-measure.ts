@@ -1,5 +1,5 @@
 // `original` of `kit verify` (ADR 0093): one page (a catalog example, or the original kitvas drew
-// from a project's code) opened offline from disk, walked for its layers at rest and with each
+// from a project's code) opened offline at its page address, walked for its layers at rest and with each
 // control under a real pointer, with keyboard focus and pressed, and shot at rest. The page tools
 // are the ones the checks and the hand-off use: the facts walk, the states pass, the layer walk.
 // A root fixed to the window stands in the page first, and a state the page's script set (its
@@ -8,8 +8,8 @@
 // kept, put under the root for that read, with focus on the element it marks.
 
 import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { dirname, parse } from 'node:path';
+import { pageAddress } from '../../../shared/index.ts';
 import { FOCUS_MARK } from '../../domain/kit/original-page.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import {
@@ -19,6 +19,7 @@ import {
   type PlacedRead,
 } from '../../domain/page/layers.ts';
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
+import { answerFromDisk, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
@@ -86,6 +87,26 @@ function fontsReady(): Promise<null> {
  */
 function dropMarks(): void {
   for (const element of document.querySelectorAll('[data-ks]')) element.removeAttribute('data-ks');
+}
+
+/**
+ * Runs in the page: when nothing under the root has a box, what the example's code moved out of it
+ * to the end of the page (every element of the body outside the root that is no script or sheet)
+ * stands first in it, as the reference run reads an original whose element draws nothing. The
+ * element left behind holds no layer.
+ */
+function standMoved(): void {
+  const root = document.getElementById('root');
+  if (root === null) return;
+  const sized = (one: Element): boolean => {
+    const box = one.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  };
+  if ([...root.querySelectorAll('*')].some(sized)) return;
+  const kept = new Set(['SCRIPT', 'STYLE', 'LINK', 'TEMPLATE', 'NOSCRIPT']);
+  root.prepend(
+    ...[...document.body.children].filter((one) => !one.contains(root) && !kept.has(one.tagName)),
+  );
 }
 
 /**
@@ -345,10 +366,13 @@ async function measureIn(
 ): Promise<MeasureReport> {
   const errors: string[] = [];
   const frames: MeasuredFrame[] = [];
+  // Offline, so the page may be answered from the whole disk: an original's sheets name the
+  // project's files and its packages' wherever they are.
+  await answerFromDisk(context, parse(input.page).root);
   const page = await context.newPage();
   page.setDefaultTimeout(PAGE_TIMEOUT_MS);
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`${pathToFileURL(input.page).href}${input.search}`, { waitUntil: 'load' });
+  await openPage(page, `${pageAddress(input.page)}${input.search}`);
   await page.addStyleTag({ content: FRAME });
   await page.evaluate(settle);
   await page.evaluate(fontsReady);
@@ -370,6 +394,7 @@ async function measureIn(
   // Where the run kept its rest at this width, that stands from the start, before the page is
   // walked: its controls are read there, and each state swapped in comes back to it.
   await swap('rest', -1);
+  await page.evaluate(standMoved);
   // Before anything is read, and before the markup at rest is kept: the inline style is markup.
   await page.evaluate(standRoots);
   await page.evaluate(dropMarks);

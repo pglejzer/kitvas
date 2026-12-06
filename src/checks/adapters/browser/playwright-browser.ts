@@ -2,12 +2,12 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import {
   CLASS_PROBE,
   KitvasError,
   loadDep,
   OPTION_PARAM,
+  pageAddress,
   resolveDep,
   THEME_OPTION,
 } from '../../../shared/index.ts';
@@ -39,6 +39,7 @@ import { measurePage } from '../layers/playwright-measure.ts';
 import { runScript } from '../reference/playwright-run.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
+import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
 import { drawnFonts } from './font-draws.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
 import { readBase } from './playwright-base.ts';
@@ -273,6 +274,7 @@ function createSession(
       // Messages are written one after another, in the order they came, once their text is read.
       let written: Promise<void> = Promise.resolve();
       try {
+        await answerFromDisk(context, buildOf(file));
         const page = await context.newPage();
         page.setDefaultTimeout(PAGE_TIMEOUT_MS);
         page.on('console', (message) => {
@@ -290,13 +292,14 @@ function createSession(
             reason: request.failure()?.errorText ?? '',
           });
         });
+        onMissing(page, (url, reason) => report.failedRequests.push({ url, reason }));
 
         const asked = Object.entries(options).map(
           ([id, value]) => `&${OPTION_PARAM}${id}=${encodeURIComponent(value)}`,
         );
-        const url = `${pathToFileURL(file).href}?state=${encodeURIComponent(state)}${asked.join('')}`;
+        const url = `${pageAddress(file)}?state=${encodeURIComponent(state)}${asked.join('')}`;
         try {
-          await page.goto(url, { waitUntil: 'load' });
+          await openPage(page, url);
         } catch (cause) {
           report.pageErrors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
@@ -361,6 +364,7 @@ function createSession(
       };
       let written: Promise<void> = Promise.resolve();
       try {
+        await answerFromDisk(context, buildOf(file));
         const page = await context.newPage();
         page.setDefaultTimeout(PAGE_TIMEOUT_MS);
         page.on('console', (message) => {
@@ -374,6 +378,7 @@ function createSession(
         page.on('requestfailed', (request) => {
           report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
         });
+        onMissing(page, (url, reason) => report.failed.push(`${url} (${reason})`));
 
         // A theme of the kit, as a draft's address names it (ADR 0114).
         const themed =
@@ -384,9 +389,7 @@ function createSession(
         const probed =
           classes === undefined ? '' : `${search + themed === '' ? '?' : '&'}${CLASS_PROBE}`;
         try {
-          await page.goto(`${pathToFileURL(file).href}${search}${themed}${probed}`, {
-            waitUntil: 'load',
-          });
+          await openPage(page, `${pageAddress(file)}${search}${themed}${probed}`);
         } catch (cause) {
           report.errors.push(cause instanceof Error ? cause.message : String(cause));
           return report;

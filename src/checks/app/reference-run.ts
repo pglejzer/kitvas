@@ -32,6 +32,14 @@ const FRAMEWORK: Record<ReferenceRequest['technology'], string[]> = {
   angular: ['@angular/compiler', '@angular/core', '@angular/common', '@angular/platform-browser'],
 };
 
+/**
+ * The framework's packages the run gives the package when the project has them: its router, and
+ * its forms, which an example of a form control imports.
+ */
+const GIVEN: Record<ReferenceRequest['technology'], string[]> = {
+  angular: ['@angular/router', '@angular/forms'],
+};
+
 /** The page run without its walk: from the blank page to every example at rest, and the openings. */
 const RUN_MS = 60_000;
 /**
@@ -82,7 +90,11 @@ const DrawnSchema = z.union([
   }),
   z.strictObject({ key: z.string(), state: z.literal('refused'), why: z.string() }),
 ]);
-const AnswerSchema = z.strictObject({ examples: z.array(DrawnSchema), css: z.string() });
+const AnswerSchema = z.strictObject({
+  examples: z.array(DrawnSchema),
+  css: z.string(),
+  written: z.array(z.string()),
+});
 
 /**
  * The page's answer when it is the contract's: each example of the request under its key, in the
@@ -108,18 +120,33 @@ function answerOf(value: unknown, request: ReferenceRequest): StartOutput | unde
 
 /**
  * The script the page runs: every framework package and entry point as a namespace, resolved from
- * the project, then the starter, and one global function that hands them to it.
+ * the project, then the starter, each call the project makes of a provider function of the package
+ * as a function that makes it again (what it imports beside the others, the constants it uses
+ * inside it), and one global function that hands them all to the starter.
  */
-function entrySource(starter: string, framework: string[], entries: string[]): string {
+function entrySource(
+  starter: string,
+  framework: string[],
+  { entries, providers }: ReferenceRequest,
+): string {
   const named = (names: string[], from: number): string =>
     names.map((name, at) => `${JSON.stringify(name)}: m${from + at}`).join(', ');
   return [
     ...[...framework, ...entries].map(
       (name, at) => `import * as m${at} from ${JSON.stringify(name)};`,
     ),
+    ...new Set(providers.flatMap((one) => one.imports)),
     `import { start } from ${JSON.stringify(starter.split(sep).join('/'))};`,
+    'const kitvasCalls = {',
+    ...providers.flatMap((one) => [
+      `  ${JSON.stringify(one.name)}: () => {`,
+      ...one.consts,
+      `    return ${one.call};`,
+      '  },',
+    ]),
+    '};',
     `globalThis.${CALL} = (input) =>`,
-    `  start({ ${named(framework, 0)} }, { ${named(entries, framework.length)} }, input);`,
+    `  start({ ${named(framework, 0)} }, { ${named(entries, framework.length)} }, input, kitvasCalls);`,
     '',
   ].join('\n');
 }
@@ -140,16 +167,18 @@ async function sheetOf(
 async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<ReferenceRun> {
   const { project } = request;
   if (!deps.browser) return notRun(WHY.noBrowser);
-  const framework = FRAMEWORK[request.technology];
-  const lacking = framework.find((name) => packageDirFrom(project, name) === undefined);
+  const has = (name: string): boolean => packageDirFrom(project, name) !== undefined;
+  const lacking = FRAMEWORK[request.technology].find((name) => !has(name));
   if (lacking !== undefined) return notRun(WHY.notInstalled(lacking));
+  const framework = [...FRAMEWORK[request.technology], ...GIVEN[request.technology].filter(has)];
 
   // Without a sheet the package would draw without the look the kit gives its originals.
   const css: string[] = [];
   for (const file of request.styles) {
     const sheet = await sheetOf(deps, project, file);
     if (!sheet.ok) return notRun(WHY.sheet(sheet.detail));
-    css.push(sheet.css);
+    // An empty sheet adds nothing, and the page refuses a style of no text.
+    if (sheet.css.trim() !== '') css.push(sheet.css);
   }
   // The frame the judge's pages have, last as there: what the walk keeps is drawn where it is read.
   css.push(CATALOG_BODY_RULE);
@@ -157,7 +186,7 @@ async function run(deps: ReferenceRunDeps, request: ReferenceRequest): Promise<R
   const workingDir = referenceDir(project);
   // The bundler finds the project's packages from this folder, and a person may have deleted it.
   deps.makeDir(workingDir);
-  const source = entrySource(deps.starter(request.technology), framework, request.entries);
+  const source = entrySource(deps.starter(request.technology), framework, request);
   const bundle = await deps.bundler.bundle({
     workingDir,
     entry: { name: ENTRY, source },

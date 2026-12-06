@@ -4,8 +4,9 @@
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pageAddress } from '../../../shared/index.ts';
 import type { Capture, CaptureReport } from '../../ports/browser.ts';
+import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
 import { decodeIn, firstLine, inBlankPage, PROBLEMS } from './playwright-images.ts';
 import { pageSize, REACH_MAX, shadowReach, widened } from './playwright-reach.ts';
@@ -37,11 +38,12 @@ async function shoot(
     deviceScaleFactor: 1,
   });
   try {
+    await answerFromDisk(context, buildOf(input.page));
     const page = await context.newPage();
     page.setDefaultTimeout(PAGE_TIMEOUT_MS);
     page.on('pageerror', (error) => errors.push(error.message));
     try {
-      await page.goto(`${pathToFileURL(input.page).href}${input.search}`, { waitUntil: 'load' });
+      await openPage(page, `${pageAddress(input.page)}${input.search}`);
     } catch (cause) {
       errors.push(firstLine(cause));
       return undefined;

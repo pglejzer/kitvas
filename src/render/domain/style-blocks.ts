@@ -1,7 +1,7 @@
 // Reading style text out of files that are not style files, and keeping the files it points to.
 
 import { extname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pageAddress } from '../../shared/index.ts';
 
 const BLOCK = /<style\b([^>]*)>([\s\S]*?)<\/style\s*>/gi;
 const LANG = /\blang\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
@@ -64,8 +64,9 @@ function mapRelativeUrls(
 }
 
 /**
- * Every relative `url(...)` whose file exists in `folder` becomes an absolute `file:` address.
- * Any other address stays as written.
+ * Every relative `url(...)` whose file exists in `folder` becomes the file's page address, where
+ * a check's browser opens the pages these sheets go into (`pageAddress`). Any other address stays
+ * as written.
  */
 export const rebaseUrls = (
   css: string,
@@ -73,7 +74,7 @@ export const rebaseUrls = (
   exists: (file: string) => boolean,
 ): string =>
   mapRelativeUrls(css, folder, (file, rest) =>
-    exists(file) ? `${pathToFileURL(file).href}${rest}` : undefined,
+    exists(file) ? `${pageAddress(file)}${rest}` : undefined,
   );
 
 /** The fonts and images a sheet may point to, by extension, as the bundler inlines them. */
