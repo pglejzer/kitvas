@@ -272,7 +272,27 @@ export type PageFacts = {
   refused: { node: number; name: string; constraint: Refusal }[];
   /** The first family of a text element's computed font that the page cannot draw, each once. */
   missingFonts: string[];
+  /**
+   * Targets of in-page links this page did not draw at load that it drew once the link was
+   * followed (the address's hash set to it and the page settled), as the link writes them.
+   */
+  followed: string[];
 };
+
+/**
+ * The id an in-page link points at, as written and decoded; null for any other link, a bare hash and
+ * a hash router's route (`#/settings`, `#!/settings`), which leads out of the screen to no id.
+ */
+export function anchorTarget(href: string): { target: string; decoded: string } | null {
+  if (!href.startsWith('#') || href.length <= 1 || /^#!?\//.test(href)) return null;
+  const target = href.slice(1);
+  try {
+    return { target, decoded: decodeURIComponent(target) };
+  } catch {
+    // A malformed escape: compare the raw text.
+    return { target, decoded: target };
+  }
+}
 
 export type DeepFacts = {
   /** Short leaf texts made 3× longer, compared with the baseline. */

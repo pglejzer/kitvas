@@ -28,6 +28,7 @@ import type {
   Visit,
 } from '../../ports/browser.ts';
 import { boardSubject, craftPass } from '../craft/playwright-craft.ts';
+import { followAnchors } from '../facts/playwright-anchors.ts';
 import { measureFacts } from '../facts/playwright-facts.ts';
 import { runPasses } from '../facts/playwright-passes.ts';
 import { captureExample } from '../images/playwright-capture.ts';
@@ -335,6 +336,10 @@ function createSession(
         if (passes.includes('craft')) {
           const subject = await boardSubject(page);
           report.craft = await craftPass(page, { subject }).catch(() => null);
+        }
+        if (report.facts !== null) {
+          const facts = report.facts;
+          facts.followed = await followAnchors(context, url, facts).catch((): string[] => []);
         }
         return report;
       } finally {

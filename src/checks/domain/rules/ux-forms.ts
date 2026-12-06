@@ -20,7 +20,7 @@ import {
   UX_VISIBLE_LABEL,
   VAGUE_ERROR_WORDS,
 } from '../guidelines/ux-forms.ts';
-import type { FactNode, FieldFacts } from '../page/facts.ts';
+import { anchorTarget, type FactNode, type FieldFacts } from '../page/facts.ts';
 import type { StatesInput, StatesRule, VisitInput, VisitRule } from './types.ts';
 import { ruleFinding } from './types.ts';
 
@@ -374,7 +374,10 @@ const errorWording: VisitRule = {
   },
 };
 
-/** A link to an id no state of this width draws: a page may show its target in another state. */
+/**
+ * A link to an id no state of this width draws, not even once the link is followed: a page may show
+ * its target in another state, or draw it when the address names it.
+ */
 const brokenAnchor: StatesRule = {
   id: UX_BROKEN_ANCHOR.id,
   run(input: StatesInput) {
@@ -382,21 +385,15 @@ const brokenAnchor: StatesRule = {
     const ids = new Set<string>();
     for (const visit of all) {
       for (const node of visit.facts.nodes) if (node.domId !== null) ids.add(node.domId);
+      for (const id of visit.facts.followed) ids.add(id);
     }
     const found: RawFinding[] = [];
     for (const visit of all) {
       visit.facts.nodes.forEach((node, index) => {
         const href = node.action?.kind === 'link' ? node.action.href : null;
-        if (href === null || !href.startsWith('#') || href.length <= 1) return;
-        // A hash router's route (`#/settings`, `#!/settings`) leads out of the screen, to no id.
-        if (/^#!?\//.test(href)) return;
-        const target = href.slice(1);
-        let decoded = target;
-        try {
-          decoded = decodeURIComponent(target);
-        } catch {
-          // A malformed escape: compare the raw text.
-        }
+        const link = href === null ? null : anchorTarget(href);
+        if (href === null || link === null) return;
+        const { target, decoded } = link;
         if (ids.has(target) || ids.has(decoded)) return;
         found.push(
           ruleFinding(visit, {

@@ -490,6 +490,24 @@ test('broken-anchor twin: a target that no state draws is reported once', () => 
   assert.deepEqual(found[0]?.message, message('uxBrokenAnchor', { href: '#v1.2.0' }));
 });
 
+// Failed while only the drawn ids counted: a target the page draws once the link is followed was reported.
+test('broken-anchor leaves out a target the page draws once the link is followed', () => {
+  const link = node({ tag: 'a', action: action({ kind: 'link', href: '#release-2' }) });
+  const searched = visit(page([link], { followed: ['release-2'] }), {
+    stateKind: 'empty',
+    seen: { state: 'empty' },
+  });
+  assert.deepEqual(anchors(visit(page([node({ domId: 'other' })])), [searched]), []);
+});
+
+// The twin: following the link found nothing, so the link is still reported.
+test('broken-anchor twin: a target still missing once the link is followed is reported', () => {
+  const link = node({ tag: 'a', action: action({ kind: 'link', href: '#release-9' }) });
+  const found = anchors(visit(page([link], { followed: ['release-2'] })), []);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0]?.message, message('uxBrokenAnchor', { href: '#release-9' }));
+});
+
 const KS = 'sections/Form:Card/input';
 const keeps = STATE_RULES.find((entry) => entry.id === 'ux/keeps-input');
 
