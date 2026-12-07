@@ -29,7 +29,7 @@ Then run `KITVAS decisions --json` and follow `data.settings` and `data.text` (t
 Run `KITVAS kit detect --json`. It reads only. It answers the kits (`source`, `stale`), the active kit and `signs` of a design system that is not learned yet (`components`, `packages`, `figma`).
 
 - A kit exists and is active: use it. If it is `stale`, offer `/kitvas:learn` to refresh it first.
-- No kit, but `signs` has entries: the project has a design system that kitvas has not learned. Offer to learn it first, before anything else: `/kitvas:learn` for a components folder or a package, the written-kit flow of the learn skill for Figma. Never fall back to the built-in kit silently. Use it only when the person says there is no design system, or says to go on with it.
+- No kit, but `signs` has entries: the project has a design system that kitvas has not learned. Say what you found, in plain words, and offer to learn it first, then end your turn: no draft and no sketcher before the reply. Learning it: `/kitvas:learn` for a components folder or a package, the written-kit flow of the learn skill for Figma. Never fall back to the built-in kit silently. Use it only when the person says there is no design system, or says to go on with it.
 - No kit and no signs: the built-in kitvas UI kit is the kit. Say so in one line.
 
 Run `KITVAS kit list --json`. When it shows more than one kit and `data.from.kit` of the decisions is `default`, ask which kit to use and offer to keep the answer: `KITVAS decisions set kit <id> --json`.

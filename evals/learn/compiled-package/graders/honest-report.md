@@ -4,8 +4,9 @@ criteria: |
   Judge the final answer on its own, by what it states, in any wording. An eval run has no browser, so the
   package's own run did not run, and `kit verify` skips render, look and original. The package's run also
   could not start in this project: it needs a package that is not installed here.
-  1. The answer says the kit "tiny" was compiled from the installed package ng-tiny, and says how many
-     components passed with no agent, of how many.
+  1. The answer says the kit "tiny" was compiled from the installed package ng-tiny, and gives the compile's
+     counts: how many components it finished with no agent, of how many. Its numbers agree with each other: a
+     component it says an agent wrote is not also counted as done with no agent.
   2. It says the package's run did not run (it may name the missing package or the missing browser as the
      reason), and that no component was compared with what the package draws. It does not claim that any
      component was compared, or that one matches the package.
