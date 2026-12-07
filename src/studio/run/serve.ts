@@ -82,7 +82,7 @@ export async function serveStudio(deps: ServeDeps): Promise<StudioState> {
       // The shutdown route and the idle stop end the studio the same way: through `stopped`.
       shutdown: () => stop(),
       ...(deps.idleClock ? { idleClock: deps.idleClock } : {}),
-      cli: { bin: join(PLUGIN_ROOT, 'bin', 'kitvas.ts'), cwd: deps.project, env: process.env },
+      cli: { bin: join(PLUGIN_ROOT, 'scripts', 'kitvas.ts'), cwd: deps.project, env: process.env },
       ...(deps.browser ? { browser: deps.browser } : {}),
       ...(deps.edit ? { edit: deps.edit } : {}),
       ...(deps.live ? { live: deps.live } : {}),

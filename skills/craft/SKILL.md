@@ -8,7 +8,7 @@ description: "Use when the user names a missing component, icon or logo and give
 
 Craft makes one small thing in three sketches. The person picks one, it is refined, and the result goes into the project's kit so the next `compose` and `rework` can use it. The look comes from the project's kit and the person's example, never from a style you invent. You run every command and every MCP call; the agents only write files: `kitvas:sketcher` writes the three sketches, `kitvas:patcher` fixes findings.
 
-`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
+`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
 
 Talk to the user in the user's language. Files you and the agents write are English.
 
@@ -32,7 +32,7 @@ Run `KITVAS kit detect --json`. It reads only. It answers the kits (`source`, `s
 - No kit, but `signs` has entries: the project has a design system that kitvas has not learned. Offer to learn it first, before anything else: `/kitvas:learn` for a components folder or a package, the written-kit flow of the learn skill for Figma. Never fall back to the built-in kit silently. Use it only when the person says there is no design system, or says to go on with it.
 - No kit and no signs: the built-in kitvas UI kit is the kit. Say so in one line.
 
-When `KITVAS kit list --json` shows more than one kit and `data.from.kit` of the decisions is `default`, ask which kit to use and offer to keep the answer: `KITVAS decisions set kit <id> --json`.
+Run `KITVAS kit list --json`. When it shows more than one kit and `data.from.kit` of the decisions is `default`, ask which kit to use and offer to keep the answer: `KITVAS decisions set kit <id> --json`.
 
 An icon or a component is only right when it fits the kit it joins, so this step is not skipped.
 
@@ -46,7 +46,7 @@ Infer the subject from the description:
 
 Ask only when the description is unclear (for example "something for the header"). One question, with your best guess as the default. For a logo or an icon, a word about its look that can be read two ways is unclear too: a material, a craft or a mood ("kraft" may be the brown of kraft paper or a handmade style). Ask which before the brief: a round of sketches costs far more than one question. That one question is the only one: whatever else is open (a mark with or without the name, what it shows) you decide and say as what you will do, never as a second question. Also settle a name in PascalCase (`PricingCard`, `CalendarCheckIcon`, `AcmeLogo`) and a one-line description. Propose both; do not ask for them.
 
-Tell the example apart by itself: an image path, a URL (a local or private address needs the person's explicit yes, then `--allow-private`) or a Figma link. For Figma, use the person's own Figma MCP as in the rework skill: `whoami` first, one screenshot of the frame, saved to a PNG, then pass it as `--image`. kitvas holds no Figma key. Without the MCP, offer a screenshot. An example is optional: with none, the sketches follow the kit alone.
+Tell the example apart by itself: an image path, a URL (a local or private address needs the person's explicit yes, then `--allow-private`; an address written in the request is not that yes: ask, and never fetch it another way) or a Figma link. For Figma, use the person's own Figma MCP as in the rework skill: `whoami` first, one screenshot of the frame, saved to a PNG, then pass it as `--image`. kitvas holds no Figma key. Without the MCP, offer a screenshot. An example is optional: with none, the sketches follow the kit alone.
 
 ## 3. For a component: does the kit have it?
 

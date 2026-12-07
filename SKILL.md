@@ -1,14 +1,14 @@
 ---
 
 name: kitvas
-description: Use when the user runs /kitvas, asks whether kitvas is ready, wants to start using kitvas (UI prototypes from any design system, checked in a local studio) in a project, says that kitvas does not work, or wants a kitvas draft deleted or a deleted draft brought back.
+description: Use when the user runs /kitvas, asks whether kitvas is ready, wants to start using kitvas (UI prototypes from any design system, checked in a local studio) in a project, says that kitvas does not work, or wants a kitvas draft deleted, a deleted draft brought back or the trash emptied.
 ---
 
 # kitvas: setup and status
 
 Run every command from the user's project folder. `KITVAS` below means:
 
-`node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`
 
 ## 1. Status
 
@@ -41,7 +41,7 @@ Run `KITVAS doctor --json`: it probes Node, packages, plugin, workspace, kit, br
 
 ## 4. Deleting a draft
 
-Delete a draft only when the user asks for it: `KITVAS draft delete <slug> --json`. It moves the draft to the trash, it does not destroy it, and the answer names the command that brings it back: `KITVAS draft restore <slug>`. `KITVAS draft list --deleted` shows what is in the trash. Run `KITVAS draft purge <slug>` (or `--all`) only after the user says yes to losing that draft for good: it removes it from disk and cannot be undone.
+Delete a draft only when the user asks for it: `KITVAS draft delete <slug> --json`. It moves the draft to the trash, it does not destroy it, and the answer names the command that brings it back: `KITVAS draft restore <slug>`. `KITVAS draft list --deleted` shows what is in the trash. Run `KITVAS draft purge <slug>` (or `--all`) only after the user says yes to losing that draft for good: it removes it from disk and cannot be undone. A request to empty the trash is not that yes: list what is in it and ask.
 
 ## 5. Report
 

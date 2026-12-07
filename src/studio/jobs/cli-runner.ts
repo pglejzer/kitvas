@@ -6,7 +6,7 @@ import type { JobOutcome, JobRunner, RunningJob } from './job.ts';
 import { killTree, OWN_GROUP } from './process-tree.ts';
 
 export type CliTarget = {
-  /** `bin/kitvas.ts` of the plugin. */
+  /** `scripts/kitvas.ts` of the plugin. */
   bin: string;
   /** The project: the command runs there. */
   cwd: string;

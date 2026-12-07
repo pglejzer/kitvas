@@ -80,7 +80,7 @@ function readDrawn(): Drawn {
 function kitvas(project: string, data: string, args: string[]): Record<string, unknown> {
   const out = execFileSync(
     process.execPath,
-    [join(PLUGIN_ROOT, 'bin', 'kitvas.ts'), ...args, '--json'],
+    [join(PLUGIN_ROOT, 'scripts', 'kitvas.ts'), ...args, '--json'],
     { cwd: project, env: { ...process.env, KITVAS_DATA_DIR: data }, encoding: 'utf8' },
   );
   const answer: unknown = JSON.parse(out);

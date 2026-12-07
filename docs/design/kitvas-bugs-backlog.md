@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-06. Covers the 44 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 27 open, and 17 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler". Group 00 holds the 2 fixed and not committed (KB-246 and KB-247) and the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-06. Covers the 44 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 28 open, and 17 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 43 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler". Group 00 holds the 43 fixed and not committed (KB-246, KB-247, KB-251 to KB-290 and KB-292) and the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -25,10 +25,10 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 
 | Group | Open | To confirm | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- | --- |
-| 00 Baseline, existing fixes and benchmarks | 0 (2 fixed, not committed; 3 known) | 0 | | | | |
+| 00 Baseline, existing fixes and benchmarks | 0 (43 fixed, not committed; 3 known) | 0 | | | | |
 | 01 Critical engine and security | 1 | 2 | 2 | 1 | 0 | |
 | 02 Universal component IR and kit contract | 5 | 0 | 1 | 4 | | |
-| 03 Cross-framework compiler and learning engine | 7 | 1 | 3 | 3 | 1 | 1 |
+| 03 Cross-framework compiler and learning engine | 8 | 1 | 4 | 3 | 1 | 1 |
 | 04 Themes, styles and rendering | 0 | 1 | 1 | | | |
 | 05 Component fidelity and verification | 3 | 0 | | 2 | | 1 |
 | 06 Validation accuracy | 2 | 5 | 7 | | | |
@@ -38,9 +38,9 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 10 Built-in kitvas UI | 0 | 0 | | | | |
 | 11 Assets, embedding and sandbox | 0 | 1 | | 1 | | |
 | 12 Full regression and release | 1 | 0 | | | 1 | |
-| **All** | **25** | **17** | **18** | **19** | **2** | **2** |
+| **All** | **26** | **17** | **19** | **19** | **2** | **2** |
 
-The kind columns count every finding of the group, open and to confirm together (42). `KB-152` and `KB-153`, the 2 open ones outside the groups, make the 27 open of `kitvas-bugs.md`.
+The kind columns count every finding of the group, open and to confirm together (43). `KB-152` and `KB-153`, the 2 open ones outside the groups, make the 28 open of `kitvas-bugs.md`.
 
 Findings that share a cause are counted once in the table above. C1 and C9 are fixed with their findings, and of C6 the part `KB-069b` stays in its open finding.
 
@@ -172,6 +172,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-118 | A compiled package's originals have no page base, so most copies differ in font, line height and colour | bug · to confirm | | found by Task E; blocks the compiler's bar |
 | KB-129 | Tailors write each behaviour file whole and their progress file once, against the brief | investigation |  | plan 43: the rules are rewritten and tested; in the lab the files half holds, the progress half does not |
 | KB-162 | A container's compiled example holds no children, so it passes as an empty container | bug | | found by plan 45's round F; together with KB-153 |
+| KB-291 | The walk keeps the 1280 px states of an example the time cut off at 390 px | bug | | read in the code while plan 45 raised the walk's time (ADR 0140); not met in a measure |
 | KB-166 | The tab group's bodies draw nothing in the copy | limitation | | found by plan 45's round G; no universal rule known |
 | KB-169 | A part the package draws only inside its parent is compared alone in the catalog | limitation | | found by plan 45's bare compile (the tab link); round P turned down |
 

@@ -1,6 +1,6 @@
 # 0124. A compiled copy carries its package's own class code
 
-Date: 2026-12-03. Status: accepted. Changes ADR 0112 in part: an agent no longer writes what a component's own class code answers. Builds on ADRs 0119 and 0120. Plan 45, round L.
+Date: 2026-12-03. Status: accepted, changed in part by ADR 0141. Changes ADR 0112 in part: an agent no longer writes what a component's own class code answers. Builds on ADRs 0119 and 0120. Plan 45, round L.
 
 ## Context
 

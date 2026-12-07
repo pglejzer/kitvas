@@ -9,7 +9,7 @@
     "node": "^24.22.3 || >=26.13.1"
   },
   "bin": {
-    "kitvas": "bin/kitvas.ts"
+    "kitvas": "scripts/kitvas.ts"
   },
   "scripts": {
     "test": "node --test --test-force-exit \"test/**/*.test.ts\"",

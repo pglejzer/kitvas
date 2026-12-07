@@ -15,13 +15,13 @@ function run(script: string, args: string[], cwd: string, home: string) {
 }
 
 test('the real entry point answers status --json', () => {
-  const result = run('bin/kitvas.ts', ['status', '--json'], tempDir(), tempDir());
+  const result = run('scripts/kitvas.ts', ['status', '--json'], tempDir(), tempDir());
   assert.equal(result.status, 0, result.stderr);
   assert.equal((JSON.parse(result.stdout) as { data: { kit: string } }).data.kit, 'kitvas-ui');
 });
 
 test('the entry point passes exit codes through', () => {
-  const result = run('bin/kitvas.ts', ['nope'], tempDir(), tempDir());
+  const result = run('scripts/kitvas.ts', ['nope'], tempDir(), tempDir());
   assert.equal(result.status, 2);
 });
 
@@ -60,8 +60,8 @@ test('the hook never names a variable but CLAUDE_PLUGIN_ROOT, as the plugin dire
 test('a CLAUDE_PLUGIN_DATA left in the shell by another plugin is never used', () => {
   const foreign = tempDir();
   const home = tempDir();
-  for (const script of ['bin/kitvas.ts', 'scripts/ensure-deps.ts']) {
-    const args = script.startsWith('bin') ? ['status', '--json'] : [];
+  for (const script of ['scripts/kitvas.ts', 'scripts/ensure-deps.ts']) {
+    const args = script.endsWith('kitvas.ts') ? ['status', '--json'] : [];
     const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, script), ...args], {
       cwd: tempDir(),
       encoding: 'utf8',

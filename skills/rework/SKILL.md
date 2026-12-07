@@ -8,7 +8,7 @@ description: "Use when the user gives an existing page or view (a URL, a screens
 
 A rework is a draft built from an existing page, not from a brief. The same content and purpose stay; the layout and the order may change. The look comes from the project's kit and the guideline book, never from a style you invent. You run every command and every MCP call; the agents `kitvas:maker` and `kitvas:patcher` only write files.
 
-`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
+`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
 
 Talk to the user in the user's language. Files you and the agents write are English.
 
@@ -37,13 +37,13 @@ Run `KITVAS kit detect --json`. It reads only. It answers the project's kits (wi
 - No kit, but `signs` has entries: the project has a design system that kitvas has not learned. Say what you found, in plain words, and offer to learn it before anything else: `/kitvas:learn` for a components folder or a package, the written-kit flow of the learn skill for a Figma file. Never fall back to the built-in kit silently. Use it only when the person says there is no design system, or says to go on with it.
 - No kit and no signs: the built-in kitvas UI kit is the kit. Tell the person so in one line.
 
-If the person has more than one kit and `data.from.kit` of the decisions is `default`, ask which one, with the active kit as the default, and offer to keep the answer (`KITVAS decisions set kit <id> --json`). Pass it as `--kit <id>` in step 3.
+Run `KITVAS kit list --json`. When it shows more than one kit and `data.from.kit` of the decisions is `default`, ask which one, with the active kit as the default, and offer to keep the answer (`KITVAS decisions set kit <id> --json`). Pass it as `--kit <id>` in step 3.
 
 ## 2. Tell the input apart
 
 Decide from what the person gave. Do not ask which kind it is.
 
-- A URL (`http://` or `https://`): a page. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, a `.local` name) needs the person's explicit yes, because kitvas refuses private addresses by default. Ask once: "this is a local address on your machine, may kitvas open it?" Pass `--allow-private` only after a yes. An address the person wrote in the request is not that yes: ask. Without it, offer a screenshot instead.
+- A URL (`http://` or `https://`): a page. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, a `.local` name) needs the person's explicit yes, because kitvas refuses private addresses by default. Ask once: "this is a local address on your machine, may kitvas open it?" Pass `--allow-private` only after a yes. An address the person wrote in the request is not that yes: ask, and never fetch it another way. Without it, offer a screenshot instead.
 - An image path (PNG, JPEG or WebP): one or more screenshots. Use this for a page behind a login too.
 - A Figma link (`figma.com/design/…`): needs the person's own Figma MCP, signed in by them. kitvas holds no Figma key and never asks for one. Without the MCP, tell the person how to add it and offer screenshots instead. With it:
   1. Call `whoami`. It is free. Reading a frame costs about 2 read calls; tell the person how many reads they have if the seat is small, and stop if there are fewer than 2.

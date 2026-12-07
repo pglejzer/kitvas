@@ -245,7 +245,7 @@ export function main(argv: string[]): Promise<number> {
         dataDir,
         project,
         version,
-        bin: join(PLUGIN_ROOT, 'bin', 'kitvas.ts'),
+        bin: join(PLUGIN_ROOT, 'scripts', 'kitvas.ts'),
         env: process.env,
       }),
     serve: (project: string, t: Translate) => {

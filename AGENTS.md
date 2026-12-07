@@ -13,7 +13,7 @@ npm run format                                # fix formatting
 npm run types                                 # type check only
 npm run sweep [-- <project> <slug>]           # the carry sweep, not in the gate: after a change to the carry, or a gap
 npm run sweep:layout [-- <project> <slug>]    # the layout sweep, not in the gate: after a change to a studio view
-node bin/kitvas.ts status --json              # run the CLI from the repo
+node scripts/kitvas.ts status --json              # run the CLI from the repo
 claude plugin validate . --strict             # validate the plugin
 claude plugin eval . --allow-tools Bash Write Edit --tag smoke   # skill evals (evals/README.md)
 ```

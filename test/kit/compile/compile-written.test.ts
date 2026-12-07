@@ -9,7 +9,12 @@ import { test } from 'node:test';
 import type { Compiled } from '../../../src/compile/index.ts';
 import { compileKit } from '../../../src/kit/app/compile-kit.ts';
 import { themeBase } from '../../../src/kit/domain/base/theme-tokens.ts';
-import { loadKit, PACKAGE_STYLES, type ReferenceRun } from '../../../src/kit/index.ts';
+import {
+  loadKit,
+  PACKAGE_STYLES,
+  type PackageReference,
+  type ReferenceRun,
+} from '../../../src/kit/index.ts';
 import { ACME_MAP, ACME_TOKENS, layeredStore } from '../helpers/project-kit.ts';
 import {
   compileDeps,
@@ -156,6 +161,33 @@ test("a kit with no theme takes the root's custom properties the package wrote a
   const again = await compileKit(deps, KIT_ID);
   assert.deepEqual(again.changed, []);
   assert.deepEqual(readKit(project), kit);
+});
+
+// Failed while the originals were drawn before the kit had the page its theme gives: the run's
+// page kept the browser's font, and every copy, drawn on the kit's page, measured otherwise.
+test('a compile that takes its theme from the run runs the package again, on the page that theme gives the kit', async () => {
+  const project = packageProject();
+  const compiled = handCompiled();
+  const reference = fakeReference(wrote(compiled, [THEME, PARTS]));
+  const pages: boolean[] = [];
+  const seeing: PackageReference = {
+    run(request) {
+      pages.push(kitHas(project, PAGE));
+      return reference.run(request);
+    },
+  };
+  const deps = compileDeps(project, fakeCompiler(compiled), undefined, seeing);
+
+  const report = await compileKit(deps, KIT_ID);
+
+  const [first, second] = reference.requests;
+  assert.equal(reference.requests.length, 2);
+  assert.deepEqual(second?.styles, [...(first?.styles ?? []), `${KIT_FOLDER}/${PAGE}`]);
+  assert.deepEqual(pages, [false, true]);
+  assert.ok(report.changed.includes(PAGE));
+  // The kit has its theme now: a later compile runs the package once.
+  await compileKit(deps, KIT_ID);
+  assert.equal(reference.requests.length, 3);
 });
 
 test('a kit that has a theme of its own keeps its tokens and its map', async () => {

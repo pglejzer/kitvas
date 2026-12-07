@@ -33,7 +33,7 @@ export type LifecycleInput = {
   /** The project's real path. */
   project: string;
   version: string;
-  /** `bin/kitvas.ts` of the plugin. */
+  /** `scripts/kitvas.ts` of the plugin. */
   bin: string;
   env: NodeJS.ProcessEnv;
 };

@@ -60,9 +60,9 @@ To check each copy, kitvas starts the installed package in an offline browser pa
 | ---------------- | ---------- | --------------------------------- | ----- |
 | Angular Material | Angular 22 | 181 of 181                        | none  |
 | Angular Material | Angular 21 | 180 of 180                        | none  |
-| PrimeNG 22.1.6   | Angular 22 | 255 of 302                        | none  |
+| PrimeNG 22.1.6   | Angular 22 | 302 of 302                        | none  |
 
-On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. The rest of PrimeNG still differs from the package in places, and that work goes on.
+On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. Every one of its 302 components matches it.
 
 A compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
 
@@ -178,7 +178,7 @@ The rest is in [docs/security.md](docs/security.md).
 - Chrome, Edge or Chromium for the browser checks. `kitvas browser` says which one is used; `kitvas browser install` downloads Chromium when none is found. Without a browser the browser checks are skipped with a note.
 - No MCP server is needed. kitvas can use ones you have: a Figma MCP to learn a kit from a Figma file or send a draft to one, an MCP that can read a page behind a login, and Context7.
 
-There is no global `kitvas` command. In these docs `kitvas <command>` means `node <plugin folder>/bin/kitvas.ts <command>`; [Commands](docs/commands.md) says where the plugin folder is.
+There is no global `kitvas` command. In these docs `kitvas <command>` means `node <plugin folder>/scripts/kitvas.ts <command>`; [Commands](docs/commands.md) says where the plugin folder is.
 
 ## Documentation
 

@@ -19,7 +19,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 
 ### The command line
 
-- **Location**: `bin/kitvas.ts`, `src/cli/`, `src/main.ts`
+- **Location**: `scripts/kitvas.ts`, `src/cli/`, `src/main.ts`
 - **Purpose**: every command, each with `--json` output; `src/main.ts` is the composition root.
 
 ### Kits

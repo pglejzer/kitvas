@@ -5,7 +5,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 export type SpawnInput = {
-  /** `bin/kitvas.ts` of the plugin. */
+  /** `scripts/kitvas.ts` of the plugin. */
   bin: string;
   project: string;
   /** Output of the process goes here; it never shares the CLI's own output. */

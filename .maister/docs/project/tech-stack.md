@@ -8,7 +8,7 @@ This document describes the technology choices of kitvas: a Claude Code plugin w
 
 ### TypeScript (7.0.2)
 
-- **Usage**: all code: `src/` (the CLI, the studio's server, checks, rendering, edits), `client/` (the studio's pages and the code bundled into prototypes), `scripts/`, `bin/`, and the tests.
+- **Usage**: all code: `src/` (the CLI, the studio's server, checks, rendering, edits), `client/` (the studio's pages and the code bundled into prototypes), `scripts/` and the tests.
 - **Rationale**: run directly by Node, with no build step (ADR 0003).
 - **Key Features Used**: erasable syntax only, relative imports ending in `.ts`, `import type` for types; strict mode with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. The `any` type is banned in every form (Biome and `test/guards/no-any.test.ts`).
 

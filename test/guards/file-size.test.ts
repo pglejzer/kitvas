@@ -6,7 +6,7 @@ import { PLUGIN_ROOT } from '../../src/shared/env/paths.ts';
 import { listFiles } from '../helpers/architecture.ts';
 
 const LIMITS = [
-  { dirs: ['src', 'bin', 'scripts', 'kits', 'client'], max: 500 },
+  { dirs: ['src', 'scripts', 'kits', 'client'], max: 500 },
   { dirs: ['test'], max: 800 },
 ];
 const CODE = /\.(ts|tsx|js|mjs)$/;

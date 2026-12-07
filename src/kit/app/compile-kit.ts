@@ -376,18 +376,27 @@ export async function compileKit(
   const { files, project, compiled: fresh } = await compilePackageKit(deps, id);
   if (names !== undefined) assertNames(fresh, id, names);
   const raw = recordOf(files.kitJson);
+  const kitFolder = kitFolderOf(files, project);
+  const styles = strings(recordOf(raw.source).styles);
+  const calls = projectProviderCalls(deps.projectFiles(project), project, fresh.source.package);
   // Always every example, in the kit's order, so generated ids stay the same between runs.
-  const run =
+  const runOn = (sheets: string[]): Promise<ReferenceRun> =>
     deps.reference === undefined
-      ? NO_BROWSER
-      : await deps.reference.run(
-          requestOf(
-            fresh,
-            project,
-            strings(recordOf(raw.source).styles),
-            projectProviderCalls(deps.projectFiles(project), project, fresh.source.package),
-          ),
-        );
+      ? Promise.resolve(NO_BROWSER)
+      : deps.reference.run(requestOf(fresh, project, sheets, calls));
+  const once = await runOn(styles);
+  // A kit with no theme of its own takes the one the package's code wrote into the page.
+  const themed = once.state !== 'ran' || recordOf(raw.tokens).cssVars !== undefined;
+  const base = themed ? undefined : writtenBase(once.written);
+  const changed: string[] = [];
+  for (const file of base?.files ?? []) {
+    if (deps.kitWriter.readText(id, file.path) === file.text) continue;
+    deps.kitWriter.writeText(id, file.path, file.text);
+    changed.push(file.path);
+  }
+  // Then the package draws its originals again on the page that theme gives the kit, where the
+  // judge and the copies stand.
+  const run = base === undefined ? once : await runOn([...styles, `${kitFolder}/${PAGE}`]);
   const kitRecord = parseReference(deps.kitWriter.readText(id, REFERENCE_FILE));
   const read = (path: string): string | undefined => deps.kitWriter.readText(id, path);
   const kit = { record: kitRecord, read };
@@ -400,7 +409,6 @@ export async function compileKit(
       ? first
       : withReference((await compilePackageKit(deps, id, drawn)).compiled, run, kit);
   const { compiled } = referenced;
-  const kitFolder = kitFolderOf(files, project);
   const all = new Set(compiled.components.map((one) => one.name));
   const chosen = names === undefined ? all : withUses(compiled, names);
 
@@ -418,9 +426,6 @@ export async function compileKit(
       : namedRecord(compiled, chosen, referenced.record, kitRecord);
   // With nothing of the package's kept, the sheets its code wrote leave with its record.
   const ownSheet = record === undefined ? undefined : referenced.written;
-  // A kit with no theme of its own takes the one the package's code wrote into the page.
-  const themed = run.state !== 'ran' || recordOf(raw.tokens).cssVars !== undefined;
-  const base = themed ? undefined : writtenBase(run.written);
   const own = { written: ownSheet !== undefined, base };
   const next = nextKitJson(raw, compiled, entries, kitFolder, stale, own);
   // A kit with no component is no kit yet (the contract wants one): its entry waits for the first.
@@ -430,7 +435,6 @@ export async function compileKit(
   const removed = [...(stale?.files ?? [])];
   for (const path of removed) deps.kitWriter.remove(id, path);
 
-  const changed: string[] = [];
   const took = new Set<string>();
   const unmeasured = new Map(first.compiled.files.map((file) => [file.path, file.text]));
   for (const file of compiled.files) {
@@ -466,7 +470,6 @@ export async function compileKit(
       : [{ path: REFERENCE_FILE, text: `${JSON.stringify(record, null, 2)}\n` }]),
     ...(record === undefined || sheet === undefined ? [] : [{ path: PACKAGE_SHEET, text: sheet }]),
     ...(ownSheet === undefined ? [] : [{ path: PACKAGE_STYLES, text: ownSheet }]),
-    ...(base?.files ?? []),
   ];
   for (const file of kept) {
     if (read(file.path) === file.text) continue;

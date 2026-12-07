@@ -24,7 +24,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kit verify, states as the page stands:** Each state is tried with nothing focused to begin with, an opened part is tried where a person would see it, and a press let go off the page closes nothing. A list scrolled under the pointer stays scrolled when its state is compared (ADR 0129).
 - **Kit verify, no agent:** All 103 measured components of Angular Material match the package with no agent, and so does the whole kit of 181, including the parts that appear only inside other components, such as a table's column, a tree's node and a calendar's body.
 - **Compiled kits (Angular), versions:** The compiler gives the same result on Angular 22 and 21, the two versions Angular supports. The whole kit matches on both, 181 components on 22 and 180 on 21. On 20 and 19, which Angular no longer supports, the package's own render starts too, and 79 and 72 of the 103 match.
-- **Compiled kits (Angular), PrimeNG:** PrimeNG compiles with no agent too. Its running package draws every one of its 445 examples as an original to compare the copies with, and 255 of its 302 components already match. Its theme, which the package writes only once it runs, reaches the kit's look (ADR 0137).
+- **Compiled kits (Angular), PrimeNG:** PrimeNG compiles with no agent too. Its running package draws every one of its 445 examples as an original to compare the copies with, and all 302 of its components match it. Its theme, which the package writes only once it runs, reaches the kit's look (ADR 0137).
 - **Compiled kits (Angular), more kinds of package:** The package's run now also draws dialogs a service opens, parts that need the framework's router or forms, parts a module declares, a component with no selector, and the parts of a tree table, so their copies are compared too. The compiler reads packages written with tabs and inputs that need a value to start, and it skips a template mark the package never asks for.
 - **Kit verify:** Checks each theme's token file in its own theme, so it finds a token that is wrong only in dark.
 - **Kit verify and check:** Both report a font the machine lacks and the kit does not load (`fontMissing` in verify, `ui/font-missing` in check).
@@ -51,6 +51,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kit brief:** A brief no longer asks an agent to fill a values file with nothing left to fill, or to work on a component whose only note is advice for a person.
 - **Editor:** A section made of several part files can be edited: an element in a part file gets its style rows and props, and a prop locked at this width or by an option says so in the panel.
 - **kitvas UI kit:** Its Grid collapses at 768 and 1024 px.
+- **Choosing a kit:** `kitvas init` no longer writes the built-in kit as the project's choice. With more than one kit and none chosen, compose, craft and rework ask which to use and offer to keep the answer (ADR 0144).
+- **Running kitvas by hand:** The command is `node <plugin folder>/scripts/kitvas.ts <command>`, and the plugin has no `bin/` folder, so it can also be published on claude.ai (ADR 0143).
 
 ### Fixed
 

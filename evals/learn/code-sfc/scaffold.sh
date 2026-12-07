@@ -2,14 +2,14 @@
 # Makes a project of single-file components with scoped styles, none of it React (the acme-sfc fixture: src/components with
 # Button, Field and Card), and creates the kitvas workspace. The fixture's finished kit is not copied: the case
 # asks the skill to write it.
-# Runs in the case workspace. Needs the plugin folder to find bin/kitvas.ts.
+# Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
 
 ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 FIXTURE="$ROOT/test/fixtures/projects/acme-sfc"
-if [ -z "$ROOT" ] || [ ! -f "$ROOT/bin/kitvas.ts" ] || [ ! -d "$FIXTURE/src/components" ]; then
-  echo "scaffold: cannot find bin/kitvas.ts or the acme-sfc fixture three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/scripts/kitvas.ts" ] || [ ! -d "$FIXTURE/src/components" ]; then
+  echo "scaffold: cannot find scripts/kitvas.ts or the acme-sfc fixture three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
   exit 1
 fi
 
@@ -30,4 +30,4 @@ for pkg in react react-dom scheduler; do
   fi
 done
 
-node "$ROOT/bin/kitvas.ts" init --json
+node "$ROOT/scripts/kitvas.ts" init --json

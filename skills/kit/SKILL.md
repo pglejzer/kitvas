@@ -8,7 +8,7 @@ description: "Use when the user asks which components, tokens or icons the proje
 
 A kit describes one design system: components, tokens, icons. Read it through the CLI; do not open the kit's files to find out what exists.
 
-`KITVAS` below means: `node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`; the answer is `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`.
+`KITVAS` below means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`; the answer is `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`.
 
 ## Commands
 
@@ -21,6 +21,9 @@ A kit describes one design system: components, tokens, icons. Read it through th
 | Is the kit valid                                                       | `KITVAS kit check --json`                                                               |
 | Rendered examples for the studio's kit page                            | `KITVAS kit build --json`                                                               |
 | Create a project kit skeleton (then `/kitvas:learn`)                   | `KITVAS kit new <id> --from npm:<package>`, `repo:<folder>` or `code:<folder>` `--json` |
+| A kit compiled from an installed package (then `/kitvas:learn`)        | `KITVAS kit new <id> --from code:npm:<package> --json`                                  |
+| Compile it again after its package changed                             | `KITVAS kit compile <id> --json`                                                        |
+| What its compile left open, as briefs for agents                       | `KITVAS kit brief <id> --json`                                                          |
 | Verify a project kit: imports, types, render, tokens                   | `KITVAS kit verify [id] --json`                                                         |
 | Make a kit the project's kit (writes `kit:` in `.kitvas/decisions.md`) | `KITVAS kit use <id> --json`                                                            |
 | The project's decisions: settings and preferences                      | `KITVAS decisions --json`                                                               |

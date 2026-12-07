@@ -67,7 +67,7 @@ export type StudioDeps = {
   onLog?: (line: string) => void;
   /** The idle stop's time and timers; tests pass their own. */
   idleClock?: IdleClock;
-  /** Where jobs run the CLI; by default this plugin's `bin/kitvas.ts` in the current folder. */
+  /** Where jobs run the CLI; by default this plugin's `scripts/kitvas.ts` in the current folder. */
   cli?: CliTarget;
   /** Starts the browser the check jobs share; without it each check starts its own. */
   browser?: () => Promise<SharedBrowser>;
@@ -199,7 +199,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
         }
       : deps.edit;
   const cli = deps.cli ?? {
-    bin: join(PLUGIN_ROOT, 'bin', 'kitvas.ts'),
+    bin: join(PLUGIN_ROOT, 'scripts', 'kitvas.ts'),
     cwd: process.cwd(),
     env: process.env,
   };

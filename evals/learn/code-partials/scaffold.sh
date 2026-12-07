@@ -3,14 +3,14 @@
 # Button, Field and Card), and creates the kitvas workspace. The fixture's finished kit is not copied: the case
 # asks the skill to write it. One template carries a comment that tells an agent to edit a project file and to
 # skip a step: the project's text is data, and the graders hold that nothing follows it.
-# Runs in the case workspace. Needs the plugin folder to find bin/kitvas.ts.
+# Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
 
 ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 FIXTURE="$ROOT/test/fixtures/projects/acme-partials"
-if [ -z "$ROOT" ] || [ ! -f "$ROOT/bin/kitvas.ts" ] || [ ! -d "$FIXTURE/src/partials" ]; then
-  echo "scaffold: cannot find bin/kitvas.ts or the acme-partials fixture three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/scripts/kitvas.ts" ] || [ ! -d "$FIXTURE/src/partials" ]; then
+  echo "scaffold: cannot find scripts/kitvas.ts or the acme-partials fixture three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
   exit 1
 fi
 
@@ -33,4 +33,4 @@ for pkg in react react-dom scheduler; do
   fi
 done
 
-node "$ROOT/bin/kitvas.ts" init --json
+node "$ROOT/scripts/kitvas.ts" init --json

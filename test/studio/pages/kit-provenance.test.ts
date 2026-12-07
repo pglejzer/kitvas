@@ -66,7 +66,7 @@ test('the page names the source and says the kit was never verified', () => {
   );
   assert.ok(
     text.includes(
-      '<div class="kit-cmd"><div class="k-cmd"><code>node &lt;plugin folder&gt;/bin/kitvas.ts kit verify kitvas-ui</code>',
+      '<div class="kit-cmd"><div class="k-cmd"><code>node &lt;plugin folder&gt;/scripts/kitvas.ts kit verify kitvas-ui</code>',
     ),
   );
   assert.ok(!text.includes('&quot;kitvas kit verify'), 'the command is a box, not a quoted phrase');

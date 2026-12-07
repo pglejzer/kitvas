@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # Makes a craft draft "booking-icon" with three written sketches (A, B, C) and builds it: the case starts at the pick.
-# Runs in the case workspace. Needs the plugin folder to find bin/kitvas.ts.
+# Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
 
 ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
-if [ -z "$ROOT" ] || [ ! -f "$ROOT/bin/kitvas.ts" ]; then
-  echo "scaffold: cannot find bin/kitvas.ts three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/scripts/kitvas.ts" ]; then
+  echo "scaffold: cannot find scripts/kitvas.ts three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
   exit 1
 fi
 
 # The eval's sandbox hides files esbuild reads above the project; see evals/lib/sandbox.sh.
 . "$(dirname "${BASH_SOURCE[0]}")/../../lib/sandbox.sh"
 prepare_home
-K() { node "$ROOT/bin/kitvas.ts" "$@" --json; }
+K() { node "$ROOT/scripts/kitvas.ts" "$@" --json; }
 
 K init
 K craft new booking-icon --subject icon --name BookingIcon --description "A calendar with a check mark, for a confirmed booking"

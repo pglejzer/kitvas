@@ -21,6 +21,8 @@ const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const CALL = /^([a-z]+)\((.*)\)$/;
 const BEZIER = /^cubic-bezier\(([^()]*)\)$/;
 const FAMILY_NAME = /^(?:"[^"]+"|'[^']+'|[A-Za-z][A-Za-z0-9 _-]*)$/;
+/** A CSS-wide keyword: the value leaves the property to the page, it names no font. */
+const WIDE_KEYWORD = /^(?:inherit|initial|unset|revert|revert-layer)$/i;
 const ZERO: DimensionValue = { value: 0, unit: 'px' };
 
 const number = (text: string): number | undefined =>
@@ -140,7 +142,8 @@ function shadowOf(text: string): ShadowLayer[] | undefined {
 
 function familyOf(text: string): string[] | undefined {
   const names = splitTop(text, /,/);
-  if (names.length === 0 || !names.every((each) => FAMILY_NAME.test(each))) return undefined;
+  const named = names.every((each) => FAMILY_NAME.test(each) && !WIDE_KEYWORD.test(each));
+  if (names.length === 0 || !named) return undefined;
   return names.map((each) => each.replace(/^["']|["']$/g, () => ''));
 }
 

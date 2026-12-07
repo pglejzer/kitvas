@@ -78,8 +78,10 @@ test('the report is in a pre with a Copy button, and a line says it holds nothin
 test('without a doctor the page has the two commands to run by hand, and no counts or buttons', async () => {
   const main = mainOf(await infoPage('doctor'));
   assert.ok(main.includes(escapeHtml(t('studio.doctor.unavailable'))));
-  assert.ok(main.includes('<code>node &lt;plugin folder&gt;/bin/kitvas.ts doctor</code>'));
-  assert.ok(main.includes('<code>node &lt;plugin folder&gt;/bin/kitvas.ts doctor --report</code>'));
+  assert.ok(main.includes('<code>node &lt;plugin folder&gt;/scripts/kitvas.ts doctor</code>'));
+  assert.ok(
+    main.includes('<code>node &lt;plugin folder&gt;/scripts/kitvas.ts doctor --report</code>'),
+  );
   assert.ok(!main.includes('info-check'));
   assert.ok(!main.includes('info-count'));
   assert.ok(!main.includes('data-copy-from'));

@@ -9,5 +9,6 @@ For a source `code:npm:<package>`: kitvas compiles each component of an installe
 5. `KITVAS kit compile <id> --names <Name>[,<Name>…] --json` for the components whose values were filled, then `KITVAS kit verify <id> --only <Name>[,<Name>…] --json` the changed ones.
 6. Fix rounds, at most three: `KITVAS kit brief <id> --names <Name>[,<Name>…] --json` for the components with findings, tailors as in step 4, then step 5.
 7. `data.notCompiled` of the last `kit brief` (`{ name, why }`): the group flow of step 7b in `written.md`, from its step 2 on, with those names and each one's `why`.
+8. Update, when the installed package changed (the person says so, or its `package.json` `version` is not the kit's `source.version`): steps 3 to 7 on the kit that exists, never `kit new`. The compile keeps what agents filled; report its `data.changed` and `data.removed`.
 
 Then steps 9 to 12 of `SKILL.md`. The report also gives how many components passed with no agent, of how many, and each one's compiled share from `kit compile`.

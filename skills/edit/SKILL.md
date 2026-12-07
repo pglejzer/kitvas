@@ -8,7 +8,7 @@ description: "Use when the user runs /kitvas:edit with a draft's slug, or wants 
 
 The person edits a draft in the studio and asks Claude from the editor's ask bar under the canvas (a sentence, or Improve). You listen in the background and answer each request; the chat stays free meanwhile. You run every command.
 
-`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`.
+`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`.
 
 Talk to the user in the user's language. Files you write are English.
 

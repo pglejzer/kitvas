@@ -12,7 +12,7 @@ export type ThemeBase = {
   /** What every property of the sheet starts with, up to a dash: `--ui-sys-`. */
   prefix: string;
   count: number;
-  /** The page sheet: the body's margin and, when the sheet has a font family, its font. */
+  /** The page sheet: the body's margin and its font: the sheet's family, else the system's fonts. */
   page: string;
   /** What it names of fonts: the first family of each font stack, and each weight, once each. */
   fonts: { families: string[]; weights: number[] };
@@ -49,11 +49,14 @@ function groupOf(name: string, typed: TypedValue): string {
   }
 }
 
+/** The page's font when the theme names no family of its own, as an app that uses it sets one. */
+const SYSTEM_FONTS = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+
 const pageSheet = (font: string | undefined): string =>
   [
     'body {',
     '  margin: 0;',
-    ...(font === undefined ? [] : [`  font-family: var(${font});`]),
+    `  font-family: ${font === undefined ? SYSTEM_FONTS : `var(${font})`};`,
     '}',
     '',
   ].join('\n');

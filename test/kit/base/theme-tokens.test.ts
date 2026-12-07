@@ -121,9 +121,34 @@ test('the fonts it names: the first family of each stack and each weight, once e
   });
 });
 
-test('a sheet with no font family gets a page sheet with only the margin', () => {
+/** The page sheet of a theme that names no family of its own: the system's fonts. */
+const SYSTEM_PAGE =
+  'body {\n  margin: 0;\n  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;\n}\n';
+
+// Failed while a theme with no family of its own left the page's font to the browser: every
+// example and every draft of the kit was drawn in the browser's default serif.
+test('a sheet with no font family gives the page the system fonts', () => {
   const base = themeBase(properties('html { --acme-primary: #fff; }'));
-  assert.equal(base.page, 'body {\n  margin: 0;\n}\n');
+  assert.equal(base.page, SYSTEM_PAGE);
+});
+
+// Failed while a family left to the page (a CSS-wide keyword) was read as the name of a font: it
+// became a font token, the page's font pointed at it, and no font drew it.
+test('a family left to the page, a CSS-wide keyword, is no family: no token, and the page gets the system fonts', () => {
+  for (const keyword of ['inherit', 'unset']) {
+    const base = themeBase(
+      properties(`html { --acme-body-font: ${keyword}; --acme-primary: #fff; }`),
+    );
+    assert.equal(base.tokens.font, undefined, `${keyword} is no font token`);
+    assert.equal(base.page, SYSTEM_PAGE, `${keyword} leaves the page the system fonts`);
+  }
+});
+
+test('a family beside one left to the page is the page font', () => {
+  const base = themeBase(
+    properties('html { --acme-body-font: inherit; --acme-text-font: Inter, sans-serif; }'),
+  );
+  assert.equal(base.page, 'body {\n  margin: 0;\n  font-family: var(--acme-text-font);\n}\n');
 });
 
 test('a sheet with no token value has no tokens', () => {

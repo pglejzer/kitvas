@@ -41,6 +41,17 @@ test('init works in a project folder', async () => {
   assert.equal(existsSync(join(cwd, '.kitvas')), true);
 });
 
+// Failed while init wrote the built-in kit as the project's choice: with a second kit learned, the
+// skills could never tell that no one had chosen one, and never asked which to use.
+test('init chooses no kit: the decisions name none until a person picks one', async () => {
+  const cwd = tempDir();
+  const h = harness(cwd);
+  assert.equal(await h.run('init', '--json'), 0);
+  const text = readFileSync(join(cwd, '.kitvas', 'decisions.md'), 'utf8');
+  assert.ok(text.startsWith('---\n---\n'), text);
+  assert.doesNotMatch(text, /^kit:/m);
+});
+
 test('init makes the decisions file from the template and a second run keeps it', async () => {
   const cwd = tempDir();
   const h = harness(cwd);
