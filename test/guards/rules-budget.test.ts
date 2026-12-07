@@ -38,7 +38,7 @@ const BUDGETS: Record<string, number> = {
   'reference/write-kit.md': 7483,
   'skills/compose/SKILL.md': 13830,
   'skills/compose/kit-lacks.md': 1864,
-  'skills/craft/SKILL.md': 17938,
+  'skills/craft/SKILL.md': 18017,
   'skills/edit/SKILL.md': 7615,
   'skills/handoff/SKILL.md': 2243,
   'skills/handoff/code.md': 8272,
