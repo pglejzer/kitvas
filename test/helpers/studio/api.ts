@@ -14,7 +14,7 @@ export function apiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
   return {
     drafts: shopDraft().store,
     kits: builtinKits(),
-    version: '1.2.0',
+    version: '1.3.0',
     startedAt: NOW.toISOString(),
     port: 5000,
     framePort: 5001,

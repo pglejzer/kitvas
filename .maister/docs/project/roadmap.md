@@ -2,15 +2,15 @@
 
 ## Current State
 
-- **Version**: 1.2.0, released 2026-11-29 (tag `kitvas--v1.2.0`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
+- **Version**: 1.3.0, released 2026-12-07 (tag `kitvas--v1.3.0`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
 - **Key Features**: learn a kit, compose, rework and craft drafts, checks in a real browser, the local studio with its visual editor and the board, hand-off into code or Figma.
-- **Recent Updates**: 1.2.0 brought the board around the page (ADRs 0098, 0099, 0104) and the studio at phone width (ADR 0105). Unreleased: a kit's provider props per theme (ADR 0106), a kit's own icon package, the check's press pass closing dialogs and menus and pressing like a mouse, Tailwind 4 classes and Ant Design tokens drawn in full, fonts imported by a Tailwind 4 entry inlined.
+- **Recent Updates**: 1.3.0 brought Angular component packages (Angular Material and PrimeNG) compiled into React kits with no agent and checked against the running package (`kit new --from code:npm:<package>`, `kit compile`, `kit brief`, `kit verify` with states), and `init` choosing no kit (ADR 0144).
 
 ## Planned Enhancements
 
 ### High Priority
 
-- [ ] **1.2.x fixes**: finish the `[Unreleased]` work and release it.
+- [ ] **1.3.x fixes**: finish the `[Unreleased]` work and release it.
 - [ ] **The bug list**: `docs/design/kitvas-bugs.md` (git-ignored) holds the bugs found while building real pages with kitvas, on 2026-12-06 27 open and 17 fixed in code, waiting to be seen gone in the lab. Main groups:
   - checks that report problems a page does not have (`ux/keeps-input`, `a11y/autocomplete`, `ux/visible-label`, `ux/protected`, `ds/unknown-prop`, and others);
   - checks that miss problems (sections at different left edges, words broken inside themselves, content under a sticky bar, a form the browser refuses to send);

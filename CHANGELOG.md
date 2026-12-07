@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-07
+
 ### Added
 
 - **Compiled kits (Angular):** `kitvas kit new <id> --from code:npm:<package>` turns an installed Angular package into a React kit without an agent: a copy of each component, its styles, and an original to compare it with. `kitvas kit compile` writes the kit again and keeps what agents filled. A package in a technology kitvas cannot compile yet is refused with a message, and nothing is written. The learn report says "N of M finished with no agent", and each component is counted once (ADRs 0112, 0115, 0118).
@@ -18,7 +20,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kits from code:** A kit learned from a folder of code gets its page sheet too. An app's root that is also a frame no longer doubles the frame's width.
 - **Kit components and style editing:** `kitvas kit verify` measures whether each component takes a class, and adds `className` to a project kit's `kit.json` when it does. The editor then unlocks the style rows of that component, for a kit from any source. A component that overwrites the class it is given is reported (ADR 0127).
 - **Copies rebuilt from what was measured:** When the package draws something the same way in every example and the copy lacks it, the copy takes it, marked as measured. That can be classes, `role`, `tabindex` and `aria-*` attributes, values, a prop's default (one for each element tag when the package picks it by tag), what an opened component draws, or the one item of a list the package marks, such as an active option. What the package's code changes once a component is open is taken too: an element it moves stands where it moved it, and a mark it puts inside a part shows in that part only within its parent (ADRs 0119 to 0121, 0123).
-- **Agents only for what is left:** `kitvas kit brief` hands an agent only what the compiler could not read and the package did not draw. A brief holds at most six components, with the measured values as data. A component counts as passing only when its copy was compared with the package, and a file that does not parse is still used for what reads (ADR 0116).
+- **Agents only for what is left:** `kitvas kit brief` hands an agent only what the compiler could not read and the package did not draw. A brief holds at most six components, with the measured values as data. A component counts as passing only when its copy was compared with the package, and a file that does not parse whole is still used for the parts that do (ADR 0116).
 - **Kit verify:** `--only <Name>[,<Name>…]` checks only the named components, in minutes where a big kit takes half an hour. A fix round of `/kitvas:learn` verifies this way, and its briefs hold that run's findings (ADR 0117).
 - **Kit verify:** Checks up to 8 pages at once and gives the same answer as before.
 - **Kit verify, states:** It checks a copy's hover, press and focus against what the package itself shows in that state, including where focus lands (ADR 0129). It no longer asks for a part the package only draws inside another.
@@ -54,9 +56,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - **kitvas UI kit:** Its Grid collapses at 768 and 1024 px.
 - **Choosing a kit:** `kitvas init` no longer writes the built-in kit as the project's choice. With more than one kit and none chosen, compose, craft and rework ask which to use, also when you said not to ask about the content, and offer to keep the answer (ADR 0144).
 - **Running kitvas by hand:** The command is `node <plugin folder>/scripts/kitvas.ts <command>`, and the plugin has no `bin/` folder, so it can also be published on claude.ai (ADR 0143).
-- **Learning from a package:** `/kitvas:learn` with a named package treats a React package as before. Any other package goes to the compiler, which refuses what it cannot compile and stops there.
+- **Learning from a package:** `/kitvas:learn` learns a named React package as before and sends any other package to the compiler, which refuses what it cannot compile and stops there.
 - **Craft:** When the project uses a design system kitvas has not learned, craft only offers to learn it first, and starts no draft until you answer. It no longer counts the built-in kit as one of the project's own.
-- **Kit questions:** Ask which kit the project uses, or what one component offers, and the kit skill answers.
+- **Kit questions:** `/kitvas:kit` also answers which kit the project uses and what one component offers.
 
 ### Fixed
 
@@ -78,7 +80,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Check rules:** `ds/unknown-prop` no longer reports props a kit's own callback hands on through a spread, and a native attribute the kit's types accept, such as `maxLength`, is a review. `ds/foreign-import` ignores an `import` inside a string, and `ds/unknown-token` skips a name an SCSS interpolation completes. The `ds` rules also hold the parts only a control shows, such as a drawer or a popover, to the kit.
 - **Kit verify:** A font stack in single quotes (Ant Design's 'Segoe UI') matches the kit's token.
 - **Kit verify:** A translucent colour reads back exactly, and React warnings show their arguments. Verify names a kit whose page keeps the browser's margin or serif font, so its drafts no longer get a white strip and serif text.
-- **Kit verify:** One example that never finishes no longer holds up the whole run: verify gives up on it after 60 s.
+- **Kit verify:** Verify gives up on an example after 60 s, so one that never finishes no longer holds up the whole run.
 - **Kit verify:** `types` judges a prop's value by the prop's own type, so enum and union values pass.
 - **Kit verify:** A `code` kit's copy and its original are compared on equal terms: neither page smooths text below a pixel, the advice that a copy's script sets a state comes only when the package showed none, and a part fixed to the window is compared in the page.
 - **Kits:** A token mapped onto a design system variable keeps its own value where that variable is not declared. Until now every `--kit-*` token of an Ant Design kit was empty in drafts.
