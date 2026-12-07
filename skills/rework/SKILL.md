@@ -8,7 +8,7 @@ description: "Use when the user gives an existing page or view (a URL, a screens
 
 A rework is a draft built from an existing page, not from a brief. The same content and purpose stay; the layout and the order may change. The look comes from the project's kit and the guideline book, never from a style you invent. You run every command and every MCP call; the agents `kitvas:maker` and `kitvas:patcher` only write files.
 
-`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
+`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
 
 Talk to the user in the user's language. Files you and the agents write are English.
 
@@ -23,6 +23,8 @@ Every agent's final message starts with a line `STATUS: DONE`, `STATUS: DONE_WIT
 - `NEEDS_CONTEXT`: the agent names what is missing. Send the same task again with it added.
 - `BLOCKED`: give the missing context if that is the cause. Otherwise send the same task again with `model: "opus"` and tell the user which model ran it. If it is blocked again, stop and tell the user what is missing.
 
+An agent writes only inside `.kitvas/`. Before you start the first agent, run `git status --short` in the project folder and keep its lines; in a folder without git, run `date "+%Y-%m-%d %H:%M:%S"` and keep the time. When the agents of a step have ended, run it again, once for the step (without git: `find . -type f -newermt "<the time>" -not -path "./.kitvas/*" -not -path "./node_modules/*" -not -path "./.git/*"`). A path that is new, lies outside `.kitvas/` and was written by no command of yours is a file an agent left where it must not. Name each one to the person in one line and leave it where it is: they decide. With none, say nothing.
+
 ## 1. Find the kit
 
 Run `KITVAS status --json`. If `data.workspace.exists` is false, ask the user, then run `KITVAS init --json`.
@@ -35,13 +37,13 @@ Run `KITVAS kit detect --json`. It reads only. It answers the project's kits (wi
 - No kit, but `signs` has entries: the project has a design system that kitvas has not learned. Say what you found, in plain words, and offer to learn it before anything else: `/kitvas:learn` for a components folder or a package, the written-kit flow of the learn skill for a Figma file. Never fall back to the built-in kit silently. Use it only when the person says there is no design system, or says to go on with it.
 - No kit and no signs: the built-in kitvas UI kit is the kit. Tell the person so in one line.
 
-If the person has more than one kit and `data.from.kit` of the decisions is `default`, ask which one, with the active kit as the default, and offer to keep the answer (`KITVAS decisions set kit <id> --json`). Pass it as `--kit <id>` in step 3.
+Run `KITVAS kit list --json`. When it shows more than one kit and `data.from.kit` of the decisions is `default`, ask which one, with the active kit as the default, and offer to keep the answer (`KITVAS decisions set kit <id> --json`). Pass it as `--kit <id>` in step 3.
 
 ## 2. Tell the input apart
 
 Decide from what the person gave. Do not ask which kind it is.
 
-- A URL (`http://` or `https://`): a page. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, a `.local` name) needs the person's explicit yes, because kitvas refuses private addresses by default. Ask once: "this is a local address on your machine, may kitvas open it?" Pass `--allow-private` only after a yes. An address the person wrote in the request is not that yes: ask. Without it, offer a screenshot instead.
+- A URL (`http://` or `https://`): a page. A local or private address (`localhost`, `127.0.0.1`, `192.168.…`, `10.…`, a `.local` name) needs the person's explicit yes, because kitvas refuses private addresses by default. Ask once: "this is a local address on your machine, may kitvas open it?" Pass `--allow-private` only after a yes. An address the person wrote in the request is not that yes: ask, and never fetch it another way. Without it, offer a screenshot instead.
 - An image path (PNG, JPEG or WebP): one or more screenshots. Use this for a page behind a login too.
 - A Figma link (`figma.com/design/…`): needs the person's own Figma MCP, signed in by them. kitvas holds no Figma key and never asks for one. Without the MCP, tell the person how to add it and offer screenshots instead. With it:
   1. Call `whoami`. It is free. Reading a frame costs about 2 read calls; tell the person how many reads they have if the seat is small, and stop if there are fewer than 2.
@@ -89,7 +91,7 @@ Write `v<N>/md/layout.md` as in the compose skill: a `Screen: <kind>` line under
 - When the original has problems, `before/problems.json` lists the rules that fired. Read it (it is JSON, `counts` by rule id) and plan the layout so those problems are gone from the start. They are the first thing to fix.
 - A control that changes another section than its own needs a shared value in `v<N>/src/json/shared.json`, with the section that sets it and the sections that read it named in the `## shared` part (R-CONTROL-24 of `reference/controls.md`).
 
-When the layout needs what the kit lacks (a theme, tokens), follow "What the kit lacks" in step 3 of `${CLAUDE_PLUGIN_ROOT}/skills/compose/SKILL.md`: ask once before the makers, add nothing without a yes.
+When the layout needs what the kit lacks (a theme, tokens), read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it: ask once before the makers, add nothing without a yes.
 
 Then run `KITVAS layout <slug> --json`, and fix the lines in `data.issues` until `data.valid` is true.
 

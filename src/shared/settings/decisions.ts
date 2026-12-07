@@ -166,11 +166,14 @@ export function parseDecisions(text: string): ParsedDecisions {
   return { settings, lines, body: joinSegments(segments.slice(block.close + 1)), warnings };
 }
 
-/** The file as `kitvas init` writes it. */
-export function decisionsTemplate(kit: string = DEFAULT_KIT): string {
+/**
+ * The file as `kitvas init` writes it: no kit is chosen until a person picks one, so a skill can
+ * tell and ask which to use. `kit` is one carried over from a project file of before.
+ */
+export function decisionsTemplate(kit?: string): string {
   return [
     '---',
-    `kit: ${kit}`,
+    ...(kit === undefined ? [] : [`kit: ${kit}`]),
     '---',
     '# Project decisions',
     '',

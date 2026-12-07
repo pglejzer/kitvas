@@ -7,12 +7,60 @@ import { themePathOf, themeVariable } from '../../shared/values/theme-path.ts';
 /** Characters that end a candidate. `[`, `]`, `:`, `/`, `.`, `#`, `%` and `!` stay: `md:p-[13px]`, `w-1/2`. */
 const SEPARATORS = /[\s"'`{}()<>=;,]+/;
 const LETTER = /[A-Za-z]/;
+/** What the word split cuts at that a Tailwind 4 class may hold: `gap-(--x)`, `data-[size=sm]:p-2`. */
+const CUT = /[()<>=,']/;
+/** What ends a class even inside brackets. */
+const CHUNK_END = /[\s"`]+/;
+/** What ends a class outside brackets: the word split's separators, but whitespace and quotes. */
+const OUTSIDE_END = /[{}()<>=;,']/;
 
-/** Every token of the text that has a letter, unique, in the order first seen. */
+/**
+ * The classes of one chunk (no whitespace, `"` or `` ` `` in it) that hold what the word split
+ * cuts at. Inside `[…]`, and in `(…)` right after a dash, nothing ends the class.
+ */
+function wholeOfChunk(chunk: string): string[] {
+  const found: string[] = [];
+  let word = '';
+  let square = 0;
+  let round = 0;
+  const end = (): void => {
+    if (LETTER.test(word) && CUT.test(word)) found.push(word);
+    word = '';
+  };
+  for (const char of chunk) {
+    if (square > 0 || round > 0) {
+      word += char;
+      if (char === '[') square += 1;
+      else if (char === ']' && square > 0) square -= 1;
+      else if (char === '(') round += 1;
+      else if (char === ')' && round > 0) round -= 1;
+    } else if (char === '[' || (char === '(' && word.endsWith('-'))) {
+      word += char;
+      if (char === '[') square = 1;
+      else round = 1;
+    } else if (OUTSIDE_END.test(char)) {
+      end();
+    } else {
+      word += char;
+    }
+  }
+  end();
+  return found;
+}
+
+/**
+ * Every token of the text that has a letter, unique, in the order first seen; then each class the
+ * split cut in pieces, whole as Tailwind 4 writes it (`data-[size=default]:h-[18.4px]`,
+ * `[&>svg]:size-4`, `[&_svg:not([class*='size-'])]:size-4`, `gap-(--card-spacing)`).
+ */
 export function classCandidates(text: string): string[] {
   const seen = new Set<string>();
   for (const token of text.split(SEPARATORS)) {
     if (LETTER.test(token)) seen.add(token);
+  }
+  for (const chunk of text.split(CHUNK_END)) {
+    if (!CUT.test(chunk)) continue;
+    for (const whole of wholeOfChunk(chunk)) seen.add(whole);
   }
   return [...seen];
 }

@@ -52,6 +52,7 @@ const input = (patch: Partial<LiveCodeInput> = {}): LiveCodeInput => ({
   sizes: [{ name: '--kit-space-md', value: 12, unit: 'px' }],
   ids,
   owners: [],
+  iconPackage: null,
   ...patch,
 });
 
@@ -86,6 +87,22 @@ test('a written TSX file gives its imports and the plain controls of that file o
       ['ds/foreign-import', TSX, null],
       ['ds/raw-control', TSX, BUTTON],
     ],
+  );
+});
+
+test("a written TSX file may import icons from the kit's icon package", () => {
+  const text = [
+    "import { SendIcon } from 'lucide-react';",
+    '',
+    'export function Hero() {',
+    '  return <section className="hero"><SendIcon /></section>;',
+    '}',
+  ].join('\n');
+  const files = [{ file: TSX, text }];
+  assert.deepEqual(liveCodeFindings(input({ files, ids: [], iconPackage: 'lucide-react' })), []);
+  assert.deepEqual(
+    liveCodeFindings(input({ files, ids: [] })).map((finding) => finding.rule),
+    ['ds/foreign-import'],
   );
 });
 

@@ -15,6 +15,6 @@
     "types": ["node"],
     "jsx": "react-jsx"
   },
-  "include": ["src", "test", "bin", "scripts", "kits", "client"],
+  "include": ["src", "test", "scripts", "kits", "client"],
   "exclude": ["test/fixtures"]
 }

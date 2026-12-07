@@ -3,10 +3,11 @@
 // animation; then the facts walk run for its tools alone, the text tools, the walk, and the pure
 // readers of `layer-parse.ts` over what the page handed over.
 
-import { pathToFileURL } from 'node:url';
+import { pageAddress } from '../../../shared/index.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
 import type { LayerReport, LayerVisit } from '../../ports/browser.ts';
+import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import { firstLine } from '../images/playwright-images.ts';
@@ -48,11 +49,12 @@ export async function walkLayers(
       deviceScaleFactor: 1,
       reducedMotion: 'reduce',
     });
+    await answerFromDisk(context, buildOf(visit.page));
     const page = await context.newPage();
     page.setDefaultTimeout(PAGE_TIMEOUT_MS);
     page.on('pageerror', (error) => errors.push(error.message));
-    const url = `${pathToFileURL(visit.page).href}?state=${encodeURIComponent(visit.state)}`;
-    await page.goto(url, { waitUntil: 'load' });
+    const url = `${pageAddress(visit.page)}?state=${encodeURIComponent(visit.state)}`;
+    await openPage(page, url);
     await page.evaluate(settle);
     await page.evaluate(fontsReady);
     if (!(await page.evaluate(rendered))) {

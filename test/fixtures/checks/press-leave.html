@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A button that leaves the page first</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      header, main { padding: 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <header data-ks="sections/Top:header">
+        <button id="install" type="button" data-ks="sections/Top:Button">Install</button>
+      </header>
+      <main data-ks="sections/Plans:main">
+        <button type="button" class="own" data-ks="sections/Plans:main/pricing">Pricing</button>
+        <button type="button" class="own" data-ks="sections/Plans:main/docs">Docs</button>
+        <button type="button" class="own" data-ks="sections/Plans:main/blog">Blog</button>
+        <button type="button" class="own" data-ks="sections/Plans:main/contact">Contact</button>
+      </main>
+    </div>
+    <script>
+      // As the JSX runtime records a kit component when it renders.
+      globalThis.__KITVAS_USAGE__ = new Map([
+        ['sections/Top:Button', { id: 'sections/Top:Button', component: 'Button', props: {} }],
+      ]);
+      document.getElementById('install').addEventListener('click', () => {
+        window.location.href = 'text.html';
+      });
+      for (const button of document.querySelectorAll('.own')) {
+        button.addEventListener('click', () => {
+          button.textContent = 'Done';
+        });
+      }
+    </script>
+  </body>
+</html>

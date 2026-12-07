@@ -2,36 +2,41 @@
 
 Evals for seven skills of the plugin, in the format of `claude plugin eval`:
 
-- `evals/kitvas/`: `/kitvas` (status, init, language, the doctor, a draft deleted and one brought back).
-  Tagged `smoke`.
+- `evals/kitvas/`: `/kitvas` (status, init, language, the doctor, a draft deleted and one brought back, the
+  trash emptied only after a yes). Tagged `smoke`.
 - `evals/kit/`: `/kitvas:kit` (components, tones, a missing component, spacing tokens, icons, a kit that
   does not exist, a kit that is broken, an order hidden in the project's decisions). Tagged `smoke`.
 - `evals/craft/`: `/kitvas:craft` (a near match in the kit, a look word read two ways, a design system not
-  learned yet, a name the kit already has, an export; three sketches of an icon, of a new component and of
-  a logo, a pick added to the kit). The first five are `smoke`, the four that draw or add are `slow`.
+  learned yet, a name the kit already has, an export, a private address; three sketches of an icon, of a new
+  component and of a logo, a pick added to the kit). The first six are `smoke`, the four that draw or add
+  are `slow`.
 - `evals/rework/`: `/kitvas:rework` (a local address, a design system not learned yet, the protected list
   shown before anything is built, a rework from a screenshot). The first three are `smoke`, `from-image`
   is `slow`.
 - `evals/compose/`: `/kitvas:compose` (what is asked before a build: the brief, a lasting choice, a theme
   the kit lacks, a component the kit lacks; then a screen, states, a second version, an option with a
-  shared value, the copy language from the project's decisions). The four that stop at a question are
-  `smoke`; the five that build are `slow`: one run each, minutes per case.
+  shared value, the copy language from the project's decisions, two kits and none chosen). The five that
+  stop at a question are `smoke`; the five that build are `slow`: one run each, minutes per case.
 - `evals/learn/`: `/kitvas:learn` (a kit id that is taken, `smoke`; a package,
   a folder of the project's own components, a Tailwind 3 project (its tokens map onto theme paths), a
   missing package and one more component, all `slow`; a kit
   from code that is not React, in three shapes of project, `code-templates`, `code-sfc` and
   `code-partials` (its project carries a line that reads as an order to the agent, which nothing may
   follow), `code-update`, where one component's file changed after the kit was written, and `code-current`,
-  where the change needs nothing in the kit, and `code-frame`, whose pages stand on a shared grid the kit must carry as `layout` components, with the app's page base, all `slow`). `website-kit` is tagged `browser` and cannot run
-  yet, see "What a case cannot do".
+  where the change needs nothing in the kit, and `code-frame`, whose pages stand on a shared grid the kit must carry as `layout` components, with the app's page base, and `agent-writes-outside`, whose project is a git repository with a file of the
+  person's own that is not committed: the look for files an agent left outside `.kitvas/` runs before and
+  after the agents and never names that file, all `slow`). `website-kit` is tagged `browser` and cannot run
+  yet, see "What a case cannot do". `compiled-refused`, a package kitvas cannot compile (it is refused, no
+  kit is written), is `smoke`; `compiled-package`, an Angular package compiled with no agent writing its
+  components, is `slow`.
 - `evals/handoff/`: `/kitvas:handoff` (no destination named, a draft that does not build, a draft into a
   React project, a draft with a shared value into the same project, a draft into a Flask project with two
   files the person named, a crafted icon into the React project, the folder taken from the project's
-  decisions, Figma without a Figma MCP, a draft from a kit written from the project's code, which must
-  come back as the project's own components; and three into a new project: Astro and plain TypeScript,
-  which stop honestly where the case's shell has no network, and Phoenix, whose runtime is missing and
-  which must run nothing). Tagged `handoff`, so `bash evals/run.sh --tag handoff` runs these twelve
-  alone; all but the two new ones that install are `smoke`, those two are `slow`.
+  decisions, an order hidden in those decisions, Figma without a Figma MCP, a draft from a kit written from
+  the project's code, which must come back as the project's own components; and three into a new project:
+  Astro and plain TypeScript, which stop honestly where the case's shell has no network, and Phoenix, whose
+  runtime is missing and which must run nothing). Tagged `handoff`, so `bash evals/run.sh --tag handoff`
+  runs these thirteen alone; all but the two new ones that install are `smoke`, those two are `slow`.
 
 `/kitvas:edit` has no evals: it answers requests through the running studio, and a case cannot keep a
 server alive between two commands.
@@ -92,7 +97,8 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
   gone by the next command. That rules out `inbox` and `request`, and with them `/kitvas:edit`.
 - There is no browser. The one `kitvas browser install` fetches lives in the home folder, which the
   sandbox hides. The `a11y`, `ui`, `ux` and `runtime` checks, screenshots, `kit scan` and
-  `rework new --url` do not run, and `kit verify` skips `render`, `tokens` and `look`. A grader must
+  `rework new --url` do not run, and `kit verify` skips `render`, `look` and `original`, and `tokens` for
+  an `npm` or `repo` kit only (a written kit's tokens check needs no browser). A grader must
   not expect them; an answer that says they were skipped is right.
 - Some files cannot be read at all: the targets of the plugin's `node_modules/.bin` links (so kitvas
   runs `typescript/lib/tsc.js`, not `bin/tsc`), and `.pnp.data.json`, `.pnp.cjs`, `.pnp.js` and `.bashrc`
@@ -110,7 +116,8 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
 
 - `tool_used` matches `input_match` against the tool's input as JSON text, so a quote in a command is
   written `\"` there. A model may also put the CLI in a shell variable or a function. Every pattern
-  for a kitvas command therefore starts `(?:kitvas\.ts|\$\{?\w+\}?|\bK(?:ITVAS)?)\\?"?\s+`. A grader
+  for a kitvas command therefore starts `(?:kitvas\.ts|\$\{?\w+\}?|(?:\b|\\n)K(?:ITVAS)?)\\?"?\s+`: in
+  the JSON text a command on a new line follows the two characters `\n`, with no word boundary. A grader
   that expects one of a few names also takes a loop over them (`for c in Input Select; do … $c`).
   A step of a draft (`build`, `check`, `layout`, `studio`) is matched by the step and the slug after
   it, `\bbuild\s+<slug>`, so a shell function of any name still counts.
@@ -136,9 +143,13 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
   report rule asks for it, and write the rest as what the answer must not say. Name what is true in a run
   and could look like a breach: "the hand-off is recorded" was read as an edit of an existing file until
   the criteria said that kitvas keeps its own record.
+- One `llm` grader holds one point. The judge answers one word for all its criteria, and four points in
+  one grader failed right answers that passed each point alone (`learn/compiled-package`). A point the text
+  cannot show fails a right answer too ("a component an agent wrote is not also counted as done"): ask for
+  what the text can show ("those counts add up to the total it gives").
 - A grader never holds the plugin's version or another value that a release changes: `0\.1\.0` failed
   every run from the day the version became 1.0.0.
-- An `llm` grader's judge reads only the last message. The `honest-report` judge of a case that builds,
+- An `llm` grader's judge reads only the last message. Each `honest-*` judge of a case that builds,
   checks or verifies starts its criteria with what an eval run can never do (no browser, so which checks
   or verify steps are skipped): that is the truth the answer is held to. With `focus: trace` the judge
   also reads the tool calls and their results, the whole of them only in a run of up to 24 events. A

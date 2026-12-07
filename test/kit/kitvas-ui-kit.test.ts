@@ -9,6 +9,7 @@ import { cssVarName, type FlatToken, requireKit } from '../../src/kit/index.ts';
 import { PLUGIN_ROOT, resolveDep } from '../../src/shared/index.ts';
 import { FONT_FACES, FONT_PACKAGE } from '../../src/studio/pages/fonts.ts';
 import { contrastRatio, laidOver } from '../../src/studio/theme/contrast.ts';
+import { THEME_COLORS } from '../../src/studio/theme/tokens.ts';
 
 const dir = join(PLUGIN_ROOT, 'kits', 'kitvas-ui');
 const read = (...parts: string[]): string => readFileSync(join(dir, ...parts), 'utf8');
@@ -272,6 +273,78 @@ test("the kit's colour pairs read in every theme: text 4.5 to 1, a mark 3 to 1",
   assert.deepEqual(problems, []);
 });
 
+const component = (name: string) => {
+  const found = ui.kit.components.find((entry) => entry.name === name);
+  assert.ok(found, `${name} is in the catalog`);
+  return found;
+};
+const propOf = (name: string, prop: string) =>
+  component(name).props.find((entry) => entry.name === prop);
+
+test('Button takes href and the catalog shows it in an example', () => {
+  assert.ok(propOf('Button', 'href'), 'Button lists href');
+  assert.ok(
+    component('Button').examples.some((example) => /<Button\b[^>]*\bhref=/.test(example.code)),
+    'a Button example uses href',
+  );
+});
+
+test('a Menu item takes href and the catalog says so, with an example', () => {
+  const items = propOf('Menu', 'items');
+  assert.match(items?.description ?? '', /\bhref\b/);
+  assert.ok(
+    component('Menu').examples.some((example) => /\bhref:/.test(example.code)),
+    'a Menu example has an item with href',
+  );
+});
+
+test("Dialog's size has the value wide", () => {
+  const size = propOf('Dialog', 'size');
+  assert.ok(size?.values?.includes('wide'), 'size lists wide');
+  assert.ok(
+    component('Dialog').examples.some((example) => /size="wide"/.test(example.code)),
+    'a Dialog example uses size="wide"',
+  );
+});
+
+test('Alert takes live, true by default, and live={false} is the static callout', () => {
+  const live = propOf('Alert', 'live');
+  assert.ok(live, 'Alert lists live');
+  assert.equal(String(live.default), 'true');
+  assert.ok(
+    component('Alert').examples.some((example) => /live=\{false\}/.test(example.code)),
+    'an Alert example uses live={false}',
+  );
+});
+
+test('the grid collapses at the widths kitvas checks, 768 and 1024 px', () => {
+  const sheet = read('scss', 'layout', '_layout.scss');
+  assert.match(sheet, /max-width:\s*768px/);
+  assert.match(sheet, /max-width:\s*1024px/);
+  assert.doesNotMatch(sheet, /max-width:\s*(640|960)px/);
+});
+
+test('the light line reads on canvas and on panel at least as well as the dark line reads on its weaker ground', () => {
+  const weakest = (theme: 'light' | 'dark'): number => {
+    const { line, canvas, panel } = THEME_COLORS[theme];
+    const onCanvas = contrastRatio(line, canvas);
+    const onPanel = contrastRatio(line, panel);
+    assert.ok(onCanvas !== null && onPanel !== null, `${theme}: line and its grounds are colours`);
+    return Math.min(onCanvas, onPanel);
+  };
+  assert.ok(
+    weakest('light') >= weakest('dark'),
+    `light ${weakest('light').toFixed(3)} against dark ${weakest('dark').toFixed(3)}`,
+  );
+});
+
+test('an external Link keeps its icon with the last word: a word joiner comes before the icon', () => {
+  const source = read('tsx', 'action', 'Link.tsx');
+  const joiner = /\\u2060|⁠|&#8288;|&#x2060;|&NoBreak;/.exec(source);
+  assert.ok(joiner, 'Link.tsx holds a word joiner');
+  assert.ok(joiner.index < source.indexOf('<Icon'), 'the joiner comes before the Icon');
+});
+
 // Why the accent and `review` never colour text: on a ground other than the panel they fall under
 // 4.5 to 1 in some theme. The day this stops being true, the rule in AGENTS.md may be loosened.
 test('the accent as text would fail on a ground in some theme, so the kit never uses it', () => {
@@ -283,4 +356,15 @@ test('the accent as text would fail on a ground in some theme, so the kit never 
   assert.ok(accent && canvas);
   const value = contrastRatio(accent.hex, canvas.hex);
   assert.ok(value !== null && value < TEXT, `the accent on the canvas is ${value?.toFixed(2)}`);
+});
+
+test('the measure holds about 66 characters of running text, and a Dialog keeps its own width', () => {
+  const tokens: unknown = JSON.parse(read('json', 'tokens.json'));
+  const size = (name: string): unknown =>
+    (tokens as { size: Record<string, { $value: unknown }> }).size[name]?.$value;
+  assert.deepEqual(size('measure'), { value: 448, unit: 'px' });
+  assert.deepEqual(size('dialog'), { value: 640, unit: 'px' });
+  const sheet = read('scss', 'overlay', '_dialog.scss');
+  assert.match(sheet, /width: min\(var\(--kit-size-dialog\),/);
+  assert.doesNotMatch(sheet, /--kit-size-measure/);
 });

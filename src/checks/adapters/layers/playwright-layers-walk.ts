@@ -113,7 +113,7 @@ export function readLayers(options: LayerWalkOptions): RawLayers {
   let truncated = false;
 
   /** The layers an element gives its nearest kept ancestor: itself, or what it holds. */
-  const visit = (element: Element): Item[] => {
+  const visit = (element: Element, top = false): Item[] => {
     if (seen >= options.visits) {
       truncated = true;
       return [];
@@ -123,7 +123,10 @@ export function readLayers(options: LayerWalkOptions): RawLayers {
     if (SKIP.has(tag)) return [];
     const style = getComputedStyle(element);
     if (style.display === 'none') return [];
-    const shown = visible(element, element.getBoundingClientRect(), style);
+    const rect = element.getBoundingClientRect();
+    // The example's own root with a width or a height only (a layout spacer) is a layer of its own.
+    const flat = top && rect.width > 0 !== rect.height > 0;
+    const shown = flat || visible(element, rect, style);
     if (element instanceof SVGSVGElement) return shown ? [item(element, 'svg')] : [];
     if (element instanceof SVGElement) return [];
     if (element instanceof HTMLImageElement) {
@@ -149,7 +152,7 @@ export function readLayers(options: LayerWalkOptions): RawLayers {
     if (element.hasAttribute('data-ks') || painted || children.length > 1) {
       return [item(element, 'frame', [], children)];
     }
-    if (only === undefined) return [];
+    if (only === undefined) return flat ? [item(element, 'frame')] : [];
     return sameBox(element, only.element) ? children : [item(element, 'frame', [], children)];
   };
 
@@ -377,7 +380,7 @@ export function readLayers(options: LayerWalkOptions): RawLayers {
   const items: Item[] = [];
   if (root !== null) {
     for (const part of layer.content(root)) {
-      if ('element' in part) items.push(...visit(part.element));
+      if ('element' in part) items.push(...visit(part.element, true));
       else items.push(item(root, 'group', part.pieces));
     }
   }

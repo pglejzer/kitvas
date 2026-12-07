@@ -53,9 +53,13 @@ test('a catalog that did not build fails render with the build errors', async ()
     dir: ACME_CATALOG,
     examples: [],
     reported: new Set(),
+    heldWhole: new Set(),
     inspect: inspector.inspect,
     bundler: fakeBundler(),
     forwards: [],
+    components: [],
+    tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -80,16 +84,29 @@ test('every shown example is opened at 1280 by 800 and passes when it shows clea
     dir: ACME_CATALOG,
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
+    heldWhole: new Set(),
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    components: [],
+    tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, { state: 'passed', issues: [] });
+  const opened = (search: string) => ({
+    page: PAGE,
+    search,
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+    classes: [],
+  });
   assert.deepEqual(inspector.asked, [
-    { page: PAGE, search: '?example=Button.1', width: 1280, height: 800, vars: [] },
-    { page: PAGE, search: '?example=Button.2', width: 1280, height: 800, vars: [] },
-    { page: PAGE, search: '?example=TextField.1', width: 1280, height: 800, vars: [] },
-    { page: PAGE, search: '?example=Badge.1', width: 1280, height: 800, vars: [] },
+    opened('?example=Button.1'),
+    opened('?example=Button.2'),
+    opened('?example=TextField.1'),
+    opened('?example=Badge.1'),
   ]);
 });
 
@@ -108,6 +125,7 @@ test('a component whose element id reaches no page of its examples is reported o
     dir: ACME_CATALOG,
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
+    heldWhole: new Set(),
     inspect: inspector.inspect,
     bundler,
     forwards: [
@@ -117,6 +135,9 @@ test('a component whose element id reaches no page of its examples is reported o
       // Written in no example: nothing to say.
       { name: 'Bad', path: 'components.3' },
     ],
+    components: [],
+    tokens: [],
+    limit: 1,
   });
   assert.deepEqual(
     result.issues.filter((issue) => issue.key === 'kitIssue.restNotForwarded'),
@@ -145,9 +166,13 @@ test('an example that does not show, errors or fails a request is reported at it
     dir: ACME_CATALOG,
     examples: await parseExamples(bundler, kit),
     reported: new Set(),
+    heldWhole: new Set(),
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    components: [],
+    tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -196,9 +221,13 @@ test('an example the build left out is reported unless types already did', async
     dir: ACME_CATALOG,
     examples,
     reported: new Set(['Button.2']),
+    heldWhole: new Set(),
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    components: [],
+    tokens: [],
+    limit: 1,
   });
   assert.deepEqual(result, {
     state: 'failed',
@@ -266,6 +295,7 @@ test('mapped tokens that match what the browser reads pass, read inside the firs
       width: 1280,
       height: 800,
       vars: ['--acme-color-ink', '--acme-color-accent', '--acme-space-2', '--acme-font'],
+      fonts: [],
     },
   ]);
 });
@@ -313,7 +343,8 @@ test('a token that differs is reported with the browser value; one without a val
         '--acme-color-ink': '#1a1a1a',
         '--acme-color-accent': 'oklch(0.5 0.2 260)',
         '--acme-space-2': '',
-        '--acme-font': 'Inter,sans-serif',
+        // Another first family: a stack is held by its names, not by its spaces or quotes.
+        '--acme-font': "'Roboto',sans-serif",
       },
       colors: {
         '--acme-color-ink': '#1a1a1a',
@@ -359,7 +390,7 @@ test('a token that differs is reported with the browser value; one without a val
         params: {
           token: 'font.body',
           expected: 'Inter, sans-serif',
-          actual: 'Inter,sans-serif',
+          actual: "'Roboto',sans-serif",
           variable: '--acme-font',
         },
       },

@@ -109,6 +109,7 @@ function fakeProject(paths: string[]): ProjectSetup {
     walk: (rel) => (rel === '' ? [...paths].sort() : under(rel)),
     size: () => undefined,
     readBytes: () => undefined,
+    packageStyles: () => [],
   };
 }
 

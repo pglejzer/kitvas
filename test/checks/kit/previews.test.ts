@@ -35,6 +35,12 @@ test('previews are fresh only for this kit, this format and the catalog key a bu
   assert.equal(previewsFresh(undefined, 'kitvas-ui', KEY), false, 'none were made');
 });
 
+test('the shot of an example that draws a fixed part changed, so older previews are made again', () => {
+  // Format 2 was shot with a box that was empty for such an example (plan 36, the box by what it drew).
+  assert.ok(PREVIEWS_FORMAT >= 3);
+  assert.equal(previewsFresh(stamp({ format: 2 }), 'kitvas-ui', KEY), false);
+});
+
 test('a set lives in a folder named by the format and the catalog key, so its addresses change', () => {
   assert.equal(previewFolder(KEY), `v${PREVIEWS_FORMAT}-${'a'.repeat(16)}`);
   assert.notEqual(previewFolder(KEY), previewFolder('b'.repeat(64)));

@@ -1,19 +1,36 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
 import { test } from 'node:test';
+import { createFsDraftStore } from '../../src/drafts/adapters/fs-draft-store.ts';
+import { createDraft } from '../../src/drafts/index.ts';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
-import type { KitStore } from '../../src/kit/index.ts';
+import { type KitStore, loadKit } from '../../src/kit/index.ts';
 import {
   type BuildFs,
   type BuildReport,
   type Bundler,
   buildDraft,
 } from '../../src/render/index.ts';
-import { KitvasError } from '../../src/shared/index.ts';
-import { shopDraft } from '../helpers/draft/drafts.ts';
-import { HERO_TSX, renderTools, writeShopSections } from '../helpers/draft/render.ts';
+import { KitvasError, workspaceDir } from '../../src/shared/index.ts';
+import { NOW, shopDraft } from '../helpers/draft/drafts.ts';
+import {
+  closeRenderTools,
+  HERO_TSX,
+  projectKitStore,
+  renderTools,
+  writeShopSections,
+} from '../helpers/draft/render.ts';
 import { copyKit, FIXTURE_KITS } from '../helpers/kit/kits.ts';
+import { fixtureProject, fixtureSourceDir } from '../helpers/kit/projects.ts';
 import { at, keysAt, parseJson } from './helpers/json.ts';
 
 const kits = createFolderKitStore(FIXTURE_KITS);
@@ -200,6 +217,39 @@ test('nothing changed: the build is skipped; a change builds again', async () =>
 
     rmSync(join(shop.dir, 'v1', 'build', 'html', 'index.html'));
     assert.equal((await shop.build()).cached, false);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('the built images match the source after a build, stale ones gone', async () => {
+  // Before the fix the folder was emptied first, so two builds at once left images missing.
+  const shop = workshop();
+  try {
+    shop.store.writeText('shop', 'v1/src/img/one.svg', '<svg id="one"/>');
+    shop.store.writeText('shop', 'v1/src/img/two.svg', '<svg id="two"/>');
+    await shop.build();
+    const built = join(shop.dir, 'v1', 'build', 'img');
+    writeFileSync(join(built, 'stale.svg'), '<svg/>');
+    rmSync(join(built, 'two.svg'));
+    shop.store.writeText('shop', 'v1/src/img/three.svg', '<svg id="three"/>');
+    await shop.build();
+    assert.deepEqual(readdirSync(built).sort(), ['one.svg', 'three.svg', 'two.svg']);
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a build skipped as unchanged still restores images another process removed', async () => {
+  // Before the fix the skipped build left the damaged image folder as it was.
+  const shop = workshop();
+  try {
+    shop.store.writeText('shop', 'v1/src/img/one.svg', '<svg id="one"/>');
+    await shop.build();
+    const built = join(shop.dir, 'v1', 'build', 'img');
+    rmSync(join(built, 'one.svg'));
+    assert.equal((await shop.build()).cached, true);
+    assert.equal(readFileSync(join(built, 'one.svg'), 'utf8'), '<svg id="one"/>');
   } finally {
     await shop.close();
   }
@@ -408,6 +458,72 @@ test('a section file that is not written yet is a bundle error', async () => {
     assert.equal(report.errors[0]?.file, 'src/tsx/index.tsx');
   } finally {
     await shop.close();
+  }
+});
+
+/** An npm project kit whose provider takes `theme` from the project's own `src/theme.ts`. */
+function boundThemeDraft() {
+  const project = fixtureProject('acme-npm');
+  const kitFile = join(workspaceDir(project.dir), 'kits', project.kitId, 'kit.json');
+  const json = parseJson(readFileSync(kitFile, 'utf8')) as {
+    runtime: { providers: { props: Record<string, unknown>; bindings: Record<string, unknown> }[] };
+  };
+  const provider = json.runtime.providers[0];
+  if (provider === undefined) throw new Error('the fixture kit has a provider');
+  provider.props = {};
+  provider.bindings = { theme: { from: 'src/theme', name: 'theme' } };
+  writeFileSync(kitFile, JSON.stringify(json, null, 2));
+  const theme = join(project.dir, 'src', 'theme.ts');
+  mkdirSync(dirname(theme), { recursive: true });
+  writeFileSync(theme, "export const theme = 'first-theme';\n");
+
+  const kits = projectKitStore(project.dir);
+  const loaded = loadKit(kits, project.kitId);
+  const root = join(workspaceDir(project.dir), 'drafts');
+  const drafts = createFsDraftStore(root);
+  const kit = { id: project.kitId, version: loaded.kit.version, hash: loaded.hash };
+  createDraft(drafts, { slug: 'page', title: 'Page', kit, now: NOW });
+  const versionDir = join(root, 'page', 'v1');
+  cpSync(join(fixtureSourceDir('acme-npm'), 'draft'), versionDir, { recursive: true });
+  const tools = renderTools();
+  return {
+    theme,
+    build: () => buildDraft({ drafts, kits, ...tools }, 'page'),
+    read: (...parts: string[]): string => readFileSync(join(versionDir, ...parts), 'utf8'),
+    close: () => closeRenderTools(tools),
+  };
+}
+
+test('a changed file a provider binds builds again, with a new vendor part', async () => {
+  const page = boundThemeDraft();
+  try {
+    const first = await page.build();
+    assert.deepEqual(first.errors, []);
+    const key = at(parseJson(page.read('build', 'json', 'vendor.json')), 'key');
+    assert.ok(page.read('build', 'js', 'vendor.js').includes('first-theme'));
+
+    writeFileSync(page.theme, "export const theme = 'second-theme';\n");
+    const changed = await page.build();
+    assert.deepEqual(changed.errors, []);
+    assert.equal(changed.cached, false, 'the bound file is part of the build key');
+    assert.notEqual(at(parseJson(page.read('build', 'json', 'vendor.json')), 'key'), key);
+    assert.ok(page.read('build', 'js', 'vendor.js').includes('second-theme'));
+    assert.ok(!page.read('build', 'js', 'vendor.js').includes('first-theme'));
+  } finally {
+    await page.close();
+  }
+});
+
+test('an untouched project keeps its keys: the next build is skipped, the vendor part stays', async () => {
+  const page = boundThemeDraft();
+  try {
+    await page.build();
+    const key = at(parseJson(page.read('build', 'json', 'vendor.json')), 'key');
+    const again = await page.build();
+    assert.equal(again.cached, true);
+    assert.equal(at(parseJson(page.read('build', 'json', 'vendor.json')), 'key'), key);
+  } finally {
+    await page.close();
   }
 });
 

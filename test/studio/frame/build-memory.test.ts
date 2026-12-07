@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createBuildMemory, keepBuildFiles } from '../../../src/studio/frame/build-memory.ts';
 import { tempDir } from '../../helpers/tmp.ts';
+
+/**
+ * A new temp folder by its real path, as the studio's handler looks files up: on macOS the temp
+ * folder is reached through a link.
+ */
+const folder = (): string => realpathSync.native(tempDir('kitvas-memory-'));
 
 /** A file written under `<root>/build/<rel>`, as a build does. */
 function written(root: string, rel: string, text: string): string {
@@ -14,7 +20,7 @@ function written(root: string, rel: string, text: string): string {
 }
 
 test('a file kept is answered from memory', () => {
-  const root = tempDir('kitvas-memory-');
+  const root = folder();
   const memory = createBuildMemory();
   const file = written(root, 'js/index.js', 'let a;');
   memory.remember(file, 'let a;');
@@ -22,7 +28,7 @@ test('a file kept is answered from memory', () => {
 });
 
 test('a file written again by another program is not answered', () => {
-  const root = tempDir('kitvas-memory-');
+  const root = folder();
   const memory = createBuildMemory();
   const file = written(root, 'css/index.css', 'a{}');
   memory.remember(file, 'a{}');
@@ -37,7 +43,7 @@ test('a file written again by another program is not answered', () => {
 });
 
 test('only the build files of a page are kept, and at most 16', () => {
-  const root = tempDir('kitvas-memory-');
+  const root = folder();
   const memory = createBuildMemory();
   const other = written(root, 'html/index.html', '<p>');
   memory.remember(other, '<p>');
@@ -54,7 +60,7 @@ test('only the build files of a page are kept, and at most 16', () => {
 });
 
 test('a wrapped writer writes the file and keeps its bytes', () => {
-  const root = tempDir('kitvas-memory-');
+  const root = folder();
   const memory = createBuildMemory();
   const file = join(root, 'build', 'js', 'index.js');
   const fs = keepBuildFiles(

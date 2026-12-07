@@ -3,7 +3,6 @@
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -18,19 +17,21 @@ import type { BuildFs } from '../ports/build-fs.ts';
 /** A file as it stood when its digest was taken: the same one again needs no read. */
 type Seen = { size: number; mtimeMs: number; ino: number; digest: string };
 
+function listFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
+    .sort();
+}
+
 export function createNodeBuildFs(): BuildFs {
   // A build's key reads every file of the kit and of kitvas's runtime, and they rarely change:
   // reading them all again for each edit's build is most of its wait on a disk that is scanned.
   const seen = new Map<string, Seen>();
   return {
     exists: (path) => existsSync(path),
-    listFiles(dir) {
-      if (!existsSync(dir)) return [];
-      return readdirSync(dir, { recursive: true, withFileTypes: true })
-        .filter((entry) => entry.isFile())
-        .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
-        .sort();
-    },
+    listFiles,
     readBytes: (file) => readFileSync(file),
     digest(file) {
       const stat = statSync(file, { throwIfNoEntry: false });
@@ -51,8 +52,24 @@ export function createNodeBuildFs(): BuildFs {
     remove(path) {
       rmSync(path, { recursive: true, force: true });
     },
-    copyDir(from, to) {
-      if (existsSync(from)) cpSync(from, to, { recursive: true });
+    syncDir(from, to) {
+      const wanted = listFiles(from);
+      for (const name of wanted) {
+        const target = join(to, name);
+        try {
+          const bytes = readFileSync(join(from, name));
+          if (existsSync(target) && readFileSync(target).equals(bytes)) continue;
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, bytes);
+        } catch (error) {
+          // A file another process removed since the listing is gone, as it is in the source.
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+      const kept = new Set(wanted);
+      for (const name of listFiles(to)) {
+        if (!kept.has(name)) rmSync(join(to, name), { force: true });
+      }
     },
     copyFile(from, to) {
       if (!existsSync(from)) return;

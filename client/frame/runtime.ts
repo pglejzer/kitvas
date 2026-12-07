@@ -47,7 +47,7 @@ import { createOnly } from './page/only.ts';
 import { createChoices } from './page/options.ts';
 import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
-import { createThemeBody } from './page/theme-body.ts';
+import { createThemeSwitch } from './page/theme-attributes.ts';
 import { createThing, thingOf } from './page/thing.ts';
 import { refreshRender } from './refresh/refresh.ts';
 import { setTones } from './tones/tones.ts';
@@ -75,13 +75,17 @@ export function startFrame(input: FrameInput): void {
   const { initial, runtime } = input;
   let { states } = input;
   // The values of the options the address asks for (else the defaults) are on the root before the
-  // first render, which gets them as its prop; the theme's own attributes are on the body.
-  const themeBody = createThemeBody(document.body, input.themes ?? {});
+  // first render, which gets them as its prop; the theme's own attributes are on the root and the
+  // body.
+  const themeSwitch = createThemeSwitch(
+    [document.documentElement, document.body],
+    input.themes ?? {},
+  );
   const choices = createChoices(
     document.documentElement,
     input.options,
     choiceFromQuery(input.options, new URLSearchParams(location.search)),
-    themeBody,
+    themeSwitch,
   );
   let mounted = input.mount();
   mounted.render(initial, choices.get());
@@ -209,7 +213,7 @@ export function startFrame(input: FrameInput): void {
       // A state the new build no longer has: the one its own page would open with.
       if (!states.includes(shown.current())) shown.reset(bundle.initial);
       // The new build's themes; `choices.swap` writes the one that shows.
-      themeBody.use(bundle.themes ?? {});
+      themeSwitch.use(bundle.themes ?? {});
       // An option or a value the new build no longer has shows its own default.
       mounted.render(shown.current(), choices.swap(bundle.options));
       // The page was empty for a moment, which took its scroll.

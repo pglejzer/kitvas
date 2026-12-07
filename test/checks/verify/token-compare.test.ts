@@ -116,6 +116,20 @@ test('a length and any other value are held against the computed text', () => {
   });
 });
 
+test('a font stack is the same names in the same order, whatever quotes hold them', () => {
+  const stack = { type: 'fontFamily', css: '-apple-system, "Segoe UI", Roboto, sans-serif' };
+  const seen = (value: string) => ({ value, color: null, length: null });
+  // The browser gives back the quotes the system wrote, here single ones (antd's seed).
+  assert.deepEqual(compareToken(stack, seen("-apple-system, 'Segoe UI', Roboto, sans-serif")), {
+    result: 'same',
+  });
+  assert.deepEqual(compareToken(stack, seen("'Segoe UI', -apple-system, Roboto, sans-serif")), {
+    result: 'different',
+    expected: stack.css,
+    actual: "'Segoe UI', -apple-system, Roboto, sans-serif",
+  });
+});
+
 test('a length the browser worked out, such as a calc(), is held in px', () => {
   const radius = { type: 'dimension', css: '6px' };
   const seen = (length: number | null) => ({ value: 'calc(0.5rem - 2px)', color: null, length });

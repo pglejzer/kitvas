@@ -13,6 +13,7 @@ export const PROP_TYPES = [
   'callback',
   'object',
   'union',
+  'array',
 ] as const;
 
 export const CATEGORIES = [
@@ -28,14 +29,21 @@ export const CATEGORIES = [
   'icon',
 ] as const;
 
+/** A JavaScript name: a helper's, a name an example imports, a provider's import or a binding. */
+export const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
 const kitId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/);
 const componentName = z.string().regex(/^[A-Z][A-Za-z0-9]*$/);
-/** A path inside the kit folder: relative, forward slashes, no `..`. */
-const relPath = z.string().regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9_./-]+$/);
+const jsName = z.string().regex(IDENTIFIER);
+/**
+ * A relative path with forward slashes: no leading slash, no `..`, no drive letter. It names a
+ * file of the kit folder, or of a package in the project's `node_modules` (`@` for a scope).
+ */
+const relPath = z.string().regex(/^(?!\/)(?!.*\.\.)[A-Za-z0-9_@./-]+$/);
 const text = z.string().min(1);
 
 /**
- * An npm package name with an optional subpath: `@mui/material`, `@mui/material/Button`, `clsx`.
+ * An npm package name with an optional subpath: `@acme/ui`, `@acme/ui/Button`, `tiny-lib`.
  * No subpath segment is `.` or `..`, so a specifier never leaves the package.
  */
 export const PACKAGE_SPECIFIER =
@@ -62,6 +70,8 @@ export const FIGMA_URL =
 export const WEB_URL = /^https?:\/\/[^\s/?#@]+(?:[/?#][^\s]*)?$/;
 /** A copy of an example's original markup inside a `code` kit: `originals/Button.1.html`. */
 export const ORIGINAL_PATH = /^originals\/[A-Za-z0-9_-]+\.[1-9][0-9]*\.html$/;
+/** The key of a component's example at `index` (from 0): `Button.1`, as its original is named. */
+export const exampleKey = (component: string, index: number): string => `${component}.${index + 1}`;
 
 /**
  * A name the project's bundler puts in place of a folder or a file: `@`, `~`, `@app`, `components`.
@@ -90,6 +100,11 @@ export const PropSchema = z.strictObject({
   responsive: z.boolean().optional(),
   deprecated: z.boolean().optional(),
   description: z.string().optional(),
+  /**
+   * Only with `type: 'enum'`: `values` are the choices the system names, and any other value of
+   * that kind is valid too (a theme key or any CSS value).
+   */
+  open: z.boolean().optional(),
 });
 
 /** A controlled pair of props: `value` holds the state, `onChange` sets it. */
@@ -124,7 +139,11 @@ const wrappersSchema = z
 export const ExampleSchema = z.strictObject({
   title: text,
   code: text,
-  imports: z.array(componentName),
+  /**
+   * The names the code uses: the kit's components and helpers and, when the kit's icons come from a
+   * package, that package's icons.
+   */
+  imports: z.array(jsName),
   /** Written kits: the image this example should look like (`kit verify`, step `look`). */
   reference: z.string().regex(REFERENCE_PATH).optional(),
   /** `code` kits: the original's own markup for this example. */
@@ -154,7 +173,11 @@ export const ComponentSchema = z.strictObject({
   description: text,
   import: importSchema,
   parts: z.array(componentName).default([]),
-  polymorphic: z.strictObject({ prop: text }).optional(),
+  /**
+   * The prop that sets the element's type, the boolean prop that hands drawing to the only child,
+   * or both.
+   */
+  polymorphic: z.strictObject({ prop: text.optional(), child: text.optional() }).optional(),
   styling: z.array(text).default([]),
   props: z.array(PropSchema),
   state: z.array(StateEntrySchema).default([]),
@@ -165,10 +188,29 @@ export const ComponentSchema = z.strictObject({
   project: projectOriginSchema.optional(),
 });
 
-export const GAP_REASONS = ['missing', 'unsupported', 'unverified'] as const;
+/**
+ * Why the kit does not hold something. `part`: a context, a provider, a styled root or a part only
+ * its parent uses, never used alone.
+ */
+export const GAP_REASONS = ['missing', 'unsupported', 'unverified', 'part'] as const;
 
 /** Something of the design system the kit does not hold: a component name or a prop path. */
 export const GapSchema = z.strictObject({ path: text, reason: z.enum(GAP_REASONS) });
+
+/**
+ * What the system's components need in use and is not a component: a function, a hook, another
+ * library's part with no kit entry, or a value. A draft imports it from `@kit` by `name`.
+ */
+export const HelperSchema = z.strictObject({
+  name: jsName,
+  /** Read by the rules of a component's import: a package, a project path or a kit path. */
+  import: importSchema,
+  kind: z.enum(['function', 'hook', 'component', 'value']),
+  description: text,
+});
+
+/** Provider props bound to module exports: prop name to the export. */
+const bindingsSchema = z.record(z.string(), z.strictObject({ from: text, name: text })).default({});
 
 const runtimeSchema = z.strictObject({
   packages: z.array(z.strictObject({ name: text, version: text })).default([]),
@@ -178,7 +220,10 @@ const runtimeSchema = z.strictObject({
     generated: z.enum(['none', 'runtime-css']).default('none'),
     /** Style files the system needs globally: package specifiers or project paths. */
     imports: z.array(text).default([]),
-    /** Tailwind v4: the project's stylesheet with `@import "tailwindcss"` and its `@theme`. */
+    /**
+     * The utility framework's entry: the project's stylesheet that imports the framework and holds
+     * its theme.
+     */
     tailwind: z.strictObject({ entry: projectPath }).optional(),
   }),
   providers: z
@@ -188,7 +233,20 @@ const runtimeSchema = z.strictObject({
         /** Props with fixed string values. */
         props: z.record(z.string(), z.string()).default({}),
         /** Props whose value is an export of a module: `{ "theme": { "from": "src/theme", "name": "theme" } }`. */
-        bindings: z.record(z.string(), z.strictObject({ from: text, name: text })).default({}),
+        bindings: bindingsSchema,
+        /**
+         * Props per theme other than the default, laid over the ones above while that theme shows
+         * (ADR 0106): a system whose colour scheme is a prop of its provider.
+         */
+        themes: z
+          .record(
+            z.string().regex(OPTION_VALUE),
+            z.strictObject({
+              props: z.record(z.string(), z.string()).default({}),
+              bindings: bindingsSchema,
+            }),
+          )
+          .optional(),
       }),
     )
     .default([]),
@@ -209,7 +267,7 @@ const themeSchema = z.strictObject({
   label: text,
   /** Only the tokens whose values differ from the base, at its paths. The default theme has none. */
   file: relPath.optional(),
-  /** Set on `<body>` while the theme shows. The default theme has none. */
+  /** Set on `<html>` and `<body>` while the theme shows (ADR 0114). The default theme has none. */
   attributes: z.record(z.string().regex(THEME_ATTRIBUTE), z.string()).optional(),
 });
 
@@ -281,12 +339,18 @@ export const KitSchema = z.strictObject({
     }),
     /** Written by an agent from images the person gave, copied into `source/images/`. */
     z.strictObject({ type: z.literal('images') }),
-    /** Written by an agent from the code of a project folder, in any technology. */
+    /**
+     * Written by an agent from the code of a project folder, in any technology (`path`), or
+     * compiled from an installed package, with the version installed when it was compiled
+     * (`package`, `version`): exactly one of the two (`kitIssue.codeSourceOneOf`).
+     */
     z.strictObject({
       type: z.literal('code'),
-      path: projectPath,
-      /** Style files drawn with every original, in order. */
-      styles: z.array(projectPath).max(12).default([]),
+      path: projectPath.optional(),
+      package: packageName.optional(),
+      version: text.optional(),
+      /** Style files drawn with every original, in order: the project's or an installed package's. */
+      styles: z.array(relPath).max(12).default([]),
       shell: shellSchema.optional(),
       /** Pages for `kit scan`. */
       urls: z.array(z.string().regex(WEB_URL)).max(5).default([]),
@@ -297,17 +361,40 @@ export const KitSchema = z.strictObject({
   resolve: resolveSchema.optional(),
   tokens: tokensSchema,
   components: z.array(ComponentSchema).min(1),
+  helpers: z.array(HelperSchema).default([]),
+  /** Props every component whose `styling` holds `'styleProps'` takes, with any value. */
+  styleProps: z.array(text).max(1000).default([]),
   icons: iconsSchema.optional(),
   /**
    * The widths (CSS px, ascending) from which the kit's layout changes, for per-width values
    * (spec 4c). Without them the editor uses 768 and 1280, the studio's preset widths.
    */
-  breakpoints: z.array(z.number().int().min(200).max(4000)).min(1).max(4).optional(),
+  breakpoints: z.array(z.number().int().min(200).max(4000)).min(1).max(6).optional(),
   gaps: z.array(GapSchema).default([]),
 });
 
 export type Kit = Zod.infer<typeof KitSchema>;
 export type KitComponent = Kit['components'][number];
+
+/**
+ * The module a draft imports the kit's icons from by name (`@acme/icons`); null when the kit's
+ * icons are its own component, which a draft imports from `@kit`, or when it has none.
+ */
+export const iconPackageOf = (kit: Kit): string | null =>
+  kit.icons?.source === 'package' ? kit.icons.importPath : null;
+
+/**
+ * The names of `imports` (of examples) that come from the kit's icon package: every one that is no
+ * component, part or helper of the kit, each once. [] for a kit whose icons come from no package.
+ */
+export function iconImports(kit: Kit, imports: readonly string[]): string[] {
+  if (iconPackageOf(kit) === null) return [];
+  const own = new Set([
+    ...kit.components.flatMap((component) => [component.name, ...component.parts]),
+    ...kit.helpers.map((helper) => helper.name),
+  ]);
+  return [...new Set(imports)].filter((name) => !own.has(name));
+}
 export type KitSource = Kit['source'];
 /** A kit whose components an agent wrote into its `components/` folder. */
 export type WrittenSource = Extract<KitSource, { type: 'figma' | 'web' | 'images' | 'code' }>;

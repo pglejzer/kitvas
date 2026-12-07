@@ -11,6 +11,7 @@
 
 import { FOCUS_STOP_CAP, type FocusStop } from '../../domain/page/facts.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
+import { MOTION_OFF } from './playwright-states.ts';
 
 type Page = import('playwright-core').Page;
 
@@ -29,6 +30,8 @@ type FocusStore = {
   sign(element: Element): Signature;
   style: HTMLStyleElement;
   start: HTMLElement;
+  /** Where the last stop's ring ground is read with the focus off, after its pixels; null: read. */
+  ground: { spots: [number, number][]; inside: Element } | null;
 };
 type FocusWindow = FactsWindow & { __KITVAS_FOCUS__?: FocusStore | undefined };
 type Clip = [number, number, number, number];
@@ -55,11 +58,10 @@ export type StopRead =
  * element (and of its parent and grandparent) kept, and focus put on a still element at the top of
  * the body, so the first Tab goes to the first stop of the page whatever had focus before.
  */
-export function prepareFocus(selector: string): void {
+export function prepareFocus({ selector, motion }: { selector: string; motion: string }): void {
   const scope = window as unknown as FocusWindow;
   const style = document.createElement('style');
-  style.textContent =
-    '*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}';
+  style.textContent = motion;
   document.head.append(style);
   const start = document.createElement('span');
   start.tabIndex = -1;
@@ -84,7 +86,15 @@ export function prepareFocus(selector: string): void {
     };
   };
   const before = new Map<Element, Signature>();
-  scope.__KITVAS_FOCUS__ = { before, seen: new Set(), current: null, sign, style, start };
+  scope.__KITVAS_FOCUS__ = {
+    before,
+    seen: new Set(),
+    current: null,
+    sign,
+    style,
+    start,
+    ground: null,
+  };
   for (const element of Array.from(document.querySelectorAll(selector))) {
     const parent = element.parentElement;
     for (const holder of [element, parent, parent?.parentElement]) {
@@ -126,7 +136,8 @@ export function readStop(margin: number): StopRead {
   };
   const opaque = (colour: string): boolean => colour !== '' && colour.slice(7) !== '00';
   /** The colour of the outermost outer shadow: the part of a ring that meets the ground. */
-  const shadowColour = (value: string): string | null => {
+  /** The widest opaque shadow drawn outside the box, or inside it with `inset`. */
+  const shadowColour = (value: string, inset = false): string | null => {
     const shadows: string[] = [];
     let depth = 0;
     let from = 0;
@@ -143,7 +154,7 @@ export function readStop(margin: number): StopRead {
     let best: string | null = null;
     let reach = Number.NEGATIVE_INFINITY;
     for (const shadow of shadows) {
-      if (/\binset\b/i.test(shadow)) continue;
+      if (/\binset\b/i.test(shadow) !== inset) continue;
       const colour = /[a-z-]+\([^)]*\)|#[0-9a-f]{3,8}\b/i.exec(shadow)?.[0];
       if (colour === undefined) continue;
       const lengths = (shadow.replace(colour, ' ').match(/-?\d*\.?\d+px/g) ?? []).map(px);
@@ -255,17 +266,14 @@ export function readStop(margin: number): StopRead {
   ];
   const inside = shows === active ? region : shows;
   let ringGround: string | null = null;
-  for (const [x, y] of spots) {
-    if (!inWindow(x, y)) continue;
-    const behind = document.elementsFromPoint(x, y).find((element) => !inside.contains(element));
-    if (behind !== undefined) {
-      ringGround = tools.ground(behind);
-      break;
-    }
+  if (outlined(showsCss) && px(showsCss.outlineOffset) <= -px(showsCss.outlineWidth)) {
+    // A ring drawn inside the box meets the rim an inset shadow draws inside it, else the
+    // control's own ground.
+    ringGround = shadowColour(showsCss.boxShadow, true) ?? tools.ground(shows);
   }
-  if (ringGround === null && inside.parentElement !== null) {
-    ringGround = tools.ground(inside.parentElement);
-  }
+  // Read after the pixels: taking the focus off and giving it back by script loses a look that shows
+  // only after a key press.
+  store.ground = ringGround === null ? { spots, inside } : null;
 
   const left = Math.max(0, Math.floor(rect.left - margin));
   const top = Math.max(0, Math.floor(rect.top - margin));
@@ -281,6 +289,37 @@ export function readStop(margin: number): StopRead {
     covered: hits === points.length ? 'fully' : hits > 0 ? 'partly' : 'none',
     clip: right - left >= 1 && bottom - top >= 1 ? [left, top, right - left, bottom - top] : null,
   };
+}
+
+/**
+ * Runs in the page, after the stop's pixels: the ground just outside its ring, read with the focus
+ * off so a layer the focus itself opened (a tooltip) is not the ground; then the focus is back.
+ */
+export function readRingGround(): string | null {
+  const scope = window as unknown as FocusWindow;
+  const tools = scope.__KITVAS_TOOLS__;
+  const kept = scope.__KITVAS_FOCUS__?.ground ?? null;
+  if (tools === undefined || kept === null) return null;
+  const { spots, inside } = kept;
+  const inWindow = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight;
+  let ringGround: string | null = null;
+  const active = document.activeElement;
+  const holder = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
+  holder?.blur();
+  for (const [x, y] of spots) {
+    if (!inWindow(x, y)) continue;
+    const behind = document.elementsFromPoint(x, y).find((element) => !inside.contains(element));
+    if (behind !== undefined) {
+      ringGround = tools.ground(behind);
+      break;
+    }
+  }
+  if (ringGround === null && inside.parentElement !== null) {
+    ringGround = tools.ground(inside.parentElement);
+  }
+  holder?.focus({ preventScroll: true });
+  return ringGround;
 }
 
 /** Runs in the page: focus off the current stop, for its unfocused pixels. */
@@ -325,7 +364,7 @@ async function pixelsChanged(page: Page, [x, y, width, height]: Clip): Promise<b
 export async function focusWalk(page: Page): Promise<FocusStop[]> {
   const stops: FocusStop[] = [];
   try {
-    await page.evaluate(prepareFocus, FOCUSABLE);
+    await page.evaluate(prepareFocus, { selector: FOCUSABLE, motion: MOTION_OFF });
     for (let press = 0; press < FOCUS_STOP_CAP; press += 1) {
       await page.keyboard.press('Tab');
       const read = await page.evaluate(readStop, RING_MARGIN);
@@ -337,7 +376,7 @@ export async function focusWalk(page: Page): Promise<FocusStop[]> {
         node: read.node,
         changed,
         ring: read.ring,
-        ringGround: read.ringGround,
+        ringGround: read.ringGround ?? (await page.evaluate(readRingGround)),
         defaultRing: read.defaultRing,
         covered: read.covered,
       });

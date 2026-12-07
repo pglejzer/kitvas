@@ -54,7 +54,7 @@ export const DARK_THEMES: readonly string[] = THEME_TABLE.filter(
 export const ADDED = {
   space: { '48': '48px', '64': '64px', '96': '96px' },
   'font-size': { '3xl': '32px', '4xl': '40px', '5xl': '48px' },
-  size: { controlMd: '36px', controlLg: '44px', measure: '640px', page: '1200px' },
+  size: { controlMd: '36px', controlLg: '44px', measure: '448px', dialog: '640px', page: '1200px' },
 } as const satisfies Record<string, Record<string, string>>;
 
 /** The token type of each scale group of the studio. */

@@ -1,6 +1,7 @@
 // Addresses on the prototype origin: /f/<key>/<slug>/v<n>/<folder>/<file> for a version of a draft,
 // /k/<key>/<kit id>/<folder>/<file> for the built examples of a kit.
 
+import { CARD_PICTURE } from '../../checks/index.ts';
 import { isSlug } from '../../drafts/index.ts';
 import { OPTION_PARAM, type OptionChoice } from '../../shared/index.ts';
 
@@ -57,6 +58,22 @@ export function frameUrl(target: FrameTarget): string {
     ([id, value]) => `&${OPTION_PARAM}${encodeURIComponent(id)}=${encodeURIComponent(value)}`,
   );
   return `http://${hostname}:${port}${page}?state=${encodeURIComponent(state)}${options.join('')}`;
+}
+
+export type PictureTarget = {
+  hostname: string;
+  port: number;
+  key: string;
+  slug: string;
+  version: number;
+  /** When the picture was written, in ms; the address changes with it, so a new one is never cached. */
+  time: number;
+};
+
+/** The start page's picture of a version (`build/shots/card.webp`), on the prototype origin. */
+export function pictureUrl(target: PictureTarget): string {
+  const { hostname, port, key, slug, version, time } = target;
+  return `http://${hostname}:${port}/f/${key}/${slug}/v${version}/shots/${CARD_PICTURE.file}?t=${time}`;
 }
 
 export type CatalogTarget = {

@@ -116,6 +116,62 @@ test('with the option theme, the attributes of the themes that have some go to t
   assert.ok(!source.includes('document.body'));
 });
 
+test('with the option theme, a provider gets the props of the theme that shows', () => {
+  const themed = {
+    from: 'antd',
+    name: 'ConfigProvider',
+    isDefault: false,
+    props: {},
+    bindings: [],
+    themes: [
+      {
+        theme: 'dark',
+        props: {},
+        bindings: [{ prop: 'theme', from: '/kit/theme.ts', name: 'dark' }],
+      },
+    ],
+  };
+  const input = {
+    providers: [themed],
+    states: ['filled'],
+    defaultState: 'filled',
+    shared: [],
+    themes: [
+      { id: 'light', attributes: {} },
+      { id: 'dark', attributes: {} },
+    ],
+    things: false,
+    runtime: 'r',
+  };
+  const source = mountSource({
+    ...input,
+    options: [
+      {
+        id: 'theme',
+        label: 'Theme',
+        default: 'light',
+        values: [
+          { id: 'light', label: 'Light' },
+          { id: 'dark', label: 'Dark' },
+        ],
+      },
+    ],
+  });
+  assert.ok(
+    source.includes(
+      'root.render(<Provider0 theme={choice["theme"] === "dark" ? Theme0_0_0 : undefined}><Draft state={shown} options={choice} /></Provider0>)',
+    ),
+  );
+  // No theme has attributes: nothing for the body.
+  assert.ok(!source.includes('THEMES'));
+  // Without the option the provider keeps its own props.
+  assert.ok(
+    mountSource({ ...input, options: [] }).includes(
+      'root.render(<Provider0><Draft state={shown} /></Provider0>)',
+    ),
+  );
+});
+
 test('the entry makes no root itself: only `mount` does, when the runtime calls it', () => {
   const source = mountSource({
     providers: [],

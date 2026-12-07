@@ -55,7 +55,8 @@ const DECLARATION = /(?:^|[{;])\s*(\$[\w-]+|--?[A-Za-z_][\w-]*|[a-z][a-z-]*)\s*:
 const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 const COLOR_FUNCTION = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/gi;
 const NAMED = new RegExp(`(?<![\\w-])(?:${NAMED_COLORS.join('|')})(?![\\w-])`, 'gi');
-const TOKEN = /var\(\s*(--kit-[A-Za-z0-9-]+)/g;
+/** A whole name: one an SCSS `#{` continues (`--kit-size-#{$role}`) is not read. */
+const TOKEN = /var\(\s*(--kit-[A-Za-z0-9-]+)(?![A-Za-z0-9#-])/g;
 const VAR_CALL = /var\([^()]*\)/g;
 const LENGTH = /(-?\d*\.?\d+)(px|rem)\b/g;
 

@@ -28,6 +28,11 @@ const brief = (finding: RawFinding) => ({
 const root = (): FactNode => node({ box: [0, 0, 390, 900] });
 const bordered = { border: [1, 1, 1, 1] as [number, number, number, number] };
 
+/** A text block whose own box (its range) is `range`, inside an element with a larger box. */
+function textIn(sample: string, range: Box): FactNode['text'] {
+  return { ...text(sample), range };
+}
+
 /** A card: a bordered block under the node at index 0. */
 function card(
   box: Box,
@@ -187,8 +192,16 @@ test('heading-gap is silent for a close heading, for a heading after a badge, an
 });
 
 test('edge-gap fires on text close to either edge at 390', () => {
-  const left = node({ ks: 'a:p/0', box: [8, 100, 200, 20], text: text('Left') });
-  const right = node({ ks: 'a:p/1', box: [200, 140, 180, 20], text: text('Right') });
+  const left = node({
+    ks: 'a:p/0',
+    box: [8, 100, 200, 20],
+    text: textIn('Left', [8, 100, 200, 20]),
+  });
+  const right = node({
+    ks: 'a:p/1',
+    box: [200, 140, 180, 20],
+    text: textIn('Right', [200, 140, 180, 20]),
+  });
   const found = run('ui/edge-gap', [left, right]);
   assert.deepEqual(found.map(brief), [
     {
@@ -213,7 +226,8 @@ test('edge-gap fires on text close to either edge at 390', () => {
 });
 
 test('edge-gap is silent at 16 px, for blocks without text, at other widths, and when empty', () => {
-  assert.deepEqual(run('ui/edge-gap', [node({ box: [16, 0, 200, 20], text: text('ok') })]), []);
+  const ok = node({ box: [16, 0, 200, 20], text: textIn('ok', [16, 0, 200, 20]) });
+  assert.deepEqual(run('ui/edge-gap', [ok]), []);
   assert.deepEqual(run('ui/edge-gap', [node({ box: [2, 0, 200, 20] })]), []);
   const wide = run('ui/edge-gap', [node({ box: [2, 0, 200, 20], text: text('x') })], {
     viewport: [1280, 800],
@@ -221,6 +235,39 @@ test('edge-gap is silent at 16 px, for blocks without text, at other widths, and
   });
   assert.deepEqual(wide, []);
   assert.deepEqual(run('ui/edge-gap', []), []);
+});
+
+test('edge-gap reads only the text a person sees: a sideways scroll box hides what runs past it', () => {
+  // A code line in a scroll box, and a pre that scrolls itself: their text runs past the screen.
+  const scroller = node({ box: [16, 0, 358, 100], style: { overflowX: 'auto' } });
+  const line = node({
+    ks: 'a:p/0',
+    parent: 0,
+    box: [32, 10, 326, 20],
+    text: textIn('/kitvas:compose a pricing page', [32, 10, 434, 20]),
+  });
+  const pre = node({
+    ks: 'a:pre/0',
+    box: [17, 200, 356, 60],
+    style: { overflowX: 'auto' },
+    text: textIn('$ claude plugin install', [41, 200, 358, 60]),
+  });
+  assert.deepEqual(run('ui/edge-gap', [scroller, line, pre]), []);
+  // The same line with nothing that clips it does run past the screen.
+  const loose = node({
+    ks: 'a:p/1',
+    box: [32, 10, 326, 20],
+    text: textIn('/kitvas:compose a pricing page', [32, 10, 434, 20]),
+  });
+  assert.deepEqual(
+    run('ui/edge-gap', [loose]).map((one) => one.element),
+    ['a:p/1'],
+  );
+});
+
+test('edge-gap holds text that starts within a pixel of 16 px to be at 16 px', () => {
+  const close = node({ box: [16, 0, 358, 20], text: textIn('Nothing', [15.7, 0, 232, 20]) });
+  assert.deepEqual(run('ui/edge-gap', [close]), []);
 });
 
 function column(x: number, count: number): FactNode[] {
@@ -330,7 +377,8 @@ test('nested-frame fires on a card inside a card, to any depth', () => {
     card([10, 10, 350, 400], 'a:div/outer'),
     node({ parent: 1, box: [10, 10, 350, 300] }),
     node({ parent: 2, box: [20, 20, 100, 100], ks: 'a:div/inner', style: bordered }),
-    node({ parent: 3, box: [24, 24, 80, 20], text: text('Inner') }),
+    node({ parent: 3, box: [24, 24, 80, 20], text: text('Inner card title') }),
+    node({ parent: 3, box: [24, 50, 80, 20], text: text('A second line of the card body') }),
   ];
   assert.deepEqual(run('ui/nested-frame', nodes).map(brief), [
     {
@@ -351,7 +399,8 @@ test('nested-frame leaves a kit component its own frames (a chosen segment in it
     root(),
     card([10, 10, 240, 32], segmented),
     node({ parent: 1, box: [14, 14, 64, 24], ks: segmented, style: bordered }),
-    node({ parent: 2, box: [20, 16, 50, 20], ks: segmented, text: text('Weekly') }),
+    node({ parent: 2, box: [20, 16, 30, 20], ks: segmented, text: text('Weekly') }),
+    node({ parent: 2, box: [50, 16, 24, 20], ks: segmented, text: text('Daily') }),
   ];
   const kit = { seen: { components: new Map([[segmented, 'SegmentedControl']]) } };
   assert.deepEqual(run('ui/nested-frame', nodes, {}, kit), []);
@@ -377,7 +426,8 @@ test('nested-frame counts a fill as a frame cue', () => {
       ks: 'a:div/inner',
       style: { background: '#e0f2feff', ground: '#e0f2feff' },
     }),
-    node({ parent: 2, box: [24, 24, 80, 20], text: text('Inner') }),
+    node({ parent: 2, box: [24, 24, 80, 20], text: text('Inner card title') }),
+    node({ parent: 2, box: [24, 50, 80, 20], text: text('A second line of the card body') }),
   ];
   assert.deepEqual(
     run('ui/nested-frame', nodes).map((finding) => finding.element),
@@ -418,7 +468,12 @@ test('edge-gap skips text a sideways scroller cuts off, and still fires on a pla
     style: { overflowX: 'auto' },
   });
   const cell = (x: number): FactNode =>
-    node({ parent: 0, ks: `a:td/${x}`, box: [x, 120, 80, 20], text: text('Cell') });
+    node({
+      parent: 0,
+      ks: `a:td/${x}`,
+      box: [x, 120, 80, 20],
+      text: textIn('Cell', [x, 120, 80, 20]),
+    });
   // Both cells reach past the scroller's right edge, as columns of a wide table do at 390.
   const cut = [scroller, cell(300), cell(372 + 10)];
   assert.deepEqual(
@@ -526,8 +581,8 @@ test('shadow-count is silent for 4 distinct shadows, repeats, and an empty page'
 test('sticky-chrome fires when top and bottom bars take over a fifth of the height', () => {
   const nodes = [node({ ks: 'a:header/0' }), node({ ks: 'a:nav/0' })];
   const fixed = [
-    { node: 0, edge: 'top' as const, height: 100 },
-    { node: 1, edge: 'bottom' as const, height: 100 },
+    { node: 0, edge: 'top' as const, height: 100, top: 0 },
+    { node: 1, edge: 'bottom' as const, height: 100, top: 744 },
   ];
   assert.deepEqual(run('ui/sticky-chrome', nodes, { fixed }).map(brief), [
     {
@@ -544,12 +599,131 @@ test('sticky-chrome fires when top and bottom bars take over a fifth of the heig
 
 test('sticky-chrome is silent for a small share, for other edges, and when empty', () => {
   const nodes = [node(), node()];
-  const small = [{ node: 0, edge: 'top' as const, height: 100 }];
+  const small = [{ node: 0, edge: 'top' as const, height: 100, top: 0 }];
   assert.deepEqual(run('ui/sticky-chrome', nodes, { fixed: small }), []);
   const other = [
-    { node: 0, edge: 'other' as const, height: 400 },
-    { node: 1, edge: 'top' as const, height: 50 },
+    { node: 0, edge: 'other' as const, height: 400, top: 200 },
+    { node: 1, edge: 'top' as const, height: 50, top: 0 },
   ];
   assert.deepEqual(run('ui/sticky-chrome', nodes, { fixed: other }), []);
   assert.deepEqual(run('ui/sticky-chrome', []), []);
+});
+
+test('edge-gap measures where the text starts, not the padded box of its element', () => {
+  // The heading's box runs from 8 px, but 16 px of side padding put its text at 24 px.
+  const padded = node({
+    ks: 'a:h3/padded',
+    box: [8, 100, 374, 24],
+    text: textIn('Group', [24, 100, 60, 24]),
+  });
+  assert.deepEqual(run('ui/edge-gap', [padded]), []);
+});
+
+test('edge-gap still reports text that starts at 8 px, whatever its element is', () => {
+  const tight = node({
+    ks: 'a:h3/tight',
+    box: [0, 100, 390, 24],
+    text: textIn('Group', [8, 100, 60, 24]),
+  });
+  assert.deepEqual(
+    run('ui/edge-gap', [tight]).map((finding) => finding.element),
+    ['a:h3/tight'],
+  );
+});
+
+test('nested-frame gives a monogram tile and a one-label chip in a card no frame', () => {
+  const tile = [
+    root(),
+    card([10, 10, 350, 400], 'a:div/outer'),
+    node({ parent: 1, box: [20, 20, 40, 40], ks: 'a:div/tile', style: bordered }),
+    node({ parent: 2, box: [26, 30, 28, 20], text: text('AB') }),
+  ];
+  assert.deepEqual(run('ui/nested-frame', tile), []);
+  const chip = [
+    root(),
+    card([10, 10, 350, 400], 'a:div/outer'),
+    node({ parent: 1, box: [20, 80, 90, 24], ks: 'a:div/chip', style: bordered }),
+    node({ parent: 2, box: [26, 82, 78, 20], text: text('Completed') }),
+  ];
+  assert.deepEqual(run('ui/nested-frame', chip), []);
+});
+
+test('nested-frame still reports a card of a title and a paragraph inside a card', () => {
+  const nodes = [
+    root(),
+    card([10, 10, 350, 400], 'a:div/outer'),
+    node({ parent: 1, box: [20, 20, 200, 120], ks: 'a:div/inner', style: bordered }),
+    node({ parent: 2, box: [26, 26, 150, 20], text: text('Plan') }),
+    node({ parent: 2, box: [26, 52, 180, 40], text: text('What the plan holds and for whom', 2) }),
+  ];
+  assert.deepEqual(
+    run('ui/nested-frame', nodes).map((finding) => finding.element),
+    ['a:div/inner'],
+  );
+});
+
+test('clipped-text leaves out a box that scrolls on the axis the text overflows', () => {
+  const pane = (style: Partial<FactNode['style']>, scroll: FactNode['scroll']) =>
+    node({ ks: 'a:div/pane', text: text('A long thread'), scroll, style });
+  const down: FactNode['scroll'] = [100, 100, 300, 100];
+  assert.deepEqual(run('ui/clipped-text', [pane({ overflowY: 'auto' }, down)]), []);
+  assert.deepEqual(run('ui/clipped-text', [pane({ overflowY: 'scroll' }, down)]), []);
+  const sideways: FactNode['scroll'] = [400, 100, 20, 20];
+  assert.deepEqual(run('ui/clipped-text', [pane({ overflowX: 'auto' }, sideways)]), []);
+});
+
+test('clipped-text still reports overflow that hides text, also beside a scroll on the other axis', () => {
+  const pane = (style: Partial<FactNode['style']>, scroll: FactNode['scroll']) =>
+    node({ ks: 'a:div/pane', text: text('A long thread'), scroll, style });
+  const hidden = run('ui/clipped-text', [pane({ overflowY: 'hidden' }, [100, 100, 300, 100])]);
+  assert.deepEqual(
+    hidden.map((finding) => finding.severity),
+    ['fix'],
+  );
+  // It scrolls sideways, but the text that is cut runs down.
+  const other = pane({ overflowX: 'auto', overflowY: 'hidden' }, [100, 100, 300, 100]);
+  assert.equal(run('ui/clipped-text', [other]).length, 1);
+});
+
+test('page-overflow names the absolute element that escapes its scroll box', () => {
+  const nodes = [
+    root(),
+    node({
+      parent: 0,
+      ks: 'a:div/scroller',
+      box: [16, 100, 358, 200],
+      style: { overflowX: 'auto' },
+    }),
+    node({
+      parent: 1,
+      ks: 'a:span/hidden-label',
+      box: [300, 110, 1, 1],
+      style: { position: 'absolute' },
+    }),
+  ];
+  const found = run('ui/page-overflow', nodes, {
+    scrollWidth: 500,
+    escapes: [{ node: 2, scroller: 1 }],
+  });
+  assert.deepEqual(
+    found.map((finding) => finding.element),
+    ['a:span/hidden-label'],
+  );
+});
+
+test('page-overflow names the page when nothing is past the edge and nothing escapes', () => {
+  const nodes = [
+    root(),
+    node({
+      parent: 0,
+      ks: 'a:div/scroller',
+      box: [16, 100, 358, 200],
+      style: { overflowX: 'auto' },
+    }),
+  ];
+  const found = run('ui/page-overflow', nodes, { scrollWidth: 500 });
+  assert.deepEqual(
+    found.map((finding) => [finding.element, finding.message.params]),
+    [[null, { tag: 'html' }]],
+  );
 });

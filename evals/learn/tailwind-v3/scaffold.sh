@@ -2,13 +2,13 @@
 # Makes a project whose own components are styled with Tailwind 3: two small components, a tailwind.config.js
 # with a colour from a CSS variable and one literal, the CSS entry with the three @tailwind lines, and a
 # tailwindcss folder in node_modules that holds only its version (the eval installs nothing and has no browser).
-# Runs in the case workspace. Needs the plugin folder to find bin/kitvas.ts.
+# Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
 
 ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
-if [ -z "$ROOT" ] || [ ! -f "$ROOT/bin/kitvas.ts" ]; then
-  echo "scaffold: cannot find bin/kitvas.ts three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
+if [ -z "$ROOT" ] || [ ! -f "$ROOT/scripts/kitvas.ts" ]; then
+  echo "scaffold: cannot find scripts/kitvas.ts three folders above this script; set CLAUDE_PLUGIN_ROOT to the kitvas plugin folder" >&2
   exit 1
 fi
 
@@ -88,4 +88,4 @@ export function Badge({ children, tone = 'plain' }: BadgeProps) {
 }
 TSX
 
-node "$ROOT/bin/kitvas.ts" init --json
+node "$ROOT/scripts/kitvas.ts" init --json

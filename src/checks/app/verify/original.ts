@@ -1,23 +1,38 @@
 // Step `original`: each example of a `code` kit that names an original is drawn from the project's
 // own markup and compiled styles, and the copy's page and the original's page are measured and
-// compared in numbers (ADR 0093). Never throws: what cannot be drawn is advice, what cannot be
-// measured is an issue. A failed step makes `valid` false but never blocks a draft.
+// compared in numbers (ADR 0093). An original the package drew is read, in each state its run kept
+// (`originals/<key>.states.json`, ADR 0129), on the markup the package's own code left there, so a
+// state the copy's script sets is held to it. Never throws: what cannot be drawn is advice, what
+// cannot be measured is an issue. A failed step makes `valid` false but never blocks a draft. A few
+// components are compared at once (`Pages`), the examples of one after another; the answer is put
+// together in the kit's order.
 
-import { join, posix, relative } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import type { LoadedKit } from '../../../kit/index.ts';
+import { join, posix, relative, sep } from 'node:path';
+import { keptInPlace } from '../../../compile/index.ts';
+import {
+  exampleKey,
+  type KitComponent,
+  type LoadedKit,
+  originalIssue,
+  PACKAGE_SHEET,
+  parseReference,
+  parseStates,
+  REFERENCE_FILE,
+  statesPath,
+} from '../../../kit/index.ts';
 import {
   type BuildFs,
   CATALOG_BODY_RULE,
   type CatalogReport,
-  exampleKey,
   type ProjectStyles,
 } from '../../../render/index.ts';
+import { pageAddress } from '../../../shared/index.ts';
 import type { Drawn } from '../../domain/kit/compared.ts';
-import type { OriginalEntry, VerifyIssue } from '../../domain/kit/kit-verify.ts';
-import { lookScore, ORIGINAL_LINE } from '../../domain/kit/look-score.ts';
+import { isAdvice, type OriginalEntry, type VerifyIssue } from '../../domain/kit/kit-verify.ts';
+import { lookScore, ORIGINAL_LINE, ORIGINAL_NOISE, quiet } from '../../domain/kit/look-score.ts';
 import { aroundPage, type Owner, usedElsewhere } from '../../domain/kit/original-around.ts';
 import {
+  compareFocus,
   compareHosts,
   compareLayers,
   compareOutlines,
@@ -28,7 +43,6 @@ import {
   hasBreakpoint,
   needsBuild,
   type OriginalStyle,
-  originalIssue,
   originalMarks,
   originalPage,
   scanStyles,
@@ -37,18 +51,19 @@ import {
 import type { Measure, MeasuredFrame, MeasureReport } from '../../ports/browser.ts';
 import type { ParsedExample } from './example-parse.ts';
 import { exampleSearch } from './render.ts';
-import { SKIPPED, type StepResult } from './step.ts';
+import { eachPage, type Pages, SKIPPED, type StepResult } from './step.ts';
 
 /** The most controls whose three states are read. */
 export const CONTROLS_MAX = 4;
-const DESKTOP = 1280;
-const PHONE = 390;
-const HEIGHT = 900;
+/** The window an original and its copy are read in, and at a width breakpoint also the phone's. */
+export const DESKTOP = 1280;
+export const PHONE = 390;
+export const HEIGHT = 900;
 
 /** The part of a browser session this step uses. */
 export type Measurer = (input: Measure) => Promise<MeasureReport>;
 
-export type OriginalInput = {
+export type OriginalInput = Pages & {
   loaded: LoadedKit;
   /** The catalog build made for this run. */
   build: CatalogReport;
@@ -62,7 +77,8 @@ export type OriginalInput = {
 
 export type OriginalResult = StepResult & { originals: OriginalEntry[]; drawn: Drawn[] };
 
-const ADVICE = new Set(['kitIssue.originalNotDrawn', 'kitIssue.originalPartial']);
+/** What one component adds to the answer. */
+type Part = Omit<OriginalResult, 'state'>;
 
 const label = (frame: MeasuredFrame): string =>
   frame.state === 'rest' ? 'rest' : `${frame.state} ${frame.control + 1}`;
@@ -82,9 +98,12 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
   if (kit.source.type !== 'code' || !build.built || project === undefined) return empty;
   const source = kit.source;
 
+  const record = parseReference(input.fs.readText(join(loaded.dir, REFERENCE_FILE)));
+  /** The style text the package put in its page, for the originals it drew. */
+  const packageSheet = input.fs.readText(join(loaded.dir, ...PACKAGE_SHEET.split('/')));
   const byKey = new Map(examples.map((example) => [example.key, example]));
   const shown = new Set(build.shown);
-  const base = `${pathToFileURL(project).href.replace(/\/$/, '')}/`;
+  const base = pageAddress(join(project, sep));
   const compiled = new Map<string, Awaited<ReturnType<ProjectStyles>>>();
   // `sources` are the files whose class names a Tailwind sheet is built for; the same sheet for
   // other files is another result.
@@ -102,14 +121,14 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
     return result;
   };
 
-  const issues: VerifyIssue[] = [];
-  const originals: OriginalEntry[] = [];
-  const drawn: Drawn[] = [];
-  // The project's files under the kit's source, read once, for the pages a component is used on (W42).
+  // The project's files under the kit's source, read once, for the pages a component is used on
+  // (W42). A compiled package has no folder of the project: no page of it is read.
   let texts: { file: string; text: string }[] | undefined;
   const projectTexts = () => {
-    texts ??= input.fs.listFiles(join(project, ...source.path.split('/'))).map((rel) => {
-      const file = posix.join(source.path, rel);
+    const folder = source.path;
+    if (folder === undefined) return [];
+    texts ??= input.fs.listFiles(join(project, ...folder.split('/'))).map((rel) => {
+      const file = posix.join(folder, rel);
       return { file, text: input.fs.readText(join(project, ...file.split('/'))) ?? '' };
     });
     return texts;
@@ -118,7 +137,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
     from?.name === undefined ? [] : [{ name: from.name, files: from.files ?? [] }],
   );
 
-  for (const [index, component] of kit.components.entries()) {
+  /** One component's examples, one after another: a style it cannot draw ends its run. */
+  const oneComponent = async (component: KitComponent, index: number): Promise<Part> => {
     const found: VerifyIssue[] = [];
     const entries: OriginalEntry[] = [];
     let why: Drawn['why'] | undefined;
@@ -177,10 +197,23 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             (other.project?.files ?? []).map((file) => join(project, ...file.split('/'))),
           ),
       ];
+      // What the package drew is styled by the kit's sheets and the package's own sheet; the
+      // sheets of the components its markup marks belong to the compiler's drawing.
+      const byPackage = record?.examples[key]?.by === 'package';
+      // The states the package's own code sets, when its run walked the example; each is markup
+      // that stands in the page, so it is held to what an original may hold, as the original is.
+      const walked = byPackage
+        ? parseStates(input.fs.readText(join(loaded.dir, ...statesPath(key).split('/'))))
+        : undefined;
+      // What the package drew is the markup its page gave: an element HTML refuses in a table part
+      // stands there in a template, as in the compiler's own originals, so it is read where it stood.
+      const recorded = walked?.every((one) => originalIssue(one.html) === undefined)
+        ? walked.map((one) => ({ ...one, html: keptInPlace(one.html) }))
+        : undefined;
       const wanted: { file: string; scope: string | undefined }[] = [
         ...source.styles.map((file) => ({ file, scope: undefined })),
         ...kit.components
-          .filter((other) => marks.has(other.name))
+          .filter((other) => !byPackage && marks.has(other.name))
           .flatMap((other) =>
             (other.project?.styles ?? []).map((file) => ({
               file,
@@ -209,13 +242,16 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         break;
       }
 
+      if (byPackage && packageSheet !== undefined) {
+        styles.push({ css: packageSheet, scope: undefined });
+      }
       const sheets = styles.map(sheetCss).join('\n');
       const scan = scanStyles(sheets);
       const page = join(dir, 'originals', `${key}.html`);
       input.fs.writeText(
         page,
         originalPage({
-          markup,
+          markup: byPackage ? keptInPlace(markup) : markup,
           styles,
           base,
           frame: CATALOG_BODY_RULE,
@@ -230,7 +266,14 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
       // One finding for a difference, with the states and widths it is in: a copy that is off by
       // a pixel is off in every state of every width, and is one fix.
       const differs = new Map<string, { diff: OriginalDiff; where: Map<number, string[]> }>();
+      // States only the copy's script sets, at any width, of an original no run walked: a static
+      // page never shows them (C6).
+      const scripted = new Set<string>();
       let partial: string[] = [];
+      // An original that draws nothing at any width has nothing to compare: advice, not a fault.
+      // At a width where it draws nothing and at others it does, only those others are compared.
+      let empty = false;
+      let drew = false;
       try {
         for (const width of widths) {
           const shot = (side: 'copy' | 'original') =>
@@ -243,8 +286,14 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             shot: shot('original'),
             controls: CONTROLS_MAX,
             probe: { selectors: scan.selectors, declarations: scan.declarations },
+            ...(recorded === undefined ? {} : { states: recorded }),
           });
-          if (theirs.state !== 'measured') throw new Error(theirs.error);
+          if (theirs.state === 'empty') {
+            empty = true;
+            continue;
+          }
+          drew = true;
+          if (theirs.state === 'failed') throw new Error(theirs.error);
           partial = needsBuild(scan, theirs.unread);
           if (partial.length > 0) break;
           const mine = await input.measure({
@@ -255,7 +304,9 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
             shot: shot('copy'),
             controls: CONTROLS_MAX,
           });
-          if (mine.state !== 'measured') throw new Error(mine.error);
+          // A copy that draws nothing beside an original that draws is a fault.
+          if (mine.state === 'empty') throw new Error('its copy draws nothing where it stands');
+          if (mine.state === 'failed') throw new Error(mine.error);
 
           let more = 0;
           const reported: { state: string; diff: OriginalDiff }[] = [];
@@ -271,10 +322,19 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
           for (const [place, copyFrame] of mine.frames.entries()) {
             const originalFrame = theirs.frames[place];
             if (!originalFrame || label(originalFrame) !== label(copyFrame)) continue;
+            if (copyFrame.scripted && !originalFrame.scripted && recorded === undefined) {
+              scripted.add(label(copyFrame));
+              continue;
+            }
             const layers = compareLayers(copyFrame.facts, originalFrame.facts);
             const outlines = compareOutlines(copyFrame.outlines, originalFrame.outlines);
             const hosts = compareHosts(copyFrame.hosts, originalFrame.hosts);
-            const all = [...layers.diffs, ...outlines, ...hosts];
+            // Where a script set the state, where it left focus is part of it.
+            const focus =
+              copyFrame.scripted || originalFrame.scripted
+                ? compareFocus(copyFrame.focus, originalFrame.focus)
+                : [];
+            const all = [...layers.diffs, ...outlines, ...hosts, ...focus];
             const kept = all.slice(0, DIFFS_MAX);
             more += layers.more + (all.length - kept.length);
             for (const diff of kept) reported.push({ state: label(copyFrame), diff });
@@ -293,7 +353,11 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
               params: { key, count: more },
             });
           }
-          const score = lookScore(theirs.pixels, mine.pixels);
+          // A picture of no area shows nothing: the layers hold what differs.
+          const score =
+            theirs.pixels.width < 1 || mine.pixels.width < 1
+              ? { score: 100, size: 100, colour: 100, structure: 100 }
+              : lookScore(theirs.pixels, quiet(theirs.pixels, mine.pixels, ORIGINAL_NOISE));
           if (score.score < ORIGINAL_LINE) {
             here.push({
               step: 'original',
@@ -328,6 +392,15 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
         });
         continue;
       }
+      if (empty && !drew) {
+        found.push({
+          step: 'original',
+          path: at,
+          key: 'kitIssue.originalNotCompared',
+          params: { key },
+        });
+        continue;
+      }
       if (partial.length > 0) {
         found.push({
           step: 'original',
@@ -351,20 +424,34 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
           params: { key, ...diff, where: states.join('; ') },
         });
       }
+      if (scripted.size > 0) {
+        found.push({
+          step: 'original',
+          path: at,
+          key: 'kitIssue.originalScripted',
+          params: { key, count: scripted.size, states: [...scripted].join(', ') },
+        });
+      }
       found.push(...here);
       entries.push(...there);
     }
 
-    if (why === undefined) {
-      issues.push(...found);
-      originals.push(...entries);
-    } else {
-      // No numbers for a component that was not drawn as the app draws it: only the advice.
-      issues.push(...found.filter((issue) => ADVICE.has(issue.key)));
-      drawn.push({ component: component.name, why });
-    }
-  }
+    if (why === undefined) return { issues: found, originals: entries, drawn: [] };
+    // No numbers for a component that was not drawn as the app draws it: only the advice.
+    return {
+      issues: found.filter((issue) => isAdvice(issue.key)),
+      originals: [],
+      drawn: [{ component: component.name, why }],
+    };
+  };
 
-  const failed = issues.some((issue) => !ADVICE.has(issue.key));
-  return { state: failed ? 'failed' : 'passed', issues, originals, drawn };
+  const parts = await eachPage(kit.components, input, oneComponent);
+  const issues = parts.flatMap((part) => part.issues);
+  const failed = issues.some((issue) => !isAdvice(issue.key));
+  return {
+    state: failed ? 'failed' : 'passed',
+    issues,
+    originals: parts.flatMap((part) => part.originals),
+    drawn: parts.flatMap((part) => part.drawn),
+  };
 }

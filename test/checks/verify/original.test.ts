@@ -5,8 +5,10 @@ import { parseExamples } from '../../../src/checks/app/verify/example-parse.ts';
 import { originalStep } from '../../../src/checks/app/verify/original.ts';
 import {
   blockingFailures,
+  type LayerNode,
   lookScore,
   type Measure,
+  type MeasuredFrame,
   type PlacedRead,
   readVerifyFile,
 } from '../../../src/checks/index.ts';
@@ -15,6 +17,7 @@ import type { CatalogReport, ProjectStyleResult } from '../../../src/render/inde
 import { bar } from '../pixels.ts';
 import {
   ACME_CATALOG,
+  buttonNodes,
   catalog,
   codeLoaded,
   type FakeMeasure,
@@ -65,6 +68,7 @@ async function run(options: Options = {}) {
     measure: measure.measure,
     projectStyles: styles.styles,
     fs,
+    limit: 1,
   });
   return { result, fs, measure, styles };
 }
@@ -158,6 +162,7 @@ test('a compile that throws is advice too', async () => {
       throw new Error('boom');
     },
     fs,
+    limit: 1,
   });
   assert.equal(result.state, 'passed');
   assert.equal(result.issues[0]?.key, 'kitIssue.originalNotDrawn');
@@ -175,6 +180,84 @@ test('a measure that throws or fails is an issue, not a crash', async () => {
   assert.equal(thrown.result.issues[0]?.key, 'kitIssue.originalUnreadable');
   const failed = await run({ measure: fakeMeasure(() => ({ state: 'failed', error: 'no page' })) });
   assert.equal(failed.result.issues[0]?.key, 'kitIssue.originalUnreadable');
+});
+
+/** The measure's answer for a page whose example draws nothing where it stands. */
+const DRAWS_NOTHING = { state: 'empty' } as const;
+
+test('an original that draws nothing where it stands is not compared, with its reason, and is no unreadable page', async () => {
+  const { result, measure } = await run({
+    measure: fakeMeasure((input) => (input.search === '' ? DRAWS_NOTHING : measured({}))),
+  });
+  assert.deepEqual(result.issues, [
+    {
+      step: 'original',
+      path: 'components.0.examples.0',
+      key: 'kitIssue.originalNotCompared',
+      params: { key: 'Button.1' },
+    },
+  ]);
+  assert.equal(result.state, 'passed', 'advice: the example is not compared, nothing failed');
+  assert.deepEqual(result.originals, []);
+  assert.equal(measure.asked.length, 1, 'the copy is not measured');
+});
+
+test('two measures with layers and no picture are held to their layers only', async () => {
+  const none = { width: 0, height: 0, data: new Uint8Array() };
+  const { result } = await run({ measure: fakeMeasure(() => measured({ pixels: none })) });
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(result.issues, []);
+  assert.deepEqual(
+    result.originals.map((entry) => entry.score),
+    [100],
+  );
+});
+
+const WITH_BREAKPOINT = {
+  'src/button.css': {
+    ok: true,
+    css: '.btn { padding: 4px; }\n@media (max-width: 600px) { .btn { display: none; } }',
+  },
+} as const;
+
+test('an original that draws nothing at one width is compared at the widths where it draws', async () => {
+  for (const hidden of [390, 1280]) {
+    const { result } = await run({
+      styles: WITH_BREAKPOINT,
+      measure: fakeMeasure((input) =>
+        input.search === '' && input.width === hidden ? DRAWS_NOTHING : measured({}),
+      ),
+    });
+    assert.equal(result.state, 'passed', `hidden at ${hidden}`);
+    assert.deepEqual(result.issues, [], `hidden at ${hidden}`);
+    assert.deepEqual(
+      result.originals.map((entry) => entry.width),
+      [1280, 390].filter((width) => width !== hidden),
+    );
+  }
+});
+
+test('an original that draws at no width is not compared', async () => {
+  const { result } = await run({
+    styles: WITH_BREAKPOINT,
+    measure: fakeMeasure((input) => (input.search === '' ? DRAWS_NOTHING : measured({}))),
+  });
+  assert.deepEqual(
+    result.issues.map((issue) => issue.key),
+    ['kitIssue.originalNotCompared'],
+  );
+  assert.deepEqual(result.originals, []);
+});
+
+test('a copy that draws nothing beside an original that draws is a failure, not advice', async () => {
+  const { result } = await run({
+    measure: fakeMeasure((input) => (input.search === '' ? measured({}) : DRAWS_NOTHING)),
+  });
+  assert.equal(result.state, 'failed');
+  assert.equal(
+    result.issues.some((issue) => issue.key === 'kitIssue.originalNotCompared'),
+    false,
+  );
 });
 
 test('a page that cannot read a style is partial', async () => {
@@ -288,6 +371,53 @@ test('an example that stands in a page the component is not always on is a findi
     files: { 'src/components/profile.html': files['src/components/profile.html'] },
   });
   assert.deepEqual(alone.result.issues, []);
+});
+
+test('a package code kit reads no project texts', async () => {
+  const loaded = codeLoaded((json) => {
+    json.source = {
+      type: 'code',
+      package: '@acme/ng',
+      version: '3.1.0',
+      styles: ['src/app.css'],
+      urls: [],
+    };
+    const [button] = json.components as {
+      examples: { around?: unknown }[];
+      project: unknown;
+    }[];
+    if (!button?.examples[0]) return;
+    button.project = { package: '@acme/ng', name: 'app-button', styles: ['src/button.css'] };
+    button.examples[0].around = [{ tag: 'div', attributes: { class: 'profile-page' } }];
+  });
+  const fs = memoryFs();
+  fs.writeText(join(loaded.dir, 'originals', 'Button.1.html'), ORIGINAL_MARKUP);
+  // A page of the project that uses the tag elsewhere: a kit of a folder would name it (W42).
+  fs.writeText(
+    join(PROJECT, 'src', 'components', 'article.html'),
+    '<div class="article-page"><app-button></app-button></div>',
+  );
+  const listed: string[] = [];
+  const result = await originalStep({
+    loaded,
+    build: catalog({ shown: ['Button.1'] }),
+    dir: ACME_CATALOG,
+    examples: await parseExamples(fakeBundler(), loaded.kit),
+    measure: fakeMeasure().measure,
+    projectStyles: fakeStyles().styles,
+    fs: {
+      ...fs,
+      listFiles: (dir) => {
+        listed.push(dir);
+        return fs.listFiles(dir);
+      },
+    },
+    limit: 1,
+  });
+  assert.deepEqual(listed, []);
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.state, 'passed');
+  assert.equal(result.originals.length, 1);
 });
 
 test('frames that do not match', async () => {
@@ -424,6 +554,123 @@ test('a far picture fails', async () => {
   // The same picture on both sides is not far.
   const same = await run({ measure: fakeMeasure(() => measured({ pixels: near })) });
   assert.deepEqual(same.result.issues, []);
+});
+
+test('noise of two levels is no picture finding', async () => {
+  const near = bar(40, 20, 8);
+  // One channel of each pixel two levels lower, in turn: what two shots of one page differ by.
+  const noisy = {
+    ...near,
+    data: near.data.map((value, at) => (at % 4 === Math.floor(at / 4) % 3 ? value - 2 : value)),
+  };
+  assert.ok(lookScore(near, noisy).score < 100, 'the noise alone is under the line');
+  const { result } = await run({ measure: sides({ pixels: near }, { pixels: noisy }) });
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.originals[0]?.score, 100);
+});
+
+/** `frame` with `scripted`: whether the page's script changed the markup against rest. */
+const scriptedAs = (frame: MeasuredFrame, scripted: boolean): MeasuredFrame => ({
+  ...frame,
+  scripted,
+});
+
+/** The button of `frameOf`, half faded: a value its original does not have. */
+function faded(): LayerNode[] {
+  const [first, ...rest] = buttonNodes();
+  assert.ok(first);
+  return [{ ...first, opacity: 0.5 }, ...rest];
+}
+
+test("a state only the copy's script sets is advice", async () => {
+  const host = (value: string): PlacedRead[] => [{ place: '/0', element: 'app-button', value }];
+  const original = [frameOf('rest', -1), frameOf('focus', 0, undefined, [], host('inline'))];
+  // The copy's script added a class on focus: another opacity, a ring and another display.
+  const copy = [
+    frameOf('rest', -1),
+    scriptedAs(frameOf('focus', 0, faded(), [RING], host('block')), true),
+  ];
+  const { result } = await run({ measure: sides({ frames: original }, { frames: copy }) });
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(result.issues, [
+    {
+      step: 'original',
+      path: 'components.0.examples.0',
+      key: 'kitIssue.originalScripted',
+      params: { key: 'Button.1', count: 1, states: 'focus 1' },
+    },
+  ]);
+});
+
+test('a state shown by CSS alone is compared', async () => {
+  const measure = fakeMeasure((input) =>
+    measured({
+      frames: [
+        scriptedAs(frameOf('rest', -1), false),
+        scriptedAs(frameOf('hover', 0, input.search === '' ? undefined : faded()), false),
+      ],
+    }),
+  );
+  const { result } = await run({ measure });
+  assert.equal(result.state, 'failed');
+  assert.deepEqual(
+    result.issues.map((issue) => [issue.key, issue.params.property, issue.params.where]),
+    [['kitIssue.originalDiffers', 'opacity', '1280 px: hover 1']],
+  );
+});
+
+test('a change that stays keeps the later states out', async () => {
+  const measure = fakeMeasure((input) => {
+    const copy = input.search !== '';
+    const own = copy ? faded() : undefined;
+    // The copy's script changed its markup at the first press and never changed it back.
+    return measured({
+      frames: [
+        frameOf('rest', -1, own),
+        frameOf('hover', 0, own),
+        scriptedAs(frameOf('active', 0, own), copy),
+        scriptedAs(frameOf('focus', 0, own), copy),
+        scriptedAs(frameOf('hover', 1, own), copy),
+      ],
+    });
+  });
+  const { result } = await run({ measure });
+  const of = (key: string) =>
+    result.issues.filter((issue) => issue.key === key).map((issue) => issue.params);
+  assert.deepEqual(of('kitIssue.originalScripted'), [
+    { key: 'Button.1', count: 3, states: 'active 1, focus 1, hover 2' },
+  ]);
+  // Rest is still compared: the copy's own fade is named where both pages were held side by side.
+  assert.deepEqual(of('kitIssue.originalDiffers'), [
+    {
+      key: 'Button.1',
+      element: 'button',
+      property: 'opacity',
+      copy: '0.5',
+      original: '1',
+      where: '1280 px: rest, hover 1',
+    },
+  ]);
+  assert.equal(result.issues.length, 2);
+  assert.equal(result.state, 'failed');
+});
+
+test('a state scripted on both pages is compared', async () => {
+  const measure = fakeMeasure((input) =>
+    measured({
+      frames: [
+        frameOf('rest', -1),
+        scriptedAs(frameOf('focus', 0, input.search === '' ? undefined : faded()), true),
+      ],
+    }),
+  );
+  const { result } = await run({ measure });
+  assert.equal(result.state, 'failed');
+  assert.deepEqual(
+    result.issues.map((issue) => [issue.key, issue.params.property, issue.params.where]),
+    [['kitIssue.originalDiffers', 'opacity', '1280 px: focus 1']],
+  );
 });
 
 test('the shell reaches the page', async () => {

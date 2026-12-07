@@ -36,7 +36,7 @@ export const THEME_COLORS = {
     'raised-strong': '#e6e8ec',
     pressed: '#ffffff',
     pop: '#ffffff',
-    line: '#e1e4e8',
+    line: '#ced0d4',
     'line-strong': '#9197a1',
     ink: '#1d2025',
     'ink-mid': '#5f6570',

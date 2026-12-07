@@ -21,11 +21,7 @@ test('every message key written in code exists', () => {
   // A file name such as 'cli.js' starts like a key but is not one.
   const fileName = /\.(?:[cm]?js|ts|json)$/;
   const missing: string[] = [];
-  const paths = [
-    ...listFiles(PLUGIN_ROOT, 'src'),
-    ...listFiles(PLUGIN_ROOT, 'bin'),
-    ...listFiles(PLUGIN_ROOT, 'scripts'),
-  ];
+  const paths = [...listFiles(PLUGIN_ROOT, 'src'), ...listFiles(PLUGIN_ROOT, 'scripts')];
   for (const path of paths) {
     const text = readFileSync(join(PLUGIN_ROOT, path), 'utf8');
     for (const match of text.matchAll(keyInCode)) {

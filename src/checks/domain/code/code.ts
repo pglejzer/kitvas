@@ -3,7 +3,7 @@
 
 import type { RawFinding } from '../findings/finding.ts';
 import type { IdEntry } from './ids.ts';
-import { placeOf } from './source-rules.ts';
+import { masked, placeOf } from './source-rules.ts';
 
 export type ImportInput = {
   /** Path inside the draft version: `src/tsx/sections/Hero.tsx`. */
@@ -11,6 +11,10 @@ export type ImportInput = {
   text: string;
   /** Names of the kit's catalog components. */
   components: ReadonlySet<string>;
+  /** Names of the kit's helpers, which `@kit` re-exports beside the components. */
+  helpers?: ReadonlySet<string> | undefined;
+  /** The module the kit's icons are imported from by name (`iconPackageOf`); null for none. */
+  iconPackage: string | null;
 };
 
 export type ControlInput = { ids: IdEntry[]; catalog: { name: string; category: string }[] };
@@ -27,8 +31,12 @@ const CONTROLS: Record<string, string> = {
   dialog: 'overlay',
 };
 
-const allowed = (source: string): boolean =>
-  source === '@kit' || source === 'react' || source.startsWith('./') || source.startsWith('../');
+const allowed = (source: string, iconPackage: string | null): boolean =>
+  source === '@kit' ||
+  source === 'react' ||
+  source === iconPackage ||
+  source.startsWith('./') ||
+  source.startsWith('../');
 
 /** A draft's own style file: the entry `index.scss` includes every one with `@use`. */
 const STYLE_FILE = /\.(?:s[ac]ss|css)(?:\?.*)?$/i;
@@ -57,12 +65,21 @@ function dsFinding(
   };
 }
 
-export function importFindings({ file, text, components }: ImportInput): RawFinding[] {
+export function importFindings({
+  file,
+  text,
+  components,
+  helpers,
+  iconPackage,
+}: ImportInput): RawFinding[] {
   const findings: RawFinding[] = [];
-  for (const match of text.matchAll(IMPORT)) {
-    const source = match[3] ?? '';
+  // Lines of a comment or a string (a code sample) are no imports; the masked text has the same
+  // offsets, with the strings blank, so each source is read back from the text itself.
+  for (const match of masked(text, true).matchAll(IMPORT)) {
     const start = match.index ?? 0;
-    if (!allowed(source)) {
+    const end = start + match[0].length - 1;
+    const source = text.slice(end - (match[3] ?? '').length, end);
+    if (!allowed(source, iconPackage)) {
       findings.push(
         dsFinding(
           file,
@@ -99,7 +116,7 @@ export function importFindings({ file, text, components }: ImportInput): RawFind
       offset += part.length + 1;
       if (!spec || spec.startsWith('type ')) continue;
       const name = spec.split(/\s+as\s+/)[0] ?? '';
-      if (components.has(name)) continue;
+      if (components.has(name) || helpers?.has(name)) continue;
       findings.push(
         dsFinding(
           file,

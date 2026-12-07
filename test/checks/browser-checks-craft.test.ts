@@ -16,7 +16,7 @@ import {
   type Visit,
   visitPlan,
 } from '../../src/checks/index.ts';
-import { fakeBrowser } from '../helpers/draft/checks.ts';
+import { fakeBrowser, t } from '../helpers/draft/checks.ts';
 import { page } from './rules/facts.ts';
 
 const DIR = join('drafts', 'mark', 'v1');
@@ -25,10 +25,13 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   versionDir: DIR,
   states: ['filled'],
   ids: [],
+  sources: [],
   catalog: [],
   deep: false,
   screen: null,
   baseline: 'filled',
+  defaultState: 'filled',
+  t,
   ...over,
 });
 
@@ -104,12 +107,22 @@ test('a craft board is visited at 390 and 1280 with the craft pass only, deep or
   );
 });
 
+test('a craft draft gets its card picture from the laptop visit of its default state', async () => {
+  const fake = fakeBrowser();
+  await browserChecks(fake.browser, input({ kind: 'craft' }), NO_RULES);
+  const asked = fake.visits.filter((one) => one.card !== null);
+  assert.equal(asked.length, 1);
+  assert.equal(asked[0]?.width, 1280);
+  assert.equal(asked[0]?.state, 'filled');
+  assert.equal(asked[0]?.card, join(DIR, 'build', 'shots', 'card.webp'));
+});
+
 test('a draft with no kind, a screen and a rework draft keep the screen plan', () => {
   const screen = visitPlan(false).map((one) => one.passes);
   // 390 and 1280 with their passes, then 768 with the width rules only (ADR 0074).
   assert.deepEqual(screen, [
     ['reflow', 'focus', 'states', 'spacing'],
-    ['focus', 'states', 'spacing', 'press'],
+    ['focus', 'states', 'spacing', 'press', 'forms'],
     [],
   ]);
   assert.deepEqual(

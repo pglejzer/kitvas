@@ -118,24 +118,41 @@ export function violations(files: SourceFile[]): string[] {
 }
 
 /**
- * The Figma builder runs inside Figma as one bundled script: it imports only its own folder, and no
- * package or Node built-in (a type-only import is erased, so it may name one).
+ * A self-contained folder imports only its own files, and no package or Node built-in (a type-only
+ * import is erased, so it may name one).
  */
-export function figmaClientViolations(files: SourceFile[]): string[] {
+function ownFolderViolations(folder: string, files: SourceFile[]): string[] {
+  const name = folder.slice(0, -1);
   const found: string[] = [];
   for (const file of files) {
-    if (!file.path.startsWith(FIGMA_CLIENT)) continue;
+    if (!file.path.startsWith(folder)) continue;
     for (const target of file.imports) {
-      if (!target.startsWith(FIGMA_CLIENT)) {
-        found.push(`${file.path} -> ${target}: client/figma imports only client/figma`);
-      }
+      if (!target.startsWith(folder))
+        found.push(`${file.path} -> ${target}: ${name} imports only ${name}`);
     }
-    for (const name of file.packages ?? []) {
-      found.push(`${file.path} -> ${name}: client/figma imports no package`);
-    }
+    for (const pkg of file.packages ?? [])
+      found.push(`${file.path} -> ${pkg}: ${name} imports no package`);
   }
   return found;
 }
+
+/** The Figma builder runs inside Figma as one bundled script. */
+export const figmaClientViolations = (files: SourceFile[]): string[] =>
+  ownFolderViolations(FIGMA_CLIENT, files);
+
+/** The compiler may leave kitvas as its own package (ADR 0112): it knows nothing outside its folder. */
+export const compileViolations = (files: SourceFile[]): string[] =>
+  ownFolderViolations('src/compile/', files);
+
+/** The compiler's back end serves every source framework, so it takes nothing from a front end (ADR 0139). */
+export const compileBackViolations = (files: SourceFile[]): string[] =>
+  files
+    .filter((file) => file.path.startsWith('src/compile/domain/back/'))
+    .flatMap((file) =>
+      file.imports
+        .filter((target) => target.startsWith('src/compile/domain/front/'))
+        .map((target) => `${file.path} -> ${target}: the compiler's back end imports no front end`),
+    );
 
 /** A module's own `index.ts`: it gathers the whole module, packages and Node built-ins too. */
 export const MODULE_INDEX = /^src\/[^/]+\/index\.ts$/;

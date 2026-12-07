@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { measureLayers } from '../../../src/checks/app/measure-layers.ts';
 import type { LayerFacts } from '../../../src/checks/domain/page/layers.ts';
 import type {
@@ -61,17 +61,17 @@ function fakeBrowser(answer?: (visit: LayerVisit) => LayerReport): Fake {
   return { browser, walks, opened: () => opened, closed: () => closed };
 }
 
+// One set of tools for the file, closed after its last test: esbuild runs one service a process, so
+// a test that timed out and closed its own tools later would stop the build of the next test.
+const tools = renderTools();
+after(() => closeRenderTools(tools));
+
 /** The `shop` draft with its sections, and the render deps that build it. */
 async function withShop(run: (render: RenderDeps, dir: string) => Promise<void>): Promise<void> {
   const { store, root } = shopDraft();
   const dir = join(root, 'shop');
   writeShopSections(dir);
-  const tools = renderTools();
-  try {
-    await run({ drafts: store, kits: createFolderKitStore(FIXTURE_KITS), ...tools }, dir);
-  } finally {
-    await closeRenderTools(tools);
-  }
+  await run({ drafts: store, kits: createFolderKitStore(FIXTURE_KITS), ...tools }, dir);
 }
 
 test('the built page is walked at each width in the order asked, in one browser', {

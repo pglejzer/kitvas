@@ -8,7 +8,7 @@ description: "Use when the user wants a screen, page or prototype designed and b
 
 A draft is a React prototype built only from kit components and `--kit-*` tokens. You run every command; the agents `kitvas:maker` and `kitvas:patcher` only write files.
 
-`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop.
+`KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop.
 
 Talk to the user in the user's language. Files you and the agents write are English.
 
@@ -23,13 +23,15 @@ Every agent's final message starts with a line `STATUS: DONE`, `STATUS: DONE_WIT
 - `NEEDS_CONTEXT`: the agent names what is missing. Send the same task again with it added.
 - `BLOCKED`: give the missing context if that is the cause. Otherwise send the same task again with `model: "opus"` and tell the user which model ran it. If it is blocked again, stop and tell the user what is missing.
 
+An agent writes only inside `.kitvas/`. Before you start the first agent, run `git status --short` in the project folder and keep its lines; in a folder without git, run `date "+%Y-%m-%d %H:%M:%S"` and keep the time. When the agents of a step have ended, run it again, once for the step (without git: `find . -type f -newermt "<the time>" -not -path "./.kitvas/*" -not -path "./node_modules/*" -not -path "./.git/*"`). A path that is new, lies outside `.kitvas/` and was written by no command of yours is a file an agent left where it must not. Name each one to the person in one line and leave it where it is: they decide. With none, say nothing.
+
 ## 1. Status
 
 Run `KITVAS status --json`. If `data.workspace.exists` is false, ask the user, then run `KITVAS init --json`.
 
 Then run `KITVAS decisions --json` and follow `data.settings` and `data.text` (the project's decisions). Say in one line which apply, for example "Using the project's decisions: kit acme-figma, Polish copy, at most 3 plans side by side"; say nothing when there are none. Show each `data.warnings` message in one line. `settings.copy` is the language of the draft's copy, not the language you speak to the person: when it is `null` the copy is English, also when the person writes to you in another language. A person who asks for the copy in a language gets it, and you ask once whether to keep it (`KITVAS decisions set copy <code> --json`); `settings.check` `deep` makes `KITVAS check` run deep. An option the person gives wins over the file.
 
-When `KITVAS kit list --json` shows more than one kit and `data.from.kit` is `default`, ask which kit to use and offer to keep the answer: `KITVAS decisions set kit <id> --json`. A kit the person wants for this draft only goes to `draft new` as `--kit <id>`, and nothing is kept.
+Run `KITVAS kit list --json`. When it shows more than one kit and `data.from.kit` of the decisions is `default`, ask which kit to use and offer to keep the answer: `KITVAS decisions set kit <id> --json`. A kit is not content: ask also when the person said not to ask about the content, and start no draft before the answer. A kit the person wants for this draft only goes to `draft new` as `--kit <id>`, and nothing is kept.
 
 When the person states something lasting ("from now on", "always", "never", a kit, a copy language, a check depth), ask once whether to keep it as a project decision; never add without asking. On yes: a setting is `KITVAS decisions set <kit|copy|check> <value> --json`. Anything else: read its section in `data.text`; if it contradicts a bullet there, show both and ask, and on yes run `KITVAS decisions replace --section <name> --old "<bullet text>" --text "<new text>" --json`; otherwise `KITVAS decisions add --section <Kits|Copy|Layout|Checks|Other> --text "<one line, English>" --json`.
 
@@ -67,7 +69,7 @@ If `data.valid` is false, fix the lines named in `data.issues` and run it again.
 
 When the screen needs a component the kit lacks (the layout names it, or `KIT_COMPONENT_NOT_FOUND`) and the kit is a project kit, run `KITVAS kit exports <id> --json`. Names found in `open` are components the package offers: ask once, all the names in one question, whether to add them. On yes, follow the "more components" steps of `${CLAUDE_PLUGIN_ROOT}/skills/learn/SKILL.md` (a learner, then `kit verify`), then go on. On no, or when a name is not exported, pick the nearest component the kit has and say so.
 
-**What the kit lacks (themes and tokens).** This is the rule for the compose, rework and craft skills; the other two point here. When the screen or an option of the brief needs what the kit does not have (a theme such as dark, single tokens such as a ground or a state colour), stop before the makers and ask once, every gap in one question. Each gap has three answers: add it to the kit as the project's addition (marked "Added by this project"), use the nearest the kit has, or leave it out. For tokens, show the values you would add, derived from the kit's own palette (`KITVAS kit show <id> --json`), never a look of your own. Add nothing without a yes. On yes, write the file in `.kitvas/additions/<kit-id>/`: `tokens.json` for new tokens (a path the kit already has is an issue), `tokens.<theme>.json` for a theme's values (a whole theme the kit lacks, whose label is the id with a capital, or single values of a theme it has; a value the kit's own theme file sets is an issue). The shapes are those of `json/tokens.json` (rules L21 and L22 in `reference/learn.md`). Then run `KITVAS kit check <id> --json`: it must list no issue; fix the file until it lists none. The option `theme` of a version takes its values from the theme ids `KITVAS kit show <id> --json` lists; a kit that had no themes lists its own look as `default` beside the added one. When the kit's components take their colours from the system's own theme and the system has no such scheme (`kit show` lists the themes and which have `attributes`), say so and do not offer the theme. A draft that uses an added token is on-kit for the checks. A missing component keeps the path above.
+**What the kit lacks (themes and tokens).** When the screen or an option of the brief needs what the kit does not have (a theme such as dark, single tokens such as a ground or a state colour), read `${CLAUDE_PLUGIN_ROOT}/skills/compose/kit-lacks.md` whole and follow it before the makers.
 
 ## 4. Sections
 

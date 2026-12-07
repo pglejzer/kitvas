@@ -36,6 +36,8 @@ async function verify(project: string, kitId: string): Promise<VerifyFile> {
     render: tools,
     types: createTscChecker({ roots: [PLUGIN_ROOT] }),
     browser,
+    // Two pages at once: the real browser holds its contexts apart.
+    pages: 2,
     now: () => new Date('2026-11-27T10:00:00.000Z'),
   };
   try {

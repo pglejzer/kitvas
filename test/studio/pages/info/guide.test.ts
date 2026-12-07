@@ -66,7 +66,7 @@ test('the guide links to the doctor and says how a command is run by hand', asyn
   const main = mainOf(await infoPage('guide'));
   assert.equal(count(main, 'class="info-trio"'), 1);
   assert.ok(main.includes('<a class="info-link" href="/doctor">'));
-  assert.ok(main.includes(escapeHtml('node <plugin folder>/bin/kitvas.ts <command>')));
+  assert.ok(main.includes(escapeHtml('node <plugin folder>/scripts/kitvas.ts <command>')));
   for (const name of ['status', 'studio', 'doctor', 'draft', 'kit', 'browser']) {
     assert.ok(main.includes(`<li class="info-command"><code>${name}</code>`), name);
   }

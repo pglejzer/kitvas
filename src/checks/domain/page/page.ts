@@ -1,5 +1,6 @@
 // The browser checks: what one visit of the page reports, turned into findings.
 
+import { PAGE_ORIGIN } from '../../../shared/index.ts';
 import { elementPlace, type IdEntry } from '../code/ids.ts';
 import { type Message, type RawFinding, toolText } from '../findings/finding.ts';
 import type { CraftFacts } from './craft-facts.ts';
@@ -12,6 +13,12 @@ export const VIEWPORTS = [
   { width: 1280, height: 900 },
 ] as const;
 
+/**
+ * The start page's picture of a version (`build/shots/<file>`): the top `width` × `height` of its
+ * default state at the 1280 visit, drawn at `scale`, so 640 × 525 px, the card's 264 : 217.
+ */
+export const CARD_PICTURE = { file: 'card.webp', width: 1280, height: 1050, scale: 0.5 } as const;
+
 /** The rules axe runs: WCAG 2.0, 2.1 and 2.2, levels A and AA. */
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -19,8 +26,11 @@ export type AxeViolation = {
   id: string;
   impact: string | null;
   help: string;
-  /** `element` is the nearest element id around the node axe reports. */
-  nodes: { element: string | null; summary: string }[];
+  /**
+   * `element` is the nearest element id around the node axe reports. `guard`: a focus guard by
+   * structure (no content, aria-hidden="true", a tabindex, no box).
+   */
+  nodes: { element: string | null; summary: string; guard: boolean }[];
 };
 
 export type PageReport = {
@@ -38,10 +48,17 @@ export type PageReport = {
   facts: PageFacts | null;
   /** The deep passes; null without `--deep` or at the deep widths. */
   deep: DeepFacts | null;
-  /** axe's `color-contrast` results it could not decide: text over images, gradients, overlays. */
-  contrastUnsure: { node: number; element: string | null }[];
+  /**
+   * axe's `color-contrast` results it could not decide: text over images, gradients, overlays.
+   * `reason` is axe's own (its `messageKey`); '' when it gives none.
+   */
+  contrastUnsure: { node: number; element: string | null; reason: string }[];
   /** A craft board's sketches and kit icons, measured by the `craft` pass; null otherwise. */
   craft: CraftFacts | null;
+  /** The views the `views` pass opened by a link the page handles, each with the facts read after it. */
+  views: { name: string; facts: PageFacts }[];
+  /** What the caps of the `forms` and `views` passes left out of this visit. */
+  leftOut: { forms: number; views: number };
 };
 
 /** Which visit a finding comes from. */
@@ -64,10 +81,10 @@ const LOAD_FAILED = /^Failed to load resource\b/;
 
 const hint = (key: string): Message => ({ key, params: {} });
 
-/** `file:///…/v1/build/img/a.png` becomes `build/img/a.png`; other addresses stay as they are. */
+/** The page address of `…/v1/build/img/a.png` becomes `build/img/a.png`; others stay as they are. */
 export function buildPath(url: string): string {
   const at = url.lastIndexOf('/build/');
-  if (!url.startsWith('file:') || at === -1) return url;
+  if (!url.startsWith(`${PAGE_ORIGIN}/`) || at === -1) return url;
   const path = url.slice(at + 1);
   try {
     return decodeURIComponent(path);
@@ -89,25 +106,52 @@ export function consoleText(text: string): string {
     .trim();
 }
 
+/**
+ * A console message the way the browser writes it from its first argument and the rest: `%s`, `%d`,
+ * `%i`, `%f`, `%o` and `%O` take the next argument, `%c` takes one and writes nothing, and what no
+ * placeholder took follows after a space. A placeholder with no argument left stays as written.
+ */
+export function formatConsole(first: string, rest: unknown[]): string {
+  const args = [...rest];
+  const filled = first.replace(/%([sdifoOc])/g, (whole, kind: string) => {
+    if (args.length === 0) return whole;
+    const value = args.shift();
+    switch (kind) {
+      case 'c':
+        return '';
+      case 'd':
+      case 'i':
+        return String(Math.trunc(Number(value)));
+      case 'f':
+        return String(Number(value));
+      default:
+        return String(value);
+    }
+  });
+  return [filled, ...args.map(String)].join(' ');
+}
+
 export function a11yFindings(violations: AxeViolation[], seen: Seen): RawFinding[] {
   return violations.flatMap((violation) =>
-    violation.nodes.map((node): RawFinding => {
-      // Restyling a kit component does not fix it, so a person decides.
-      const component = node.element ? seen.components.get(node.element) : undefined;
-      return {
-        check: 'a11y',
-        rule: `a11y/${violation.id}`,
-        severity: component || !SERIOUS.has(violation.impact ?? '') ? 'review' : 'fix',
-        ...elementPlace(seen.ids, node.element),
-        element: node.element,
-        message: toolText(violation.help),
-        hint: component
-          ? { key: 'checkHint.kitInternal', params: { component } }
-          : toolText(node.summary.trim()),
-        states: [seen.state],
-        widths: [seen.width],
-      };
-    }),
+    violation.nodes
+      .filter((node) => !node.guard)
+      .map((node): RawFinding => {
+        // Restyling a kit component does not fix it, so a person decides.
+        const component = node.element ? seen.components.get(node.element) : undefined;
+        return {
+          check: 'a11y',
+          rule: `a11y/${violation.id}`,
+          severity: component || !SERIOUS.has(violation.impact ?? '') ? 'review' : 'fix',
+          ...elementPlace(seen.ids, node.element),
+          element: node.element,
+          message: toolText(violation.help),
+          hint: component
+            ? { key: 'checkHint.kitInternal', params: { component } }
+            : toolText(node.summary.trim()),
+          states: [seen.state],
+          widths: [seen.width],
+        };
+      }),
   );
 }
 

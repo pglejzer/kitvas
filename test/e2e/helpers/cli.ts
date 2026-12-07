@@ -1,4 +1,4 @@
-// The real `bin/kitvas.ts` as a child process, in a temp project with its own home and data
+// The real `scripts/kitvas.ts` as a child process, in a temp project with its own home and data
 // folder, so nothing of the person running the tests is read or changed.
 
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { PLUGIN_ROOT } from '../../../src/shared/env/paths.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
-const BIN = join(PLUGIN_ROOT, 'bin', 'kitvas.ts');
+const BIN = join(PLUGIN_ROOT, 'scripts', 'kitvas.ts');
 /** How much of a child's output goes into a failure message. */
 const TAIL = 6_000;
 /** After the process ended, how long its pipes may stay open before the output counts as read. */
@@ -45,7 +45,7 @@ export function sandbox(): Sandbox {
   return { project, dataDir, env: { ...env, KITVAS_DATA_DIR: dataDir } };
 }
 
-/** `node bin/kitvas.ts <args>` in the project, ended once `timeoutMs` is over. Never rejects. */
+/** `node scripts/kitvas.ts <args>` in the project, ended once `timeoutMs` is over. Never rejects. */
 export function runKitvas(box: Sandbox, args: string[], timeoutMs: number): Promise<Run> {
   const started = Date.now();
   return new Promise((resolve) => {

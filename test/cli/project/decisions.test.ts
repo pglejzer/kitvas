@@ -113,7 +113,7 @@ test('add makes the file from the template when it is missing, and a heading whe
   const h = harness();
   rmSync(h.file);
   assert.equal(await h.run('add', '--section', 'Copy', '--text', 'Polish', '--json'), 0);
-  assert.ok(h.read().startsWith('---\nkit: kitvas-ui\n---\n'));
+  assert.ok(h.read().startsWith('---\n---\n'));
   assert.ok(h.read().includes('## Copy\n- Polish (2026-11-25)\n'));
 
   const bare = harness('# Notes\n');

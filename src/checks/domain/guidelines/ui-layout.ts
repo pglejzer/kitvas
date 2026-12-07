@@ -119,7 +119,15 @@ export const UI_NESTED_FRAME = {
   mode: 'auto',
   severity: 'review',
   basis: 'heuristic',
-  thresholds: { frameMinWidth: 40, frameMinHeight: 24, bandShare: 0.9, edgeTolerance: 1 },
+  thresholds: {
+    frameMinWidth: 40,
+    frameMinHeight: 24,
+    bandShare: 0.9,
+    edgeTolerance: 1,
+    // A mark (an avatar, a chip): no taller than this and holding one short line or one picture.
+    markMaxHeight: 64,
+    markMaxChars: 24,
+  },
   sources: [
     { name: 'Laws of UX: common region', url: 'https://lawsofux.com/law-of-common-region/' },
   ],

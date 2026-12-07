@@ -2,9 +2,14 @@
 // time into #root when the studio's frame asks for it (`?example=<key>`). `kitvas-example`
 // (client/frame/page/example.ts) reads the key and reports the page's height to the studio.
 // Example code comes from kit.json and is inserted as JSX text, so only code that already passed
-// `exampleFunction` through the bundler's transform may be given to `catalogMountSource`. A kit with
-// icons also gets the icon sheet (`icon-sheet.ts`) under its own key.
+// `exampleFunction` through the bundler's transform may be given to `catalogMountSource`. The
+// examples take the kit's components and helpers from `@kit`, and the icons of the kit's icon
+// package from that package by name. A kit with an icon component also gets the icon sheet
+// (`icon-sheet.ts`) under its own key. A kit with themes shows the theme `?opt-theme=<id>` names
+// (ADR 0114): `kitvas-example` writes its choice and attributes on the page, and the render gives
+// the providers that theme's props (ADR 0106).
 
+import type { DraftOption } from '../../shared/index.ts';
 import { ICON_SHEET_KEY, type IconSheet, iconSheetSource } from './icon-sheet.ts';
 import { type MountProvider, providerSource } from './provider-source.ts';
 import { readSites } from './sites.ts';
@@ -52,13 +57,27 @@ export function catalogMarks(
   return marks;
 }
 
+/** A kit's themes for its catalog page: as the option `theme`, and what each one sets. */
+export type CatalogThemes = {
+  option: DraftOption;
+  /** Theme id to its attributes; only the themes that have some. */
+  attributes: Readonly<Record<string, Readonly<Record<string, string>>>>;
+};
+
 export type CatalogMountInput = {
   providers: MountProvider[];
-  /** Every component name of the catalog; a name the kit does not export is not a bundle error. */
+  /**
+   * Every name the examples take from `@kit`: the catalog's components, then the kit's helpers. A
+   * name the kit does not export is not a bundle error.
+   */
   components: string[];
+  /** The names the examples take from the kit's icon package (`from`), each by name. */
+  icons?: { from: string; names: string[] } | undefined;
   examples: CatalogExample[];
   /** The kit's icons on one grid, shown for `?example=kitvas-icons`; absent without icons. */
   sheet?: IconSheet | undefined;
+  /** The kit's themes; absent for a kit without any. */
+  themes?: CatalogThemes | undefined;
 };
 
 /**
@@ -101,10 +120,17 @@ export function examplesSource(examples: CatalogExample[]): string {
 export function catalogMountSource({
   providers,
   components,
+  icons,
   examples,
   sheet,
+  themes,
 }: CatalogMountInput): string {
-  const { imports, open, close } = providerSource(providers);
+  // The render is handed the theme that shows, so a provider takes that theme's props.
+  const { imports, open, close } = providerSource(providers, themes ? 'theme' : undefined);
+  const iconImport =
+    icons === undefined || icons.names.length === 0
+      ? []
+      : [`import { ${icons.names.join(', ')} } from ${JSON.stringify(icons.from)};`];
   const names = examples.map((_, index) => `KitvasExample${index}`);
   const entries = examples.map(
     (example, index) => `[${JSON.stringify(example.key)}, ${names[index]}]`,
@@ -121,6 +147,7 @@ export function catalogMountSource({
     "import * as Kit from '@kit';",
     "import { Component as ReactComponent } from 'react';",
     ...imports,
+    ...iconImport,
     '',
   ];
   // The entry is only bundled, never type-checked: the types below just keep the text valid TSX.
@@ -147,9 +174,10 @@ export function catalogMountSource({
     '}',
     '',
     `const EXAMPLES: [string, () => unknown][] = [${entries.join(', ')}];`,
+    ...(themes ? [`const THEMES = ${JSON.stringify(themes)};`] : []),
     "const element = document.getElementById('root');",
     'const root = element ? createRoot(element) : undefined;',
-    'const render = (key: string): boolean => {',
+    'const render = (key: string, theme?: string): boolean => {',
     '  const entry = EXAMPLES.find((candidate) => candidate[0] === key);',
     '  if (!root || !entry) return false;',
     '  const KitvasShown = entry[1];',
@@ -161,7 +189,7 @@ export function catalogMountSource({
     '  }',
     '  return !failed;',
     '};',
-    `startExample({ keys: ${JSON.stringify(keys)}, render });`,
+    `startExample({ keys: ${JSON.stringify(keys)}, render${themes ? ', themes: THEMES' : ''} });`,
     '',
   );
   return lines.join('\n');

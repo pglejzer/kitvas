@@ -33,7 +33,7 @@ test('loads a valid kit with its tokens and a stable hash', () => {
   const loaded = loadKit(fixtures, 'tiny');
   assert.equal(loaded.kit.name, 'Tiny');
   assert.equal(loaded.dir, join(FIXTURE_KITS, 'tiny'));
-  assert.equal(loaded.tokens.length, 8);
+  assert.equal(loaded.tokens.length, 9);
   assert.deepEqual(loaded.issues, []);
   assert.match(loaded.hash, /^[0-9a-f]{64}$/);
   assert.equal(loadKit(fixtures, 'tiny').hash, loaded.hash);
@@ -132,7 +132,7 @@ test('a project kit knows its project and its map; its generated entry need not 
   assert.deepEqual(loaded.cssVarMap, ACME_MAP);
   assert.equal(
     tokenSheet(loaded),
-    ':root, body {\n  --kit-color-ink: var(--acme-color-ink);\n  --kit-space-sm: var(--acme-space-2);\n}\n',
+    ':root, body {\n  --kit-color-ink: var(--acme-color-ink, #1a1a1a);\n  --kit-space-sm: var(--acme-space-2, 8px);\n}\n',
   );
 });
 
@@ -241,7 +241,7 @@ test('summarizes a kit and finds a component', () => {
       version: '1.0.0',
       source: 'builtin',
       framework: 'react',
-      tokens: 8,
+      tokens: 9,
       icons: 2,
       issues: 0,
     },

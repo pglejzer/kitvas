@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ChecksFileSchema, FACTS_NODE_CAP } from '../../src/checks/index.ts';
+import { ChecksFileSchema, FACTS_NODE_CAP, FORM_CAP, VIEW_CAP } from '../../src/checks/index.ts';
 import { checkShop, fakeBrowser, t } from '../helpers/draft/checks.ts';
 import { HERO_TSX } from '../helpers/draft/render.ts';
 import { node, page, text } from './rules/facts.ts';
@@ -57,6 +57,22 @@ test('facts cut at the node cap: the rules still report, and a note says so', as
     const report = await shop.check();
     assert.deepEqual(report.notes, [t('check.note.factsTruncated', { cap: FACTS_NODE_CAP })]);
     assert.ok(report.findings.some((finding) => finding.rule === 'ux/placeholder-text'));
+  } finally {
+    await shop.close();
+  }
+});
+
+test('what the caps of the uses left out is a note each, for the forms and for the views', async () => {
+  const fake = fakeBrowser((visit) => ({
+    leftOut: visit.width === 1280 ? { forms: 2, views: 188 } : { forms: 0, views: 0 },
+  }));
+  const shop = checkShop({ browser: fake.browser });
+  try {
+    const report = await shop.check();
+    assert.deepEqual(report.notes, [
+      t('check.note.formsLeftOut', { count: 2, cap: FORM_CAP }),
+      t('check.note.viewsLeftOut', { count: 188, cap: VIEW_CAP }),
+    ]);
   } finally {
     await shop.close();
   }

@@ -8,7 +8,7 @@ import { call } from '../../helpers/studio/studio.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 import { until } from '../../helpers/wait.ts';
 
-const BIN = join(PLUGIN_ROOT, 'bin', 'kitvas.ts');
+const BIN = join(PLUGIN_ROOT, 'scripts', 'kitvas.ts');
 
 test('kitvas studio starts a detached server, reuses it and stops it', async () => {
   const project = tempDir();

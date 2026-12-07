@@ -11,6 +11,8 @@ export type DialogProps = Omit<
   /** Called when the user closes the dialog (Esc or the close button). Set `open` to false here. */
   onClose: () => void;
   closeLabel?: string;
+  /** `wide` is as wide as the page, for a preview or a table. */
+  size?: 'default' | 'wide';
   children: ReactNode;
 };
 
@@ -19,6 +21,7 @@ export function Dialog({
   title,
   onClose,
   closeLabel = 'Close',
+  size = 'default',
   className,
   children,
   ...rest
@@ -37,7 +40,7 @@ export function Dialog({
     <dialog
       {...rest}
       ref={element}
-      className={cx('kit-dialog', className)}
+      className={cx('kit-dialog', size === 'wide' && 'kit-dialog--wide', className)}
       aria-labelledby={titleId}
       onClose={onClose}
     >

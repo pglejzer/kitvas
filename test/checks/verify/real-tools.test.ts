@@ -15,7 +15,7 @@ import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import type { KitStore } from '../../../src/kit/index.ts';
 import { PLUGIN_ROOT, projectKitsDir } from '../../../src/shared/index.ts';
 import { projectStylesOf, renderTools } from '../../helpers/draft/render.ts';
-import { builtinKits, FIXTURE_KITS } from '../../helpers/kit/kits.ts';
+import { builtinKits, copyKit } from '../../helpers/kit/kits.ts';
 import { fixtureProject, removeFixture } from '../../helpers/kit/projects.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
@@ -46,6 +46,8 @@ async function verify(kits: KitStore, kitId: string, project: string): Promise<V
     render: tools,
     types: createTscChecker({ roots: [PLUGIN_ROOT] }),
     browser,
+    // Two pages at once: the real browser holds its contexts apart.
+    pages: 2,
     now: () => new Date('2026-11-23T10:00:00.000Z'),
   };
   try {
@@ -63,8 +65,26 @@ const projectKits = (project: string): KitStore =>
     store: createFolderKitStore(projectKitsDir(project)),
   });
 
+/**
+ * A copy of the tiny kit whose font token starts with a family every machine draws: its own first
+ * family is installed on few machines, and `render` reports a font the page cannot draw.
+ */
+function tinyWithDrawnFont(): string {
+  const root = copyKit('tiny');
+  const tokens = join(root, 'tiny', 'json', 'tokens.json');
+  const text = readFileSync(tokens, 'utf8');
+  const stack = '["Inter", "Segoe UI", "sans-serif"]';
+  assert.ok(text.includes(stack), 'the fixture font stack moved');
+  writeFileSync(tokens, text.replace(stack, '["system-ui", "sans-serif"]'));
+  return root;
+}
+
 test('the tiny fixture kit is valid: it bundles, compiles and shows its example', async () => {
-  const file = await verify(createFolderKitStore(FIXTURE_KITS), 'tiny', tempDir('kitvas-verify-'));
+  const file = await verify(
+    createFolderKitStore(tinyWithDrawnFont()),
+    'tiny',
+    tempDir('kitvas-verify-'),
+  );
   assert.deepEqual(file.issues, []);
   // The tiny kit maps no token onto a variable, so there is nothing to compare.
   assert.deepEqual(file.steps, { ...ALL_PASSED, tokens: 'skipped' });
@@ -148,12 +168,22 @@ test('a written component that keeps its element id off the page fails render (W
 
     const forwarding = await verify(projectKits(dir), kitId, dir);
     assert.equal(forwarding.steps.render, 'passed', JSON.stringify(forwarding.issues));
+    // Each component put the class it was given on the page, so its entry now lists className.
+    const written = JSON.parse(readFileSync(kitJson, 'utf8')) as {
+      components: { styling?: string[] }[];
+    };
+    assert.deepEqual(
+      written.components.map((component) => component.styling),
+      [['className'], ['className'], ['className'], ['className']],
+    );
 
     const heading = join(kitDir, 'components', 'Heading.tsx');
     writeFileSync(heading, readFileSync(heading, 'utf8').replace(' {...rest}', ''));
     const dropping = await verify(projectKits(dir), kitId, dir);
+    // The class it is given went with the rest of its props.
     assert.deepEqual(renderIssues(dropping), [
       ['components.3', 'kitIssue.restNotForwarded', 'Heading'],
+      ['components.3', 'kitIssue.classNotTaken', 'Heading'],
     ]);
     assert.equal(dropping.steps.render, 'failed');
   } finally {

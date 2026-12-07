@@ -34,7 +34,7 @@ type Haystack = { nodes: FactNode[]; texts: string[] };
 
 function haystack(visit: VisitInput): Haystack {
   const nodes = visit.facts.nodes.filter((node) => !node.hidden);
-  const texts = nodes.flatMap((node) => (node.text ? [normalise(node.text.sample)] : []));
+  const texts = nodes.flatMap((node) => (node.text ? [normalise(node.text.whole)] : []));
   return { nodes, texts };
 }
 
@@ -67,8 +67,11 @@ function matches(item: ProtectedItem, hay: Haystack): boolean {
         actionNames.some((name) => contains(name, find))
       );
     case 'action':
+      // A one-word name stands for itself: it is not the protected sentence that holds the word.
       return actionNames.some(
-        (name) => name !== '' && (wordsWithin(name, find) || wordsWithin(find, name)),
+        (name) =>
+          name !== '' &&
+          (name.includes(' ') ? wordsWithin(name, find) || wordsWithin(find, name) : name === find),
       );
     case 'field':
       return nodes.some(
@@ -81,7 +84,7 @@ function matches(item: ProtectedItem, hay: Haystack): boolean {
     case 'price': {
       const wanted = priceValue(item.find);
       if (wanted === null) return texts.some((text) => contains(text, find));
-      return nodes.some((node) => (node.text ? numbersIn(node.text.sample) : []).includes(wanted));
+      return nodes.some((node) => (node.text ? numbersIn(node.text.whole) : []).includes(wanted));
     }
     case 'brand':
       return (

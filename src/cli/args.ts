@@ -90,8 +90,10 @@ export type Flags = {
   new: boolean;
   /** `handoff brief --fresh <words>`: the project is made by this hand-off; the words name its stack. */
   fresh: string | undefined;
-  /** `handoff env --only a,b`: the programs to ask for. */
+  /** `handoff env --only a,b`: the programs to ask for. `kit verify --only Button,Card`: the components the browser steps run for. */
   only: string | undefined;
+  /** `kit compile|brief --names Button,Card`: only these components. */
+  names: string | undefined;
 };
 
 export type ParsedArgs = {
@@ -156,6 +158,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         new: { type: 'boolean' },
         fresh: { type: 'string' },
         only: { type: 'string' },
+        names: { type: 'string' },
       },
     });
     const [command, ...rest] = positionals;
@@ -210,6 +213,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         new: values.new === true,
         fresh: values.fresh,
         only: values.only,
+        names: values.names,
       },
     };
   } catch (cause) {

@@ -13,9 +13,34 @@ export function finishEntrances(): void {
   }
 }
 
-/** Runs in the page: two frames, so the page has laid out and painted what changed. */
+/**
+ * Runs in the page: two frames, so the page has laid out and painted what changed, then until the
+ * body has had no change for 50 ms, at most 500 ms: a framework applies what an event sets over
+ * several turns (its checks, its hooks, the timers they start).
+ */
 export function settle(): Promise<null> {
   return new Promise((done) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => done(null))),
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const end = (): void => {
+          watch.disconnect();
+          window.clearTimeout(idle);
+          window.clearTimeout(cap);
+          done(null);
+        };
+        const watch = new MutationObserver(() => {
+          window.clearTimeout(idle);
+          idle = window.setTimeout(end, 50);
+        });
+        let idle = window.setTimeout(end, 50);
+        const cap = window.setTimeout(end, 500);
+        watch.observe(document.body, {
+          attributes: true,
+          characterData: true,
+          childList: true,
+          subtree: true,
+        });
+      }),
+    ),
   );
 }

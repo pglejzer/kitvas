@@ -140,13 +140,21 @@
               "type": "string",
               "pattern": "^(?!\\/)(?!\\.\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))(?!.*:)(?!(?:.*\\/)?node_modules(?:\\/|$))[A-Za-z0-9_@.\\-/[\\]()]+$"
             },
+            "package": {
+              "type": "string",
+              "pattern": "^(?:@[a-z0-9][a-z0-9._~-]*\\/)?[a-z0-9][a-z0-9._~-]*(?:\\/(?!\\.\\.?(?:\\/|$))[A-Za-z0-9._~-]+)*$"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
             "styles": {
               "default": [],
               "maxItems": 12,
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^(?!\\/)(?!\\.\\/)(?!.*(?:^|\\/)\\.\\.(?:\\/|$))(?!.*:)(?!(?:.*\\/)?node_modules(?:\\/|$))[A-Za-z0-9_@.\\-/[\\]()]+$"
+                "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_@./-]+$"
               }
             },
             "shell": {
@@ -218,8 +226,7 @@
             }
           },
           "required": [
-            "type",
-            "path"
+            "type"
           ],
           "additionalProperties": false
         }
@@ -256,7 +263,7 @@
         },
         "entry": {
           "type": "string",
-          "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+          "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_@./-]+$"
         },
         "styles": {
           "type": "object",
@@ -266,7 +273,7 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+                "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_@./-]+$"
               }
             },
             "generated": {
@@ -361,6 +368,54 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "themes": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "properties": {
+                    "props": {
+                      "default": {},
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "bindings": {
+                      "default": {},
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -419,7 +474,7 @@
       "properties": {
         "file": {
           "type": "string",
-          "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+          "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_@./-]+$"
         },
         "format": {
           "type": "string",
@@ -448,7 +503,7 @@
                   },
                   "file": {
                     "type": "string",
-                    "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+                    "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_@./-]+$"
                   },
                   "attributes": {
                     "type": "object",
@@ -484,7 +539,7 @@
             },
             "map": {
               "type": "string",
-              "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_./-]+$"
+              "pattern": "^(?!\\/)(?!.*\\.\\.)[A-Za-z0-9_@./-]+$"
             }
           },
           "required": [
@@ -505,6 +560,68 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/component"
+      }
+    },
+    "helpers": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"
+          },
+          "import": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "from"
+            ],
+            "additionalProperties": false
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "function",
+              "hook",
+              "component",
+              "value"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "name",
+          "import",
+          "kind",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "styleProps": {
+      "default": [],
+      "maxItems": 1000,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
     "icons": {
@@ -573,7 +690,7 @@
     },
     "breakpoints": {
       "minItems": 1,
-      "maxItems": 4,
+      "maxItems": 6,
       "type": "array",
       "items": {
         "type": "integer",
@@ -661,11 +778,12 @@
             "prop": {
               "type": "string",
               "minLength": 1
+            },
+            "child": {
+              "type": "string",
+              "minLength": 1
             }
           },
-          "required": [
-            "prop"
-          ],
           "additionalProperties": false
         },
         "styling": {
@@ -773,7 +891,8 @@
             "component",
             "callback",
             "object",
-            "union"
+            "union",
+            "array"
           ]
         },
         "values": {
@@ -800,6 +919,9 @@
         },
         "description": {
           "type": "string"
+        },
+        "open": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -845,7 +967,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[A-Z][A-Za-z0-9]*$"
+            "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"
           }
         },
         "reference": {
@@ -903,7 +1025,8 @@
           "enum": [
             "missing",
             "unsupported",
-            "unverified"
+            "unverified",
+            "part"
           ]
         }
       },

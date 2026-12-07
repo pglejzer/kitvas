@@ -56,8 +56,9 @@ function makeRule(
           node: hit.node,
           message: { key: `checkRule.${entry.key}`, params: {} },
           hint: { key: `checkHint.${entry.key}`, params: hit.hint ?? {} },
-          // The draft chooses the alignment, also of a kit's text component.
-          kit: entry.id === UI_CENTERED_TEXT.id ? 'keep' : 'review',
+          // The draft chooses the alignment and the width, also of a kit's text component.
+          kit:
+            entry.id === UI_CENTERED_TEXT.id || entry.id === UI_LINE_LENGTH.id ? 'keep' : 'review',
         }),
       );
     },
@@ -147,7 +148,13 @@ const typeWeights = makeRule(UI_TYPE_WEIGHTS, (input) => {
     const weight = Math.round(item.node.style.fontWeight / step) * step;
     counts.set(weight, (counts.get(weight) ?? 0) + item.text.chars);
   }
-  const weights = significant(counts, UI_TYPE_WEIGHTS.thresholds.share);
+  // A weight a heading uses counts, whatever its share of the page's text.
+  const used = items
+    .filter((item) => isHeading(item, input.facts))
+    .map((item) => Math.round(item.node.style.fontWeight / step) * step);
+  const weights = [
+    ...new Set([...significant(counts, UI_TYPE_WEIGHTS.thresholds.share), ...used]),
+  ].sort((a, b) => a - b);
   const tooMany = weights.length > UI_TYPE_WEIGHTS.thresholds.maxWeights;
   const flat = weights.length === 1 && items.length >= UI_TYPE_WEIGHTS.thresholds.minTextNodes;
   if (!tooMany && !flat) return [];

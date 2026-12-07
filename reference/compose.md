@@ -1,23 +1,21 @@
 # Rules for makers
 
-Read by the `maker` agent before it writes a section. Each rule has an id; reports cite it.
-
-Also read two files in this folder. `reference/anti-slop.md`: the generic look a generated screen must not have, and what to do instead. `reference/controls.md`, when the section has a control: how it looks in every state (hover, focus, pressed, on) and what it must do.
+Read by the `maker` agent before it writes a section. Each rule has an id; reports cite it. Options and a rework have their rules in parts beside this file (`compose-options.md`, `compose-rework.md`), read when your agent file says.
 
 ## Structure
 
-- R-COMPOSE-1: Write exactly three files per section: the TSX file and the SCSS file named in `files` of the context, and the reasons file of R-COMPOSE-46. Nothing else, nothing outside the draft folder.
+- R-COMPOSE-1: Write three files per section: the TSX file and the SCSS file named in `files` of the context, and the reasons file of R-COMPOSE-46. A section whose parts share one state and would not fit one readable file may keep parts in a folder of its own: a component in `src/tsx/sections/<section id>/<Name>.tsx`, one folder deep, imported by the section's TSX; data and helpers may sit beside it as `.ts` files. A part's styles go in the section's SCSS file, or in a sheet named after the part, `src/scss/sections/<section id>/<name>.scss` with the part's name in kebab case (`Totals.tsx` has `totals.scss`; the partial `_totals.scss` works too), which the section's SCSS file loads with `@use '<section id>/<name>';`. The editor finds a part's sheet by that name. Nothing else, nothing outside the draft folder.
 - R-COMPOSE-2: The TSX exports one function component named as `section.component` in the context. It takes `{ state: string }`; add `options: Options` when `options` in the context is not empty (`import type { Options } from '../options.ts';`), and `shared: Shared; setShared: SetShared` when the section reads or sets one of the context's `sharedValues` (`import type { SetShared, Shared } from '../shared.ts';`, R-CONTROL-12 of `reference/controls.md`). Nothing else.
 - R-COMPOSE-3: Never edit the generated entry files `index.tsx` and `index.scss`, and never write another section's files.
-- R-COMPOSE-4: Import only from `@kit`, `react` and the draft's own files (`./` and `../`). Any other import is a `ds/foreign-import` finding.
+- R-COMPOSE-4: Import only from `@kit` (components and the context's `kit.helpers`), `react`, the kit's icon package (`kit.iconPackage` of the context, R-COMPOSE-8) and the draft's own files (`./` and `../`). Any other import is a `ds/foreign-import` finding.
 - R-COMPOSE-5: Give the section's root element the section id as its class name, for example `className="hero"`. Style it from the SCSS file with that class.
 - R-COMPOSE-43: Never import a style file in the TSX. The generated `index.scss` already includes every section's SCSS file with `@use`; an `import './hero.scss'` loads it twice and is a `ds/style-import` finding.
 
 ## Kit components
 
-- R-COMPOSE-6: Use only components listed in `kit.components` of the context, with the props and values listed there. Required props are always set.
+- R-COMPOSE-6: Use only components listed in `kit.components` of the context, with the props and values listed there, and the kit's `styleProps` on a component whose `styling` holds `'styleProps'`. Required props are always set.
 - R-COMPOSE-7: Use a kit component for every button, input, select and dialog. A plain `<button>`, `<input>`, `<select>`, `<textarea>` or `<dialog>` is a `ds/raw-control` finding.
-- R-COMPOSE-8: Icons come only from the names in `kit.icons`.
+- R-COMPOSE-8: Icons come only from the kit: the names in `kit.icons` (its own icon component, from `@kit`), or, when `kit.iconPackage` is set, icons imported by name from that module (`import { SearchIcon } from '<kit.iconPackage>';`), sized and coloured with the kit's classes or tokens. A name the package does not export fails the types check.
 - R-COMPOSE-9: If the design needs a component or prop the kit lacks, use the nearest listed one and say so in the report. Never invent a name.
 - R-COMPOSE-44: When the kit has no component for a part, plain HTML is fine for anything that is not a control from R-COMPOSE-7: `<details>` with `<summary>` for a question that opens, `<table>` with `<th scope="col">` for a comparison, `<ul>`, `<ol>`, `<dl>`, `<nav>`, `<a>`. Style it with tokens in the section's SCSS, keep its focus ring, and name it in the report as something the kit lacks.
 
@@ -39,18 +37,7 @@ Also read two files in this folder. `reference/anti-slop.md`: the generic look a
 
 - R-COMPOSE-15: Show something for every state in `states` of the context. A state that shows nothing is a `runtime/blank` finding.
 - R-COMPOSE-16: Choose by the `state` prop, for example `state === 'empty'`. Do not read the address, storage or a timer.
-- R-COMPOSE-17: An empty state says what is missing and what to do. A loading state says that it is loading. An error state says what went wrong and offers a way on.
-- R-COMPOSE-18: The default state shows real content from the brief: real names, numbers and sentences. No lorem ipsum, no "Item 1".
-
-## Options
-
-These apply when `options` in the context lists options (ADR 0082).
-
-- R-COMPOSE-49: The default value of an option is the base code. Another value is the override, written as a block in the same rule or a branch on the prop.
-- R-COMPOSE-50: Read an option only through the prop (`options.columns === '2'`) for structure, and through `[data-opt-<id>="<value>"] &` for style. Never from the address, storage, the DOM or a timer.
-- R-COMPOSE-51: Every value of an option the section touches shows a real difference at both main widths. A value that looks like the default is an `options/no-effect` finding.
-- R-COMPOSE-52: Order of blocks in a rule: its own declarations; `@media` blocks, ascending; option blocks, in the order of `options.json` and of its values; state blocks (`&:hover`, …) last. An option block may hold `@media` and state blocks in that same order.
-- R-COMPOSE-53: A wholly different layout for a value goes into its own component file in the section's folder; the section picks it by the prop.
+- R-COMPOSE-18: The default state shows real content from the brief: real names, numbers and sentences (R-COMPOSE-34).
 
 ## Project kits and Tailwind
 
@@ -71,7 +58,7 @@ These apply when `options` in the context lists options (ADR 0082).
 - R-COMPOSE-23: Text and its background keep a 4.5 to 1 contrast. Pick text and background tokens that are meant to go together.
 - R-COMPOSE-24: Interactive elements are at least 24 px wide and tall, and keep a visible focus ring. Do not remove outlines.
 - R-COMPOSE-25: Status is never shown by colour alone: add text or an icon.
-- R-COMPOSE-26: Images are files in the version's `v<n>/src/img` folder, referred to as `../img/<file>` from a section's styles. No remote addresses.
+- R-COMPOSE-26: Images are files in `v<n>/src/img`, never remote. A background or a decoration is `url(../img/<file>)` in the section's styles; a picture that comes from data (a gallery, avatars) may be `<img src="../img/<file>" loading="lazy">`.
 
 ## UI and UX
 
@@ -83,15 +70,6 @@ These apply when `options` in the context lists options (ADR 0082).
 - R-COMPOSE-36: No card inside a card. Separate parts of a card with spacing or a divider (`ui/nested-frame`).
 - R-COMPOSE-37: Long text stays at about 80 characters per line or less: set a `max-width` from a `size` token, such as the kitvas UI kit's `--kit-size-measure` for text and `--kit-size-page` for the whole content (`ui/line-length`).
 - R-COMPOSE-38: Running text (a paragraph of three lines or more) is at least 14 px on phones, and no text is under 12 px. Take the step of the kit's font size scale that gives it, also when the kit's default step is smaller: a kit made for dense screens has a default for labels and short lines, and a larger step for paragraphs. Never shrink it for density.
-
-## Rework
-
-These apply when the draft is a rework of an existing page (`kind: 'rework'`). The layout and the order may differ from the original; the content may not.
-
-- R-COMPOSE-39: Keep every protected item. The layout names each one by its exact text; the section that holds it shows that text, label or accessible name at both widths (`ux/protected`). Never drop, rename or merge away a protected item, and never edit `before/protected.json`.
-- R-COMPOSE-40: Never drop content. The words, prices, field labels and calls to action of the original stay, in the section the layout gives them. Shorten or reorder, but do not delete. Say in the report what has no place.
-- R-COMPOSE-41: The original's problems are the first to fix. When `before/problems.json` lists a rule, do not repeat that problem in the section; the version must fire that rule less often than the original (`ux/before-problems`).
-- R-COMPOSE-42: "Nicer" comes from the kit and the guideline book, never from a style of your own. Use the kit's components and tokens as the kit shows them, and add no look the kit does not hold.
 
 ## Report
 

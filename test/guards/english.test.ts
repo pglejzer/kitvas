@@ -8,7 +8,6 @@ import { listFiles } from '../helpers/architecture.ts';
 const FOLDERS = [
   'src',
   'test',
-  'bin',
   'scripts',
   'hooks',
   'locales',

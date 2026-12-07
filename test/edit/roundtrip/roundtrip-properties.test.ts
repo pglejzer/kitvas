@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { tokenOptions } from '../../../src/edit/app/edit-state.ts';
 import {
   applyScss,
   readRule,
@@ -237,9 +238,7 @@ test('an image the version lacks, a marked keyword and a token keyword are refus
 
 const base = requireKit(createFolderKitStore(join(PLUGIN_ROOT, 'kits')), 'kitvas-ui');
 const stack = base.kit.components.find((component) => component.name === 'Stack');
-const groups = tokenGroupsOf(
-  base.tokens.map((token) => ({ path: token.path.join('.'), type: token.type })),
-);
+const groups = tokenGroupsOf(tokenOptions(base));
 const COVERED = ['flex-direction', 'flex-wrap', 'justify-content', 'align-items'] as const;
 
 const TSX = [

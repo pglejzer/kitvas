@@ -1,0 +1,319 @@
+// The package's own render in a compiled kit: what a run is asked, the originals it gives with the
+// states its walk kept, and the record of which original of each example the package drew and which
+// the compiler did.
+
+import type { CompiledExample, Drawn } from '../../compile/index.ts';
+import { isRecord } from '../../shared/index.ts';
+import type { ProviderCall, ReferenceRequest, ReferenceRun, ReferenceState } from '../index.ts';
+import type { KitCompiled } from './compiled-entry.ts';
+import { exampleKey } from './contract.ts';
+import { originalIssue } from './original-issue.ts';
+
+/** The record, beside `origins.json`. */
+export const REFERENCE_FILE = 'reference.json';
+/** The style text the framework put in the page, as it stood there. */
+export const PACKAGE_SHEET = 'originals/package.css';
+/**
+ * The sheets the package's own code wrote into the page, joined in page order: a sheet of the kit,
+ * listed in its styles, so its copies draw with the look the package gives only as it runs.
+ */
+export const PACKAGE_STYLES = 'styles/package.css';
+
+/**
+ * For each example, by its key (`<Name>.<n>`), in the kit's order: who drew its original; `whole`
+ * when the package's is the whole stand the run held the part in, which its copy stands in too;
+ * `held` when the run stood it as its mount's `held` gives it, which its copy stands as too.
+ */
+export type ReferenceRecord = {
+  source: { package: string; version: string };
+  examples: Record<
+    string,
+    | {
+        by: 'package';
+        markup: string;
+        values: Record<string, unknown>;
+        whole?: true;
+        held?: true;
+      }
+    | { by: 'compiler'; why: string }
+  >;
+};
+
+type Entry = ReferenceRecord['examples'][string];
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+function entryOf(value: unknown): Entry | undefined {
+  if (!isRecord(value)) return undefined;
+  if (value.by === 'package' && isText(value.markup) && isRecord(value.values)) {
+    const whole = value.whole === true ? { whole: true as const } : {};
+    const held = value.held === true ? { held: true as const } : {};
+    return { by: 'package', markup: value.markup, values: value.values, ...whole, ...held };
+  }
+  if (value.by === 'compiler' && isText(value.why)) return { by: 'compiler', why: value.why };
+  return undefined;
+}
+
+/** The record in a kit's text; undefined for none, and for text that is no record. */
+export function parseReference(text: string | undefined): ReferenceRecord | undefined {
+  if (text === undefined) return undefined;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return undefined; // written by hand or cut short: no record
+  }
+  if (!isRecord(raw) || !isRecord(raw.source) || !isRecord(raw.examples)) return undefined;
+  const { package: name, version } = raw.source;
+  if (!isText(name) || !isText(version)) return undefined;
+  const examples: ReferenceRecord['examples'] = {};
+  for (const [key, value] of Object.entries(raw.examples)) {
+    const entry = entryOf(value);
+    if (entry === undefined) return undefined;
+    examples[key] = entry;
+  }
+  return { source: { package: name, version }, examples };
+}
+
+/**
+ * Beside an example's original, for one the run walked (ADR 0129): each state its package's own
+ * code sets, as markup that stands where the original stands. In `originals/`, so the kit's hash
+ * holds it as it holds the original.
+ */
+export const statesPath = (key: string): string => `originals/${key}.states.json`;
+
+const STATES: ReferenceState['state'][] = ['rest', 'hover', 'active', 'focus'];
+
+const isState = (value: unknown): value is ReferenceState =>
+  isRecord(value) &&
+  STATES.some((state) => state === value.state) &&
+  typeof value.control === 'number' &&
+  isText(value.html) &&
+  typeof value.width === 'number';
+
+/** The states in a states file's text; undefined for no file, and for text that holds no states. */
+export function parseStates(text: string | undefined): ReferenceState[] | undefined {
+  if (text === undefined) return undefined;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return undefined; // written by hand or cut short: no states
+  }
+  return Array.isArray(raw) && raw.every(isState) ? raw : undefined;
+}
+
+/** Each example of the kit with its key, in the kit's order. */
+const keyed = (compiled: KitCompiled): { key: string; example: CompiledExample }[] =>
+  compiled.components.flatMap((one) =>
+    one.examples.map((example, index) => ({ key: exampleKey(one.name, index), example })),
+  );
+
+const originalPath = (key: string): string => `originals/${key}.html`;
+
+/**
+ * What a run of the package is asked: every example of the kit, in the kit's order, and the
+ * project's own calls of the package's provider functions.
+ */
+export function requestOf(
+  compiled: KitCompiled,
+  project: string,
+  styles: string[],
+  providers: ProviderCall[],
+): ReferenceRequest {
+  return {
+    project,
+    package: compiled.source.package,
+    technology: compiled.reference.technology,
+    entries: compiled.reference.entries,
+    styles,
+    providers,
+    examples: keyed(compiled).map(({ key, example: { mount } }) => ({
+      key,
+      markup: mount.markup,
+      imports: mount.imports,
+      reads: mount.reads,
+      ...(mount.service === undefined ? {} : { service: mount.service }),
+      ...(mount.held === undefined ? {} : { held: mount.held }),
+      ...(mount.provides === undefined ? {} : { provides: mount.provides }),
+    })),
+  };
+}
+
+/**
+ * One example's record entry, its original when the package drew it, and the text of its states
+ * file when the run walked it.
+ */
+type Decided = { key: string; entry: Entry; original?: string; states?: string };
+
+/** Each answer of a run, the drawn ones only when their markup may stand as an original. */
+function fromRun(compiled: KitCompiled, run: Extract<ReferenceRun, { state: 'ran' }>): Decided[] {
+  const answers = new Map(run.examples.map((each) => [each.key, each]));
+  return keyed(compiled).flatMap(({ key, example }): Decided[] => {
+    const answer = answers.get(key);
+    if (answer === undefined) return [];
+    if (answer.state === 'refused') return [{ key, entry: { by: 'compiler', why: answer.why } }];
+    const [before, after] = example.mount.frame;
+    // The whole stand stands in the page as the run mounted it: no frame around it.
+    const framed = (html: string): string => (answer.whole ? html : `${before}${html}${after}`);
+    const original = framed(answer.html);
+    const issue = originalIssue(original);
+    if (issue !== undefined) return [{ key, entry: { by: 'compiler', why: issue } }];
+    const { markup } = example.mount;
+    const whole = answer.whole ? { whole: answer.whole } : {};
+    const held = answer.held ? { held: answer.held } : {};
+    // A state stands where the original stands: one that may not leaves the example unwalked.
+    const kept = answer.states?.map((each) => ({ ...each, html: framed(each.html) }));
+    const states = kept?.every((each) => originalIssue(each.html) === undefined)
+      ? { states: `${JSON.stringify(kept, null, 2)}\n` }
+      : {};
+    const entry: Entry = { by: 'package', markup, values: answer.values, ...whole, ...held };
+    return [{ key, original, entry, ...states }];
+  });
+}
+
+/**
+ * For a run that did not happen: an example the kit's record names as the package's, for the same
+ * package version and the same markup, whose original file is still there.
+ */
+function fromKept(
+  compiled: KitCompiled,
+  why: string,
+  kept: { record: ReferenceRecord | undefined; read(path: string): string | undefined },
+): Decided[] {
+  const { record } = kept;
+  const same =
+    record !== undefined &&
+    record.source.package === compiled.source.package &&
+    record.source.version === compiled.source.version;
+  return keyed(compiled).map(({ key, example }): Decided => {
+    const entry = same ? record?.examples[key] : undefined;
+    if (entry?.by === 'package' && entry.markup === example.mount.markup) {
+      const text = kept.read(originalPath(key));
+      const walked = kept.read(statesPath(key));
+      const states = walked === undefined ? {} : { states: walked };
+      if (text !== undefined) return { key, entry, original: text.replace(/\n$/, ''), ...states };
+    }
+    return { key, entry: { by: 'compiler', why } };
+  });
+}
+
+/** A values file without the examples titled `titles`; undefined when none is left. */
+function valuesWithout(text: string, titles: string[]): string | undefined {
+  // The compiler's own skeleton: always JSON.
+  const parsed: unknown = JSON.parse(text);
+  if (!isRecord(parsed)) return text;
+  const rest = Object.entries(parsed).filter(([title]) => !titles.includes(title));
+  return rest.length === 0 ? undefined : `${JSON.stringify(Object.fromEntries(rest), null, 2)}\n`;
+}
+
+/**
+ * The compiled kit with `drawn` (by key) as originals, each one's states file when the run walked
+ * it (`states`, by key), and no value asked of them.
+ */
+function withOriginals(
+  compiled: KitCompiled,
+  drawn: ReadonlyMap<string, string>,
+  states: ReadonlyMap<string, string>,
+): KitCompiled {
+  const files = new Map(compiled.files.map((file) => [file.path, file.text]));
+  for (const [key, original] of drawn) files.set(originalPath(key), `${original}\n`);
+  for (const [key, text] of states) files.set(statesPath(key), text);
+  const components = compiled.components.map((one) => {
+    const titles = one.examples.flatMap((each, index) =>
+      drawn.has(exampleKey(one.name, index)) ? [each.title] : [],
+    );
+    const values = `components/${one.name}.values.json`;
+    const text = files.get(values);
+    if (text !== undefined && titles.length > 0) {
+      const rest = valuesWithout(text, titles);
+      if (rest === undefined) files.delete(values);
+      else files.set(values, rest);
+    }
+    return {
+      ...one,
+      examples: one.examples.map((each, index) => {
+        const original = drawn.get(exampleKey(one.name, index));
+        return original === undefined ? each : { ...each, original, notCompared: null };
+      }),
+    };
+  });
+  return {
+    ...compiled,
+    components,
+    files: [...files]
+      .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))
+      .map(([path, text]) => ({ path, text })),
+  };
+}
+
+/**
+ * The compiled kit with each example the package drew as its original, the record, the package's
+ * sheet, and the sheets its own code wrote as one (`written`; undefined when it wrote none). `kept`
+ * is the kit's record and what its files hold, for a run that did not happen.
+ */
+export function withReference(
+  compiled: KitCompiled,
+  run: ReferenceRun,
+  kept: { record: ReferenceRecord | undefined; read(path: string): string | undefined },
+): {
+  compiled: KitCompiled;
+  record: ReferenceRecord | undefined;
+  sheet: string | undefined;
+  written: string | undefined;
+} {
+  const decided = run.state === 'ran' ? fromRun(compiled, run) : fromKept(compiled, run.why, kept);
+  const drawn = new Map(
+    decided.flatMap(({ key, original }): [string, string][] =>
+      original === undefined ? [] : [[key, original]],
+    ),
+  );
+  if (run.state === 'not-run' && drawn.size === 0) {
+    return { compiled, record: undefined, sheet: undefined, written: undefined };
+  }
+  const walked = new Map(
+    decided.flatMap(({ key, states }): [string, string][] =>
+      states === undefined ? [] : [[key, states]],
+    ),
+  );
+  const record: ReferenceRecord = {
+    source: { package: compiled.source.package, version: compiled.source.version },
+    examples: Object.fromEntries(decided.map(({ key, entry }) => [key, entry])),
+  };
+  const sheet = run.state === 'ran' ? run.css : kept.read(PACKAGE_SHEET);
+  // A style element the package added with nothing in it is no sheet.
+  const wrote = run.state === 'not-run' ? [] : run.written.filter((one) => one.trim() !== '');
+  const written =
+    run.state === 'not-run'
+      ? kept.read(PACKAGE_STYLES)
+      : wrote.length === 0
+        ? undefined
+        : `${wrote.join('\n')}\n`;
+  return { compiled: withOriginals(compiled, drawn, walked), record, sheet, written };
+}
+
+/**
+ * What the package drew of each example, by component and index from 0, as `withReference` left
+ * the kit: the original, what the instance held, and whether the run held it whole. Undefined when
+ * it drew no component whole: every example of it, and at least one.
+ */
+export function drawnOf(
+  compiled: KitCompiled,
+  record: ReferenceRecord | undefined,
+): ((component: string, index: number) => Drawn | undefined) | undefined {
+  const drawn = new Map<string, Drawn>();
+  for (const { key, example } of keyed(compiled)) {
+    const entry = record?.examples[key];
+    if (entry?.by === 'package' && example.original !== null) {
+      const whole = entry.whole ? { whole: entry.whole } : {};
+      const held = entry.held ? { held: entry.held } : {};
+      drawn.set(key, { html: example.original, values: entry.values, ...whole, ...held });
+    }
+  }
+  const whole = compiled.components.some(
+    (one) =>
+      one.examples.length > 0 &&
+      one.examples.every((_example, index) => drawn.has(exampleKey(one.name, index))),
+  );
+  return whole ? (component, index) => drawn.get(exampleKey(component, index)) : undefined;
+}

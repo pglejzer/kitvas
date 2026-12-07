@@ -1,10 +1,15 @@
-// `kit crop` and the `look` capture in a real browser. Skips when this machine has no browser.
+// `kit crop`, the `look` capture and the Insert pane's shots in a real browser. Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import type { BrowserSession, Capture, Crop } from '../../../../src/checks/ports/browser.ts';
+import type {
+  BrowserSession,
+  Capture,
+  Crop,
+  ShotBatch,
+} from '../../../../src/checks/ports/browser.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { decodePng, encodePng, type Rgba } from '../png.ts';
 import { NO_BROWSER, openSession } from '../site.ts';
@@ -196,4 +201,80 @@ test('an example that rendered nothing, or failed, gives no rendering and says w
   const failed = await capture(input(failedPage));
   assert.deepEqual(failed.errors, ['the example failed to render']);
   assert.equal(failed.rendered, undefined);
+});
+
+/** A catalog page stand-in whose example is `body` inside `#root`, with a fixed panel's style. */
+function shotPage(dir: string, body: string): string {
+  const file = join(dir, 'fixed.html');
+  writeFileSync(
+    file,
+    [
+      '<!doctype html>',
+      '<html data-example="shown"><head><meta charset="utf-8"><style>',
+      'body { margin: 0; background: #ffffff; }',
+      '.panel { position: fixed; left: 20px; top: 30px; width: 120px; height: 60px; background: #0f7a52; }',
+      `</style></head><body><div id="root">${body}</div></body></html>`,
+    ].join('\n'),
+  );
+  return file;
+}
+
+const batch = (page: string, out: string): ShotBatch => ({
+  page,
+  width: 240,
+  height: 480,
+  scale: 1,
+  shots: [{ search: '', target: '#root > *', reach: false, out }],
+});
+
+test('an example whose own box is empty is shot by what it drew: a part fixed to the window', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const shoot = session?.shoot;
+  if (shoot === undefined) return t.skip(NO_BROWSER);
+  const dir = tempDir('kitvas-shoot-');
+  const out = join(dir, 'previews', 'wrapped.png');
+  // The example's element is a wrapper with no size: all it draws is a panel fixed to the window.
+  const page = shotPage(dir, '<div class="wrap"><div class="panel"></div></div>');
+  const [report] = await shoot(batch(page, out));
+  assert.deepEqual(report, { state: 'written', width: 120, height: 60, backdrop: '#ffffff' });
+  assert.ok(existsSync(out));
+});
+
+test('an example that draws nothing at all still fails, and says it rendered no element', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const shoot = session?.shoot;
+  if (shoot === undefined) return t.skip(NO_BROWSER);
+  const dir = tempDir('kitvas-shoot-');
+  const out = join(dir, 'previews', 'nothing.png');
+  const page = shotPage(dir, '<div class="wrap"></div>');
+  const [report] = await shoot(batch(page, out));
+  assert.deepEqual(report, { state: 'failed', error: 'the example rendered no element' });
+  assert.equal(existsSync(out), false);
+});
+
+test('a part fixed to the window and larger than it is cut to the window', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const shoot = session?.shoot;
+  if (shoot === undefined) return t.skip(NO_BROWSER);
+  const dir = tempDir('kitvas-shoot-');
+  const out = join(dir, 'previews', 'cover.png');
+  const page = join(dir, 'cover.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html data-example="shown"><head><meta charset="utf-8"><style>',
+      'body { margin: 0; background: #ffffff; }',
+      '.cover { position: fixed; left: -50px; top: 0; width: 400px; height: 900px; background: #0f7a52; }',
+      '</style></head><body><div id="root"><div class="wrap"><div class="cover"></div></div></div></body></html>',
+    ].join('\n'),
+  );
+  const [report] = await shoot(batch(page, out));
+  assert.equal(report?.state, 'written');
+  if (report?.state === 'written') {
+    assert.ok(report.width <= 240, `${report.width} is wider than the window`);
+    assert.ok(report.height <= 480, `${report.height} is taller than the window`);
+  }
 });

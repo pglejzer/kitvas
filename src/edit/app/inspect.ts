@@ -79,6 +79,7 @@ type CatalogProp = {
   name: string;
   type: string;
   values?: string[];
+  open?: boolean;
   default?: string | number | boolean;
 };
 
@@ -204,6 +205,7 @@ const catalogProps = (component: KitComponent): CatalogProp[] =>
     name: prop.name,
     type: prop.type,
     ...(prop.values === undefined ? {} : { values: prop.values }),
+    ...(prop.open === true ? { open: true } : {}),
     ...(prop.default === undefined ? {} : { default: prop.default }),
   }));
 

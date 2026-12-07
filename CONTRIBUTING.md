@@ -22,7 +22,7 @@ You need Node `^24.22.3` or `>=26.13.1`. TypeScript runs directly in Node, so th
 
 ```bash
 npm ci --ignore-scripts                   # install
-node bin/kitvas.ts status --json          # run the CLI from the repository
+node scripts/kitvas.ts status --json          # run the CLI from the repository
 npm run check                             # the full gate: lint, types, tests with coverage, audit
 node --test test/shared/config.test.ts    # one test file
 npm run format                            # fix formatting

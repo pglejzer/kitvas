@@ -5,7 +5,7 @@
 
 import { createHash } from 'node:crypto';
 import { basename, extname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { PAGE_ORIGIN, pageFile } from '../../../shared/index.ts';
 import type { HandoffFiles, PackageFile } from '../../ports/handoff-files.ts';
 
 /** `upload_assets` takes 10 MB a file. */
@@ -41,7 +41,7 @@ export type AssetPlan = {
 
 function labelOf(src: string): string {
   if (src.startsWith('data:')) return 'data URI';
-  if (/^https?:\/\//i.test(src)) {
+  if (/^https?:\/\//i.test(src) && !src.startsWith(`${PAGE_ORIGIN}/`)) {
     try {
       return new URL(src).host;
     } catch {
@@ -54,14 +54,9 @@ function labelOf(src: string): string {
 
 /** The local file an address names, or `undefined` for one that is not a file of this machine. */
 function localPath(src: string, pageDir: string): string | undefined {
+  // The layer walk's page stands at its page address, so its images do too.
+  if (src.startsWith(`${PAGE_ORIGIN}/`)) return pageFile(src);
   if (/^https?:\/\//i.test(src) || src.startsWith('//')) return undefined;
-  if (/^file:/i.test(src)) {
-    try {
-      return fileURLToPath(src.split(/[?#]/)[0] ?? src);
-    } catch {
-      return undefined;
-    }
-  }
   const clean = src.split(/[?#]/)[0] ?? src;
   try {
     return resolve(pageDir, decodeURIComponent(clean));

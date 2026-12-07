@@ -3,10 +3,16 @@
 
 import { join } from 'node:path';
 import { serializeJson } from '../../drafts/index.ts';
-import { ADDITION_FILES, isWrittenKit, type LoadedKit, PROJECT_PATH } from '../../kit/index.ts';
+import {
+  ADDITION_FILES,
+  isOwnPackageStyle,
+  isWrittenKit,
+  type LoadedKit,
+  PROJECT_PATH,
+} from '../../kit/index.ts';
 import { ENV_FILES, packageDirFrom, TAILWIND_FILE, type TailwindFile } from '../../shared/index.ts';
 import { CANDIDATE_LIMITS } from '../domain/candidates.ts';
-import type { MountProvider } from '../domain/provider-source.ts';
+import type { MountBinding, MountProvider } from '../domain/provider-source.ts';
 import type { BuildFs } from '../ports/build-fs.ts';
 import type { UtilityCss, UtilityOutput } from '../ports/utility-css.ts';
 
@@ -49,12 +55,20 @@ export function mountProviders(fs: BuildFs, loaded: LoadedKit): MountProvider[] 
     name: provider.import.name,
     isDefault: provider.import.default === true,
     props: provider.props,
-    bindings: Object.entries(provider.bindings).map(([prop, binding]) => ({
+    bindings: bound(provider.bindings),
+    themes: Object.entries(provider.themes ?? {}).map(([theme, set]) => ({
+      theme,
+      props: set.props,
+      bindings: bound(set.bindings),
+    })),
+  }));
+  function bound(bindings: Record<string, { from: string; name: string }>): MountBinding[] {
+    return Object.entries(bindings).map(([prop, binding]) => ({
       prop,
       from: resolve(binding.from),
       name: binding.name,
-    })),
-  }));
+    }));
+  }
 }
 
 /** The folder of the kit's components: a repo kit's source folder, an npm kit's package folder. */
@@ -74,21 +88,51 @@ export function componentDir(loaded: LoadedKit): string | undefined {
 /**
  * What of the project counts for a build's cache key besides the kit folder: every file of a repo
  * kit's folder; an npm kit's `package.json`, so an upgrade of the package builds again; the kit's
- * additions folder, for any kit that has one.
+ * additions folder, for any kit that has one; the project files kit.json names (a provider, its
+ * bindings, a style import).
  */
-export function projectInputs(loaded: LoadedKit): { dirs: string[]; files: string[] } {
+export function projectInputs(fs: BuildFs, loaded: LoadedKit): { dirs: string[]; files: string[] } {
   const added = loaded.additionsDir === undefined ? [] : [loaded.additionsDir];
   const { project } = loaded;
   // The bundle holds the public variables of these files (ADR 0095).
   const env = project === undefined ? [] : ENV_FILES.map((name) => join(project, name));
+  const files = [...env, ...namedFiles(fs, loaded)];
   const dir = componentDir(loaded);
-  if (dir === undefined) return { dirs: added, files: env };
+  if (dir === undefined) return { dirs: added, files };
   const { type } = loaded.kit.source;
   // A written kit's components are inside the kit folder, which is hashed already.
-  if (isWrittenKit(loaded.kit)) return { dirs: added, files: env };
+  if (isWrittenKit(loaded.kit)) return { dirs: added, files };
   return type === 'repo'
-    ? { dirs: [dir, ...added], files: env }
-    : { dirs: added, files: [join(dir, 'package.json'), ...env] };
+    ? { dirs: [dir, ...added], files }
+    : { dirs: added, files: [join(dir, 'package.json'), ...files] };
+}
+
+/**
+ * The files of the project that kit.json's providers, bindings and style imports point at, a style
+ * file of the package a `code` kit was compiled from included.
+ */
+function namedFiles(fs: BuildFs, loaded: LoadedKit): string[] {
+  const { project, kit } = loaded;
+  if (project === undefined) return [];
+  const { providers, styles } = kit.runtime;
+  const bound = (bindings: Record<string, { from: string }>): string[] =>
+    Object.values(bindings).map((binding) => binding.from);
+  const froms = [
+    ...providers.flatMap((provider) => [
+      provider.import.from,
+      ...bound(provider.bindings),
+      ...Object.values(provider.themes ?? {}).flatMap((set) => bound(set.bindings)),
+    ]),
+    ...styles.imports,
+  ].filter((from) => PROJECT_PATH.test(from) || isOwnPackageStyle(kit, from));
+  const found = froms.flatMap((from) => {
+    const base = inProject(project, from);
+    const file = MODULE_ENDINGS.map((ending) => base + ending).find(
+      (path) => fs.digest(path) !== null,
+    );
+    return file === undefined ? [] : [file];
+  });
+  return [...new Set(found)];
 }
 
 const SCRIPTS = { repo: /\.(tsx|ts|jsx|js)$/, npm: /\.(js|mjs)$/, written: /\.(tsx|ts)$/ };

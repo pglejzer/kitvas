@@ -66,6 +66,35 @@ test('a default that is not one of the values is a problem, and the file reads a
   assert.deepEqual(parseOptions(raw), []);
 });
 
+const nine = Array.from({ length: 9 }, (_, index) => value(`t${index}`));
+const themeOption = (values = nine) => option({ id: 'theme', default: 't0', values });
+
+test('the theme option may list nine themes of the kit', () => {
+  const raw = file([themeOption()]);
+  assert.deepEqual(
+    keys(
+      raw,
+      nine.map((one) => one.id),
+    ),
+    [],
+  );
+  assert.equal(parseOptions(raw).length, 1);
+  assert.equal(parseOptions(raw)[0]?.values.length, 9);
+});
+
+test('another option with seven values is refused', () => {
+  const seven = Array.from({ length: 7 }, (_, index) => value(`v${index}`));
+  const raw = file([option({ default: 'v0', values: seven })]);
+  assert.deepEqual(keys(raw), ['draftIssue.optionsInvalid']);
+  assert.deepEqual(parseOptions(raw), []);
+});
+
+test('a theme value the kit lacks is still an issue', () => {
+  const raw = file([themeOption()]);
+  const known = nine.slice(0, 8).map((one) => one.id);
+  assert.deepEqual(keys(raw, known), ['draftIssue.optionsTheme']);
+});
+
 test('the option theme may name only the ids of the kit themes', () => {
   const theme = option({ id: 'theme', default: 'light', values: [value('light'), value('dark')] });
   assert.deepEqual(keys(file([theme]), ['light', 'dark']), []);

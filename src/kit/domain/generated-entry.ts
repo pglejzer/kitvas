@@ -1,12 +1,12 @@
 // The entry file of a project kit, written by kitvas from the catalog (never by the learner): one
-// import per global style file, then one re-export per component, then one per addition of the
-// project (C7). A built-in kit with additions gets the same file in its additions folder. Every
-// string from kit.json is quoted with JSON.stringify; names are written bare only when they match
-// a strict pattern.
+// import per global style file, then one re-export per component, then one per helper, then one per
+// addition of the project (C7). A built-in kit with additions gets the same file in its additions
+// folder. Every string from kit.json is quoted with JSON.stringify; names are written bare only
+// when they match a strict pattern.
 
 import { isAdditionImport } from './additions.ts';
-import type { Kit, KitComponent } from './contract.ts';
-import { componentKind, IDENTIFIER, styleKind, type TargetKind } from './sources.ts';
+import { IDENTIFIER, type Kit, type KitComponent } from './contract.ts';
+import { componentKind, styleKind, type TargetKind } from './sources.ts';
 
 export const GENERATED_ENTRY = 'generated/kit.ts';
 
@@ -24,11 +24,10 @@ function quoted(from: string, kind: TargetKind): string {
   return JSON.stringify(kind === 'kit' ? `${TO_KIT}${from}` : from);
 }
 
-/** The inside of `export { … }` that gives the component its catalog name. */
-function exportClause(component: KitComponent): string {
-  const { name } = component;
-  if (component.import.default === true) return `default as ${name}`;
-  const own = component.import.name ?? name;
+/** The inside of `export { … }` that gives a component or a helper its catalog name. */
+function exportClause({ name, import: imported }: Pick<KitComponent, 'name' | 'import'>): string {
+  if (imported.default === true) return `default as ${name}`;
+  const own = imported.name ?? name;
   if (own === name) return name;
   // A name that is not an identifier is still a valid export name as a string (ES2022).
   return `${IDENTIFIER.test(own) ? own : JSON.stringify(own)} as ${name}`;
@@ -55,9 +54,10 @@ export type EntryAdditions = {
  * `export { <import.name or default as Name> } from "<from>";` per component in catalog order.
  * A package specifier is written as it is; a project path is made relative to the kit's
  * `generated/` folder ("../../../../<path>"). Imports that do not fit the kit's source and repeated
- * component names are left out (the source rules report them). The additions come last, each from
- * its own file under `additions.dir`, so a package is never touched. `lines[componentName]` is
- * that component's 1-based line.
+ * component names are left out (the source rules report them). Each helper follows the same way,
+ * unless a component or an earlier helper has its name (`kitIssue.helperName`). The additions come
+ * last, each from its own file under `additions.dir`, so a package is never touched.
+ * `lines[componentName]` is that component's 1-based line; a helper has none.
  */
 export function generatedEntry(
   kit: Kit,
@@ -80,6 +80,13 @@ export function generatedEntry(
     if (kind === undefined || Object.hasOwn(lines, component.name)) continue;
     out.push(`export { ${exportClause(component)} } from ${quoted(component.import.from, kind)};`);
     lines[component.name] = out.length;
+  }
+  const taken = new Set(kit.components.map((component) => component.name));
+  for (const helper of kit.helpers) {
+    const kind = componentKind(kit, helper.import.from);
+    if (kind === undefined || taken.has(helper.name)) continue;
+    taken.add(helper.name);
+    out.push(`export { ${exportClause(helper)} } from ${quoted(helper.import.from, kind)};`);
   }
   for (const component of kit.components) {
     const { from } = component.import;

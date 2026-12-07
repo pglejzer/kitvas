@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { VerifyFile } from '../../../src/checks/index.ts';
-import { lookView, sourceLine, verifyView } from '../../../src/studio/views/kit-status.ts';
+import type { KitSource } from '../../../src/kit/index.ts';
+import {
+  lookView,
+  sourceLine,
+  sourceNoun,
+  verifyView,
+} from '../../../src/studio/views/kit-status.ts';
+import { t } from '../../helpers/translate.ts';
 
 function file(overrides: Partial<VerifyFile>): VerifyFile {
   return {
@@ -49,6 +56,27 @@ test('written sources: figma, the distinct hosts of the pages, images', () => {
     { key: 'studio.kit.source.web', params: { host: 'a.dev, b.dev' } },
   );
   assert.deepEqual(sourceLine({ type: 'images' }), { key: 'studio.kit.source.images', params: {} });
+});
+
+test('a code kit names its package and version, or its folder; the package is what it is not part of', () => {
+  const compiled: KitSource = {
+    type: 'code',
+    package: '@acme/ng',
+    version: '3.1.0',
+    styles: [],
+    urls: [],
+  };
+  assert.deepEqual(sourceLine(compiled), {
+    key: 'studio.kit.source.npm',
+    params: { name: '@acme/ng', version: '3.1.0' },
+  });
+  assert.equal(sourceNoun(t, compiled), '@acme/ng');
+  const folder: KitSource = { type: 'code', path: 'src/app/ui', styles: [], urls: [] };
+  assert.deepEqual(sourceLine(folder), {
+    key: 'studio.kit.source.code',
+    params: { path: 'src/app/ui' },
+  });
+  assert.equal(sourceNoun(t, folder), 'src/app/ui');
 });
 
 test('look scores: none without a look, stale for another hash, else by example', () => {

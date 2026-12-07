@@ -17,16 +17,18 @@ import {
 const idsAreUnique = (items: readonly { id: string }[]): boolean =>
   new Set(items.map((item) => item.id)).size === items.length;
 
-const OptionSchema = z.strictObject({
-  id: z.string().regex(OPTION_ID),
-  label: z.string().min(1),
-  default: z.string().regex(OPTION_VALUE),
-  values: z
-    .array(z.strictObject({ id: z.string().regex(OPTION_VALUE), label: z.string().min(1) }))
-    .min(MIN_VALUES)
-    .max(MAX_VALUES)
-    .refine(idsAreUnique),
-});
+const OptionSchema = z
+  .strictObject({
+    id: z.string().regex(OPTION_ID),
+    label: z.string().min(1),
+    default: z.string().regex(OPTION_VALUE),
+    values: z
+      .array(z.strictObject({ id: z.string().regex(OPTION_VALUE), label: z.string().min(1) }))
+      .min(MIN_VALUES)
+      .refine(idsAreUnique),
+  })
+  // The theme option lists the kit's themes, so it has no upper bound here.
+  .refine((option) => option.id === THEME_OPTION || option.values.length <= MAX_VALUES);
 
 export const OptionsSchema = z.strictObject({
   schemaVersion: z.literal(1),

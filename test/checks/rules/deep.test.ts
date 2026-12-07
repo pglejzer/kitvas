@@ -301,6 +301,46 @@ test('a11y/contrast-on-image is silent with no samples, hidden text and on an em
   assert.deepEqual(run('a11y/contrast-on-image', [], { contrast: [low] }), []);
 });
 
+test('a11y/contrast-on-image: a badge with its own opaque ground is not on the image', () => {
+  const low = { node: 1, ratio: 1.4, large: false };
+  const BADGE = '#d0021bff';
+  // The badge's own box is opaque.
+  const own = [
+    node({ ks: 'sections/Bar:icon', style: { backgroundImage: true } }),
+    node({ ks: 'sections/Bar:badge', parent: 0, text: text('4'), style: { background: BADGE } }),
+  ];
+  assert.deepEqual(run('a11y/contrast-on-image', own, { contrast: [low] }), []);
+  // The text sits in a span; the opaque ground is the badge that holds it, under the image.
+  const held = [
+    node({ ks: 'sections/Bar:icon', style: { backgroundImage: true } }),
+    node({ ks: 'sections/Bar:badge', parent: 0, style: { background: BADGE } }),
+    node({ ks: 'sections/Bar:count', parent: 1, text: text('4') }),
+  ];
+  assert.deepEqual(run('a11y/contrast-on-image', held, { contrast: [{ ...low, node: 2 }] }), []);
+});
+
+test('twin: a11y/contrast-on-image still reports text straight on the image, or on a see-through ground', () => {
+  const low = { node: 1, ratio: 1.4, large: false };
+  const bare = [
+    node({ ks: 'sections/Hero:image', style: { backgroundImage: true } }),
+    node({ ks: 'sections/Hero:title', parent: 0, text: text('Fresh bread daily') }),
+  ];
+  assert.deepEqual(
+    run('a11y/contrast-on-image', bare, { contrast: [low] }).map((f) => f.element),
+    ['sections/Hero:title'],
+  );
+  const veil = [
+    node({ ks: 'sections/Hero:image', style: { backgroundImage: true } }),
+    node({
+      ks: 'sections/Hero:title',
+      parent: 0,
+      text: text('Fresh bread daily'),
+      style: { background: '#00000080' },
+    }),
+  ];
+  assert.equal(run('a11y/contrast-on-image', veil, { contrast: [low] }).length, 1);
+});
+
 test('every deep rule returns nothing for an empty page, whatever the passes say', () => {
   for (const entry of DEEP_RULES) {
     assert.deepEqual(entry.run({ visit: visit(page([])), deep: LOUD }), [], entry.id);

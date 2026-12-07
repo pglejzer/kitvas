@@ -20,7 +20,7 @@ import {
   UX_VISIBLE_LABEL,
   VAGUE_ERROR_WORDS,
 } from '../guidelines/ux-forms.ts';
-import type { FactNode, FieldFacts } from '../page/facts.ts';
+import { anchorTarget, type FactNode, type FieldFacts } from '../page/facts.ts';
 import type { StatesInput, StatesRule, VisitInput, VisitRule } from './types.ts';
 import { ruleFinding } from './types.ts';
 
@@ -64,18 +64,24 @@ const visibleLabel: VisitRule = {
   run(input) {
     const found: RawFinding[] = [];
     for (const { index, field } of fieldsOf(input)) {
-      if (field.label === 'visible') continue;
+      if (field.label === 'visible' || field.unreachable) continue;
+      const named = field.label === 'aria' || field.label === 'hidden';
+      // A row's checkbox is named by its row; a field of a group shares the group's visible label.
+      if (named && field.inRow && isGroupType(field)) continue;
+      if (named && field.groupLabelBox !== null) continue;
       const search =
         field.type === 'search' ||
         SEARCH_RE.test(field.name) ||
         SEARCH_RE.test(field.placeholder) ||
         SEARCH_RE.test(field.labelText);
+      if (search && named && field.placeholder !== '') continue;
       found.push(
         ruleFinding(input, {
           rule: UX_VISIBLE_LABEL.id,
           severity: search ? 'review' : 'fix',
           node: index,
-          kit: 'keep',
+          // A label a system's own component hides is the system's to decide.
+          kit: field.label === 'hidden' ? 'review' : 'keep',
           message: {
             key: `checkRule.${UX_VISIBLE_LABEL.key}`,
             params: { field: nameOf(field), how: field.label },
@@ -368,37 +374,39 @@ const errorWording: VisitRule = {
   },
 };
 
-const brokenAnchor: VisitRule = {
+/**
+ * A link to an id no state of this width draws, not even once the link is followed: a page may show
+ * its target in another state, or draw it when the address names it.
+ */
+const brokenAnchor: StatesRule = {
   id: UX_BROKEN_ANCHOR.id,
-  run(input) {
-    const { nodes } = input.facts;
+  run(input: StatesInput) {
+    const all = [input.baseline, ...input.visits];
     const ids = new Set<string>();
-    for (const node of nodes) if (node.domId !== null) ids.add(node.domId);
+    for (const visit of all) {
+      for (const node of visit.facts.nodes) if (node.domId !== null) ids.add(node.domId);
+      for (const id of visit.facts.followed) ids.add(id);
+    }
     const found: RawFinding[] = [];
-    nodes.forEach((node, index) => {
-      const href = node.action?.kind === 'link' ? node.action.href : null;
-      if (href === null || !href.startsWith('#') || href.length <= 1) return;
-      // A hash router's route (`#/settings`, `#!/settings`) leads out of the screen, to no id.
-      if (/^#!?\//.test(href)) return;
-      const target = href.slice(1);
-      let decoded = target;
-      try {
-        decoded = decodeURIComponent(target);
-      } catch {
-        // A malformed escape: compare the raw text.
-      }
-      if (ids.has(target) || ids.has(decoded)) return;
-      found.push(
-        ruleFinding(input, {
-          rule: UX_BROKEN_ANCHOR.id,
-          severity: 'fix',
-          node: index,
-          kit: 'keep',
-          message: { key: `checkRule.${UX_BROKEN_ANCHOR.key}`, params: { href } },
-          hint: { key: `checkHint.${UX_BROKEN_ANCHOR.key}`, params: { target } },
-        }),
-      );
-    });
+    for (const visit of all) {
+      visit.facts.nodes.forEach((node, index) => {
+        const href = node.action?.kind === 'link' ? node.action.href : null;
+        const link = href === null ? null : anchorTarget(href);
+        if (href === null || link === null) return;
+        const { target, decoded } = link;
+        if (ids.has(target) || ids.has(decoded)) return;
+        found.push(
+          ruleFinding(visit, {
+            rule: UX_BROKEN_ANCHOR.id,
+            severity: 'fix',
+            node: index,
+            kit: 'keep',
+            message: { key: `checkRule.${UX_BROKEN_ANCHOR.key}`, params: { href } },
+            hint: { key: `checkHint.${UX_BROKEN_ANCHOR.key}`, params: { target } },
+          }),
+        );
+      });
+    }
     return found;
   },
 };
@@ -407,18 +415,27 @@ const keepsInput: StatesRule = {
   id: UX_KEEPS_INPUT.id,
   run(input: StatesInput) {
     const key = (ks: string, name: string): string => `${ks}\u0000${name}`;
+    /** One entry for a field; for a radio group the checked one's value stands for the group. */
+    const fieldsByKey = (visit: VisitInput): Map<string, Entry> => {
+      const map = new Map<string, Entry>();
+      for (const entry of fieldsOf(visit, true)) {
+        const { node, field } = entry;
+        if (node.ks === null || field.type === 'password') continue;
+        const k = key(node.ks, field.name);
+        const seen = map.get(k);
+        if (seen === undefined || (field.type === 'radio' && seen.field.value === '')) {
+          map.set(k, entry);
+        }
+      }
+      return map;
+    };
     const before = new Map<string, string>();
-    for (const { node, field } of fieldsOf(input.baseline, true)) {
-      if (node.ks === null || field.type === 'password') continue;
-      const k = key(node.ks, field.name);
-      if (!before.has(k)) before.set(k, field.value);
-    }
+    for (const [k, { field }] of fieldsByKey(input.baseline)) before.set(k, field.value);
     const found: RawFinding[] = [];
     for (const visit of input.visits) {
       if (visit.stateKind !== 'error') continue;
-      for (const { index, node, field } of fieldsOf(visit, true)) {
-        if (node.ks === null || field.type === 'password') continue;
-        const was = before.get(key(node.ks, field.name));
+      for (const [k, { index, field }] of fieldsByKey(visit)) {
+        const was = before.get(k);
         if (was === undefined || was === '' || was === field.value) continue;
         found.push(
           ruleFinding(visit, {
@@ -446,6 +463,5 @@ export const UX_FORMS_RULES: VisitRule[] = [
   inputType,
   submit,
   errorWording,
-  brokenAnchor,
 ];
-export const UX_FORMS_STATE_RULES: StatesRule[] = [keepsInput];
+export const UX_FORMS_STATE_RULES: StatesRule[] = [keepsInput, brokenAnchor];

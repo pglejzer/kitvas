@@ -3,7 +3,8 @@
 // them, as one gesture. Every edit goes through `env.commit`; a row never sends anything itself.
 // Stage 4c: a prop has one value for every width and state, so its row is read-only in any other
 // edit context. Plan 18f (task 2): an enum prop is option chips, a boolean a switch, a prop set by
-// code or held by the context a locked chip whose reason is its tooltip (`prop-control.ts`).
+// code or held by the context a locked chip whose reason is its tooltip (`prop-control.ts`); the
+// context's reason also stands once as the group's first line.
 
 import type {
   ContextOption,
@@ -196,6 +197,39 @@ type PropRow = {
 
 /** One prop's control, by `controlOf`: chips, a list, a switch, a text or a number field. */
 function propControl(prop: PropRow, control: PropControl): HTMLElement {
+  const { raw } = prop;
+  const choices = choiceControl(prop, control);
+  if (!('free' in control)) return choices;
+  // A union or an open enum takes any other value too: "Custom…" opens a field after the choices.
+  const own = typeof raw === 'string' && !control.options.includes(raw) ? raw : '';
+  const both = el('div', 'props-union');
+  both.append(choices, customField(prop, own));
+  return both;
+}
+
+/** "Custom…" and the typed field it opens, open at once when the value in force is off the list. */
+function customField(prop: PropRow, own: string): HTMLElement {
+  const typed = textControl({
+    label: text('props.custom.label', { property: prop.name }),
+    value: own,
+    onCommit: (value) => prop.set({ kind: 'string', value }),
+  });
+  typed.hidden = own === '';
+  const button = el('button', 'k-btn props-act', text('props.custom'));
+  button.type = 'button';
+  button.dataset.control = 'custom';
+  button.setAttribute('aria-expanded', String(own !== ''));
+  button.addEventListener('click', () => {
+    typed.hidden = !typed.hidden;
+    button.setAttribute('aria-expanded', String(!typed.hidden));
+    if (!typed.hidden) typed.focus();
+  });
+  const root = el('div', 'props-union');
+  root.append(button, typed);
+  return root;
+}
+
+function choiceControl(prop: PropRow, control: PropControl): HTMLElement {
   const { name: label, raw, set } = prop;
   switch (control.kind) {
     case 'chips': {
@@ -247,8 +281,10 @@ export function propRows(env: Env): HTMLElement[] {
   }
   const catalog = component?.props ?? [];
   const names = [...catalog.map((prop) => prop.name), ...inspected.props.map((prop) => prop.name)];
-  // A prop has one value for every width and state (spec 4c, goal 1).
+  // A prop has one value for every width, state and option (spec 4c, goal 1).
   const fixed = !isBase(env.state.context);
+  const once = env.state.context.option === null ? 'context.propOnce' : 'context.propOnceOption';
+  let held = false;
   const rows: HTMLElement[] = [];
   for (const name of new Set(names)) {
     if (!PROP_NAME.test(name)) continue;
@@ -256,13 +292,13 @@ export function propRows(env: Env): HTMLElement[] {
     const written = single ? inspected.props.find((prop) => prop.name === name) : undefined;
     const shared = single ? undefined : sharedProp(views, name);
     const kind = def?.type ?? (written?.kind === 'literal' ? written.value.kind : 'other');
-    if (!written && !EDITABLE.has(kind)) continue;
+    const control = controlOf({ type: kind, values: def?.values, open: def?.open, written });
+    if (!written && !EDITABLE.has(kind) && control.kind === 'static') continue;
     if (!single && def === undefined) continue;
     const key = `prop:${name}`;
     const row = makeRow(env, key, [], name);
     const set = (value: PropValue): void =>
       commit(key, (now) => opsForPropAll(now, name, value), text('props.label.prop', { name }));
-    const control = controlOf({ type: kind, values: def?.values, written });
     if (control.kind === 'code') {
       // Set in code: the expression, locked, with the reason as its tooltip.
       row.body.append(lockedChip(control.text, text('props.reason.computed')));
@@ -273,9 +309,8 @@ export function propRows(env: Env): HTMLElement[] {
     const value = written?.kind === 'literal' ? written.value : shared;
     const raw = value ? value.value : absent ? def?.default : undefined;
     if (fixed) {
-      // A prop has one value for every width, state and option: the reason is the chip's tooltip.
-      const { option } = env.state.context;
-      const once = option === null ? 'context.propOnce' : 'context.propOnceOption';
+      // Locked here: the reason is the chip's tooltip, and the group's first line says it once.
+      held = true;
       row.body.append(lockedChip(String(raw ?? ''), text(once)));
       rows.push(row.root);
       continue;
@@ -290,7 +325,8 @@ export function propRows(env: Env): HTMLElement[] {
     }
     rows.push(row.root);
   }
-  return rows;
+  // A line the eye reads says why every prop is locked here: a tooltip alone is not seen.
+  return held ? [el('p', 'props-hint', text(once)), ...rows] : rows;
 }
 
 /** The element's one plain text; one element only. */

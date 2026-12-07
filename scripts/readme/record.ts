@@ -33,7 +33,7 @@ const { values } = parseArgs({
 });
 
 function kitvas(project: string, args: string[]): Record<string, unknown> {
-  const program = [join(PLUGIN_ROOT, 'bin', 'kitvas.ts'), ...args, '--json'];
+  const program = [join(PLUGIN_ROOT, 'scripts', 'kitvas.ts'), ...args, '--json'];
   const done = spawnSync(process.execPath, program, { cwd: project, encoding: 'utf8' });
   const answer = JSON.parse(done.stdout) as {
     ok: boolean;

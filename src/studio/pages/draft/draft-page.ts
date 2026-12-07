@@ -31,6 +31,7 @@ import {
   type DraftStatus,
   findingsFor,
   nextStep,
+  type Place,
   passedCount,
   versionStatus,
 } from '../../views/status.ts';
@@ -180,11 +181,14 @@ function shownStatus(
   built: boolean,
   checks: ChecksFile | undefined,
   shown: Finding[],
+  elsewhere: Place[],
 ): DraftStatus {
   if (!built) return { kind: 'notBuilt' };
   if (!checks) return { kind: 'notChecked' };
   const fix = shown.filter((finding) => finding.severity === 'fix').length;
-  return { kind: 'checked', fix, review: shown.length - fix };
+  const away = elsewhere.some((place) => place.fix > 0) ? 'fix' : 'review';
+  const status = { kind: 'checked', fix, review: shown.length - fix } as const;
+  return elsewhere.length === 0 ? status : { ...status, away };
 }
 
 /**
@@ -244,7 +248,12 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   };
   const checks = info.built ? readChecks(deps.drafts, slug, version) : undefined;
   const view: View = { deps, request, draft, choice, built: info.built, checks, compare };
-  const { shown, elsewhere } = findingsFor(checks, choice.state, choice.width);
+  const { shown, elsewhere: places } = findingsFor(checks, choice.state, choice.width);
+  // A place is named by its state's label, as the states menu names it, never by its id.
+  const elsewhere = places.map((place) => ({
+    ...place,
+    label: info.states.states.find((state) => state.id === place.state)?.label ?? place.state,
+  }));
   const latest = latestVersion(draft);
   const next = nextStep(versionStatus(info.built, checks), slug, latest);
   const link = choiceLink(draft, choice);
@@ -253,12 +262,12 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const kit = kitLabel(deps.kits, draft.kit.id);
   const additions = additionsOf(t, deps.kits, draft.kit.id);
 
-  const status = shownStatus(info.built, checks, shown);
+  const status = shownStatus(info.built, checks, shown, places);
   const bar = editorBar({ t, draft, choice, link, latest, block, status });
   const sides = {
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),
-    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
+    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
     sketches: craftPick(t, draft),
     timeline: info.built && compare === null,
   };

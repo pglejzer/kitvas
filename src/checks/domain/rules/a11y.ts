@@ -10,9 +10,10 @@ import {
   AUTOCOMPLETE_TYPES,
   AUTOCOMPLETE_WORDS,
 } from '../guidelines/a11y.ts';
+import { NON_TEXT_TYPES } from '../guidelines/ux-forms.ts';
 import type { FactNode, PageFacts } from '../page/facts.ts';
 import { contrast, parseColour } from './colour.ts';
-import { cutByScroller } from './geometry.ts';
+import { ancestorsOf, cutByScroller } from './geometry.ts';
 import { type At, ruleFinding, type VisitRule } from './types.ts';
 
 /** Elements that may scroll sideways at 320 px: data tables, code, media. */
@@ -71,6 +72,46 @@ function groundOfParent(facts: PageFacts, node: FactNode): string {
   return parent ? parent.style.ground : OPAQUE_WHITE;
 }
 
+/**
+ * Whether a field's edge reads on the ground around it: the field's own border, or a line the
+ * wrapper that holds it alone draws around it (a notched outline, an underline), up to
+ * `frameLevels` levels up.
+ */
+function drawnEdge(facts: PageFacts, index: number, around: string): boolean {
+  const { ratio, frameLevels } = A11Y_CONTROL_CONTRAST.thresholds;
+  const edge = (at: number): boolean => {
+    const node = facts.nodes[at];
+    return (
+      node !== undefined &&
+      !node.hidden &&
+      Math.max(...node.style.border) > 0 &&
+      node.style.borderColor !== '' &&
+      contrast(node.style.borderColor, around) >= ratio
+    );
+  };
+  if (edge(index)) return true;
+  const isField = (at: number): boolean => {
+    const node = facts.nodes[at];
+    return (
+      node !== undefined &&
+      (node.field !== null || (node.role !== null && CONTROL_ROLES.has(node.role)))
+    );
+  };
+  const inside = (at: number, holder: number): boolean => ancestorsOf(facts, at).includes(holder);
+  let frame = index;
+  for (let level = 0; level < frameLevels; level += 1) {
+    const up = facts.nodes[frame]?.parent ?? -1;
+    if (up < 0) break;
+    const fields = facts.nodes.filter((_, at) => at !== index && isField(at) && inside(at, up));
+    if (fields.length > 0) break;
+    frame = up;
+  }
+  if (frame === index) return false;
+  return facts.nodes.some(
+    (_, at) => at !== index && (at === frame || inside(at, frame)) && edge(at),
+  );
+}
+
 const reflow: VisitRule = {
   id: 'a11y/reflow',
   run(input) {
@@ -101,12 +142,25 @@ const textSpacing: VisitRule = {
   run(input) {
     const spacing = input.facts.spacing;
     if (!spacing) return [];
+    const { nodes } = input.facts;
     const found: RawFinding[] = [];
-    const seen = new Set<number>();
-    for (const index of [...spacing.clipped, ...spacing.overlapping]) {
-      if (seen.has(index) || !input.facts.nodes[index]) continue;
-      seen.add(index);
+    for (const index of new Set(spacing.clipped)) {
+      if (!nodes[index]) continue;
       found.push(ruleFinding(input, at('a11y/text-spacing', 'fix', index, 'a11yTextSpacing')));
+    }
+    for (const [first, second] of spacing.overlapping) {
+      const a = nodes[first];
+      const b = nodes[second];
+      if (!a || !b) continue;
+      // The page's root names nothing a person can find: the finding sits on the other text.
+      const onFirst = second === 0 && first !== 0;
+      const params = { first: a.text?.sample ?? '', second: b.text?.sample ?? '' };
+      found.push(
+        ruleFinding(
+          input,
+          at('a11y/text-spacing', 'fix', onFirst ? first : second, 'a11yTextSpacingPair', params),
+        ),
+      );
     }
     return found;
   },
@@ -128,7 +182,14 @@ const focusHidden: VisitRule = {
   run(input) {
     const found: RawFinding[] = [];
     for (const stop of input.facts.focus) {
-      if (stop.covered === 'none' || !input.facts.nodes[stop.node]) continue;
+      const held = input.facts.nodes[stop.node];
+      if (stop.covered === 'none' || !held) continue;
+      // The pane that scrolls holds focus to be read with the keys: nothing hides it.
+      if (
+        ['auto', 'scroll'].some((v) => v === held.style.overflowX || v === held.style.overflowY)
+      ) {
+        continue;
+      }
       found.push(
         ruleFinding(
           input,
@@ -188,10 +249,7 @@ const controlContrast: VisitRule = {
         node.field !== null && ['checkbox', 'radio'].includes(node.field.type) && !custom;
       if (nativeToggle && widest <= 0) return;
       const around = groundOfParent(facts, node);
-      const borderLow =
-        widest <= 0 ||
-        node.style.borderColor === '' ||
-        contrast(node.style.borderColor, around) < ratio;
+      const borderLow = !drawnEdge(facts, index, around);
       const fillLow = contrast(node.style.background, around) < ratio;
       if (!borderLow || !fillLow) return;
       const named = node.field?.label === 'visible';
@@ -255,11 +313,18 @@ const focusContrast: VisitRule = {
     for (const stop of input.facts.focus) {
       if (stop.ring === null || stop.defaultRing || stop.ringGround === null) continue;
       if (!input.facts.nodes[stop.node]) continue;
-      if (contrast(stop.ring, stop.ringGround) >= ratio) continue;
+      const value = contrast(stop.ring, stop.ringGround);
+      if (value >= ratio) continue;
+      const hintParams = {
+        min: ratio,
+        ring: stop.ring.slice(0, 7),
+        ground: stop.ringGround.slice(0, 7),
+        ratio: value.toFixed(1),
+      };
       found.push(
         ruleFinding(
           input,
-          at('a11y/focus-contrast', 'fix', stop.node, 'a11yFocusContrast', {}, { min: ratio }),
+          at('a11y/focus-contrast', 'fix', stop.node, 'a11yFocusContrast', {}, hintParams),
         ),
       );
     }
@@ -279,7 +344,7 @@ const contrastUnsure: VisitRule = {
             'a11y/contrast-unsure',
             'review',
             entry.node >= 0 && input.facts.nodes[entry.node] ? entry.node : null,
-            'a11yContrastUnsure',
+            entry.reason === 'nonBmp' ? 'a11yContrastUnsureSymbol' : 'a11yContrastUnsure',
           ),
         ),
       );
@@ -322,7 +387,8 @@ const autocomplete: VisitRule = {
     input.facts.nodes.forEach((node, index) => {
       const field = node.field;
       if (field?.autocomplete.trim() !== '') return;
-      if (field.type === 'search' || node.landmark === 'search') return;
+      if (field.type === 'search' || NON_TEXT_TYPES.includes(field.type)) return;
+      if (node.landmark === 'search') return;
       const aboutUser =
         AUTOCOMPLETE_TYPES.includes(field.type) ||
         [...wordsOf(field.name), ...wordsOf(field.labelText)].some((word) =>

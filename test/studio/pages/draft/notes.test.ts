@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Guideline, guidelineFor } from '../../../../src/checks/index.ts';
 import type { Translate } from '../../../../src/shared/index.ts';
+import type { ChoiceLink } from '../../../../src/studio/pages/draft/draft-links.ts';
 import {
   checkCounts,
   elementIn,
@@ -9,6 +10,7 @@ import {
   notesSection,
 } from '../../../../src/studio/pages/draft/notes.ts';
 import { escapeHtml } from '../../../../src/studio/pages/html.ts';
+import type { findingsFor } from '../../../../src/studio/views/status.ts';
 import { finding } from '../../../helpers/studio/findings.ts';
 import { t } from '../../../helpers/translate.ts';
 
@@ -35,6 +37,19 @@ const ENTRY: Guideline = {
 const NEXT = { key: 'studio.next.review', params: {} };
 const LINK = 'target="_blank" rel="noopener noreferrer"';
 
+/** The page's `choiceLink`, as far as the notes use it: an address that names a state and a width. */
+const link: ChoiceLink = (change) => `/go/${change.state}/${change.width}`;
+/** Names its key and its values, so what the line says is checked apart from the English texts. */
+const echo: Translate = (key, params) => `[${key}${params ? ` ${JSON.stringify(params)}` : ''}]`;
+type Place = ReturnType<typeof findingsFor>['elsewhere'][number] & { label: string };
+const place = (state: string, width: Place['width'], fix: number, review = 0): Place => ({
+  state,
+  label: `Label of ${state}`,
+  width,
+  fix,
+  review,
+});
+
 test('a guideline note: its sentence, its basis and a link per https source of the book', () => {
   assert.equal(
     guidelineNote(keys, ENTRY).text,
@@ -58,7 +73,7 @@ test('the details of a ui finding with a book entry show its guideline after the
   const shown = [
     finding({ check: 'ui', rule: 'ui/line-length', severity: 'review', hint: 'Narrow it.' }),
   ];
-  const text = notesSection({ t, shown, elsewhere: 0, next: NEXT }).text;
+  const text = notesSection({ t, shown, elsewhere: [], link, next: NEXT }).text;
   const note = guidelineNote(t, entry).text;
   assert.ok(text.includes(`<p>Narrow it.</p>${note}<p><code>ui/line-length</code>`));
   assert.ok(note.includes(`<p>${escapeHtml(t(`guideline.${entry.key}.rule`))}</p>`));
@@ -79,7 +94,8 @@ test('accepted findings are listed apart: no number, never marked, with their re
   const text = notesSection({
     t: keys,
     shown: [open],
-    elsewhere: 0,
+    elsewhere: [],
+    link,
     next: NEXT,
     waived: [accepted],
   }).text;
@@ -110,7 +126,14 @@ test('every numbered finding has a Dismiss icon button with its label; a dismiss
     finding({ rule: 'ui/line-length', severity: 'review' }),
   ];
   const dismissed = { ...finding({ rule: 'ds/raw-color' }), reason: 'brand' };
-  const text = notesSection({ t, shown, elsewhere: 0, next: NEXT, waived: [dismissed] }).text;
+  const text = notesSection({
+    t,
+    shown,
+    elsewhere: [],
+    link,
+    next: NEXT,
+    waived: [dismissed],
+  }).text;
   const button =
     '<button type="button" class="k-icon-btn" data-checks-dismiss-toggle ' +
     'aria-label="Dismiss this finding" title="Dismiss this finding" aria-expanded="false">';
@@ -126,7 +149,7 @@ test('every numbered finding has a Dismiss icon button with its label; a dismiss
 
 test('each finding has its number, its words, and the check and element it comes from', () => {
   const one = finding({ element: 'sections/Pricing:section/Stack/Card.2' });
-  const text = notesSection({ t: keys, shown: [one], elsewhere: 0, next: NEXT }).text;
+  const text = notesSection({ t: keys, shown: [one], elsewhere: [], link, next: NEXT }).text;
   assert.ok(
     text.includes(
       '<span class="num checks-num" data-tone="fix">1</span><div class="checks-finding-text">' +
@@ -143,7 +166,7 @@ test('the tiles carry each count; one with nothing to show cannot be chosen', ()
     finding({ severity: 'review', rule: 'ui/line-length' }),
   ];
   const run = { canRun: true, ranAt: 1_700_000_000_000, passed: 41 };
-  const text = notesSection({ t: keys, shown, elsewhere: 0, next: NEXT, run }).text;
+  const text = notesSection({ t: keys, shown, elsewhere: [], link, next: NEXT, run }).text;
   assert.ok(text.includes('<div class="checks-score" role="group"'));
   assert.ok(text.includes('data-checks-filter="fix" data-count="2" aria-pressed="false">'));
   assert.ok(text.includes('data-checks-filter="review" data-count="1" aria-pressed="false">'));
@@ -166,21 +189,84 @@ test('the counts: every finding listed, those to fix, those to review, the accep
 });
 
 test('nothing listed is one quiet line with the next step under the tiles', () => {
-  const text = notesSection({ t: keys, shown: [], elsewhere: 2, next: NEXT }).text;
+  const elsewhere = [place('error-network', 1280, 2)];
+  const text = notesSection({ t: keys, shown: [], elsewhere, link, next: NEXT }).text;
   assert.ok(text.includes('<div class="k-empty checks-empty">'));
-  assert.ok(text.includes('[studio.notes.elsewhere]'));
+  assert.ok(text.includes('href="/go/error-network/1280"'));
   assert.ok(text.includes('<p class="checks-next">[studio.next.review]</p>'));
   assert.ok(text.includes('data-checks-filter="fix" data-count="0"'));
+});
+
+test('the line of other places links to each one, the most to fix first, and says what is there', () => {
+  const elsewhere = [place('error-network', 1280, 5), place('empty', 390, 0, 2)];
+  const text = notesSection({ t: echo, shown: [], elsewhere, link, next: NEXT }).text;
+  const first = text.indexOf('href="/go/error-network/1280"');
+  const second = text.indexOf('href="/go/empty/390"');
+  assert.ok(first >= 0 && second > first, 'both places are links, the one to fix first');
+  assert.equal(text.split('href="/go/').length - 1, 2);
+  // Each link says its state, its width and how many are to fix there (the text is escaped).
+  assert.ok(text.includes('&quot;fix&quot;:5'));
+  assert.ok(text.includes('&quot;label&quot;:&quot;Label of error-network&quot;'));
+  assert.ok(!text.includes('&quot;state&quot;'), 'the id is never said');
+  assert.ok(text.includes('&quot;width&quot;:1280'));
+});
+
+test('other places stand with the counts, above the findings, once', () => {
+  // Before: the line sat at the bottom, under every review card, and named the state's id.
+  const elsewhere = [place('empty', 1280, 1, 3), place('error', 390, 2)];
+  const text = notesSection({
+    t: echo,
+    shown: [finding({ severity: 'review' })],
+    elsewhere,
+    link,
+    next: NEXT,
+  }).text;
+  const places = text.indexOf('checks-elsewhere');
+  assert.ok(places > text.indexOf('data-checks-filter="review"'), 'after the counts');
+  assert.ok(places < text.indexOf('<li class="note'), 'before the findings');
+  assert.equal(text.split('checks-elsewhere').length - 1, 1);
+  assert.ok(text.includes('href="/go/empty/1280"') && text.includes('href="/go/error/390"'));
+  assert.ok(text.includes('Label of empty') && text.includes('Label of error'));
+});
+
+test('more than three places are three links and a count of the rest', () => {
+  const elsewhere = [
+    place('a', 1280, 9),
+    place('b', 1280, 7),
+    place('c', 768, 5),
+    place('d', 390, 3),
+    place('e', 390, 1),
+  ];
+  const text = notesSection({ t: echo, shown: [], elsewhere, link, next: NEXT }).text;
+  assert.equal(text.split('href="/go/').length - 1, 3);
+  assert.ok(text.includes('href="/go/c/768"'));
+  assert.ok(!text.includes('href="/go/d/390"'));
+  // The two left out are counted, not named.
+  assert.ok(text.includes('&quot;count&quot;:2'));
+});
+
+test('with nothing elsewhere the line is absent', () => {
+  const text = notesSection({ t: echo, shown: [], elsewhere: [], link, next: NEXT }).text;
+  assert.ok(!text.includes('checks-elsewhere'));
+  assert.ok(!text.includes('href="/go/'));
+  const listed = notesSection({
+    t: echo,
+    shown: [finding()],
+    elsewhere: [],
+    link,
+    next: NEXT,
+  }).text;
+  assert.ok(!listed.includes('checks-elsewhere'));
 });
 
 test('a draft not checked offers the full check, and never a command', () => {
   const next = { key: 'studio.next.check', params: { slug: 'shop' } };
   const run = { canRun: true, ranAt: null, passed: null };
-  const text = notesSection({ t, shown: [], elsewhere: 0, next, run }).text;
+  const text = notesSection({ t, shown: [], elsewhere: [], link, next, run }).text;
   assert.ok(text.includes('Not checked yet.'));
   assert.ok(text.includes('data-checks-run>Run the full check</button>'));
   assert.ok(!text.includes('kitvas check'));
-  const older = notesSection({ t, shown: [], elsewhere: 0, next }).text;
+  const older = notesSection({ t, shown: [], elsewhere: [], link, next }).text;
   assert.ok(!older.includes('data-checks-run'));
   assert.ok(!older.includes('kitvas check'));
 });
@@ -189,7 +275,7 @@ test('forty findings are all listed and none is cut', () => {
   const shown = Array.from({ length: 40 }, (_, index) =>
     finding({ rule: `a11y/rule-${index}`, element: `sections/Plans:section/Card.${index}` }),
   );
-  const text = notesSection({ t: keys, shown, elsewhere: 0, next: NEXT }).text;
+  const text = notesSection({ t: keys, shown, elsewhere: [], link, next: NEXT }).text;
   assert.equal(text.split('<li class="note k-card checks-finding"').length - 1, 40);
   assert.equal(text.split('data-checks-evidence').length - 1, 40);
   assert.ok(text.includes('data-checks-filter="fix" data-count="40"'));
@@ -200,7 +286,8 @@ test('a long message stays in the attribute the script reads, escaped', () => {
   const text = notesSection({
     t: keys,
     shown: [finding({ message: long, hint: 'a & b' })],
-    elsewhere: 0,
+    elsewhere: [],
+    link,
     next: NEXT,
   }).text;
   assert.ok(text.includes(`data-message="&quot;${'x'.repeat(400)}&quot; &lt;b&gt;"`));
@@ -220,7 +307,8 @@ test('an accepted finding with no element has no element attribute, and none mea
   const withOne = notesSection({
     t: keys,
     shown: [],
-    elsewhere: 0,
+    elsewhere: [],
+    link,
     next: NEXT,
     waived: [accepted],
   }).text;
@@ -231,17 +319,22 @@ test('an accepted finding with no element has no element attribute, and none mea
     ),
   );
   assert.ok(!withOne.includes('data-waived-element'));
-  const none = notesSection({ t: keys, shown: [], elsewhere: 0, next: NEXT }).text;
+  const none = notesSection({ t: keys, shown: [], elsewhere: [], link, next: NEXT }).text;
   assert.ok(!none.includes('accepted'));
   assert.ok(
-    !notesSection({ t: keys, shown: [], elsewhere: 0, next: NEXT, waived: [] }).text.includes(
-      'accepted',
-    ),
+    !notesSection({
+      t: keys,
+      shown: [],
+      elsewhere: [],
+      link,
+      next: NEXT,
+      waived: [],
+    }).text.includes('accepted'),
   );
 });
 
 test('a finding whose rule has no book entry, such as one of axe, shows no guideline', () => {
-  const text = notesSection({ t, shown: [finding()], elsewhere: 0, next: NEXT }).text;
+  const text = notesSection({ t, shown: [finding()], elsewhere: [], link, next: NEXT }).text;
   assert.ok(text.includes('<p>Give the Input a label.</p><p><code>a11y/label</code>'));
   assert.ok(!text.includes('noopener'));
 });

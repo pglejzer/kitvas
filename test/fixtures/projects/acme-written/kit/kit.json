@@ -11,7 +11,7 @@
       { "name": "react-dom", "version": "19.3.1" }
     ],
     "entry": "generated/kit.ts",
-    "styles": { "files": [], "generated": "none", "imports": [] },
+    "styles": { "files": ["styles/page.css"], "generated": "none", "imports": [] },
     "providers": []
   },
   "tokens": {

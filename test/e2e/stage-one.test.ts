@@ -1,4 +1,4 @@
-// Stage 1 from start to end through the real CLI, each step a child process of `bin/kitvas.ts`:
+// Stage 1 from start to end through the real CLI, each step a child process of `scripts/kitvas.ts`:
 // init, a draft written the way the compose agents write it, layout, build and check of two
 // versions, the rendered examples of the kitvas UI kit, then the detached studio over HTTP: the open
 // link, the draft page and its frames, a comparison, the API, the kit page and a catalog job.

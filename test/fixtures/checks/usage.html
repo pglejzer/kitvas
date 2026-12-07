@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A component only a control shows</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button { font: inherit; padding: 4px 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Hero:main">
+        <div data-ks="sections/Hero:Card">Team plan</div>
+        <button id="open" type="button" data-ks="sections/Hero:main/open">Open drawer</button>
+        <aside id="drawer" hidden data-ks="sections/Hero:Drawer">Notifications</aside>
+      </main>
+    </div>
+    <script>
+      // As the JSX runtime records a kit component when it renders: the drawer renders on opening.
+      const usage = new Map([
+        ['sections/Hero:Card', { id: 'sections/Hero:Card', component: 'Card', props: {} }],
+      ]);
+      globalThis.__KITVAS_USAGE__ = usage;
+      document.getElementById('open').addEventListener('click', () => {
+        document.getElementById('drawer').hidden = false;
+        usage.set('sections/Hero:Drawer', {
+          id: 'sections/Hero:Drawer',
+          component: 'Drawer',
+          props: { size: 32 },
+        });
+      });
+    </script>
+  </body>
+</html>

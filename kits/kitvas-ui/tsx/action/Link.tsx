@@ -21,6 +21,8 @@ export function Link({ href, external = false, className, children, ...rest }: L
       {children}
       {external ? (
         <>
+          {/* A word joiner: the line never breaks between the last word and the icon. */}
+          {'⁠'}
           <Icon name="external" size={12} className="kit-link__icon" />
           <span className="kit-visually-hidden"> (opens in a new tab)</span>
         </>

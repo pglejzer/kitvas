@@ -178,6 +178,21 @@ test('a written kit, a built-in kit and a missing folder have nothing to list', 
   await assert.rejects(kitExports(deps(project), 'nope'), failsWith('KIT_NOT_FOUND'));
 });
 
+test('a package code kit is a written kit with no folder to list', async () => {
+  const project = tempProject();
+  writeProjectKit(project, {
+    ...webKitJson(),
+    id: 'ng',
+    source: { type: 'code', package: '@acme/ng', version: '3.1.0' },
+  });
+  await assert.rejects(kitExports(deps(project), 'ng'), (error: unknown) => {
+    assert.ok(error instanceof KitvasError, String(error));
+    assert.equal(error.code, 'KIT_SOURCE_INVALID');
+    assert.match(String(error.params.detail), /its source is code/);
+    return true;
+  });
+});
+
 test('the bundler reads the exports of a module without running it', async () => {
   const project = tempProject({
     'src/lib/a.ts': 'export const Alpha = 1;\nexport type T = string;\nthrow new Error("ran");\n',

@@ -27,7 +27,6 @@ const FOLDERS = [
   'src',
   'client',
   'test',
-  'bin',
   'scripts',
   'hooks',
   'kits',

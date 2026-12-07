@@ -16,7 +16,7 @@ export type InfoDeps = { t: Translate; skin: Skin; version: string };
 export type InfoRequest = { nonce: string; host: string };
 
 /** How a command is run by hand, as the README says: there is no global `kitvas` command. */
-export const BY_HAND = 'node <plugin folder>/bin/kitvas.ts';
+export const BY_HAND = 'node <plugin folder>/scripts/kitvas.ts';
 
 export type InfoFrame = {
   title: string;

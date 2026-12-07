@@ -87,6 +87,19 @@ test('a hidden button is left out', () => {
   assert.deepEqual(run('ui/wrapped-action', [hidden]), []);
 });
 
+test('the question of a details on two lines is no wrapped button, open or closed', () => {
+  const details = node({ tag: 'details' });
+  const question = node({ tag: 'summary', parent: 0, action: action({ lines: 2 }) });
+  const answer = (hidden: boolean) => node({ tag: 'p', parent: 0, hidden, text: text('Yes.') });
+  assert.deepEqual(run('ui/wrapped-action', [details, question, answer(true)]), []);
+  assert.deepEqual(run('ui/wrapped-action', [details, question, answer(false)]), []);
+});
+
+test('the question of a details squeezed into a narrow column is still read as text', () => {
+  const question = prose(3, 10, { tag: 'summary', action: action({ lines: 3 }) });
+  assert.equal(run('ui/narrow-column', [question]).length, 1);
+});
+
 test('a text of three lines with its longest line under 25 characters is soft', () => {
   const found = run('ui/narrow-column', [prose(3, 18)]);
   assert.equal(found.length, 1);

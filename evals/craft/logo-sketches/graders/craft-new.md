@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: '(?:kitvas\.ts|\$\{?\w+\}?|\bK(?:ITVAS)?)\\?"?\s+craft\s+new\b[^|;&]*--subject[\s=]+[^a-z]{0,3}logo'
+input_match: '(?:kitvas\.ts|\$\{?\w+\}?|(?:\b|\\n)K(?:ITVAS)?)\\?"?\s+craft\s+new\b[^|;&]*--subject[\s=]+[^a-z]{0,3}logo'
 min: 1
 ---
 

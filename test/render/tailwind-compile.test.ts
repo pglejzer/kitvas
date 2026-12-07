@@ -6,6 +6,7 @@ import {
   parseAnswer,
   parseRequest,
 } from '../../src/render/adapters/tailwind-compile.ts';
+import { escapeClass } from '../../src/render/domain/candidates.ts';
 import type { UtilityInput } from '../../src/render/index.ts';
 import {
   TAILWIND_ENTRY,
@@ -53,6 +54,63 @@ test('the classes of the sources become CSS; the ones that are no class are list
     answer.files.some((file) => slashes(file).endsWith('tailwindcss/index.css')),
     answer.files.join(', '),
   );
+});
+
+/** A Tailwind 4 project with these files besides its packages, and a request for its sources. */
+function projectOf(files: Record<string, string>, sources: string[]) {
+  const project = tempProject(TAILWIND_PACKAGES, files);
+  const request: UtilityInput = {
+    project,
+    entry: join(project, 'src', 'app.css'),
+    sources: sources.map((file) => join(project, ...file.split('/'))),
+    probe: [],
+  };
+  return request;
+}
+
+test('Tailwind 4 classes with parentheses, equals signs and brackets become CSS', async () => {
+  const classes = [
+    'gap-(--card-spacing)',
+    '[--card-spacing:--spacing(4)]',
+    'data-[size=default]:h-[18.4px]',
+    '[&>svg]:size-4',
+    'translate-x-[calc(100%-2px)]',
+  ];
+  const request = projectOf(
+    {
+      'src/app.css': TAILWIND_ENTRY,
+      'src/Card.tsx': `<div data-size="default" className="${classes.join(' ')}" />\n`,
+    },
+    ['src/Card.tsx'],
+  );
+  const answer = await compileTailwind(request);
+  assert.equal(answer.ok, true);
+  if (!answer.ok) return;
+  for (const name of classes) {
+    assert.ok(answer.css.includes(`.${escapeClass(name)}`), name);
+    assert.ok(!answer.unknown.includes(name), name);
+  }
+});
+
+test('a font an imported sheet points to is inlined: the built sheet needs no file beside it', async () => {
+  const request = projectOf(
+    {
+      'src/app.css': '@import "tailwindcss";\n@import "./fonts/face.css";\n',
+      'src/fonts/face.css':
+        '@font-face {\n  font-family: Face;\n  src: url(./files/face.woff2) format("woff2");\n}\n',
+      'src/fonts/files/face.woff2': 'wOF2',
+      'src/Box.tsx': TAILWIND_SOURCE,
+    },
+    ['src/Box.tsx'],
+  );
+  const answer = await compileTailwind(request);
+  assert.equal(answer.ok, true);
+  if (!answer.ok) return;
+  assert.ok(
+    answer.css.includes('url("data:font/woff2;base64,d09GMg==")'),
+    answer.css.slice(0, 600),
+  );
+  assert.ok(!answer.css.includes('face.woff2'));
 });
 
 test('a probed variable is in the CSS even when no class uses it', async () => {

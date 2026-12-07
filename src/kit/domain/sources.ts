@@ -2,18 +2,16 @@
 // Pure rules shared by the kit checks, the generated entry and the builds, so all of them read a
 // target the same way.
 
-import { KIT_PATH, type Kit, PACKAGE_SPECIFIER, PROJECT_PATH } from './contract.ts';
+import { IDENTIFIER, KIT_PATH, type Kit, PACKAGE_SPECIFIER, PROJECT_PATH } from './contract.ts';
 import type { KitIssue } from './issues.ts';
 
-/** A JavaScript name: what a provider import or a binding may name. */
-export const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 /** A JSX prop name: a JavaScript name, or words joined by `-` (`data-theme`, `aria-label`). */
 const PROP_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*(?:-[A-Za-z0-9_$]+)*$/;
 
 /** `kit`: a file of the written kit's own `components/` folder. */
 export type TargetKind = 'package' | 'project' | 'kit';
 
-/** `@mui/material/Button` -> `@mui/material`, `clsx/lite` -> `clsx`. */
+/** `@acme/ui/Button` -> `@acme/ui`, `tiny-lib/lite` -> `tiny-lib`. */
 export function packageOf(specifier: string): string {
   return specifier
     .split('/')
@@ -104,15 +102,38 @@ export type ImportTarget = {
   kind: TargetKind | undefined;
 };
 
-/** Every module a project kit imports, in kit.json order; [] for a built-in kit. */
+type Provider = Kit['runtime']['providers'][number];
+type PropSet = Pick<Provider, 'props' | 'bindings'> & { at: string };
+
+/** A provider's own props and bindings, then each theme's (ADR 0106), with their place in kit.json. */
+function providerSets(provider: Provider, at: string): PropSet[] {
+  return [
+    { at, props: provider.props, bindings: provider.bindings },
+    ...Object.entries(provider.themes ?? {}).map(([theme, set]) => ({
+      at: `${at}.themes.${theme}`,
+      ...set,
+    })),
+  ];
+}
+
+/**
+ * Every module a project kit imports, in kit.json order (a helper's import is read as a
+ * component's); [] for a built-in kit.
+ */
 export function importTargets(kit: Kit): ImportTarget[] {
   if (!isProjectKit(kit)) return [];
-  const targets: ImportTarget[] = kit.components.map((component) => ({
-    at: `components.${component.name}.import.from`,
-    label: component.name,
-    from: component.import.from,
-    kind: componentKind(kit, component.import.from),
-  }));
+  const named = (group: string, name: string, from: string): ImportTarget => ({
+    at: `${group}.${name}.import.from`,
+    label: name,
+    from,
+    kind: componentKind(kit, from),
+  });
+  const targets = [
+    ...kit.components.map((component) =>
+      named('components', component.name, component.import.from),
+    ),
+    ...kit.helpers.map((helper) => named('helpers', helper.name, helper.import.from)),
+  ];
   for (const [index, provider] of kit.runtime.providers.entries()) {
     const at = `runtime.providers.${index}`;
     const { from } = provider.import;
@@ -122,13 +143,15 @@ export function importTargets(kit: Kit): ImportTarget[] {
       from,
       kind: moduleKind(kit, from),
     });
-    for (const [prop, binding] of Object.entries(provider.bindings)) {
-      targets.push({
-        at: `${at}.bindings.${prop}.from`,
-        label: binding.name,
-        from: binding.from,
-        kind: moduleKind(kit, binding.from),
-      });
+    for (const set of providerSets(provider, at)) {
+      for (const [prop, binding] of Object.entries(set.bindings)) {
+        targets.push({
+          at: `${set.at}.bindings.${prop}.from`,
+          label: binding.name,
+          from: binding.from,
+          kind: moduleKind(kit, binding.from),
+        });
+      }
     }
   }
   for (const [index, from] of kit.runtime.styles.imports.entries()) {
@@ -142,11 +165,32 @@ export function importTargets(kit: Kit): ImportTarget[] {
   return targets;
 }
 
-/** A style import: as any module, and in a `code` kit a style file of the project too. */
+const NODE_MODULES = 'node_modules/';
+
+/**
+ * A style file of the package a `code` kit was compiled from, named as `source.styles` names one:
+ * `node_modules/<package>/<path>.css`, the package by its exact name, no `.` or `..` segment.
+ */
+export function isOwnPackageStyle(kit: Kit, from: string): boolean {
+  const { source } = kit;
+  if (source.type !== 'code' || source.package === undefined) return false;
+  const inside = from.slice(NODE_MODULES.length);
+  return (
+    from.startsWith(NODE_MODULES) &&
+    from.endsWith('.css') &&
+    isPackageSpecifier(inside) &&
+    packageOf(inside) === source.package
+  );
+}
+
+/**
+ * A style import: as any module, and in a `code` kit a style file of the project too, or of the
+ * package it was compiled from, which the copies' bundle takes from the project's `node_modules`.
+ */
 export function styleKind(kit: Kit, from: string): TargetKind | undefined {
   const kind = moduleKind(kit, from);
-  if (kind === undefined && kit.source.type === 'code' && PROJECT_PATH.test(from)) return 'project';
-  return kind;
+  if (kind !== undefined || kit.source.type !== 'code') return kind;
+  return PROJECT_PATH.test(from) || isOwnPackageStyle(kit, from) ? 'project' : undefined;
 }
 
 /**
@@ -163,10 +207,12 @@ function nameIssues(kit: Kit): KitIssue[] {
     if (provider.import.name !== undefined && provider.import.default !== true) {
       check(provider.import.name, IDENTIFIER, `${at}.import.name`);
     }
-    for (const prop of Object.keys(provider.props)) check(prop, PROP_NAME, `${at}.props.${prop}`);
-    for (const [prop, binding] of Object.entries(provider.bindings)) {
-      check(prop, PROP_NAME, `${at}.bindings.${prop}`);
-      check(binding.name, IDENTIFIER, `${at}.bindings.${prop}.name`);
+    for (const set of providerSets(provider, at)) {
+      for (const prop of Object.keys(set.props)) check(prop, PROP_NAME, `${set.at}.props.${prop}`);
+      for (const [prop, binding] of Object.entries(set.bindings)) {
+        check(prop, PROP_NAME, `${set.at}.bindings.${prop}`);
+        check(binding.name, IDENTIFIER, `${set.at}.bindings.${prop}.name`);
+      }
     }
   }
   return issues;
@@ -184,6 +230,15 @@ function importIssueKey(kit: Kit): string {
 function codeKitIssues(kit: Kit): KitIssue[] {
   const issues: KitIssue[] = [];
   const isCode = kit.source.type === 'code';
+  if (kit.source.type === 'code') {
+    // A folder, or an installed package with its version: exactly one of the two.
+    const { path, package: name, version } = kit.source;
+    const folder = path !== undefined && name === undefined && version === undefined;
+    const installed = path === undefined && name !== undefined && version !== undefined;
+    if (!folder && !installed) {
+      issues.push({ path: 'source', key: 'kitIssue.codeSourceOneOf', params: {} });
+    }
+  }
   for (const component of kit.components) {
     const { project } = component;
     if (project !== undefined && !isCode) {
@@ -227,15 +282,16 @@ export function sourceIssues(kit: Kit): KitIssue[] {
   return issues;
 }
 
-/** What `kit new --from` names. */
+/** What `kit new --from` names; `package` marks the installed package of `code:npm:<package>`. */
 export type SourceFlag = {
   type: 'npm' | 'repo' | 'figma' | 'web' | 'images' | 'code';
   value: string;
+  package?: true;
 };
 
 /**
- * `npm:<package>`, `repo:<folder>`, `figma:<url>`, `web:<url>`, `images:<folder>` or
- * `code:<folder>`. A folder may
+ * `npm:<package>`, `repo:<folder>`, `figma:<url>`, `web:<url>`, `images:<folder>`,
+ * `code:<folder>` or `code:npm:<package>`. A folder may
  * be written with backslashes, a leading `./` or a trailing slash; it comes back with forward
  * slashes and without them. A package name and a URL are kept as written. `undefined` for any
  * other shape.
@@ -245,6 +301,10 @@ export function parseSourceFlag(text: string | undefined): SourceFlag | undefine
   const type = match?.[1];
   const value = match?.[2]?.trim();
   if (!value) return undefined;
+  if (type === 'code' && value.startsWith('npm:')) {
+    const name = value.slice('npm:'.length).trim();
+    return name ? { type, value: name, package: true } : undefined;
+  }
   if (type === 'npm' || type === 'figma' || type === 'web') return { type, value };
   if (type !== 'repo' && type !== 'images' && type !== 'code') return undefined;
   const path = value

@@ -2,7 +2,7 @@
 # Starts from the project of the neighbour case code-app-a (a small React project with the built draft
 # "shop"), then breaks the draft: its only section gets a tag that is never closed, and the build is removed.
 # The case starts with a draft that does not build, so there is nothing to hand over.
-# Runs in the case workspace. Needs the plugin folder to find bin/kitvas.ts.
+# Runs in the case workspace. Needs the plugin folder to find scripts/kitvas.ts.
 # The eval gives a scaffold no CLAUDE_PLUGIN_ROOT, so the folder is found from this script's own path.
 set -euo pipefail
 

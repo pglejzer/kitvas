@@ -1,0 +1,84 @@
+// What the facts walk reads of text and of fixed bars in a real browser: the lines of a text with
+// inline chips, the word a line break cuts, and where a sticky bar sits. The pages are
+// test/fixtures/checks/chips.html, broken-word.html and sticky-gap.html (read its README). Skips
+// when this machine has no browser.
+
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import type { FactNode, PageFacts } from '../../../../src/checks/domain/page/facts.ts';
+import { NO_BROWSER } from '../site.ts';
+import { closeBrowser, openBrowser, withFixture } from './fixture-page.ts';
+
+const TEST_MS = 120_000;
+
+before(openBrowser);
+after(closeBrowser);
+
+function find(facts: PageFacts, id: string): FactNode {
+  const found = facts.nodes.find((node) => node.domId === id);
+  assert.ok(found, `no node #${id}`);
+  return found;
+}
+
+function textOf(facts: PageFacts, id: string): NonNullable<FactNode['text']> {
+  const text = find(facts, id).text;
+  assert.ok(text, `#${id} is a text block`);
+  return text;
+}
+
+test('a paragraph whose words are mostly chips and fills two lines reads as two lines of a real length', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('chips.html', async (_page, read) => read);
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  const text = textOf(facts, 'wide');
+  assert.equal(text.lines, 2);
+  assert.ok(text.longest >= 30, `longest ${text.longest}`);
+});
+
+test('a paragraph with chips squeezed into a narrow column still reads as a narrow column', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('chips.html', async (_page, read) => read);
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  const text = textOf(facts, 'squeezed');
+  assert.ok(text.lines >= 3, `lines ${text.lines}`);
+  assert.ok(text.longest < 25, `longest ${text.longest}`);
+});
+
+test('a word the line break cuts is named with a bar at the break', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('broken-word.html', async (_page, read) => read);
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  const broken = textOf(facts, 'cut').broken;
+  assert.ok(broken !== null, 'the word is cut');
+  assert.equal(broken.split('|').length, 2);
+  assert.equal(broken.replace('|', ''), 'kitvascomposeextension');
+  assert.ok(!broken.startsWith('|') && !broken.endsWith('|'));
+});
+
+test('a line that ends at a hyphen or at a space cuts no word', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('broken-word.html', async (_page, read) => read);
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  assert.equal(textOf(facts, 'hyphen').broken, null);
+  assert.equal(textOf(facts, 'plain').broken, null);
+});
+
+test('a sticky bar is read with its top edge in the viewport', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const facts = await withFixture('sticky-gap.html', async (_page, read) => read);
+  if (facts === undefined) return t.skip(NO_BROWSER);
+  const bars = facts.fixed.map((bar) => ({
+    id: facts.nodes[bar.node]?.domId,
+    height: Math.round(bar.height),
+    top: Math.round(bar.top),
+  }));
+  assert.deepEqual(bars, [
+    { id: 'site', height: 57, top: 0 },
+    { id: 'toolbar', height: 40, top: 76 },
+  ]);
+});

@@ -92,6 +92,8 @@ test('a figma kit keeps the link and writes the skeleton', () => {
     tokens: { file: 'json/tokens.json', format: 'dtcg-2025.10' },
     components: [],
     gaps: [],
+    helpers: [],
+    styleProps: [],
   });
   assert.equal(readFileSync(join(kitDir(project), 'json', 'tokens.json'), 'utf8'), '{}\n');
   assert.equal(existsSync(join(kitDir(project), 'generated', 'kit.ts')), true);

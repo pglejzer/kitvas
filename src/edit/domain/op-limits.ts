@@ -34,12 +34,13 @@ export const SECTION = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 export const DRAFT_SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /**
  * A file inside a version that a server-made inverse may change: a section's or a sketch's TSX, a
- * section's SCSS, the layout, the options file ("Make default" and its Undo, plan 25), and the
- * files of a thing of the board (plan 30) with the board file. Never the generated `index.tsx` or
- * `index.scss`.
+ * section's SCSS, a part of a section and its sheet, one folder deep (`sections/crm/Totals.tsx`,
+ * `sections/crm/_totals.scss`), the layout, the options file ("Make default" and its Undo, plan
+ * 25), and the files of a thing of the board (plan 30) with the board file. Never the generated
+ * `index.tsx` or `index.scss`.
  */
 export const EDIT_FILE =
-  /^(?:src\/tsx\/(?:sections|sketches|board)\/[A-Za-z0-9]+\.tsx|src\/scss\/sections\/_?[a-z][a-z0-9-]*\.scss|src\/scss\/board\/[a-z][a-z0-9-]*\.scss|md\/layout\.md|src\/json\/options\.json|board\/things\.json)$/;
+  /^(?:src\/tsx\/(?:sections(?:\/[a-z][a-z0-9-]*)?|sketches|board)\/[A-Za-z0-9]+\.tsx|src\/scss\/sections\/(?:[a-z][a-z0-9-]*\/)?_?[a-z][a-z0-9-]*\.scss|src\/scss\/board\/[a-z][a-z0-9-]*\.scss|md\/layout\.md|src\/json\/options\.json|board\/things\.json)$/;
 
 /**
  * The states a style may be set for (spec 4c, goal 1): written as `&:hover`, `&:focus-visible`,

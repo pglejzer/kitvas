@@ -105,6 +105,11 @@
           "default": "button"
         },
         {
+          "name": "href",
+          "type": "string",
+          "description": "Makes the button a link to another page: an anchor with the button's look. With disabled it has no href and is skipped by the keyboard."
+        },
+        {
           "name": "disabled",
           "type": "boolean"
         },
@@ -137,6 +142,11 @@
         {
           "title": "Destructive",
           "code": "<Button variant=\"soft\" tone=\"danger\">Delete</Button>",
+          "imports": ["Button"]
+        },
+        {
+          "title": "A link that looks like a button",
+          "code": "<Button tone=\"accent\" href=\"/install\">Install</Button>",
           "imports": ["Button"]
         }
       ],
@@ -586,7 +596,7 @@
     {
       "name": "Grid",
       "category": "layout",
-      "description": "Equal columns: three or more become two under 960px, and one column under 640px.",
+      "description": "Equal columns: three or more become two up to 1024px wide, and one column up to 768px.",
       "import": {
         "from": "@kit",
         "name": "Grid"
@@ -625,7 +635,7 @@
           "name": "collapse",
           "type": "boolean",
           "default": true,
-          "description": "Two columns under 960px when there are three or more; one column under 640px."
+          "description": "Two columns up to 1024px wide when there are three or more; one column up to 768px."
         },
         {
           "name": "children",
@@ -2062,7 +2072,7 @@
           "name": "items",
           "type": "object",
           "required": true,
-          "description": "Array of { id: string, label: string, icon?: icon name, danger?: boolean, disabled?: boolean } or { separator: true }."
+          "description": "Array of { id: string, label: string, icon?: icon name, danger?: boolean, disabled?: boolean, href?: string } or { separator: true }."
         },
         {
           "name": "onSelect",
@@ -2079,6 +2089,11 @@
         {
           "title": "With a disabled item",
           "code": "<Menu label=\"Share\" icon=\"external\" items={[{ id: 'link', label: 'Copy link', icon: 'copy' }, { id: 'export', label: 'Export', disabled: true }]} />",
+          "imports": ["Menu"]
+        },
+        {
+          "title": "Pages as links",
+          "code": "<Menu label=\"Pages\" icon=\"menu\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'changelog', label: 'Changelog', href: '/changelog' }]} />",
           "imports": ["Menu"]
         }
       ],
@@ -2213,6 +2228,13 @@
           "default": "Close"
         },
         {
+          "name": "size",
+          "type": "enum",
+          "values": ["default", "wide"],
+          "default": "default",
+          "description": "default is a reading width; wide is as wide as the page, for a preview or a table."
+        },
+        {
           "name": "children",
           "type": "node",
           "required": true
@@ -2234,6 +2256,11 @@
           "title": "With actions",
           "code": "<Dialog open title=\"Discard changes\" onClose={() => {}}><Stack gap=\"12\"><Text>Your edits will be lost.</Text><Button tone=\"danger\">Discard</Button></Stack></Dialog>",
           "imports": ["Dialog", "Stack", "Text", "Button"]
+        },
+        {
+          "title": "Wide, for a preview",
+          "code": "<Dialog open size=\"wide\" title=\"Preview\" onClose={() => {}}><Text>A wide preview fits here.</Text></Dialog>",
+          "imports": ["Dialog", "Text"]
         }
       ],
       "a11y": [
@@ -2534,6 +2561,12 @@
           "name": "action",
           "type": "node",
           "description": "A button or link that answers the message."
+        },
+        {
+          "name": "live",
+          "type": "boolean",
+          "default": true,
+          "description": "true makes it a live region announced when it appears; false is a static callout inside the text, read once."
         }
       ],
       "examples": [
@@ -2546,10 +2579,15 @@
           "title": "A note with an action",
           "code": "<Alert title=\"A new version is ready\" action={<Button variant=\"outline\">Reload</Button>} />",
           "imports": ["Alert", "Button"]
+        },
+        {
+          "title": "A static callout in the text",
+          "code": "<Alert tone=\"review\" live={false} title=\"Breaking change\">The old option was removed in this release.</Alert>",
+          "imports": ["Alert"]
         }
       ],
       "a11y": [
-        "Tones review and fix use role=\"alert\" and are read at once; neutral and good use role=\"status\"."
+        "Tones review and fix use role=\"alert\" and are read at once; neutral and good use role=\"status\". With live={false} it has no role: use it for a note that is part of the page's text."
       ]
     },
     {

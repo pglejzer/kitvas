@@ -14,11 +14,18 @@
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
 </p>
 
-kitvas is a Claude Code plugin that builds UI prototypes from your project's own design system, checks them in a real browser and shows them in a local studio with a visual editor. It is for developers and design-system maintainers who want a screen made of their own components and tokens. You end up with a checked React draft that you can edit, version and hand off to your code. Without a learned kit it builds from the built-in kit, the kitvas UI kit.
+A prototype made by an AI usually looks like nobody's product. It uses generic buttons and invented colours, and you rebuild it in your own components anyway. kitvas is a Claude Code plugin that builds the screen from your project's own design system instead: your components, your tokens, your icons.
+
+Each draft is opened in a real browser and checked before you see it, then shown in a local studio with a visual editor. You get a React draft that you can edit, version and hand off to your code. For developers and design-system maintainers, that means a new screen starts from what you already ship. Without a learned kit it builds from the built-in kit, the kitvas UI kit.
 
 ![A request typed in Claude Code, then the generated revenue dashboard in the local studio: its controls answer, the kit's dark themes switch in place, the Checks tab has nothing to fix, and at the phone width a kit button's variant is changed in the editor and written to the draft's file](docs/readme/demo.gif)
 
 The GIF leaves out the wait for the build; the draft it shows is version 1.
+
+- **[Compile.](#compile-your-angular-component-library)** An Angular component package becomes a React kit with no AI, checked against the running package.
+- **[Build.](#build-with-your-design-system)** Prototypes are made from your own components, tokens and icons.
+- **[Validate.](#validate-automatically)** A real browser checks each draft for accessibility, layout and runtime errors, and every control is tried.
+- **[Edit.](#edit-visually)** You change the draft visually in the studio, and the change is written to the draft's source files.
 
 ## Install
 
@@ -43,19 +50,41 @@ In your project folder, in Claude Code:
 
 ## What it does
 
+### Compile your Angular component library
+
+If your design system is an Angular component package, you do not have to write a kit by hand or have an agent copy each component. `kitvas kit new <id> --from code:npm:<package>` turns the installed package into a React kit. Each component becomes a React equivalent for prototyping, and your own code is not changed.
+
+To check each copy, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws, at rest and on hover, press and focus.
+
+| Library          | Framework  | Components that match the package | Agent |
+| ---------------- | ---------- | --------------------------------- | ----- |
+| Angular Material | Angular 22 | 181 of 181                        | none  |
+| Angular Material | Angular 21 | 180 of 180                        | none  |
+| PrimeNG 22.1.6   | Angular 22 | 302 of 302                        | none  |
+
+On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. Every one of its 302 components matches it.
+
+A compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+
 ### Build with your design system
 
-- `/kitvas:learn` reads an npm package, a components folder, a Figma file, a website or screenshots and writes a kit: components, tokens and icons. It then verifies the kit against the real packages and a browser. A folder of components written in any technology is read as code and written again in React; each copy is compared with the original and labelled by how it was checked (see [Your design system](docs/kits.md)).
-- `/kitvas:compose` writes a brief and a layout, then one agent writes each section in the kit's components and `--kit-*` tokens. Drafts import only from the kit.
+kitvas has to know your design system before it can build with it. You give it a package, a folder, a Figma file, a website or screenshots, and it writes a kit from it.
+
+- `/kitvas:learn` reads your design system and writes a kit: components, tokens and icons. It then verifies the kit against the real packages and a browser. A folder of components written in any technology is read as code, and kitvas makes a React equivalent of each one for prototyping. Each copy is compared with the original and labelled by how it was checked (see [Your design system](docs/kits.md)).
+- `/kitvas:compose` turns a description of a screen into a brief and a layout, and writes each section with the kit's components and tokens. A draft uses only what the kit has, so it looks like your product.
 - `/kitvas:rework` takes a page you have, as a URL, a screenshot or a Figma link, builds a better version in your kit and checks it against a list of things that must stay.
 - `/kitvas:craft` draws a missing component, icon or logo as three sketches. The one you pick is added to your project's additions to the kit.
 
 ### Validate automatically
 
+A generated screen that looks right but breaks at phone width, or has a button that does nothing, costs you the time you hoped to save. So kitvas checks the draft before you see it, and fixes what it can.
+
 - Every draft is built, type-checked and held to the kit's rules, which flag raw colours and sizes. Then a real browser opens it at several widths and in every state and looks for accessibility, layout and runtime errors. [docs/checks.md](docs/checks.md) lists the widths and what `--deep` adds.
 - In the browser, every control is hovered with a real pointer and given keyboard focus, and the contrast of its text is measured in both. Each button, toggle group, select and search field is used once, and a control that changes nothing is reported.
 
 ### Edit visually
+
+Not every change needs a sentence to Claude. Select an element in the studio and change it, as in a design tool.
 
 - A change in the studio lands in the draft's own TSX and SCSS, or Tailwind classes, touching only the lines it changes. Kit tokens come first, every step can be undone, and a change that cannot be written is refused with the reason.
 - One version can hold options, such as the number of columns, a kind of card or a theme. They share one build, and the check visits each value. Values a person chooses on the page, such as a date range, can be shared between sections.
@@ -102,7 +131,7 @@ More in [How it works](docs/how-it-works.md).
 | The start page                                                                   | A generated draft                                                                                                                                 | The Checks tab                                                                                                        |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | ![The studio's start page with the drafts of the project](docs/readme/start.png) | ![The generated revenue dashboard as a page: a top bar, filters, four key numbers, a chart, plans and a table of accounts](docs/readme/draft.png) | ![The Checks tab of the dashboard: nothing to fix, two notes to review, marked on the canvas](docs/readme/checks.png) |
-| Drafts grouped by kit, with live thumbnails.                                     | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
+| Every draft in one grid, newest first, with a picture from the check.            | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
 
 ## Use cases
 
@@ -110,6 +139,8 @@ More in [How it works](docs/how-it-works.md).
 - A page you already have that needs a better version, with its content and purpose kept.
 - A component, icon or logo that your kit does not have yet.
 - A screen for a project with no design system yet, built from the built-in kit, the kitvas UI kit.
+- An Angular component package that you want prototypes in, without writing a kit for it.
+- A project in any stack, such as Next.js, Vue, Angular, Svelte, Rails, Laravel, Django or .NET, where the prototype is React and the hand-off writes your stack.
 - A finished draft that has to go into your project, in the project's own technology.
 
 ## Skills
@@ -143,10 +174,11 @@ The rest is in [docs/security.md](docs/security.md).
 - Claude Code. kitvas is free and adds no cost of its own: it runs on the Claude plan you already use for Claude Code.
 - Node 24.22.3 or later in the 24 line, or 26.13.1 or later. These are Node's [security releases of 11 November 2026](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases), which fix flaws in HTTP/2, TLS and the HTTP parser. On an older 24 or 26, on Node 25 or on Node 22, kitvas stops with an error that names your version.
 - Access to the npm registry during the first session.
+- To compile a kit from an Angular package with no agent (`kit new --from code:npm:<package>`): Angular 21 or 22, the versions Angular supports. On an older version most components still compile, and `/kitvas:learn` fills the rest with agents.
 - Chrome, Edge or Chromium for the browser checks. `kitvas browser` says which one is used; `kitvas browser install` downloads Chromium when none is found. Without a browser the browser checks are skipped with a note.
 - No MCP server is needed. kitvas can use ones you have: a Figma MCP to learn a kit from a Figma file or send a draft to one, an MCP that can read a page behind a login, and Context7.
 
-There is no global `kitvas` command. In these docs `kitvas <command>` means `node <plugin folder>/bin/kitvas.ts <command>`; [Commands](docs/commands.md) says where the plugin folder is.
+There is no global `kitvas` command. In these docs `kitvas <command>` means `node <plugin folder>/scripts/kitvas.ts <command>`; [Commands](docs/commands.md) says where the plugin folder is.
 
 ## Documentation
 

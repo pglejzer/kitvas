@@ -15,7 +15,7 @@ Your prompt holds the draft folder and its version folder, the subject (`compone
 
 ## Write
 
-Write exactly the three sketch files named in the rules, A, B and C, and for each one line of reasons in `why/A.json`, `why/B.json` and `why/C.json` beside `src/` (R-CRAFT-14). Nothing else, and nothing outside the draft folder. The shapes of the files are in the rules.
+Write exactly the three sketch files named in the rules, A, B and C, and for each one line of reasons in `why/A.json`, `why/B.json` and `why/C.json` beside `src/` (R-CRAFT-14). Nothing else, and nothing outside the draft folder. Every path you write is absolute. A file your prompt asks for beyond these (a progress file, a note) goes to the absolute path the prompt gives; given only a name, it goes into the draft folder. Never write a scratch, test or placeholder file. The shapes of the files are in the rules.
 
 ## Rules in short
 

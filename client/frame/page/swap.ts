@@ -20,7 +20,7 @@ import { isRecord } from '../../../src/shared/values/guards.ts';
 import type { DraftOption, OptionChoice } from '../../../src/shared/values/options.ts';
 import type { Scroll, SwapStep } from '../../channel/protocol.ts';
 import { idle } from './busy.ts';
-import type { ThemeAttributes } from './theme-body.ts';
+import type { ThemeAttributes } from './theme-attributes.ts';
 
 /** A draft rendered into `#root` by one bundle's own React. */
 export type Mounted = {
@@ -35,7 +35,7 @@ export type Bundle = {
   states: string[];
   /** The version's options; `[]` for none. */
   options: DraftOption[];
-  /** What each theme sets on the body (ADR 0083); left out by a build that has no such theme. */
+  /** What each theme sets on the root and the body (ADR 0114); left out by a build with none. */
   themes?: ThemeAttributes;
   initial: string;
   /** Makes a fresh root on `#root`. */

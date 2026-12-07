@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { PLUGIN_ROOT } from '../../src/shared/env/paths.ts';
 import {
   collectSources,
+  compileBackViolations,
+  compileViolations,
   figmaClientViolations,
   readImports,
   violations,
@@ -109,7 +111,55 @@ test('client/figma imports only client/figma and no package', () => {
   assert.match(found, /node:path: client\/figma imports no package/);
 });
 
+test('src/compile imports only src/compile and no package', () => {
+  const read = (path: string, text: string) => readImports(PLUGIN_ROOT, path, text);
+  const good = [
+    read(
+      'src/compile/app/compile.ts',
+      "import { describeIr } from '../domain/back/describe.ts';\n",
+    ),
+    read('src/compile/ports/source.ts', "import type * as Angular from '@angular/compiler';\n"),
+  ];
+  assert.deepEqual(compileViolations(good), []);
+  const bad = [
+    read('src/compile/app/compile.ts', "import { loadDep } from '../../shared/index.ts';\n"),
+    read(
+      'src/compile/domain/front/template.ts',
+      "import { parseTemplate } from '@angular/compiler';\n",
+    ),
+    read('src/compile/domain/back/view.ts', "import { join } from 'node:path';\n"),
+  ];
+  const found = compileViolations(bad).join('\n');
+  assert.match(found, /src\/shared\/index\.ts: src\/compile imports only src\/compile/);
+  assert.match(found, /@angular\/compiler: src\/compile imports no package/);
+  assert.match(found, /node:path: src\/compile imports no package/);
+});
+
+test("the compiler's back end imports nothing from a front end, not even a type", () => {
+  const read = (path: string, text: string) => readImports(PLUGIN_ROOT, path, text);
+  const good = [
+    read('src/compile/domain/back/view.ts', "import type { IrNode } from '../ir.ts';\n"),
+    read(
+      'src/compile/domain/front/angular/front.ts',
+      "import { describe } from '../../back/describe.ts';\n",
+    ),
+  ];
+  assert.deepEqual(compileBackViolations(good), []);
+  const bad = [
+    read(
+      'src/compile/domain/back/view.ts',
+      "import type { Read } from '../front/angular/read.ts';\n",
+    ),
+  ];
+  assert.match(
+    compileBackViolations(bad).join('\n'),
+    /back\/view\.ts -> src\/compile\/domain\/front\/angular\/read\.ts: the compiler's back end imports no front end/,
+  );
+});
+
 test('the real source tree follows the rules', () => {
   assert.deepEqual(violations(collectSources(PLUGIN_ROOT)), []);
   assert.deepEqual(figmaClientViolations(collectSources(PLUGIN_ROOT, 'client/figma')), []);
+  assert.deepEqual(compileViolations(collectSources(PLUGIN_ROOT, 'src/compile')), []);
+  assert.deepEqual(compileBackViolations(collectSources(PLUGIN_ROOT, 'src/compile')), []);
 });

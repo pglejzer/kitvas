@@ -1,0 +1,99 @@
+// The framework's few objects a carried class reads, on the kit's class runtime
+// (`back/carried/runtime.ts`): the text of `components/carried/framework.js`. A carried module takes
+// each by its framework name from there; any other export of the framework is not carried.
+
+/** Each export of the framework the runtime stands in for, by its name: the runtime's name. */
+const STAND_INS: Record<string, string> = {
+  inject: 'reach',
+  signal: 'cell',
+  isSignal: 'isSignal',
+  computed: 'derived',
+  linkedSignal: 'linked',
+  contentChild: 'unfound',
+  viewChild: 'unfound',
+  input: 'given',
+  model: 'twoWay',
+  output: 'sender',
+  effect: 'after',
+  untracked: 'unwatched',
+  EventEmitter: 'Emitter',
+  QueryList: 'Found',
+  InjectionToken: 'Token',
+  Injector: 'INJECTOR',
+  ElementRef: 'HOST',
+  ChangeDetectorRef: 'REDRAW',
+  HOST_TAG_NAME: 'TAG',
+  DOCUMENT: 'PAGE',
+  TemplateRef: 'TEMPLATE',
+  ViewContainerRef: 'PLACE',
+  booleanAttribute: 'flag',
+  numberAttribute: 'count',
+};
+
+/**
+ * The hooks the framework calls, by when: once its inputs change, as it starts (before its first
+ * drawing), at each check of it (once it has started, then before each later drawing), once it and
+ * its content are drawn (its view's check after its view starts), and as it ends.
+ */
+export const HOOKS = {
+  changes: 'ngOnChanges',
+  start: ['ngOnInit', 'ngAfterContentInit'],
+  check: 'ngDoCheck',
+  shown: ['ngAfterContentChecked', 'ngAfterViewInit', 'ngAfterViewChecked'],
+  end: 'ngOnDestroy',
+};
+
+/**
+ * The framework's values a class reads at their defaults (its platform a browser), its zone, which runs what it is given at
+ * once, inside it or outside, its renderer, asked for or made by its factory, whose listener is the
+ * element's own (the window's, the page's or its body's by those names) with the options it is
+ * given and which makes, writes on and puts elements in the page as the page's own methods do,
+ * what runs after
+ * the next drawing (a function, or its phases in order, each given what the one before returned)
+ * once the drawing is done, a throw ending only that work as the framework's does, an effect after
+ * drawing run so once the class's effects have run, a function
+ * that only passes on, a forward reference, worked out where it is read, and its differs of a list,
+ * whose differ reports no change: a copy draws its parts from what it is given, never by its
+ * class's code from a list's changes. Its contexts of security, by their numbers: a table a module
+ * builds from them at its top is a table, not a lost value whose every read throws. Its sanitizer,
+ * whose trust methods give back the value they are given: what a page shows for trusted markup. Its
+ * platform checks, which compare the platform id they are given with theirs: a page is the browser.
+ */
+const OWN = [
+  "export const APP_ID = new Token('APP_ID', { factory: () => 'ng' });",
+  "export const LOCALE_ID = new Token('LOCALE_ID', { factory: () => 'en-US' });",
+  "export const PLATFORM_ID = new Token('PLATFORM_ID', { factory: () => 'browser' });",
+  "export const NgZone = new Token('NgZone', { factory: () => ({ run: (work) => work(), runOutsideAngular: (work) => work() }) });",
+  "export const Renderer2 = new Token('Renderer2', { factory: () => ({ listen: (target, name, heard, options) => { const at = { window, document, body: document.body }[target] ?? target; at.addEventListener(name, heard, options); return () => at.removeEventListener(name, heard, options); }, createElement: (name, space) => (space ? document.createElementNS(space === 'svg' ? 'http://www.w3.org/2000/svg' : space, name) : document.createElement(name)), createText: (value) => document.createTextNode(value), createComment: (value) => document.createComment(value), appendChild: (parent, child) => parent.appendChild(child), insertBefore: (parent, child, before) => parent.insertBefore(child, before), removeChild: (parent, child) => child.remove(), parentNode: (node) => node.parentNode, nextSibling: (node) => node.nextSibling, setAttribute: (element, name, value) => element.setAttribute(name, value), removeAttribute: (element, name) => element.removeAttribute(name), addClass: (element, name) => element.classList.add(name), removeClass: (element, name) => element.classList.remove(name), setStyle: (element, name, value, flags) => { if (flags) element.style.setProperty(name, value, flags & 1 ? 'important' : ''); else element.style[name] = value; }, removeStyle: (element, name) => element.style.removeProperty(name), setProperty: (element, name, value) => { element[name] = value; }, setValue: (node, value) => { node.nodeValue = value; } }) });",
+  "export const RendererFactory2 = new Token('RendererFactory2', { factory: () => ({ createRenderer: () => Renderer2.factory() }) });",
+  "export const afterNextRender = (work) => { const later = setTimeout(() => { try { if (typeof work === 'function') return work(); let value; for (const phase of ['earlyRead', 'write', 'mixedReadWrite', 'read']) if (work[phase]) value = work[phase](value); } catch {} }, 0); return { destroy: () => clearTimeout(later) }; };",
+  'export const afterRenderEffect = (work) => after(() => afterNextRender(work));',
+  'export const makeEnvironmentProviders = (providers) => providers;',
+  'export const forwardRef = (refer) => refer();',
+  'export const SecurityContext = { NONE: 0, HTML: 1, STYLE: 2, SCRIPT: 3, URL: 4, RESOURCE_URL: 5 };',
+  "export const IterableDiffers = new Token('IterableDiffers', { factory: () => ({ find: () => ({ create: () => ({ diff: () => null }) }) }) });",
+  "export const DomSanitizer = new Token('DomSanitizer', { factory: () => Object.fromEntries(['Html', 'Style', 'Script', 'Url', 'ResourceUrl'].map((kind) => ['bypassSecurityTrust' + kind, (value) => value])) });",
+  "export const isPlatformBrowser = (id) => id === 'browser';",
+  "export const isPlatformServer = (id) => id === 'server';",
+];
+
+/** Every name of the framework `framework.js` offers. */
+export const CARRIED_NAMES = new Set([
+  ...Object.keys(STAND_INS),
+  ...OWN.map((line) => /^export const (\w+)/.exec(line)?.[1] ?? ''),
+]);
+
+/** The text of `framework.js`, which imports the runtime from `runtime`. */
+export function frameworkText(runtime: string): string {
+  const used = [...new Set([...Object.values(STAND_INS), 'Token'])].sort();
+  const offered = Object.entries(STAND_INS).map(([name, own]) => `${own} as ${name}`);
+  return [
+    "// Written by kitvas: the framework's objects a carried class reads, on the kit's runtime.",
+    `import { ${used.join(', ')} } from '${runtime}';`,
+    '',
+    `export { ${offered.join(', ')} };`,
+    ...OWN,
+    `export const hooks = ${JSON.stringify(HOOKS)};`,
+    '',
+  ].join('\n');
+}

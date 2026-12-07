@@ -32,6 +32,34 @@ test('candidates are the words of the text with a letter, unique, in order', () 
   assert.deepEqual(classCandidates('  \n\t 12 && -- '), []);
 });
 
+test('a Tailwind 4 class is also a candidate whole, with its brackets, parentheses and quotes', () => {
+  const whole = [
+    'gap-(--card-spacing)',
+    '[--card-spacing:--spacing(4)]',
+    'data-[size=default]:h-[18.4px]',
+    '[&>svg]:size-4',
+    'has-[>svg]:gap-x-2.5',
+    '**:data-[slot=icon]:ml-auto',
+    '[&_p:not(:last-child)]:mb-4',
+    "[&_svg:not([class*='size-'])]:size-4",
+    'translate-x-[calc(100%-2px)]',
+  ];
+  const found = classCandidates(`<div className="flex ${whole.join(' ')}" data-slot="card" />`);
+  for (const name of whole) assert.ok(found.includes(name), name);
+  // The word split is kept: its words come first, and code around the classes adds no word.
+  assert.deepEqual(found.slice(0, 4), ['div', 'className', 'flex', 'gap-']);
+  assert.ok(!found.some((word) => word.startsWith('className') && word !== 'className'));
+  assert.ok(!found.includes('data-slot=') && !found.includes('<div'));
+  assert.deepEqual(classCandidates('cn("p-4", (x) => x[0]) a=b'), [
+    'cn',
+    'p-4',
+    'x',
+    'x[0]',
+    'a',
+    'b',
+  ]);
+});
+
 test('files are read in order until a limit, a file that cannot be read is skipped', () => {
   const texts: Record<string, string> = { a: 'p-4 flex', b: 'm-2 gap-1', c: 'grid' };
   const read = (file: string): string | undefined => texts[file];

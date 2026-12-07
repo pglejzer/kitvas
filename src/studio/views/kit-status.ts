@@ -23,7 +23,13 @@ export function sourceLine(source: KitSource): { key: string; params: Record<str
     case 'images':
       return { key: 'studio.kit.source.images', params: {} };
     case 'code':
-      return { key: 'studio.kit.source.code', params: { path: source.path } };
+      // A compiled package reads as the package it came from.
+      return source.package === undefined
+        ? { key: 'studio.kit.source.code', params: { path: source.path ?? '' } }
+        : {
+            key: 'studio.kit.source.npm',
+            params: { name: source.package, version: source.version ?? '' },
+          };
   }
 }
 
@@ -43,7 +49,7 @@ export function sourceNoun(t: Translate, source: KitSource): string {
     case 'images':
       return t('studio.added.source.images');
     case 'code':
-      return source.path;
+      return source.package ?? source.path ?? '';
   }
 }
 
@@ -66,7 +72,7 @@ export function lookView(file: VerifyFile | undefined, hash: string): LookView {
 }
 
 /** How a component of a `code` kit was compared with the project it was written from. */
-export type CompareLevel = 'app' | 'code' | 'read';
+export type CompareLevel = 'app' | 'package' | 'code' | 'read';
 /** Why a component is only `read`: nothing to compare with, styles not compiled, styles not readable. */
 export type ReadReason = 'none' | 'notDrawn' | 'partial';
 export type ComparedEntry = {
@@ -121,7 +127,7 @@ export function codeView(input: {
   const byName = new Map((compared ?? []).map((entry) => [entry.component, entry]));
   const levels: Record<string, CompareLevel> = {};
   const reasons: Record<string, ReadReason> = {};
-  const counts: Record<CompareLevel, number> = { app: 0, code: 0, read: 0 };
+  const counts: Record<CompareLevel, number> = { app: 0, package: 0, code: 0, read: 0 };
   if (compared !== undefined) {
     for (const name of input.components) {
       const level = byName.get(name)?.level ?? 'read';

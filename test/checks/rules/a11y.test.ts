@@ -11,7 +11,7 @@ import {
   VISIT_RULES,
   type VisitInput,
 } from '../../../src/checks/index.ts';
-import { node, page, visit } from './facts.ts';
+import { node, page, text, visit } from './facts.ts';
 
 function run(id: string, input: VisitInput): RawFinding[] {
   const rule = VISIT_RULES.find((entry) => entry.id === id);
@@ -48,6 +48,9 @@ function field(part: Partial<FieldFacts> = {}): FieldFacts {
     groupName: '',
     form: -1,
     mark: null,
+    unreachable: false,
+    inRow: false,
+    groupLabelBox: null,
     ...part,
   };
 }
@@ -150,9 +153,9 @@ test('reflow reports at most the cap', () => {
   assert.equal(run('a11y/reflow', visit(facts)).length, A11Y_REFLOW.thresholds.cap);
 });
 
-test('text-spacing reports clipped and overlapping nodes once each', () => {
+test('text-spacing reports each clipped node once, and nothing for a clean or missing pass', () => {
   const facts = page([node({ ks: 'a' }), node({ ks: 'b' })], {
-    spacing: { clipped: [0], overlapping: [0, 1] },
+    spacing: { clipped: [0, 1, 0], overlapping: [] },
   });
   assert.deepEqual(brief(run('a11y/text-spacing', visit(facts))), [
     {
@@ -276,6 +279,27 @@ test('control-contrast is fix without a visible label and review with one', () =
   assert.equal(run('a11y/control-contrast', visit(labeled))[0]?.severity, 'review');
 });
 
+test('control-contrast reads an edge the wrapper of one field draws around it, as a notched outline', () => {
+  // A form field: the wrapper holds the input's box and three outline pieces beside it.
+  const outlined = (colour: string, second = false) =>
+    page([
+      node(),
+      node({ ks: 'wrap', parent: 0 }),
+      node({ ks: 'infix', parent: 1 }),
+      node({ ks: 'f', tag: 'input', parent: 2, field: field({ label: 'none' }) }),
+      node({ parent: 1, style: { border: [1, 0, 1, 1], borderColor: colour } }),
+      node({ parent: 1, style: { border: [1, 0, 1, 0], borderColor: colour } }),
+      node({ parent: 1, style: { border: [1, 1, 1, 0], borderColor: colour } }),
+      ...(second
+        ? [node({ ks: 'g', tag: 'input', parent: 1, field: field({ label: 'none' }) })]
+        : []),
+    ]);
+  assert.deepEqual(run('a11y/control-contrast', visit(outlined('#79747eff'))), []);
+  // A faint outline is still a finding; so is a wrapper that holds two fields: its lines are no one's.
+  assert.equal(run('a11y/control-contrast', visit(outlined('#e0e0e0ff'))).length, 1);
+  assert.equal(run('a11y/control-contrast', visit(outlined('#79747eff', true))).length, 2);
+});
+
 test('control-contrast stays silent for a dark border or a strong fill', () => {
   const border = page([
     node(),
@@ -380,13 +404,31 @@ test('focus-contrast reports a custom ring under 3:1, not the default ring', () 
   assert.deepEqual(run('a11y/focus-contrast', visit(none)), []);
 });
 
+test('focus-contrast names the ring, the ground and their ratio in its hint', () => {
+  const low = page([node({ ks: 'a' })], {
+    focus: [stop({ node: 0, ring: '#999999ff', ringGround: '#ffffffff' })],
+  });
+  const [found] = run('a11y/focus-contrast', visit(low));
+  assert.equal(found?.severity, 'fix');
+  const params = found?.hint.params;
+  // Colours without their alpha pair, the ratio to one decimal, as `a11y/state-contrast` writes it.
+  assert.equal(params?.ring, '#999999');
+  assert.equal(params?.ground, '#ffffff');
+  assert.equal(params?.ratio, '2.8');
+  assert.equal(params?.min, 3);
+  const clear = page([node({ ks: 'a' })], {
+    focus: [stop({ node: 0, ring: '#0969daff', ringGround: '#f6f8faff' })],
+  });
+  assert.deepEqual(run('a11y/focus-contrast', visit(clear)), []);
+});
+
 test('contrast-unsure reports each entry, page-level when the node is -1', () => {
   const facts = page([node({ ks: 'a' })]);
   const input = visit(facts, {
     report: {
       contrastUnsure: [
-        { node: 0, element: 'a' },
-        { node: -1, element: null },
+        { node: 0, element: 'a', reason: 'bgImage' },
+        { node: -1, element: null, reason: '' },
       ],
     },
   });
@@ -409,14 +451,33 @@ test('contrast-unsure skips text a sideways scroller cuts off, and keeps the res
   const input = visit(page(nodes), {
     report: {
       contrastUnsure: [
-        { node: 1, element: 'b' },
-        { node: 2, element: 'c' },
+        { node: 1, element: 'b', reason: 'bgImage' },
+        { node: 2, element: 'c', reason: 'bgImage' },
       ],
     },
   });
   assert.deepEqual(
     run('a11y/contrast-unsure', input).map((f) => f.element),
     ['c'],
+  );
+});
+
+test('contrast-unsure names a symbol the check cannot measure; the ground reasons keep their message', () => {
+  const facts = page([node({ ks: 'a' }), node({ ks: 'b' })]);
+  const input = visit(facts, {
+    report: {
+      contrastUnsure: [
+        { node: 0, element: 'a', reason: 'nonBmp' },
+        { node: 1, element: 'b', reason: 'bgImage' },
+      ],
+    },
+  });
+  assert.deepEqual(
+    run('a11y/contrast-unsure', input).map((f) => [f.element, f.message.key]),
+    [
+      ['a', 'checkRule.a11yContrastUnsureSymbol'],
+      ['b', 'checkRule.a11yContrastUnsure'],
+    ],
   );
 });
 
@@ -566,4 +627,93 @@ test('autocomplete reports a user field with none, matching type, name and label
 test('autocomplete skips a field inside a search landmark', () => {
   const facts = page([node({ landmark: 'search', field: field({ name: 'name' }) })]);
   assert.deepEqual(run('a11y/autocomplete', visit(facts)), []);
+});
+
+test('autocomplete skips the types that take no text: a radio or a checkbox labelled "Phone"', () => {
+  for (const type of ['radio', 'checkbox', 'file', 'range', 'color']) {
+    const facts = page([node({ ks: 'p', field: field({ type, labelText: 'Phone' }) })]);
+    assert.deepEqual(run('a11y/autocomplete', visit(facts)), [], type);
+  }
+});
+
+test('twin: autocomplete still reports a text field labelled "Phone" with no autocomplete', () => {
+  const facts = page([node({ ks: 'p', field: field({ type: 'text', labelText: 'Phone' }) })]);
+  assert.deepEqual(
+    run('a11y/autocomplete', visit(facts)).map((f) => f.element),
+    ['p'],
+  );
+});
+
+test('focus-hidden: a stop that is the scrolling pane itself is not hidden', () => {
+  for (const covered of ['fully', 'partly'] as const) {
+    for (const style of [{ overflowY: 'auto' }, { overflowX: 'scroll' }]) {
+      const facts = page([node({ ks: 'pane', style })], {
+        focus: [stop({ node: 0, covered })],
+      });
+      assert.deepEqual(run('a11y/focus-hidden', visit(facts)), [], covered);
+    }
+  }
+});
+
+test('twin: focus-hidden still reports a stop under a sticky bar, a link in a scrolling pane included', () => {
+  const facts = page(
+    [
+      node({ ks: 'page' }),
+      node({ ks: 'bar', parent: 0, style: { position: 'sticky' } }),
+      node({ ks: 'stop', parent: 0 }),
+      node({ ks: 'open', parent: 0, style: { overflowY: 'hidden' } }),
+      node({ ks: 'inner', parent: 3 }),
+      node({ ks: 'pane', parent: 0, style: { overflowY: 'auto' } }),
+      node({ ks: 'link', tag: 'a', parent: 5 }),
+    ],
+    {
+      focus: [
+        stop({ node: 2, covered: 'fully' }),
+        stop({ node: 4, covered: 'partly' }),
+        stop({ node: 6, covered: 'fully' }),
+      ],
+    },
+  );
+  assert.deepEqual(
+    run('a11y/focus-hidden', visit(facts)).map((f) => [f.element, f.severity]),
+    [
+      ['stop', 'fix'],
+      ['inner', 'review'],
+      ['link', 'fix'],
+    ],
+  );
+});
+
+const PARAGRAPHS = [
+  node({ ks: 'root', tag: 'div' }),
+  node({ ks: 'a', tag: 'p', parent: 0, text: text('Opening hours') }),
+  node({ ks: 'b', tag: 'p', parent: 0, text: text('Closing time') }),
+];
+
+test('text-spacing reports a pair of overlapping texts once, on its second node, naming both', () => {
+  const facts = page(PARAGRAPHS, { spacing: { clipped: [], overlapping: [[1, 2]] } });
+  const found = run('a11y/text-spacing', visit(facts));
+  assert.deepEqual(
+    found.map((f) => f.element),
+    ['b'],
+  );
+  const said = JSON.stringify(found[0]?.message);
+  assert.ok(said.includes('Opening hours') && said.includes('Closing time'), said);
+});
+
+test('text-spacing never reports the page root: a pair that starts at the root lands on the other node', () => {
+  const facts = page(PARAGRAPHS, { spacing: { clipped: [], overlapping: [[0, 2]] } });
+  assert.deepEqual(
+    run('a11y/text-spacing', visit(facts)).map((f) => f.element),
+    ['b'],
+  );
+});
+
+test('twin: text-spacing still reports a clipped paragraph, not its root', () => {
+  const facts = page(PARAGRAPHS, { spacing: { clipped: [1], overlapping: [] } });
+  const found = run('a11y/text-spacing', visit(facts));
+  assert.deepEqual(
+    found.map((f) => [f.element, f.severity]),
+    [['a', 'fix']],
+  );
 });

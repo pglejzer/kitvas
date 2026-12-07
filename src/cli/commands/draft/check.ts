@@ -6,6 +6,7 @@ import {
   CHECKS,
   type ChecksReport,
   DEEP_VIEWPORTS,
+  type FixLog,
   runChecks,
   type TypeChecker,
 } from '../../../checks/index.ts';
@@ -14,8 +15,15 @@ import { type Command, defineCommand } from '../../registry.ts';
 import type { BuildDeps } from './build.ts';
 import { openDrafts, slugAt } from './draft.ts';
 
-/** `types` and `browser` are called once per run, like `render`. Without `browser`, a11y, ui, ux and runtime are skipped. */
-export type CheckCommandDeps = BuildDeps & { types(): TypeChecker; browser?(): Browser };
+/**
+ * `types` and `browser` are called once per run, like `render`. Without `browser`, a11y, ui, ux
+ * and runtime are skipped. `fixLog` is the log of fixes of the project at `cwd` (ADR 0110).
+ */
+export type CheckCommandDeps = BuildDeps & {
+  types(): TypeChecker;
+  browser?(): Browser;
+  fixLog?(cwd: string): FixLog;
+};
 
 const INDENT = '          ';
 const indent = (text: string): string =>
@@ -35,7 +43,13 @@ export function createCheckCommand(deps: CheckCommandDeps): Command {
       try {
         const render = { drafts, kits: deps.kits, ...tools };
         const browser = deps.browser?.();
-        const options = { render, types: deps.types(), t: ctx.t, ...(browser ? { browser } : {}) };
+        const options = {
+          render,
+          types: deps.types(),
+          t: ctx.t,
+          ...(browser ? { browser } : {}),
+          fixLog: deps.fixLog?.(ctx.cwd),
+        };
         // An option beats the project's decisions (`check: deep`), which beat the default.
         const deep =
           ctx.flags.deep || loadSettings({ home: ctx.home, cwd: ctx.cwd }).check === 'deep';

@@ -5,8 +5,9 @@ import { extname, join, sep } from 'node:path';
 import { PREVIEWS_DIR } from '../../checks/index.ts';
 
 /**
- * Folders of `build/` that a prototype page loads from, and `shots`, the full check's screenshots
- * the editor's Versions list shows as thumbnails (plan 18f): PNG files only, below the same key.
+ * Folders of `build/` that a prototype page loads from, and `shots`, which holds the full check's
+ * PNG screenshots (the editor's Versions list shows them as thumbnails, plan 18f) and the start
+ * page's WebP picture, below the same key.
  */
 export const FRAME_DIRS = ['html', 'js', 'css', 'img', 'shots'] as const;
 

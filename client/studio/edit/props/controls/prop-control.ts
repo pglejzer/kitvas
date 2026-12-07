@@ -12,17 +12,19 @@ export type WrittenProp = Inspect['props'][number];
 
 /** What the panel knows of a prop: the catalog's type and values, and what the tag writes. */
 export type PropFacts = {
-  /** `enum`, `boolean`, `string`, `number` from the catalog, else the written literal's kind. */
+  /** `enum`, `union`, `boolean`, `string`, `number` from the catalog, else the written literal's kind. */
   type: string;
-  /** An enum's values, in the catalog's order. */
+  /** An enum's or union's values, in the catalog's order. */
   values?: readonly string[] | undefined;
+  /** An enum that takes any other value of its kind too. */
+  open?: boolean | undefined;
   /** The prop as the tag writes it; left out when the tag does not write it. */
   written?: WrittenProp | undefined;
 };
 
 export type PropControl =
-  | { kind: 'chips'; options: string[] }
-  | { kind: 'list'; options: string[] }
+  | { kind: 'chips'; options: string[]; free?: true }
+  | { kind: 'list'; options: string[]; free?: true }
   | { kind: 'switch' }
   | { kind: 'field'; type: 'string' | 'number' }
   | { kind: 'code'; text: string }
@@ -31,10 +33,14 @@ export type PropControl =
 /** The control of one prop. An expression wins over the type: code is never edited here. */
 export function controlOf(prop: PropFacts): PropControl {
   if (prop.written?.kind === 'expr') return { kind: 'code', text: prop.written.source.trim() };
-  if (prop.type === 'enum') {
+  if (prop.type === 'enum' || prop.type === 'union') {
     const options = [...(prop.values ?? [])];
     if (options.length === 0) return { kind: 'static' };
-    return options.length <= MAX_CHIPS ? { kind: 'chips', options } : { kind: 'list', options };
+    const kind = options.length <= MAX_CHIPS ? 'chips' : 'list';
+    // A union or an open enum takes any other value too: the values are choices, not all there is.
+    return prop.type === 'union' || prop.open === true
+      ? { kind, options, free: true }
+      : { kind, options };
   }
   if (prop.type === 'boolean') return { kind: 'switch' };
   if (prop.type === 'string' || prop.type === 'number') return { kind: 'field', type: prop.type };

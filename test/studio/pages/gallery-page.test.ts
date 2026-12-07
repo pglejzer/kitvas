@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { readdirSync, utimesSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { ChecksFile } from '../../../src/checks/index.ts';
 import {
+  addVersion,
   createDraft,
   type DraftStore,
   deleteDraft,
@@ -41,6 +44,13 @@ const build = (store: DraftStore, slug = 'shop'): void =>
 const check = (store: DraftStore, file: ChecksFile): void =>
   store.writeText(file.slug, `v${file.version}/build/json/checks.json`, serializeJson(file));
 
+/** A card picture written into a version, as the full check would leave it. */
+const picture = (store: DraftStore, slug = 'shop', version = 1): void =>
+  store.writeText(slug, `v${version}/build/shots/card.webp`, 'RIFF');
+
+/** How many times `needle` is in `text`. */
+const count = (text: string, needle: string): number => text.split(needle).length - 1;
+
 /** The page's main element, so the hidden paused view's own heading is not counted. */
 const mainOf = (text: string): string => /<main[\s\S]*<\/main>/.exec(text)?.[0] ?? '';
 
@@ -60,7 +70,7 @@ test('the dot beside a status says what its words say, and stays grey before the
   assert.equal(dotOf({ kind: 'checked', fix: 0, review: 0 }), 'good');
 });
 
-test('a card is a link, a live thumbnail, the version and a status with its dot', () => {
+test('a card is a link, a picture, the version and a status with its dot', () => {
   const { store } = shopDraft();
   createDraft(store, { slug: 'evil', title: '<script>alert(1)</script>', kit: TINY, now: NOW });
   let text = home(store);
@@ -72,11 +82,11 @@ test('a card is a link, a live thumbnail, the version and a status with its dot'
   assert.ok(!text.includes('<script>alert'));
   assert.ok(!text.includes('<iframe'));
   build(store);
+  picture(store);
   text = home(store);
-  assert.ok(
-    text.includes(
-      '<div class="gallery-thumb" inert><iframe src="http://127.0.0.1:5001/f/k3y/shop/v1/html/index.html?state=filled" sandbox="allow-scripts"',
-    ),
+  assert.match(
+    text,
+    /<div class="gallery-thumb"><img class="gallery-picture" src="http:\/\/127\.0\.0\.1:5001\/f\/k3y\/shop\/v1\/shots\/card\.webp\?t=\d+" alt="" width="640" height="525" loading="lazy" decoding="async"><\/div>/,
   );
   assert.ok(text.includes('<span class="k-quiet">Not checked</span>'));
   check(store, checksOf([finding()]));
@@ -332,75 +342,154 @@ test('a draft that cannot be read has no link, and a page with no drafts has no 
 
 const GHOST = { id: 'ghost', version: '2.1.0', hash: 'b'.repeat(64) };
 
-/** The group sections of a page, in order, each as its markup. */
-const groupsOf = (text: string): string[] =>
-  [...mainOf(text).matchAll(/<section class="gallery-group"[\s\S]*?<\/section>/g)].map(
-    (found) => found[0],
-  );
+/** A project with a draft of the project's kit (`shop`, newest) and one of a kit that is gone. */
+function twoKits(): DraftStore {
+  const { store, root } = tempDrafts();
+  createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: NOW });
+  const old = new Date('2026-11-01T00:00:00Z');
+  createDraft(store, { slug: 'old-ghost', title: 'Old ghost', kit: GHOST, now: old });
+  // A draft's change time is also its newest source file's, so the old draft's files are made old.
+  const src = join(root, 'old-ghost', 'v1', 'src');
+  for (const entry of readdirSync(src, { recursive: true, withFileTypes: true })) {
+    if (entry.isFile()) utimesSync(join(entry.parentPath, entry.name), old, old);
+  }
+  return store;
+}
 
-test('the drafts stand in a group a kit, with its name, version and count, even for one kit', () => {
+/** The kit menu of a page; empty when there is none. */
+const menuOf = (text: string): string =>
+  /<details class="bar-menu gallery-kits">[\s\S]*?<\/details>/.exec(text)?.[0] ?? '';
+
+test('the drafts stand in one grid, newest first, with no group headings', () => {
+  const store = twoKits();
+  const text = home(store);
+  assert.equal(count(text, '<ul class="gallery-grid"'), 1);
+  assert.doesNotMatch(text, /gallery-group/);
+  assert.ok(at(text, 'href="/drafts/shop"') < at(text, 'href="/drafts/old-ghost"'));
+});
+
+test('the start page holds no iframe', () => {
   const { store } = shopDraft();
-  createDraft(store, { slug: 'second', title: 'Second', kit: TINY, now: NOW });
-  const groups = groupsOf(home(store));
-  assert.equal(groups.length, 1);
-  const only = groups[0] ?? '';
-  assert.ok(only.includes('<h3 id="gallery-group-0">Tiny</h3>'));
-  assert.ok(only.includes('<span class="gallery-group-version k-meta">v1.0.0</span>'));
-  assert.ok(only.includes('<span class="k-count" data-group-count>2</span>'));
-  assert.ok(only.includes('href="/drafts/shop"') && only.includes('href="/drafts/second"'));
-  assert.ok(!only.includes('Not in this project'));
+  build(store);
+  picture(store);
+  assert.doesNotMatch(home(store), /<iframe/);
 });
 
-test('the project kit has the first group, and a kit that is gone is named by its id with a note', () => {
-  const { store } = tempDrafts();
-  const older = new Date('2097-01-01T00:00:00Z');
-  const newer = new Date('2098-01-01T00:00:00Z');
-  createDraft(store, { slug: 'old-tiny', title: 'Old tiny', kit: TINY, now: older });
-  createDraft(store, { slug: 'newer-ghost', title: 'Newer ghost', kit: GHOST, now: newer });
-  const groups = groupsOf(home(store, { now: newer }));
-  assert.equal(groups.length, 2);
-  assert.ok((groups[0] ?? '').includes('>Tiny</h3>'), 'the project kit first, though older');
-  const ghost = groups[1] ?? '';
-  assert.ok(ghost.includes('>ghost</h3>'));
-  assert.ok(ghost.includes('v2.1.0'));
-  assert.ok(ghost.includes('<span class="gallery-group-note k-meta">Not in this project</span>'));
-  assert.ok(ghost.includes('href="/drafts/newer-ghost"'));
+test('a checked latest version shows its picture, lazily, with its time in the address', () => {
+  const { store } = shopDraft();
+  build(store);
+  picture(store);
+  assert.match(
+    home(store),
+    /<img class="gallery-picture" src="http:\/\/[^"]+\/f\/[^/]+\/shop\/v1\/shots\/card\.webp\?t=\d+" alt="" width="640" height="525" loading="lazy" decoding="async">/,
+  );
 });
 
-test('a draft that cannot be read stands in the last group', () => {
+test("a version with no picture shows the placeholder, and an older version's picture is never used", () => {
+  const { store } = shopDraft();
+  build(store);
+  picture(store);
+  const none =
+    '<div class="gallery-thumb" data-empty><p class="gallery-nopicture k-quiet">No picture yet: it comes with the next check.</p></div>';
+  assert.ok(!home(store).includes(none));
+  addVersion(store, 'shop', NOW);
+  store.writeText('shop', 'v2/build/html/index.html', '<!doctype html>');
+  const text = home(store);
+  assert.ok(text.includes(none), 'v2 has no picture');
+  assert.doesNotMatch(text, /gallery-picture/);
+});
+
+test('a draft that cannot be read shows an empty box with no words, and no kit link', () => {
   const { store } = shopDraft();
   store.writeText('aaa-bad', 'draft.json', '{ "schemaVersion": 2 }');
-  const groups = groupsOf(home(store));
-  assert.equal(groups.length, 2);
-  assert.ok((groups[1] ?? '').includes('Kit unknown'));
-  assert.ok((groups[1] ?? '').includes('<h3>aaa-bad</h3>'));
-});
-
-test('the filter leaves out a group with no card under it, and the totals stay', () => {
-  const { store } = shopDraft();
-  createDraft(store, { slug: 'calm-ghost', title: 'Calm ghost', kit: GHOST, now: NOW });
-  build(store);
-  build(store, 'calm-ghost');
-  check(store, checksOf([finding()]));
-  check(store, checksOf([], { slug: 'calm-ghost' }));
-  const all = home(store);
-  assert.equal(groupsOf(all).length, 2);
-  const attention = home(store, { query: 'show=attention' });
-  const groups = groupsOf(attention);
-  assert.equal(groups.length, 1);
-  assert.ok((groups[0] ?? '').includes('href="/drafts/shop"'));
-  assert.ok(attention.includes('>All 2</a>'));
-  assert.ok(attention.includes('>Needs attention 1</a>'));
-  assert.ok(!(groups[0] ?? '').includes('data-fold'), 'only the All view folds');
-});
-
-test('each group folds on its own in the All view', () => {
-  const { store } = shopDraft();
-  createDraft(store, { slug: 'ghost-one', title: 'Ghost one', kit: GHOST, now: NOW });
   const text = home(store);
-  assert.equal(text.match(/<ul class="gallery-grid" data-fold role="list">/g)?.length, 2);
-  assert.equal(text.match(/data-fold-toggle/g)?.length, 2);
-  assert.ok(text.includes('data-text-all="Show all 1 drafts"'));
+  assert.ok(text.includes('<div class="gallery-thumb" data-empty></div>'));
+  const bad = text.slice(at(text, '<h3>aaa-bad</h3>'));
+  assert.ok(!bad.slice(0, bad.indexOf('</li>')).includes('gallery-kit'));
+});
+
+test('each card names its kit as a link to that kit', () => {
+  const { store } = shopDraft();
+  assert.ok(
+    home(store).includes(
+      '<a class="gallery-kit" href="/?kit=tiny" title="Show the drafts made with Tiny">Tiny</a>',
+    ),
+  );
+});
+
+test('the kit menu shows with two kits or more, the chosen one current, counts beside each', () => {
+  const store = twoKits();
+  const all = menuOf(home(store));
+  assert.ok(all.includes('<summary class="k-btn">Kit: All kits<svg'));
+  assert.ok(all.includes('aria-label="Which kit"'));
+  assert.ok(
+    all.includes(
+      '<a class="k-menu-item" href="/" aria-current="true"><span>All kits</span><span class="k-meta">2</span></a>',
+    ),
+  );
+  assert.ok(all.includes('href="/?kit=tiny"><span>Tiny</span><span class="k-meta">1</span>'));
+  const chosen = menuOf(home(store, { query: 'kit=tiny' }));
+  assert.ok(chosen.includes('Kit: Tiny'));
+  assert.ok(chosen.includes('href="/?kit=tiny" aria-current="true"'));
+  assert.ok(!chosen.includes('href="/" aria-current'));
+  const text = home(store);
+  assert.ok(text.indexOf('data-gallery-search') < text.indexOf('gallery-kits'));
+  assert.ok(text.indexOf('gallery-kits') < text.indexOf('<nav class="k-seg"'));
+});
+
+test('one kit only: no kit menu', () => {
+  const { store } = shopDraft();
+  createDraft(store, { slug: 'second', title: 'Second', kit: TINY, now: NOW });
+  assert.equal(menuOf(home(store)), '');
+});
+
+test('a kit in the address narrows the grid and the counts, and the block keeps the whole project', () => {
+  const store = twoKits();
+  const text = home(store, { query: 'kit=tiny' });
+  assert.ok(text.includes('href="/drafts/shop"'));
+  assert.ok(!text.includes('href="/drafts/old-ghost"'));
+  assert.ok(text.includes('<h2>Drafts<span class="k-count">1</span></h2>'));
+  assert.ok(text.includes('>All 1</a>'));
+  assert.ok(text.includes('<span>2 drafts</span>'), 'the block counts every draft');
+});
+
+test("the segments and the menu keep each other's choice", () => {
+  const store = twoKits();
+  build(store);
+  check(store, checksOf([finding()]));
+  const gone = createDraft(store, { slug: 'gone', title: 'Gone', kit: TINY, now: NOW });
+  deleteDraft(store, gone.slug, NOW);
+  const text = home(store, { query: 'show=attention&kit=tiny' });
+  assert.ok(text.includes('<a href="/?kit=tiny">All 1</a>'));
+  // The html template writes `&` in an attribute as `&amp;`.
+  assert.ok(
+    text.includes(
+      '<a href="/?show=attention&amp;kit=tiny" aria-current="true">Needs attention 1</a>',
+    ),
+  );
+  assert.ok(text.includes('<a href="/?show=deleted">'), 'Deleted drops the kit');
+  const menu = menuOf(text);
+  assert.ok(menu.includes('href="/?show=attention"><span>All kits</span>'), 'All kits keeps show');
+  assert.ok(menu.includes('href="/?show=attention&amp;kit=tiny" aria-current="true"'));
+  assert.ok(menu.includes('href="/?show=attention&amp;kit=ghost"'));
+});
+
+test('a kit that no draft names shows every draft, and the menu says All kits', () => {
+  const store = twoKits();
+  const text = home(store, { query: 'kit=nobody' });
+  assert.ok(text.includes('href="/drafts/shop"') && text.includes('href="/drafts/old-ghost"'));
+  assert.ok(menuOf(text).includes('Kit: All kits'));
+  assert.ok(text.includes('>All 2</a>'));
+});
+
+test("a kit that is gone is named by its id, with the note as the link's title", () => {
+  const text = home(twoKits());
+  assert.ok(
+    text.includes(
+      '<a class="gallery-kit" href="/?kit=ghost" title="Not in this project">ghost</a>',
+    ),
+  );
+  assert.ok(menuOf(text).includes('title="Not in this project"'));
 });
 
 test('the search field has its label, and a card carries the words the search reads', () => {

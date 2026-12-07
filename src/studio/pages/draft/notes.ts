@@ -17,9 +17,10 @@ import {
   type WaivedFinding,
 } from '../../../checks/index.ts';
 import type { Translate } from '../../../shared/index.ts';
-import type { Line } from '../../views/status.ts';
+import type { Line, Place } from '../../views/status.ts';
 import { type Html, html, trusted } from '../html.ts';
 import { icon } from '../icons/icon.ts';
+import type { ChoiceLink } from './draft-links.ts';
 
 /** What the pane knows of the check beyond its findings. */
 export type RunInput = {
@@ -34,7 +35,10 @@ export type RunInput = {
 export type NotesInput = {
   t: Translate;
   shown: Finding[];
-  elsewhere: number;
+  /** Where else findings were seen, the one with most to fix first, named by the state's label. */
+  elsewhere: (Place & { label: string })[];
+  /** The address of this page with another state and width. */
+  link: ChoiceLink;
   next: Line;
   /** Findings a waiver accepts (`checks.json`'s `waived`): listed apart, never numbered or marked. */
   waived?: readonly WaivedFinding[];
@@ -139,7 +143,12 @@ function tile(t: Translate, filter: 'fix' | 'review', count: number): Html {
 }
 
 /** The summary: the three tiles, the accepted ones as a chip, and when the check ran with its button. */
-function head(t: Translate, counts: CheckCounts, run: RunInput | undefined): Html {
+function head(
+  t: Translate,
+  counts: CheckCounts,
+  run: RunInput | undefined,
+  elsewhere: Html | '',
+): Html {
   const passed =
     run?.passed === undefined || run.passed === null
       ? ''
@@ -154,7 +163,7 @@ function head(t: Translate, counts: CheckCounts, run: RunInput | undefined): Htm
       : html`<span class="k-meta checks-ran" data-checks-ran="${run.ranAt}"></span>`;
   const again = run?.canRun === true ? runButton(t('studio.notes.run.again')) : '';
   const row = ran === '' && again === '' ? '' : html`<div class="checks-run">${ran}${again}</div>`;
-  return html`<div class="checks-head"><div class="checks-score" role="group" aria-label="${t('studio.notes.filter')}">${tile(t, 'fix', counts.fix)}${tile(t, 'review', counts.review)}${passed}</div>${accepted}${row}</div>`;
+  return html`<div class="checks-head"><div class="checks-score" role="group" aria-label="${t('studio.notes.filter')}">${tile(t, 'fix', counts.fix)}${tile(t, 'review', counts.review)}${passed}</div>${elsewhere}${accepted}${row}</div>`;
 }
 
 /** A version never checked: it says so, and the person can run the full check from here. */
@@ -163,6 +172,23 @@ function notChecked(t: Translate, label: string, run: RunInput | undefined): Htm
   const line =
     run?.canRun === true ? html`<span class="k-meta checks-ran" data-checks-ran=""></span>` : '';
   return html`<section class="checks-notes" aria-label="${label}"><div class="k-scroll"><div class="k-empty checks-empty"><p class="checks-next">${t('studio.notes.notChecked')}</p>${line}${button}</div></div></section>`;
+}
+
+/** Up to three other places findings were seen at, as links that switch the page there. */
+const MAX_PLACES = 3;
+
+function elsewhereLine({ t, elsewhere, link }: NotesInput): Html | '' {
+  if (elsewhere.length === 0) return '';
+  const links = elsewhere
+    .slice(0, MAX_PLACES)
+    .map(
+      (place) =>
+        html`<a href="${link({ state: place.state, width: place.width })}">${t('studio.notes.elsewhere.place', { label: place.label, width: place.width, fix: place.fix, review: place.review })}</a>`,
+    );
+  const rest = elsewhere.length - MAX_PLACES;
+  const more =
+    rest > 0 ? html`<span>${t('studio.notes.elsewhere.rest', { count: rest })}</span>` : '';
+  return html`<p class="k-meta checks-elsewhere"><span>${t('studio.notes.elsewhere.lead')}</span>${links}${more}</p>`;
 }
 
 export function notesSection(input: NotesInput): Html {
@@ -200,10 +226,7 @@ export function notesSection(input: NotesInput): Html {
   // Template parts run left to right, so the numbers go on from the fix group to the review group.
   const fix = group('fix');
   const review = group('review');
-  const elsewhere =
-    input.elsewhere > 0
-      ? html`<p class="k-meta checks-elsewhere">${t('studio.notes.elsewhere', { count: input.elsewhere })}</p>`
-      : '';
+  const elsewhere = elsewhereLine(input);
   const next = t(input.next.key, input.next.params);
   const counts = checkCounts(input.shown, waived);
   const label = t('studio.notes.label');
@@ -213,9 +236,9 @@ export function notesSection(input: NotesInput): Html {
   if (input.next.key === 'studio.next.build') {
     return html`<section class="checks-notes" aria-label="${label}"><div class="k-scroll"><div class="k-empty checks-empty"><p class="checks-next">${next}</p></div></div></section>`;
   }
-  const summary = head(t, counts, input.run);
+  const summary = head(t, counts, input.run, elsewhere);
   if (counts.all === 0) {
-    return html`<section class="checks-notes" aria-label="${label}">${summary}<div class="k-scroll"><div class="k-empty checks-empty">${elsewhere}<p class="checks-next">${next}</p></div></div></section>`;
+    return html`<section class="checks-notes" aria-label="${label}">${summary}<div class="k-scroll"><div class="k-empty checks-empty"><p class="checks-next">${next}</p></div></div></section>`;
   }
-  return html`<section class="checks-notes" aria-label="${label}">${summary}<div class="k-scroll"><div class="checks-list">${fix}${review}${acceptedList}${elsewhere}<p class="k-meta checks-next">${next}</p></div></div></section>`;
+  return html`<section class="checks-notes" aria-label="${label}">${summary}<div class="k-scroll"><div class="checks-list">${fix}${review}${acceptedList}<p class="k-meta checks-next">${next}</p></div></div></section>`;
 }

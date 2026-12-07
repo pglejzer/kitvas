@@ -67,7 +67,7 @@ export type StudioDeps = {
   onLog?: (line: string) => void;
   /** The idle stop's time and timers; tests pass their own. */
   idleClock?: IdleClock;
-  /** Where jobs run the CLI; by default this plugin's `bin/kitvas.ts` in the current folder. */
+  /** Where jobs run the CLI; by default this plugin's `scripts/kitvas.ts` in the current folder. */
   cli?: CliTarget;
   /** Starts the browser the check jobs share; without it each check starts its own. */
   browser?: () => Promise<SharedBrowser>;
@@ -199,7 +199,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
         }
       : deps.edit;
   const cli = deps.cli ?? {
-    bin: join(PLUGIN_ROOT, 'bin', 'kitvas.ts'),
+    bin: join(PLUGIN_ROOT, 'scripts', 'kitvas.ts'),
     cwd: process.cwd(),
     env: process.env,
   };
@@ -297,13 +297,12 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
     project: deps.project,
     key,
     port: framePort,
-    studioPort: port,
     t,
     onError,
     denied,
     memory: deps.buildMemory,
   };
-  // Handlers come only now: the security headers of each origin name the other one's port.
+  // Handlers come only now: the studio's security headers name the prototype origin's port.
   studioServer.on('request', (req, res) => {
     // Use from the request until its answer ends; never the events stream (`isUse`).
     if (isUse(req.url)) res.once('close', idle.hold());
@@ -315,7 +314,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
   frameServer.on('request', (req, res) => handleFrame(frame, req, res));
   const unreadable = t('error.REQUEST_INVALID', { detail: t('studio.bad.unreadable') });
   answerClientErrors(studioServer, () => studioHeaders(newNonce(), framePort), unreadable);
-  answerClientErrors(frameServer, () => frameHeaders(port, framePort), unreadable);
+  answerClientErrors(frameServer, () => frameHeaders(framePort), unreadable);
   return {
     url: `http://127.0.0.1:${port}`,
     port,

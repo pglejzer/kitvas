@@ -13,8 +13,18 @@ import type { IconName } from '../display/icon-paths.ts';
 import { useDismiss, useKeepInView } from '../overlay/dismiss.ts';
 
 export type MenuItem =
-  | { id: string; label: string; icon?: IconName; danger?: boolean; disabled?: boolean }
+  | {
+      id: string;
+      label: string;
+      icon?: IconName;
+      danger?: boolean;
+      disabled?: boolean;
+      /** Makes the item a link to another page. */
+      href?: string;
+    }
   | { separator: true };
+
+const ENABLED = '[role="menuitem"]:not(:disabled):not([aria-disabled="true"])';
 
 export type MenuProps = Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'onSelect'> & {
   /** The trigger's text. */
@@ -42,10 +52,8 @@ export function Menu({ label, icon, items, onSelect, className, ...rest }: MenuP
   const listId = useId();
   const flip = useKeepInView(open, list, 'start');
 
-  const enabled = (): HTMLButtonElement[] =>
-    Array.from(
-      list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
-    );
+  const enabled = (): HTMLElement[] =>
+    Array.from(list.current?.querySelectorAll<HTMLElement>(ENABLED) ?? []);
 
   useDismiss(open, root, (reason) => {
     setOpen(false);
@@ -54,14 +62,14 @@ export function Menu({ label, icon, items, onSelect, className, ...rest }: MenuP
 
   useEffect(() => {
     if (open) {
-      list.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+      list.current?.querySelector<HTMLElement>(ENABLED)?.focus();
     }
   }, [open]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const buttons = enabled();
     const focused = document.activeElement;
-    const index = focused instanceof HTMLButtonElement ? buttons.indexOf(focused) : -1;
+    const index = focused instanceof HTMLElement ? buttons.indexOf(focused) : -1;
     const target =
       event.key === 'ArrowDown'
         ? (index + 1) % buttons.length
@@ -116,6 +124,19 @@ export function Menu({ label, icon, items, onSelect, className, ...rest }: MenuP
           {keyed(items).map(({ item, key }) =>
             'separator' in item ? (
               <hr key={key} className="kit-menu__separator" />
+            ) : item.href !== undefined ? (
+              <a
+                key={key}
+                href={item.disabled ? undefined : item.href}
+                role="menuitem"
+                tabIndex={-1}
+                aria-disabled={item.disabled ? true : undefined}
+                className={cx('kit-menu__item', item.danger && 'kit-menu__item--danger')}
+                onClick={() => choose(item.id)}
+              >
+                {item.icon ? <Icon name={item.icon} /> : null}
+                <span className="kit-menu__label">{item.label}</span>
+              </a>
             ) : (
               <button
                 key={key}

@@ -54,6 +54,7 @@ function harness(parts: Record<string, unknown> = {}) {
     scan: () => Promise.reject(new Error('scan is not used here')),
     crop: () => Promise.reject(new Error('crop is not used here')),
     previews: () => Promise.reject(new Error('previews is not used here')),
+    compiler: { compile: () => Promise.reject(new Error('compile is not used here')) },
   });
   const run = (...argv: string[]) => runCli(['kit', 'merge', ...argv], [command], io);
   const last = (): unknown => JSON.parse(out.at(-1) ?? '');

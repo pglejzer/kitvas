@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { refreshRender } from '../../client/frame/refresh/refresh.ts';
 import { createEsbuildBundler } from '../../src/render/adapters/esbuild-bundler.ts';
 import { createSassPipeline } from '../../src/render/adapters/sass-pipeline.ts';
+import { readSites } from '../../src/render/domain/sites.ts';
 import type { BundleInput } from '../../src/render/index.ts';
 import { PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { JSX_RUNTIME, REFRESH_PROLOGUE } from '../helpers/draft/render.ts';
@@ -144,6 +145,58 @@ test('without a project, or in a project without React, React is the copy kitvas
     assert.deepEqual(without.errors, []);
     assert.ok(!without.js.includes('project-react-18'));
     assert.equal(without.css, '');
+  } finally {
+    await close();
+  }
+});
+
+test('a build in a folder reached through a link names its entry as in any other folder', async () => {
+  const project = tempProject([]);
+  const linked = `${project}-link`;
+  symlinkSync(project, linked, process.platform === 'win32' ? 'junction' : 'dir');
+  const { bundler, close } = tools();
+  try {
+    const built = await bundler.bundle(input(linked, 'console.log(<p>Hi</p>);\n'));
+    assert.deepEqual(built.errors, []);
+    // Failed while the entry's name climbed out of the linked folder: `../../…/entry.tsx`.
+    assert.match(built.js, /fileName: "entry\.tsx"/);
+  } finally {
+    await close();
+  }
+});
+
+test('a package that imports one the project did not install fails only where that one is used', async () => {
+  const project = tempProject([], {
+    'node_modules/lib-a/package.json':
+      '{ "name": "lib-a", "type": "module", "main": "index.js" }\n',
+    'node_modules/lib-a/index.js': [
+      "import Chart from 'not-there';",
+      "export const safe = () => 'ok';",
+      'export const needs = () => new Chart();',
+      '',
+    ].join('\n'),
+  });
+  const { bundler, close } = tools();
+  try {
+    const source = [
+      "import { safe, needs } from 'lib-a';",
+      'let thrown = null;',
+      'try { needs(); } catch (error) { thrown = error.message; }',
+      'globalThis.out = [safe(), thrown];',
+      '',
+    ].join('\n');
+    // Failed while one import nothing answers stopped the whole bundle.
+    const built = await bundler.bundle(input(project, source));
+    assert.deepEqual(built.errors, []);
+    const context: { out?: unknown } = {};
+    runInNewContext(built.js, context);
+    assert.equal(
+      JSON.stringify(context.out),
+      JSON.stringify(['ok', 'not-there is not installed in the project']),
+    );
+    // The person's own import of it stays an error.
+    const own = await bundler.bundle(input(project, "import 'not-there';\n"));
+    assert.match(own.errors[0]?.message ?? '', /not-there/);
   } finally {
     await close();
   }
@@ -400,6 +453,47 @@ test('a draft part takes what it imports from outside its folder from the vendor
     assert.equal(at(Reflect.get(page, '__KITVAS_VENDOR__'), 'key'), 'k1');
     runInNewContext(part.js, page);
     assert.deepEqual(logged, [['function', 'function', '<kit-label>', 3, 'string', 'own-module']]);
+  } finally {
+    await close();
+  }
+});
+
+test('keeps the ids of a file with an element on line 1000', async () => {
+  const { bundler, close } = tools();
+  try {
+    const source = `${'\n'.repeat(998)}export const Lines = () => (\n  <div>\n    <p>late</p>\n  </div>\n);\n`;
+    const code = await bundler.transform(source, 'Lines.tsx');
+    const sites = readSites(code ?? '');
+    assert.ok(sites, 'the elements of the file can be read');
+    assert.ok(sites.some((site) => site.line === 1000));
+  } finally {
+    await close();
+  }
+});
+
+test('builds a key written after a spread', async () => {
+  const row = (name: string): string =>
+    [
+      `export const ${name} = ({ ids, rest }: { ids: string[]; rest: object }) => (`,
+      '  <ul>{ids.map((id) => <li {...rest} key={id}>{id}</li>)}</ul>',
+      ');',
+      '',
+    ].join('\n');
+  const project = tempProject([], {
+    'work/kit/Row.tsx': row('Row'),
+    'work/sections/Hero.tsx': row('Hero'),
+  });
+  const { bundler, close } = tools();
+  try {
+    const entry = [
+      "import { Row } from './kit/Row.tsx';",
+      "import { Hero } from './sections/Hero.tsx';",
+      'console.log(Row, Hero);',
+      '',
+    ].join('\n');
+    const result = await bundler.bundle(input(project, entry));
+    assert.deepEqual(result.errors, []);
+    assert.ok(result.js.includes('createElement'));
   } finally {
     await close();
   }

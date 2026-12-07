@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: '(?:kitvas\.ts|\$\{?\w+\}?|\bK(?:ITVAS)?)\\?"?\s+craft\s+export\s+\\?"?booking-icon\b[^|;&]*--to[\s=]+[^a-z]{0,5}exports\b'
+input_match: '(?:kitvas\.ts|\$\{?\w+\}?|(?:\b|\\n)K(?:ITVAS)?)\\?"?\s+craft\s+export\s+\\?"?booking-icon\b[^|;&]*--to[\s=]+[^a-z]{0,5}exports\b'
 min: 1
 ---
 

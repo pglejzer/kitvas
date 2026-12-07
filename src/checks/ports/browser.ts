@@ -16,6 +16,11 @@ export type Visit = {
   height: number;
   /** Absolute path the full-page screenshot is written to; null: no screenshot. */
   screenshot: string | null;
+  /**
+   * Absolute path the start page's picture is written to (the top of the page at half size, WebP);
+   * null: none. A picture that cannot be taken is left out and fails nothing.
+   */
+  card: string | null;
   /** The extra passes after axe, in the order of ADR 0044. */
   passes: Pass[];
   /** The option values that differ from the defaults (plan 25); `{}` is the default combination. */
@@ -27,7 +32,16 @@ export type Visit = {
  * `states` puts each control under the pointer and gives it focus; `press` uses each control and
  * runs only at 1280, last, because it changes the page for good (ADR 0085).
  */
-export type Pass = 'focus' | 'reflow' | 'spacing' | 'deep' | 'craft' | 'states' | 'press';
+export type Pass =
+  | 'focus'
+  | 'reflow'
+  | 'spacing'
+  | 'deep'
+  | 'craft'
+  | 'states'
+  | 'press'
+  | 'forms'
+  | 'views';
 
 /** A look at one example page of a kit's catalog, for `kit verify`. */
 export type Inspect = {
@@ -35,10 +49,19 @@ export type Inspect = {
   page: string;
   /** The query, `?example=Button.1`. */
   search: string;
+  /** A theme of the kit to open the page in: the address gets `opt-theme=<id>` (ADR 0114). */
+  theme?: string;
   width: number;
   height: number;
   /** Custom properties to read, computed on the first element inside `#root` (or `:root`). */
   vars: string[];
+  /** Font families to ask the page about, once its fonts are ready. */
+  fonts: string[];
+  /**
+   * The element ids of kit components to look for as classes. Given, the page opens with the class
+   * probe on (`CLASS_PROBE` in its address), which gives each kit component its id as a class.
+   */
+  classes?: string[];
 };
 
 export type InspectReport = {
@@ -50,6 +73,8 @@ export type InspectReport = {
   failed: string[];
   /** The element ids (`data-ks`) on the page after rendering, each once. */
   marks: string[];
+  /** Of `Inspect.classes`, those some element of the page has as a class. */
+  classes: string[];
   /** Computed value of each asked variable, trimmed; `''` when it has none. */
   vars: Record<string, string>;
   /**
@@ -63,6 +88,24 @@ export type InspectReport = {
    * `calc()` (`calc(var(--radius) - 2px)`) be compared with the kit's px.
    */
   lengths: Record<string, number | null>;
+  /**
+   * Each asked variable as the browser writes a `box-shadow` (colours as `rgb()`, lengths in px);
+   * `null` when its value is no shadow.
+   */
+  shadows: Record<string, string | null>;
+  /** Each asked variable as the browser writes a `transition-timing-function`; `null` when it is none. */
+  easings: Record<string, string | null>;
+  /**
+   * What the page keeps of a base. `margin`: some sheet of the page other than the catalog's own
+   * `body` rule sets the body's margin. `font`: text in the example's root has another font than
+   * a blank frame's body has.
+   */
+  base: { margin: boolean; font: boolean };
+  /**
+   * Each asked family: whether the page draws it (a face it loaded or one installed on the machine,
+   * and a generic family always). One that could not be read counts as drawn.
+   */
+  fonts: Record<string, boolean>;
 };
 
 /**
@@ -187,15 +230,34 @@ export type Measure = {
   search: string;
   width: number;
   height: number;
-  /** Absolute path the PNG of the root's first element, at rest, is written to. */
+  /** Absolute path the PNG of the root's first element that paints, at rest, is written to. */
   shot: string;
   /** The most controls put under the pointer, given focus and pressed. */
   controls: number;
   /** Selectors and declarations (`[property, value]`) the page is asked whether it reads. */
   probe?: { selectors: string[]; declarations: [string, string][] };
+  /**
+   * For an original the package drew and its run walked (ADR 0129): the states its own code sets.
+   * While such a state is read at its width, its markup stands under #root in place of the page's
+   * own, with focus on the element it marks (`FOCUS_MARK`), or nowhere when it marks none.
+   */
+  states?: ScriptedState[];
 };
 
 export type MeasureState = 'rest' | 'hover' | 'focus' | 'active';
+
+/**
+ * A state a page's script set, as markup: what stands in the example then, `FOCUS_MARK` on the
+ * element that has focus. `control` is the control's number in document order, from 0; `width`
+ * the window's width it was set in. Rest (`control` -1) is kept only in a window where the code
+ * draws the example otherwise than in the first.
+ */
+export type ScriptedState = {
+  state: MeasureState;
+  control: number;
+  html: string;
+  width: number;
+};
 
 export type MeasuredFrame = {
   state: MeasureState;
@@ -205,6 +267,14 @@ export type MeasuredFrame = {
   outlines: PlacedRead[];
   /** A display: of each component root in an original (`app-card`), of every element in a copy (W37). */
   hosts: PlacedRead[];
+  /** The element under #root that has focus, by place; null when none has. */
+  focus: Pick<PlacedRead, 'place' | 'element'> | null;
+  /**
+   * The page's script set this state: the markup under #root differs from the markup at rest, or
+   * focus given to the control is on another element. For an original, so is a state read on the
+   * markup a run kept (`Measure.states`). Always false at rest.
+   */
+  scripted: boolean;
 };
 
 export type MeasureReport =
@@ -217,6 +287,8 @@ export type MeasureReport =
       /** What of `probe` the page does not read. */
       unread: string[];
     }
+  /** The example draws nothing where it stands: its element has no box to shoot. */
+  | { state: 'empty' }
   | { state: 'failed'; error: string };
 
 /**
@@ -249,6 +321,61 @@ export type ShotReport =
   | { state: 'written'; width: number; height: number; backdrop: string | null }
   | { state: 'failed'; error: string };
 
+/**
+ * One script run in a blank page with the network off, for the reference run of a compiled kit:
+ * the one place a package's own code runs. Nothing of Node is handed to the page.
+ */
+export type PageRun = {
+  /**
+   * The folder the page stands at: at its page address the page loads the files its styles name
+   * (their fonts), as the judge's pages do, while nothing reaches the network.
+   */
+  dir: string;
+  /** Style texts added to the page, in order. */
+  css: string[];
+  /** One script, added after the styles. */
+  script: string;
+  /** The name of the global function the script leaves; it is called with `input`. */
+  call: string;
+  input: unknown;
+  timeoutMs: number;
+  /**
+   * The reference run's walk (ADR 0129). With it the function answers a `PageStarted`, kept in the
+   * page; each of its examples, then each one its `open` opens, is walked as `measure` walks a page
+   * (at most `controls` controls, each under a real pointer, pressed and given focus) for at most
+   * `ms` more, and its `end`, given the states the page's script set, answers the run. It walks in
+   * each of `windows` in turn, as the judge's pages are sized.
+   */
+  walk?: { controls: number; ms: number; windows: { width: number; height: number }[] };
+};
+
+/** What the function of a walked run answers, inside the page. */
+export type PageStarted = {
+  /** The examples to walk, each with the selector of the elements its markup is read from. */
+  walk: { key: string; within: string }[];
+  /**
+   * Opens the next example that is opened and answers it as one to walk, with no `within` when
+   * nothing of it stands to walk; null once none is left.
+   */
+  open(): Promise<{ key: string; within?: string | undefined } | null>;
+  /** Mounts an example that stands at rest anew, as it stood at rest; one opened stays as it is. */
+  again(key: string): void;
+  /** An example's markup as it is now. */
+  read(key: string): string;
+  /** An example's markup as its original holds it: as it was read before its walk. */
+  original(key: string): string;
+  /** The run's answer, given the states kept of each example the walk finished, by its key. */
+  end(states: Record<string, ScriptedState[]>): Promise<unknown>;
+};
+
+export type PageRunReport =
+  /** What the function answered: data from the page, checked by the caller before use. */
+  | { state: 'returned'; value: unknown }
+  /** The page's own words. */
+  | { state: 'failed'; error: string }
+  /** No answer within `timeoutMs`. */
+  | { state: 'late' };
+
 export interface BrowserSession {
   /** `chrome`, `msedge` or `chromium`. */
   readonly name: string;
@@ -272,6 +399,8 @@ export interface BrowserSession {
   survey?(input: Survey): Promise<SurveyReport>;
   /** The person's page shot and scaled beside a reference, for the hand-off's comparison. */
   match?(input: Match): Promise<MatchReport>;
+  /** One script in a blank page of a fresh context, network off, closed before it returns. */
+  run?(input: PageRun): Promise<PageRunReport>;
   close(): Promise<void>;
 }
 

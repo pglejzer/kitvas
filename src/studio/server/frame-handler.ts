@@ -26,7 +26,6 @@ export type FrameContext = {
   /** The path part every file address starts with, new on each start. */
   key: string;
   port: number;
-  studioPort: number;
   t: Translate;
   onError: ((error: unknown) => void) | undefined;
   /** Logs the refusals. */
@@ -103,7 +102,7 @@ function bodyOf(
 }
 
 export function handleFrame(ctx: FrameContext, req: IncomingMessage, res: ServerResponse): void {
-  const headers = frameHeaders(ctx.studioPort, ctx.port);
+  const headers = frameHeaders(ctx.port);
   const head = req.method === 'HEAD';
   let code: string | undefined;
   res.once('finish', () => ctx.denied?.(req, res.statusCode, code));

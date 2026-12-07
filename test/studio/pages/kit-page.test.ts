@@ -121,6 +121,8 @@ test('the swatch style block uses the page nonce and only token values', async (
     '.kit-swatch[data-token="--kit-color-ink"] { background: #1d2025; }',
     '.kit-swatch[data-token="--kit-color-accent"] { background: #1d2025; }',
     '.kit-swatch[data-token="--kit-color-veil"] { background: rgb(0 0 0 / 0.5); }',
+    // Written in oklch, shown as the sRGB kitvas reads it.
+    '.kit-swatch[data-token="--kit-color-paper"] { background: #ffffff; }',
     '.kit-bar[data-token="--kit-space-sm"] { --size: 8px; }',
     '.kit-bar[data-token="--kit-space-none"] { --size: 0px; }',
     '.kit-sample { font-family: Inter, "Segoe UI", sans-serif; }',

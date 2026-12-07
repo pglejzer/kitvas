@@ -8,9 +8,11 @@ import {
   UX_FLOW_WORDS,
   UX_LINK_TEXT,
   UX_ONE_PRIMARY,
+  UX_SAME_NAME,
   UX_SAME_TEXT_LINKS,
 } from '../guidelines/ux-flow.ts';
 import { contrast, parseColour } from './colour.ts';
+import { ancestorsOf, isDisclosure } from './geometry.ts';
 import { ruleFinding, sectionKey, usageAt, type VisitInput, type VisitRule } from './types.ts';
 
 const list = (values: readonly string[]): readonly string[] => values;
@@ -59,7 +61,7 @@ function primaryByStyle(input: VisitInput, index: number): boolean {
 
 function isPrimary(input: VisitInput, index: number): boolean {
   const node = input.facts.nodes[index];
-  if (!node?.action) return false;
+  if (!node?.action || isDisclosure(node)) return false;
   return primaryByCatalog(input, node.ks) ?? primaryByStyle(input, index);
 }
 
@@ -256,6 +258,50 @@ const deadControl: VisitRule = {
   },
 };
 
+const GROUPS = new Set(['ul', 'ol', 'table']);
+const ITEMS = new Set(['li', 'tr']);
+
+const sameName: VisitRule = {
+  id: UX_SAME_NAME.id,
+  run(input) {
+    const { nodes } = input.facts;
+    // Buttons of one name in one list or table: the first, and the rows or items they sit in.
+    const groups = new Map<string, { node: number; name: string; items: Set<number> }>();
+    nodes.forEach((node, index) => {
+      if (node.hidden || node.action?.kind !== 'button' || isDisclosure(node)) return;
+      const name = node.action.name.trim();
+      if (name === '') return;
+      const chain = ancestorsOf(input.facts, index);
+      const item = chain.find((at) => ITEMS.has(nodes[at]?.tag ?? ''));
+      const group = chain.find((at) => GROUPS.has(nodes[at]?.tag ?? ''));
+      if (item === undefined || group === undefined) return;
+      const key = `${group}\n${name.toLowerCase()}`;
+      const entry = groups.get(key) ?? { node: index, name, items: new Set() };
+      entry.items.add(item);
+      groups.set(key, entry);
+    });
+    const findings: RawFinding[] = [];
+    for (const entry of groups.values()) {
+      if (entry.items.size < UX_SAME_NAME.thresholds.minCount) continue;
+      findings.push(
+        ruleFinding(input, {
+          rule: UX_SAME_NAME.id,
+          severity: 'review',
+          node: entry.node,
+          message: {
+            key: 'checkRule.uxSameName',
+            params: { name: entry.name, count: entry.items.size },
+          },
+          hint: { key: 'checkHint.uxSameName', params: {} },
+          // The name is a prop the draft passes, whatever component draws the button.
+          kit: 'keep',
+        }),
+      );
+    }
+    return findings;
+  },
+};
+
 export const UX_ACTION_RULES: VisitRule[] = [
   onePrimary,
   dangerPrimary,
@@ -263,4 +309,5 @@ export const UX_ACTION_RULES: VisitRule[] = [
   deadControl,
   linkText,
   sameTextLinks,
+  sameName,
 ];

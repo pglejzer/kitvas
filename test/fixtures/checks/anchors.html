@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Links to entries the page draws once its address names them</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      #root { padding: 16px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <nav data-ks="sections/Notes:nav">
+        <a href="#release-2" data-ks="sections/Notes:nav/a">Release 2</a>
+        <a href="#release-9" data-ks="sections/Notes:nav/a.2">Release 9</a>
+      </nav>
+      <section id="list" data-ks="sections/Notes:section"><p>No release matches your search.</p></section>
+    </div>
+    <script>
+      // As a searched list does: the entry the address names is drawn once the hash changes to it.
+      addEventListener('hashchange', () => {
+        if (location.hash !== '#release-2') return;
+        const entry = document.createElement('article');
+        entry.id = 'release-2';
+        entry.textContent = 'Release 2: faster search.';
+        document.getElementById('list').replaceChildren(entry);
+      });
+    </script>
+  </body>
+</html>

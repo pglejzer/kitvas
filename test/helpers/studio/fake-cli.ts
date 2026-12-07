@@ -1,4 +1,4 @@
-// Fake `bin/kitvas.ts` scripts for job tests; each one does a single thing.
+// Fake `scripts/kitvas.ts` scripts for job tests; each one does a single thing.
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

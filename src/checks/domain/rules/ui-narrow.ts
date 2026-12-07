@@ -5,6 +5,7 @@ import type { RawFinding } from '../findings/finding.ts';
 import { UI_NARROW_COLUMN, UI_WRAPPED_ACTION } from '../guidelines/ui-narrow.ts';
 import { UI_HEADING_SCALE } from '../guidelines/ui-type.ts';
 import type { FactNode, PageFacts } from '../page/facts.ts';
+import { isDisclosure } from './geometry.ts';
 import type { VisitRule } from './types.ts';
 import { ruleFinding } from './types.ts';
 
@@ -27,7 +28,7 @@ function within(facts: PageFacts, start: number, test: (node: FactNode) => boole
  * running text, which is `inline`, and not a card link, which is a block), filled or bordered.
  */
 function buttonLike(node: FactNode): boolean {
-  if (node.action === null) return false;
+  if (node.action === null || isDisclosure(node)) return false;
   if (node.action.kind === 'button') return true;
   if (!node.style.display.startsWith('inline-')) return false;
   const filled = !node.style.background.endsWith('00') || node.style.backgroundImage;
@@ -74,8 +75,9 @@ const narrowColumn: VisitRule = {
         node.heading > 0 ||
         node.style.fontSize >= UI_HEADING_SCALE.thresholds.headingFactor * facts.bodyFontSize;
       if (heading) return;
-      // Columns of a table are compared, not read as prose; an action's label is the other rule's.
-      if (node.action !== null || within(facts, index, (one) => one.tag === 'table')) return;
+      // Columns of a table are compared, not read as prose; a button's label is the other rule's.
+      if (node.action !== null && !isDisclosure(node)) return;
+      if (within(facts, index, (one) => one.tag === 'table')) return;
       found.push(
         ruleFinding(input, {
           rule: UI_NARROW_COLUMN.id,

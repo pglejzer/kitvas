@@ -14,8 +14,22 @@ export const VERIFY_STEPS = [
 export type VerifyStep = (typeof VERIFY_STEPS)[number];
 export type StepState = 'passed' | 'failed' | 'skipped';
 
-/** Inside the catalog folder (`catalogDir`). */
+/** Inside the catalog folder (`catalogDir`): the last whole run's answer. */
 export const VERIFY_FILE = 'verify.json';
+
+/** Beside it: the answer of the last run of named components (`--only`), each run writes over. */
+export const VERIFY_ONLY_FILE = 'verify-only.json';
+
+/** Issues of `original` that say what could not be drawn or compared: nothing in the kit is wrong. */
+const ADVICE = new Set([
+  'kitIssue.originalNotCompared',
+  'kitIssue.originalNotDrawn',
+  'kitIssue.originalPartial',
+  'kitIssue.originalScripted',
+]);
+
+/** An issue that fails no step and is no agent's work. */
+export const isAdvice = (key: string): boolean => ADVICE.has(key);
 
 const IssueSchema = z.strictObject({
   step: z.enum(VERIFY_STEPS),
@@ -47,10 +61,13 @@ const OriginalEntrySchema = z.strictObject({
   score: z.number(),
 });
 
-/** How a component of a `code` kit was compared: `app` by a picture, `code` by numbers, else read. */
+/**
+ * How a component of a `code` kit was compared: `app` by a picture, `package` by numbers against
+ * the package's own drawing, `code` by numbers against the compiler's, else read.
+ */
 const ComparedEntrySchema = z.strictObject({
   component: z.string(),
-  level: z.enum(['app', 'code', 'read']),
+  level: z.enum(['app', 'package', 'code', 'read']),
   why: z.enum(['none', 'notDrawn', 'partial']).optional(),
 });
 
@@ -81,6 +98,8 @@ export const VerifyFileSchema = z.strictObject({
   issues: z.array(IssueSchema),
   /** Notes such as "render and tokens need a browser", as message keys. */
   notes: z.array(z.string()),
+  /** The components the browser steps ran for, when the run was for a part of the kit. */
+  only: z.array(z.string()).optional(),
 });
 
 export type VerifyIssue = Zod.infer<typeof IssueSchema>;

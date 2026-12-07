@@ -38,6 +38,7 @@ async function visit(file: string, passes: Pass[]): Promise<PageReport | undefin
     width: 390,
     height: 844,
     screenshot: null,
+    card: null,
     passes,
     options: {},
   });
@@ -74,7 +75,15 @@ test('the spacing pass reports only what the override made new', () => {
         ],
       },
     ),
-    { clipped: [7], overlapping: [4, 9] },
+    {
+      clipped: [7],
+      // Each new pair whole, so a rule can name both texts.
+      overlapping: [
+        [4, 6],
+        [4, 8],
+        [9, 11],
+      ],
+    },
   );
   assert.deepEqual(newProblems({ clipped: [], pairs: [] }, { clipped: [], pairs: [] }), {
     clipped: [],
@@ -127,6 +136,17 @@ test('the focus walk stops on a cycle; no indicator at all is no change', {
   });
 });
 
+test('a focus look a script shows only after a key press is seen, and the ring ground is still read', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('focus-keyboard.html', ['focus']);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  assert.deepEqual(stopIds(facts), ['keyed']);
+  assert.equal(facts.focus[0]?.changed, true);
+  assert.equal(facts.focus[0]?.ringGround, '#ffffffff');
+});
+
 test('a stop under a sticky header is covered fully or partly; its own child never covers it', {
   timeout: TEST_MS,
 }, async (t) => {
@@ -169,6 +189,25 @@ test('the spacing override cuts off a fixed-height button; what was cut before i
   const cut = find(facts, 'cut').node.scroll;
   assert.ok(tight !== null && tight[2] <= tight[3] + 1, JSON.stringify(tight));
   assert.ok(cut !== null && cut[2] > cut[3] + 1, JSON.stringify(cut));
+});
+
+test('spacing names the text that is cut, not its box or hidden text; overlaps are pairs', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('spacing-cut.html', ['spacing']);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  assert.deepEqual(facts.spacing, {
+    clipped: [find(facts, 'cut-text').index],
+    overlapping: [[find(facts, 'note').index, find(facts, 'caption').index]],
+  });
+  // The older chat message, moved out of view inside its scroller, is scrolled to, not cut: the
+  // list of cut text above holds the paragraph alone.
+  assert.ok(find(facts, 'older').index >= 0);
+  // Before the override the box showed all of the paragraph; the hidden text was hidden already.
+  const box = find(facts, 'cut-box').node.scroll;
+  assert.ok(box !== null && box[2] <= box[3] + 1, JSON.stringify(box));
+  assert.equal(find(facts, 'offscreen').node.hidden, true);
 });
 
 test('a good page: nothing past 320 px, nothing cut off, every stop seen and uncovered', {

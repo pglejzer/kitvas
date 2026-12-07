@@ -13,6 +13,8 @@ export const projectKitsDir = (cwd: string): string => join(workspaceDir(cwd), '
 /** Where a project keeps the built examples of one kit: `.kitvas/cache/catalog/<kit id>`. */
 export const catalogDir = (cwd: string, kitId: string): string =>
   join(workspaceDir(cwd), 'cache', 'catalog', kitId);
+/** Where an installed package is bundled for a reference run: `.kitvas/cache/reference`. */
+export const referenceDir = (cwd: string): string => join(workspaceDir(cwd), 'cache', 'reference');
 
 export type DataDirInput = { flag?: string | undefined; env?: string | undefined; home: string };
 

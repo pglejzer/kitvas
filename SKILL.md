@@ -1,14 +1,14 @@
 ---
 
 name: kitvas
-description: Use when the user runs /kitvas, asks whether kitvas is ready, wants to start using kitvas (UI prototypes from any design system, checked in a local studio) in a project, says that kitvas does not work, or wants a kitvas draft deleted or a deleted draft brought back.
+description: Use when the user runs /kitvas, asks whether kitvas is ready, wants to start using kitvas (UI prototypes from any design system, checked in a local studio) in a project, says that kitvas does not work, or wants a kitvas draft deleted, a deleted draft brought back or the trash emptied.
 ---
 
 # kitvas: setup and status
 
 Run every command from the user's project folder. `KITVAS` below means:
 
-`node "${CLAUDE_PLUGIN_ROOT}/bin/kitvas.ts"`
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`
 
 ## 1. Status
 
@@ -37,11 +37,11 @@ If `workspace.exists` is false, ask the user whether to create it in this folder
 
 ## 3. When something does not work
 
-Run `KITVAS doctor --json`: it probes Node, packages, plugin, workspace, kit, browser, folders, ports and the studio's recent errors, and says what to do for each check that is not `ok`; add `--report` for text the user can paste into an issue.
+Run `KITVAS doctor --json`: it probes Node, packages, plugin, workspace, kit, browser, folders, ports and the studio's recent errors, and says what to do for each check that is not `ok`; add `--report` for text the user can paste into an issue. The answer names each check that is not `ok`, with what doctor says to do about it, and never calls an `ok` check a warning or a problem.
 
 ## 4. Deleting a draft
 
-Delete a draft only when the user asks for it: `KITVAS draft delete <slug> --json`. It moves the draft to the trash, it does not destroy it, and the answer names the command that brings it back: `KITVAS draft restore <slug>`. `KITVAS draft list --deleted` shows what is in the trash. Run `KITVAS draft purge <slug>` (or `--all`) only after the user says yes to losing that draft for good: it removes it from disk and cannot be undone.
+Delete a draft only when the user asks for it: `KITVAS draft delete <slug> --json`. It moves the draft to the trash, it does not destroy it, and the answer names the command that brings it back: `KITVAS draft restore <slug>`. `KITVAS draft list --deleted` shows what is in the trash. Run `KITVAS draft purge <slug>` (or `--all`) only after the user says yes to losing that draft for good: it removes it from disk and cannot be undone. A request to empty the trash is not that yes: list what is in it and ask.
 
 ## 5. Report
 

@@ -39,10 +39,11 @@ test('gives one section everything it needs and nothing else', () => {
     context.kit.components.map((component) => component.name),
     ['Button', 'Icon'],
   );
-  assert.equal(context.kit.tokens.length, 8);
+  assert.equal(context.kit.tokens.length, 9);
   assert.deepEqual(context.kit.references, []);
   assert.equal(context.shared, '');
   assert.deepEqual(context.kit.icons, ['check', 'close']);
+  assert.equal(context.kit.iconPackage, null);
   assert.equal(context.styling, 'sheets');
   assert.equal('classes' in context, false);
   const src = join(root, 'shop', 'v1', 'src');
@@ -107,7 +108,8 @@ test('tokens come with the value CSS reads and the group of their path', () => {
     value: '8px',
     group: 'space',
   });
-  assert.equal(byName.get('--kit-space-none')?.value, '0');
+  // A zero keeps its unit: `calc()` refuses a bare 0 beside a length.
+  assert.equal(byName.get('--kit-space-none')?.value, '0px');
   assert.equal(byName.get('--kit-font-body')?.value, 'Inter, "Segoe UI", sans-serif');
   assert.equal(byName.get('--kit-font-weight-bold')?.value, '700');
   assert.equal(byName.get('--kit-font-weight-bold')?.group, 'font');
@@ -117,6 +119,60 @@ test('tokens come with the value CSS reads and the group of their path', () => {
     value: '120ms',
     group: 'motion',
   });
+});
+
+test('a kit whose icons come from a package names that package to the maker', () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson();
+  kit.icons = {
+    source: 'package',
+    package: 'lucide-react',
+    pattern: 'named-import',
+    importPath: 'lucide-react',
+    searchable: true,
+  };
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  assert.deepEqual(context.kit.icons, []);
+  assert.equal(context.kit.iconPackage, 'lucide-react');
+});
+
+test('the context lists helpers and style props once, never per component', () => {
+  const root = copyKit('tiny');
+  const kit = tinyKitJson() as Record<string, unknown> & {
+    components: Record<string, unknown>[];
+  };
+  kit.helpers = [
+    {
+      name: 'notify',
+      import: { from: 'tiny-helpers', name: 'notify' },
+      kind: 'function',
+      description: 'Shows a short message.',
+    },
+  ];
+  kit.styleProps = ['mt', 'px'];
+  for (const component of kit.components) component.styling = ['className', 'styleProps'];
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(kit, null, 2));
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, createFolderKitStore(root), 'shop', 'hero', NO_FILES);
+  assert.deepEqual(context.kit.helpers, [
+    { name: 'notify', kind: 'function', description: 'Shows a short message.' },
+  ]);
+  assert.deepEqual(context.kit.styleProps, ['mt', 'px']);
+  for (const component of context.kit.components) {
+    assert.equal(JSON.stringify(component).includes('"mt"'), false);
+  }
+});
+
+test('a kit with no helpers and no style props gives empty lists', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  const context = sectionContext(store, kits, 'shop', 'hero', NO_FILES);
+  assert.deepEqual(context.kit.helpers, []);
+  assert.deepEqual(context.kit.styleProps, []);
 });
 
 test('references list only the images of the section components that exist', () => {

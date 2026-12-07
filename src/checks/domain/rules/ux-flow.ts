@@ -13,7 +13,8 @@ import {
   UX_PLACEHOLDER_TEXT,
   UX_STATE_SHIFT,
 } from '../guidelines/ux-flow.ts';
-import type { FactNode } from '../page/facts.ts';
+import type { FactNode, PageFacts } from '../page/facts.ts';
+import { ancestorsOf, isDisclosure } from './geometry.ts';
 import {
   PLACEHOLDER_FIX,
   PLACEHOLDER_REVIEW,
@@ -24,12 +25,41 @@ import {
 } from './types.ts';
 import { landmarkRoot, UX_ACTION_RULES } from './ux-actions.ts';
 
+/** The node or one of its parents stands in this landmark (a form in `main` is still in it). */
+function inLandmark(facts: PageFacts, index: number, landmark: string): boolean {
+  return [index, ...ancestorsOf(facts, index)].some(
+    (position) => facts.nodes[position]?.landmark === landmark,
+  );
+}
+
 /** Indexes of the nodes in `main`, or of every node when none is a main. */
 function mainNodes(input: VisitInput): number[] {
-  const { nodes } = input.facts;
-  const all = nodes.map((_, index) => index);
-  const inMain = all.filter((index) => nodes[index]?.landmark === 'main');
+  const { facts } = input;
+  const all = facts.nodes.map((_, index) => index);
+  const inMain = all.filter((index) => inLandmark(facts, index, 'main'));
   return inMain.length > 0 ? inMain : all;
+}
+
+/** Main holds something to act with: a button or a link, never a details that only opens. */
+function hasAction(input: VisitInput): boolean {
+  return mainNodes(input).some((index) => {
+    const node = input.facts.nodes[index];
+    return node !== undefined && node.action !== null && !isDisclosure(node);
+  });
+}
+
+const CONTROL_TAGS = ['select', 'option', 'optgroup', 'input', 'textarea', 'label'];
+const CONTROL_ROLES = ['combobox', 'listbox', 'option'];
+
+/** The node or one of its parents is a form control or a label: its text names a choice. */
+function inControl(facts: PageFacts, index: number): boolean {
+  return [index, ...ancestorsOf(facts, index)].some((position) => {
+    const node = facts.nodes[position];
+    return (
+      node !== undefined &&
+      (CONTROL_TAGS.includes(node.tag) || (node.role !== null && CONTROL_ROLES.includes(node.role)))
+    );
+  });
 }
 
 const wordCount = (sample: string): number => sample.split(/\s+/).filter(Boolean).length;
@@ -44,9 +74,9 @@ const emptyNextStep: VisitRule = {
       (node) =>
         (node?.text ? wordCount(node.text.sample) : 0) >= UX_EMPTY_NEXT_STEP.thresholds.minWords,
     );
-    const hasAction = nodes.some((node) => node?.action);
-    if (hasText && hasAction) return [];
-    const missing = hasText ? 'action' : hasAction ? 'text' : 'text and action';
+    const acts = hasAction(input);
+    if (hasText && acts) return [];
+    const missing = hasText ? 'action' : acts ? 'text' : 'text and action';
     return [
       ruleFinding(input, {
         rule: UX_EMPTY_NEXT_STEP.id,
@@ -69,7 +99,7 @@ const loadingSaysEmpty: VisitRule = {
     const findings: RawFinding[] = [];
     input.facts.nodes.forEach((node, index) => {
       const match = node.text ? noResultsPattern.exec(node.text.sample) : null;
-      if (!match) return;
+      if (!match || inControl(input.facts, index)) return;
       findings.push(
         ruleFinding(input, {
           rule: UX_LOADING_SAYS_EMPTY.id,
@@ -118,8 +148,7 @@ const errorRecovery: VisitRule = {
   id: UX_ERROR_RECOVERY.id,
   run(input) {
     if (input.stateKind !== 'error' || input.facts.nodes.length === 0) return [];
-    const hasAction = mainNodes(input).some((index) => input.facts.nodes[index]?.action);
-    if (hasAction) return [];
+    if (hasAction(input)) return [];
     return [
       ruleFinding(input, {
         rule: UX_ERROR_RECOVERY.id,
@@ -169,6 +198,8 @@ const currentPage: VisitRule = {
     const navs = new Map<number, { links: number; current: boolean }>();
     input.facts.nodes.forEach((node, index) => {
       if (node.landmark !== 'navigation' || node.action?.kind !== 'link') return;
+      // No link of the footer can be the page the person is on.
+      if (inLandmark(input.facts, index, 'contentinfo')) return;
       const root = landmarkRoot(input, index);
       const entry = navs.get(root) ?? { links: 0, current: false };
       entry.links += 1;
@@ -300,13 +331,15 @@ const stateShift: StatesRule = {
       if (visit.stateKind === 'baseline') continue;
       const reported = new Set<string>();
       const seenKs = new Map<string, number>();
-      baseline.facts.nodes.forEach((node) => {
+      baseline.facts.nodes.forEach((node, position) => {
         const landmark = node.landmark;
         if (!node.ownKs || node.ks === null) return;
         // A mapped list has one element id on every item: the n-th item is compared with the n-th.
         const occurrence = seenKs.get(node.ks) ?? 0;
         seenKs.set(node.ks, occurrence + 1);
         if (landmark === null || !CHROME.includes(landmark)) return;
+        // The footer sits under content that changes length in every state.
+        if (inLandmark(baseline.facts, position, 'contentinfo')) return;
         if (reported.has(landmark)) return;
         const match = nthOwnKs(visit, node.ks, occurrence);
         const moved = visit.facts.nodes[match];

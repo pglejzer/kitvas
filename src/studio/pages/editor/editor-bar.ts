@@ -173,8 +173,8 @@ function modeSwitch(input: BarInput): Html {
 /** The state dot of the findings: a tone when there is one to say, green when all is good. */
 function findingsDot(status: DraftStatus): 'fix' | 'review' | 'good' | null {
   if (status.kind !== 'checked') return null;
-  if (status.fix > 0) return 'fix';
-  if (status.review > 0) return 'review';
+  if (status.fix > 0 || status.away === 'fix') return 'fix';
+  if (status.review > 0 || status.away === 'review') return 'review';
   return 'good';
 }
 

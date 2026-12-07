@@ -5,9 +5,11 @@ import {
   a11yFindings,
   buildPath,
   consoleText,
+  formatConsole,
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
+import { PAGE_ORIGIN } from '../../../src/shared/index.ts';
 
 const IDS: IdEntry[] = [
   {
@@ -34,7 +36,7 @@ const REPORT: PageReport = {
   ],
   pageErrors: ['boom'],
   failedRequests: [
-    { url: 'file:///C:/w/v1/build/img/my%20cat.png', reason: 'net::ERR_FILE_NOT_FOUND' },
+    { url: `${PAGE_ORIGIN}/C:/w/v1/build/img/my%20cat.png`, reason: 'net::ERR_FILE_NOT_FOUND' },
   ],
   violations: [],
   usage: [],
@@ -43,6 +45,8 @@ const REPORT: PageReport = {
   deep: null,
   contrastUnsure: [],
   craft: null,
+  views: [],
+  leftOut: { forms: 0, views: 0 },
 };
 
 test('axe violations are placed at the nearest element; impact sets the severity', () => {
@@ -56,6 +60,7 @@ test('axe violations are placed at the nearest element; impact sets the severity
           {
             element: 'sections/Hero:section/img',
             summary: 'Fix any of the following:\n  Element does not have an alt attribute\n',
+            guard: false,
           },
         ],
       },
@@ -63,7 +68,7 @@ test('axe violations are placed at the nearest element; impact sets the severity
         id: 'list',
         impact: 'moderate',
         help: 'Lists are lists',
-        nodes: [{ element: null, summary: '' }],
+        nodes: [{ element: null, summary: '', guard: false }],
       },
     ],
     SEEN,
@@ -95,7 +100,7 @@ test('a node inside a kit component is a review with the kit hint; a plain eleme
     id: 'color-contrast',
     impact: 'serious',
     help: 'Contrast',
-    nodes: [{ element, summary: 'low' }],
+    nodes: [{ element, summary: 'low', guard: false }],
   });
   const [kit] = a11yFindings([violation('sections/Hero:section/Button')], SEEN);
   assert.equal(kit?.severity, 'review');
@@ -104,6 +109,40 @@ test('a node inside a kit component is a review with the kit hint; a plain eleme
   const [plain] = a11yFindings([violation('sections/Hero:section/img')], SEEN);
   assert.equal(plain?.severity, 'fix');
   assert.equal(plain?.hint.key, 'checkRule.tool');
+});
+
+test('a tree item inside a kit component is a review; the same violation on the draft is a fix', () => {
+  const violation = (element: string) => ({
+    id: 'label-content-name-mismatch',
+    impact: 'serious',
+    help: 'Elements must have their visible text as part of their accessible name',
+    nodes: [{ element, summary: 'src', guard: false }],
+  });
+  const [kit] = a11yFindings([violation('sections/Hero:section/Button')], SEEN);
+  assert.equal(kit?.severity, 'review');
+  assert.deepEqual(kit?.hint, { key: 'checkHint.kitInternal', params: { component: 'Button' } });
+  const [own] = a11yFindings([violation('sections/Hero:section/img')], SEEN);
+  assert.equal(own?.severity, 'fix');
+});
+
+test('a focus guard gives no finding; a focusable button inside an aria-hidden region is a fix', () => {
+  const nodes = (guard: boolean) => [
+    { element: 'sections/Hero:section/img', summary: 'Focusable content', guard },
+  ];
+  const violation = (guard: boolean) => ({
+    id: 'aria-hidden-focus',
+    impact: 'serious',
+    help: 'ARIA hidden element must not be focusable',
+    nodes: nodes(guard),
+  });
+  assert.deepEqual(a11yFindings([violation(true)], SEEN), []);
+  const [own] = a11yFindings([violation(false)], SEEN);
+  assert.deepEqual([own?.rule, own?.severity], ['a11y/aria-hidden-focus', 'fix']);
+  const mixed = a11yFindings(
+    [{ ...violation(false), nodes: [...nodes(true), ...nodes(true), ...nodes(false)] }],
+    SEEN,
+  );
+  assert.equal(mixed.length, 1);
 });
 
 test('the page itself: blank, errors, console and files that did not load', () => {
@@ -145,8 +184,9 @@ test('the page itself: blank, errors, console and files that did not load', () =
   );
 });
 
-test('a file address of the build is shown from the build folder on', () => {
-  assert.equal(buildPath('file:///C:/w/v1/build/img/a.png'), 'build/img/a.png');
+// Failed while a check's pages stood at file addresses: the page address was shown whole.
+test('a page address of the build is shown from the build folder on', () => {
+  assert.equal(buildPath(`${PAGE_ORIGIN}/C:/w/v1/build/img/a.png`), 'build/img/a.png');
   assert.equal(buildPath('https://example.test/a.png'), 'https://example.test/a.png');
 });
 
@@ -159,4 +199,30 @@ test("a console message loses React's format string and the lines of its stack",
   assert.equal(consoleText(react), 'ReferenceError: value is not defined');
   assert.equal(consoleText('Failed to load resource: 404'), 'Failed to load resource: 404');
   assert.equal(consoleText('Key "%s" is used twice'), 'Key "%s" is used twice');
+});
+
+test("a warning's %s are filled in order and extra arguments follow after a space", () => {
+  assert.equal(
+    formatConsole('Invalid %s `%s` supplied to `%s`.', ['prop', 'size', 'Select']),
+    'Invalid prop `size` supplied to `Select`.',
+  );
+  assert.equal(formatConsole('Warning: %s', ['first', 'second', 3]), 'Warning: first second 3');
+  assert.equal(formatConsole('%d of %i, ratio %f', [4, 9, 0.5]), '4 of 9, ratio 0.5');
+  assert.equal(formatConsole('%o and %O', ['one', 'two']), 'one and two');
+});
+
+test('a %c and the style argument it takes are dropped', () => {
+  assert.equal(formatConsole('%cbold%c plain', ['font-weight: 700', '']), 'bold plain');
+  assert.equal(formatConsole('%cTag%c %s', ['color: red', '', 'text']), 'Tag text');
+});
+
+test('a message with no arguments, or fewer than its placeholders, is left as written', () => {
+  assert.equal(formatConsole('Failed to load: 100% sure', []), 'Failed to load: 100% sure');
+  assert.equal(formatConsole('%s then %s', ['one']), 'one then %s');
+  assert.equal(formatConsole('plain', []), 'plain');
+});
+
+test('the console text keeps no stack lines after the arguments are filled in', () => {
+  const filled = formatConsole('%s\n    at Select (file:///w/build/js/index.js:1:1)', ['Boom']);
+  assert.equal(consoleText(filled), 'Boom');
 });

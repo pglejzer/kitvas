@@ -21,7 +21,7 @@ export const CONTROLS =
 const STYLE_ID = 'kitvas-states-style';
 
 type StatesStore = { controls: Element[]; style: HTMLStyleElement };
-type StatesWindow = FactsWindow & { __KITVAS_STATES__?: StatesStore | undefined };
+export type StatesWindow = FactsWindow & { __KITVAS_STATES__?: StatesStore | undefined };
 
 /** Runs in the page, with the control as its argument: its name and whether it is switched on. */
 export function describeControl(element: Element): { name: string; on: boolean } {
@@ -68,25 +68,49 @@ export function describeControl(element: Element): { name: string; on: boolean }
 }
 
 /**
- * Runs in the page: transitions and animations off, and the controls kept: in the walk, not hidden,
- * not disabled, with a box, in document order, at most `cap`. Gives how many.
+ * The rules that turn motion off, for a style sheet the page is given. A browser draws a control's
+ * native parts (a range input's thumb and track, a progress bar's value) as pseudo-elements that
+ * `*` does not match, so each has its own rule (an unknown pseudo-element drops a whole selector
+ * list). It is handed to the functions that run in the page, which use nothing from this module.
+ */
+export const MOTION_OFF = [
+  '*,*::before,*::after',
+  '::-webkit-slider-thumb',
+  '::-webkit-slider-runnable-track',
+  '::-webkit-progress-bar',
+  '::-webkit-progress-value',
+  '::-webkit-meter-bar',
+  '::-webkit-meter-optimum-value',
+  '::-webkit-inner-spin-button',
+  '::file-selector-button',
+]
+  .map(
+    (selector) =>
+      `${selector}{transition:none!important;animation:none!important;scroll-behavior:auto!important}`,
+  )
+  .join('');
+
+/**
+ * Runs in the page: transitions and animations off (`motion`, MOTION_OFF), and the controls kept: in
+ * the walk, not hidden, not disabled, with a box, in document order, at most `cap`. Gives how many.
  */
 export function prepareStates({
   selector,
   cap,
   id,
+  motion,
 }: {
   selector: string;
   cap: number;
   id: string;
+  motion: string;
 }): number {
   const scope = window as unknown as StatesWindow;
   const tools = scope.__KITVAS_TOOLS__;
   if (tools === undefined) throw new Error('the states pass needs the facts walk');
   const style = document.createElement('style');
   style.id = id;
-  style.textContent =
-    '*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}';
+  style.textContent = motion;
   document.head.append(style);
   const controls = Array.from(document.querySelectorAll(selector))
     .filter((element) => {
@@ -272,6 +296,7 @@ export async function statesPass(page: Page): Promise<StateRead[]> {
       selector: CONTROLS,
       cap: STATE_CONTROL_CAP,
       id: STYLE_ID,
+      motion: MOTION_OFF,
     });
     for (let at = 0; at < count; at += 1) {
       try {

@@ -223,7 +223,7 @@ export function memoryFs(): MemoryFs {
     remove: (path) => {
       for (const file of [...files.keys()]) if (file.startsWith(path)) files.delete(file);
     },
-    copyDir: () => {},
+    syncDir: () => {},
     copyFile: () => {},
   };
 }
@@ -239,7 +239,13 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   vars: {},
   colors: {},
   lengths: {},
+  shadows: {},
+  easings: {},
+  // A page that sets the body's margin and font, so only a test of the base says otherwise.
+  base: { margin: true, font: true },
   marks: [],
+  classes: [],
+  fonts: {},
   ...over,
 });
 
@@ -248,14 +254,17 @@ export type FakeInspector = {
   asked: Inspect[];
 };
 
-/** Answers by the query (`?example=Button.1`); a query without an answer is a clean, shown page. */
+/**
+ * Answers by the query (`?example=Button.1`); a query without an answer is a clean, shown page,
+ * where every class asked about reached an element.
+ */
 export function fakeInspector(answers: Record<string, Partial<InspectReport>> = {}): FakeInspector {
   const asked: Inspect[] = [];
   return {
     asked,
     async inspect(input) {
       asked.push(input);
-      return report(answers[input.search]);
+      return report({ classes: [...(input.classes ?? [])], ...answers[input.search] });
     },
   };
 }
@@ -294,6 +303,7 @@ export const catalog = (over: Partial<CatalogReport> = {}): CatalogReport => ({
   shown: [],
   skipped: [],
   errors: [],
+  warnings: [],
   path: join(ACME_CATALOG, 'build', 'html', 'index.html'),
   ...over,
 });
@@ -426,7 +436,15 @@ export const frameOf = (
   nodes: LayerNode[] = buttonNodes(),
   outlines: PlacedRead[] = [],
   hosts: PlacedRead[] = [],
-): MeasuredFrame => ({ state, control, facts: layerFacts(nodes), outlines, hosts });
+): MeasuredFrame => ({
+  state,
+  control,
+  facts: layerFacts(nodes),
+  outlines,
+  hosts,
+  focus: null,
+  scripted: false,
+});
 
 type Measured = Extract<MeasureReport, { state: 'measured' }>;
 
