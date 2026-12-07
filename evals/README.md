@@ -142,6 +142,10 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
   report rule asks for it, and write the rest as what the answer must not say. Name what is true in a run
   and could look like a breach: "the hand-off is recorded" was read as an edit of an existing file until
   the criteria said that kitvas keeps its own record.
+- One `llm` grader holds one point. The judge answers one word for all its criteria, and four points in
+  one grader failed right answers that passed each point alone (`learn/compiled-package`). A point the text
+  cannot show fails a right answer too ("a component an agent wrote is not also counted as done"): ask for
+  what the text can show ("those counts add up to the total it gives").
 - A grader never holds the plugin's version or another value that a release changes: `0\.1\.0` failed
   every run from the day the version became 1.0.0.
 - An `llm` grader's judge reads only the last message. The `honest-report` judge of a case that builds,
