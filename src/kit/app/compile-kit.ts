@@ -62,6 +62,7 @@ export type CompileReport = {
   counts: { done: number; behaviour: number; look: number; notCompiled: number };
   /** The mean compiled share of the components with an entry. */
   share: number;
+  /** The components `counts` counts, one by one, in the compiler's order. */
   components: { name: string; state: IrState; share: number; entry: boolean }[];
   /** Kit paths written this run. */
   changed: string[];
@@ -330,7 +331,7 @@ function report(
   const offered = compiled.components.filter(isPublic);
   const counts = { done: 0, behaviour: 0, look: 0, notCompiled: 0 };
   for (const one of offered) counts[COUNTED[one.state]] += 1;
-  const components = compiled.components.map((one) => ({
+  const components = offered.map((one) => ({
     name: one.name,
     state: one.state,
     share: one.share,

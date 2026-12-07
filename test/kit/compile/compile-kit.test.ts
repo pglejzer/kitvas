@@ -95,7 +95,6 @@ test('a package code kit gets an entry for each exported compiled component, in 
     share: 0.75,
     components: [
       { name: 'Button', state: 'done', share: 1, entry: true },
-      { name: 'Ripple', state: 'done', share: 1, entry: false },
       { name: 'Checkbox', state: 'behaviour', share: 0.75, entry: true },
       { name: 'Chip', state: 'look', share: 0.5, entry: true },
       { name: 'Table', state: 'not-compiled', share: 0, entry: false },
@@ -304,7 +303,7 @@ test('with names only those components and what they use are written, and the an
   assert.deepEqual(report.counts, { done: 1, behaviour: 1, look: 1, notCompiled: 1 });
   assert.deepEqual(
     report.components.map((one) => one.name),
-    ['Button', 'Ripple', 'Checkbox', 'Chip', 'Table'],
+    ['Button', 'Checkbox', 'Chip', 'Table'],
   );
 });
 
