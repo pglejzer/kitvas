@@ -39,7 +39,7 @@ Read the project's `package.json` with the Read tool. Candidates:
 - code:npm: a component package that is not React, installed in the project: `compiled.md`.
 - Figma: a `https://www.figma.com/design/…` link. Website: an `https://` address (up to 5 pages). Screenshots: a project folder of PNG, JPEG or WebP files.
 
-If the user named a source, use it. Otherwise ask at most two questions in one message: which source, and which kit id. For an `npm`, `repo` or `code` source, the same message asks the scope: the core (about 30 components, a few minutes) or everything the source exports. Default to the core when the user does not answer. When the person named components, do not ask the scope. Remember component names the user gave.
+If the user named a source, use it. A package they named is `npm:` only when it is React (they say so, or its own `package.json` depends on `react`); one that is not is `code:npm:`. With no source named, ask at most two questions in one message: which source, and which kit id. For an `npm`, `repo` or `code` source, the same message asks the scope: the core (about 30 components, a few minutes) or everything the source exports. Default to the core when the user does not answer. When the person named components, do not ask the scope. Remember component names the user gave.
 
 ## 3. Create the kit
 

@@ -17,7 +17,10 @@ export async function briefView(
   ctx: CommandContext,
   id: string,
 ): Promise<KitBriefView> {
-  /** The kit's last whole verify and last run of named components, each issue as its sentence. */
+  /**
+   * The kit's last whole verify and last run of named components: whether its `original` step ran,
+   * and each issue as its sentence.
+   */
   const verified = (kitId: string) =>
     [VERIFY_FILE, VERIFY_ONLY_FILE].flatMap((name) => {
       let text: string;
@@ -34,7 +37,8 @@ export async function briefView(
         advice: isAdvice(issue.key),
       }));
       const only = file.only === undefined ? {} : { only: file.only };
-      return [{ hash: file.hash, at: file.at, ...only, issues }];
+      const original = file.steps.original === 'passed' || file.steps.original === 'failed';
+      return [{ hash: file.hash, at: file.at, ...only, original, issues }];
     });
   const { kits, kitWriter, compiler } = deps;
   const report = await briefKit({ kits, kitWriter, compiler, verified }, id, chosenNames(ctx));

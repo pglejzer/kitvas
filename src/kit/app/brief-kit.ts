@@ -27,9 +27,15 @@ type IssueLine = { path: string; message: string; advice: boolean };
 
 /**
  * A record of `kit verify`: the hash of the kit it checked, when, the components it ran when it ran
- * only some, and each issue as a sentence.
+ * only some, whether its `original` step ran, and each issue as a sentence.
  */
-type VerifyRecord = { hash: string; at: string; only?: string[]; issues: IssueLine[] };
+type VerifyRecord = {
+  hash: string;
+  at: string;
+  only?: string[];
+  original: boolean;
+  issues: IssueLine[];
+};
 
 export type BriefKitDeps = CompileKitDeps & {
   /** The kit's verify records: its last whole run and its last run of named components, if any. */
@@ -40,7 +46,8 @@ export type BriefReport = {
   briefs: { path: string; names: string[]; members: number }[];
   /**
    * The components that pass `original` with no agent: done or behaviour, every example drawn, no
-   * issue in the newest fresh record that ran them. Null when no record checked the kit as it is.
+   * issue in the newest fresh record that ran them, whose `original` step ran. Null when no record
+   * compared a component of the kit as it is with its originals.
    */
   passing: string[] | null;
   /** The components for the hand-written flow, each with why the compiler leaves it to an agent. */
@@ -54,31 +61,30 @@ const PER_BRIEF = 6;
 const COMPONENT_AT = /^components\.([^.]+)/;
 
 /**
- * Each component's issues from the newest record that speaks for it: one that checked the kit as it
- * is now and ran it (no `only`, or `only` names it). A component no such record ran is not in the
- * map; undefined when no record checked the kit as it is now.
+ * For each component the newest record that speaks for it, with the component's issues alone: one
+ * that checked the kit as it is now and ran it (no `only`, or `only` names it). A component no such
+ * record ran is not in the map.
  */
-function freshIssues(deps: BriefKitDeps, id: string): Map<string, IssueLine[]> | undefined {
+function freshRecords(deps: BriefKitDeps, id: string): Map<string, VerifyRecord> {
+  const found = new Map<string, VerifyRecord>();
   const records = deps.verified(id);
   // No record, no reading of the kit: a kit that does not load yet still gets its briefs.
-  if (records.length === 0) return undefined;
+  if (records.length === 0) return found;
   const loaded = loadKit(deps.kits, id);
   const fresh = records.filter((record) => record.hash === loaded.hash);
-  if (fresh.length === 0) return undefined;
   fresh.sort((a, b) => b.at.localeCompare(a.at));
   const names = loaded.kit.components.map((component) => component.name);
   const nameAt = (path: string): string | undefined => {
     const at = COMPONENT_AT.exec(path)?.[1];
     return at !== undefined && /^\d+$/.test(at) ? names[Number(at)] : at;
   };
-  const found = new Map<string, IssueLine[]>();
   for (const name of names) {
     const record = fresh.find((one) => one.only === undefined || one.only.includes(name));
     if (record !== undefined)
-      found.set(
-        name,
-        record.issues.filter((issue) => nameAt(issue.path) === name),
-      );
+      found.set(name, {
+        ...record,
+        issues: record.issues.filter((issue) => nameAt(issue.path) === name),
+      });
   }
   return found;
 }
@@ -126,7 +132,7 @@ export async function briefKit(
   /** A kit file as an agent left it, or as the compiler would write it. */
   const textOf = (path: string): string | undefined =>
     deps.kitWriter.readText(id, path) ?? compiledText.get(path);
-  const issues = freshIssues(deps, id);
+  const verified = freshRecords(deps, id);
 
   // Only the keys of the behaviour file are members an agent can write.
   const onlyMembers = (one: CompiledComponent): CompiledComponent => {
@@ -155,7 +161,7 @@ export async function briefKit(
     );
   /** What the last verify found in a component for an agent to mend. */
   const findings = (one: CompiledComponent): IssueLine[] =>
-    (issues?.get(one.name) ?? []).filter((issue) => !issue.advice);
+    (verified.get(one.name)?.issues ?? []).filter((issue) => !issue.advice);
   const isOpen = (one: CompiledComponent): boolean => {
     const behaviour = textOf(`components/${one.name}.behaviour.ts`);
     const values = valuesOf(one);
@@ -194,15 +200,17 @@ export async function briefKit(
     };
   });
 
+  // A record whose `original` step did not run found no issue because it compared nothing.
+  const compared = new Map([...verified].filter(([, last]) => last.original));
   const passing =
-    issues === undefined
+    compared.size === 0
       ? null
       : withEntry
           .filter(
             (one) =>
               (one.state === 'done' || one.state === 'behaviour') &&
               one.examples.every((each) => each.original !== null || each.title in drawnOf(one)) &&
-              issues.get(one.name)?.length === 0,
+              compared.get(one.name)?.issues.length === 0,
           )
           .map((one) => one.name);
   const notCompiled = compiled.components

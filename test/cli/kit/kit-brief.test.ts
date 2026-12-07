@@ -120,6 +120,16 @@ test('`kit brief` reads a fresh verify: the passing components, and each issue a
   assert.ok(kitText(cwd, 'briefs/1.md').includes('"Checkbox" is not exported by "@acme/ng".'));
 });
 
+test('`kit brief` names no passing component after a verify that skipped `original`', async () => {
+  const { cwd, h } = await compiledProject();
+  const answer = answerNow(cwd, '2026-12-02T10:00:00.000Z', []);
+  // No browser: the steps that draw did not run.
+  const steps: VerifyFile['steps'] = { ...answer.steps, render: 'skipped', original: 'skipped' };
+  writeText(join(catalogDir(cwd, KIT_ID), VERIFY_FILE), JSON.stringify({ ...answer, steps }));
+  assert.equal(await h.run('brief', KIT_ID, '--json'), 0);
+  assert.equal(briefOf(h.data()).passing, null);
+});
+
 test('`kit brief --names` briefs only the named components', async () => {
   const { h } = await compiledProject();
   assert.equal(await h.run('brief', KIT_ID, '--names', 'Chip', '--json'), 0);

@@ -55,11 +55,11 @@ type VerifyRecord = { hash: string; at: string; only?: string[]; issues: IssueLi
 const WHOLE_AT = '2026-12-02T10:00:00.000Z';
 const PART_AT = '2026-12-02T11:00:00.000Z';
 
-/** The verify records `kit brief` is given. */
+/** The verify records `kit brief` is given, each of a run whose `original` step ran. */
 const records =
   (...list: VerifyRecord[]): BriefKitDeps['verified'] =>
   () =>
-    list;
+    list.map((one) => ({ ...one, original: true }));
 
 /** The hash of the kit as it is on disk now. */
 const hashNow = (project: string): string => loadKit(layeredStore(project), KIT_ID).hash;
@@ -234,6 +234,27 @@ test('passing is null without a fresh verify', async () => {
   // Fresh and with no issue: the done and behaviour components whose every example is drawn.
   const passed = await briefKit(briefDeps(project, compiler, fresh(project)), KIT_ID);
   assert.deepEqual(passed.passing, ['Button', 'Checkbox']);
+});
+
+test('a fresh verify that skipped `original` makes no component passing', async () => {
+  const { project, compiler } = await compiledKit(handCompiled());
+  const hash = hashNow(project);
+  // No browser: the run found no issue because it compared nothing.
+  const skipped = { hash, at: WHOLE_AT, original: false, issues: [] };
+  const none = await briefKit(
+    briefDeps(project, compiler, () => [skipped]),
+    KIT_ID,
+  );
+  assert.equal(none.passing, null);
+
+  // The whole run compared; the later run of Checkbox did not, and Checkbox is read from that one.
+  const whole = { hash, at: WHOLE_AT, original: true, issues: [] };
+  const part = { hash, at: PART_AT, only: ['Checkbox'], original: false, issues: [] };
+  const one = await briefKit(
+    briefDeps(project, compiler, () => [whole, part]),
+    KIT_ID,
+  );
+  assert.deepEqual(one.passing, ['Button']);
 });
 
 test('kit brief writes nothing but briefs/, which it empties first', async () => {
