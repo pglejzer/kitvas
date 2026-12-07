@@ -1,8 +1,8 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-06. Covers the 44 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 28 open, and 17 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 43 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler". Group 00 holds the 43 fixed and not committed (KB-246, KB-247, KB-251 to KB-290 and KB-292) and the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-06. Covers the 44 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 28 open, and 17 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 43 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler". Group 00 holds the 3 known from before.
 
-Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
+Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
 ## Rules of the backlog
 
@@ -25,7 +25,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 
 | Group | Open | To confirm | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- | --- |
-| 00 Baseline, existing fixes and benchmarks | 0 (43 fixed, not committed; 3 known) | 0 | | | | |
+| 00 Baseline, existing fixes and benchmarks | 0 (3 known) | 0 | | | | |
 | 01 Critical engine and security | 1 | 2 | 2 | 1 | 0 | |
 | 02 Universal component IR and kit contract | 5 | 0 | 1 | 4 | | |
 | 03 Cross-framework compiler and learning engine | 8 | 1 | 4 | 3 | 1 | 1 |
@@ -79,12 +79,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 **Holds:** no open finding. It is the ground the other groups are measured against.
 
-**Fixed** (committed and confirmed entries are removed from both files; git keeps them). Waiting for the owner's word to commit:
-
-| Id | Fix |
-| --- | --- |
-| KB-246 | A carried member the instance holds nothing in takes what the run measured |
-| KB-247 | What the view binds to a directive is read as the view draws, asking for no drawing of its own |
+**Fixed** (committed and confirmed entries are removed from both files; git keeps them). None waits.
 
 **Known from before:** `KP-1` `nestInRoot` (review 2.7, second half). `KP-2` two 404 lines after the undo of a step that made the selected element. `KP-3` the press pass test goes red beside a running carry sweep.
 
