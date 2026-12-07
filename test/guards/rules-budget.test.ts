@@ -33,7 +33,7 @@ const BUDGETS: Record<string, number> = {
   'reference/scout.md': 2104,
   'reference/write-kit-base.md': 1581,
   'reference/write-kit-code-fixes.md': 1426,
-  'reference/write-kit-code.md': 11952,
+  'reference/write-kit-code.md': 12168,
   'reference/write-kit-images.md': 1987,
   'reference/write-kit.md': 7483,
   'skills/compose/SKILL.md': 13830,
@@ -45,7 +45,7 @@ const BUDGETS: Record<string, number> = {
   'skills/handoff/figma.md': 3366,
   'skills/kit/SKILL.md': 6131,
   'skills/learn/SKILL.md': 12844,
-  'skills/learn/compiled.md': 4429,
+  'skills/learn/compiled.md': 4603,
   'skills/learn/written.md': 5331,
   'skills/rework/SKILL.md': 16267,
 };
