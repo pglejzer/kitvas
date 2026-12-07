@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- **Compiled kits (Angular):** `kitvas kit new <id> --from code:npm:<package>` turns an installed Angular package into a React kit without an agent: a copy of each component, its styles, and an original to compare it with. `kitvas kit compile` writes the kit again and keeps what agents filled (ADRs 0112, 0115, 0118).
+- **Compiled kits (Angular):** `kitvas kit new <id> --from code:npm:<package>` turns an installed Angular package into a React kit without an agent: a copy of each component, its styles, and an original to compare it with. `kitvas kit compile` writes the kit again and keeps what agents filled. A package in a technology kitvas cannot compile yet is refused with a message, and nothing is written. The learn report says "N of M finished with no agent", and each component is counted once (ADRs 0112, 0115, 0118).
 - **Originals from the running package:** With the checks' browser installed, a whole compile starts the package offline and keeps what it draws for each example. That covers what appears only on use, such as an opened menu, picker, snack bar or dialog, and parts that stand only inside a parent. A container whose code keeps the parts it is given, such as a tab group or a stepper, is compiled and compared with three of them inside. `kitvas kit verify` compares each copy with it at a new level, `package` (ADRs 0119, 0120, 0122).
 - **Originals from the running package, more of them:** A component the package hides at rest, such as a closed side panel, is now compared instead of skipped. A part that only makes sense inside another, such as the actions of a date picker, is compared there and looks as it does in the package.
 - **Originals from the running package, states:** A whole compile also tries each example the way a person does: pointer over, pressed, focused with a key. It keeps what the package shows in each state, such as a press ripple (ADR 0129).
@@ -15,9 +15,10 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Copies that behave like the package, press and focus:** The package's press ripples and keyboard-focus looks now appear in the copies too.
 - **Copies that behave like the package, settings and values:** A copy now sees the reduced-motion setting, as the package does. A handler that sets a value on its component, such as picking a date, reaches the component, so what the component does on that change happens in the copy too.
 - **Kit base without an agent:** `kitvas kit new --from code:npm:<package>` reads the package's theme sheet and writes the kit's tokens and page sheet itself. On Angular Material, 165 properties gave 134 tokens. The theme's fonts load from a font package the project already has installed, in each weight the theme uses, for the copies and the package's own render alike. A package with no theme sheet gets no tokens, and the command says so (ADR 0126).
+- **Kits from code:** A kit learned from a folder of code gets its page sheet too. An app's root that is also a frame no longer doubles the frame's width.
 - **Kit components and style editing:** `kitvas kit verify` measures whether each component takes a class, and adds `className` to a project kit's `kit.json` when it does. The editor then unlocks the style rows of that component, for a kit from any source. A component that overwrites the class it is given is reported (ADR 0127).
 - **Copies rebuilt from what was measured:** When the package draws something the same way in every example and the copy lacks it, the copy takes it, marked as measured. That can be classes, `role`, `tabindex` and `aria-*` attributes, values, a prop's default (one for each element tag when the package picks it by tag), what an opened component draws, or the one item of a list the package marks, such as an active option. What the package's code changes once a component is open is taken too: an element it moves stands where it moved it, and a mark it puts inside a part shows in that part only within its parent (ADRs 0119 to 0121, 0123).
-- **Agents only for what is left:** `kitvas kit brief` hands an agent only what the compiler could not read and the package did not draw. A brief holds at most six components, with the measured values as data (ADR 0116).
+- **Agents only for what is left:** `kitvas kit brief` hands an agent only what the compiler could not read and the package did not draw. A brief holds at most six components, with the measured values as data. A component counts as passing only when its copy was compared with the package, and a file that does not parse is still used for what reads (ADR 0116).
 - **Kit verify:** `--only <Name>[,<Name>…]` checks only the named components, in minutes where a big kit takes half an hour. A fix round of `/kitvas:learn` verifies this way, and its briefs hold that run's findings (ADR 0117).
 - **Kit verify:** Checks up to 8 pages at once and gives the same answer as before.
 - **Kit verify, states:** It checks a copy's hover, press and focus against what the package itself shows in that state, including where focus lands (ADR 0129). It no longer asks for a part the package only draws inside another.
@@ -51,8 +52,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kit brief:** A brief no longer asks an agent to fill a values file with nothing left to fill, or to work on a component whose only note is advice for a person.
 - **Editor:** A section made of several part files can be edited: an element in a part file gets its style rows and props, and a prop locked at this width or by an option says so in the panel.
 - **kitvas UI kit:** Its Grid collapses at 768 and 1024 px.
-- **Choosing a kit:** `kitvas init` no longer writes the built-in kit as the project's choice. With more than one kit and none chosen, compose, craft and rework ask which to use and offer to keep the answer (ADR 0144).
+- **Choosing a kit:** `kitvas init` no longer writes the built-in kit as the project's choice. With more than one kit and none chosen, compose, craft and rework ask which to use, also when you said not to ask about the content, and offer to keep the answer (ADR 0144).
 - **Running kitvas by hand:** The command is `node <plugin folder>/scripts/kitvas.ts <command>`, and the plugin has no `bin/` folder, so it can also be published on claude.ai (ADR 0143).
+- **Learning from a package:** `/kitvas:learn` with a named package treats a React package as before. Any other package goes to the compiler, which refuses what it cannot compile and stops there.
+- **Craft:** When the project uses a design system kitvas has not learned, craft only offers to learn it first, and starts no draft until you answer. It no longer counts the built-in kit as one of the project's own.
+- **Kit questions:** Ask which kit the project uses, or what one component offers, and the kit skill answers.
 
 ### Fixed
 
@@ -94,6 +98,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Learner:** A kit learned from a utility-class system such as Tailwind keeps its padding and margin.
 - **kitvas UI kit:** The `line` colour shows on `canvas` in the light theme, and an external link's icon no longer wraps onto a line of its own.
 - **Compiled kits (Angular):** A package whose module imports an optional package the project did not install no longer stops the whole run; only the component that needs it has no original.
+- **Hand-off to code:** For a new project, the command that creates it always comes from the stack's documentation, never from memory, even when you said yes and asked for no questions. A missing program, such as a language, is named with how to install it. kitvas installs none itself.
+- **Doctor:** The answer names each check that is not ok, with what to do about it, and no longer calls an ok check a warning.
 
 ## [1.2.0] - 2026-11-29
 

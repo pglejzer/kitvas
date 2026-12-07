@@ -41,7 +41,7 @@ const BUDGETS: Record<string, number> = {
   'skills/craft/SKILL.md': 18162,
   'skills/edit/SKILL.md': 7615,
   'skills/handoff/SKILL.md': 2243,
-  'skills/handoff/code.md': 8464,
+  'skills/handoff/code.md': 8740,
   'skills/handoff/figma.md': 3366,
   'skills/kit/SKILL.md': 6207,
   'skills/learn/SKILL.md': 12844,
