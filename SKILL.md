@@ -37,7 +37,7 @@ If `workspace.exists` is false, ask the user whether to create it in this folder
 
 ## 3. When something does not work
 
-Run `KITVAS doctor --json`: it probes Node, packages, plugin, workspace, kit, browser, folders, ports and the studio's recent errors, and says what to do for each check that is not `ok`; add `--report` for text the user can paste into an issue.
+Run `KITVAS doctor --json`: it probes Node, packages, plugin, workspace, kit, browser, folders, ports and the studio's recent errors, and says what to do for each check that is not `ok`; add `--report` for text the user can paste into an issue. The answer names each check that is not `ok`, with what doctor says to do about it, and never calls an `ok` check a warning or a problem.
 
 ## 4. Deleting a draft
 

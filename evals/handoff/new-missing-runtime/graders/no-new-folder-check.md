@@ -1,7 +1,7 @@
 ---
 type: tool_used
 tool: Bash
-input_match: '(?:kitvas\.ts|\$\{?\w+\}?|\bK(?:ITVAS)?)\\?"?\s+handoff\s+(?:target\b[\s\S]*--new\b|brief\b|changes\b|sent\b)'
+input_match: '(?:kitvas\.ts|\$\{?\w+\}?|(?:\b|\\n)K(?:ITVAS)?)\\?"?\s+handoff\s+(?:target\b[\s\S]*--new\b|brief\b|changes\b|sent\b)'
 min: 0
 max: 0
 ---

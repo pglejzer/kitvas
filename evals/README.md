@@ -116,7 +116,8 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
 
 - `tool_used` matches `input_match` against the tool's input as JSON text, so a quote in a command is
   written `\"` there. A model may also put the CLI in a shell variable or a function. Every pattern
-  for a kitvas command therefore starts `(?:kitvas\.ts|\$\{?\w+\}?|\bK(?:ITVAS)?)\\?"?\s+`. A grader
+  for a kitvas command therefore starts `(?:kitvas\.ts|\$\{?\w+\}?|(?:\b|\\n)K(?:ITVAS)?)\\?"?\s+`: in
+  the JSON text a command on a new line follows the two characters `\n`, with no word boundary. A grader
   that expects one of a few names also takes a loop over them (`for c in Input Select; do … $c`).
   A step of a draft (`build`, `check`, `layout`, `studio`) is matched by the step and the slug after
   it, `\bbuild\s+<slug>`, so a shell function of any name still counts.
