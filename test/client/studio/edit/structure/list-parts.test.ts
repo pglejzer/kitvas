@@ -184,6 +184,29 @@ test('the structure alone says which element is a part, for one that is not sele
   assert.equal(partOf({ structure: uncounted, tree: TREE }, HEADING), null);
 });
 
+test('an element in no list of its file that the page draws more than once is a part', () => {
+  const avatar = `${SECTION}/Avatar`;
+  const structure: Structure = {
+    ...STRUCTURE,
+    elements: [entry(avatar, SECTION, { lists: [] }), entry(HEADING, CARD, { lists: null })],
+  };
+  const drawn = (count: number): TreeNode[] => [node(avatar, count), node(HEADING, count)];
+  const state = (count: number) => ({ structure, tree: drawn(count) });
+  assert.deepEqual(partOf(state(2), avatar), { id: avatar, root: null, count: 2 });
+  assert.equal(partOf(state(1), avatar), null);
+  // Lists that cannot be counted still name no part.
+  assert.equal(partOf(state(2), HEADING), null);
+  const selected = (count: number): View => ({
+    selection: [avatar],
+    copies: [],
+    structure,
+    inspected: inspectOf(avatar, null),
+    tree: drawn(count),
+  });
+  assert.deepEqual(partTarget(selected(2)), { id: avatar, root: null, count: 2 });
+  assert.equal(partTarget(selected(1)), null);
+});
+
 test('a written change to a part is said with the number of items it shows in', () => {
   assert.equal(partDone({ id: HEADING, root: CARD, count: 3 }, 'delete'), 'lists.done.delete');
   assert.equal(partDone({ id: HEADING, root: CARD, count: 3 }, 'move'), 'lists.done.move');

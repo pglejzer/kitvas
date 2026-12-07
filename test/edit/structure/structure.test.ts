@@ -4,6 +4,7 @@ import { createDraft, type DraftStore, entryTsx } from '../../../src/drafts/inde
 import { createEsbuildCompiler } from '../../../src/edit/adapters/esbuild-compiler.ts';
 import { inspectElement } from '../../../src/edit/app/inspect.ts';
 import {
+  drawnWithProps,
   readStructure,
   readSubtree,
   type StructureEntryView,
@@ -626,4 +627,10 @@ test('inspect answers the same hash and move refusal as the structure', async ()
     assert.equal(inspected.hash, listed.hash, id);
     assert.equal(inspected.movable, listed.movable, id);
   }
+});
+
+test("the draft's own props draw a section and a thing; a part in a section's folder gets its props from that section", () => {
+  assert.deepEqual(drawnWithProps('src/tsx/sections/Inbox.tsx', undefined), ['Inbox']);
+  assert.deepEqual(drawnWithProps('src/tsx/board/Badge1.tsx', undefined), ['Badge1']);
+  assert.deepEqual(drawnWithProps('src/tsx/sections/inbox/Row.tsx', undefined), []);
 });

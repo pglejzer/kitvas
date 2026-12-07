@@ -7,6 +7,7 @@ import { type Needs, type Piece, readNeeds } from '../../../src/edit/domain/carr
 import {
   ACCOUNT_ITEMS,
   BILLING,
+  exportedIn,
   FEATURE,
   KIT,
   MENU,
@@ -28,13 +29,20 @@ const texts = (pieces: readonly Piece[]): string[] => pieces.map((piece) => piec
 
 /** What `element` of `text` needs, read with the copy's `path`; it fails on a refusal. */
 function needsOf(text: string, element: string, path?: number[]): Needs {
-  const needs = readNeeds({ text, span: spanOf(text, element), path, kitNames: KIT });
+  const drawnWith = exportedIn(text);
+  const needs = readNeeds({ text, span: spanOf(text, element), path, kitNames: KIT, drawnWith });
   if ('refused' in needs) assert.fail(`refused: ${needs.refused}`);
   return needs;
 }
 
-function refusalOf(text: string, element: string, path?: number[]): string {
-  const needs = readNeeds({ text, span: spanOf(text, element), path, kitNames: KIT });
+function refusalOf(
+  text: string,
+  element: string,
+  path?: number[],
+  drawnWith: readonly string[] = exportedIn(text),
+): string {
+  const span = spanOf(text, element);
+  const needs = readNeeds({ text, span, path, kitNames: KIT, drawnWith });
   return 'refused' in needs ? needs.refused : 'none';
 }
 
@@ -215,6 +223,34 @@ test('a component of the file comes along; a prop of one is scope, as is a name 
   assert.equal(refusalOf(text, '<p>{missing}</p>'), 'scope');
   // A global of Node or of a page is no name to bring.
   assert.deepEqual(needsOf(text, '<p>{Math.round(window.innerWidth)}</p>').module, []);
+});
+
+test('the props of an exported helper the draft does not draw are scope; its own component keeps them', () => {
+  const text = [
+    "import { Badge, Stack } from '@kit';",
+    '',
+    'export function Row({ c }: { c: { name: string } }) {',
+    '  return <Badge name={c.name} />;',
+    '}',
+    '',
+    'export function Roster({ title }: { title: string }) {',
+    '  return (',
+    '    <Stack>',
+    '      <p>{title}</p>',
+    '    </Stack>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+  const badge = '<Badge name={c.name} />';
+  assert.equal(refusalOf(text, badge, undefined, ['Roster']), 'scope');
+  assert.deepEqual(needsOf(text, '<p>{title}</p>').props, {
+    kind: 'fields',
+    entries: [{ name: 'title', text: 'title' }],
+    type: '{ title: string }',
+  });
+  assert.equal(refusalOf(text, '<p>{title}</p>', undefined, ['Roster']), 'none');
+  assert.equal(refusalOf(text, '<p>{title}</p>', undefined, ['Row']), 'scope');
 });
 
 test('a global of the browser is carried; a name no global has is scope', () => {

@@ -27,6 +27,9 @@ export const thingOfFile = (file: string): string | null => BOARD_TSX.exec(file)
 /** The TSX file of a thing of the board (plan 30). */
 export const isThingFile = (file: string): boolean => thingOfFile(file) !== null;
 
+/** The TSX file of a part: a component in a section's folder, drawn by that section. */
+export const isPartFile = (file: string): boolean => PART_TSX.test(file);
+
 /** The section ids of the version's layout; an id that could name another path is left out. */
 function sectionIds(drafts: DraftStore, slug: string, version: number): string[] {
   const text = drafts.readText(slug, `${versionFolder(version)}/md/layout.md`);

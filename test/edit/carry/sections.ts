@@ -238,6 +238,10 @@ export function spanOf(text: string, element: string): Span {
   return { start, end: start + element.length };
 }
 
+/** The exported components of `text`: the ones the draft draws with its own props. */
+export const exportedIn = (text: string): string[] =>
+  [...text.matchAll(/export function (\w+)/g)].map((one) => one[1] ?? '');
+
 /** A thing `name` whose root holds `element`, as the engine writes one into an empty root. */
 export const thingWith = (name: string, element: string): string =>
   `export function ${name}() {\n  return <div className="${kebab(name)}">${element}</div>;\n}\n`;

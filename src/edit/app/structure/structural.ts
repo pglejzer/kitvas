@@ -3,6 +3,7 @@
 // check (the catalog, the scope rule, interactive nesting), lets the engine splice
 // (`apply-structure.ts`), and keeps the result with the kit import made to follow use.
 
+import { loadDraft } from '../../../drafts/index.ts';
 import type { Place, StructuralOp } from '../../domain/ops.ts';
 import type { TreeOp } from '../../domain/structure/apply-structure.ts';
 import { returnedAt } from '../../domain/structure/returned.ts';
@@ -38,6 +39,7 @@ import { replaceTagOpen } from './replace-tag.ts';
 import { resolveReset } from './reset.ts';
 import { thingOfFile } from './section-files.ts';
 import { applySectionOp } from './sections.ts';
+import { drawnWithProps } from './structure.ts';
 
 /** The element ops and the section ops; `patch` and `file` are the pipeline's own. */
 export type ShapeOp = Exclude<StructuralOp, { op: 'patch' | 'file' }>;
@@ -71,6 +73,10 @@ function prepare(work: Work, anchor: Found, place: Place, subtree: string): Read
   return { text, moved: (old) => (old < cut ? old : old < end ? null : old + shift) };
 }
 
+/** The components of `file` the draft draws with its own props. */
+const drawnIn = (work: Work, file: string): string[] =>
+  drawnWithProps(file, loadDraft(work.deps.drafts, work.slug).craft?.name);
+
 async function moveElement(work: Work, index: number, op: OpOf<'moveElement'>): Promise<OpResult> {
   const target = await locate(work, op.id);
   if (!('at' in target)) return target;
@@ -86,6 +92,7 @@ async function moveElement(work: Work, index: number, op: OpOf<'moveElement'>): 
     here: across ? null : anchor.at,
     path: op.path,
     kitNames: kitOf(work).names,
+    drawnWith: drawnIn(work, target.file),
   });
   if (needs !== null && 'refused' in needs) return needs;
   const ready = prepare(work, anchor, op.place, target.text.slice(span.start, span.end));
@@ -124,9 +131,15 @@ async function insertElement(
   const refusal = checkPaste(op.source, kitNames, target);
   const fromText = op.from === undefined ? null : stateOf(work, op.from).text;
   const needs =
-    refusal === null || refusal === 'invalid' || fromText === null
+    refusal === null || refusal === 'invalid' || op.from === undefined || fromText === null
       ? null
-      : copyNeeds({ fromText, source: op.source, path: op.path, kitNames });
+      : copyNeeds({
+          fromText,
+          source: op.source,
+          path: op.path,
+          kitNames,
+          drawnWith: drawnIn(work, op.from),
+        });
   if (refusal !== null && needs === null) return { refused: refusal };
   if (needs !== null && 'refused' in needs) return needs;
   const ready = prepare(work, anchor, op.place, op.source);

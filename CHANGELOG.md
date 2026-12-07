@@ -96,6 +96,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Check and editor:** The checks accept an open prop's value and a kit's style props. The editor offers an open prop's values with Custom… and keeps such a value when a component is replaced. An example inserted from the Insert pane brings the imports of its helpers and icons.
 - **Studio:** The bar and the Checks panel say when findings sit only in another state, and name it, such as "No results at 390 px: 1 to fix". Until now they showed 0 there, while the start page's card counted 1.
 - **Studio:** Two builds of one draft at once, a check's and the live editor's, no longer leave its images broken. Each build brings the images back in line, even when nothing else changed.
+- **Editor:** When Claude is still writing the version, a refused edit says so over the canvas, with Edit anyway beside it. Until now the button sat in the bar's cut-off line, out of reach. Make default says the same instead of a general failure.
+- **Board:** Dragging onto the board an element that repeats in every row of a list, where the row is a component of another file, takes a copy and leaves every row as it was. Until now it took the element out of every row. An element that reads its row's data is refused with a note, since it cannot draw on its own.
 - **Learner:** The learner reaches context7 whether it is installed as a server or as the Claude Code plugin. With only the plugin, it used to learn from the package's files without saying so.
 - **Learner:** A kit learned from a utility-class system such as Tailwind keeps its padding and margin.
 - **kitvas UI kit:** The `line` colour shows on `canvas` in the light theme, and an external link's icon no longer wraps onto a line of its own.

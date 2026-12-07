@@ -39,6 +39,7 @@ import type { BoardEditing } from '../../edit/board/board-edit.ts';
 import { thingChildren } from '../../edit/board/board-ops.ts';
 import type { EditorContext } from '../../edit/context.ts';
 import { dragTo, toFramePoint } from '../../edit/select/forward.ts';
+import { sayDone } from '../../edit/structure/refusal-note.ts';
 import { text } from '../../edit/texts.ts';
 import { toast } from '../../edit/toast.ts';
 import { type Frame, sendEdit } from '../../frames.ts';
@@ -90,6 +91,8 @@ type Run = {
   list: string | undefined;
   /** A part of a list that stays in the page while a copy of it goes (`carriedAs`, FX4). */
   stays: boolean;
+  /** Drawn once per item, with no list named around it: it can only be copied, never moved. */
+  part: boolean;
   zoom: number;
   /** The source frame's corner on the page: its points are in its own pixels. */
   corner: { left: number; top: number };
@@ -205,6 +208,7 @@ export function mountCarry(deps: CarryDeps): Carry {
       const label = text(now.copy ? 'board.copy.label' : 'board.out.label', { count });
       const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
       applied = written?.outcome === 'applied';
+      if (applied && now.part) sayDone(ctx.main, text('lists.done.copyOut'));
       const [first] = things;
       // One that cannot draw alone comes back at once, with the note why.
       if (applied && first) {
@@ -263,8 +267,9 @@ export function mountCarry(deps: CarryDeps): Carry {
    * copy, so that card's drop says which.
    */
   function copying(now: Run, copy: boolean): void {
-    if (copy === now.copy) return;
-    now.copy = copy;
+    const next = copy || now.part;
+    if (next === now.copy) return;
+    now.copy = next;
     const { state } = now;
     if (state.phase !== 'carrying' || state.over.kind !== 'card') return;
     act(now, { kind: 'forward', channel: state.over.channel, phase: 'start' }, state.at);
@@ -332,7 +337,7 @@ export function mountCarry(deps: CarryDeps): Carry {
   function open(
     frame: Frame,
     at: Point,
-    how: Pick<Run, 'drag' | 'copy' | 'stays' | 'zoom' | 'targets'>,
+    how: Pick<Run, 'drag' | 'copy' | 'stays' | 'part' | 'zoom' | 'targets'>,
   ): Run {
     const { drag, zoom } = how;
     const { structure } = ctx.store.get();
@@ -365,13 +370,18 @@ export function mountCarry(deps: CarryDeps): Carry {
     const { source: drag } = message;
     const [first] = drag.kind === 'move' ? drag.ids : [];
     if (drag.kind !== 'move' || first === undefined) return;
-    const { structure } = ctx.store.get();
+    const { structure, tree } = ctx.store.get();
     const zoom = zoomNow();
     const corner = contentCorner(frame, zoom);
     const at = { x: corner.left + message.x * zoom, y: corner.top + message.y * zoom };
-    const stays = structure !== null && carriedAs(first, drag.path, structure) === 'copy';
+    const how = structure === null ? 'move' : carriedAs(first, drag.path, structure);
+    const stays = how === 'copy';
+    // A move of what is drawn many times, no list named around it, would take it out of every one.
+    const part =
+      how === 'move' &&
+      drag.ids.some((id) => (tree.find((node) => node.id === id)?.count ?? 0) > 1);
     const targets = targetsOf(frame, zoom);
-    const now = open(frame, at, { drag, copy: message.alt, stays, zoom, targets });
+    const now = open(frame, at, { drag, copy: message.alt || part, stays, part, zoom, targets });
     if (now.thing !== null) {
       // The thing's frame lets go and gives the keys back: its figure goes with the pointer now.
       send(frame, 'dropped');
@@ -407,7 +417,7 @@ export function mountCarry(deps: CarryDeps): Carry {
     // Over another thing it lies on the board as it did: only a card takes it in.
     const targets = targetsOf(frame, zoom).filter((one) => view.byFrame(one.frame) === undefined);
     const drag = { kind: 'move' as const, ids };
-    const now = open(frame, from, { drag, copy: false, stays: false, zoom, targets });
+    const now = open(frame, from, { drag, copy: false, stays: false, part: false, zoom, targets });
     now.board = view.carry({ name });
     apply(now, { kind: 'frame-move', ...from });
     return {

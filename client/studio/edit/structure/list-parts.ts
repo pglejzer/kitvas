@@ -4,6 +4,7 @@
 // part belongs to, on the copy the part was chosen on. Once such a change is written it is said
 // over the canvas too (`partDone`). Pure over the store's state.
 
+import type { StructureEntry } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import type { CopyRef } from '../../../channel/edit-protocol.ts';
 import { type Chosen, chosenCopy } from '../select/copies.ts';
 import type { EditorState } from '../store.ts';
@@ -23,17 +24,29 @@ const countOf = (state: Pick<View, 'tree'>, id: string): number | null =>
   state.tree.find((node) => node.id === id)?.count ?? null;
 
 /**
+ * An element the structure map puts in no list that the page draws more than once: a list of
+ * another file draws the component it stands in. It is one element of the source, so a change
+ * shows in every copy, as for a part; no item is named. What stands in the expression's own
+ * place changes as the expression does: no part.
+ */
+function drawnMany(state: Pick<View, 'tree'>, entry: StructureEntry): PartTarget | null {
+  if (entry.lists === null || entry.lists?.length || entry.movable === 'in-expression') return null;
+  const count = countOf(state, entry.id);
+  return count !== null && count > 1 ? { id: entry.id, root: null, count } : null;
+}
+
+/**
  * `id` as a part of a list item by the structure map alone: it stands in a list and is not the
- * root of its innermost one. For an element that need not be the selected one (a drag, or an
- * action run before the source view is in).
+ * root of its innermost one, or the page draws it more than once (`drawnMany`). For an element
+ * that need not be the selected one (a drag, or an action run before the source view is in).
  */
 export function partOf(state: Pick<View, 'structure' | 'tree'>, id: string): PartTarget | null {
   const entry = state.structure?.elements.find((each) => each.id === id);
-  const lists = entry?.lists ?? [];
-  const root = lists[lists.length - 1];
-  if (entry === undefined || root === undefined || root === id) return null;
+  if (entry === undefined) return null;
+  const root = entry.lists?.at(-1);
+  if (root === undefined) return drawnMany(state, entry);
   // What stands in the expression's own place changes as the expression does: no part.
-  if (entry.movable === 'in-expression') return null;
+  if (root === id || entry.movable === 'in-expression') return null;
   return { id, root, count: countOf(state, root) };
 }
 
@@ -52,8 +65,9 @@ export function partTarget(state: View): PartTarget | null {
   const id = state.selection[0];
   if (id === undefined || state.selection.length !== 1) return null;
   const list = state.inspected?.id === id ? (state.inspected.list ?? null) : null;
-  if (list === null || list.root !== false) return null;
   const entry = state.structure?.elements.find((each) => each.id === id);
+  if (list === null) return entry === undefined ? null : drawnMany(state, entry);
+  if (list.root !== false) return null;
   // What stands in the expression's own place is no part: the root of a list whose copies
   // cannot be counted, or a condition's branch. It changes as the expression does.
   if (entry?.movable === 'in-expression') return null;

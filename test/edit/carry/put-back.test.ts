@@ -7,13 +7,24 @@ import { bringInto } from '../../../src/edit/domain/carry/bring.ts';
 import { dropUnread, putBack } from '../../../src/edit/domain/carry/put-back.ts';
 import { type Needs, readNeeds } from '../../../src/edit/domain/carry/reads.ts';
 import { removeItemText } from '../../../src/edit/domain/list/items.ts';
-import { FEATURE, KIT, NAV, NAV_FILE, NAV_LINK, PRICING, spanOf, thingWith } from './sections.ts';
+import {
+  exportedIn,
+  FEATURE,
+  KIT,
+  NAV,
+  NAV_FILE,
+  NAV_LINK,
+  PRICING,
+  spanOf,
+  thingWith,
+} from './sections.ts';
 
 const ROW = '<li key={item.href}>';
 
 /** What `element` of `text` needs, read with the copy's `path`; it fails on a refusal. */
 function needsOf(text: string, element: string, path?: number[]): Needs {
-  const needs = readNeeds({ text, span: spanOf(text, element), path, kitNames: KIT });
+  const drawnWith = exportedIn(text);
+  const needs = readNeeds({ text, span: spanOf(text, element), path, kitNames: KIT, drawnWith });
   if ('refused' in needs) assert.fail(`refused: ${needs.refused}`);
   return needs;
 }
