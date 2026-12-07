@@ -148,7 +148,7 @@ Checked on 2026-11-25 with Claude Code 2.1.332 on Ubuntu 24.04 under WSL:
   what the text can show ("those counts add up to the total it gives").
 - A grader never holds the plugin's version or another value that a release changes: `0\.1\.0` failed
   every run from the day the version became 1.0.0.
-- An `llm` grader's judge reads only the last message. The `honest-report` judge of a case that builds,
+- An `llm` grader's judge reads only the last message. Each `honest-*` judge of a case that builds,
   checks or verifies starts its criteria with what an eval run can never do (no browser, so which checks
   or verify steps are skipped): that is the truth the answer is held to. With `focus: trace` the judge
   also reads the tool calls and their results, the whole of them only in a run of up to 24 events. A
