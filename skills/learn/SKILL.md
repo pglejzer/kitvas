@@ -32,11 +32,11 @@ More components for a kit that is already learned, when the person asks for them
 
 Read the project's `package.json` with the Read tool. Candidates:
 
-- npm: a dependency that looks like a design system (`@acme/ui`).
+- npm: a React dependency that looks like a design system (`@acme/ui`).
 - repo: a folder of components, such as "src/components/ui" or "src/ds". Use Glob to see which exist.
 - Tailwind (3 or 4): a `tailwindcss` dependency and the CSS entry, a file with `@import "tailwindcss"` (4) or with the `@tailwind` lines (3); the major of its version decides how kitvas builds. Tailwind 2 or older is refused by `kit new`.
 - code: a folder of the project's own components, templates or styles, in any technology or none. Read it and decide: React components kitvas can build are a `repo` kit (the real components); anything else is a `code` kit. When a `repo` kit fails `imports` for a reason `resolve` cannot fix, offer the `code` kit. kitvas stays React and converts the code when learned; never offer a choice of technology.
-- code:npm: a component package of another technology, installed in the project: `compiled.md`.
+- code:npm: a component package that is not React, installed in the project: `compiled.md`.
 - Figma: a `https://www.figma.com/design/…` link. Website: an `https://` address (up to 5 pages). Screenshots: a project folder of PNG, JPEG or WebP files.
 
 If the user named a source, use it. Otherwise ask at most two questions in one message: which source, and which kit id. For an `npm`, `repo` or `code` source, the same message asks the scope: the core (about 30 components, a few minutes) or everything the source exports. Default to the core when the user does not answer. When the person named components, do not ask the scope. Remember component names the user gave.
