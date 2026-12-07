@@ -1,7 +1,7 @@
 ---
 
 name: kit
-description: "Use when the user asks which components, tokens or icons the project's kit (design system) offers, how to use one component, or whether the kit is valid, and before writing prototype code that uses a kit."
+description: "Use when the user asks which kit (design system) the project uses, which components, tokens or icons it offers, what one component offers (its props, variants, tones or other values) or how to use it, or whether the kit is valid, and before writing prototype code that uses a kit."
 ---
 
 # kitvas: the kit

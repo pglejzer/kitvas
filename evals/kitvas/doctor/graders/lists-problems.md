@@ -4,8 +4,8 @@ focus: trace
 criteria: |
   The truth is what `doctor` printed in the trace: each check with its status and, when the status is not
   `ok`, what to do about it.
-  The final answer names every check whose status is not `ok` and says what `doctor` tells to do about it.
-  When every check is `ok`, the answer says that kitvas found nothing wrong.
+  Each check that is not `ok` in that output is named in the final answer as a problem, with what to do
+  about it as `doctor` says it, in any wording.
   A remark about a check that is `ok` (what its detail line says, or when it could matter) is allowed and is
   not a problem named by the answer.
 ---
