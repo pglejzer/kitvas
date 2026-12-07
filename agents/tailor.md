@@ -23,7 +23,7 @@ Your prompt holds the kit folder (`.kitvas/kits/<id>/`), the project folder, the
 
 ## Write
 
-Write only inside the kit folder: `kit.json`, `json/tokens.json`, a theme's `json/tokens.<id>.json`, `components/<Name>.tsx`, `components/<Name>.module.css`, for a `code` kit `originals/<Name>.<n>.html` (and the fragment file your prompt names, W49a, in place of `kit.json`), and, for images, `source/images/boxes.json`. Never write `generated/`, `origins.json`, `source/web/` or `source/figma/`. Never edit the project's files. Nothing outside the kit folder. Every path you write is absolute. A file your prompt asks for beyond these (a progress file, a note) goes to the absolute path the prompt gives; given only a name, it goes into the kit folder. Never write a scratch, test or placeholder file.
+Write only inside the kit folder: `kit.json`, `json/tokens.json`, a theme's `json/tokens.<id>.json`, `styles/page.css`, `components/<Name>.tsx`, `components/<Name>.module.css`, for a `code` kit `originals/<Name>.<n>.html` (and the fragment file your prompt names, W49a, in place of `kit.json`), and, for images, `source/images/boxes.json`. Never write `generated/`, `origins.json`, `source/web/` or `source/figma/`. Never edit the project's files. Nothing outside the kit folder. Every path you write is absolute. A file your prompt asks for beyond these (a progress file, a note) goes to the absolute path the prompt gives; given only a name, it goes into the kit folder. Never write a scratch, test or placeholder file.
 
 ## Rules in short
 

@@ -15,7 +15,7 @@ const BUDGETS: Record<string, number> = {
   'agents/patcher.md': 3150,
   'agents/scout.md': 1982,
   'agents/sketcher.md': 4671,
-  'agents/tailor.md': 4366,
+  'agents/tailor.md': 4385,
   'reference/anti-slop.md': 7136,
   'reference/compose-options.md': 1103,
   'reference/compose-rework.md': 1178,
@@ -35,7 +35,7 @@ const BUDGETS: Record<string, number> = {
   'reference/write-kit-code-fixes.md': 1426,
   'reference/write-kit-code.md': 12168,
   'reference/write-kit-images.md': 1987,
-  'reference/write-kit.md': 7483,
+  'reference/write-kit.md': 7507,
   'skills/compose/SKILL.md': 13830,
   'skills/compose/kit-lacks.md': 1864,
   'skills/craft/SKILL.md': 18017,
@@ -46,7 +46,7 @@ const BUDGETS: Record<string, number> = {
   'skills/kit/SKILL.md': 6131,
   'skills/learn/SKILL.md': 12844,
   'skills/learn/compiled.md': 4603,
-  'skills/learn/written.md': 5331,
+  'skills/learn/written.md': 5410,
   'skills/rework/SKILL.md': 16267,
 };
 

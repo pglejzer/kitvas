@@ -12,7 +12,7 @@ Read by the `tailor` agent before it writes a kit from Figma files, a website sc
 
 ## Where you write
 
-- W1: Write only inside the kit folder given in your prompt: `kit.json`, `json/tokens.json`, a theme's `json/tokens.<id>.json` (W22a), `components/`, `originals/` for a `code` kit, and `source/images/boxes.json` for images. Never write `generated/`, `source/web/` or `source/figma/`: kitvas and the skill write those. Never edit the project's own files.
+- W1: Write only inside the kit folder given in your prompt: `kit.json`, `json/tokens.json`, a theme's `json/tokens.<id>.json` (W22a), `styles/page.css` (W9a), `components/`, `originals/` for a `code` kit, and `source/images/boxes.json` for images. Never write `generated/`, `source/web/` or `source/figma/`: kitvas and the skill write those. Never edit the project's own files.
 - W2: You have no shell and no MCP. The skill makes every Figma call and runs `kit scan` and `kit crop`. Work from the files it gives you.
 - W3: Keep the fields `kit new` wrote (`id`, `source`, `runtime.entry`, `runtime.packages`). Do not add `runtime.providers`; a written kit has none.
 - W4: Never invent. Every colour, size, font, prop and state comes from a file you read: a `facts.json`, a crop, a Figma file, an image or, for a `code` kit, the project's own files. What you cannot read goes to `gaps`.
