@@ -348,7 +348,7 @@ test('a brief counts and lists only the keys of the behaviour file', async () =>
       component('Radio', {
         state: 'behaviour',
         share: 0.5,
-        open: [behaviourMember('_id'), behaviourMember('matRippleTrigger')],
+        open: [behaviourMember('_id'), behaviourMember('acmeRippleTrigger')],
       }),
     ]),
     { 'components/Radio.behaviour.ts': behaviourSkeleton('Radio', ['_id']) },
@@ -358,7 +358,7 @@ test('a brief counts and lists only the keys of the behaviour file', async () =>
 
   assert.equal(report.briefs[0]?.members, 1);
   const text = kitText(project, 'briefs/1.md');
-  assert.ok(!text.includes('matRippleTrigger'), text);
+  assert.ok(!text.includes('acmeRippleTrigger'), text);
   assert.ok(text.includes('"total":1'), text);
 });
 
