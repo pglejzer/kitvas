@@ -1,6 +1,6 @@
 # 0027. Pages open only from a one-time link
 
-Date: 2026-11-22. Status: accepted (owner decision after `docs/security.md`).
+Date: 2026-11-22. Status: accepted, changed in part by ADR 0146.
 
 ## Context
 

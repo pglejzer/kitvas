@@ -92,5 +92,4 @@ export const LinkRequestSchema = z.strictObject({ path: z.string().regex(PAGE_PA
 export const LinkSchema = z.strictObject({
   url: z.string(),
   fallbackUrl: z.string(),
-  expiresAt: z.string(),
 });

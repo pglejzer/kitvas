@@ -73,7 +73,7 @@ const startText = (head: string, open: string, fallback: string, opened = false)
   [
     head,
     ...(opened ? ['Opened it in your browser.'] : []),
-    `Open it with this link, which works once, for 60 seconds: ${open}`,
+    `Open it with this link, which works once: ${open}`,
     `If that address does not open (Safari before macOS 26), use: ${fallback}`,
     `After the first visit, ${STUDIO}/ opens in this browser without a link for 30 days.`,
   ].join('\n');

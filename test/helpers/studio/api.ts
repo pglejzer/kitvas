@@ -28,7 +28,7 @@ export function apiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
     events: createEventHub(),
     inbox: createInbox({ now: () => NOW, publish: () => undefined }),
     t,
-    links: createOpenLinks(() => NOW),
+    links: createOpenLinks(),
     view: memoryViewStore(),
     ...overrides,
   };

@@ -45,7 +45,7 @@ In your project folder, in Claude Code:
 1. Type `/kitvas`. It reports whether kitvas is ready and what is missing, and offers to create the `.kitvas/` workspace.
 2. Choose a kit. If your project has a design system, type `/kitvas:learn`; otherwise go on with the built-in kitvas UI kit.
 3. Type `/kitvas:compose` with a description, for example `/kitvas:compose a pricing page with three plans and a FAQ`. Claude asks at most three questions, builds the sections, checks them and fixes what it can.
-4. Open the link Claude gives you. It is a one-time link, valid for 60 seconds, to `http://kitvas.localhost:<port>/`. Your browser then stays signed in for 30 days.
+4. Open the link Claude gives you. It is a one-time link to `http://kitvas.localhost:<port>/`. Your browser then stays signed in for 30 days.
 5. Give feedback in chat, leave a note in the studio, or switch to Edit and change the draft yourself. Feedback in chat makes a new version; an editing session makes one too.
 
 ## What it does
