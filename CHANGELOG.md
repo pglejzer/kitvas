@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Editor:** In a narrow window, where Properties opens over the canvas, choosing a value from a list there no longer closes the panel. You can change one value after another without opening it again.
 - **Editor:** The style rows of an element whose class is a constant built from a list of classes, such as `['row', open && 'row--open'].filter(Boolean).join(' ')`, were all locked. A change now goes to the class every row has.
 - **Board:** Carrying an element that spreads props (`{...props}`) missed that it reads them. It now brings them along, or is refused with a note, instead of making a thing that cannot be drawn.
 - **Board:** The props of an element on the board, such as an avatar's colour, were locked whenever the page they were taken from was shown at tablet width or wider. They can now be changed in the panel, for every width.
