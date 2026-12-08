@@ -556,7 +556,6 @@
       "additionalProperties": false
     },
     "components": {
-      "minItems": 1,
       "type": "array",
       "items": {
         "$ref": "#/$defs/component"

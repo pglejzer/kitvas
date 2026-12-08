@@ -68,7 +68,7 @@ test('a kit tsc has nothing to say about passes; tsc runs in the catalog folder'
   ]);
   assert.ok(text.includes('import { TextField } from "@kit";\n'));
   assert.ok(text.includes('import type { ComponentProps } from "react";\n'));
-  assert.ok(text.includes('ComponentProps<typeof Badge>["tone"] = "warn";\n'));
+  assert.ok(text.includes('KitvasPropOf<ComponentProps<typeof Badge>, "tone"> = "warn";\n'));
   assert.ok(text.includes('void (<Badge\n  children={"x"}\n/>);\n'));
   assert.ok(text.includes('void (<TextField\n  label={"x"}\n/>);\n'));
   assert.ok(
@@ -86,7 +86,7 @@ test('messages about the generated file lead back to the prop, the value and the
     // The fake reads what the step wrote, like tsc would.
     const text = fs.files.get(input.entry) ?? '';
     lines = {
-      ghost: lineOf(text, '["variant"] = "ghost";'),
+      ghost: lineOf(text, ', "variant"> = "ghost";'),
       label: lineOf(text, 'label={"x"}'),
       email: lineOf(text, '<TextField label="Email address"'),
     };

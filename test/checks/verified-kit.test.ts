@@ -9,6 +9,7 @@ import {
 } from '../../src/checks/index.ts';
 import type { LoadedKit } from '../../src/kit/index.ts';
 import { catalogDir, KitvasError } from '../../src/shared/index.ts';
+import { t } from '../helpers/translate.ts';
 
 const verifyFile = (hash: string, failed: (keyof VerifyFile['steps'])[]): string => {
   const steps: VerifyFile['steps'] = {
@@ -86,8 +87,14 @@ test('a project kit with a failed blocking step is refused, built-in kits are ne
     () => refuseFailedKit(reader(verifyFile('h1', ['schema', 'types'])), kitOf(project)),
     (error: unknown) =>
       error instanceof KitvasError &&
-      error.code === 'KIT_INVALID' &&
+      error.code === 'KIT_VERIFY_FAILED' &&
       error.params.id === 'acme' &&
-      error.params.detail === 'verify.json: schema, types',
+      error.params.steps === 'schema, types',
   );
+});
+
+test('the refusal names the command that checks the kit again', () => {
+  const words = t('error.KIT_VERIFY_FAILED', { id: 'acme', steps: 'types' });
+  assert.match(words, /failed types in its last check/);
+  assert.match(words, /"kitvas kit verify acme"/);
 });

@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { createTscChecker } from '../../../src/checks/adapters/tsc-checker.ts';
 import {
   KIT_TYPES_FILE,
   kitTypeIssues,
@@ -7,6 +11,7 @@ import {
   type TypesComponent,
   type TypesExample,
 } from '../../../src/checks/domain/kit/kit-types.ts';
+import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 
 const BUTTON: TypesComponent = {
   name: 'Button',
@@ -59,12 +64,13 @@ test('every enum value is one typed line, the required props and every example g
       'import { Button } from "@kit";',
       'import { Table } from "@kit";',
       '',
-      'const v0: ComponentProps<typeof Button>["variant"] = "solid";',
-      'const v1: ComponentProps<typeof Button>["variant"] = "ghost";',
+      'type KitvasPropOf<P, K extends PropertyKey> = P extends unknown ? (K extends keyof P ? P[K] : never) : never;',
+      'const v0: KitvasPropOf<ComponentProps<typeof Button>, "variant"> = "solid";',
+      'const v1: KitvasPropOf<ComponentProps<typeof Button>, "variant"> = "ghost";',
       'void (<Button',
       '  children={"x"}',
       '/>);',
-      'const v2: ComponentProps<typeof Table>["density"] = "compact";',
+      'const v2: KitvasPropOf<ComponentProps<typeof Table>, "density"> = "compact";',
       '',
       'function KitvasExample0() {',
       '  return (<>',
@@ -194,8 +200,8 @@ test("an enum value is judged by the prop's type, so a required prop of one bran
   };
   const { text } = kitTypesSource([link], []);
   assert.ok(text.includes('import type { ComponentProps } from "react";\n'));
-  assert.ok(text.includes('ComponentProps<typeof Action>["kind"] = "link";\n'));
-  assert.ok(text.includes('ComponentProps<typeof Action>["kind"] = "plain";\n'));
+  assert.ok(text.includes('KitvasPropOf<ComponentProps<typeof Action>, "kind"> = "link";\n'));
+  assert.ok(text.includes('KitvasPropOf<ComponentProps<typeof Action>, "kind"> = "plain";\n'));
   // No JSX use carries the enum value, so no other required prop can make it fail.
   assert.equal(text.includes('kind={'), false);
   assert.equal(text.split('href={"x"}').length, 2);
@@ -209,8 +215,8 @@ test('a component without required props is used bare; values are written as JSO
     props: [{ name: 'label', type: 'enum', values: ['a"b', '</x>{'] }],
   };
   const { text, targets } = kitTypesSource([plain], []);
-  assert.ok(text.includes('["label"] = "a\\"b";\n'));
-  assert.ok(text.includes('["label"] = "</x>{";\n'));
+  assert.ok(text.includes(', "label"> = "a\\"b";\n'));
+  assert.ok(text.includes(', "label"> = "</x>{";\n'));
   assert.ok(text.endsWith('void (<Divider\n/>);\n'));
   const baseline = Object.values(targets).find((target) => target.kind === 'baseline');
   assert.deepEqual(baseline, {
@@ -244,7 +250,8 @@ test('names that are no component or attribute names never reach the file', () =
       'import type { ComponentProps } from "react";',
       'import { Safe } from "@kit";',
       '',
-      'const v0: ComponentProps<typeof Safe>["tone"] = "info";',
+      'type KitvasPropOf<P, K extends PropertyKey> = P extends unknown ? (K extends keyof P ? P[K] : never) : never;',
+      'const v0: KitvasPropOf<ComponentProps<typeof Safe>, "tone"> = "info";',
       '',
     ].join('\n'),
   );
@@ -350,4 +357,40 @@ test('a message on the tag of the use with only the required props is one baseli
     issues.map((issue) => [issue.path, issue.params.prop, issue.params.value, issue.params.detail]),
     [['components.0.props', 'props', '{children}', 'Property label is missing.']],
   );
+});
+
+test('a prop only one branch of a union has takes the values of that branch, as tsc reads them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kitvas-kit-types-'));
+  try {
+    const kitEntry = join(dir, 'kit.ts');
+    writeFileSync(
+      kitEntry,
+      [
+        "import type { ReactElement } from 'react';",
+        "type Inline = { type: 'inline'; separator?: boolean };",
+        "type Overlay = { type?: 'overlay'; modalType?: 'modal' | 'alert' };",
+        'export declare function Panel(props: Inline | Overlay): ReactElement;',
+        '',
+      ].join('\n'),
+    );
+    const panel: TypesComponent = {
+      name: 'Panel',
+      exported: 'Panel',
+      from: 'x',
+      props: [{ name: 'modalType', type: 'enum', values: ['modal', 'alert', 'loud'] }],
+    };
+    const file = kitTypesSource([panel], []);
+    const entry = join(dir, KIT_TYPES_FILE);
+    mkdirSync(dirname(entry), { recursive: true });
+    writeFileSync(entry, file.text);
+    const types = createTscChecker({ roots: [PLUGIN_ROOT] });
+    const messages = await types.check({ workingDir: dir, entry, kitEntry });
+    const own = messages.filter((message) => message.file === KIT_TYPES_FILE);
+    assert.deepEqual(
+      kitTypeIssues(file.targets, own).map((issue) => issue.params.value),
+      ['loud'],
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

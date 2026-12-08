@@ -16,15 +16,15 @@ export function blockingFailures(text: string | undefined, hash: string): Verify
   return BLOCKING_STEPS.filter((step) => file.steps[step] === 'failed');
 }
 
-/** Throws KIT_INVALID for a project kit whose verify.json says a blocking step failed. */
+/** Throws KIT_VERIFY_FAILED for a project kit whose verify.json says a blocking step failed. */
 export function refuseFailedKit(read: (path: string) => string | undefined, kit: LoadedKit): void {
   if (kit.project === undefined) return;
   const text = read(join(catalogDir(kit.project, kit.kit.id), VERIFY_FILE));
   const failed = blockingFailures(text, kit.hash);
   if (failed.length > 0) {
-    throw new KitvasError('KIT_INVALID', {
+    throw new KitvasError('KIT_VERIFY_FAILED', {
       id: kit.kit.id,
-      detail: `${VERIFY_FILE}: ${failed.join(', ')}`,
+      steps: failed.join(', '),
     });
   }
 }

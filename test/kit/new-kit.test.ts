@@ -10,6 +10,7 @@ import {
   type NewKitDeps,
   newCompiledKit,
   newKit,
+  requireKit,
   tokenSheet,
 } from '../../src/kit/index.ts';
 import type { KitCompiler } from '../../src/kit/ports/kit-compiler.ts';
@@ -95,13 +96,19 @@ test('an npm kit gets the installed versions, an empty token file and its entry'
     readFileSync(join(dir, 'generated', 'kit.ts'), 'utf8'),
     '// Written by kitvas from kit.json; do not edit. "kitvas kit verify" writes it again.\n',
   );
-  // The skeleton has no components yet, so it is not a valid kit until the learner fills it.
+  // The skeleton has no components yet: it is read, so its tokens can be checked, and says only
+  // that it has none; nothing builds from it until the learner fills it.
+  const skeleton = loadKit(layeredStore(project), 'acme');
+  assert.deepEqual(
+    skeleton.issues.map((issue) => issue.key),
+    ['kitIssue.noComponents'],
+  );
   assert.throws(
-    () => loadKit(layeredStore(project), 'acme'),
+    () => requireKit(layeredStore(project), 'acme'),
     (error: unknown) =>
       error instanceof KitvasError &&
       error.code === 'KIT_INVALID' &&
-      String(error.params.detail).startsWith('components'),
+      error.params.detail === 'components',
   );
 });
 

@@ -83,6 +83,8 @@ export const ERROR_TABLE = {
   HANDOFF_NO_BRIEF: { exit: 71, http: 409 },
   HANDOFF_NOT_EMPTY: { exit: 72, http: 409 },
   DRAFT_WRITING: { exit: 73, http: 409 },
+  // A project kit whose last `kit verify` failed a step that blocks drafts (ADR 0031).
+  KIT_VERIFY_FAILED: { exit: 74, http: 422 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

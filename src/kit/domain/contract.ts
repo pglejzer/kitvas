@@ -360,7 +360,8 @@ export const KitSchema = z.strictObject({
   runtime: runtimeSchema,
   resolve: resolveSchema.optional(),
   tokens: tokensSchema,
-  components: z.array(ComponentSchema).min(1),
+  /** None in a kit still being learned: read, so its tokens can be checked; an issue of the kit. */
+  components: z.array(ComponentSchema),
   helpers: z.array(HelperSchema).default([]),
   /** Props every component whose `styling` holds `'styleProps'` takes, with any value. */
   styleProps: z.array(text).max(1000).default([]),

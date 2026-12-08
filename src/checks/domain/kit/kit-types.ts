@@ -145,6 +145,11 @@ export function kitTypesSource(
     });
   }
   add('');
+  // A prop's type in every branch of a union of props that has it: indexing the union itself
+  // fails for a prop that only some branches have (one variant's prop).
+  add(
+    'type KitvasPropOf<P, K extends PropertyKey> = P extends unknown ? (K extends keyof P ? P[K] : never) : never;',
+  );
 
   for (const { component, index } of usable) {
     const { name } = component;
@@ -154,12 +159,13 @@ export function kitTypesSource(
     const required = props.filter(({ prop }) => prop.required === true);
 
     // One line per enum value, judged by the prop's type alone: no other prop of the component
-    // (a required one of another branch of a union) can make it fail.
+    // (a required one of another branch of a union) can make it fail, and a prop of one branch
+    // takes that branch's values.
     for (const { prop, path } of props) {
       if (prop.type !== 'enum') continue;
       for (const value of prop.values ?? []) {
         const about = { path, component: name, prop: prop.name, value };
-        const type = `ComponentProps<typeof ${name}>[${JSON.stringify(prop.name)}]`;
+        const type = `KitvasPropOf<ComponentProps<typeof ${name}>, ${JSON.stringify(prop.name)}>`;
         add(`const v${valueCount}: ${type} = ${JSON.stringify(value)};`, {
           kind: 'value',
           ...about,
