@@ -145,6 +145,26 @@ test('edits go to every width from the phone card, and from 768 up from the tabl
   assert.equal(previews.at(-1), 768, 'previews go to the cards from 768 up');
 });
 
+test('an element of a thing on the board edits every width, whatever card the thing was taken at', () => {
+  const { store, list, previews } = setup();
+  const thing = frameOf('w', 1064);
+  list.add(thing, 'Price table');
+  list.setEdit(thing);
+  assert.equal(store.get().context.width, null);
+  assert.equal(previews.at(-1), null);
+});
+
+test('"All widths, Default" keeps a thing on the board the edit card', () => {
+  const { ctx, store, list } = setup();
+  const thing = frameOf('w', 1064);
+  list.add(thing, 'Price table');
+  list.setEdit(thing);
+  store.set({ context: { ...store.get().context, state: 'hover' } });
+  showBase(ctx);
+  assert.equal(list.edit(), thing);
+  assert.deepEqual(store.get().context, { width: null, state: null, option: null });
+});
+
 test("the kit's breakpoints come with the element's inspect answer", () => {
   const { store, list, tablet } = setup();
   list.setEdit(tablet);
