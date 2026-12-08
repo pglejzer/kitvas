@@ -11,6 +11,7 @@ import {
   CARDS,
   CHANGE_TYPE,
   DELTA,
+  exportedIn,
   KIT,
   MENU,
   OPEN_BUTTON,
@@ -34,7 +35,8 @@ const THING_FILE = 'src/tsx/board/Thing.tsx';
 /** `element` of `source` carried into `target`, which holds it already where it lands. */
 function bring(source: string, element: string, target: string) {
   const span = spanOf(source, element);
-  const needs = readNeeds({ text: source, span, path: undefined, kitNames: KIT });
+  const drawnWith = exportedIn(source);
+  const needs = readNeeds({ text: source, span, path: undefined, kitNames: KIT, drawnWith });
   if ('refused' in needs) assert.fail(`refused: ${needs.refused}`);
   const at = spanOf(target, element).start;
   return bringInto({ text: target, at, needs, from: TOPBAR_FILE, to: THING_FILE });

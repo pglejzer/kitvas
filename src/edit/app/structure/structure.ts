@@ -26,7 +26,7 @@ import type { Refusal } from '../../domain/types.ts';
 import type { EditCompiler } from '../../ports/compiler.ts';
 import { catalogComponent, editKit } from '../edit-state.ts';
 import { locateElement } from '../locate.ts';
-import { inPageOrder, sourceFiles } from './section-files.ts';
+import { inPageOrder, isPartFile, sourceFiles } from './section-files.ts';
 
 export type StructureDeps = {
   drafts: DraftStore;
@@ -239,6 +239,10 @@ function componentsOf(file: string, craft: string | undefined): string[] {
   if (craft === undefined || !file.startsWith('src/tsx/sketches/')) return [stem];
   return [`${craft}${stem}`, `${craft}${stem}Example`];
 }
+
+/** The components the draft draws with its own props; a part gets its props from its section. */
+export const drawnWithProps = (file: string, craft: string | undefined): string[] =>
+  isPartFile(file) ? [] : componentsOf(file, craft);
 
 /** The build's ids of a file's elements and their `<`; none when the file does not compile. */
 async function sitesOf(compiler: EditCompiler, text: string, file: string): Promise<Site[]> {

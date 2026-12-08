@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   disabledButtons,
+  isWriting,
   type KeptSession,
   offKitSteps,
   reopenOutcome,
@@ -30,6 +31,19 @@ const step = (raw: boolean): Gesture => ({
 });
 
 const kept = (savedAt: number): KeptSession => ({ session: OPEN, undo: [], redo: [], savedAt });
+
+test('only a refusal because a skill still writes the version brings the canvas note and its button', () => {
+  const failed = (code: string | null) => ({
+    kind: 'apply' as const,
+    gesture: step(false),
+    status: 409,
+    code,
+  });
+  assert.equal(isWriting(failed('DRAFT_WRITING')), true);
+  assert.equal(isWriting(failed('EDIT_STALE_VERSION')), false);
+  assert.equal(isWriting(failed(null)), false);
+  assert.equal(isWriting(null), false);
+});
 
 test('without a session the line says the first change starts a version', () => {
   assert.deepEqual(sessionLine(null, [], 0), [{ key: 'session.none', params: {} }]);

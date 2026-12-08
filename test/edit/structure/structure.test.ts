@@ -4,6 +4,7 @@ import { createDraft, type DraftStore, entryTsx } from '../../../src/drafts/inde
 import { createEsbuildCompiler } from '../../../src/edit/adapters/esbuild-compiler.ts';
 import { inspectElement } from '../../../src/edit/app/inspect.ts';
 import {
+  drawnWithProps,
   readStructure,
   readSubtree,
   type StructureEntryView,
@@ -15,7 +16,7 @@ import { etagOf } from '../../../src/studio/http/etag.ts';
 import { NOW, tempDrafts } from '../../helpers/draft/drafts.ts';
 import { builtinKits } from '../../helpers/kit/kits.ts';
 
-const BASE = { id: 'kitvas-ui', version: '1.2.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.3.0', hash: 'b'.repeat(64) };
 const PRICING_FILE = 'src/tsx/sections/Pricing.tsx';
 const HERO_FILE = 'src/tsx/sections/Hero.tsx';
 const SCSS_FILE = 'src/scss/sections/pricing.scss';
@@ -626,4 +627,10 @@ test('inspect answers the same hash and move refusal as the structure', async ()
     assert.equal(inspected.hash, listed.hash, id);
     assert.equal(inspected.movable, listed.movable, id);
   }
+});
+
+test("the draft's own props draw a section and a thing; a part in a section's folder gets its props from that section", () => {
+  assert.deepEqual(drawnWithProps('src/tsx/sections/Inbox.tsx', undefined), ['Inbox']);
+  assert.deepEqual(drawnWithProps('src/tsx/board/Badge1.tsx', undefined), ['Badge1']);
+  assert.deepEqual(drawnWithProps('src/tsx/sections/inbox/Row.tsx', undefined), []);
 });

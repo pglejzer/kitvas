@@ -64,7 +64,9 @@ export function mountMakeDefault(
     });
     if (!answer.ok || answer.body.outcome !== 'applied') {
       store.set({ busy: false });
-      toast(main, text('options.failed'));
+      // A skill still writes the version: it says so, as the editor's own refusal does.
+      const writing = !answer.ok && answer.code === 'DRAFT_WRITING';
+      toast(main, text(writing ? 'writing' : 'options.failed'));
       return;
     }
     const outcome = answer.body;

@@ -8,6 +8,7 @@ import { endSession, getEditState, reopenSession } from '../api.ts';
 import type { EditorContext } from '../context.ts';
 import { requestFullCheck } from '../live/check.ts';
 import type { EditorState, Gesture } from '../store.ts';
+import { hideNote, showNote } from '../structure/refusal-note.ts';
 import { text } from '../texts.ts';
 import { sayFor } from './said.ts';
 
@@ -98,6 +99,10 @@ export function reopenOutcome(answer: {
   return answer.status === 409 ? 'refused' : 'failed';
 }
 
+/** Whether the last change was refused because a skill still writes the version. */
+export const isWriting = (failed: EditorState['failed']): boolean =>
+  failed?.code === 'DRAFT_WRITING';
+
 /** Every Save version button: the bar's, and the one in the Changes tab's foot (plan 18). */
 const SAVE = 'button[data-edit-save], button[data-changes-save]';
 
@@ -121,7 +126,7 @@ export function mountSession(ctx: EditorContext): void {
   let noteTimer: ReturnType<typeof setTimeout> | undefined;
   let anyway: HTMLButtonElement | null = null;
 
-  /** "Edit anyway", made once and put back into the line each time it says the version is written. */
+  /** "Edit anyway", made once and put back into the canvas note each time it says the version is written. */
   function anywayButton(): HTMLButtonElement {
     if (anyway === null) {
       anyway = document.createElement('button');
@@ -139,23 +144,25 @@ export function mountSession(ctx: EditorContext): void {
     if (undoButton) undoButton.disabled = disabled.undo;
     if (redoButton) redoButton.disabled = disabled.redo;
     for (const save of saveButtons()) save.disabled = disabled.save;
+    // A skill still writes the version: no session starts on it until the person says so.
+    const writing = isWriting(state.failed);
     if (line) {
       // A change the studio could not save is said here until a request is answered (ADR 0061).
       const failed = note === null && state.failed !== null;
-      // A skill still writes the version: no session starts on it until the person says so.
-      const writing = failed && state.failed?.code === 'DRAFT_WRITING';
       line.textContent =
         note ??
         (writing
-          ? text('writing')
+          ? text('writing.line')
           : failed
             ? text('props.reason.failed')
             : sessionLine(state.edit?.session ?? null, state.undo, state.changes.length)
                 .map((part) => text(part.key, part.params))
                 .join(' · '));
-      if (writing) line.append(' ', anywayButton());
       line.classList.toggle('k-fix', failed && !writing);
     }
+    // The words and the button are over the canvas, where the bar's line is too short for them.
+    if (writing) showNote(main, 'writing', text('writing'), null, anywayButton());
+    else hideNote(main, 'writing');
     if (unsaveButton) {
       unsaveButton.hidden = !undoSaveVisible(kept, Date.now(), state.edit?.session ?? null);
     }

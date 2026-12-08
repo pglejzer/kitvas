@@ -18,7 +18,7 @@ import type { ActionReason } from './actions.ts';
 export const NOTE_MS = 5000;
 
 /** What a note is about: `hideNote` takes away only a note of its own kind. */
-export type NoteKind = 'refusal' | 'handle' | 'lost' | 'done';
+export type NoteKind = 'refusal' | 'handle' | 'lost' | 'done' | 'writing';
 
 const SELECTOR = ':scope > [data-edit-note="canvas"]';
 
@@ -30,12 +30,16 @@ function stop(note: HTMLElement): void {
   timers.delete(note);
 }
 
-/** Shows `message` over the canvas for `ms` milliseconds; `null` keeps it until `hideNote`. */
+/**
+ * Shows `message` over the canvas for `ms` milliseconds; `null` keeps it until `hideNote`. `after`
+ * (a button) is put in behind the words each time, since setting them clears the note.
+ */
 export function showNote(
   main: HTMLElement | undefined,
   kind: NoteKind,
   message: string,
   ms: number | null = NOTE_MS,
+  after?: HTMLElement,
 ): void {
   // Tests run the actions without a page.
   if (main === undefined || typeof document === 'undefined') return;
@@ -53,6 +57,7 @@ export function showNote(
   stop(shown);
   shown.dataset.kind = kind;
   shown.textContent = message;
+  if (after) shown.append(' ', after);
   shown.hidden = false;
   if (ms === null) return;
   timers.set(

@@ -243,6 +243,9 @@ test('a nested rule the thing writes otherwise is a class clash; two of one clas
 
 // ---- What a subtree needs -----------------------------------------------------------------------
 
+/** The sections these tests write: the components the draft draws with its own props. */
+const DRAWN = ['Pricing', 'Plans'];
+
 /** What `element` of `text` needs moved to `here` (`null`: into another file); not refused. */
 function needsOf(
   text: string,
@@ -250,7 +253,8 @@ function needsOf(
   here: number | null,
   path?: number[],
 ): Needs | null {
-  const needs = moveNeeds({ text, subtree: spanOf(text, element), here, path, kitNames: KIT });
+  const subtree = spanOf(text, element);
+  const needs = moveNeeds({ text, subtree, here, path, kitNames: KIT, drawnWith: DRAWN });
   if (needs !== null && 'refused' in needs) assert.fail(`refused: ${needs.refused}`);
   return needs;
 }
@@ -311,7 +315,8 @@ test("the item of a list's copy comes only into another file, with the copy's pa
   ].join('\n');
   const here = text.indexOf('<Text>Pick one</Text>');
   const subtree = spanOf(text, row);
-  assert.deepEqual(moveNeeds({ text, subtree, here, path: [1], kitNames: KIT }), {
+  const drawnWith = DRAWN;
+  assert.deepEqual(moveNeeds({ text, subtree, here, path: [1], kitNames: KIT, drawnWith }), {
     refused: 'scope',
   });
   const needs = needsOf(text, row, null, [1]);
@@ -329,7 +334,8 @@ test('a pasted copy brings what it reads where its file writes it; a cut one wha
     "const TONE = 'good';\n\nexport function",
   );
   const module = (fromText: string, source: string): string[] | string => {
-    const needs = copyNeeds({ fromText, source, path: undefined, kitNames: KIT });
+    const drawnWith = DRAWN;
+    const needs = copyNeeds({ fromText, source, path: undefined, kitNames: KIT, drawnWith });
     return 'refused' in needs ? needs.refused : needs.module.map((piece) => piece.text);
   };
   assert.deepEqual(module(from, tone), ["const TONE = 'good';"]);
@@ -337,6 +343,27 @@ test('a pasted copy brings what it reads where its file writes it; a cut one wha
   assert.deepEqual(module(cut, tone), ["const TONE = 'good';"]);
   // Read after the module, a cut copy finds no prop of the function it was cut from.
   assert.equal(module(cut, '<Text>{plan.name}</Text>'), 'scope');
+});
+
+test('a move or a copy of what reads the props of a helper the draft does not draw is scope', () => {
+  const reads = '<Badge name={c.name} />';
+  const text = [
+    "import { Badge, Stack } from '@kit';",
+    '',
+    'export function Row({ c }: { c: { name: string } }) {',
+    `  return ${reads};`,
+    '}',
+    '',
+    'export function Pricing() {',
+    '  return <Stack />;',
+    '}',
+    '',
+  ].join('\n');
+  const input = { path: undefined, kitNames: KIT, drawnWith: ['Pricing'] };
+  assert.deepEqual(moveNeeds({ text, subtree: spanOf(text, reads), here: null, ...input }), {
+    refused: 'scope',
+  });
+  assert.deepEqual(copyNeeds({ fromText: text, source: reads, ...input }), { refused: 'scope' });
 });
 
 // ---- Paste ---------------------------------------------------------------------------------------

@@ -372,12 +372,13 @@ export function moveNeeds(input: {
   here: number | null;
   path: readonly number[] | undefined;
   kitNames: ReadonlySet<string>;
+  drawnWith: readonly string[];
 }): Needs | { refused: Refusal } | null {
-  const { text, subtree, here, kitNames } = input;
+  const { text, subtree, here, kitNames, drawnWith } = input;
   const body = functionBodyOf(text, subtree.start);
   if (here !== null && sameSpan(body, functionBodyOf(text, here))) return null;
   const path = here === null ? input.path : undefined;
-  return readNeeds({ text, span: subtree, path, kitNames });
+  return readNeeds({ text, span: subtree, path, kitNames, drawnWith });
 }
 
 /** Each place `element` is written whole in `text` as an element. */
@@ -401,18 +402,19 @@ export function copyNeeds(input: {
   source: string;
   path: readonly number[] | undefined;
   kitNames: ReadonlySet<string>;
+  drawnWith: readonly string[];
 }): Needs | { refused: Refusal } {
-  const { fromText, source, path, kitNames } = input;
+  const { fromText, source, path, kitNames, drawnWith } = input;
   const whole = wholeElement(source);
   if (whole === null) return { refused: 'invalid' };
   const element = source.slice(whole.start, whole.end);
   const [only, ...more] = writtenAt(fromText, element);
   if (only !== undefined && more.length === 0) {
-    return readNeeds({ text: fromText, span: only, path, kitNames });
+    return readNeeds({ text: fromText, span: only, path, kitNames, drawnWith });
   }
   const text = `${fromText}\n;${element}`;
   const span = { start: text.length - element.length, end: text.length };
-  return readNeeds({ text, span, path: undefined, kitNames });
+  return readNeeds({ text, span, path: undefined, kitNames, drawnWith });
 }
 
 /** The target holds the pasted element itself in the function body of `at`: a copy from there. */

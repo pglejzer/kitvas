@@ -103,6 +103,8 @@ type Context = {
   bodySpan: Span | null;
   imports: ImportName[];
   kitNames: ReadonlySet<string>;
+  /** The components the draft draws with its own props. */
+  drawnWith: readonly string[];
   /** The subtree, and the names it reads as values (types are left out). */
   subtree: Span;
   free: ReadonlySet<string>;
@@ -205,12 +207,13 @@ function needImport(context: Context, name: string): Refusal | null {
 
 /**
  * A name the component's first parameter binds: that field of it, or the whole parameter. Only an
- * exported component is drawn with the draft's props (a section, a thing); what a component of the
- * file's own is given comes from where it is used, so it cannot come along.
+ * exported component the draft draws (`drawnWith`: a section, a thing) is given the draft's props;
+ * what any other component is given comes from where it is used, so it cannot come along.
  */
 function needProp(context: Context, component: Fn, name: string): Refusal | null {
-  const { file, holder } = context;
+  const { file, holder, drawnWith } = context;
   if (holder === undefined || wordAt(file, holder.first) !== 'export') return 'scope';
+  if (!holder.declares.some((declared) => drawnWith.includes(declared))) return 'scope';
   const { params } = component;
   const bound = patternNames(file, params.from, params.to).find((one) => one.name === name);
   const first = paramText(file, params, 0);
@@ -391,14 +394,16 @@ export function rowAt(
 /**
  * What the subtree `span` of `text` reads, and how it leaves (see `Needs`). `path`: the copy's
  * place in each `.map` around it (ADR 0060); only a carry into another file passes one.
+ * `drawnWith`: the names of the components the draft draws with its own props.
  */
 export function readNeeds(input: {
   text: string;
   span: Span;
   path: readonly number[] | undefined;
   kitNames: ReadonlySet<string>;
+  drawnWith: readonly string[];
 }): Needs | { refused: Refusal } {
-  const { text, span, path, kitNames } = input;
+  const { text, span, path, kitNames, drawnWith } = input;
   const around = aroundOf(text, span.start);
   const file = around?.regions[0];
   if (around === null || file === undefined) return { refused: 'not-found' };
@@ -426,6 +431,7 @@ export function readNeeds(input: {
     bodySpan: block === null ? null : tokenSpan(file, { from: block.open, to: block.close + 1 }),
     imports: importNames(importStatements(text)),
     kitNames,
+    drawnWith,
     subtree: span,
     free: new Set(freeIdentifiers(text, span)),
     queue: [span],

@@ -2,126 +2,27 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EditStudioBody } from '../../../../../client/channel/edit-protocol.ts';
 import type { Answer } from '../../../../../client/studio/edit/api.ts';
-import type { Bridge } from '../../../../../client/studio/edit/bridge.ts';
-import {
-  createHistory,
-  GROUP_MS,
-  type HistoryIo,
-} from '../../../../../client/studio/edit/history/history.ts';
+import { GROUP_MS } from '../../../../../client/studio/edit/history/history.ts';
 import { readGesture, readList } from '../../../../../client/studio/edit/history/keep-shape.ts';
 import { clientInverse } from '../../../../../client/studio/edit/history/steps.ts';
-import { createStore, elementOf, type Gesture } from '../../../../../client/studio/edit/store.ts';
+import type { Gesture } from '../../../../../client/studio/edit/store.ts';
+import { type EditOp, inverse as serverInverse } from '../../../../../src/edit/index.ts';
+import type { EditOutcome } from '../../../../../src/studio/api/edit/edit-schemas.ts';
 import {
-  type EditOp,
-  type SimpleOp,
-  inverse as serverInverse,
-} from '../../../../../src/edit/index.ts';
-import type { EditOutcome, EditRequest } from '../../../../../src/studio/api/edit/edit-schemas.ts';
-
-const id = 'sections/Pricing:section/Stack/Card.2';
-const CARD = 'sections/Pricing:section/Stack/Card';
-const TSX = 'src/tsx/sections/Pricing.tsx';
-const SCSS = 'src/scss/sections/pricing.scss';
-
-type SetStyle = Extract<EditOp, { op: 'setStyle' }>;
-type Applied = Extract<EditOutcome, { outcome: 'applied' }>;
-
-const gap = (value: string, before: string | null, newRule = false): SetStyle => ({
-  op: 'setStyle',
+  applied,
+  CARD,
+  conflictAnswer,
+  gap,
+  gesture,
+  hunk,
   id,
-  className: 'card',
-  property: 'gap',
-  value: { raw: value },
-  before: before === null ? null : { raw: before },
-  newRule,
-});
-const gesture = (op: EditOp, label = 'Set gap'): Gesture => ({ ops: [op], label });
-const variant = (element: string): SimpleOp => ({
-  op: 'setProp',
-  id: element,
-  name: 'variant',
-  value: { kind: 'string', value: 'outline' },
-  before: { kind: 'string', value: 'solid' },
-  after: null,
-});
-/** A server-made inverse: what undo of a structural step sends. */
-const hunk = (find: string, replace: string): EditOp => ({
-  op: 'patch',
-  file: TSX,
-  hunks: [{ find, replace }],
-});
-const move: EditOp = { op: 'moveElement', id, anchor: CARD, place: 'before' };
-/** What moving the second card before the first does to the two ids. */
-const swap = { [CARD]: id, [id]: CARD };
-
-const applied = (
-  started = false,
-  extra: Partial<Omit<Applied, 'outcome'>> = {},
-): Answer<EditOutcome> => ({
-  ok: true,
-  status: 200,
-  body: {
-    outcome: 'applied',
-    version: 2,
-    started,
-    etags: { [SCSS]: '"new"' },
-    merged: false,
-    inverse: [],
-    renames: {},
-    created: [],
-    dropped: [],
-    ...extra,
-  },
-});
-const conflictAnswer = (reason: 'changed' | 'gone' = 'changed'): Answer<EditOutcome> => ({
-  ok: true,
-  status: 200,
-  body: {
-    outcome: 'conflict',
-    version: 2,
-    index: 0,
-    reason,
-    file: TSX,
-    text: 'x',
-    etag: '"theirs"',
-  },
-});
-
-function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']) {
-  const store = createStore('demo');
-  store.set({
-    edit: {
-      slug: 'demo',
-      version: 1,
-      session: null,
-      format: 'scss',
-      etags: {},
-      things: [],
-      tokens: [],
-    },
-    etags: { [SCSS]: '"old"', [TSX]: '"old-tsx"' },
-  });
-  const requests: EditRequest[] = [];
-  const sent: EditStudioBody[] = [];
-  let clock = 1_000;
-  const io: HistoryIo = {
-    post: async (_slug, request) => {
-      requests.push(request);
-      const next = answers.shift();
-      return next ?? { ok: false, status: 0, code: null };
-    },
-    now: () => clock,
-    ...(state ? { state } : {}),
-  };
-  const stub = {} as unknown as HTMLElement;
-  const flashed: string[][] = [];
-  const bridge = {
-    send: (body: EditStudioBody) => sent.push(body),
-    flash: (ids: readonly string[]) => flashed.push([...ids]),
-  } as unknown as Bridge;
-  const history = createHistory({ slug: 'demo', main: stub, panel: stub, store, bridge }, io);
-  return { store, history, requests, sent, flashed, tick: (ms: number) => (clock += ms) };
-}
+  move,
+  SCSS,
+  setup,
+  swap,
+  TSX,
+  variant,
+} from './history-setup.ts';
 
 test('apply, undo and redo send the op, its inverse, and the op again', async () => {
   const { store, history, requests } = setup([applied(), applied(), applied()]);
@@ -411,108 +312,6 @@ test('a step that created the rule keeps newRule when grouped, so undo drops the
   assert.deepEqual(step?.ops, [gap('10px', null, true)]);
   const undone = clientInverse(step?.ops ?? []) ?? [];
   assert.equal(undone[0]?.op === 'removeStyle' && undone[0].dropRule, true);
-});
-
-test('a conflict on undo offers the choice and keeps both stacks', async () => {
-  const { store, history, sent } = setup([applied(), conflictAnswer()]);
-  await history.apply(gesture(gap('13px', '8px')));
-  await history.undo();
-  assert.equal(store.get().conflict?.outcome.reason, 'changed');
-  assert.equal(store.get().undo.length, 1);
-  assert.equal(store.get().redo.length, 0);
-  assert.equal(sent.at(-1)?.type, 'unpreview');
-});
-
-test('keep mine sends the same ops with force and the conflict etag', async () => {
-  const { store, history, requests } = setup([applied(), conflictAnswer(), applied()]);
-  const op = gap('13px', '8px');
-  await history.apply(gesture(op));
-  await history.undo();
-  await history.keepMine();
-  const forced = requests[2];
-  assert.equal(forced?.force, true);
-  assert.deepEqual(forced?.ops, [serverInverse(op)]);
-  assert.equal(forced?.etags[TSX], '"theirs"');
-  assert.equal(store.get().conflict, null);
-  assert.equal(store.get().undo.length, 0);
-  assert.equal(store.get().redo.length, 1);
-});
-
-test('a version a skill still writes keeps the change back until Edit anyway sends it again', async () => {
-  const writing: Answer<EditOutcome> = { ok: false, status: 409, code: 'DRAFT_WRITING' };
-  const { store, history, requests } = setup([writing, applied()]);
-  const op = gap('13px', '8px');
-  await history.apply(gesture(op));
-  assert.equal(store.get().failed?.code, 'DRAFT_WRITING');
-  assert.equal(store.get().undo.length, 0);
-  await history.editAnyway();
-  assert.equal(requests[0]?.anyway, undefined);
-  assert.equal(requests[1]?.anyway, true);
-  assert.deepEqual(requests[1]?.ops, [op]);
-  assert.equal(store.get().failed, null);
-  assert.equal(store.get().undo.length, 1);
-  // Only that refusal is answered by it: another failure sends nothing again.
-  await history.editAnyway();
-  assert.equal(requests.length, 2);
-});
-
-test('keep theirs on an undo drops the gesture and takes their etag', async () => {
-  const { store, history, requests } = setup([applied(), conflictAnswer()]);
-  await history.apply(gesture(gap('13px', '8px')));
-  await history.undo();
-  history.keepTheirs();
-  assert.equal(store.get().conflict, null);
-  assert.equal(store.get().undo.length, 0);
-  assert.equal(store.get().redo.length, 0);
-  assert.equal(store.get().etags[TSX], '"theirs"');
-  assert.equal(requests.length, 2);
-});
-
-test('keep theirs on the undo of a move gives the steps under it the move renames', async () => {
-  const { store, history } = setup([
-    applied(),
-    applied(false, { inverse: [hunk('b', 'a')], renames: swap }),
-    conflictAnswer(),
-  ]);
-  await history.apply(gesture(variant(id), 'Set variant'));
-  await history.apply({ ops: [move], label: 'Move' });
-  await history.undo();
-  history.keepTheirs();
-  assert.equal(store.get().undo.length, 1);
-  const [first] = store.get().undo[0]?.ops ?? [];
-  assert.equal(first ? elementOf(first) : null, CARD);
-});
-
-test('keep theirs on a fresh edit leaves the stacks as they were', async () => {
-  const { store, history } = setup([conflictAnswer('gone')]);
-  await history.apply(gesture(gap('13px', '8px')));
-  history.keepTheirs();
-  assert.equal(store.get().undo.length, 0);
-  assert.equal(store.get().etags[TSX], '"theirs"');
-});
-
-test('a refused edit shows its reason and takes the preview back', async () => {
-  const { store, history, sent } = setup([
-    {
-      ok: true,
-      status: 200,
-      body: { outcome: 'refused', version: 1, refusals: [{ index: 0, reason: 'computed' }] },
-    },
-  ]);
-  await history.apply(gesture(gap('13px', '8px')));
-  assert.equal(store.get().refused?.reason, 'computed');
-  assert.equal(store.get().undo.length, 0);
-  assert.equal(sent.at(-1)?.type, 'unpreview');
-});
-
-test('a lost request takes the preview back and keeps the stacks', async () => {
-  const { store, history, sent } = setup([applied()]);
-  await history.apply(gesture(gap('13px', '8px')));
-  const answer = await history.apply(gesture({ ...gap('4px', '2px'), property: 'padding' }));
-  assert.equal(answer, null);
-  assert.equal(store.get().undo.length, 1);
-  assert.equal(store.get().busy, false);
-  assert.equal(sent.at(-1)?.type, 'unpreview');
 });
 
 test('a drop the studio did not take is put back in the frame: refused, in conflict or lost, never applied', async () => {
