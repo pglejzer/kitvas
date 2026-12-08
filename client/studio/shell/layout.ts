@@ -220,6 +220,14 @@ export function overlayAfterOpen(
 }
 
 /**
+ * Whether a press on `target` is not outside the open panel over the canvas: the context menu,
+ * dialogs, what opens a pane and the list a select opened belong to what the panel shows.
+ */
+export function belongsToPanel(target: { closest(selector: string): unknown }): boolean {
+  return target.closest('[data-edit="menu"], dialog, [data-open-pane], .k-select-list') !== null;
+}
+
+/**
  * The side whose panel holds `pane` (`[data-open-pane]` in the bar, C8), the left first; `null`
  * for a pane the page lacks (Sketches outside a craft draft).
  */
