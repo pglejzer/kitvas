@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Editor:** The style rows of an element whose class is a constant built from a list of classes, such as `['row', open && 'row--open'].filter(Boolean).join(' ')`, were all locked. A change now goes to the class every row has.
 - **Board:** Carrying an element that spreads props (`{...props}`) missed that it reads them. It now brings them along, or is refused with a note, instead of making a thing that cannot be drawn.
+- **Board:** The props of an element on the board, such as an avatar's colour, were locked whenever the page they were taken from was shown at tablet width or wider. They can now be changed in the panel, for every width.
 - **Board:** A part of a list row dragged onto the board just after the page opened, or just after an edit, came out 320 px wide, with the page's background beside it. It now takes its own width, measured in the card it came from.
 - **Board:** An element just dragged onto the board could say "This cannot be drawn. Its file has an error." for a few seconds while a heavy kit's page was still loading. The board now waits until the page has loaded, and until the build that holds the element is there.
 - **Kits:** `kit verify` failed a prop that only one variant of a component has, such as the modal type of a drawer that only the overlay drawer takes. That one failure kept every draft on the kit from building. The prop is now checked against the variant that has it.

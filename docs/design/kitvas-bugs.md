@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-08):** 16 open · 40 fixed in code, to confirm in the lab · 0 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-08):** 16 open · 41 fixed in code, to confirm in the lab · 0 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-305); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-306); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -555,6 +555,13 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Cause:** the test helper `drawLive` (`test/compile/helpers/parity.ts`) read the page once it stayed unchanged for 50 ms. In that test the class's after-view hook sets a timer, the timer's method writes a signal, the effect runs again and the page draws again; with the gate's files filling the CPU, that redraw came more than 50 ms later. With the temp folder no longer slowing the builds, the gate's CPU is busy for real, so such waits are tested harder.
 - **Fixed in code (2026-12-08):** the page is read once it stays unchanged for 150 ms, still for at most about a second (7 rounds). Test: "what a method a timer calls 80 ms after the first drawing writes shows: the page is read only once it has stayed still for longer than that" (`test/compile/back/carried/live-effects.test.ts`), red with the 50 ms wait (`data-seen="1"`).
 - **Confirm:** the gate passes with every live test of the compiler (confirmed by the gate, not in the lab).
+
+### KB-306 · The props of an element on the board are locked by the width of the page it was taken from
+
+- **Seen:** by the owner (2026-12-08), lab `email-client-fluent`: he selected the avatar of a thing on the board and could not change its colour. The panel's width chip said "768 and up", and every prop (`color`, `active` and the rest) was locked with "A prop has one value for every width and state. Edit it at All widths, Default." A thing on the board has one frame, so All widths could not be reached. (The line that says why was there, above the props; his panel was scrolled past it.)
+- **Cause:** the width the edits go to follows the edit card. A thing's frame is as wide as the page card it was taken at (ADR 0098, so the kit's media queries answer as on the page); here 1064 px, so the context was 768 and up. "All widths, Default" looked for a page card at the base and would have left the thing.
+- **Fixed in code (2026-12-08):** an element of a thing on the board has no page width, so its edits go to every width; page cards are unchanged (`widthContextOf`, `client/studio/edit/props/context/context-bar.ts`, used by the width context and by "All widths, Default", which now keeps the edit card when it is at the base already). Tests: "an element of a thing on the board edits every width, whatever card the thing was taken at" and "\"All widths, Default\" keeps a thing on the board the edit card" (`test/client/studio/edit/props/context/context-bar.test.ts`), both red before the fix. Checked live on a copy of the lab at 1280 and 768 px (at 768 the properties panel opens from its rail): the chip says "All widths", the props are open, and choosing a colour for the avatar wrote it into `Avatar2.tsx` (`brand` at 1280, `teal` at 768) and redrew the thing.
+- **Confirm:** in the lab, the colour of the avatar on the board can be changed in the panel.
 
 ## Fixed
 
