@@ -46,6 +46,7 @@ import {
 } from './board-ops.ts';
 import { diffBoard } from './board-sync.ts';
 import { createNudge } from './nudge.ts';
+import { originGone, putBackOrigin } from './origin.ts';
 
 type Mark = NonNullable<Thing['variant']>;
 
@@ -169,7 +170,11 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     if (children.length > 1) return text('board.putBack.many');
     const element = children[0];
     if (structure === null || element === undefined) return text('board.putBack.gone');
-    return putBackOps(thing, element.id, structure) === null ? text('board.putBack.gone') : null;
+    const gone =
+      thing.origin === undefined
+        ? putBackOps(thing, element.id, structure) === null
+        : originGone(thing, structure);
+    return gone ? text('board.putBack.gone') : null;
   }
 
   /** Why Use is off for a variant: its request is out of date, applied, gone or not ready. */
@@ -354,6 +359,13 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const { structure } = store.get();
     const element = thingChildren(structure, name)[0];
     if (found === undefined || structure === null || element === undefined) return false;
+    if (found.thing.origin !== undefined) {
+      // A detached copy goes over its original with the source it holds now, as `copy` reads it.
+      const answer = await getSubtree(ctx.slug, element.id);
+      if (!answer?.ok) return false;
+      const ops = putBackOrigin(found.thing, answer.body.source);
+      return applied(commit(ops, text('board.putBack'), false));
+    }
     const ops = putBackOps(found.thing, element.id, structure);
     return ops !== null && applied(commit(ops, text('board.putBack'), false));
   }

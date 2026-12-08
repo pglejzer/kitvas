@@ -119,7 +119,9 @@ export type ScopeBar = {
 
 /**
  * The item count the "All N items | This item" switch shows, or `null` when there is no switch:
- * one element only, an SCSS draft, a literal list of at least two items (ADR 0072).
+ * one element only, an SCSS draft, a literal list of at least two items (ADR 0072), or no list in
+ * its file (`list: null`) for a part the page draws at least twice (`count`), whose row the page
+ * names.
  */
 export function scopeOf(input: {
   views: number;
@@ -128,7 +130,7 @@ export function scopeOf(input: {
   list: Inspect['list'];
 }): number | null {
   const { views, count, format, list } = input;
-  if (views !== 1 || format !== 'scss' || list?.kind !== 'literal') return null;
+  if (views !== 1 || format !== 'scss' || (list !== null && list?.kind !== 'literal')) return null;
   return count >= 2 ? count : null;
 }
 

@@ -19,6 +19,7 @@ import { codeChanged } from '../../board/board-sync.ts';
 import type { EditorContext } from '../../context.ts';
 import { uploadControl } from '../../insert/image-upload.ts';
 import { type EditorState, elementOf } from '../../store.ts';
+import { partTarget } from '../../structure/list-parts.ts';
 import { isBase } from '../../style/context-ops.ts';
 import { HANDLE_NOTE, readHandleNote } from '../../style/handle-writes.ts';
 import { MAX_OPS, refusalKey } from '../../style/ops.ts';
@@ -50,6 +51,7 @@ import {
   rise,
   settle,
 } from './pane-draw.ts';
+import { withRow } from './row-scope.ts';
 import { type PanelUi, propsView } from './view.ts';
 
 export { opsForProp, opsForStyle, readOnlyReason, refusalKey } from '../../style/ops.ts';
@@ -262,7 +264,8 @@ export function mountProps(ctx: EditorContext): void {
       linked = false;
       box = { ...box, link: ruleLink(inspected, box.layer) ?? box.link };
     }
-    const switchCount = switchCountOf(inspected, views.length, edit.format);
+    const drawn = partTarget(state)?.count ?? null;
+    const switchCount = switchCountOf(inspected, views.length, edit.format, drawn);
     const key = state.refused ? refusalKey(state.refused) : null;
     const first = state.refused?.gesture.ops[0];
     const own = first !== undefined && elementOf(first) === inspected.id;
@@ -393,19 +396,23 @@ export function mountProps(ctx: EditorContext): void {
     const read = (item: boolean) => readInspect(slug, id, path, item ? 'item' : undefined);
     const take = (answer: Awaited<ReturnType<typeof read>>): boolean =>
       mine === latest && store.get().selection[0] === id && answer.ok;
-    const first = read(own).then(async (answer) => {
-      if (!take(answer) || !answer.ok) return;
-      const refused = own ? refusedScope(answer.body) : null;
-      if (refused === null) {
-        store.set({ inspected: answer.body });
-        return;
-      }
-      // The item can have no class of its own: back to every item, and the reason stays shown.
-      scope = 'all';
-      scopeNote = `props.reason.${refused}`;
-      const plain = await read(false);
-      if (take(plain) && plain.ok) store.set({ inspected: plain.body });
-    });
+    const told = (answer: Awaited<ReturnType<typeof read>>) =>
+      own ? withRow(ctx, target, answer) : answer;
+    const first = read(own)
+      .then(told)
+      .then(async (answer) => {
+        if (!take(answer) || !answer.ok) return;
+        const refused = own ? refusedScope(answer.body) : null;
+        if (refused === null) {
+          store.set({ inspected: answer.body });
+          return;
+        }
+        // The item can have no class of its own: back to every item, and the reason stays shown.
+        scope = 'all';
+        scopeNote = `props.reason.${refused}`;
+        const plain = await read(false);
+        if (take(plain) && plain.ok) store.set({ inspected: plain.body });
+      });
     inflight = Promise.all([first, readOthers(rest.slice(0, MAX_MANY - 1))])
       .then(() => undefined)
       .catch(() => undefined)

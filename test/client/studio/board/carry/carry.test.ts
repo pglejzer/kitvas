@@ -396,11 +396,11 @@ test("a palette component's catalog preview stands in its thing until the thing'
   assert.equal(shown?.src, '/k/previews/Button.png');
   assert.equal(shown?.className, 'board-stand');
   const reach = { top: 0, right: 0, bottom: 0, left: 0 };
-  const none = { thing: 'missing', held: { width: 0, height: 0 } };
+  const none = { thing: 'missing', held: { width: 0, height: 0 }, ground: null };
   window.dispatchEvent(said(t.frame, { type: 'box', width: 0, height: 0, reach, ...none }));
   await settled();
   assert.equal(figure.children.length, 1, 'a box of no width draws nothing yet');
-  const drawn = { thing: 'shown', held: { width: 120, height: 40 } };
+  const drawn = { thing: 'shown', held: { width: 120, height: 40 }, ground: null };
   window.dispatchEvent(said(t.frame, { type: 'box', width: 120, height: 40, reach, ...drawn }));
   await settled();
   assert.equal(figure.children.length, 0);

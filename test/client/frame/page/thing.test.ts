@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_REACH } from '../../../../client/channel/protocol.ts';
 import {
+  CLEAR_AROUND,
+  clearAround,
   cornerShift,
   paintOut,
   reachOf,
@@ -84,4 +86,24 @@ test('the reach is how far the box and what it holds draw past the box, kept to 
   assert.deepEqual(reachOf(box, [shadowed, wider]), { top: 10, right: 16, bottom: 18, left: 14 });
   const far = { rect: box, out: { top: 200, right: 0, bottom: Number.NaN, left: -5 } };
   assert.deepEqual(reachOf(box, [far]), { top: MAX_REACH, right: 0, bottom: 0, left: 0 });
+});
+
+test('a thing is its element alone: nothing around its root paints a background', () => {
+  const set: string[] = [];
+  const node = (name: string, parentElement: HTMLElement | null) =>
+    ({
+      parentElement,
+      setAttribute: (attribute: string, value: string) => set.push(`${name} ${attribute}=${value}`),
+    }) as unknown as HTMLElement;
+  const page = node('html', null);
+  const body = node('body', page);
+  const provider = node('provider', body);
+  clearAround(node('root', provider));
+  // Marked, so the page's one rule clears them and can be lifted to read the ground they paint.
+  assert.deepEqual(set, [
+    'provider data-kitvas-around=',
+    'body data-kitvas-around=',
+    'html data-kitvas-around=',
+  ]);
+  assert.equal(CLEAR_AROUND, '[data-kitvas-around]{background:transparent!important}');
 });

@@ -5,7 +5,10 @@
 // the thing alone draws, as wide and tall as something, with the element's text, and neither page
 // says an error the draft did not say before. Each element is drawn in a state of the draft whose
 // page draws it, the default first; one that no state draws is carried all the same, held to no
-// page, and reported as `undrawn`, which is no failure.
+// page, and reported as `undrawn`, which is no failure. One the page draws more than once, which a
+// move would take out of every place, goes out as a copy detached from its original with the values
+// of its first copy, and is put back over that original when it wrote a literal (one that wrote
+// none is a plain copy); one whose values cannot be written (a function it reads) is refused.
 //
 //   node scripts/carry-sweep.ts                         the sweep test's fixture draft
 //   node scripts/carry-sweep.ts <project> <draft slug>  a draft of a project, on its kits
@@ -39,12 +42,20 @@ import { createTailwindCss } from '../src/render/adapters/tailwind-css.ts';
 import { type BuildReport, buildDraft, type RenderDeps } from '../src/render/index.ts';
 import {
   BOARD_FILE,
+  type CopyRead,
   defaultDepRoots,
   PLUGIN_ROOT,
   projectKitsDir,
   workspaceDir,
 } from '../src/shared/index.ts';
-import { type Browser, type Drawn, openBrowser, readPage, readThing } from './sweep/browser.ts';
+import {
+  type Browser,
+  type Drawn,
+  openBrowser,
+  readCopies,
+  readPage,
+  readThing,
+} from './sweep/browser.ts';
 import {
   type AfterOut,
   type Carried,
@@ -309,11 +320,20 @@ async function sweepDrawn(sweep: Sweep): Promise<number> {
   }
   sweep.start = startFiles(sweep.drafts, sweep.slug);
   const structure = await structureOf(sweep);
+  // Drawn more than once: a move of it leaves as a copy with the values of its first copy. They
+  // are read now, while the build is the start's: each carry below builds over it.
+  const copies = new Map<string, CopyRead[]>();
+  for (const entry of pageElements(structure)) {
+    const before = drawnIn(entry, structure, sweep.before);
+    if (before === undefined || (before.drawn.counts[entry.id] ?? 0) < 2) continue;
+    const input = { id: entry.id, state: before.state };
+    copies.set(entry.id, await readCopies(sweep.browser, first.path, input));
+  }
   const rows: Row[] = [];
   for (const [at, entry] of pageElements(structure).entries()) {
     const before = drawnIn(entry, structure, sweep.before);
     const checks = drawnChecks(sweep, at + 1, before);
-    const outcome = await sweepElement(sweep, entry, structure, checks);
+    const outcome = await sweepElement(sweep, entry, structure, checks, copies.get(entry.id));
     resetDraft(sweep, outcome.thing === null ? [] : [outcome.thing.name]);
     const row: Row = { outcome, state: before?.state ?? null };
     rows.push(row);

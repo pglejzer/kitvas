@@ -10,6 +10,7 @@ import {
   parseStructureStudio,
 } from '../../../client/channel/structure-protocol.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths.ts';
+import { MAX_CHILD_SLOT, MAX_READ_TEXT, MAX_READS } from '../../../src/shared/values/reads.ts';
 
 const CHANNEL = 'abcdefghijklmnop';
 const head = { kitvas: 1, channel: CHANNEL };
@@ -287,6 +288,44 @@ test('a carry past the edge tells its phase, the source, the point, the buttons 
   assert.equal(parseStructureStudio(base, CHANNEL), undefined);
 });
 
+test("a carry's `out` may bring the pressed copy's values; one out of bounds refuses it all", () => {
+  const source = { kind: 'move', ids: [row], item: 1 };
+  const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
+  const one = { id: row, slot: 'title', value: 'Lena' };
+  const reads = [
+    one,
+    { id: row, slot: 'aria-label', value: 'x'.repeat(MAX_READ_TEXT) },
+    { id: row, slot: 'size', value: -2.5 },
+    { id: row, slot: 'open', value: false },
+    { id: row, slot: 'tone', value: null },
+    { id: `${row}/Text`, slot: MAX_CHILD_SLOT, value: 'Lead' },
+  ];
+  const good = { ...base, reads };
+  assert.deepEqual(parseStructureFrame(good, CHANNEL), { ...head, ...good });
+  const many = Array.from({ length: MAX_READS }, () => one);
+  assert.equal(parseStructureFrame({ ...base, reads: many }, CHANNEL)?.type, 'carry');
+  const bad = [
+    { id: '<b>', slot: 'title', value: 'x' },
+    { ...one, slot: '9lives' },
+    { ...one, slot: 'on click' },
+    { ...one, slot: -1 },
+    { ...one, slot: 1.5 },
+    { ...one, slot: MAX_CHILD_SLOT + 1 },
+    { ...one, value: 'x'.repeat(MAX_READ_TEXT + 1) },
+    { ...one, value: Number.POSITIVE_INFINITY },
+    { ...one, value: Number.NaN },
+    { ...one, value: undefined },
+    { ...one, value: { text: 'x' } },
+    'title',
+  ];
+  for (const [index, read] of bad.entries()) {
+    const fields = { ...base, reads: [one, read] };
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `read ${index}`);
+  }
+  assert.equal(parseStructureFrame({ ...base, reads: [...many, one] }, CHANNEL), undefined);
+  assert.equal(parseStructureFrame({ ...base, reads: one }, CHANNEL), undefined);
+});
+
 test('the page says how a carry ended, or that the pointer is back over the frame', () => {
   for (const how of ['dropped', 'taken', 'cancelled', 'back']) {
     const fields = { type: 'carried', how };
@@ -421,23 +460,31 @@ test('the page may ask the spare frame for one copy of one element alone', () =>
 test("the spare frame answers the element's box, or none", () => {
   const box = { x: 0, y: 0, width: 320, height: 180.5 };
   const good = [
-    { type: 'only-box', request: 3, box },
-    { type: 'only-box', request: 0, box: { x: -MAX_PX, y: 40, width: 0, height: MAX_PX } },
-    { type: 'only-box', request: 3, box: null },
+    { type: 'only-box', request: 3, box, ground: null },
+    { type: 'only-box', request: 3, box, ground: { colour: 'rgb(250, 250, 250)', radius: '4px' } },
+    {
+      type: 'only-box',
+      request: 0,
+      box: { x: -MAX_PX, y: 40, width: 0, height: MAX_PX },
+      ground: null,
+    },
+    { type: 'only-box', request: 3, box: null, ground: null },
   ];
   for (const fields of good) {
     assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields });
     assert.deepEqual(parseFrameMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
   }
   const bad = [
-    { type: 'only-box', request: 3 },
-    { type: 'only-box', request: -1, box },
-    { type: 'only-box', box },
-    { type: 'only-box', request: 3, box: { ...box, width: -1 } },
-    { type: 'only-box', request: 3, box: { ...box, x: Number.NaN } },
-    { type: 'only-box', request: 3, box: { ...box, y: MAX_PX + 1 } },
-    { type: 'only-box', request: 3, box: { x: 0, y: 0, width: 3 } },
-    { type: 'only-box', request: 3, box: 'big' },
+    { type: 'only-box', request: 3, ground: null },
+    { type: 'only-box', request: -1, box, ground: null },
+    { type: 'only-box', box, ground: null },
+    { type: 'only-box', request: 3, box: { ...box, width: -1 }, ground: null },
+    { type: 'only-box', request: 3, box: { ...box, x: Number.NaN }, ground: null },
+    { type: 'only-box', request: 3, box: { ...box, y: MAX_PX + 1 }, ground: null },
+    { type: 'only-box', request: 3, box: { x: 0, y: 0, width: 3 }, ground: null },
+    { type: 'only-box', request: 3, box: 'big', ground: null },
+    { type: 'only-box', request: 3, box },
+    { type: 'only-box', request: 3, box, ground: { colour: 'url(x.png)', radius: '0px' } },
   ];
   for (const [index, fields] of bad.entries()) {
     assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `only-box ${index}`);

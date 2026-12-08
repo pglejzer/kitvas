@@ -51,9 +51,13 @@ test('"This item" is for the one chosen copy: its path, else its place', () => {
 });
 
 test('the switch counts a literal list of one SCSS element, and a refusal is read back', () => {
-  assert.equal(switchCountOf(inspected({ list: LIST }), 1, 'scss'), 3);
-  assert.equal(switchCountOf(inspected({ list: LIST }), 2, 'scss'), null);
-  assert.equal(switchCountOf(inspected(), 1, 'scss'), null);
+  assert.equal(switchCountOf(inspected({ list: LIST }), 1, 'scss', null), 3);
+  assert.equal(switchCountOf(inspected({ list: LIST }), 2, 'scss', null), null);
+  assert.equal(switchCountOf(inspected(), 1, 'scss', null), null);
+  // A part a list of another file draws: the page's count of it.
+  assert.equal(switchCountOf(inspected({ list: null }), 1, 'scss', 3), 3);
+  assert.equal(switchCountOf(inspected({ list: null }), 1, 'scss', 1), null);
+  assert.equal(switchCountOf(inspected({ list: null }), 1, 'scss', null), null);
   assert.equal(refusedScope(inspected({ itemScope: { refused: 'item-key' } })), 'item-key');
   const own = { className: 'plans__card--pro', inTsx: false, path: [1] };
   assert.equal(refusedScope(inspected({ itemScope: own })), null);

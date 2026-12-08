@@ -3,8 +3,8 @@
 // sibling's id changes when an element before it leaves its parent, so the request rewrites the
 // board in its own write: Put back goes by the id the sibling has now, and the inverse, made
 // after, undoes it with the rest. The carry's request also writes into the home where the element
-// stood as the removal read it, and the names the kit import held there (`keepHome`), in the
-// same write.
+// stood as the removal read it, and the names the kit import held there (`keepHome`), and for a
+// detached copy the original and its literals (`keepOrigin`), in the same write.
 
 import {
   appendRenames,
@@ -82,6 +82,25 @@ export function keepHome(
   if (board === null || home === undefined) return;
   const kept = rehome(board, name, homeAfterCut(home, stood, imported));
   if (kept !== null) commit(work, BOARD_FILE, index, boardText(kept), same);
+}
+
+/**
+ * A detached copy went into the thing whose file is `file`: when this request made that thing,
+ * the board remembers the original and the literals the copy holds (`Thing.origin`), for Put back.
+ */
+export function keepOrigin(
+  work: Work,
+  index: number,
+  file: string,
+  origin: NonNullable<Thing['origin']>,
+): void {
+  const name = thingOfFile(file);
+  if (name === null || stateOf(work, file).read !== null) return;
+  const state = stateOf(work, BOARD_FILE);
+  if (state.text === null) return;
+  const board = parseBoard(state.text);
+  const things = board.things.map((thing) => (thing.name === name ? { ...thing, origin } : thing));
+  commit(work, BOARD_FILE, index, boardText({ ...board, things }), same);
 }
 
 /**

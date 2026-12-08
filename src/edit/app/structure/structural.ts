@@ -4,6 +4,8 @@
 // (`apply-structure.ts`), and keeps the result with the kit import made to follow use.
 
 import { loadDraft } from '../../../drafts/index.ts';
+import { restoreReads } from '../../domain/carry/literals.ts';
+import { readNeeds } from '../../domain/carry/reads.ts';
 import type { Place, StructuralOp } from '../../domain/ops.ts';
 import type { TreeOp } from '../../domain/structure/apply-structure.ts';
 import { returnedAt } from '../../domain/structure/returned.ts';
@@ -32,8 +34,10 @@ import {
 import { copyRules, moveAcross, withNeeds } from './across.ts';
 import { applyBoardOp } from './board.ts';
 import { checkPaste, copyNeeds, moveNeeds } from './carry.ts';
+import { detach } from './detach.ts';
 import { engine, keep, type Ready } from './engine.ts';
 import { applyListOp } from './list-ops.ts';
+import { keepOrigin } from './renamed.ts';
 import { replaceNeeds } from './replace-scope.ts';
 import { replaceTagOpen } from './replace-tag.ts';
 import { resolveReset } from './reset.ts';
@@ -128,23 +132,25 @@ async function insertElement(
   // names only kit components, HTML tags and literals.
   const target = { text: anchor.text, at: anchor.at };
   const kitNames = kitOf(work).names;
-  const refusal = checkPaste(op.source, kitNames, target);
+  const drawnWith = op.from === undefined ? [] : drawnIn(work, op.from);
+  // A detached copy holds the values of the copy the person pressed where its names cannot come.
+  const copy = op.detached === undefined ? null : await detach(work, op, op.detached, drawnWith);
+  if (copy !== null && !('source' in copy)) return copy;
+  const source = copy?.source ?? op.source;
+  const refusal = checkPaste(source, kitNames, target);
   const fromText = op.from === undefined ? null : stateOf(work, op.from).text;
+  const { path } = op;
   const needs =
     refusal === null || refusal === 'invalid' || op.from === undefined || fromText === null
       ? null
-      : copyNeeds({
-          fromText,
-          source: op.source,
-          path: op.path,
-          kitNames,
-          drawnWith: drawnIn(work, op.from),
-        });
+      : copy !== null
+        ? readNeeds({ text: copy.text, span: copy.span, path, kitNames, drawnWith })
+        : copyNeeds({ fromText, source, path, kitNames, drawnWith });
   if (refusal !== null && needs === null) return { refused: refusal };
   if (needs !== null && 'refused' in needs) return needs;
-  const ready = prepare(work, anchor, op.place, op.source);
+  const ready = prepare(work, anchor, op.place, source);
   if (!('moved' in ready)) return ready;
-  const put: TreeOp = { op: 'insertElement', place: op.place, source: op.source };
+  const put: TreeOp = { op: 'insertElement', place: op.place, source };
   const placed = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
   if (!('moved' in placed)) return placed;
   const from = op.from ?? anchor.file;
@@ -152,10 +158,13 @@ async function insertElement(
   if (!('moved' in inserted)) return inserted;
   // A copy from another section brings its class rules. Its own section keeps them: the copied
   // element may still use them there, and after a cut an unused rule harms nothing.
-  const rules = from === anchor.file ? [] : copyRules(work, from, anchor.file, op.source, needs);
+  const rules = from === anchor.file ? [] : copyRules(work, from, anchor.file, source, needs);
   if (!Array.isArray(rules)) return rules;
   keep(work, anchor.file, index, inserted, true, ready.moved);
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);
+  if (op.detached !== undefined && copy !== null && copy.replaced.length > 0) {
+    keepOrigin(work, index, anchor.file, { id: op.detached.of, reads: copy.replaced });
+  }
   return 'done';
 }
 
@@ -245,19 +254,20 @@ async function replaceElement(
   if (!('at' in target)) return target;
   const { loaded, names } = kitOf(work);
   const place = { text: target.text, at: target.at };
-  const refusal = checkPaste(op.source, names, place);
+  // Put back of a detached copy: its unchanged literals read what the original read again.
+  const source = restoreReads(op.source, op.restore ?? []);
+  const refusal = checkPaste(source, names, place);
   // Spec 4d (bring back, kit suggestions): a source that stands where an element stood may read
   // what the file has there. The paste rule's refusal stays when a name is still missing.
   if (refusal !== null) {
-    const needs = refusal === 'invalid' ? null : replaceNeeds(op.source, names, place);
+    const needs = refusal === 'invalid' ? null : replaceNeeds(source, names, place);
     if (needs === null || needs.missing.length > 0) return { refused: refusal };
   }
   const around = parentOf(target.text, target.at);
   const nested =
-    interactiveIn(loaded, op.source, whole(op.source)) &&
-    inInteractive(loaded, target.text, around);
+    interactiveIn(loaded, source, whole(source)) && inInteractive(loaded, target.text, around);
   if (nested) return { refused: 'nested-interactive' };
-  const tree: TreeOp = { op: 'replaceElement', source: op.source, hash: op.hash };
+  const tree: TreeOp = { op: 'replaceElement', source, hash: op.hash };
   const applied = engine(target.file, target.text, { target: target.at }, tree, work);
   if (!('moved' in applied)) return applied;
   keep(work, target.file, index, applied, true);

@@ -34,11 +34,16 @@ test('the switch is left out for several elements, a Tailwind draft or one item'
   assert.equal(scopeOf({ views: 1, count: 1, format: 'scss', list: literal }), null);
 });
 
-test('the switch is left out for a list that is not a literal array or no list', () => {
+test('the switch is left out for a list that is not a literal array, or a list not read', () => {
   const prop: Inspect['list'] = { kind: 'prop', count: null, reason: 'list-not-literal' };
   assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: prop }), null);
-  assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: null }), null);
   assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: undefined }), null);
+});
+
+test('an element in no list of its file shows the switch when the page draws it more than once', () => {
+  assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: null }), 3);
+  assert.equal(scopeOf({ views: 1, count: 1, format: 'scss', list: null }), null);
+  assert.equal(scopeOf({ views: 1, count: 0, format: 'scss', list: null }), null);
 });
 
 const frameOf = (name: string, width: number): Frame => ({

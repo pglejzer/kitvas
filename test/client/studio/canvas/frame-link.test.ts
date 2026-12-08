@@ -54,6 +54,14 @@ test('a locate asks for the box as it is, and its answer is the one that resolve
   assert.equal(locates.heard(one.frame, request, box), false);
 });
 
+test('a locate of one copy names the copy, as the frame takes it', () => {
+  const one = frameOf();
+  void createLocates().ask(one.frame, 'sections/Nav:nav/ul/li/Link', 2);
+  const [asked] = one.posted;
+  assert.deepEqual(parseStudioMessage(asked, CHANNEL), asked);
+  assert.equal((asked as { item?: number }).item, 2);
+});
+
 test('every message the canvas sends a frame is one the frame takes', () => {
   const one = frameOf();
   sendLocate(one.frame, 3, 'sections/Hero:section/Button');

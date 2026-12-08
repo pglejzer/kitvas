@@ -8,7 +8,9 @@
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
+import type { RowEvidence } from '../../src/shared/values/reads.ts';
 import { isCount, isId, isText, itemUpTo } from './guards.ts';
+import { rowEvidence } from './read-guards.ts';
 import {
   isPath,
   parseStructureFrame,
@@ -164,6 +166,8 @@ export type EditFrameMessage =
             path: number[] | null;
             text: string | null;
           }
+        /** The answer to `read-row`: the row of a list the copy is in, `null` for none. */
+        | { type: 'row-read'; request: number; id: string; row: RowEvidence | null }
       ));
 
 export type EditStudioMessage =
@@ -191,6 +195,11 @@ export type EditStudioMessage =
          * root's copies inside the copy of the root before it. The frame answers `copy-located`.
          */
         | { type: 'locate-copy'; request: number; id: string; item?: number; roots: string[] }
+        /**
+         * The row of a list copy `item` of `id` is in (the first copy without `item`), for a
+         * change in that row only. The frame answers `row-read`.
+         */
+        | { type: 'read-row'; request: number; id: string; item?: number }
         /** ADR 0060: the last inline edit of `id` was not written, so its old text comes back. */
         | { type: 'text-back'; id: string }
         | { type: 'preview'; changes: PreviewChange[] }
@@ -211,6 +220,7 @@ export const EDIT_FRAME_TYPES = new Set([
   'inspected',
   'text',
   'copy-located',
+  'row-read',
   ...STRUCTURE_FRAME_TYPES,
 ]);
 export const EDIT_STUDIO_TYPES = new Set([
@@ -221,6 +231,7 @@ export const EDIT_STUDIO_TYPES = new Set([
   'inspect',
   'edit-text',
   'locate-copy',
+  'read-row',
   'text-back',
   'preview',
   'unpreview',
@@ -353,6 +364,12 @@ export function parseEditFrame(message: Loose, channel: string): EditFrameMessag
       const place = path === null ? null : [...path];
       return { ...head, type: 'copy-located', request, id, path: place, text };
     }
+    case 'row-read': {
+      const { request, id } = message;
+      const row = rowEvidence(message.row);
+      if (!isCount(request) || !isId(id) || row === undefined) return undefined;
+      return { ...head, type: 'row-read', request, id, row };
+    }
     default:
       return parseStructureFrame(message, channel);
   }
@@ -402,6 +419,13 @@ export function parseEditStudio(message: Loose, channel: string): EditStudioMess
       if (!isCount(request) || !isId(id) || !Array.isArray(roots)) return undefined;
       if (roots.length > MAX_LIST_DEPTH || !roots.every(isId)) return undefined;
       const body = { ...head, type: 'locate-copy' as const, request, id, roots: [...roots] };
+      if (item === undefined) return body;
+      return isItem(item) ? { ...body, item } : undefined;
+    }
+    case 'read-row': {
+      const { request, id, item } = message;
+      if (!isCount(request) || !isId(id)) return undefined;
+      const body = { ...head, type: 'read-row' as const, request, id };
       if (item === undefined) return body;
       return isItem(item) ? { ...body, item } : undefined;
     }

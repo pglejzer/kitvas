@@ -192,7 +192,8 @@ test('an element in no list of its file that the page draws more than once is a 
   };
   const drawn = (count: number): TreeNode[] => [node(avatar, count), node(HEADING, count)];
   const state = (count: number) => ({ structure, tree: drawn(count) });
-  assert.deepEqual(partOf(state(2), avatar), { id: avatar, root: null, count: 2 });
+  const part = { id: avatar, root: null, count: 2, elsewhere: true };
+  assert.deepEqual(partOf(state(2), avatar), part);
   assert.equal(partOf(state(1), avatar), null);
   // Lists that cannot be counted still name no part.
   assert.equal(partOf(state(2), HEADING), null);
@@ -203,7 +204,7 @@ test('an element in no list of its file that the page draws more than once is a 
     inspected: inspectOf(avatar, null),
     tree: drawn(count),
   });
-  assert.deepEqual(partTarget(selected(2)), { id: avatar, root: null, count: 2 });
+  assert.deepEqual(partTarget(selected(2)), part);
   assert.equal(partTarget(selected(1)), null);
 });
 

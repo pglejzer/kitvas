@@ -243,20 +243,26 @@ export function opsForStyle(
 
 /**
  * ADR 0072, "This item": the class rules of an item whose `className` does not give the modifier
- * yet start with `addItemClass`, once for the gesture. A write to a prop has no class rule, so it
- * stays as it is.
+ * yet start with `addItemClass` (with the row the page told, for a part of a row component), once
+ * for the gesture; an element with no class yet gets its class by an `addClass` before it. A
+ * write to a prop has no class rule, so it stays as it is.
  */
 function withItemClass(inspected: Inspect, ops: EditOp[]): EditOp[] {
   const scope = inspected.itemScope;
   if (scope === null || scope === undefined || !('className' in scope) || scope.inTsx) return ops;
   if (!ops.some((op) => op.op === 'setStyle' || op.op === 'removeStyle')) return ops;
+  const { id } = inspected;
+  const { newClass, row } = scope;
   const add: EditOp = {
     op: 'addItemClass',
-    id: inspected.id,
+    id,
     path: scope.path,
     className: scope.className,
+    ...(row === undefined ? {} : { row }),
   };
-  return [add, ...ops];
+  return newClass === undefined
+    ? [add, ...ops]
+    : [{ op: 'addClass', id, className: newClass }, add, ...ops];
 }
 
 function styleOps(

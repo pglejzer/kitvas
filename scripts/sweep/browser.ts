@@ -7,8 +7,11 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_REACH } from '../../client/channel/protocol.ts';
+import { copyReads } from '../../client/channel/read-guards.ts';
+import { fiberOf, outermost, propsOf, readCopy } from '../../client/frame/edit/copy-reads.ts';
+import { READ_BOUNDS } from '../../client/frame/edit/items.ts';
 import { CANDIDATES } from '../../src/checks/adapters/browser/playwright-browser.ts';
-import { defaultDepRoots, loadDep } from '../../src/shared/index.ts';
+import { type CopyRead, defaultDepRoots, loadDep } from '../../src/shared/index.ts';
 
 type Playwright = typeof import('playwright-core');
 export type Browser = import('playwright-core').Browser;
@@ -138,6 +141,30 @@ export async function readPage(browser: Browser, html: string, state: string): P
   const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(state)}`;
   const read = await visit(browser, address, errors, (page) => page.evaluate(readRoot));
   return { tags: [], text: '', texts: {}, counts: {}, ...read, errors };
+}
+
+/**
+ * The values the first copy of the element `id` had in `state`, as the frame reads the pressed
+ * copy for a carry: its readers (`client/frame/edit/copy-reads.ts`) run in the page as written,
+ * with the bounds the frame gives them, and the answer is checked as the page checks a carry.
+ */
+export async function readCopies(
+  browser: Browser,
+  html: string,
+  input: { id: string; state: string },
+): Promise<CopyRead[]> {
+  const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(input.state)}`;
+  // A pattern's text is its literal: the bounds are written into the script as they are.
+  const bounds = Object.entries(READ_BOUNDS).map(([name, value]) => `${name}: ${String(value)}`);
+  const copy = `document.querySelector(${JSON.stringify(`[data-ks="${input.id}"]`)})`;
+  const script = [
+    '(() => {',
+    ...[fiberOf, propsOf, outermost, readCopy].map(String),
+    `return readCopy(${copy}, { ${bounds.join(', ')} });`,
+    '})()',
+  ].join('\n');
+  const read = await visit(browser, address, [], (page) => page.evaluate(script));
+  return copyReads(read) ?? [];
 }
 
 /**

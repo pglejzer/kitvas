@@ -407,7 +407,8 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
     if (message.type === 'ready' || message.type === 'elements') drawn.get(frame)?.();
     // The frame's backdrop is the page's ground: where the page's picture does not cover the
     // frame (a zoom it has not caught up with, a rounded edge), no white shows. None: a page's white.
-    if (message.type === 'ready' || message.type === 'shown') {
+    // A thing's frame paints none: the board paints its ground, told with its box (ADR 0149).
+    if ((message.type === 'ready' || message.type === 'shown') && !things.includes(frame)) {
       frame.element.style.backgroundColor = message.ground ?? '';
     }
     // A frame that loaded again or took a build in shows the options it was built with: it is

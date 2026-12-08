@@ -57,6 +57,7 @@ const REFUSED: Record<string, Refusal> = {
   'sections/Invoices:section': 'section-root',
   'sections/Team:section': 'section-root',
   'sections/Activity:section': 'section-root',
+  'sections/Roster:section': 'section-root',
   // The branch of `{open && …}` and both of the ternary are an expression's own JSX.
   'sections/Filters:section/Stack/Text': 'in-expression',
   'sections/Filters:section/Stack/Badge': 'in-expression',

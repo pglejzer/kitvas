@@ -31,11 +31,14 @@ export const isSimpleOp = (op: EditOp): op is SimpleOp => SIMPLE.has(op.op);
 /** Not a 4a op: the answer's inverse is made by the server (decision 4). */
 export const isStructural = (op: EditOp): op is StructuralOp | ItemClassOp => !SIMPLE.has(op.op);
 
-/** Every element id `op` names: its element, its anchor, the ends of a wrap. Section and file ops name none. */
+/**
+ * Every element id `op` names: its element, its anchor, the original of a detached copy, the ends
+ * of a wrap. Section and file ops name none.
+ */
 export function idsOf(op: EditOp): string[] {
   switch (op.op) {
     case 'insertElement':
-      return [op.anchor];
+      return op.detached === undefined ? [op.anchor] : [op.anchor, op.detached.of];
     case 'moveElement':
       return [op.id, op.anchor];
     case 'wrapElements':

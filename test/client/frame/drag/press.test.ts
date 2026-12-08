@@ -3,7 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type PressInput, pressOf } from '../../../../client/frame/drag/session.ts';
+import { type PressInput, pressOf } from '../../../../client/frame/drag/press.ts';
 
 /** The copies of one list item share this id. */
 const PLAN = 'A:main/Stack/Card';

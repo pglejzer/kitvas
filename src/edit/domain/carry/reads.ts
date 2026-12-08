@@ -27,6 +27,7 @@ import { childrenOf, freeIdentifiers } from '../structure/subtree.ts';
 import { indentAt } from '../tsx/format.ts';
 import { type ImportName, importNames } from '../tsx/import-edit.ts';
 import { codeNames, importStatements } from '../tsx/kit-imports.ts';
+import { elementEnd, openingTags } from '../tsx/tsx-reader.ts';
 import type { Refusal, Span } from '../types.ts';
 import { BROWSER_GLOBALS } from './browser-globals.ts';
 import {
@@ -391,6 +392,12 @@ export function rowAt(
   return readRow(text, levels, frames, at, path) !== null;
 }
 
+/** The `<` of the innermost element that holds `at` (tags come in source order). */
+const ownerOf = (text: string, at: number): number =>
+  openingTags(text)
+    .filter((tag) => tag < at && elementEnd(text, tag) > at)
+    .at(-1) ?? at;
+
 /**
  * What the subtree `span` of `text` reads, and how it leaves (see `Needs`). `path`: the copy's
  * place in each `.map` around it (ADR 0060); only a carry into another file passes one.
@@ -404,7 +411,9 @@ export function readNeeds(input: {
   drawnWith: readonly string[];
 }): Needs | { refused: Refusal } {
   const { text, span, path, kitNames, drawnWith } = input;
-  const around = aroundOf(text, span.start);
+  // A `{…}` of an element (`literals.ts`) is read in the lists around the innermost element it is in.
+  const owner = text.charAt(span.start) !== '{' ? span.start : ownerOf(text, span.start);
+  const around = aroundOf(text, owner);
   const file = around?.regions[0];
   if (around === null || file === undefined) return { refused: 'not-found' };
   const levels = around.levels ?? [];

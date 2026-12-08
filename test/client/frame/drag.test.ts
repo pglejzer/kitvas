@@ -6,11 +6,11 @@ import {
   parseEditFrame,
 } from '../../../client/channel/edit-protocol.ts';
 import type { DragSource } from '../../../client/channel/structure-protocol.ts';
+import type { Press } from '../../../client/frame/drag/press.ts';
 import {
   createSession,
   type Family,
   type ItemSource,
-  type Press,
   passed,
   type Session,
   THRESHOLD,
@@ -139,6 +139,7 @@ function bench(): Bench {
     // Every point here is in the view: a drag carried out is `drag/carry.test.ts`.
     view: () => box(0, 0, 1000, 1000),
     down: () => ({ buttons: 1, alt: false }),
+    reads: () => [],
     frame: () => undefined,
   });
   return { session, posted, log, shown, around, outlines, previews, itemPreviews, asked, set };

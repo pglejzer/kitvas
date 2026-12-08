@@ -15,9 +15,11 @@
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
+import type { CopyRead } from '../../src/shared/values/reads.ts';
 import type { FrameBox } from './canvas-protocol.ts';
 import type { CopyRef } from './edit-protocol.ts';
-import { isCount, isId, itemUpTo } from './guards.ts';
+import { type Ground, groundIn, isCount, isId, itemUpTo } from './guards.ts';
+import { copyReads } from './read-guards.ts';
 
 const PROPERTY = /^[a-z][a-z-]{0,47}$/;
 const TOKEN_VAR = /^--kit-[A-Za-z0-9_-]{1,80}$/;
@@ -187,9 +189,14 @@ export type StructureFrameMessage = Head &
         y: number;
         buttons: number;
         alt: boolean;
+        /** On `out` only, when it has some: what the pressed copy's props had (`copy-reads.ts`). */
+        reads?: CopyRead[];
       }
-    /** The answer to `only`: the elements' box in the frame's view, or `null` without them. */
-    | { type: 'only-box'; request: number; box: FrameBox | null }
+    /**
+     * The answer to `only`: the elements' box in the frame's view, or `null` without them, and
+     * what the board paints behind one element alone (ADR 0149).
+     */
+    | { type: 'only-box'; request: number; box: FrameBox | null; ground: Ground | null }
   );
 
 export const STRUCTURE_FRAME_TYPES = new Set([
@@ -385,13 +392,17 @@ export function parseStructureFrame(
       const from = source(message.source);
       if (!phase || !from || !isPx(x) || !isPx(y)) return undefined;
       if (!isButtons(buttons) || typeof alt !== 'boolean') return undefined;
-      return { ...head, type: 'carry', phase, source: from, x, y, buttons, alt };
+      const body = { ...head, type: 'carry' as const, phase, source: from, x, y, buttons, alt };
+      if (message.reads === undefined) return body;
+      const reads = copyReads(message.reads);
+      return reads ? { ...body, reads } : undefined;
     }
     case 'only-box': {
       const { request } = message;
       const box = message.box === null ? null : boxOf(message.box);
-      if (!isCount(request) || box === undefined) return undefined;
-      return { ...head, type: 'only-box', request, box };
+      const ground = groundIn(message.ground);
+      if (!isCount(request) || box === undefined || ground === undefined) return undefined;
+      return { ...head, type: 'only-box', request, box, ground };
     }
     default:
       return undefined;

@@ -1,7 +1,8 @@
 // The sections the carry tests take elements out of (plan 31, FX4): the owner's top bar, whose
 // search and menu read its props, its types and its data; his nav, whose links are the rows of a
 // list; the plans of `test/edit/list/list-paths.test.ts`, a list inside a list; a hook's state
-// and a const that reads a const; stats whose cards draw two helper components of their file.
+// and a const that reads a const; stats whose cards draw two helper components of their file; a
+// row part a section draws by a `.map`, whose badge reads the row's props (a detached copy).
 
 import assert from 'node:assert/strict';
 import type { Span } from '../../../src/edit/index.ts';
@@ -226,6 +227,52 @@ export const STATS = [
   '      <p className="stats__sr">Key numbers</p>',
   `      ${STATS_GRID}`,
   '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+export const ROW_FILE = 'src/tsx/sections/roster/Row.tsx';
+export const ROW_ID = 'sections/roster/Row:li';
+export const BADGE_ID = `${ROW_ID}/Badge`;
+/** A badge of a row that reads the row's props and a statement of its body. */
+export const ROW_BADGE = '<Badge label={member.name} size={p.dense ? 24 : 32} tone={TONE} />';
+export const SEATS = '<Text>Seat {member.seat} of {p.total}</Text>';
+
+/** A row a section draws once per member: a part, so its props come from where it is drawn. */
+export const ROW = [
+  "import { Badge, Text } from '@kit';",
+  "import { personOf } from '../people.ts';",
+  '',
+  "const TONE = 'calm';",
+  '',
+  'export function Row(p: { c: string; dense: boolean; total: number }) {',
+  '  const member = personOf(p.c);',
+  '  return (',
+  '    <li className="roster__row">',
+  `      ${ROW_BADGE}`,
+  `      ${SEATS}`,
+  '    </li>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+export const ROSTER_FILE = 'src/tsx/sections/Roster.tsx';
+
+/** The section that draws the rows. */
+export const ROSTER = [
+  "import { Row } from './roster/Row.tsx';",
+  '',
+  "const MEMBERS = ['nadia', 'omar'];",
+  '',
+  'export function Roster(_props: { state: string }) {',
+  '  return (',
+  '    <ul className="roster">',
+  '      {MEMBERS.map((m) => (',
+  '        <Row key={m} c={m} dense={false} total={12} />',
+  '      ))}',
+  '    </ul>',
   '  );',
   '}',
   '',

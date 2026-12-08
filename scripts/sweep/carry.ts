@@ -10,9 +10,12 @@ import {
   carriedAs,
   outOps,
   putBackOps,
+  readsUnder,
+  type Source,
   thingsOut,
 } from '../../client/studio/edit/board/across.ts';
 import { thingChildren, thingRoot } from '../../client/studio/edit/board/board-ops.ts';
+import { putBackOrigin } from '../../client/studio/edit/board/origin.ts';
 import {
   type DraftStore,
   latestVersion,
@@ -29,13 +32,20 @@ import {
   type EditResult,
   type Refusal,
   readStructure,
+  readSubtree,
   type StructureEntryView,
   type StructureView,
   sectionScss,
   sourceFiles,
 } from '../../src/edit/index.ts';
 import type { KitStore } from '../../src/kit/index.ts';
-import { BOARD_FILE, kebab, PLUGIN_ROOT, type Thing } from '../../src/shared/index.ts';
+import {
+  BOARD_FILE,
+  type CopyRead,
+  kebab,
+  PLUGIN_ROOT,
+  type Thing,
+} from '../../src/shared/index.ts';
 import { etagOf } from '../../src/studio/http/etag.ts';
 
 /** The gate test's draft: one version written as the makers write, on the built-in kit. */
@@ -251,6 +261,18 @@ function thingProblems(
   return problems;
 }
 
+/** The element's code and its file, as the page's `getSubtree` gives them for a copy. */
+async function sourceOf(sweep: SweepDraft, id: string): Promise<Source> {
+  const { source, file } = await readSubtree(sweep, sweep.slug, id);
+  return { source, file };
+}
+
+/** Put back of a detached copy: the thing's element over its original; `null` without one. */
+async function overOrigin(sweep: SweepDraft, thing: Thing, id: string): Promise<EditOp[] | null> {
+  if (thing.origin === undefined) return null;
+  return putBackOrigin(thing, (await sourceOf(sweep, id)).source);
+}
+
 /**
  * Steps 1 to 5 for one element of the draft, whose files are as `sweep.start` says: the ops the
  * editor sends for a drag out of its card (its first copy in each list around it), the request,
@@ -262,6 +284,7 @@ export async function sweepElement(
   entry: StructureEntryView,
   structure: StructureView,
   afterOut?: AfterOut,
+  copyReads?: readonly CopyRead[],
 ): Promise<Outcome> {
   const path = entry.lists?.length ? entry.lists.map(() => 0) : undefined;
   const how = carriedAs(entry.id, path, structure);
@@ -272,6 +295,14 @@ export async function sweepElement(
     return outcome;
   };
   if (bound !== null) return outcome;
+  // A part drawn more than once, in no list named around it, leaves as a copy detached from its
+  // original, with the values of the copy the page drew first (`copyReads`, the browser's).
+  const reads =
+    how === 'move' && copyReads !== undefined
+      ? readsUnder([entry.id], copyReads, structure)
+      : undefined;
+  const detached = reads !== undefined;
+  const as: Carried = detached ? 'copy' : how;
   // 1. The thing and the ops, as a drag out of the card makes them.
   const taken = parseBoard(sweep.start[BOARD_FILE]).things.map((one) => one.name);
   const [thing] = thingsOut({
@@ -279,7 +310,7 @@ export async function sweepElement(
     boxes: [BOX],
     at: { x: 40, y: 40 },
     card: CARD,
-    copy: false,
+    copy: detached,
     path,
     structure,
     taken,
@@ -287,7 +318,10 @@ export async function sweepElement(
   });
   if (thing === undefined) return fail('out', 'thingsOut made no thing');
   outcome.thing = thing;
-  const ops = outOps([entry.id], [thing], false, new Map(), path);
+  const sources = new Map<string, Source>(
+    detached ? [[entry.id, await sourceOf(sweep, entry.id)]] : [],
+  );
+  const ops = outOps([entry.id], [thing], detached, sources, path, reads);
   // 2. Out.
   const out = await send(sweep, ops);
   if (out.outcome === 'refused') {
@@ -295,21 +329,28 @@ export async function sweepElement(
     return outcome;
   }
   if (out.outcome !== 'applied') return fail('out', answered(out));
+  // A detached copy keeps its original only when it wrote a literal: one that wrote none is a
+  // plain copy, which no Put back takes.
+  const over = parseBoard(textOf(sweep, BOARD_FILE)).things.some(
+    (one) => one.name === thing.name && one.origin !== undefined,
+  );
   // 3. The thing holds the element under the root it returns, with the rules it needs.
   const now = await structureOf(sweep);
-  for (const detail of thingProblems(sweep, entry, how, thing, now)) fail('thing', detail);
-  // A thing without a returned root has nothing to be drawn by: step 3 said so.
+  for (const detail of thingProblems(sweep, entry, as, thing, now)) fail('thing', detail);
+  // A thing without a returned root has nothing to be drawn by: step 3 said so. One that holds a
+  // name nothing binds does not draw: the browser's checks say so.
   const root = thingRoot(now, thing.name);
   if (afterOut !== undefined && root !== null) {
-    outcome.failures.push(...(await afterOut({ entry, how, thing, root, structure })));
+    outcome.failures.push(...(await afterOut({ entry, how: as, thing, root, structure })));
   }
   // 4. Undo gives every file back.
   const undo = await send(sweep, out.inverse);
   if (undo.outcome !== 'applied') return fail('undo', answered(undo));
   const undone = changes(sweep, [thing.name]);
   if (undone.length > 0) return fail('undo', undone.join('; '));
-  // 5. Out again, and Put back by the home the board keeps (the server follows renamed ids).
-  if (how === 'copy' || thing.home === undefined) return outcome;
+  // 5. Out again, and Put back by the home the board keeps (the server follows renamed ids), or a
+  // detached copy over the original it kept, which gives the section its start text again.
+  if (!over && (detached || how === 'copy' || thing.home === undefined)) return outcome;
   const again = await send(sweep, ops);
   if (again.outcome !== 'applied') return fail('out again', answered(again));
   const kept = parseBoard(textOf(sweep, BOARD_FILE)).things.find((one) => one.name === thing.name);
@@ -317,9 +358,13 @@ export async function sweepElement(
   // The one element under the thing's returned root, as the page's Put back takes it.
   const [element] = thingChildren(later, thing.name);
   const back =
-    kept === undefined || element === undefined ? null : putBackOps(kept, element.id, later);
-  const where = JSON.stringify(kept?.home ?? null);
-  if (back === null) return fail('put back', `no place for the home ${where}`);
+    kept === undefined || element === undefined
+      ? null
+      : over
+        ? await overOrigin(sweep, kept, element.id)
+        : putBackOps(kept, element.id, later);
+  const where = JSON.stringify((over ? kept?.origin?.id : kept?.home) ?? null);
+  if (back === null) return fail('put back', `no place for ${where}`);
   const home = await send(sweep, back);
   if (home.outcome !== 'applied') return fail('put back', answered(home));
   const left = changes(sweep, [thing.name]);

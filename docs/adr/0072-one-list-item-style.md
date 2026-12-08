@@ -1,6 +1,6 @@
 # 0072. One list item's style
 
-Date: 2026-11-25. Status: accepted. Builds on ADRs 0060 (lists from the inside out, the constant first class of a `className` in code), 0065 (copies and their paths) and 0067 (where a new class rule goes). Plan 18e, task 4.
+Date: 2026-11-25. Status: accepted, changed in part by ADR 0145. Builds on ADRs 0060 (lists from the inside out, the constant first class of a `className` in code), 0065 (copies and their paths) and 0067 (where a new class rule goes). Plan 18e, task 4.
 
 ## Context
 

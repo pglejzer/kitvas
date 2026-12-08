@@ -3,9 +3,8 @@
 //
 // The cards sit in one world (`[data-canvas="world"]`) that is scaled as a whole, so two compared
 // cards, and the width cards of stage 4c, share one zoom. Nothing is moved in the DOM: moving an
-// iframe reloads it. The sizer gets the size of the scaled world, so the scroller
-// (`[data-canvas="scroll"]`) is the only thing that scrolls. The rules are in `zoom.ts`; this
-// file applies them.
+// iframe reloads it. The sizer has the scaled world's size: the scroller (`[data-canvas="scroll"]`)
+// is the only thing that scrolls. The rules are in `zoom.ts`; this file applies them.
 //
 // Plans 30 and 31: in Edit, with a board, the scrolled area holds the cards, every thing and the
 // view, with room past them (`../board/arrange/area.ts`), measured when a gesture ends; Preview and
@@ -65,8 +64,8 @@ export type Canvas = {
   measure(): void;
   /** A box of a frame's viewport in the world's own pixels: a layout read (plan 31). */
   worldBox(frame: Frame, box: FrameBox): Box;
-  /** Where an element is in `frame` now, in world pixels, with no scrolling; `null`: not there. */
-  locate(frame: Frame, id: string): Promise<Box | null>;
+  /** The box of copy `item` (the first without) of an element in `frame`: world px, unscrolled. */
+  locate(frame: Frame, id: string, item?: number): Promise<Box | null>;
   /** The section roots `frame` shows now, in world pixels, cut to the card; none in 300 ms: `[]`. */
   sections(frame: Frame): Promise<readonly Box[]>;
   /** The view: its centre in world pixels, and the zoom. */
@@ -490,7 +489,8 @@ export function mountCanvas(
     },
     measure,
     worldBox,
-    locate: (frame, id) => locates.ask(frame, id).then((box) => box && worldBox(frame, box)),
+    locate: (frame, id, item) =>
+      locates.ask(frame, id, item).then((box) => box && worldBox(frame, box)),
     sections: async (frame) => (await sections.ask(frame)).map((box) => worldBox(frame, box)),
     view,
     go,

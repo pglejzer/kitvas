@@ -5,7 +5,20 @@
 // plain values; the readers of the page come last.
 
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths.ts';
+import {
+  type CopyRead,
+  MAX_CHILD_SLOT,
+  MAX_READ_SEGMENTS,
+  MAX_READ_TEXT,
+  MAX_READS,
+  READ_SEGMENT,
+  ROW_KEY,
+  type RowEvidence,
+  SLOT_NAME,
+} from '../../../src/shared/values/reads.ts';
 import { MAX_INLINE_TEXT } from '../../channel/edit-protocol.ts';
+import type { DragSource } from '../../channel/structure-protocol.ts';
+import { type ReadBounds, readCopy, readRow } from './copy-reads.ts';
 import { elementsWith } from './tree.ts';
 
 /** The copies the page chose (`select`'s `copies`): for each id, the places of its chosen ones. */
@@ -203,6 +216,32 @@ export function textElement(id: string, chosen: Chosen): Element | undefined {
 export function copyAt(id: string, item: number | undefined): Element | undefined {
   return elementsWith(new Set([id]))[item ?? 0];
 }
+
+/** What the readers of a copy may read (`copy-reads.ts`): the bounds the page checks again. */
+export const READ_BOUNDS: ReadBounds = {
+  reads: MAX_READS,
+  text: MAX_READ_TEXT,
+  child: MAX_CHILD_SLOT,
+  slot: SLOT_NAME,
+  key: ROW_KEY,
+  segment: READ_SEGMENT,
+  segments: MAX_READ_SEGMENTS,
+};
+
+/**
+ * The values the pressed copy of a move had, which a carry out of the page sends: only a copy of
+ * an element drawn more than once (`item`) has values of its own; `[]` for any other source.
+ */
+export function readsOf(source: DragSource): CopyRead[] {
+  if (source.kind !== 'move' || source.item === undefined) return [];
+  // A copy is of one element.
+  const [id] = source.ids;
+  return id === undefined ? [] : readCopy(copyAt(id, source.item), READ_BOUNDS);
+}
+
+/** The answer to `read-row`: the row copy `item` of `id` is in; `null` for none. */
+export const rowOf = (id: string, item: number | undefined): RowEvidence | null =>
+  readRow(copyAt(id, item), READ_BOUNDS);
 
 /**
  * The element of one copy (`soleCopy`): copy `item` exactly, or without one the only element that

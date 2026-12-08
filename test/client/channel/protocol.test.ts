@@ -267,6 +267,7 @@ const box = (fields: Record<string, unknown> = {}) =>
     reach: { top: 2, right: 6, bottom: 10, left: 6 },
     thing: 'shown',
     held: { width: 300, height: 40 },
+    ground: null,
     ...fields,
   });
 const reach = (fields: Record<string, unknown>) =>
@@ -283,6 +284,7 @@ test('the studio takes a box from a thing frame, a box of no width too', () => {
     reach: { top: 2, right: 6, bottom: 10, left: 6 },
     thing: 'shown',
     held: { width: 300, height: 40 },
+    ground: null,
   });
   const deep = parseFrameMessage(reach({ top: MAX_REACH }), CHANNEL);
   assert.equal(deep?.type === 'box' && deep.reach.top, MAX_REACH);
@@ -294,6 +296,19 @@ test('the studio takes a box from a thing frame, a box of no width too', () => {
     const none = box({ width: 0, height: 0, thing, held: { width: 0, height: 0 } });
     const told = parseFrameMessage(none, CHANNEL);
     assert.equal(told?.type === 'box' && told.thing, thing);
+  }
+});
+
+test('a box carries the ground the element stood on, as the page computes colours and corners', () => {
+  for (const ground of [
+    { colour: 'rgb(250, 250, 250)', radius: '4px' },
+    { colour: 'rgba(15, 16, 19, 0.5)', radius: '50%' },
+    { colour: 'oklch(0.97 0.01 260)', radius: '8px 8px 0px 0px' },
+    { colour: 'color(srgb 1 0.5 0 / 0.8)', radius: '3.40282e+38px' },
+    { colour: 'white', radius: '10px / 20px' },
+  ]) {
+    const told = parseFrameMessage(box({ ground }), CHANNEL);
+    assert.deepEqual(told?.type === 'box' && told.ground, ground);
   }
 });
 
@@ -317,6 +332,12 @@ test('a box message with a size out of range is dropped', () => {
     ['a held box without a height', box({ held: { width: 10 } })],
     ['a negative held width', box({ held: { width: -1, height: 10 } })],
     ['a held size as text', box({ held: { width: '10', height: 10 } })],
+    ['no word on the ground', box({ ground: undefined })],
+    ['a ground with no corners', box({ ground: { colour: 'white' } })],
+    ['a ground that is a picture', box({ ground: { colour: 'url(x.png)', radius: '0px' } })],
+    ['a ground that runs on', box({ ground: { colour: 'red;color:blue', radius: '0px' } })],
+    ['corners that run on', box({ ground: { colour: 'red', radius: '4px;top:0' } })],
+    ['a ground too long', box({ ground: { colour: `rgb(${'1'.repeat(200)})`, radius: '0px' } })],
   ];
   for (const [name, data] of refused) {
     assert.equal(parseFrameMessage(data, CHANNEL), undefined, name);

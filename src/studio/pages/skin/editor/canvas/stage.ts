@@ -107,24 +107,21 @@ export const SKIN_EDITOR_STAGE = `
 
 /* The board (plan 30): the things beside the cards, each its own frame cut down to its box. The
    host sits at the world's corner and takes no room; a thing's place is its transform. Above the
-   cards, so a thing laid over one stays in sight. */
+   cards, so a thing laid over one stays in sight. A thing is its element alone, as a layer on a
+   design tool's canvas: no shadow, no rounded cut. One that paints no background of its own stands
+   on the colour it stood on, in its own corners (ADR 0149). */
 .stage-board { position: absolute; top: 0; left: 0; z-index: 1; width: 0; height: 0; }
 .board-thing { position: absolute; top: 0; left: 0; margin: 0; will-change: transform; }
 /* Preview hides a thing and keeps its frame laid out as it was, so it shows again unchanged: a
    frame with no box would lay its page out at no width, so here \`hidden\` keeps the box. */
 .board-thing[hidden] { display: block !important; visibility: hidden; }
-.board-cut {
-  position: absolute;
-  overflow: hidden;
-  border-radius: var(--st-radius-sm);
-  box-shadow: var(--st-shadow-frame);
-}
+.board-cut { position: absolute; overflow: hidden; }
+/* The light scheme of the page inside, so the browser draws no backdrop of its own behind it. */
 .board-cut > iframe {
   position: absolute;
   display: block;
   border: 0;
   color-scheme: light;
-  background: Canvas;
 }
 /* The label: the thing's name above what it shows, plain on the canvas as a card's caption, one
    size on the screen at any zoom. Pressing it moves the thing; a click picks the thing's own box. */

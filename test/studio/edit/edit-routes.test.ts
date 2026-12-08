@@ -567,6 +567,27 @@ test('a studio started without the editor still answers the state, but not inspe
   }
 });
 
+test('the edit state says why the last build was refused, and nothing once none was', async () => {
+  const reasons = new Map([['shop', 'Kit "acme" failed its last check.']]);
+  const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
+  const edit: EditDeps = {
+    compiler,
+    dispose: () => compiler.dispose(),
+    refused: (slug) => reasons.get(slug),
+  };
+  const { studio } = await studioOver(pricingDrafts(), {}, { edit });
+  const get = (path: string) =>
+    call(studio.port, { path, headers: { authorization: `Bearer ${studio.token}` } });
+  try {
+    const refused = json<EditState>((await get(EDITS)).text);
+    assert.equal(refused.reason, 'Kit "acme" failed its last check.');
+    reasons.clear();
+    assert.equal('reason' in json<EditState>((await get(EDITS)).text), false);
+  } finally {
+    await studio.close();
+  }
+});
+
 // ---- Part files ------------------------------------------------------------------------
 
 /** A studio over the parts draft on the kitvas UI kit, with the ids its build wrote. */

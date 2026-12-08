@@ -10,11 +10,11 @@ export type BoardChange = {
   add: Thing[];
   remove: string[];
   place: Thing[];
-  /** Things whose marks (`home`, `variant`) changed: their labels change, nothing loads. */
+  /** Things whose marks (`home`, `variant`, `origin`) changed: their labels change, nothing loads. */
   mark: Thing[];
 };
 
-const marksOf = (thing: Thing): string => JSON.stringify([thing.home, thing.variant]);
+const marksOf = (thing: Thing): string => JSON.stringify([thing.home, thing.variant, thing.origin]);
 
 export function diffBoard(before: readonly Thing[], after: readonly Thing[]): BoardChange {
   const was = new Map(before.map((thing) => [thing.name, thing]));

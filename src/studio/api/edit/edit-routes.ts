@@ -61,6 +61,8 @@ export type EditDeps = {
   beforeWrite?: (slug: string, version: number, etags: Etags, tab?: string) => void;
   /** Right after an edit's files are written, with the same ETags. */
   afterWrite?: (slug: string, version: number, etags: Etags) => void;
+  /** Why the live loop's last build of a draft was refused, until one succeeds: its `refused`. */
+  refused?: (slug: string) => string | undefined;
   /** Stops the compiler; the studio calls it when it closes. */
   dispose?: () => Promise<void>;
   /** Lists a version's image files for the background image picker; none without it. */
@@ -212,10 +214,12 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
       params: SlugParams,
       request: null,
       response: { status: 200, schema: EditStateSchema },
-      handle: ({ params }) => ({
-        status: 200,
-        body: editState({ drafts: deps.drafts, kits: deps.kits, etag: etagOf }, params.slug),
-      }),
+      handle: ({ params }) => {
+        const reads = { drafts: deps.drafts, kits: deps.kits, etag: etagOf };
+        const state = editState(reads, params.slug);
+        const reason = deps.edit?.refused?.(params.slug);
+        return { status: 200, body: reason === undefined ? state : { ...state, reason } };
+      },
     }),
     apiRoute({
       id: 'inspectElement',
@@ -232,10 +236,19 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
         // and so is a `scope` other than `item` or one without a `path`.
         const rawPath = query.get('path');
         const rawScope = query.get('scope');
+        // The row the page told: all three or none (a missing one fails the schema).
+        const row = ['rowKey', 'rowRead', 'rowCaller'].some((name) => query.has(name))
+          ? {
+              key: query.get('rowKey'),
+              read: query.get('rowRead')?.split('.'),
+              caller: query.get('rowCaller'),
+            }
+          : undefined;
         const parsed = InspectQuerySchema.safeParse({
           id: query.get('id'),
           ...(rawPath === null ? {} : { path: pathOf(rawPath) }),
           ...(rawScope === null ? {} : { scope: rawScope }),
+          ...(row === undefined ? {} : { row }),
         });
         if (!parsed.success || !namesSourceFile(parsed.data.id)) {
           throw new RequestError(
@@ -256,6 +269,7 @@ export function editRoutes(deps: EditRouteDeps): ApiRoute[] {
           parsed.data.id,
           parsed.data.path,
           parsed.data.scope,
+          parsed.data.row,
         );
         return { status: 200, body: inspected };
       },

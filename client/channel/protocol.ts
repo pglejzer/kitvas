@@ -29,7 +29,7 @@ import {
   parseEditFrame,
   parseEditStudio,
 } from './edit-protocol.ts';
-import { isCount, isText, itemUpTo, ours } from './guards.ts';
+import { type Ground, groundIn, isCount, isText, itemUpTo, ours } from './guards.ts';
 import {
   LIVE_FRAME_TYPES,
   LIVE_STUDIO_TYPES,
@@ -126,8 +126,9 @@ export type FrameMessage =
   | { kitvas: 1; channel: string; type: 'swap'; live: number; step: SwapStep; scroll?: Scroll }
   /**
    * A thing's frame: the size of the thing's box and how far it draws past it, what its page shows
-   * (`thing`), and the size of the box around the elements its root holds (`held`, plan 31: the
-   * element carried into it). A thing the page does not draw tells boxes of no width.
+   * (`thing`), the size of the box around the elements its root holds (`held`, plan 31: the
+   * element carried into it), and what the board paints behind it (`ground`, ADR 0149). A thing
+   * the page does not draw tells boxes of no width.
    */
   | {
       kitvas: 1;
@@ -138,6 +139,7 @@ export type FrameMessage =
       reach: Reach;
       thing: ThingShown;
       held: { width: number; height: number };
+      ground: Ground | null;
     }
   | EditFrameMessage
   | CanvasFrameMessage
@@ -319,9 +321,10 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     const thing = THING_SHOWN.find((one) => one === message.thing);
     const held: Record<string, unknown> = isObject(message.held) ? message.held : {};
     if (!isSize(width) || !isSize(height) || !reach || !thing) return undefined;
-    if (!isSize(held.width) || !isSize(held.height)) return undefined;
+    const ground = groundIn(message.ground);
+    if (!isSize(held.width) || !isSize(held.height) || ground === undefined) return undefined;
     const inner = { width: held.width, height: held.height };
-    return { kitvas: 1, channel, type: 'box', width, height, reach, thing, held: inner };
+    return { kitvas: 1, channel, type: 'box', width, height, reach, thing, held: inner, ground };
   }
   return undefined;
 }

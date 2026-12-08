@@ -16,6 +16,7 @@ import {
   MAX_OPS,
   MAX_TEXT,
   REFUSALS,
+  RowEvidenceSchema,
   SHORTHANDS,
   STYLE_PROPERTIES,
   StyleContextSchema,
@@ -104,6 +105,8 @@ export const EditStateSchema = z.strictObject({
   tokens: z.array(TokenOptionSchema),
   /** The board's things, under `etags['board/things.json']`; `[]` with no board file. */
   things: z.array(ThingSchema).max(MAX_THINGS),
+  /** Why the studio's last build of the draft was refused; absent once one succeeded. */
+  reason: z.string().optional(),
 });
 
 /** A copy's place in each `.map` around an element, outer first (ADR 0060). */
@@ -113,16 +116,22 @@ const PathSchema = z.array(z.number().int().min(0).max(MAX_LIST_PLACE)).max(MAX_
  * The query of `GET /api/v1/drafts/{slug}/inspect?id=<element id>&path=0,2`. `path` (ADR 0065):
  * the rendered copy the answer's `list` is read for; left out, the list is read for no one copy.
  * `scope=item` (ADR 0072): the answer is read for that copy's own class, so it needs `path`.
+ * `rowKey`, `rowRead` (its names joined by dots) and `rowCaller`: the row the page told for a
+ * part of a row component a list of another file draws; all three, and only with `scope=item`.
  */
 export const InspectQuerySchema = z
   .strictObject({
     id: ElementIdSchema,
     path: PathSchema.optional(),
     scope: z.literal('item').optional(),
+    row: RowEvidenceSchema.optional(),
   })
   .superRefine((query, issues) => {
     if (query.scope !== undefined && query.path === undefined) {
       issues.addIssue({ code: 'custom', path: ['path'], message: 'scope=item needs a path' });
+    }
+    if (query.row !== undefined && query.scope === undefined) {
+      issues.addIssue({ code: 'custom', path: ['row'], message: 'a row needs scope=item' });
     }
   });
 
@@ -289,8 +298,9 @@ export const InspectSchema = z.strictObject({
    * `scss` and `overrides` are its rules (`rule: false` when it has none yet), and each of
    * `styles` is the item rule's where it sets the property, else the value every item shares,
    * with its class and without `via`. `inTsx`: the element's `className` gives the modifier
-   * already; when not, a style edit starts with `addItemClass`. `refused`: why the item can have
-   * no class of its own. `null`: not asked.
+   * already; when not, a style edit starts with `addItemClass`. `row`: the row the query told,
+   * when it names the class. `newClass`: the element has no class yet, so a style edit writes
+   * this one first. `refused`: why the item can have no class of its own. `null`: not asked.
    */
   itemScope: z
     .union([
@@ -298,6 +308,8 @@ export const InspectSchema = z.strictObject({
         className: z.string().regex(CLASS_NAME),
         inTsx: z.boolean(),
         path: PathSchema,
+        row: RowEvidenceSchema.optional(),
+        newClass: z.string().regex(CLASS_NAME).optional(),
       }),
       z.strictObject({ refused: z.enum(REFUSALS) }),
     ])
@@ -433,6 +445,8 @@ export const BuildEventSchema = z.strictObject({
    * from that script takes only the new sheet: the build changed nothing but styles.
    */
   script: z.string().regex(HASH).optional(),
+  /** A build kitvas refused: the refusal's words. The page shows its last good build meanwhile. */
+  reason: z.string().optional(),
 });
 
 export type EditState = Zod.infer<typeof EditStateSchema>;

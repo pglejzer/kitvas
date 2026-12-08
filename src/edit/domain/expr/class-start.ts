@@ -2,7 +2,8 @@
 // `className={featured ? 'card card--featured' : 'card'}` the element always carries `card`, so a
 // style edit writes the rule of `card` and leaves the TSX alone. Every value an operand can give
 // (`leaves.ts`) must be a string literal, or a template literal whose text before its first
-// `${…}` holds a whole first class; anything else gives no class. Pure.
+// `${…}` holds a whole first class, or a list `['row', …].filter(Boolean).join(' ')` (or `.join(' ')`
+// alone) whose first item is a string; anything else gives no class. Pure.
 
 import { charAt, closeOf, type Reader } from '../list/path.ts';
 import { decodeString } from '../list/text.ts';
@@ -34,8 +35,25 @@ function templateEnd(reader: Reader, k: number): number {
   return -1;
 }
 
+/** What may follow a list of classes: an optional `.filter(Boolean)`, then `.join(' ')`. */
+const JOINED = /^(?:\s*\.\s*filter\(\s*Boolean\s*\))?\s*\.\s*join\(\s*(['"]) \1\s*\)$/;
+
+/** The first class of `['row', a && 'x'].filter(Boolean).join(' ')`: its first item, a string. */
+function listClass(reader: Reader, leaf: Range): string | null {
+  const close = closeOf(reader, leaf.from);
+  const item = reader.tokens[leaf.from + 1];
+  if (close < 0 || close >= leaf.to - 1 || item?.kind !== 'literal') return null;
+  if (leaf.from + 2 !== close && charAt(reader, leaf.from + 2) !== ',') return null;
+  const last = reader.tokens[leaf.to - 1];
+  const tail = reader.text.slice(reader.tokens[close]?.end, last?.end);
+  if (!JOINED.test(tail)) return null;
+  const value = decodeString(reader.text.slice(item.start, item.end));
+  return value === null ? null : (FIRST.exec(value)?.[1] ?? null);
+}
+
 /** The first class every value of `leaf` has; `null` when it may have none. */
 function firstClass(reader: Reader, leaf: Range): string | null {
+  if (charAt(reader, leaf.from) === '[') return listClass(reader, leaf);
   const token = reader.tokens[leaf.from];
   if (token?.kind !== 'literal') return null;
   const raw = reader.text.slice(token.start, token.end);

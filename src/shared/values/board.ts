@@ -4,6 +4,7 @@
 // in is read by the drafts module (`src/drafts/domain/board.ts`).
 
 import { isRecord } from './guards.ts';
+import type { Recorded } from './reads.ts';
 
 /** Where a version says where each thing lies: beside `src/`, so placing a thing builds nothing. */
 export const BOARD_FILE = 'board/things.json';
@@ -61,6 +62,8 @@ export type Thing = {
     imported?: string[];
   };
   variant?: { request: string; index: number };
+  /** A detached copy: the element it was copied from, and the literals it holds in place of what that read. */
+  origin?: { id: string; reads: Recorded[] };
   fit?: true;
 };
 
@@ -107,17 +110,20 @@ export function thingHome(home: {
 export function thingOf({
   home,
   variant,
+  origin,
   fit,
   ...thing
-}: Omit<Thing, 'home' | 'variant' | 'fit'> & {
+}: Omit<Thing, 'home' | 'variant' | 'origin' | 'fit'> & {
   home?: Parameters<typeof thingHome>[0] | undefined;
   variant?: Thing['variant'] | undefined;
+  origin?: Thing['origin'] | undefined;
   fit?: true | undefined;
 }): Thing {
   return {
     ...thing,
     ...(home === undefined ? {} : { home: thingHome(home) }),
     ...(variant === undefined ? {} : { variant }),
+    ...(origin === undefined ? {} : { origin }),
     ...(fit === undefined ? {} : { fit }),
   };
 }

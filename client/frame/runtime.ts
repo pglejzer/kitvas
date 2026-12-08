@@ -282,7 +282,9 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'swap') swap.ask(message.live, message.script);
     else if (message.type === 'only') {
       const { request, ids, item } = message;
-      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(ids, item) });
+      const alone = only.show(ids, item);
+      const answer = { request, box: alone?.box ?? null, ground: alone?.ground ?? null };
+      post({ kitvas: 1, channel, type: 'only-box', ...answer });
     } else if (isLiveStudio(message)) {
       if (message.type === 'force') {
         const { ids, state } = message;

@@ -9,7 +9,8 @@
 // in place, and whenever the box changes size. The page cuts the frame down to that
 // (`client/studio/board/`). A thing the page cannot draw tells a box of no width. With the box go
 // what the page shows and the size of the element the root holds first (plan 31): the one carried
-// into it, which may have a box when the root has none (an absolute child gives it no height).
+// into it, which may have a box when the root has none (an absolute child gives it no height),
+// and the ground the element stood on, which the board paints behind it (ADR 0149).
 
 import { MAX_BOX, THING_NAME } from '../../../src/shared/values/board.ts';
 import {
@@ -18,6 +19,7 @@ import {
   type Reach,
   type ThingShown,
 } from '../../channel/protocol.ts';
+import { groundUnder } from './ground.ts';
 
 /**
  * The thing an address asks for, its box's width and whether the box hugs what it holds (`fit`);
@@ -132,6 +134,20 @@ function* drawnOf(root: Element): Generator<{ rect: Edges; out: Edges }> {
   }
 }
 
+/** Marks what holds a thing's root. */
+const AROUND = 'data-kitvas-around';
+/** The page's own rule that clears what is marked, so its ground can be read with the rule off. */
+export const CLEAR_AROUND = `[${AROUND}]{background:transparent!important}`;
+
+/**
+ * A thing on the board is its element alone, as a layer on a design tool's canvas: what holds its
+ * root (the kit's providers, the body, the page) is marked, and `CLEAR_AROUND` paints no
+ * background behind it. The board paints the ground the element stood on (ADR 0149).
+ */
+export function clearAround(root: HTMLElement): void {
+  for (let at = root.parentElement; at !== null; at = at.parentElement) at.setAttribute(AROUND, '');
+}
+
 export type ThingFrame = {
   /** Tells the box now: after a render, a state, other options or a build taken in place. */
   measure(): void;
@@ -156,6 +172,8 @@ export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame 
   body.setProperty('padding', `${MAX_REACH}px`);
   body.setProperty(fit ? 'max-width' : 'width', `${box}px`);
   if (fit) body.setProperty('width', 'fit-content');
+  const clear = document.createElement('style');
+  (document.head ?? root).append(clear);
 
   let watched: HTMLElement | null = null;
   let shift: Shift = { x: 0, y: 0 };
@@ -184,9 +202,15 @@ export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame 
     }
     if (!found) {
       const none = sizeOf(undefined);
-      post({ kitvas: 1, channel, type: 'box', ...none, reach: NONE, thing, held: none });
+      const nothing = { reach: NONE, thing, held: none, ground: null };
+      post({ kitvas: 1, channel, type: 'box', ...none, ...nothing });
       return;
     }
+    // Read with the rule off, so the ground is the page's; cleared again before the page paints.
+    clear.textContent = '';
+    const ground = groundUnder(found);
+    clearAround(found);
+    clear.textContent = CLEAR_AROUND;
     shift = cornerShift(found.getBoundingClientRect(), shift);
     body.setProperty('margin', `${shift.y}px 0 0 ${shift.x}px`);
     const rect = found.getBoundingClientRect();
@@ -198,6 +222,7 @@ export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame 
       reach: reachOf(rect, drawnOf(found)),
       thing,
       held: sizeOf(found.firstElementChild?.getBoundingClientRect()),
+      ground,
     });
   }
 

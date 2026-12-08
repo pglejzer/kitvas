@@ -40,8 +40,11 @@ const LOCATE_WAIT_MS = 300;
 const FIRST_LOCATE = 400_000_000;
 
 export type Locates = {
-  /** Where the element is as the frame shows it now, with no scrolling; `null`: not there. */
-  ask(frame: Frame, id: string): Promise<FrameBox | null>;
+  /**
+   * Where the element is as the frame shows it now, with no scrolling; `null`: not there. `item`:
+   * that copy of it, the first without.
+   */
+  ask(frame: Frame, id: string, item?: number): Promise<FrameBox | null>;
   /** A `located` of a frame; `true` when it answers a question of `ask`, which then holds it. */
   heard(frame: Frame, request: number, box: FrameBox | null): boolean;
 };
@@ -50,7 +53,7 @@ export function createLocates(): Locates {
   let asked = FIRST_LOCATE;
   const waiting = new Map<number, { frame: Frame; done(box: FrameBox | null): void }>();
   return {
-    ask(frame, id) {
+    ask(frame, id, item) {
       asked += 1;
       const request = asked;
       return new Promise((resolve) => {
@@ -62,7 +65,8 @@ export function createLocates(): Locates {
         }
         waiting.set(request, { frame, done });
         const { channel } = frame;
-        post(frame, { kitvas: 1, channel, type: 'locate', request, id, scroll: false });
+        const copy = item === undefined ? {} : { item };
+        post(frame, { kitvas: 1, channel, type: 'locate', request, id, ...copy, scroll: false });
       });
     },
     heard(frame, request, box) {

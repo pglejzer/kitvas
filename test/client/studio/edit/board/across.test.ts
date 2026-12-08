@@ -8,6 +8,7 @@ import {
   inOps,
   outOps,
   putBackOps,
+  readsUnder,
   sourcesOf,
   thingsOut,
 } from '../../../../../client/studio/edit/board/across.ts';
@@ -228,6 +229,62 @@ test('outOps: one copy of a list goes with its path, moved or copied', () => {
     from: file,
     path: [2],
   });
+});
+
+test('outOps: a copy with values of its own goes detached from its original; without, as before', () => {
+  const file = 'src/tsx/sections/roster/RosterRow.tsx';
+  const badge = 'sections/roster/RosterRow:li/Badge';
+  const sources = new Map([[badge, { source: '<Badge text={label} />', file }]]);
+  const reads = [{ id: badge, slot: 'text', value: 'Ada' }];
+  const things = [{ ...thing, name: 'Badge1' }];
+  const [, insert] = outOps([badge], things, true, sources, undefined, new Map([[badge, reads]]));
+  assert.deepEqual(insert, {
+    op: 'insertElement',
+    anchor: 'board/Badge1:div',
+    place: 'first',
+    source: '<Badge text={label} />',
+    from: file,
+    detached: { of: badge, reads },
+  });
+  const plain = outOps([badge], things, true, sources, undefined);
+  assert.deepEqual(outOps([badge], things, true, sources, undefined, new Map()), plain);
+  assert.deepEqual(
+    outOps([badge], things, true, sources, undefined, new Map([[badge, []]])),
+    plain,
+  );
+  assert.ok(plain.every((op) => !('detached' in op)));
+  // A move is a move, whatever was read.
+  const moved = outOps([badge], things, false, new Map(), undefined, new Map([[badge, reads]]));
+  assert.deepEqual(moved, outOps([badge], things, false, new Map(), undefined));
+});
+
+test('readsUnder: each carried element keeps the values of itself and of what is inside it', () => {
+  const p = `${ROOT}/p`;
+  const span = 'board/Button1:div/p/span';
+  const reads = [
+    { id: `${ROOT}/div/a`, slot: 'href', value: '/a' },
+    { id: p, slot: 'title', value: 'Hi' },
+    { id: `${ROOT}/h1`, slot: 0, value: 'Head' },
+    { id: 'sections/Other:div/b', slot: 0, value: 'other file' },
+    { id: `${ROOT}/div`, slot: 'hidden', value: false },
+    { id: span, slot: 0, value: 'in' },
+  ];
+  const under = readsUnder([`${ROOT}/div`, p, 'board/Button1:div/p'], reads, structure);
+  assert.deepEqual(
+    [...under],
+    [
+      [
+        `${ROOT}/div`,
+        [
+          { id: `${ROOT}/div/a`, slot: 'href', value: '/a' },
+          { id: `${ROOT}/div`, slot: 'hidden', value: false },
+        ],
+      ],
+      [p, [{ id: p, slot: 'title', value: 'Hi' }]],
+      ['board/Button1:div/p', [{ id: span, slot: 0, value: 'in' }]],
+    ],
+  );
+  assert.deepEqual([...readsUnder([p], [], structure)], [[p, []]]);
 });
 
 test('inOps: a move takes the thing away when its elements were every child of its root', () => {

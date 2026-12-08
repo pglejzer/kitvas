@@ -19,6 +19,7 @@
 // another thing, and the label's end or Esc (`LabelRun`) ends it. The board's side is `part.ts`;
 // waiting for a frame to draw is `drawn.ts`.
 
+import type { CopyRead } from '../../../../src/shared/values/reads.ts';
 import type { EditFrameMessage } from '../../../channel/edit-protocol.ts';
 import type { Carried, DragSource } from '../../../channel/structure-protocol.ts';
 import type { Canvas } from '../../canvas/canvas.ts';
@@ -32,6 +33,7 @@ import {
   carriedAs,
   homeList,
   outOps,
+  readsUnder,
   sourcesOf,
   thingsOut,
 } from '../../edit/board/across.ts';
@@ -93,6 +95,8 @@ type Run = {
   stays: boolean;
   /** Drawn once per item, with no list named around it: it can only be copied, never moved. */
   part: boolean;
+  /** What the pressed copy's props had, as its frame's `out` said (`copy-reads.ts`). */
+  reads: readonly CopyRead[];
   zoom: number;
   /** The source frame's corner on the page: its points are in its own pixels. */
   corner: { left: number; top: number };
@@ -203,7 +207,9 @@ export function mountCarry(deps: CarryDeps): Carry {
       const answers = now.copy
         ? await Promise.all(now.ids.map((id) => getSubtree(ctx.slug, id)))
         : [];
-      const ops = outOps(now.ids, things, now.copy, sourcesOf(answers), now.drag.path);
+      // Each copy keeps the values of its own element and of what is inside it.
+      const reads = readsUnder(now.ids, now.reads, structure);
+      const ops = outOps(now.ids, things, now.copy, sourcesOf(answers), now.drag.path, reads);
       const count = now.ids.length;
       const label = text(now.copy ? 'board.copy.label' : 'board.out.label', { count });
       const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
@@ -337,7 +343,7 @@ export function mountCarry(deps: CarryDeps): Carry {
   function open(
     frame: Frame,
     at: Point,
-    how: Pick<Run, 'drag' | 'copy' | 'stays' | 'part' | 'zoom' | 'targets'>,
+    how: Pick<Run, 'drag' | 'copy' | 'stays' | 'part' | 'reads' | 'zoom' | 'targets'>,
   ): Run {
     const { drag, zoom } = how;
     const { structure } = ctx.store.get();
@@ -381,7 +387,9 @@ export function mountCarry(deps: CarryDeps): Carry {
       how === 'move' &&
       drag.ids.some((id) => (tree.find((node) => node.id === id)?.count ?? 0) > 1);
     const targets = targetsOf(frame, zoom);
-    const now = open(frame, at, { drag, copy: message.alt || part, stays, part, zoom, targets });
+    const copy = message.alt || part;
+    const reads = message.reads ?? [];
+    const now = open(frame, at, { drag, copy, stays, part, reads, zoom, targets });
     if (now.thing !== null) {
       // The thing's frame lets go and gives the keys back: its figure goes with the pointer now.
       send(frame, 'dropped');
@@ -391,11 +399,9 @@ export function mountCarry(deps: CarryDeps): Carry {
       // Its frame may still hold the pointer: it keeps taking it while the other frames do not.
       frame.element.toggleAttribute('data-carried', true);
       const shown = spare.show(widthOf(frame), drag.ids, drag.item);
-      // `locate` finds the first copy of an id: one copy of a list is as big as its picture.
-      now.boxes =
-        drag.item === undefined
-          ? Promise.all(drag.ids.map((id) => deps.canvas.locate(frame, id)))
-          : shown.then((size) => [size && { x: 0, y: 0, ...size }]);
+      // Measured in the card it was pressed in, the pressed copy: the spare that draws the picture
+      // loads the build again after each build, and tells nothing until it has.
+      now.boxes = Promise.all(drag.ids.map((id) => deps.canvas.locate(frame, id, drag.item)));
       void shown.then((size) => {
         if (run !== now) return;
         const box = { ...now.lead, width: size?.width ?? 0, height: size?.height ?? 0 };
@@ -417,7 +423,15 @@ export function mountCarry(deps: CarryDeps): Carry {
     // Over another thing it lies on the board as it did: only a card takes it in.
     const targets = targetsOf(frame, zoom).filter((one) => view.byFrame(one.frame) === undefined);
     const drag = { kind: 'move' as const, ids };
-    const now = open(frame, from, { drag, copy: false, stays: false, part: false, zoom, targets });
+    const now = open(frame, from, {
+      drag,
+      copy: false,
+      stays: false,
+      part: false,
+      reads: [],
+      zoom,
+      targets,
+    });
     now.board = view.carry({ name });
     apply(now, { kind: 'frame-move', ...from });
     return {

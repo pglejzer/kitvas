@@ -116,16 +116,25 @@ function scanCode(scan: Scanner, from: number, toEnd: boolean): number {
   return text.length;
 }
 
-/** The code in an element's prop values and children. Its tag names are counted from the tags. */
+/**
+ * The code in an element's prop values, spreads and children. Its tag names are counted from the
+ * tags. A spread is no attribute: it stands in a gap between them, and `{...rest}` reads `rest`.
+ */
 function scanElement(scan: Scanner, at: number): number {
   const { text } = scan;
   const open = openAt(text, at);
   if (open === null) return at + 1;
-  for (const attr of open.attrs) {
+  let i = open.nameEnd;
+  for (const attr of [...open.attrs, null]) {
+    const gapEnd = attr?.span.start ?? open.end;
+    for (let k = text.indexOf('{', i); k >= 0 && k < gapEnd; k = text.indexOf('{', i)) {
+      i = scanCode(scan, k + 1, false);
+    }
+    if (attr === null) break;
     const start = attr.value?.start;
-    if (start === undefined) continue;
-    if (text.charAt(start) === '{') scanCode(scan, start + 1, false);
-    else if (scan.tags.has(start)) scanElement(scan, start);
+    if (start !== undefined && text.charAt(start) === '{') scanCode(scan, start + 1, false);
+    else if (start !== undefined && scan.tags.has(start)) scanElement(scan, start);
+    i = attr.span.end;
   }
   return open.selfClosing ? open.end : scanChildren(scan, open.end);
 }

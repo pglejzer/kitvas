@@ -8,11 +8,16 @@ import {
   HOME_NAME,
   kebab,
   MAX_BOX,
+  MAX_CHILD_SLOT,
+  MAX_EXPRESSION,
   MAX_HOME_NAMES,
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
+  MAX_READ_TEXT,
+  MAX_READS,
   MAX_THINGS,
+  SLOT_NAME,
   THING_NAME,
   type Thing,
   thingOf,
@@ -46,6 +51,26 @@ export const ThingSchema = z.strictObject({
     .strictObject({
       request: z.string().min(1).max(100),
       index: z.number().int().min(0).max(99),
+    })
+    .optional(),
+  // A detached copy (its element was a part of a list row): the original and the literals it holds.
+  origin: z
+    .strictObject({
+      id: z.string().min(1).max(200),
+      reads: z
+        .array(
+          z.strictObject({
+            element: z.number().int().min(0),
+            slot: z.union([
+              z.string().regex(SLOT_NAME),
+              z.number().int().min(0).max(MAX_CHILD_SLOT),
+            ]),
+            expression: z.string().min(1).max(MAX_EXPRESSION),
+            // A number that is not finite fails `z.number()` already.
+            value: z.union([z.string().max(MAX_READ_TEXT), z.number(), z.boolean(), z.null()]),
+          }),
+        )
+        .max(MAX_READS),
     })
     .optional(),
   fit: z.literal(true).optional(),
@@ -143,11 +168,19 @@ export function unmarkThing(board: Board, name: string): Board | null {
  */
 export function renameHomes(board: Board, renames: Readonly<Record<string, string>>): Board | null {
   let renamed = false;
+  const renamedOf = (id: string): string | undefined =>
+    Object.hasOwn(renames, id) ? renames[id] : undefined;
   const things = board.things.map((thing) => {
-    const { home } = thing;
-    if (home === undefined || !Object.hasOwn(renames, home.anchor)) return thing;
+    const { home, origin } = thing;
+    const anchor = home === undefined ? undefined : renamedOf(home.anchor);
+    const id = origin === undefined ? undefined : renamedOf(origin.id);
+    if (anchor === undefined && id === undefined) return thing;
     renamed = true;
-    return { ...thing, home: { ...home, anchor: renames[home.anchor] ?? home.anchor } };
+    return {
+      ...thing,
+      ...(home === undefined || anchor === undefined ? {} : { home: { ...home, anchor } }),
+      ...(origin === undefined || id === undefined ? {} : { origin: { ...origin, id } }),
+    };
   });
   return renamed ? { schemaVersion: 1, things } : null;
 }

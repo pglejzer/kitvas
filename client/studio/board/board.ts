@@ -21,7 +21,7 @@
 // again when a thing comes, goes, lies elsewhere or tells another box, never while one is moved.
 
 import type { Thing } from '../../../src/shared/values/board.ts';
-import type { Reach } from '../../channel/protocol.ts';
+import type { FrameMessage } from '../../channel/protocol.ts';
 import type { Canvas } from '../canvas/canvas.ts';
 import type { CardList } from '../canvas/card-list.ts';
 import { thingAddress } from '../canvas/card-rules.ts';
@@ -37,6 +37,7 @@ import { mountMove } from './move.ts';
 import { boardData, drawnX, placedX, placeOf, type Span } from './place.ts';
 import {
   createThingFigure,
+  NO_BOX_MS,
   newChannel,
   type ThingFigure,
   type ThingTexts,
@@ -100,9 +101,6 @@ export type BoardDeps = {
   tokens(): readonly SpacingToken[];
 };
 
-/** A thing whose frame told no box in this time says it cannot be drawn. */
-export const NO_BOX_MS = 4_000;
-
 type Entry = {
   figure: ThingFigure;
   /** It told a box it could draw at least once. */
@@ -121,6 +119,7 @@ type Entry = {
 };
 
 const nothing = (): void => undefined;
+type BoxMessage = Extract<FrameMessage, { type: 'box' }>;
 
 /** The canvas's world and the board's host in it; `null` on a page the server gave no board. */
 function partsOf(main: HTMLElement): { world: HTMLElement; host: HTMLElement } | null {
@@ -311,7 +310,7 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
   }
 
   /** A box the frame told; one of no width says the page cannot draw the thing. */
-  function told(entry: Entry, width: number, height: number, reach: Reach): void {
+  function told(entry: Entry, { width, height, reach, ground }: BoxMessage): void {
     entry.release();
     if (width === 0) {
       // A thing that never drew may still be on its way in a build: the time decides.
@@ -321,11 +320,11 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     clearTimeout(entry.timer);
     entry.drew = true;
     entry.figure.cannot(false);
-    const key = `${width} ${height} ${reach.top} ${reach.right} ${reach.bottom} ${reach.left}`;
+    const key = JSON.stringify([width, height, reach, ground]);
     if (key === entry.last) return;
     entry.last = key;
     entry.size = { width, height };
-    entry.figure.told(width, height, reach);
+    entry.figure.told(width, height, reach, ground);
     measure();
     retool();
   }
@@ -370,10 +369,8 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
       drew: false,
       last: '',
       size: { width: thing.box, height: 0 },
-      timer: setTimeout(() => {
-        entry.release();
-        if (!entry.drew) figure.cannot(true);
-      }, NO_BOX_MS),
+      // The screen waits no longer for it; whether it can be drawn waits for its page (`loaded`).
+      timer: setTimeout(() => entry.release(), NO_BOX_MS),
       release: waited ? deps.hold() : nothing,
       stop,
       held: false,
@@ -395,9 +392,12 @@ export function mountBoard(deps: BoardDeps): BoardView | undefined {
     );
     if (!heard) return;
     const { frame, message } = heard;
-    if (message.type !== 'box') return;
     const entry = all().find((one) => one.figure.view.frame === frame);
-    if (entry) told(entry, message.width, message.height, message.reach);
+    if (entry && message.type === 'box') {
+      entry.figure.shows(message.thing);
+      told(entry, message);
+    }
+    if (entry && message.type === 'ready') entry.figure.loaded(() => entry.drew);
   });
 
   canvas.areaFrom(() => (editing() ? all().map(shownOf) : []));

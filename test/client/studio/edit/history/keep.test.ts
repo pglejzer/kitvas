@@ -288,6 +288,52 @@ test('a kept carry of one copy keeps its path on the move, the insert and the ho
   assert.equal(isOp({ ...out[0], home: { ...home, path: [1.5] } }), false);
 });
 
+test('a kept detached copy, its Put back and a one-row class keep their fields; a bad one drops the step', () => {
+  const reads = [
+    { id: ID, slot: 'size', value: 24 },
+    { id: ID, slot: 0, value: null },
+  ];
+  const out = {
+    op: 'insertElement',
+    anchor: 'board/Badge1:div',
+    place: 'first',
+    source: '<Badge size={24} />',
+    detached: { of: ID, reads },
+  };
+  assert.deepEqual(readGesture({ ops: [out], label: 'Take 1 out' })?.ops, [out]);
+  for (const detached of [
+    { of: '', reads },
+    { of: ID },
+    { of: ID, reads: [{ id: ID, slot: true, value: 1 }] },
+    { of: ID, reads: [{ id: ID, slot: 'size', value: {} }] },
+  ]) {
+    assert.equal(isOp({ ...out, detached }), false, JSON.stringify(detached));
+  }
+  const restore = [{ element: 0, slot: 'size', expression: 'dense ? 24 : 32', value: 24 }];
+  const back = { op: 'replaceElement', id: ID, source: '<Badge size={24} />', restore };
+  assert.deepEqual(readGesture({ ops: [back], label: 'Put back' })?.ops, [back]);
+  for (const bad of [
+    [{ ...restore[0], element: -1 }],
+    [{ ...restore[0], expression: 3 }],
+    [{ ...restore[0], value: [] }],
+    'x',
+  ]) {
+    assert.equal(isOp({ ...back, restore: bad }), false, JSON.stringify(bad));
+  }
+  const row = { key: 'm-7', read: ['c', 'id'], caller: 'sections/Roster:ul/RosterRow' };
+  const own = { op: 'addItemClass', id: ID, path: [], className: 'roster__badge--m-7', row };
+  assert.deepEqual(readGesture({ ops: [own], label: 'Edit' })?.ops, [own]);
+  for (const bad of [
+    { ...row, key: 'm 7' },
+    { ...row, read: [] },
+    { ...row, read: ['c', 'id()'] },
+    { ...row, read: ['a', 'b', 'c', 'd', 'e'] },
+    { ...row, caller: '' },
+  ]) {
+    assert.equal(isOp({ ...own, row: bad }), false, JSON.stringify(bad));
+  }
+});
+
 test('a kept redo step keeps the line it took out of the change list', () => {
   const line = { by: 'person', id: ID, label: 'Set gap', files: [], offKit: true, at: 1_000 };
   const step = {

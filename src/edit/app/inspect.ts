@@ -12,8 +12,9 @@ import {
   kitBreakpoints,
 } from '../../kit/index.ts';
 import { elementIds, readSites } from '../../render/index.ts';
-import { KitvasError, type TailwindTheme } from '../../shared/index.ts';
+import { KitvasError, type RowEvidence, type TailwindTheme } from '../../shared/index.ts';
 import { constantClass } from '../domain/expr/class-start.ts';
+import { constSource } from '../domain/expr/const-source.ts';
 import { wrappedClass } from '../domain/list/item-class.ts';
 import { listRoots, showsExpression, textSource } from '../domain/list/source.ts';
 import { type ListView, listView } from '../domain/list/view.ts';
@@ -264,7 +265,9 @@ export function pickStyleClass(
   if (tag.className?.kind === 'expr') {
     // ADR 0072: "This item" wraps an expression as `` `${…} card--${plan.id}` ``.
     const { source } = tag.className;
-    const constant = constantClass(source) ?? wrappedClass(source);
+    // A name of a `const` is read through its value (`className={cls}`).
+    const constant =
+      constantClass(constSource(tsx, tag.span.start, source) ?? source) ?? wrappedClass(source);
     return constant === null ? null : { className: constant, exists: true };
   }
   const classes = classesOf(tag);
@@ -295,7 +298,8 @@ function classNameOut(tag: TagView): InspectView['className'] {
 /**
  * The element `id` in the latest version. Throws EDIT_ELEMENT_NOT_FOUND when it is not there.
  * `path`: the rendered copy its `list` is read for (its place in each list around it). `scope:
- * 'item'`: read for that copy's own class (ADR 0072, `itemScope`).
+ * 'item'`: read for that copy's own class (ADR 0072, `itemScope`); `row`: the row the page told,
+ * for a part of a row component a list of another file draws.
  */
 export async function inspectElement(
   deps: InspectDeps,
@@ -303,6 +307,7 @@ export async function inspectElement(
   id: string,
   path?: readonly number[],
   scope?: 'item',
+  row?: RowEvidence,
 ): Promise<InspectView> {
   const draft = loadDraft(deps.drafts, slug);
   const version = latestVersion(draft);
@@ -428,7 +433,25 @@ export async function inspectElement(
     itemScope: null,
   };
   if (scope !== 'item') return view;
-  return itemScoped(view, { text, at, path, format, scss: scssText, input });
+  const told =
+    row === undefined
+      ? null
+      : { evidence: row, callerTag: await tagOf(deps, slug, base, row.caller) };
+  return itemScoped(view, { text, at, path, format, scss: scssText, input, row: told });
+}
+
+/** The tag of the element `id` in the version folder `folder`; `null` when it is not found. */
+async function tagOf(
+  deps: Pick<InspectDeps, 'drafts' | 'compiler'>,
+  slug: string,
+  folder: string,
+  id: string,
+): Promise<string | null> {
+  const file = fileOfId(id);
+  const text = deps.drafts.readText(slug, `${folder}/${file}`);
+  const at = text === undefined ? null : await locateElement(deps.compiler, text, file, id);
+  const tag = text === undefined || typeof at !== 'number' ? null : readTag(text, at);
+  return tag === null || typeof tag === 'string' ? null : tag.name;
 }
 
 /**

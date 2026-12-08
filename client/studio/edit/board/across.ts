@@ -9,9 +9,11 @@
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { MAX_BOX, type Thing } from '../../../../src/shared/values/board.ts';
+import type { CopyRead } from '../../../../src/shared/values/reads.ts';
 import type { Subtree } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import { type Box, type Point, unionBox } from '../../canvas/zoom.ts';
 import type { Answer } from '../api.ts';
+import { isWithin } from '../layers/tree-drag.ts';
 import type { EditorState } from '../store.ts';
 import { addThingOp, freshRoot, newThing, thingChildren } from './board-ops.ts';
 
@@ -116,6 +118,8 @@ function homeAt(
  * `home`) and moves the element into its root; a copy adds the thing and inserts the element's
  * source with the file it came from, so its class rules come along. A copy with no source is left
  * out. `path`: the copy of the one element carried (FX4), which the move or the insert names.
+ * `reads`: by element, the values of the copy pressed (`readsUnder`); a copy with some goes
+ * `detached` from its original, which the server writes them into as literals.
  */
 export function outOps(
   ids: readonly string[],
@@ -123,6 +127,7 @@ export function outOps(
   copy: boolean,
   sources: ReadonlyMap<string, Source>,
   path: readonly number[] | undefined,
+  reads?: ReadonlyMap<string, readonly CopyRead[]>,
 ): EditOp[] {
   const named = path === undefined ? {} : { path: [...path] };
   return ids.flatMap((id, at): EditOp[] => {
@@ -135,11 +140,27 @@ export function outOps(
     const from = sources.get(id);
     if (from === undefined) return [];
     const { source, file } = from;
+    const own = reads?.get(id) ?? [];
+    const detached = own.length > 0 ? { detached: { of: id, reads: [...own] } } : {};
     return [
       addThingOp(thing),
-      { op: 'insertElement', anchor, place: 'first', source, from: file, ...named },
+      { op: 'insertElement', anchor, place: 'first', source, from: file, ...named, ...detached },
     ];
   });
+}
+
+/**
+ * The values of the copy pressed (`CopyRead`) that each of `ids` keeps: those of the element and
+ * of what is inside it, by the structure's parents. Those of no carried element (another file's
+ * component drawn inside) are left out.
+ */
+export function readsUnder(
+  ids: readonly string[],
+  reads: readonly CopyRead[],
+  structure: Structure,
+): Map<string, CopyRead[]> {
+  const rows = new Map(structure.elements.map((entry) => [entry.id, entry]));
+  return new Map(ids.map((id) => [id, reads.filter((read) => isWithin(rows, read.id, id))]));
 }
 
 /**

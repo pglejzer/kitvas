@@ -9,12 +9,21 @@ import {
   readBoard,
   rehome,
   removeThing,
+  renameHomes,
   thingFiles,
   thingScss,
   thingTsx,
   unmarkThing,
 } from '../../../src/drafts/domain/board.ts';
-import { type Board, type HomeGap, MAX_THINGS, type Thing } from '../../../src/shared/index.ts';
+import {
+  type Board,
+  type HomeGap,
+  MAX_EXPRESSION,
+  MAX_READ_TEXT,
+  MAX_READS,
+  MAX_THINGS,
+  type Thing,
+} from '../../../src/shared/index.ts';
 
 const QUOTE: Thing = { name: 'Quote', x: 10, y: -20, box: 320, card: 1280 };
 
@@ -123,6 +132,52 @@ test("a home keeps the names its page's kit import held, and only names", () => 
     const where = JSON.stringify(imported).slice(0, 40);
     assert.deepEqual(readBoard({ schemaVersion: 1, things: [bad] }), EMPTY_BOARD, where);
   }
+});
+
+test('an origin reads back with its literals, and a bad one is unreadable', () => {
+  const origin = {
+    id: 'sections/Roster:section/ul/li',
+    reads: [
+      { element: 0, slot: 'size', expression: 'dense ? 24 : 32', value: 24 },
+      { element: 1, slot: 0, expression: 'member.role', value: 'Lead' },
+      { element: 0, slot: 'hidden', expression: 'member.away', value: null },
+    ],
+  };
+  const copied: Thing = { ...QUOTE, origin };
+  assert.deepEqual(readBoard({ schemaVersion: 1, things: [copied] }).things, [copied]);
+  const read = origin.reads[0];
+  for (const bad of [
+    { ...origin, id: '' },
+    { ...origin, extra: 1 },
+    { id: origin.id },
+    { ...origin, reads: [{ ...read, element: -1 }] },
+    { ...origin, reads: [{ ...read, slot: 'a b' }] },
+    { ...origin, reads: [{ ...read, expression: '' }] },
+    { ...origin, reads: [{ ...read, expression: 'x'.repeat(MAX_EXPRESSION + 1) }] },
+    { ...origin, reads: [{ ...read, value: 'x'.repeat(MAX_READ_TEXT + 1) }] },
+    { ...origin, reads: [{ ...read, value: Number.POSITIVE_INFINITY }] },
+    { ...origin, reads: [{ ...read, value: {} }] },
+    { ...origin, reads: Array.from({ length: MAX_READS + 1 }, () => read) },
+  ]) {
+    const where = JSON.stringify(bad).slice(0, 80);
+    const things = [{ ...QUOTE, origin: bad }];
+    assert.deepEqual(readBoard({ schemaVersion: 1, things }), EMPTY_BOARD, where);
+  }
+});
+
+test('renameHomes maps a home anchor and an origin id, and is null when neither is renamed', () => {
+  const homed: Thing = { ...QUOTE, home: { anchor: 'old/a', place: 'after' } };
+  const copied: Thing = { ...QUOTE, name: 'Badge', origin: { id: 'old/b', reads: [] } };
+  const board: Board = { schemaVersion: 1, things: [homed, copied] };
+  assert.deepEqual(renameHomes(board, { 'old/a': 'new/a', 'old/b': 'new/b' })?.things, [
+    { ...homed, home: { anchor: 'new/a', place: 'after' } },
+    { ...copied, origin: { id: 'new/b', reads: [] } },
+  ]);
+  assert.deepEqual(renameHomes(board, { 'old/b': 'new/b' })?.things, [
+    homed,
+    { ...copied, origin: { id: 'new/b', reads: [] } },
+  ]);
+  assert.equal(renameHomes(board, { 'old/c': 'new/c' }), null);
 });
 
 test('rehome gives a thing another home or none, and is null for a name the board lacks', () => {

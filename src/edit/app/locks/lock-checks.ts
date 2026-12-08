@@ -12,6 +12,7 @@
 // lock found nowhere protects nothing: the person is asked to lock again.
 
 import { collapseSource, locksNow, pascalCase } from '../../../drafts/index.ts';
+import { restoreReads } from '../../domain/carry/literals.ts';
 import { type EditOp, fileOfId, type Place } from '../../domain/ops.ts';
 import { elementSpan, parentOf } from '../../domain/structure/subtree.ts';
 import { openingTags, readTag } from '../../domain/tsx/apply-tsx.ts';
@@ -150,7 +151,8 @@ async function touchesOf(work: Work, op: EditOp): Promise<FileTouch[]> {
     case 'setItemText':
       return one(await placed(work, op.id), (at) => ({ kind: 'subtree', span: at.span }));
     case 'replaceElement': {
-      const source = collapseSource(op.source);
+      // The source as it is written: a Put back's literals have their expressions back.
+      const source = collapseSource(restoreReads(op.source, op.restore ?? []));
       return one(await placed(work, op.id), (at) => ({ kind: 'subtree', span: at.span, source }));
     }
     case 'unwrapElement':

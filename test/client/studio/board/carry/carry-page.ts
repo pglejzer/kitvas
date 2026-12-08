@@ -8,7 +8,7 @@ import {
 } from '../../../../../client/studio/board/carry/carry.ts';
 import type { BoardCarry, CarryPart } from '../../../../../client/studio/board/carry/part.ts';
 import type { Spare } from '../../../../../client/studio/board/carry/spare.ts';
-import type { Point } from '../../../../../client/studio/canvas/zoom.ts';
+import type { Point, Size } from '../../../../../client/studio/canvas/zoom.ts';
 import type { Home } from '../../../../../client/studio/edit/board/across.ts';
 import type { EditorContext } from '../../../../../client/studio/edit/context.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
@@ -183,7 +183,15 @@ export function page(state: Partial<EditorState> = {}, outcome = 'applied', home
   const u = card('u', 1200);
   const heard: Heard[] = [];
   const lays: [EditOp[], string][] = [];
-  const spare = { shown: [] as [number, string[], number | undefined][], loads: 0, hides: 0 };
+  // `size`: what the spare answers, `null` while it still loads the build.
+  const spare = {
+    shown: [] as [number, string[], number | undefined][],
+    loads: 0,
+    hides: 0,
+    size: { width: 120, height: 40 } as Size | null,
+  };
+  /** Each element the carry asked a frame where it is: the frame's channel, the id, the copy. */
+  const located: [string, string, number | undefined][] = [];
   let now = {
     on: true,
     zoom: 1,
@@ -260,7 +268,7 @@ export function page(state: Partial<EditorState> = {}, outcome = 'applied', home
     },
     show: (width, ids, item) => {
       spare.shown.push([width, [...ids], item]);
-      return Promise.resolve({ width: 120, height: 40 });
+      return Promise.resolve(spare.size);
     },
     hide: () => {
       spare.hides += 1;
@@ -269,7 +277,12 @@ export function page(state: Partial<EditorState> = {}, outcome = 'applied', home
   const carry = mountCarry({
     ctx,
     view,
-    canvas: { locate: () => Promise.resolve({ x: 10, y: 20, width: 120, height: 40 }) },
+    canvas: {
+      locate(frame, id, item) {
+        located.push([frame.channel, id, item]);
+        return Promise.resolve({ x: 10, y: 20, width: 120, height: 40 });
+      },
+    },
     spare: fake,
     editing: {
       lay(ops, label) {
@@ -280,7 +293,7 @@ export function page(state: Partial<EditorState> = {}, outcome = 'applied', home
   });
   /** A drag of a thing's label pressed at `from`, as the board starts it. */
   const label = (name: string, from: Point) => labels?.(name, from) ?? null;
-  return { a, b, t, u, carry, heard, lays, spare, edit, releases, store, label, ctx };
+  return { a, b, t, u, carry, heard, lays, spare, located, edit, releases, store, label, ctx };
 }
 
 export const carryOf = (from: Frame, phase: CarryPhase, x: number, y: number): CarryMessage => ({

@@ -72,3 +72,18 @@ test('an expression className with no class shared by every value gives none', (
   assert.equal(constantClass("open ? 'Menu menu--open' : 'Menu'"), null);
   assert.equal(constantClass("open ? '' : ' '"), null);
 });
+
+test('a list of classes joined by a space gives the first class of its first item', () => {
+  assert.equal(constantClass("['row', a && 'row--x'].filter(Boolean).join(' ')"), 'row');
+  assert.equal(constantClass("['row', 'other'].join(' ')"), 'row');
+  assert.equal(constantClass('["row wide", a && "x"].filter(Boolean).join(" ")'), 'row');
+});
+
+test('a list of classes gives none when its first item may be missing or it is read otherwise', () => {
+  assert.equal(constantClass("[a && 'x', 'row'].filter(Boolean).join(' ')"), null);
+  assert.equal(constantClass("['row', 'other'].join(',')"), null);
+  assert.equal(constantClass("['row', 'other'].filter(keep).join(' ')"), null);
+  assert.equal(constantClass("['', 'row'].filter(Boolean).join(' ')"), null);
+  assert.equal(constantClass("['row', 'other']"), null);
+  assert.equal(constantClass("['row', 'other'].map(up).join(' ')"), null);
+});
