@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-06. Covers the 44 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 28 open, and 17 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 43 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler". Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-08. Covers the 55 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 17 open, and 38 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-304` have no row yet. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -26,21 +26,21 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | Group | Open | To confirm | bug | limitation | investigation | architecture |
 | --- | --- | --- | --- | --- | --- | --- |
 | 00 Baseline, existing fixes and benchmarks | 0 (3 known) | 0 | | | | |
-| 01 Critical engine and security | 1 | 2 | 2 | 1 | 0 | |
-| 02 Universal component IR and kit contract | 5 | 0 | 1 | 4 | | |
-| 03 Cross-framework compiler and learning engine | 8 | 1 | 4 | 3 | 1 | 1 |
+| 01 Critical engine and security | 0 | 2 | 2 | 1 | 0 | |
+| 02 Universal component IR and kit contract | 3 | 2 | 1 | 4 | | |
+| 03 Cross-framework compiler and learning engine | 6 | 3 | 4 | 3 | 1 | 1 |
 | 04 Themes, styles and rendering | 0 | 1 | 1 | | | |
-| 05 Component fidelity and verification | 3 | 0 | | 2 | | 1 |
-| 06 Validation accuracy | 2 | 5 | 7 | | | |
-| 07 Validation coverage | 3 | 3 | 0 | 5 | | |
+| 05 Component fidelity and verification | 2 | 1 | | 2 | | 1 |
+| 06 Validation accuracy | 0 | 7 | 7 | | | |
+| 07 Validation coverage | 2 | 4 | 0 | 5 | | |
 | 08 Visual editor and studio | 0 | 4 | 4 | | | |
-| 09 Agent orchestration and workflow | 3 | 0 | | 3 | | |
+| 09 Agent orchestration and workflow | 0 | 3 | | 3 | | |
 | 10 Built-in kitvas UI | 0 | 0 | | | | |
 | 11 Assets, embedding and sandbox | 0 | 1 | | 1 | | |
 | 12 Full regression and release | 1 | 0 | | | 1 | |
-| **All** | **26** | **17** | **19** | **19** | **2** | **2** |
+| **All** | **14** | **28** | **19** | **19** | **2** | **2** |
 
-The kind columns count every finding of the group, open and to confirm together (43). `KB-152` and `KB-153`, the 2 open ones outside the groups, make the 28 open of `kitvas-bugs.md`.
+The kind columns count every finding of the group, open and to confirm together (43). `KB-152`, `KB-153` and `KB-304`, the 3 open ones outside the groups, make the 17 open of `kitvas-bugs.md`. `KB-098` is fixed and counts in neither column.
 
 Findings that share a cause are counted once in the table above. C1 and C9 are fixed with their findings, and of C6 the part `KB-069b` stays in its open finding.
 
@@ -116,7 +116,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
 | KB-058 | The vendor part keeps an old copy of a file the kit's provider binds | bug · to confirm | | first condition of the speed project |
-| KB-098 | Nothing keeps a write-only agent inside its folder | limitation | | the check is in the skills (09) |
+| KB-098 | Nothing keeps a write-only agent inside its folder | limitation · fixed | | fixed in 1.3.0 (2678743): the four skills name every file changed outside `.kitvas/`; eval case `learn/agent-writes-outside` passes (2026-12-07) |
 | KB-248 | A check's build and the studio's live build of the same version break `build/img` | bug · to confirm | | fixed in code; the images are synced, never emptied; not seen in the lab |
 
 **Acceptance.**
@@ -135,11 +135,11 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-044 | `ds/unknown-prop` holds back HTML attributes a root passes on | limitation | | part b (`role`) is a bug of the rule |
+| KB-044 | `ds/unknown-prop` holds back HTML attributes a root passes on | limitation | | part b (`role`) fixed in code (2026-12-08); parts a and c open |
 | KB-060 | A kit cannot hold compound parts that exist only as members | limitation | | Primer, Radix Themes, Ark |
 | KB-088 | A written kit cannot take the source's icon package when it is not React | limitation | | reassess after the compiler |
-| KB-092 | A fragment cannot take a gap away | bug | | reassess after the compiler |
-| KB-099 | A `code` kit's base cannot be checked before the groups build on it | limitation | | reassess after the compiler |
+| KB-092 | A fragment cannot take a gap away | bug · to confirm | | fixed in code (2026-12-08): a component a fragment writes takes its gaps with it; not seen in the lab |
+| KB-099 | A `code` kit's base cannot be checked before the groups build on it | limitation · to confirm | | fixed in code (2026-12-08): a kit with no components is read, and the learn skill checks the base; not seen in the lab |
 
 **Acceptance.**
 - Each limitation has one of two ends: a schema change with a fixture kit that uses it and passes `kit check` and `kit verify`, or a recorded "not now" with the reason. None is left undecided.
@@ -165,9 +165,9 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-079 | Learning a whole design system as a `code` kit costs a large share of a weekly limit | architecture | | the reason for the compiler |
 | KB-089 | The rules for a written kit say nothing about a Tailwind source | limitation | | waits for the Svelte stage |
 | KB-118 | A compiled package's originals have no page base, so most copies differ in font, line height and colour | bug · to confirm | | found by Task E; blocks the compiler's bar |
-| KB-129 | Tailors write each behaviour file whole and their progress file once, against the brief | investigation |  | plan 43: the rules are rewritten and tested; in the lab the files half holds, the progress half does not |
+| KB-129 | Tailors write each behaviour file whole and their progress file once, against the brief | investigation · to confirm |  | plan 43: the files half holds in the lab; fixed in code (2026-12-08): each component's section of the brief ends with its own progress Write; not seen in the lab |
 | KB-162 | A container's compiled example holds no children, so it passes as an empty container | bug | | found by plan 45's round F; together with KB-153 |
-| KB-291 | The walk keeps the 1280 px states of an example the time cut off at 390 px | bug | | read in the code while plan 45 raised the walk's time (ADR 0140); not met in a measure |
+| KB-291 | The walk keeps the 1280 px states of an example the time cut off at 390 px | bug · to confirm | | read in the code while plan 45 raised the walk's time (ADR 0140); fixed in code (2026-12-08): the walk drops an example the time did not reach in any window |
 | KB-166 | The tab group's bodies draw nothing in the copy | limitation | | found by plan 45's round G; no universal rule known |
 | KB-169 | A part the package draws only inside its parent is compared alone in the catalog | limitation | | found by plan 45's bare compile (the tab link); round P turned down |
 
@@ -209,8 +209,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
 | KB-069 | An original cannot hold a state that only a DOM property sets | limitation | C6 (b) | part a: property-only states; part a fixed |
-| KB-085 | A prop mode with no example is never drawn | limitation | | reassess: the compiler writes examples |
-| KB-097 | `kit verify` of a big `code` kit takes half an hour with no progress | architecture | | the speed project; part a fixed (plan 41: pages at once, progress line), left: less work per page |
+| KB-085 | A prop mode with no example is never drawn | limitation · to confirm | | part a fixed by plan 38; part b fixed in code (2026-12-08, rule text W20), needs an eval case |
+| KB-097 | `kit verify` of a big `code` kit takes half an hour with no progress | architecture | | the speed project; part a fixed (plan 41: pages at once, progress line), left: less work per page; the shared sheet is not done (2026-12-08): a page's sheets are compiled per example, the gain is not measured, first measure on a big `code` kit |
 
 **Acceptance.** The judge passes what is right and names what is wrong.
 - `KB-095`: a picture score that is the only finding of its example, and differs by less than the same page gives against itself in two shots, is not a finding. The line is set from that measured noise, not chosen.
@@ -233,8 +233,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Family |
 | --- | --- | --- | --- | --- |
-| KB-026 | A scroll container reads as clipped text | bug | | two rules; part b fixed; part a still shown in the lab (2026-12-06) |
-| KB-048 | A kit's own hover and focus colours are `fix` findings of the draft | bug | | owner; still 13 `fix` findings in the lab (2026-12-06) |
+| KB-026 | A scroll container reads as clipped text | bug · to confirm | | two rules; part b fixed; part a fixed in code (2026-12-08): only text that runs past the edge, where no scroller reaches it |
+| KB-048 | A kit's own hover and focus colours are `fix` findings of the draft | bug · to confirm | | owner; fixed in code (2026-12-08, ADR 0148): only the control's own component counts as styled |
 | KB-056 | `ux/protected` lets a one-word action name match any sentence | bug · to confirm | | protected; a missed finding; fixed in code, not seen in the lab |
 | KB-057 | `ui/page-overflow` names only `<html>` | bug · to confirm | | names; fixed in code, its case not seen in the lab |
 | KB-083 | `ds/unknown-token` reads an interpolated name as a token | bug · to confirm | | part b: the same in `kit verify` `tokens`; both parts fixed in code, no lab case |
@@ -263,7 +263,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-020 | No check sees content through a gap under a sticky bar | limitation · to confirm | needs one scroll; fixed in code, not seen in the lab |
 | KB-059 | No rule notices sixty menu buttons all named "Options" | limitation | parts b, c: notes a learner should write; part a fixed |
 | KB-061 | A form the browser refuses to send passes every check | limitation | part b: a learner's note; part a fixed in code, not seen in the lab |
-| KB-086 | A popup panel can paint under the fields after it | limitation | part b: W11 forbids the portal that fixes it; part a fixed in code, not confirmed in the lab |
+| KB-086 | A popup panel can paint under the fields after it | limitation · to confirm | part a fixed in code by plan 36; part b fixed in code (2026-12-08, rule text W11 allows `createPortal`); both wait for the lab |
 
 **Acceptance.**
 - `KB-061` and `KB-086a` are one design: what a "visit" is, which controls open one, and how many are followed. Each new pass has a cap, and the report says what the cap left out.
@@ -297,9 +297,9 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Notes |
 | --- | --- | --- | --- |
-| KB-032 | Compose: one maker per section, with no rule for a big section | limitation | |
-| KB-045 | R-SLOP-20 against a kit whose own component is uppercase | limitation | a rule's wording |
-| KB-080 | The skills stop after two fix rounds and never ask | limitation | the owner's word of 2026-11-30 |
+| KB-032 | Compose: one maker per section, with no rule for a big section | limitation · to confirm | fixed in code (2026-12-08, rule text); needs an eval case |
+| KB-045 | R-SLOP-20 against a kit whose own component is uppercase | limitation · to confirm | a rule's wording; fixed in code (2026-12-08, rule text); needs an eval case |
+| KB-080 | The skills stop after two fix rounds and never ask | limitation · to confirm | the owner's word of 2026-11-30; fixed in code (2026-12-08, rule text); needs an eval case |
 
 **Acceptance.**
 - `KB-080`: after every capped loop (compose 8, rework 6.5, craft, learn 7b, 8 and 10), the skill says what is left and asks whether to go on.

@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Board:** Dragging a part of a list row onto the board, such as a sender's avatar, now works when the part shows the row's data. You get a copy with the values of the row you grabbed, and every row stays as it was. Put back sets the copy over the original in the row's template: what you left alone reads each row's data again, and what you changed shows in every row.
+- **Editor:** A part of a list row can be changed in one row only, also when the row is a component drawn by a list in another file. Choose This item in Properties, then hide it there (Display none) or change its look. The other rows stay as they are.
+
+### Changed
+
+- **Board:** A thing on the board is now only its element, as a layer in a design tool: no white page background, no shadow and no rounded frame around it. A round avatar shows as a circle on the board and while you drag it. An element with no background of its own, such as a tab, stands on the colour it had in its page, so its text stays readable on the dark canvas.
+- **Studio:** The link that opens the studio no longer stops working after a minute. It still works once, until you open it or the studio stops, so a link you click later in the chat still opens.
+
+### Fixed
+
+- **Editor:** The style rows of an element whose class is a constant built from a list of classes, such as `['row', open && 'row--open'].filter(Boolean).join(' ')`, were all locked. A change now goes to the class every row has.
+- **Board:** Carrying an element that spreads props (`{...props}`) missed that it reads them. It now brings them along, or is refused with a note, instead of making a thing that cannot be drawn.
+- **Board:** A part of a list row dragged onto the board just after the page opened, or just after an edit, came out 320 px wide, with the page's background beside it. It now takes its own width, measured in the card it came from.
+- **Board:** An element just dragged onto the board could say "This cannot be drawn. Its file has an error." for a few seconds while a heavy kit's page was still loading. The board now waits until the page has loaded, and until the build that holds the element is there.
+- **Kits:** `kit verify` failed a prop that only one variant of a component has, such as the modal type of a drawer that only the overlay drawer takes. That one failure kept every draft on the kit from building. The prop is now checked against the variant that has it.
+- **Studio:** When the studio refuses to build a draft, the page used to keep showing the old version and say nothing. The version control in the editor bar now shows a small warning mark: "Older build shown." and why, such as a kit whose last check failed. The message names the fix: run `kit verify` again once the kit is repaired.
+- **Checks:** A `role` on any element, such as `role="status"`, is no longer reported as a prop a component does not have. It is treated like `aria-` and `data-` attributes.
+- **Checks:** When a reference run runs out of time, an example it did not reach at phone width no longer keeps results from desktop width.
+- **Checks:** A kit's own hover and focus colours counted as the draft's to fix whenever the draft gave a class to a layout, card or form around the control. They are now one review that names the kit component, unless the draft styles that control itself.
+- **Checks:** A frame that clips something other than text, such as a chat's message list that scrolls inside it or a badge's counter, was reported as cutting text off. Only text that runs past the edge, where nothing scrolls to it, is reported now.
+- **Kits:** Merging a fix round no longer leaves behind the "not drawn yet" notes of a component the round has just written whole.
+- **Kits:** A new kit that has no components yet can now be checked, so a wrong colour or file name in its base shows up before the groups build on it. The tailors of a compiled kit also write their progress after each component, not once at the end.
+- **Skills:** After the fix rounds a skill is allowed, it now tells you what is left and asks whether to run one more, instead of stopping.
+- **Skills:** A big section of a page can be written by several makers at once, and a kit's own uppercase labels, such as badges, stay as the kit draws them.
+- **Skills:** The rules for a copied kit now ask for an example of every tag a component can be, and let a popup open over the page the way the original does.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added
