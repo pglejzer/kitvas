@@ -29,13 +29,14 @@ const STYLE: EditOp = {
   before: null,
   newRule: false,
 };
-const PROP: EditOp = {
-  op: 'setProp',
+/** A removed value: the build shows what the sheet falls back to. */
+const REMOVED: EditOp = {
+  op: 'removeStyle',
   id: ID,
-  name: 'variant',
-  value: { kind: 'string', value: 'solid' },
-  before: null,
-  after: null,
+  className: 'cta',
+  property: 'padding',
+  before: { token: '--kit-space-md' },
+  dropRule: false,
 };
 const TEXT: EditOp = { op: 'setText', id: ID, value: 'Buy', before: 'Buy now' };
 
@@ -142,13 +143,13 @@ test('nothing is previewed during a drag; the card previews once the drag ended'
 });
 
 test('a card whose edits show only after the build is not measured: its checks come then', () => {
-  const h = harness({ b: { ops: [PROP], ids: [ID], width: null } });
+  const h = harness({ b: { ops: [REMOVED], ids: [ID], width: null } });
   h.preview.point('b');
   assert.deepEqual(h.calls, []);
   assert.deepEqual(h.preview.check('b'), { state: 'after' });
-  assert.equal(showsLater([PROP]), true);
+  assert.equal(showsLater([REMOVED]), true);
   assert.equal(showsLater([STYLE, TEXT]), false);
-  assert.deepEqual(previewChanges([PROP, TEXT]), [{ id: ID, kind: 'text', value: 'Buy' }]);
+  assert.deepEqual(previewChanges([REMOVED, TEXT]), [{ id: ID, kind: 'text', value: 'Buy' }]);
 });
 
 test('the pointer wins over the focus; the focused card shows when the pointer leaves', () => {

@@ -5,9 +5,16 @@
 //
 // A change goes to every element with the id: the items of a mapped list share one. A change with
 // `item` goes to that copy only (the copy `copyAt` of `items.ts` names).
+//
+// A prop is no attribute of the page: it is kept in `__KITVAS_PROPS__`, which the JSX runtime
+// lays over the draft's own props (`client/jsx/jsx-dev-runtime.ts`), and the page is drawn again.
+// It is written on the tag, so every copy shows it.
 
 import type { PreviewChange } from '../../channel/edit-protocol.ts';
 import { elementsWith } from './tree.ts';
+
+/** The props shown in place of the draft's: element id, then prop name, to the value. */
+type PropsScope = { __KITVAS_PROPS__?: Map<string, Record<string, string>> };
 
 const TEXT_NODE = 3;
 
@@ -52,9 +59,17 @@ function putBack(element: PreviewElement, name: 'style' | 'class', kept: string 
   if (kept === null) element.removeAttribute(name);
 }
 
-/** The preview over any way of finding elements by id; `createPreview` uses the document. */
-export function createPreviewOver(find: (id: string) => Iterable<PreviewElement>): Preview {
+/**
+ * The preview over any way of finding elements by id; `createPreview` uses the document.
+ * `redraw` draws the page again with the props of `scope`.
+ */
+export function createPreviewOver(
+  find: (id: string) => Iterable<PreviewElement>,
+  redraw?: () => void,
+  scope = globalThis as PropsScope,
+): Preview {
   const originals = new Map<PreviewElement, Original>();
+  const props = new Map<string, Record<string, string>>();
 
   function originalOf(element: PreviewElement): Original {
     let original = originals.get(element);
@@ -65,7 +80,7 @@ export function createPreviewOver(find: (id: string) => Iterable<PreviewElement>
     return original;
   }
 
-  function show(element: PreviewElement, change: PreviewChange): void {
+  function show(element: PreviewElement, change: Exclude<PreviewChange, { kind: 'prop' }>): void {
     if (change.kind === 'text') {
       // The node's own text is set: React holds this node, and a new one would be lost to it.
       const node = onlyText(element);
@@ -88,7 +103,16 @@ export function createPreviewOver(find: (id: string) => Iterable<PreviewElement>
 
   return {
     apply(changes) {
+      let drawn = false;
       for (const change of changes) {
+        if (change.kind === 'prop') {
+          // Only an element this frame shows: another card does not draw again for nothing.
+          if ([...find(change.id)].length === 0) continue;
+          props.set(change.id, { ...props.get(change.id), [change.name]: change.value });
+          scope.__KITVAS_PROPS__ = props;
+          drawn = true;
+          continue;
+        }
         // `item`: that copy only, counted in the order `find` gives them (the page's order).
         if (change.item === undefined) {
           for (const element of find(change.id)) show(element, change);
@@ -97,6 +121,7 @@ export function createPreviewOver(find: (id: string) => Iterable<PreviewElement>
         const copy = [...find(change.id)][change.item];
         if (copy) show(copy, change);
       }
+      if (drawn) redraw?.();
     },
 
     clear() {
@@ -106,6 +131,9 @@ export function createPreviewOver(find: (id: string) => Iterable<PreviewElement>
         if (original.classes) putBack(element, 'class', original.classes.kept);
       }
       originals.clear();
+      if (props.size === 0) return;
+      props.clear();
+      redraw?.();
     },
   };
 }
@@ -117,6 +145,6 @@ function byId(id: string): Iterable<PreviewElement> {
   );
 }
 
-export function createPreview(): { apply(changes: PreviewChange[]): void; clear(): void } {
-  return createPreviewOver(byId);
+export function createPreview(redraw?: () => void): Preview {
+  return createPreviewOver(byId, redraw);
 }

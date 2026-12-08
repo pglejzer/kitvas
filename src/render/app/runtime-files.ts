@@ -86,6 +86,7 @@ export const RUNTIME_FILES: readonly string[] = [
     'frame/edit/tree.ts',
   ].map((file) => join(PLUGIN_ROOT, 'client', file)),
   ...[
+    'edit/domain/op-limits.ts',
     'edit/domain/types.ts',
     'shared/values/board.ts',
     'shared/values/class-probe.ts',

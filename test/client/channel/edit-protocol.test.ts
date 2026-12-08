@@ -7,6 +7,7 @@ import {
   MAX_NAME,
   MAX_NODES,
   MAX_SELECTED,
+  MAX_STYLE_VALUE,
   textEditOf,
 } from '../../../client/channel/edit-protocol.ts';
 import { parseFrameMessage, parseStudioMessage } from '../../../client/channel/protocol.ts';
@@ -280,6 +281,29 @@ test('a preview change keeps a whole-number item and refuses any other', () => {
     parseStudioMessage(sent({ type: 'preview', changes: [change] }), CHANNEL),
     sent({ type: 'preview', changes: [change] }),
   );
+});
+
+test('a preview may change a prop to a short text, never a name the tag keeps or markup', () => {
+  // Failed while a preview had no prop change: the whole message was refused.
+  const prop = { id, kind: 'prop', name: 'tone', value: 'bright' };
+  assert.deepEqual(
+    parseStudioMessage(sent({ type: 'preview', changes: [prop] }), CHANNEL),
+    sent({ type: 'preview', changes: [prop] }),
+  );
+  const bad = [
+    { ...prop, name: 'className' },
+    { ...prop, name: 'two words' },
+    { ...prop, value: 'x'.repeat(MAX_STYLE_VALUE + 1) },
+    { ...prop, value: 'a<b' },
+  ];
+  for (const change of bad) {
+    const changes = [{ id, kind: 'text', value: 'Hi' }, change];
+    assert.equal(
+      parseStudioMessage(sent({ type: 'preview', changes }), CHANNEL),
+      undefined,
+      JSON.stringify(change),
+    );
+  }
 });
 
 test('an edit message on another channel is not ours', () => {

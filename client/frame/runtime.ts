@@ -126,7 +126,8 @@ export function startFrame(input: FrameInput): void {
   });
   const marks = createMarks();
   const motion = createMotion();
-  const preview = createPreview();
+  // A previewed prop draws the page again as it is shown (`shown` is made below, called later).
+  const preview = createPreview(() => mounted.render(shown.current(), choices.get()));
   // Edit mode stays off, with no listener on the page, until the studio turns it on.
   const edit = createEdit({ channel, post, preview });
   // Stage 4c (plan 16): live measurements, the accessibility card and the note pins.

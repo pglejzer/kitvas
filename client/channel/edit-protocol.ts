@@ -6,6 +6,7 @@
 // The page owns the selection and the history; the frame only reports what the person did in it
 // (a click, a key, a finished inline text) and draws what the page tells it (outlines, previews).
 
+import { PROP_NAME } from '../../src/edit/domain/op-limits.ts';
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
 import type { RowEvidence } from '../../src/shared/values/reads.ts';
@@ -43,6 +44,10 @@ export const MAX_INLINE_TEXT = 2000;
 export const MAX_STYLES = 40;
 export const MAX_STYLE_VALUE = 200;
 export const MAX_PREVIEW = 40;
+
+/** A style or prop value a preview carries: short, nothing that ends a declaration or is markup. */
+export const isPreviewValue = (value: unknown): value is string =>
+  isText(value, MAX_STYLE_VALUE) && !/[;{}<>]/.test(value);
 
 /** Keys the frame passes on while edit mode is on and focus is in the frame. */
 export const EDIT_KEYS = [
@@ -89,12 +94,14 @@ export type TreeNode = {
 /**
  * A change shown in the frame at once, before the build confirms it (task E2). `item`: the copy
  * (its place among the elements that carry `id`, as in `select`'s `copies`) the change shows on,
- * and only on it; left out, every copy shows it.
+ * and only on it; left out, every copy shows it. A prop is written on the tag, so it shows on
+ * every copy whatever `item` says.
  */
 export type PreviewChange = { id: string; item?: number } & (
   | { kind: 'text'; value: string }
   | { kind: 'style'; property: string; value: string }
   | { kind: 'class'; className: string; on: boolean }
+  | { kind: 'prop'; name: string; value: string }
 );
 
 /** One element Claude's mark goes on: every copy of `id`, or copy `item` only. */
@@ -280,8 +287,13 @@ function changeBody(value: unknown): PreviewChange | undefined {
   if (kind === 'text' && isText(value.value, MAX_INLINE_TEXT))
     return { id, kind, value: value.value };
   if (kind === 'style' && typeof value.property === 'string' && PROPERTY.test(value.property)) {
-    return isText(value.value, MAX_STYLE_VALUE) && !/[;{}<>]/.test(value.value)
+    return isPreviewValue(value.value)
       ? { id, kind, property: value.property, value: value.value }
+      : undefined;
+  }
+  if (kind === 'prop' && typeof value.name === 'string' && PROP_NAME.test(value.name)) {
+    return isPreviewValue(value.value)
+      ? { id, kind, name: value.name, value: value.value }
       : undefined;
   }
   if (kind === 'class' && typeof value.className === 'string' && CLASS.test(value.className)) {

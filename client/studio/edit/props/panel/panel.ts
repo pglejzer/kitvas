@@ -124,7 +124,10 @@ export function mountProps(ctx: EditorContext): void {
   // A drag in an open "Custom..." editor is never cut by a draw (`custom/hold-draws.ts`).
   holdDrawsWhileEditing(scrollBox, scheduler);
 
-  /** The hover preview: the ops' changes in the cards; `item` is the copy a list scope names. */
+  /**
+   * The hover preview: the ops' changes in the cards; `item` is the copy a list scope names. Ops
+   * that show nothing (the value in force, one too long to send) take the last preview back.
+   */
   function sendPreview(ops: readonly EditOp[] | null, item?: number): void {
     if (ops === null) {
       bridge.send({ type: 'unpreview' });
@@ -138,7 +141,10 @@ export function mountProps(ctx: EditorContext): void {
         return change ? [{ ...change, ...(item === undefined ? {} : { item }) }] : [];
       })
       .slice(0, MAX_PREVIEW);
-    if (changes.length === 0) return;
+    if (changes.length === 0) {
+      bridge.send({ type: 'unpreview' });
+      return;
+    }
     const width = ops.map(previewContext).find((one) => one !== null)?.width ?? null;
     if (bridge.sendPreview) bridge.sendPreview(changes, width);
     else bridge.send({ type: 'preview', changes });

@@ -231,13 +231,19 @@ function customField(prop: PropRow, own: string): HTMLElement {
 
 function choiceControl(prop: PropRow, control: PropControl): HTMLElement {
   const { name: label, raw, set } = prop;
+  // The value under the pointer, the keys or the focus shows on the elements; `null` takes it back.
+  const show = (one: string | null): void => {
+    if (one === null) prop.env.preview(null);
+    else prop.env.preview(opsForPropAll(prop.env.views, label, { kind: 'string', value: one }));
+  };
   switch (control.kind) {
     case 'chips': {
       // The written value is pressed; with none written, the default in force is outlined.
       const written = prop.value === undefined ? null : String(prop.value.value);
       const hint = prop.absent && raw !== undefined ? String(raw) : null;
       const onPick = (one: string): void => set({ kind: 'string', value: one });
-      return optionChips({ label, options: control.options, current: written, hint, onPick });
+      const { options } = control;
+      return optionChips({ label, options, current: written, hint, onPick, onPreview: show });
     }
     case 'list': {
       const options = control.options.map((one) => ({ value: one, label: one }));
@@ -248,6 +254,7 @@ function choiceControl(prop: PropRow, control: PropControl): HTMLElement {
         options,
         placeholder,
         onChange: (one) => set({ kind: 'string', value: one }),
+        onActive: show,
         onClose: () => prop.env.redraw(),
       });
     }

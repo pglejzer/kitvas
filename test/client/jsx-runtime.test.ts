@@ -85,6 +85,24 @@ test('the ids are read at each call: the map a later draft script sets counts at
   }
 });
 
+test('a previewed prop overrides the draft value and never the id', () => {
+  // Failed while the runtime read no overrides: the draft's own title was passed on.
+  const scope = globalThis as Record<string, unknown>;
+  const main = (): string => html(el('main', { title: 'plain', children: 'x' }, at(1, 1)));
+  try {
+    scope.__KITVAS_PROPS__ = new Map([['a:main', { title: 'bright', 'data-ks': 'other' }]]);
+    assert.equal(main(), '<main title="bright" data-ks="a:main">x</main>');
+    // An element of another id keeps its own.
+    assert.equal(
+      html(el('button', { title: 'plain' }, at(2, 3))),
+      '<button title="plain" data-ks="a:main/Button"></button>',
+    );
+  } finally {
+    scope.__KITVAS_PROPS__ = undefined;
+  }
+  assert.equal(main(), '<main title="plain" data-ks="a:main">x</main>');
+});
+
 test('with the class probe on, a component with an id also gets its id as a class', () => {
   const scope = globalThis as Record<string, unknown>;
   try {
