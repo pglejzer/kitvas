@@ -177,9 +177,16 @@ test('a brief lets an agent Write a skeleton whole and asks it to Read and Edit 
   );
 });
 
-test('the progress line is the first of the rules', () => {
-  const [first = ''] = rulesOf(handBrief());
-  assert.ok(first.includes(`${DIR}/briefs/progress-1.json`), first);
+test('each component section ends with its own progress Write, and the rules hold none', () => {
+  const text = handBrief();
+  const [, checkbox = '', chip = ''] = text.slice(0, text.indexOf('## Rules')).split(/^## /m);
+  const path = `${DIR}/briefs/progress-1.json`;
+  const lastLine = (part: string): string => part.trimEnd().split('\n').at(-1) ?? '';
+  assert.ok(lastLine(checkbox).includes(`Write \`${path}\``), checkbox);
+  assert.ok(lastLine(checkbox).includes('{"done":2,"total":3,"step":"Checkbox"}'), checkbox);
+  assert.ok(lastLine(chip).includes(`Write \`${path}\``), chip);
+  assert.ok(lastLine(chip).includes('{"done":3,"total":3,"step":"Chip"}'), chip);
+  assert.ok(!rulesOf(text).some((line) => line.includes(path)), text);
 });
 
 /** What the package's own render measured, for the examples of Chip it drew, by example title. */

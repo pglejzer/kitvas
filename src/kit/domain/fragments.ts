@@ -180,7 +180,8 @@ export type FragmentsMerged = {
 /**
  * Puts checked fragments into a kit.json: a component whose name the kit has replaces it in place, a
  * new one comes at the end; gaps are joined, one entry a path and the fragment's winning, and a gap
- * whose path is now a component's name is dropped.
+ * whose path is now a component's name is dropped. A component a fragment writes takes its gaps with
+ * it: the kit's gaps of that component (its name, or a path under it) go, and the fragment's stay.
  */
 export function mergeFragments(
   kitJson: Record<string, unknown>,
@@ -194,7 +195,13 @@ export function mergeFragments(
   }
   const added: string[] = [];
   const replaced: string[] = [];
-  const gaps = [...listOf(kitJson.gaps)];
+  const written = new Set(
+    fragments.flatMap((fragment) => fragment.components.map((one) => one.name)),
+  );
+  const gaps = listOf(kitJson.gaps).filter((entry) => {
+    const path = stringAt(entry, 'path');
+    return path === undefined || !written.has(path.split('.')[0] ?? path);
+  });
   const gapAt = new Map<string, number>();
   for (const [index, entry] of gaps.entries()) {
     const path = stringAt(entry, 'path');

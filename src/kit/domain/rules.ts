@@ -5,6 +5,8 @@ import type { KitIssue } from './issues.ts';
 
 export function kitIssues(kit: Kit): KitIssue[] {
   const issues: KitIssue[] = [];
+  if (kit.components.length === 0)
+    issues.push({ path: 'components', key: 'kitIssue.noComponents', params: {} });
   const seen = new Set<string>();
   const known = new Set(
     kit.components.flatMap((component) => [component.name, ...component.parts]),

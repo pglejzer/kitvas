@@ -73,7 +73,7 @@ When the screen needs a component the kit lacks (the layout names it, or `KIT_CO
 
 ## 4. Sections
 
-For each section, run `KITVAS context <slug> --section <id> --save --json`. The answer holds `data.path`, the saved context file in the version's `build/context/` folder. Start one `kitvas:maker` agent per section, all in one message so they run in parallel. Each prompt has: that path (never the pasted JSON), the draft folder, and the path of `reference/compose.md`. Each maker reads the context from the file and writes the two files named in `files` of it, and its reasons file (`why/<Component>.json`). The context's `locked` ids are never changed: say so in every maker and patcher prompt.
+For each section, run `KITVAS context <slug> --section <id> --save --json`. The answer holds `data.path`, the saved context file in the version's `build/context/` folder. Start one `kitvas:maker` agent per section, all in one message so they run in parallel. A section of more than a few part files (R-COMPOSE-1) may be split: the first maker writes the two files named in `files` with each part's props, then two or three makers write the parts in parallel, each owning its files. Each prompt has: that path (never the pasted JSON), the draft folder, and the path of `reference/compose.md`. Each maker reads the context from the file and writes the two files named in `files` of it, and its reasons file (`why/<Component>.json`). The context's `locked` ids are never changed: say so in every maker and patcher prompt.
 
 When all makers are done, run `KITVAS layout <slug> --json` again. Every section must show `"written": true`; start a maker again for any that does not.
 
@@ -114,11 +114,11 @@ Check results do not say whether the page looks like a product. Open the screens
 
 ## 8. Fix
 
-If there are findings or look notes, run `KITVAS map <slug> --json` (sections with their files; element ids with file, line, column and tag). Start one `kitvas:patcher` with the findings, the look notes, that map, the draft folder and the path of `reference/findings.md`. Give it all `fix` findings and the `review` ones you judge worth fixing. Then build and check again. At most two rounds. Anything left goes in the report.
+If there are findings or look notes, run `KITVAS map <slug> --json` (sections with their files; element ids with file, line, column and tag). Start one `kitvas:patcher` with the findings, the look notes, that map, the draft folder and the path of `reference/findings.md`. Give it all `fix` findings and the `review` ones you judge worth fixing. Then build and check again. At most two rounds; then tell the person what is left (how many, which look false) and ask whether to run one more round, and so on.
 
 ## 9. Studio
 
-Run `KITVAS studio <slug> --open --json`. It opens the page in the user's browser. Run it also when `check` found no browser for its checks: the studio needs none of its own, the person opens the link in theirs. Still give the user `data.openUrl` (and `data.fallbackUrl` if the first does not load): a one-time link that works once, for 60 seconds. If it expires, run the command again for a new one. After the first visit, `http://kitvas.localhost:<port>/` opens without a link for 30 days.
+Run `KITVAS studio <slug> --open --json`. It opens the page in the user's browser. Run it also when `check` found no browser for its checks: the studio needs none of its own, the person opens the link in theirs. Still give the user `data.openUrl` (and `data.fallbackUrl` if the first does not load): a one-time link that works once. Once it was used, run the command again for a new one. After the first visit, `http://kitvas.localhost:<port>/` opens without a link for 30 days.
 
 ## 10. Next version
 

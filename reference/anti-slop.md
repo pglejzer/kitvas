@@ -31,7 +31,7 @@ Everything stays inside the kit: its components and `--kit-*` tokens. No rule he
 ## Type, spacing and motion
 
 - R-SLOP-19: Use the font the kit declares and no other. Never pair a trendy display font, a serif italic accent word or a font chosen by habit.
-- R-SLOP-20: Use at most four sizes and two weights in one section, from the kit's scale. Never use uppercase or letter-spaced labels; write sentence case. Keep headings at the kit's small and medium steps inside tools, dialogs and empty states.
+- R-SLOP-20: Use at most four sizes and two weights in one section, from the kit's scale. Never write uppercase or letter-spaced labels; write sentence case. A kit component's own type style stays as the kit draws it. Keep headings at the kit's small and medium steps inside tools, dialogs and empty states.
 - R-SLOP-21: Use the kit's spacing tokens only, the same gap for the same relation. Never mix gaps such as 10, 14 and 18 px.
 - R-SLOP-22: Animate only what the person just changed or opened. No motion on hover, on a keyboard action or while idle; no bounce, no scale from zero. Use the kit's motion tokens, animate opacity and transform only, and wrap motion in `prefers-reduced-motion`.
 - R-SLOP-23: Never switch a theme with a transition across the page, and never loop an animation as decoration.
