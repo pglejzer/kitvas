@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import type { CarryMessage } from '../../../../../client/studio/board/carry/carry.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
+import type { EditOp } from '../../../../../src/edit/index.ts';
 import type { CopyRead } from '../../../../../src/shared/values/reads.ts';
 import {
   A,
@@ -225,6 +226,65 @@ test('an element drawn once, and a row of a list, still move out as they did', a
   await settled();
   assert.deepEqual(kinds(row.a.posted), [['carried', 'taken']]);
   assert.equal(row.lays[0]?.[1], 'board.out.label');
+});
+
+/** A carry `out` of A, let go on the board, with `fetch` answering `answer`; the page and its note. */
+async function carriedWith(
+  answer: () => Response,
+  state: Partial<EditorState>,
+): Promise<{ lays: [EditOp[], string][]; shown: string[]; posted: unknown[] }> {
+  const realFetch = globalThis.fetch;
+  const realTimeout = globalThis.setTimeout;
+  const shown: string[] = [];
+  const note = {
+    hidden: true,
+    dataset: {} as Record<string, string>,
+    set textContent(message: string) {
+      shown.push(message);
+    },
+    append: () => undefined,
+  };
+  Object.assign(globalThis, { fetch: () => Promise.resolve(answer()), setTimeout: () => 0 });
+  try {
+    const p = page(state);
+    Object.assign(p.ctx, { main: { querySelector: () => note } });
+    p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
+    await settled();
+    window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+    await settled();
+    await settled();
+    return { lays: p.lays, shown, posted: kinds(p.a.posted) };
+  } finally {
+    Object.assign(globalThis, { fetch: realFetch, setTimeout: realTimeout });
+  }
+}
+
+// Failed while an element that cannot move, drawn once, was carried as a move the server refuses.
+test('an element that cannot move, drawn once, leaves as a copy', async () => {
+  const subtree = { id: A, source: '<Text>Hi</Text>', file: 'src/tsx/sections/Hero.tsx' };
+  const stuck = {
+    ...structure,
+    elements: structure.elements.map((one) =>
+      one.id === A ? { ...one, movable: 'in-expression' as const } : one,
+    ),
+  };
+  const done = await carriedWith(() => Response.json(subtree), {
+    tree: drawn(1, A),
+    structure: stuck,
+  });
+  assert.deepEqual(done.posted, [['carried', 'dropped']]);
+  const put = done.lays[0]?.[0][1];
+  assert.equal(put?.op, 'insertElement');
+  assert.equal(done.lays[0]?.[1], 'board.copy.label');
+});
+
+// Failed while a copy whose code was not read stopped with no note.
+test('a copy whose code cannot be read writes nothing and says so', async () => {
+  const done = await carriedWith(() => Response.json({}, { status: 404 }), {
+    tree: drawn(3, A),
+  });
+  assert.deepEqual(done.lays, []);
+  assert.deepEqual(done.shown, ['board.copy.unread']);
 });
 
 test('a copy let go on the board leaves its frame as it is: no hiding, nothing to give back', async () => {

@@ -401,6 +401,39 @@ test('a carried item the page took out hides; back over its card it is the item 
   assert.equal(back.posted.at(-1)?.type, 'reorder');
 });
 
+const CELL = 'A:main/Stack/Card/Cell';
+const OUT = { id: CELL, item: 1, path: [1] };
+/** The selected element that cannot move, as a move: what a press with `out` goes past the view as. */
+const CELL_COPY = { kind: 'move', ids: [CELL], item: 1, path: [1] };
+
+// Failed while a press had no `out`: past the view it went as the item's own copy.
+test('an item press with `out` goes past the view as a move of that element, and back it is the item', () => {
+  const b = bench();
+  b.session.press({ ...ITEM, out: OUT }, at(100, 100), false);
+  b.session.move(at(100, 120));
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted.slice(1), [{ ...carry('out', -20, 120), source: CELL_COPY }]);
+  b.set.itemSlot = FIRST;
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: CELL_COPY });
+  assert.deepEqual(b.shown.at(-1), AT_FIRST);
+  b.session.release(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...head, type: 'reorder', id: PLAN, from: [1], to: [0] });
+});
+
+// Failed while a press had no `out`: a move went past the view as the element dragged in the page.
+test('a move press with `out` goes past the view as a move of that element, and back it is the move', () => {
+  const b = bench();
+  b.session.press({ ...MOVE, out: OUT }, at(100, 100), false);
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted.at(-1), { ...carry('out', -20, 120), source: CELL_COPY });
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: CELL_COPY });
+  b.session.release(at(50, 60));
+  const drop = { ...head, type: 'drop', source: SOURCE, anchor: LINE.anchor, place: 'before' };
+  assert.deepEqual(b.posted.at(-1), drop);
+});
+
 test('a move of one copy carries that copy; one of an element in no list names none', () => {
   const b = bench();
   const copy: Press = { kind: 'move', ids: [PLAN], pick: { id: PLAN, item: 1, path: [1] } };

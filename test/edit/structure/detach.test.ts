@@ -29,10 +29,28 @@ const BOARD = 'board/things.json';
 const THING = 'Badge1';
 const THING_BADGE = `board/${THING}:div/Badge`;
 
+const LEAF_FILE = 'src/tsx/sections/roster/Leaf.tsx';
+/** A part whose badge is given an icon element and a function by where it is drawn. */
+const LEAF = [
+  "import type { ReactNode } from 'react';",
+  "import { Badge } from '@kit';",
+  "import { SparkIcon } from '../../icons.tsx';",
+  '',
+  'export function Leaf(p: { name: string; icon?: ReactNode; pick: () => void }) {',
+  '  return (',
+  '    <li className="roster__leaf">',
+  '      <Badge label={p.name} icon={p.icon ?? <SparkIcon />} onPick={p.pick} />',
+  '    </li>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 const FILES: Record<string, string> = {
   'md/layout.md': '# Layout: Team\n\n## roster\nPurpose: List the team.\nComponents: Badge, Text\n',
   [ROSTER_FILE]: ROSTER,
   [ROW_FILE]: ROW,
+  [LEAF_FILE]: LEAF,
   'src/scss/sections/roster.scss': '.roster {\n  display: grid;\n}\n',
   [BOARD]: `${JSON.stringify({ schemaVersion: 1, things: [] }, null, 2)}\n`,
 };
@@ -128,12 +146,84 @@ test('a detached copy holds the literals, the board remembers them, the row stay
   assert.deepEqual(read(), start);
 });
 
-test('a place with no value is refused as scope, and nothing is written', async () => {
-  const { apply, read } = setup();
+// Failed while a place with no value refused the carry as scope.
+test('a place with no value is written as null, never refused, and Put back gives it back', async () => {
+  const { send, read, tsx } = setup();
   const start = read();
-  const result = await apply([ADD, detached(READS.slice(0, 1))]);
-  assert.ok(result.outcome === 'refused', JSON.stringify(result));
-  assert.deepEqual(result.refusals, [{ index: 1, reason: 'scope' }]);
+  await send([ADD, detached(READS.slice(0, 1))]);
+  const literal = '<Badge label="Nadia Petrova" size={null} tone={TONE} />';
+  assert.ok(read()[tsx]?.includes(literal), JSON.stringify(read()[tsx]));
+  const restore: Recorded[] = [
+    { element: 0, slot: 'label', expression: '{member.name}', value: 'Nadia Petrova' },
+    { element: 0, slot: 'size', expression: '{p.dense ? 24 : 32}', value: null },
+  ];
+  assert.deepEqual(parseBoard(read()[BOARD]).things[0]?.origin, { id: BADGE_ID, reads: restore });
+  await send([
+    { op: 'replaceElement', id: BADGE_ID, source: literal, restore },
+    { op: 'removeThing', name: THING },
+  ]);
+  assert.deepEqual(read(), start);
+});
+
+const LEAF_BADGE_ID = 'sections/roster/Leaf:li/Badge';
+const LEAF_BADGE = '<Badge label={p.name} icon={p.icon ?? <SparkIcon />} onPick={p.pick} />';
+const LEAF_LITERAL = '<Badge label="Inbox" icon={<SparkIcon size={16} />} onPick={null} />';
+const LEAF_RECORDED: Recorded[] = [
+  { element: 0, slot: 'label', expression: '{p.name}', value: 'Inbox' },
+  {
+    element: 0,
+    slot: 'icon',
+    expression: '{p.icon ?? <SparkIcon />}',
+    value: { element: 'SparkIcon', props: { size: 16 }, children: [] },
+  },
+  { element: 0, slot: 'onPick', expression: '{p.pick}', value: null },
+];
+
+// Failed while a place that held an element or a function had no read, and refused as scope.
+test('a copy whose places hold an icon element and a function: the icon comes with its import, the function is null, and Put back gives every file back', async () => {
+  const { send, read, tsx } = setup();
+  const start = read();
+  const carry: EditOp[] = [
+    ADD,
+    {
+      op: 'insertElement',
+      anchor: `board/${THING}:div`,
+      place: 'first',
+      source: LEAF_BADGE,
+      from: LEAF_FILE,
+      detached: {
+        of: LEAF_BADGE_ID,
+        reads: [
+          { id: LEAF_BADGE_ID, slot: 'label', value: 'Inbox' },
+          {
+            id: LEAF_BADGE_ID,
+            slot: 'icon',
+            value: { element: 'SparkIcon', props: { size: 16 }, children: [] },
+          },
+        ],
+      },
+    },
+  ];
+  const out = await send(carry);
+  const outside = read();
+  assert.ok(outside[tsx]?.includes(LEAF_LITERAL), JSON.stringify(outside[tsx]));
+  // The icon's file is two folders up from the row and one from the thing.
+  assert.ok(
+    outside[tsx]?.includes("import { SparkIcon } from '../icons.tsx';"),
+    JSON.stringify(outside[tsx]),
+  );
+  assert.equal(outside[LEAF_FILE], LEAF);
+  assert.deepEqual(parseBoard(outside[BOARD]).things[0]?.origin, {
+    id: LEAF_BADGE_ID,
+    reads: LEAF_RECORDED,
+  });
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+  await send(carry);
+  await send([
+    { op: 'replaceElement', id: LEAF_BADGE_ID, source: LEAF_LITERAL, restore: LEAF_RECORDED },
+    { op: 'removeThing', name: THING },
+  ]);
   assert.deepEqual(read(), start);
 });
 

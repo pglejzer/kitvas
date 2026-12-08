@@ -151,21 +151,60 @@ test('a mixed selection moves only the element under the pointer', () => {
   assert.deepEqual(stuck, alone);
 });
 
-test('a selected element that cannot move is not dragged: the press draws a rectangle', () => {
-  const pressed = pressOf(
-    press({ ...inMain, path: ['A:main/h1', MAIN], selection: [MAIN], movable: () => false }),
-  );
-  assert.deepEqual(pressed, { kind: 'rect' });
-  // What was pressed inside it can move: that one is dragged, and picked.
-  const child = pressOf(
-    press({
-      ...inMain,
-      path: ['A:main/h1', MAIN],
-      selection: [MAIN],
-      movable: (id) => id === 'A:main/h1',
-    }),
-  );
-  assert.deepEqual(child, { kind: 'move', ids: ['A:main/h1'], pick: { id: 'A:main/h1' } });
+// Failed while a selected element that cannot move drew a rectangle.
+test('a selected element that cannot move is dragged as a copy, and picked', () => {
+  const cell = 'A:main/Cell';
+  const input = press({
+    ...inMain,
+    path: [cell, MAIN],
+    selection: [cell],
+    movable: () => false,
+    copy: () => ({ item: 3 }),
+  });
+  assert.deepEqual(pressOf(input), {
+    kind: 'move',
+    ids: [cell],
+    pick: { id: cell, item: 3 },
+  });
+  // Also by a child of it that is not selected.
+  const inner = { ...input, path: ['A:main/Cell/Text', cell, MAIN] };
+  assert.deepEqual(pressOf(inner).kind, 'move');
+  // The element a section returns has no carry: the press draws a rectangle.
+  const section = press({ ...inMain, path: [MAIN], selection: [MAIN], movable: () => false });
+  assert.deepEqual(pressOf(section), { kind: 'rect' });
+});
+
+// Failed while a selected element that cannot move had no `out`.
+test('a selected element that cannot move is what a carry takes, the walk is what the page does', () => {
+  const cell = 'A:main/Cell';
+  const input = press({
+    ...inMain,
+    path: [cell, 'A:main/Box', MAIN],
+    selection: [cell],
+    movable: (id) => id === 'A:main/Box',
+    copy: (id) => (id === cell ? { item: 3 } : {}),
+  });
+  assert.deepEqual(pressOf(input), {
+    kind: 'move',
+    ids: ['A:main/Box'],
+    pick: { id: 'A:main/Box' },
+    out: { id: cell, item: 3 },
+  });
+});
+
+test('an element that is not selected and cannot move is passed over, as before', () => {
+  const input = press({
+    ...inMain,
+    path: ['A:main/h1', MAIN],
+    movable: (id) => id === 'A:main/h1',
+  });
+  const nothing = { ...input, movable: () => false };
+  assert.deepEqual(pressOf(nothing), { kind: 'rect' });
+  assert.deepEqual(pressOf({ ...input, selection: [MAIN] }), {
+    kind: 'move',
+    ids: ['A:main/h1'],
+    pick: { id: 'A:main/h1' },
+  });
 });
 
 test('a list item drags as an item, by the copy that was pressed', () => {
@@ -182,7 +221,10 @@ test('a list item drags as an item, by the copy that was pressed', () => {
   assert.deepEqual(pressOf(input), dragged);
   // Selected or not, and with a child of it selected: the pressed copy is the one that goes.
   assert.deepEqual(pressOf({ ...input, selection: [PLAN] }), dragged);
-  assert.deepEqual(pressOf({ ...input, selection: ['A:main/Stack/Card/Heading'] }), dragged);
+  // Failed while the selected heading, which cannot move, was dragged instead of the item.
+  const heading = 'A:main/Stack/Card/Heading';
+  const chosen = pressOf({ ...input, selection: [heading] });
+  assert.deepEqual(chosen, { ...dragged, out: { id: heading } });
   // The only copy has no place among the elements to name, but a path in its list.
   assert.deepEqual(pressOf({ ...input, copy: () => ({ path: [0] }) }), {
     kind: 'item',

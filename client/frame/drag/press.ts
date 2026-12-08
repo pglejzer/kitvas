@@ -2,6 +2,8 @@
 // move elements, drag one list item, or draw a rectangle. `drag.ts` reads the page for it, and
 // `session.ts` starts what it says once the pointer passed the threshold.
 
+import type { FrameEntry } from '../../channel/structure-protocol.ts';
+
 /**
  * A rendered copy as a pick names it: `item` when several elements carry the id, `path` when
  * the page can count it in the lists around it.
@@ -14,11 +16,12 @@ export type Picked = { id: string } & Copy;
 /**
  * What a press will do if the pointer moves on: move these elements, drag one list item, or draw
  * a rectangle. `pick`: the drag selects the pressed copy first. An item's `item` is its place
- * among the elements that carry `id`, `from` its path through the lists around it.
+ * among the elements that carry `id`, `from` its path through the lists around it. `out`: past the
+ * page a carry takes this selected element (as a copy), not the one dragged in the page.
  */
 export type Press =
-  | { kind: 'move'; ids: string[]; pick: Picked | null }
-  | { kind: 'item'; id: string; item: number; from: number[]; pick: Picked }
+  | { kind: 'move'; ids: string[]; pick: Picked | null; out?: Picked }
+  | { kind: 'item'; id: string; item: number; from: number[]; pick: Picked; out?: Picked }
   | { kind: 'rect' };
 
 export type PressInput = {
@@ -37,6 +40,10 @@ export type PressInput = {
   /** The copy of `id` that is in the path. */
   copy(id: string): Copy;
 };
+
+/** The element a section's own component returns; a local function's root is not one. */
+export const isReturnedRoot = (entry: FrameEntry | undefined): boolean =>
+  entry?.root === 'section' && entry.returned;
 
 /** `null` for an item the page cannot count in its lists: it has no path to name. */
 function itemPress(input: PressInput, id: string): Press | null {
@@ -71,8 +78,20 @@ function runOf(input: PressInput, grabbed: string, chosen: ReadonlySet<string>):
  * 4. With none up to the section's root, it draws a rectangle.
  * An element that is a list item drags as an item at any depth, whatever else the structure says
  * of it. A part of an item's template that can move drags as an element.
+ * A selected element that cannot move (and is no list item nor the element a section returns) is
+ * what a carry out of the page takes: the press does what steps 3 and 4 say in the page, with it
+ * as `out`; when nothing in the page can move, it moves itself, so it still reaches the board.
  */
 export function pressOf(input: PressInput): Press {
+  const walked = walkOf(input);
+  const grabbed = input.add ? undefined : input.path.find((id) => input.selection.includes(id));
+  if (grabbed === undefined || input.movable(grabbed)) return walked;
+  if (input.item(grabbed) || input.section(grabbed)) return walked;
+  const out: Picked = { id: grabbed, ...input.copy(grabbed) };
+  return walked.kind === 'rect' ? { kind: 'move', ids: [grabbed], pick: out } : { ...walked, out };
+}
+
+function walkOf(input: PressInput): Press {
   const { path, movable, item } = input;
   if (input.add) return { kind: 'rect' };
   const chosen = new Set(input.selection);

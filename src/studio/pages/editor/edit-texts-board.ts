@@ -43,6 +43,7 @@ export const BOARD_TEXT_KEYS = [
   'board.out.label',
   'board.in.label',
   'board.copy.label',
+  'board.copy.unread',
   'board.putBack',
   'board.putBack.gone',
   'board.putBack.many',

@@ -5,17 +5,16 @@
 import { isRecord } from '../../src/shared/values/guards.ts';
 import {
   type CopyRead,
+  isReadValue,
   MAX_CHILD_SLOT,
   MAX_READ_SEGMENTS,
-  MAX_READ_TEXT,
   MAX_READS,
   READ_SEGMENT,
-  type ReadValue,
   ROW_KEY,
   type RowEvidence,
   SLOT_NAME,
 } from '../../src/shared/values/reads.ts';
-import { isId, isText, itemUpTo } from './guards.ts';
+import { isId, itemUpTo } from './guards.ts';
 
 const isChild = itemUpTo(MAX_CHILD_SLOT);
 
@@ -23,16 +22,10 @@ const isChild = itemUpTo(MAX_CHILD_SLOT);
 const isSlot = (value: unknown): value is string | number =>
   typeof value === 'string' ? SLOT_NAME.test(value) : isChild(value);
 
-const isValue = (value: unknown): value is ReadValue =>
-  value === null ||
-  typeof value === 'boolean' ||
-  (typeof value === 'number' && Number.isFinite(value)) ||
-  isText(value, MAX_READ_TEXT);
-
 function copyRead(value: unknown): CopyRead | undefined {
   if (!isRecord(value)) return undefined;
   const { id, slot } = value;
-  return isId(id) && isSlot(slot) && isValue(value.value)
+  return isId(id) && isSlot(slot) && isReadValue(value.value)
     ? { id, slot, value: value.value }
     : undefined;
 }

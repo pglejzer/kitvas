@@ -79,11 +79,51 @@ test('readCopy: the outermost fiber of the id first, then each id inside it once
   ]);
 });
 
-test('readCopy: only values a literal can hold, under a name a prop may have', () => {
+/** An element as the renderer makes one from JSX. */
+const drawn = (type: unknown, props: Record<string, unknown> = {}) => ({
+  $$typeof: Symbol.for('react.transitional.element'),
+  type,
+  key: null,
+  props,
+});
+
+function SparkIcon(): null {
+  return null;
+}
+
+const Tally = Object.assign(() => null, { displayName: 'TallyBadge' });
+
+// Failed while only a string, a number, a boolean or null was read: an element was left out.
+test('readCopy: an element prop and an element child read as their name, props and children', () => {
+  const { span } = badgeCopy({
+    icon: drawn(SparkIcon, { size: 16, 'data-ks': 'x', onPick: () => undefined, gone: undefined }),
+    aside: drawn(Tally, { children: 'three' }),
+    children: [drawn('b', { className: 'name', children: ['In', 'box'] }), 'and'],
+  });
+  assert.deepEqual(readCopy(node(span), READ_BOUNDS), [
+    { id: BADGE, slot: 'icon', value: { element: 'SparkIcon', props: { size: 16 }, children: [] } },
+    { id: BADGE, slot: 'aside', value: { element: 'TallyBadge', props: {}, children: ['three'] } },
+    {
+      id: BADGE,
+      slot: 0,
+      value: { element: 'b', props: { className: 'name' }, children: ['In', 'box'] },
+    },
+    { id: BADGE, slot: 1, value: 'and' },
+    { id: ICON, slot: 'name', value: 'star' },
+  ]);
+});
+
+// Failed while a plain object and an array were left out.
+test('readCopy: a plain object and an array are read; what no code can write is not', () => {
   const { span } = badgeCopy({
     onPick: () => undefined,
-    style: { color: 'red' },
-    items: ['a'],
+    style: { color: 'red', on: () => 1, 'bad key': 1 },
+    items: ['a', () => 1, undefined],
+    wrap: drawn('span', { children: drawn(() => null) }),
+    nameless: drawn(() => null),
+    fragment: drawn(Symbol.for('react.fragment')),
+    made: new Date(0),
+    mark: Symbol('mark'),
     gone: undefined,
     nan: Number.NaN,
     far: Number.POSITIVE_INFINITY,
@@ -92,13 +132,36 @@ test('readCopy: only values a literal can hold, under a name a prop may have', (
     '9lives': 'no',
     key: 'k',
     ref: 'r',
-    children: [{ type: 'b' }, 'and', Number.NaN, 7],
+    children: [drawn(() => null), 'and', Number.NaN, 7],
   });
   assert.deepEqual(readCopy(node(span), READ_BOUNDS), [
+    { id: BADGE, slot: 'style', value: { fields: { color: 'red' } } },
+    { id: BADGE, slot: 'items', value: ['a', null, null] },
+    { id: BADGE, slot: 'wrap', value: { element: 'span', props: {}, children: [null] } },
     { id: BADGE, slot: 'edge', value: 'y'.repeat(MAX_READ_TEXT) },
     { id: BADGE, slot: 1, value: 'and' },
     { id: BADGE, slot: 3, value: 7 },
     { id: ICON, slot: 'name', value: 'star' },
+  ]);
+});
+
+// Failed while nothing nested was read, so there was no depth and no count to bound.
+test('readCopy: a part past the depth reads as nothing, a value with too many parts is not read', () => {
+  const loop: Record<string, unknown> = {};
+  loop.self = loop;
+  const { span } = badgeCopy({
+    deep: [['a', ['past']]],
+    loop,
+    wide: ['a', 'b', 'c', 'd'],
+    fits: ['a', 'b', 'c'],
+    text: ['x'.repeat(MAX_READ_TEXT + 1)],
+  });
+  const reads = readCopy(node(span), { ...READ_BOUNDS, depth: 2, parts: 4 });
+  assert.deepEqual(reads.slice(0, -1), [
+    { id: BADGE, slot: 'deep', value: [['a', null]] },
+    { id: BADGE, slot: 'loop', value: { fields: { self: { fields: {} } } } },
+    { id: BADGE, slot: 'fits', value: ['a', 'b', 'c'] },
+    { id: BADGE, slot: 'text', value: [null] },
   ]);
 });
 

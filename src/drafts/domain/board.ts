@@ -6,6 +6,7 @@ import {
   type Board,
   HOME_GAP,
   HOME_NAME,
+  isReadValue,
   kebab,
   MAX_BOX,
   MAX_CHILD_SLOT,
@@ -14,9 +15,9 @@ import {
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
-  MAX_READ_TEXT,
   MAX_READS,
   MAX_THINGS,
+  type ReadValue,
   SLOT_NAME,
   THING_NAME,
   type Thing,
@@ -66,8 +67,7 @@ export const ThingSchema = z.strictObject({
               z.number().int().min(0).max(MAX_CHILD_SLOT),
             ]),
             expression: z.string().min(1).max(MAX_EXPRESSION),
-            // A number that is not finite fails `z.number()` already.
-            value: z.union([z.string().max(MAX_READ_TEXT), z.number(), z.boolean(), z.null()]),
+            value: z.custom<ReadValue>(isReadValue),
           }),
         )
         .max(MAX_READS),

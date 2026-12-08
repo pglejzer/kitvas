@@ -1,12 +1,16 @@
 // A detached copy of a part of a list row (a copy of one drawn row, not of the template): each
 // place of the subtree that reads a name the board cannot bind gets the value the pressed copy
-// had there, written as a literal, and the copy remembers what it replaced (`Recorded`). A place is
-// an attribute's `{…}` or a child `{…}`, the outermost first. Put back gives each literal still
-// equal to the value written its expression back (`restoreReads`). The values come from the
-// frame, which is not trusted: `literalText` is the only place a value becomes code.
+// had there, written as code, and the copy remembers what it replaced (`Recorded`). A place is
+// an attribute's `{…}` or a child `{…}`, the outermost first. A place with no value, and a part of
+// a value that names an element nothing of the file or the kit has, is written as `null`: the copy
+// draws without that piece, and is never refused for it. Put back gives each literal still equal
+// to the value written its expression back (`restoreReads`). The values come from the frame,
+// which is not trusted: `literalText` is the only place a value becomes code.
 // Pure: text in, text out.
 
 import { MAX_EXPRESSION, type ReadValue, type Recorded } from '../../../shared/index.ts';
+import { aroundOf } from '../list/nest.ts';
+import { bindingOf } from '../list/scope.ts';
 import { type ChildKind, childrenOf } from '../structure/subtree.ts';
 import { elementEnd, openAt, openingTags } from '../tsx/tsx-reader.ts';
 import type { Refusal, Span } from '../types.ts';
@@ -23,11 +27,42 @@ const PLAIN = /^[^"&\\<>{}\r\n]*$/;
 /** A `{…}` that holds nothing but comments makes no child. */
 const EMPTY = /^\{(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*\}$/;
 
-/** How `value` is written at `slot`: a plain attribute string in quotes, anything else as JSON. */
-export const literalText = (slot: string | number, value: ReadValue): string =>
-  typeof slot === 'string' && typeof value === 'string' && PLAIN.test(value)
+/** `value` as an expression: JSON for a plain value, `[…]`, `{…}` and `<Name …>` for the rest. */
+function codeOf(value: ReadValue): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(codeOf).join(', ')}]`;
+  if ('fields' in value) {
+    const fields = Object.entries(value.fields).map(
+      ([name, one]) => `${JSON.stringify(name)}: ${codeOf(one)}`,
+    );
+    return `{${fields.join(', ')}}`;
+  }
+  const attrs = Object.entries(value.props).map(
+    ([name, one]) => ` ${name}=${literalText(name, one)}`,
+  );
+  const open = `<${value.element}${attrs.join('')}`;
+  const children = value.children.map((one) => literalText(0, one)).join('');
+  return children === '' ? `${open} />` : `${open}>${children}</${value.element}>`;
+}
+
+/** How `value` is written at `slot`: a plain attribute string in quotes, anything else as code. */
+export function literalText(slot: string | number, value: ReadValue): string {
+  return typeof slot === 'string' && typeof value === 'string' && PLAIN.test(value)
     ? `"${value}"`
-    : `{${JSON.stringify(value)}}`;
+    : `{${codeOf(value)}}`;
+}
+
+/** `value` with each element `named` does not take written as `null`, at any depth. */
+function known(value: ReadValue, named: (name: string) => boolean): ReadValue {
+  if (value === null || typeof value !== 'object') return value;
+  const each = (one: ReadValue): ReadValue => known(one, named);
+  const all = (from: { [name: string]: ReadValue }): { [name: string]: ReadValue } =>
+    Object.fromEntries(Object.entries(from).map(([name, one]) => [name, each(one)]));
+  if (Array.isArray(value)) return value.map(each);
+  if ('fields' in value) return { fields: all(value.fields) };
+  if (!named(value.element)) return null;
+  return { element: value.element, props: all(value.props), children: value.children.map(each) };
+}
 
 /** A JSX text as its children array holds it: lines trimmed at their joins, blank lines dropped. */
 function jsxText(raw: string): string {
@@ -92,9 +127,11 @@ type Chosen = {
 
 /**
  * The subtree `span` of `text` with each place that reads a name nothing brings (`readNeeds` of
- * that place alone answers `scope`) written as the value `reads` give for it. A place with no value,
- * a child whose neighbouring texts are not the copy's, or any other refusal refuses. `element` of
- * each record counts the opening tags of the new source.
+ * that place alone answers `scope`) written as the value `reads` give for it, with only the
+ * elements whose name the file binds, the kit has or is a tag, and that then come along. A place
+ * with no value, a child whose neighbouring texts are not the copy's, and a value whose names
+ * cannot come are written as `null`. An expression too long to remember, or any other refusal,
+ * refuses. `element` of each record counts the opening tags of the new source.
  */
 export function literalize(input: {
   text: string;
@@ -111,6 +148,27 @@ export function literalize(input: {
     chosen.some((one) => one.span.start <= at && at < one.span.end);
   const readAt = (tag: number, slot: string | number): PlaceRead | undefined =>
     reads.find((read) => read.at === tag && read.slot === slot);
+  /**
+   * `value` as `place` of the element at `tag` can hold it: what it names is bound there and
+   * comes along, else `null`.
+   */
+  const bound = (tag: number, place: Slotted, value: ReadValue): ReadValue => {
+    if (value === null || typeof value !== 'object') return value;
+    const { start, end } = place.span;
+    const regions = aroundOf(text, tag)?.regions ?? [];
+    const named = (name: string): boolean =>
+      /^[a-z]/.test(name) || kitNames.has(name) || bindingOf(regions, name, start) !== null;
+    const written = known(value, named);
+    const literal = literalText(place.slot, written);
+    const trial = readNeeds({
+      text: text.slice(0, start) + literal + text.slice(end),
+      span: { start, end: start + literal.length },
+      path,
+      kitNames,
+      drawnWith,
+    });
+    return 'refused' in trial ? null : written;
+  };
   for (const tag of tags) {
     if (inChosen(tag)) continue;
     const children = childSlots(text, tag);
@@ -126,28 +184,33 @@ export function literalize(input: {
       const trial = readNeeds({ text, span: place.span, path, kitNames, drawnWith });
       if (!('refused' in trial)) continue;
       if (trial.refused !== 'scope') return trial;
-      const read = readAt(tag, place.slot);
-      const child = typeof place.slot === 'number';
-      if (read === undefined || place.text.length > MAX_EXPRESSION || (child && !aligned)) {
-        return { refused: 'scope' };
-      }
-      const literal = literalText(place.slot, read.value);
-      chosen.push({ tag, span: place.span, literal, slot: place.slot, value: read.value });
+      // What the record cannot hold, Put back could not give back.
+      if (place.text.length > MAX_EXPRESSION) return { refused: 'scope' };
+      const read = typeof place.slot === 'number' && !aligned ? undefined : readAt(tag, place.slot);
+      const value = read === undefined ? null : bound(tag, place, read.value);
+      const literal = literalText(place.slot, value);
+      chosen.push({ tag, span: place.span, literal, slot: place.slot, value });
     }
   }
-  const kept = tags.filter((tag) => !inChosen(tag));
-  const replaced = chosen.map((one) => ({
-    element: kept.indexOf(one.tag),
-    slot: one.slot,
-    expression: text.slice(one.span.start, one.span.end),
-    value: one.value,
-  }));
   let next = text;
   for (const one of [...chosen].sort((a, b) => b.span.start - a.span.start)) {
     next = next.slice(0, one.span.start) + one.literal + next.slice(one.span.end);
   }
   const end = span.end + next.length - text.length;
   const source = next.slice(span.start, end);
+  /** Where `at` of `text` is in `next`: moved by each literal written before it. */
+  const nowAt = (at: number): number =>
+    chosen
+      .filter((one) => one.span.end <= at)
+      .reduce((to, one) => to + one.literal.length - (one.span.end - one.span.start), at);
+  // A literal may hold tags of its own, so the ordinals are read from the new source.
+  const now = openingTags(next).filter((at) => span.start <= at && at < end);
+  const replaced = chosen.map((one) => ({
+    element: now.indexOf(nowAt(one.tag)),
+    slot: one.slot,
+    expression: text.slice(one.span.start, one.span.end),
+    value: one.value,
+  }));
   return { text: next, span: { start: span.start, end }, source, replaced };
 }
 

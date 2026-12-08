@@ -25,6 +25,7 @@ const entry = (id: string): FrameEntry => ({
   mixed: false,
   interactive: false,
   root: null,
+  returned: false,
 });
 const step = (name: string, px: number): ScaleStep => ({ name, var: `--kit-space-${name}`, px });
 /** A `handles` message for an element that takes every handle. */

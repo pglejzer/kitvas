@@ -8,6 +8,8 @@ import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths
 import {
   type CopyRead,
   MAX_CHILD_SLOT,
+  MAX_READ_DEPTH,
+  MAX_READ_PARTS,
   MAX_READ_SEGMENTS,
   MAX_READ_TEXT,
   MAX_READS,
@@ -221,6 +223,8 @@ export function copyAt(id: string, item: number | undefined): Element | undefine
 export const READ_BOUNDS: ReadBounds = {
   reads: MAX_READS,
   text: MAX_READ_TEXT,
+  depth: MAX_READ_DEPTH,
+  parts: MAX_READ_PARTS,
   child: MAX_CHILD_SLOT,
   slot: SLOT_NAME,
   key: ROW_KEY,

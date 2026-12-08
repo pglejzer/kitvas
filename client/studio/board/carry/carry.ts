@@ -210,6 +210,8 @@ export function mountCarry(deps: CarryDeps): Carry {
       // Each copy keeps the values of its own element and of what is inside it.
       const reads = readsUnder(now.ids, now.reads, structure);
       const ops = outOps(now.ids, things, now.copy, sourcesOf(answers), now.drag.path, reads);
+      // A copy whose code was not read writes nothing: the note says so, the carry drops back.
+      if (ops.length === 0 && now.copy) toast(ctx.main, text('board.copy.unread'));
       const count = now.ids.length;
       const label = text(now.copy ? 'board.copy.label' : 'board.out.label', { count });
       const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;
@@ -382,10 +384,15 @@ export function mountCarry(deps: CarryDeps): Carry {
     const at = { x: corner.left + message.x * zoom, y: corner.top + message.y * zoom };
     const how = structure === null ? 'move' : carriedAs(first, drag.path, structure);
     const stays = how === 'copy';
-    // A move of what is drawn many times, no list named around it, would take it out of every one.
+    // A move of what is drawn many times, no list named around it, would take it out of every one;
+    // an element that cannot move (the server refuses it) can only leave as a copy.
+    const fixed = (id: string): boolean => {
+      const movable = structure?.elements.find((one) => one.id === id)?.movable;
+      return movable !== undefined && movable !== null;
+    };
     const part =
       how === 'move' &&
-      drag.ids.some((id) => (tree.find((node) => node.id === id)?.count ?? 0) > 1);
+      drag.ids.some((id) => (tree.find((node) => node.id === id)?.count ?? 0) > 1 || fixed(id));
     const targets = targetsOf(frame, zoom);
     const copy = message.alt || part;
     const reads = message.reads ?? [];

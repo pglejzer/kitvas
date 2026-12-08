@@ -109,25 +109,37 @@ export type Session = {
 
 /**
  * A drag. `own`: of the frame's own pointer (a forwarded one is the page's). `out`: that pointer
- * is past the frame's view, where it was last; `null` while it is in. `item`: the list item a
- * carried copy began as (FX4), which it is again once the pointer is back in the view.
+ * is past the frame's view, where it was last; `null` while it is in. `home`: what a carried drag
+ * began as in the page (FX4), which it is again once the pointer is back in the view. `away`: what
+ * the drag goes on as past the view, a move of what a carry takes.
  */
 type DragState = {
   kind: 'drag';
   source: DragSource;
   own: boolean;
   out: Point | null;
-  item?: ItemSource;
+  home?: State;
+  away?: DragSource;
 };
 
 type State =
   | { kind: 'idle' }
   | { kind: 'pressed'; press: Press; start: Point; origin: Point; add: boolean }
   | DragState
-  | { kind: 'item'; source: ItemSource }
+  | { kind: 'item'; source: ItemSource; away: DragSource }
   | { kind: 'rect'; origin: Point; add: boolean };
 
 const IDLE: State = { kind: 'idle' };
+
+/** A move of `ids`, with the pressed copy of one: a carry out of the page takes that one. */
+function moveOf(ids: readonly string[], { item, path }: Copy): DragSource {
+  return {
+    kind: 'move',
+    ids: [...ids],
+    ...(item === undefined ? {} : { item }),
+    ...(path === undefined ? {} : { path: [...path] }),
+  };
+}
 
 /** The frame only lost the pointer: a carried drag ends where it was, the page drops it. */
 const LOST: readonly GestureEnd[] = ['blur', 'capture-lost', 'no-buttons'];
@@ -234,30 +246,26 @@ export function createSession(env: SessionEnv): Session {
     if (press.pick) env.post({ ...head, type: 'pick', ...press.pick, add: false, double: false });
     if (press.kind === 'move') {
       // The pressed copy of one element goes along: a carry out of the page takes that one.
-      const { item, path }: Copy = press.pick ?? {};
-      const source: DragSource = {
-        kind: 'move',
-        ids: [...press.ids],
-        ...(item === undefined ? {} : { item }),
-        ...(path === undefined ? {} : { path: [...path] }),
-      };
-      state = { kind: 'drag', source, own: true, out: null };
+      const source = moveOf(press.ids, press.pick ?? {});
+      const away = press.out && moveOf([press.out.id], press.out);
+      state = { kind: 'drag', source, own: true, out: null, ...(away ? { away } : {}) };
       env.log?.step('drag');
       env.started(source);
       return;
     }
     const { id, item, from } = press;
     const source: ItemSource = { kind: 'item', id, item, from: [...from] };
-    state = { kind: 'item', source };
+    const away = press.out ? moveOf([press.out.id], press.out) : moveOf([id], { item, path: from });
+    state = { kind: 'item', source, away };
     env.log?.step('item');
     env.started(source);
   }
 
-  /** The pointer of a carried drag is in the view again: the list item it began as, or the drag. */
+  /** The pointer of a carried drag is in the view again: what it was in the page. */
   function inView(drag: DragState): State {
-    if (drag.item === undefined) return { ...drag, out: null };
-    env.log?.step('item');
-    return { kind: 'item', source: drag.item };
+    if (drag.home === undefined) return { ...drag, out: null };
+    env.log?.step(drag.home.kind);
+    return drag.home;
   }
 
   function show(point: Point): void {
@@ -274,11 +282,10 @@ export function createSession(env: SessionEnv): Session {
       start(state.press, state.origin, state.add);
     }
     const outside = distance(point, env.view()) > 0;
-    // A list item past the view goes on as a move of its copy, which the page may take out (FX4).
-    if (state.kind === 'item' && outside) {
-      const { id, item, from } = state.source;
-      const source: DragSource = { kind: 'move', ids: [id], item, path: [...from] };
-      state = { kind: 'drag', source, own: true, out: null, item: state.source };
+    // Past the view a press goes on as a move of what a carry takes, which the page may take out
+    // (FX4): a list item's copy, or the selected element that cannot move.
+    if ((state.kind === 'item' || state.kind === 'drag') && state.away && outside) {
+      state = { kind: 'drag', source: state.away, own: true, out: null, home: state };
       env.log?.step('drag');
     }
     if (state.kind === 'drag' && state.own && outside) {

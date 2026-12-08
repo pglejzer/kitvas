@@ -3,8 +3,20 @@
 // that row only. The frame sends them and is not trusted, and the server writes them into code only
 // as literals or as a chain of property names, so both sides check every bound here. Pure values.
 
-/** A value a drawn copy had, as it can be written back as a literal. */
-export type ReadValue = string | number | boolean | null;
+import { isRecord } from './guards.ts';
+
+/**
+ * A value a drawn copy had, as it can be written back as code: a plain value, a list, a plain
+ * object (`fields`), or an element by the name of its type with its props and its children.
+ */
+export type ReadValue =
+  | string
+  | number
+  | boolean
+  | null
+  | ReadValue[]
+  | { fields: { [name: string]: ReadValue } }
+  | { element: string; props: { [name: string]: ReadValue }; children: ReadValue[] };
 
 /** One value of one drawn copy: `slot` names a prop, or is a child's index among its children. */
 export type CopyRead = { id: string; slot: string | number; value: ReadValue };
@@ -29,8 +41,14 @@ export type RowEvidence = { key: string; read: string[]; caller: string };
 /** At most this many values one carry sends; the frame drops the rest. */
 export const MAX_READS = 400;
 
-/** A longer string is not read: it is left out, so a place that needs it is refused. */
+/** A longer string is not read: it is left out, so a place that needs it is written as `null`. */
 export const MAX_READ_TEXT = 500;
+
+/** A list, an object or an element may stand at most this deep inside one value. */
+export const MAX_READ_DEPTH = 4;
+
+/** At most this many parts in one value: itself and every value inside it. */
+export const MAX_READ_PARTS = 60;
 
 /** The highest index of a child a read may name. */
 export const MAX_CHILD_SLOT = 200;
@@ -44,8 +62,39 @@ export const SLOT_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 /** A row's key a class may be named by. */
 export const ROW_KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** One property name of a row's `read` chain. */
+/** A name code can write as it is: one of a row's `read` chain, or an element's in a value. */
 export const READ_SEGMENT = /^[A-Za-z_$][\w$]{0,63}$/;
 
 /** At most this many property names in a row's `read` chain. */
 export const MAX_READ_SEGMENTS = 4;
+
+/** Whether `value` is a read value within every bound, with nothing else in it. */
+export function isReadValue(value: unknown): value is ReadValue {
+  let parts = 0;
+  /** `one`, which stands `depth` deep. */
+  function fits(one: unknown, depth: number): boolean {
+    parts += 1;
+    if (parts > MAX_READ_PARTS) return false;
+    if (one === null || typeof one === 'boolean') return true;
+    if (typeof one === 'number') return Number.isFinite(one);
+    if (typeof one === 'string') return one.length <= MAX_READ_TEXT;
+    if (typeof one !== 'object' || depth >= MAX_READ_DEPTH) return false;
+    const listed = (items: unknown): boolean =>
+      Array.isArray(items) && items.every((item) => fits(item, depth + 1));
+    const named = (from: unknown): boolean =>
+      isRecord(from) &&
+      Object.entries(from).every(([name, item]) => SLOT_NAME.test(name) && fits(item, depth + 1));
+    if (!isRecord(one)) return listed(one);
+    const keys = Object.keys(one).length;
+    if ('fields' in one) return keys === 1 && named(one.fields);
+    const { element, props, children } = one;
+    return (
+      keys === 3 &&
+      typeof element === 'string' &&
+      READ_SEGMENT.test(element) &&
+      named(props) &&
+      listed(children)
+    );
+  }
+  return fits(value, 0);
+}

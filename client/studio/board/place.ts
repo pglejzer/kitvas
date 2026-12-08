@@ -13,7 +13,7 @@ import {
   type Thing,
 } from '../../../src/shared/values/board.ts';
 import { isRecord } from '../../../src/shared/values/guards.ts';
-import type { ReadValue, Recorded } from '../../../src/shared/values/reads.ts';
+import { isReadValue, type Recorded } from '../../../src/shared/values/reads.ts';
 import { MAX_REACH, type Reach } from '../../channel/protocol.ts';
 import { isPath } from '../../channel/structure-protocol.ts';
 import { type Box, PAD, type Pad, type Placement, type Point } from '../canvas/zoom.ts';
@@ -114,12 +114,6 @@ const isWidth = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_BOX;
 
 const PLACES = ['before', 'after', 'first', 'last'] as const;
-
-const isReadValue = (value: unknown): value is ReadValue =>
-  value === null ||
-  typeof value === 'string' ||
-  typeof value === 'boolean' ||
-  (typeof value === 'number' && Number.isFinite(value));
 
 /** A detached copy's literals as the server wrote them; the server checks them again on Put back. */
 const isRecordedList = (value: unknown): value is Recorded[] =>

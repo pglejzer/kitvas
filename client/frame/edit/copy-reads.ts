@@ -22,6 +22,8 @@ export type Fiber = {
 export type ReadBounds = {
   reads: number;
   text: number;
+  depth: number;
+  parts: number;
   child: number;
   slot: RegExp;
   key: RegExp;
@@ -55,8 +57,12 @@ export function outermost(fiber: Fiber): Fiber {
 
 /**
  * The values of the copy `element` and of everything inside it: each element id once, the
- * outermost fiber first. A prop gives its name, a child its index among the children; only a
- * string up to `text` long, a finite number, a boolean or `null` is read, at most `reads` of them.
+ * outermost fiber first. A prop gives its name, a child its index among the children, at most
+ * `reads` of them. A value is read when code can write it: a string up to `text` long, a finite
+ * number, a boolean, `null`, a list, a plain object, or an element whose type has a name (a tag,
+ * or a component's `displayName` or `name`). Inside one, a part no code can write (a function, an
+ * element without a name) or one `depth` deep is left out of an object and is `null` in a list;
+ * a value of more than `parts` parts is not read at all.
  */
 export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
   const start = fiberOf(element);
@@ -64,13 +70,54 @@ export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
   const top = outermost(start);
   const reads: CopyRead[] = [];
   const seen = new Set<string>();
-  const fits = (value: unknown): value is ReadValue =>
-    value === null ||
-    typeof value === 'boolean' ||
-    (typeof value === 'number' && Number.isFinite(value)) ||
-    (typeof value === 'string' && value.length <= bounds.text);
-  const add = (id: string, slot: string | number, value: ReadValue): void => {
-    if (reads.length < bounds.reads) reads.push({ id, slot, value });
+  /** `value`, `depth` deep in the value it is a part of, which may hold `left.parts` more. */
+  const held = (value: unknown, depth: number, left: { parts: number }): ReadValue | undefined => {
+    left.parts -= 1;
+    if (left.parts < 0) return undefined;
+    if (value === null || typeof value === 'boolean') return value;
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+    if (typeof value === 'string') return value.length <= bounds.text ? value : undefined;
+    if (typeof value !== 'object' || depth >= bounds.depth) return undefined;
+    const listed = (items: readonly unknown[]): ReadValue[] | undefined =>
+      items.length > bounds.parts
+        ? undefined
+        : items.map((item) => held(item, depth + 1, left) ?? null);
+    const named = (from: object): { [name: string]: ReadValue } => {
+      const out: { [name: string]: ReadValue } = {};
+      for (const [name, item] of Object.entries(from)) {
+        const read =
+          bounds.slot.test(name) && name !== 'data-ks' ? held(item, depth + 1, left) : undefined;
+        if (read !== undefined) out[name] = read;
+      }
+      return out;
+    };
+    if (Array.isArray(value)) return listed(value);
+    const { $$typeof, type, props } = value as Record<string, unknown>;
+    if (typeof $$typeof !== 'symbol') {
+      const proto: unknown = Object.getPrototypeOf(value);
+      return proto === Object.prototype || proto === null ? { fields: named(value) } : undefined;
+    }
+    // An element: a tag is its own name, a component (a function or an object) says its own.
+    const component =
+      typeof type === 'function' || (typeof type === 'object' && type !== null)
+        ? (type as { displayName?: unknown; name?: unknown })
+        : {};
+    const said = typeof component.displayName === 'string' ? component.displayName : component.name;
+    const name = typeof type === 'string' ? type : said;
+    if (typeof name !== 'string' || !bounds.segment.test(name)) return undefined;
+    if (typeof props !== 'object' || props === null) return undefined;
+    const { children, ...rest } = props as Record<string, unknown>;
+    const kids = listed(
+      Array.isArray(children) ? children : children === undefined ? [] : [children],
+    );
+    return kids === undefined ? undefined : { element: name, props: named(rest), children: kids };
+  };
+  const add = (id: string, slot: string | number, found: unknown): void => {
+    const left = { parts: bounds.parts };
+    const value = held(found, 0, left);
+    if (value !== undefined && left.parts >= 0 && reads.length < bounds.reads) {
+      reads.push({ id, slot, value });
+    }
   };
   const stack: Fiber[] = [top];
   for (let fiber = stack.pop(); fiber !== undefined; fiber = stack.pop()) {
@@ -85,10 +132,10 @@ export function readCopy(element: unknown, bounds: ReadBounds): CopyRead[] {
       if (slot === 'children') {
         const items: unknown[] = Array.isArray(value) ? value : [value];
         items.forEach((item, index) => {
-          if (index <= bounds.child && fits(item)) add(id, index, item);
+          if (index <= bounds.child) add(id, index, item);
         });
       } else if (slot !== 'key' && slot !== 'ref' && slot !== 'data-ks') {
-        if (bounds.slot.test(slot) && fits(value)) add(id, slot, value);
+        if (bounds.slot.test(slot)) add(id, slot, value);
       }
     }
   }

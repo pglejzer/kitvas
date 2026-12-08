@@ -988,6 +988,7 @@
   "studio.edit.board.bound.table": "A part of a table draws only inside its table: carry out the whole table.",
   "studio.edit.board.bound.drawing": "A part of a drawing draws only inside its svg: carry out the whole drawing.",
   "studio.edit.board.bound.parent": "This part draws only inside its parent: carry out the parent.",
+  "studio.edit.board.copy.unread": "The code of this element could not be read, so nothing was copied. Try again.",
   "studio.edit.board.putBack": "Put back",
   "studio.edit.board.putBack.gone": "Its place is gone. Drag it into the page.",
   "studio.edit.board.putBack.many": "It holds more than one element. Drag it into the page.",

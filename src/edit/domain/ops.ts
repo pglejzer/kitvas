@@ -9,6 +9,7 @@
 import {
   HOME_GAP,
   HOME_NAME,
+  isReadValue,
   MAX_BOX,
   MAX_CHILD_SLOT,
   MAX_EXPRESSION,
@@ -17,11 +18,11 @@ import {
   MAX_LIST_PLACE,
   MAX_PLACE,
   MAX_READ_SEGMENTS,
-  MAX_READ_TEXT,
   MAX_READS,
   OPTION_ID,
   OPTION_VALUE,
   READ_SEGMENT,
+  type ReadValue,
   ROW_KEY,
   SLOT_NAME,
   THING_NAME,
@@ -127,12 +128,7 @@ const VariantMarkSchema = z.strictObject({
   index: z.number().int().min(0).max(99),
 });
 /** A value of one drawn copy, as a literal can write it (`src/shared/values/reads.ts`). */
-const ReadValueSchema = z.union([
-  z.string().max(MAX_READ_TEXT),
-  z.number().finite(),
-  z.boolean(),
-  z.null(),
-]);
+const ReadValueSchema = z.custom<ReadValue>(isReadValue);
 /** A prop's name, or a child's index among its element's children. */
 const SlotSchema = z.union([
   z.string().regex(SLOT_NAME),

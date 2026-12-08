@@ -48,7 +48,7 @@ import {
   readRect,
   viewOf,
 } from './page-read.ts';
-import { pressOf } from './press.ts';
+import { isReturnedRoot, pressOf } from './press.ts';
 import { createSession, type ItemOffer } from './session.ts';
 import { ITEM_REACH, type ItemList, type ListSlot, listSlot } from './slots/item-slots.ts';
 import type { slotAt } from './slots/slot-read.ts';
@@ -321,7 +321,7 @@ export function createDrag(deps: DragDeps): Drag {
       add,
       movable: (id) => entries.get(id)?.movable === true,
       item: (id) => entries.get(id)?.item === true,
-      section: (id) => entries.get(id)?.root === 'section',
+      section: (id) => isReturnedRoot(entries.get(id)),
       siblings: (id) => familyOf(id).row,
       copy: (id) => copyOfPick(copyAt(id), id, entries.get(id)?.lists),
     });

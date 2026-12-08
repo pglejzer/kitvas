@@ -76,6 +76,8 @@ export type FrameEntry = {
   mixed: boolean;
   interactive: boolean;
   root: 'section' | 'slot' | null;
+  /** It is the element the section's own component returns, not a root a local function returns. */
+  returned: boolean;
 };
 
 /** One step of a kit scale, its size in CSS pixels as the frame computes it. */
@@ -244,14 +246,14 @@ const isProperties = (value: unknown): value is string[] =>
 
 function entry(value: unknown): FrameEntry | undefined {
   if (!isObject(value)) return undefined;
-  const { id, movable, lists, item, accepts, mixed, interactive, root } = value;
-  if (!isId(id) || !isRoot(root)) return undefined;
+  const { id, movable, lists, item, accepts, mixed, interactive, root, returned } = value;
+  if (!isId(id) || !isRoot(root) || typeof returned !== 'boolean') return undefined;
   if (typeof movable !== 'boolean' || typeof accepts !== 'boolean') return undefined;
   if (typeof mixed !== 'boolean' || typeof interactive !== 'boolean') return undefined;
   if (typeof item !== 'boolean') return undefined;
   if (!(lists === null || isLists(lists))) return undefined;
   const around = lists === null ? null : [...lists];
-  return { id, movable, lists: around, item, accepts, mixed, interactive, root };
+  return { id, movable, lists: around, item, accepts, mixed, interactive, root, returned };
 }
 
 /** One copy a rectangle took: the id, and its `item` and `path` when the frame gave them. */
@@ -419,9 +421,9 @@ export function parseStructureStudio(
     case 'structure': {
       const { entries } = message;
       if (!Array.isArray(entries) || entries.length > MAX_ENTRIES) return undefined;
-      const parsed = entries.map(entry);
-      if (parsed.some((item) => item === undefined)) return undefined;
-      return { ...head, type: 'structure', entries: parsed as FrameEntry[] };
+      // One bad entry is left out; the others stay.
+      const good = entries.map(entry).filter((item) => item !== undefined);
+      return { ...head, type: 'structure', entries: good };
     }
     case 'tokens': {
       const space = scale(message.space);
