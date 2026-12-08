@@ -2,7 +2,7 @@
 // tools it keeps loaded, so an edit shows without starting the CLI. One build at a time per draft;
 // a request while one runs makes one more run after it, so the last change is always built.
 
-import { KitvasError } from '../../shared/index.ts';
+import { KitvasError, type Translate } from '../../shared/index.ts';
 import type { BuildEvent } from '../api/edit/edit-schemas.ts';
 
 /** What a build of a draft's latest version gave: built or not, and which version it was. */
@@ -21,6 +21,8 @@ export type WarmBuilderDeps = {
   publish(event: BuildEvent): void;
   /** Milliseconds, for the event's `ms`. */
   now(): number;
+  /** Words a refused build's reason, the event's `reason`. */
+  t: Translate;
   /** A build that threw for a reason kitvas did not raise. */
   onError?: ((error: unknown) => void) | undefined;
 };
@@ -31,6 +33,8 @@ export type WarmBuilder = {
    * change was in: the event names it when the build throws before it knows its own.
    */
   request(slug: string, version: number, options?: RequestOptions): void;
+  /** Why the draft's last refused build was refused, until a build of it succeeds. */
+  refused(slug: string): string | undefined;
   /** Drops a build waiting after the running one, and resolves once the running one has ended. */
   settle(slug: string): Promise<void>;
   /** Starts no more builds; resolves once the running ones have ended. */
@@ -38,9 +42,9 @@ export type WarmBuilder = {
 };
 
 /**
- * `quiet`: a draft page opened, not a change. The build's end is told only when it made something
- * new: a cached build would load the open page again for nothing (and again, and again), and a
- * failed one leaves the last good page, which the page already shows.
+ * `quiet`: a draft page opened, not a change. A cached build's end is not told: it would load the
+ * open page again for nothing (and again, and again). A failed one is, so the page says that it
+ * shows an older build, and why.
  */
 export type RequestOptions = { quiet?: boolean };
 
@@ -55,22 +59,29 @@ type Run = {
 
 export function createWarmBuilder(deps: WarmBuilderDeps): WarmBuilder {
   const runs = new Map<string, Run>();
+  /** The words of each draft's last refused build, until one succeeds. */
+  const refusals = new Map<string, string>();
   let closed = false;
 
   async function once(slug: string, version: number, quiet: boolean): Promise<void> {
     const start = deps.now();
     let built: BuiltDraft = { ok: false, version };
+    let reason: string | undefined;
     try {
       built = await deps.build(slug);
     } catch (error) {
-      // A draft that does not build (a broken layout, a refused kit) is a failed build, no more.
-      if (!(error instanceof KitvasError)) deps.onError?.(error);
+      // A draft that does not build (a broken layout, a refused kit) is a failed build, with why.
+      if (error instanceof KitvasError) reason = deps.t(`error.${error.code}`, error.params);
+      else deps.onError?.(error);
     }
-    if (quiet && !(built.ok && built.cached !== true)) return;
+    if (built.ok) refusals.delete(slug);
+    else if (reason !== undefined) refusals.set(slug, reason);
+    if (quiet && built.ok && built.cached === true) return;
     const ms = Math.max(0, Math.round(deps.now() - start));
     const state = built.ok ? 'succeeded' : 'failed';
     const script = built.ok && built.script !== undefined ? { script: built.script } : {};
-    deps.publish({ slug, version: built.version, state, ms, ...script });
+    const why = reason === undefined ? {} : { reason };
+    deps.publish({ slug, version: built.version, state, ms, ...script, ...why });
   }
 
   async function loop(slug: string, run: Run): Promise<void> {
@@ -102,6 +113,7 @@ export function createWarmBuilder(deps: WarmBuilderDeps): WarmBuilder {
       runs.set(slug, run);
       run.done = loop(slug, run).catch((error: unknown) => deps.onError?.(error));
     },
+    refused: (slug) => refusals.get(slug),
     async settle(slug) {
       const running = runs.get(slug);
       if (!running) return;

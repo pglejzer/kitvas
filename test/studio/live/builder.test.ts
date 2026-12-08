@@ -3,6 +3,11 @@ import { test } from 'node:test';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { type BuildEvent, BuildEventSchema } from '../../../src/studio/api/edit/edit-schemas.ts';
 import { type BuiltDraft, createWarmBuilder } from '../../../src/studio/live/builder.ts';
+import { t } from '../../helpers/translate.ts';
+
+/** A draft the build refuses, and the words of that refusal. */
+const REFUSAL = new KitvasError('DRAFT_INVALID', { slug: 'shop', detail: 'layout' });
+const REASON = t('error.DRAFT_INVALID', { slug: 'shop', detail: 'layout' });
 
 /** Lets every promise that can settle now settle. */
 const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
@@ -24,6 +29,7 @@ function setup() {
       events.push(event);
     },
     now: () => time,
+    t,
     onError: (error) => {
       errors.push(error);
     },
@@ -83,7 +89,7 @@ test('one build at a time per draft: requests meanwhile make one more run after 
   assert.equal(calls.length, 3, 'a request after the last run starts a new one at once');
 });
 
-test('a quiet build (a draft page opened) publishes only a build that was not cached', async () => {
+test('a quiet build (a draft page opened) tells every build but a cached one', async () => {
   const { builder, calls, events } = setup();
   builder.request('shop', 2, { quiet: true });
   calls[0]?.done({ ok: true, version: 2, cached: true });
@@ -93,14 +99,33 @@ test('a quiet build (a draft page opened) publishes only a build that was not ca
   calls[1]?.done({ ok: true, version: 2, cached: false });
   await settled();
   assert.deepEqual(events, [{ slug: 'shop', version: 2, state: 'succeeded', ms: 0 }]);
+  // The page shows an older build: it is told so, and why.
   builder.request('shop', 2, { quiet: true });
-  calls[2]?.fail(new KitvasError('DRAFT_INVALID', { slug: 'shop', detail: 'layout' }));
+  calls[2]?.fail(REFUSAL);
   await settled();
-  assert.equal(
-    events.length,
-    1,
-    'a quiet build that fails says nothing: the page shows the last good one',
-  );
+  assert.deepEqual(events.slice(1), [
+    { slug: 'shop', version: 2, state: 'failed', ms: 0, reason: REASON },
+  ]);
+});
+
+test('the reason of a refused build is kept for its draft until a build succeeds', async () => {
+  const { builder, calls, errors } = setup();
+  assert.equal(builder.refused('shop'), undefined);
+  builder.request('shop', 2);
+  calls[0]?.fail(REFUSAL);
+  await settled();
+  assert.equal(builder.refused('shop'), REASON);
+  assert.equal(builder.refused('cart'), undefined, 'per draft');
+  // A failure that is no refusal says no reason of its own, and goes to `onError` as before.
+  builder.request('shop', 2);
+  calls[1]?.fail(new Error('the bundler stopped'));
+  await settled();
+  assert.equal(builder.refused('shop'), REASON);
+  assert.equal(errors.length, 1);
+  builder.request('shop', 2, { quiet: true });
+  calls[2]?.done({ ok: true, version: 2, cached: true });
+  await settled();
+  assert.equal(builder.refused('shop'), undefined, 'a build that succeeded clears it');
 });
 
 test('a request while a quiet build runs makes the next run tell its end', async () => {
@@ -134,20 +159,21 @@ test('a build that did not build is a failed build of its version', async () => 
   assert.deepEqual(errors, []);
 });
 
-test('a build that throws fails with the version asked for; only a bug is reported', async () => {
+test('a build that throws fails with the version asked for; a refusal says why, only a bug is reported', async () => {
   const { builder, calls, events, errors } = setup();
   builder.request('shop', 4);
-  calls[0]?.fail(new KitvasError('DRAFT_INVALID', { slug: 'shop', detail: 'layout' }));
+  calls[0]?.fail(REFUSAL);
   await settled();
   builder.request('shop', 4);
-  calls[1]?.fail(new Error('esbuild stopped'));
+  calls[1]?.fail(new Error('the bundler stopped'));
   await settled();
   assert.deepEqual(events, [
-    { slug: 'shop', version: 4, state: 'failed', ms: 0 },
+    { slug: 'shop', version: 4, state: 'failed', ms: 0, reason: REASON },
     { slug: 'shop', version: 4, state: 'failed', ms: 0 },
   ]);
+  for (const event of events) assert.ok(BuildEventSchema.safeParse(event).success);
   assert.equal(errors.length, 1);
-  assert.equal(errors[0] instanceof Error && errors[0].message, 'esbuild stopped');
+  assert.equal(errors[0] instanceof Error && errors[0].message, 'the bundler stopped');
 });
 
 test('close waits for the running build and starts no more', async () => {

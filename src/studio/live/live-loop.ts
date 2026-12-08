@@ -3,6 +3,7 @@
 // open draft pages follow. The studio starts it with its servers and closes it in `shutdown`.
 
 import type { DraftStore } from '../../drafts/index.ts';
+import type { Translate } from '../../shared/index.ts';
 import type { BuildEvent, SourceEvent } from '../api/edit/edit-schemas.ts';
 import type { EventType } from '../events/event-hub.ts';
 import { type IdleClock, SYSTEM_CLOCK } from '../server/idle-stop.ts';
@@ -24,6 +25,8 @@ export type LiveLoopDeps = LiveTools & {
   drafts: Pick<DraftStore, 'readText'>;
   /** The ETag of a text: the same function the edit API answers with. */
   etag(text: string): string;
+  /** Words a refused build's reason. */
+  t: Translate;
   /** The event hub's `publish`. */
   publish(
     type: Extract<EventType, 'source' | 'build' | 'locks'>,
@@ -47,6 +50,8 @@ export type LiveLoop = {
    * runs an old frame against a new studio; a build still up to date tells nothing.
    */
   opened(slug: string): void;
+  /** Why the draft's last build was refused, until one succeeds (the edit state's `reason`). */
+  refused(slug: string): string | undefined;
   /** Lets the draft's running build end and drops the one waiting: its folder is about to move. */
   settle(slug: string): Promise<void>;
   /** Stops the watch, waits for the running builds, then stops the tools. */
@@ -59,6 +64,7 @@ export function startLiveLoop(deps: LiveLoopDeps): LiveLoop {
     build: (slug) => deps.build(slug),
     publish: (event) => deps.publish('build', event),
     now: () => clock.now(),
+    t: deps.t,
     onError: deps.onError,
   });
   const locks =
@@ -88,9 +94,10 @@ export function startLiveLoop(deps: LiveLoopDeps): LiveLoop {
     opened(slug) {
       if (opened.has(slug)) return;
       opened.add(slug);
-      // The version is told only when the build throws, which a quiet build never tells.
+      // The version is told only when the build throws; a page reads no version from a failed build.
       builder.request(slug, 1, { quiet: true });
     },
+    refused: (slug) => builder.refused(slug),
     settle: (slug) => builder.settle(slug),
     close() {
       closing ??= (async () => {

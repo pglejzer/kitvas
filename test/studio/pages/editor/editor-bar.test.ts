@@ -71,7 +71,7 @@ test('the start is the mark, a link home, then Drafts / title and the version me
 });
 
 test('the version menu lists every version newest first, the shown one marked', () => {
-  const text = bar({ choice: { ...CHOICE, version: 1 } });
+  const text = bar({ choice: { ...CHOICE, version: 1 }, block: 'old' });
   const menu = /<details class="bar-menu" data-shell="version">.*?<\/details>/.exec(text)?.[0];
   assert.ok(menu, 'the menu is there');
   // The name is a span the Versions list renames when it opens an older version.
@@ -95,6 +95,22 @@ test('the version menu lists every version newest first, the shown one marked', 
     ),
   );
   assert.ok(menu.includes('<ul class="k-pop k-menu bar-list" role="list"'));
+});
+
+test('an editable version holds a hidden warning mark with no words in the version summary', () => {
+  const summary = (text: string): string =>
+    /data-shell="version"><summary class="k-btn">(.*?)<\/summary>/.exec(text)?.[1] ?? '';
+  const mark =
+    /<span class="k-added" data-tone="fix" role="img" data-older-build hidden>.*?<\/span>/;
+  const open = summary(bar());
+  const found = mark.exec(open)?.[0];
+  assert.ok(found, 'the mark is there, hidden');
+  assert.ok(found.includes('<svg'), 'an icon');
+  assert.ok(open.indexOf('data-version-latest') < open.indexOf('data-older-build'));
+  assert.equal(/aria-label|title=/.test(found), false, 'its words come from the page script');
+  // Without the editor nothing shows it.
+  const old = summary(bar({ choice: { ...CHOICE, version: 1 }, block: 'old' }));
+  assert.equal(old.includes('data-older-build'), false);
 });
 
 test('Preview | Edit is one segmented control; Edit is off with the reason when blocked', () => {

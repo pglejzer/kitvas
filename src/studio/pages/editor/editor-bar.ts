@@ -85,8 +85,14 @@ function versionMenu(input: BarInput): Html {
     choice.version === input.latest
       ? html`<span class="k-meta" data-version-latest>${latest}</span>`
       : '';
+  // With the editor: hidden until the studio refuses a build of the draft, whose words the script
+  // gives it (`client/studio/edit/sync/older-build.ts`).
+  const older =
+    input.block === null
+      ? html`<span class="k-added" data-tone="fix" role="img" data-older-build hidden>${icon('alert')}</span>`
+      : '';
   // The Versions list names an older version it opens here (`client/studio/edit/timeline/`).
-  const summary = html`<span data-version-name>${t('studio.draft.versionCaption', { version: choice.version })}</span>${tag}`;
+  const summary = html`<span data-version-name>${t('studio.draft.versionCaption', { version: choice.version })}</span>${tag}${older}`;
   return pickMenu('version', t('studio.edit.shell.versions'), summary, items, false);
 }
 
