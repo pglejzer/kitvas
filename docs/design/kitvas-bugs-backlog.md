@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-08. Covers the 57 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 16 open, and 41 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-306` have no row yet. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-08. Covers the 58 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 17 open, and 41 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-308` have no row yet. `KB-307` is fixed in code, not committed, and counts in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -40,7 +40,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 12 Full regression and release | 1 | 0 | | | 1 | |
 | **All** | **14** | **28** | **19** | **19** | **2** | **2** |
 
-The kind columns count every finding of the group, open and to confirm together (43). `KB-152`, `KB-153` and `KB-304`, the 3 open ones outside the groups, make the 16 open of `kitvas-bugs.md`. `KB-098` is fixed and counts in neither column.
+The kind columns count every finding of the group, open and to confirm together (43). `KB-152`, `KB-153`, `KB-304` and `KB-308`, the 4 open ones outside the groups, make the 17 open of `kitvas-bugs.md`. `KB-098` is fixed and counts in neither column.
 
 Findings that share a cause are counted once in the table above. C1 and C9 are fixed with their findings, and of C6 the part `KB-069b` stays in its open finding.
 

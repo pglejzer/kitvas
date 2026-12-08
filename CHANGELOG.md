@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Board:** Dragging a part of a list row onto the board, such as a sender's avatar, now works when the part shows the row's data. You get a copy with the values of the row you grabbed, and every row stays as it was. Put back sets the copy over the original in the row's template: what you left alone reads each row's data again, and what you changed shows in every row.
 - **Editor:** A part of a list row can be changed in one row only, also when the row is a component drawn by a list in another file. Choose This item in Properties, then hide it there (Display none) or change its look. The other rows stay as they are.
+- **Editor:** In Properties, a choice from a list of values, such as an avatar's colour or shape, now shows on the element before you pick it. Move over a value, or step through the list with the arrow keys, and the element takes it at once; leave the list or press Escape and it goes back. Nothing is written until you choose.
 
 ### Changed
 
