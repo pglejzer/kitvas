@@ -323,3 +323,29 @@ test('a prop the catalog lacks and the kit types accept is a review; one the typ
   assert.equal(elsewhere?.severity, 'review');
   assert.deepEqual(types, refused);
 });
+
+test('a role is as open as an aria attribute: no component lists it, every element takes it', () => {
+  const findings = usageFindings({
+    usage: [
+      {
+        id: 'sections/Hero:section/Button',
+        component: 'Button',
+        props: { children: 'Buy', role: 'status', roles: 'x' },
+      },
+    ],
+    catalog: CATALOG,
+    ids: IDS,
+    sources: [],
+    state: 'empty',
+    width: 1280,
+  });
+  assert.deepEqual(
+    findings.map((finding) => [finding.rule, finding.message]),
+    [
+      [
+        'ds/unknown-prop',
+        { key: 'checkRule.unknownProp', params: { component: 'Button', prop: 'roles' } },
+      ],
+    ],
+  );
+});

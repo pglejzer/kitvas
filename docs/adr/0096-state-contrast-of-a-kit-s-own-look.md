@@ -1,6 +1,6 @@
 # 0096. State contrast of a kit's own look is for review
 
-Date: 2026-11-28. Status: accepted. Changes in part `0085-controls-under-the-pointer-and-in-use.md`.
+Date: 2026-11-28. Status: accepted, changed in part by ADR 0148. Changes in part `0085-controls-under-the-pointer-and-in-use.md`.
 
 ## Context
 

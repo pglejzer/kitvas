@@ -46,7 +46,7 @@ export type UsageInput = {
 };
 
 /** Props any element may take without the catalog listing them. */
-const OPEN_PROP = /^(?:aria-|data-)|^id$/;
+const OPEN_PROP = /^(?:aria-|data-)|^(?:id|role)$/;
 
 /** The offset of a 1-based line and column. */
 function offsetOf(text: string, line: number, column: number): number {

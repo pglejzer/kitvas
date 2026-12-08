@@ -96,7 +96,7 @@ test('clipped-text is a fix without an ellipsis and a review with one', () => {
   const clipped = (style: Partial<FactNode['style']>) =>
     node({
       ks: 'a:p/0',
-      text: text('A long title'),
+      text: textIn('A long title', [0, 0, 200, 20]),
       scroll: [200, 100, 20, 20],
       style: { overflowX: 'hidden', ...style },
     });
@@ -121,8 +121,8 @@ test('clipped-text is a fix without an ellipsis and a review with one', () => {
 
 test('clipped-text counts text in a descendant', () => {
   const nodes = [
-    node({ scroll: [100, 100, 80, 40], style: { overflowY: 'hidden' } }),
-    node({ parent: 0, text: text('Hello') }),
+    node({ box: [0, 0, 100, 40], scroll: [100, 100, 80, 40], style: { overflowY: 'hidden' } }),
+    node({ parent: 0, box: [0, 0, 100, 60], text: textIn('Hello', [0, 0, 100, 60]) }),
   ];
   assert.equal(run('ui/clipped-text', nodes).length, 1);
 });
@@ -672,9 +672,27 @@ test('clipped-text leaves out a box that scrolls on the axis the text overflows'
   assert.deepEqual(run('ui/clipped-text', [pane({ overflowX: 'auto' }, sideways)]), []);
 });
 
+test('clipped-text leaves out a box that clips something other than its text', () => {
+  // A hidden part (a button moved below the edge) makes the box taller; its text sits inside.
+  const nodes = [
+    node({ box: [0, 0, 100, 100], scroll: [100, 100, 120, 100], style: { overflowY: 'hidden' } }),
+    node({ parent: 0, text: text('3') }),
+  ];
+  assert.deepEqual(run('ui/clipped-text', nodes), []);
+});
+
+test('clipped-text leaves out text past the edge that a scroller inside the box reaches', () => {
+  const nodes = [
+    node({ box: [0, 0, 200, 300], scroll: [200, 200, 320, 300], style: { overflowY: 'hidden' } }),
+    node({ parent: 0, box: [0, 0, 200, 300], style: { overflowY: 'auto' } }),
+    node({ parent: 1, box: [0, 260, 200, 60], text: textIn('A long thread', [0, 260, 200, 60]) }),
+  ];
+  assert.deepEqual(run('ui/clipped-text', nodes), []);
+});
+
 test('clipped-text still reports overflow that hides text, also beside a scroll on the other axis', () => {
   const pane = (style: Partial<FactNode['style']>, scroll: FactNode['scroll']) =>
-    node({ ks: 'a:div/pane', text: text('A long thread'), scroll, style });
+    node({ ks: 'a:div/pane', text: textIn('A long thread', [0, 0, 100, 300]), scroll, style });
   const hidden = run('ui/clipped-text', [pane({ overflowY: 'hidden' }, [100, 100, 300, 100])]);
   assert.deepEqual(
     hidden.map((finding) => finding.severity),

@@ -104,6 +104,37 @@ test('twin: controls of the draft keep a fix each, and so do kit controls the dr
   );
 });
 
+test('failing hovers of kit controls inside a kit component the draft styles are still one review', () => {
+  const shell = 'sections/Plans:Layout';
+  const buttons = ['sections/Plans:Layout/Button0', 'sections/Plans:Layout/Button1'];
+  const facts = page(
+    [
+      node({ ks: shell, ownKs: true }),
+      ...buttons.map((ks) => node({ ks, ownKs: true, parent: 0 })),
+    ],
+    { states: [failing(1), failing(2)] },
+  );
+  const input = visit(facts, {
+    seen: {
+      components: new Map([
+        [shell, 'Layout'],
+        ...buttons.map((id): [string, string] => [id, 'Button']),
+      ]),
+    },
+    report: {
+      usage: [
+        { id: shell, component: 'Layout', props: { className: 'plans__shell' } },
+        ...buttons.map((id) => ({ id, component: 'Button', props: {} })),
+      ],
+    },
+  });
+  const found = runRules([input], RULES);
+  assert.deepEqual(
+    found.map((f) => [f.element, f.severity]),
+    [[buttons[0], 'review']],
+  );
+});
+
 test('the collapse is within one visit: the same component in two visits is one finding in each', () => {
   const ids = ['sections/Plans:Button0', 'sections/Plans:Button1'];
   const components = ids.map((id): [string, string] => [id, 'Button']);

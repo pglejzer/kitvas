@@ -1,0 +1,57 @@
+// The walk's time (`walkStates`): an example the time does not reach in a window is left unwalked
+// in every window, so nothing is said of it, as of one whose walk failed. Over a fake page that
+// names each script it is asked to run, and a fake clock.
+
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, mock, test } from 'node:test';
+import { walkStates } from '../../../../src/checks/adapters/reference/playwright-walk.ts';
+
+type WalkPage = Parameters<typeof walkStates>[0];
+
+beforeEach(() => mock.timers.enable({ apis: ['Date'], now: 0 }));
+afterEach(() => mock.timers.reset());
+
+/** A page whose examples hold no control; `late` passes the time when the window turns to it. */
+function fakePage(late: number) {
+  const dropped: unknown[] = [];
+  const page = {
+    viewportSize: () => ({ width: 1280, height: 900 }),
+    setViewportSize: async (size: { width: number }) => {
+      if (size.width === late) mock.timers.tick(60_000);
+    },
+    evaluate: async (script: { name: string }, arg?: unknown) => {
+      if (script.name === 'dropExample') dropped.push(arg);
+      if (script.name === 'beginExample') return true;
+      if (script.name === 'prepareStates') return 0;
+      return script.name === 'openIn' ? null : undefined;
+    },
+    evaluateHandle: async () => ({ dispose: async () => undefined }),
+    mouse: { move: async () => undefined },
+  };
+  return { page: page as unknown as WalkPage, dropped };
+}
+
+const EXAMPLES = [
+  { key: 'Chip.1', within: '[data-example="Chip.1"]' },
+  { key: 'Chip.2', within: '[data-example="Chip.2"]' },
+];
+const WALK = {
+  controls: 4,
+  ms: 10_000,
+  windows: [
+    { width: 1280, height: 900 },
+    { width: 390, height: 900 },
+  ],
+};
+
+test('an example the time cut off in a later window keeps none of the states the earlier window walked', async () => {
+  const { page, dropped } = fakePage(390);
+  await walkStates(page, EXAMPLES, WALK);
+  assert.deepEqual(dropped, ['Chip.1', 'Chip.2']);
+});
+
+test('an example walked in every window in its time is kept', async () => {
+  const { page, dropped } = fakePage(0);
+  await walkStates(page, EXAMPLES, WALK);
+  assert.deepEqual(dropped, []);
+});
