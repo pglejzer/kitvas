@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-08):** 16 open · 42 fixed in code, to confirm in the lab · 1 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-08):** 17 open · 43 fixed in code, to confirm in the lab · 1 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-308); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-310); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -211,6 +211,18 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - Why: the carry refuses a part that draws only inside its parent (a part of a table, an element of a drawing: `boundOf`, `client/studio/edit/board/across.ts`). It cannot see a part that draws alone but takes part of its look from what its parent gives the parts it holds.
 - Wanted: the owner's choice of what the board does with such a part: carry its parent along, carry it with what the parent gave it, or refuse it with a note, as a part of a table is. One universal rule, never one kit's names.
 - Confirm: the tab carried onto the board looks as it did in the page, or the carry says why it cannot.
+
+### KB-310 · Some elements still cannot be carried out to the board (open)
+
+- Seen: the owner's rule (2026-12-08): every element can be carried out, always, whatever the kit; one that cannot is a kitvas bug. The carry sweep on the fixture still finds:
+  - refused: `section-root` 7, `in-expression` 3 (a branch of `&&` and the two branches of a ternary), `slot-root` 1 (JSX in a prop);
+  - bound, never sent: table 12 (head, body, rows, cells), drawing 3 (svg shapes).
+- Found by reading, in one round (2026-12-08):
+  - an expression longer than 2000 characters is still refused `scope`;
+  - a spread `{...p}` on a carried element still answers `scope`;
+  - a component type with no name (wrapped with no display name) is written as `null`.
+- Wanted: each case carries out, or is closed by a named test with the owner's word. One universal rule per kind of element, never one kit's names.
+- Confirm: the carry sweep on the fixture refuses nothing and sends every bound element.
 
 ## Fixed in code, to confirm in the lab
 
@@ -571,6 +583,37 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Side effect, intended:** a prop chosen, undone or redone, and a prop in Claude's variants, now also shows at once, before the build.
 - **Tests:** 7 tests failed on the old code, and 80 of 80 pass on the new. "a preview may change a prop to a short text, never a name the tag keeps or markup" (`test/client/channel/edit-protocol.test.ts`); "a text prop previews as a prop change; a number, a switch and a removed prop wait" and "every preview passes the channel check" (`test/client/studio/edit/style/preview-of.test.ts`); "a prop change is drawn again once with the override, and clear draws it as it was", "a prop change goes to every copy: its item is not read" and "a prop change for an id this frame does not show sets nothing and draws nothing" (`test/client/frame/edit/preview.test.ts`); "a previewed prop overrides the draft value and never the id" (`test/client/jsx-runtime.test.ts`); "a value chip under the pointer or the focus shows on the element, and leaving it takes it back" (`test/client/studio/edit/props/groups/rows.test.ts`). Checked live (2026-12-08) on a copy of the lab's `email-client-fluent`, an avatar in the inbox list, at 1280 and 768 px: over cranberry the avatar's background was rgb(238,172,178), over teal rgb(155,217,219); ArrowDown moved to the next colour; Escape gave back rgb(230,191,237) (colorful); over the "square" chip the corners went to 4px and back to round on leaving; the source file did not change through all of it. Picking teal wrote `color="teal"`; clicking the square chip wrote `shape="square"`, and the old shape stayed until the build (about 1.3 s), with no flash.
 - **Confirm:** in the lab, select an avatar in a list, open its colour list and move over the values: the avatar takes each colour, Escape gives back the old one, and a choice writes it.
+
+### KB-309 · Nothing in the folder list of a draft can be carried out to the board
+
+- **Seen:** by the owner (2026-12-08), lab `email-client-fluent`, the email client draft: no folder row, nor any part of one, could be dragged out of the page.
+- **Cause** (measured on a copy of the draft), seven:
+  1. The server refused the copy with `scope`. The row's places hold values that are elements or a function (an icon element, a count badge, a label written as a condition of two spans, a click handler), and a carry read only text, numbers, true/false and null.
+  2. The root a local helper function returns counted as the section's root, so a press inside a row stopped there and drew a rectangle.
+  3. A selected element that cannot move in the page was never dragged.
+  4. An element that cannot move, drawn once, was carried as a move, which the server refused.
+  5. When the source's code could not be read, the carry stopped with no word.
+  6. One structure entry that failed its check dropped the whole structure, and every press then drew a rectangle.
+  7. Put back of a copy taken from inside a `{…}` was refused `in-expression`.
+- **Fix** (2026-12-08), in the same order:
+  1. A carry reads and writes an element, a plain object or a list as code: an element by its type's name with its import, when the file imports it, the kit has it, or it is a tag. Anything else is written as `null` and recorded, so Put back gives the expression back.
+  2. Only the element the section's own component returns ends a press.
+  3. The owner's rule (2026-12-08): dragged past the page, the selected element goes out, as a copy. Inside the page the drag does what it did, so reordering rows is unchanged.
+  4. Such an element goes as a copy.
+  5. A note says the code could not be read.
+  6. A bad entry drops only itself.
+  7. Replacing a whole element inside an expression is allowed.
+- **Closed:** each test is red on the old code and green on the new.
+  - `test/edit/carry/literals.test.ts`: "literalText writes an element, a plain object and an array as code"; "an element, an object and a function place: code for the first two, null for the third, each recorded"; "an element is written only when its name resolves: an import, the kit, a declaration, a tag"; "a needed place with no read is written as null and recorded, and comes back"; "a child `{…}` beside a text the copy does not hold is written as null, never a guess".
+  - `test/client/frame/edit/copy-reads.test.ts`: "readCopy: an element prop and an element child read as their name, props and children"; "readCopy: a plain object and an array are read; what no code can write is not"; "readCopy: a part past the depth reads as nothing, a value with too many parts is not read".
+  - `test/edit/structure/detach.test.ts`: "a place with no value is written as null, never refused, and Put back gives it back"; "a copy whose places hold an icon element and a function: the icon comes with its import, the function is null, and Put back gives every file back".
+  - `test/client/frame/drag/press.test.ts`: "a selected element that cannot move is dragged as a copy, and picked"; "a selected element that cannot move is what a carry takes, the walk is what the page does"; "a list item drags as an item, by the copy that was pressed".
+  - `test/client/frame/drag/carry.test.ts`: "an item press with `out` goes past the view as a move of that element, and back it is the item"; "a move press with `out` goes past the view as a move of that element, and back it is the move".
+  - `test/client/studio/board/carry/carry-copy.test.ts`: "an element that cannot move, drawn once, leaves as a copy"; "a copy whose code cannot be read writes nothing and says so".
+  - `test/client/channel/structure-protocol.test.ts`: "a structure entry says whether it is the element its section returns"; "a carry's read may be an element, a plain object or an array, within the depth, the count and the length".
+  - `test/edit/structure/apply-wrap.test.ts`: "replaces an element in an expression too, and is a conflict on another hash".
+- **Seen live (2026-12-08)** on a copy of the lab draft: a bare press on the Drafts row carried the row's layout with its icon (and the icon's import), its count and its label; the selected label carried alone; Put back gave the page's files back byte for byte each time; the message list's avatar still carries. The carry sweep: 82 elements, 56 out (5 more than before, the helper roots that were refused `scope`), 0 failed.
+- **Confirm:** in the lab, in the email client draft: drag a folder row out of the page, with nothing selected; select a row's label and drag it out; Put back each; drag a row up and down inside the list, which still reorders it.
 
 ## Fixed
 
