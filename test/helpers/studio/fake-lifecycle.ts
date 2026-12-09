@@ -23,7 +23,7 @@ export function fakeLifecycle(options: FakeOptions = {}) {
   const silent = new Set(options.silent ?? []);
   const calls: string[] = [];
   let nextPid = 7000;
-  const version = options.version ?? '1.3.0';
+  const version = options.version ?? '1.3.1';
   const deps: LifecycleDeps = {
     version,
     files: { state: 'studio/state.json', log: 'studio/state.log' },

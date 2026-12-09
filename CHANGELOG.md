@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-09
+
 ### Added
 
 - **Board:** Dragging a part of a list row onto the board, such as a sender's avatar, now works when the part shows the row's data. You get a copy with the values of the row you grabbed, and every row stays as it was. Put back sets the copy over the original in the row's template: what you left alone reads each row's data again, and what you changed shows in every row.

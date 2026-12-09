@@ -52,7 +52,7 @@ import { etagOf } from '../../src/studio/http/etag.ts';
 export const FIXTURE = {
   slug: 'sweep',
   title: 'Billing overview',
-  kit: { id: 'kitvas-ui', version: '1.3.0', hash: 'b'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.3.1', hash: 'b'.repeat(64) },
   version: join(PLUGIN_ROOT, 'test', 'fixtures', 'drafts', 'sweep', 'v1'),
 };
 

@@ -95,7 +95,7 @@ function kitPage(
             },
           },
         }),
-    version: '1.3.0',
+    version: '1.3.1',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
