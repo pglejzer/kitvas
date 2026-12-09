@@ -1,0 +1,13 @@
+{
+  "name": "acme-notes-fixture",
+  "private": true,
+  "description": "A project whose design system is the npm package @acme/ui (a fake one, in packages/) with four components that behave in ways their types do not say.",
+  "dependencies": {
+    "@acme/ui": "1.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0"
+  }
+}
