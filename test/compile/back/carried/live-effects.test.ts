@@ -152,8 +152,9 @@ test('an effect that reads a signal through a computed member runs again once a 
   assert.match(tally, /<i class="wd-tally-mark" data-seen="6"/, tally);
 });
 
-test('what a method a timer calls 80 ms after the first drawing writes shows: the page is read only once it has stayed still for longer than that', async (t) => {
-  // Failed while the page was read once it stayed still for 50 ms: a timer 80 ms after the first drawing was missed.
+test('what a method a timer calls 300 ms after the first drawing writes shows: the page is read only once the timers it set have run', async (t) => {
+  // Failed while the page was read once it stayed still for a fixed time: a later timer was missed (a slow machine runs
+  // a short one as late).
   const page = await opened(t);
   if (page === undefined) return;
   const late = await drawnOf(
@@ -167,7 +168,7 @@ test('what a method a timer calls 80 ms after the first drawing writes shows: th
         [
           '_seen = signal(1);',
           'ngAfterViewInit() {',
-          '  setTimeout(() => this._mark(), 80);',
+          '  setTimeout(() => this._mark(), 300);',
           '}',
           '_mark() {',
           '  this._seen.set(2);',
