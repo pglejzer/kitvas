@@ -11,6 +11,32 @@ One compiler for each framework, never one for each library (ADR 0139):
 - A fix follows a rule of the framework: its bugs-list entry has a **Rule:** line, one sentence that names no library and says what the framework does, and a test written red first holds it.
 - That test draws invented fixtures of at least two different shapes.
 - Before a compiler change is done, the real packages of every measured library are checked again: their opened and overlay components first, then the whole kits.
+- A rule added for one shape names what it does not cover.
+
+## A compile round
+
+What earlier rounds taught. A lost round costs about 15 minutes of compile and verify.
+
+- Start the whole compile and verify only once every change to the compiler has landed. An agent started or resumed with a task that may end in a fix is writing until it reports: wait for it, or resume it with "report only, write nothing".
+- After a change to the carried runtime (`domain/back/carried/`), a starter or the run, first run `kit verify --only` on every opened or overlay component of every measured kit, and on each part drawn only inside an opened one. Stop before the whole verify when an issue count rises or a page does not answer. When this canary stops a round, still run one whole measure before more fixes pile up.
+- A page that hangs costs its whole time-out per example. Report hung pages on their own line, never mixed into "level changed".
+- When a fix makes a copy run more of the package's own code, a new failure may be the original's side: a rest read in one window only, or focus left by opening kept as a state. Read `originals/<key>.states.json` and the original's html before you blame the copy.
+- When a fix aimed at a measured component leaves its count unchanged, read that component's compiled copy before writing another fix: a value the copy pins, measured in its parent, can win over the live class.
+- Find which side moved in minutes, not rounds: put back the kit's files of the earlier round and verify that one component with `--only` (about 2 minutes); for a failing unit test, put each changed file back to HEAD one at a time in one script. One compile with a suspect starter or run change undone rules it out.
+- A record whose `values` turn `{}` with `held: true` means the run did not find the example's root: read the compile's `mount.held` first.
+- A fixed time budget that stops work silently is a hidden scope cut. Measure where it ends (a temporary probe of the time per window and the first time-out) before trusting results that depend on it.
+- Before calling a failure flaky, count each rerun's issues by name from the raw JSON. `components.<n>` in an issue's path counts in the kit's own kit.json list, never in a `--only` run's `compared`. A whole run and an `--only` run that disagree mean the reader of the results is wrong.
+- After a change to how the front reads a member, run `kit brief` on every measured kit before a round: a new read-through brings up forms the reader lacks in components that were done.
+
+### Tests written red first
+
+A test copies the real package's shape: who writes the field, which member the view reads. A guessed fixture can pass with no fix. When a test passes without its fix, or fails with it, check the fixture first:
+
+- The copy makes a carried class only when its view reads a member of that class, so a class that must run hooks needs a read in its view (`[attr.data-at]="_at()"`).
+- A fixture that adds styles gives the opposite result whichever class runs first.
+- In a declaration, the third argument holds the decorator's fields (an input as `'inputs: { x: "x" }'`); class members go in the fourth.
+- A carried member stays in the IR's `open`, and only the back's `leftOpen` takes it out: assert `carried.members`.
+- A member whose body is one `return x;` is read through and never open: a fixture that needs it open gives it two statements.
 
 ## Where things are
 

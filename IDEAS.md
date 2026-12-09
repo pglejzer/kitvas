@@ -16,12 +16,6 @@ Today the studio opens only on your own machine. You would let it be reached ove
 
 You turn it on yourself, and each person you invite gets their own link. Your files and your Claude session do the work, so the studio is there for the others only while it runs on your machine.
 
-## A board around the page
-
-Today the editor shows the page alone on an empty stage. The stage would become a board, like the canvas around the frames in a design tool. You drag an element out of the page and set it down beside it, where it stays, drawn with the kit, until you drag it back in. You could also put a component from the palette on the board to try it before it goes into the page, or keep the page at two widths side by side.
-
-On the board, things stay where you put them. In the page, an element always lands in the layout, before, after or inside another one, because the page is real code that has to work at every width.
-
 ## Click-through prototypes
 
 A button in one draft opens another draft, so a few screens play as one flow: sign up, then the empty dashboard, then the first project. Today each draft stands alone, with its own states and options.
@@ -76,42 +70,3 @@ A new helper agent, `critic`, would get only the built page (the check's shots i
 - the generic AI look, by the rules of `reference/anti-slop.md`.
 
 What it finds would come back as `review` findings beside the check's, so the patcher can fix them and the person decides on the rest.
-
-## A compiler that turns components into React
-
-Today, when kitvas learns a design system or a project's components written in another technology, helper agents rewrite every component in React. Each component costs model time and tokens, and two runs can write the same component in two different ways.
-
-kitvas would turn most components into React with a compiler instead. It reads a component's template, inputs, outputs and styles, and writes the React component by fixed rules, the same way every time. Three ways would work together:
-
-- a native adapter, where the real component can be mounted as it is (the Angular idea above);
-- the compiler, for the typical components;
-- a helper agent, only for what the compiler cannot handle.
-
-The compiler would not need to handle whole apps at first: components are enough.
-
-| Technology  | Use                                          |
-| ----------- | -------------------------------------------- |
-| TypeScript  | The first version, inside kitvas             |
-| Rust        | Later, faster parsing and transforms         |
-| WebAssembly | Optional, to run the compiler in the browser |
-| AI          | Only what the compiler does not handle       |
-
-The first version would be TypeScript. Only measurements would decide whether Rust is needed: today most of the cost is the model's work, and JavaScript is fast enough.
-
-A compiler that reliably converts most typical UI components would be worth having outside kitvas too. How many components it gets right, and how fast, stays unknown until it is measured on real design systems.
-
-Measured on Angular Material, a compiler that reads the source as text stops at about half the components. The rest depend on values that exist only while the app runs: a parent or a service the framework injects, a size the browser measures, a panel drawn only once it is opened. A faster language would not help with these, because the values are not in the source.
-
-## A kitvas that learns from its own fixes
-
-Today, when a check or `kit verify` finds a problem, a helper agent fixes it in one draft or one kit, and the lesson stays there. The next draft or kit can hit the same problem again. The bugs that keep coming back are written down by hand, in a list, and fixed later in kitvas itself.
-
-kitvas would turn repeated fixes into lessons on its own. When agents fix the same kind of problem again and again, kitvas would propose a lesson at the right level:
-
-- a note for the skills to read;
-- a new rule in the agents' rules;
-- a new rule of the compiler (the idea above), so that kind of component no longer needs an agent.
-
-A lesson would be kept only when the measurements show it helps: `kit verify` passes more components, the checks find fewer problems, or the skill evals score better. A lesson that does not help is dropped, so the rules do not grow without end.
-
-This is how the compiler would get better over time. The agent that fills the gaps teaches it, and fewer components need an agent with each design system it learns.

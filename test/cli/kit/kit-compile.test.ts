@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { FIX_BASE_FILE } from '../../../src/checks/index.ts';
 import type { KitCompileView } from '../../../src/cli/commands/kit/kit-compile.ts';
 import type { KitView } from '../../../src/cli/index.ts';
-import { projectKitsDir } from '../../../src/shared/index.ts';
+import { catalogDir, projectKitsDir } from '../../../src/shared/index.ts';
 import {
   drawAll,
   fakeCompiler,
@@ -278,4 +279,14 @@ test('the answer names each file a whole compile removed, and says nothing when 
   assert.equal(await h.run('compile', KIT_ID), 0);
   const lines = (h.out.at(-1) ?? '').split('\n');
   assert.equal(lines[1], 'Removed 1 file(s) this compile no longer gives: originals/Button.2.html');
+});
+
+test('a compile drops the fix base, so the next verify takes no change of the compiler for a fix', async () => {
+  const cwd = packageProject();
+  const base = join(catalogDir(cwd, KIT_ID), FIX_BASE_FILE);
+  mkdirSync(catalogDir(cwd, KIT_ID), { recursive: true });
+  writeFileSync(base, '{"files":{"components/Button.tsx":"before"}}');
+  const h = kitCli(cwd, fakeCompiler(handCompiled()));
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  assert.equal(existsSync(base), false);
 });
