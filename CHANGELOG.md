@@ -10,16 +10,23 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Editor:** A part of a list row can be changed in one row only, also when the row is a component drawn by a list in another file. Choose This item in Properties, then hide it there (Display none) or change its look. The other rows stay as they are.
 - **Editor:** In Properties, a choice from a list of values, such as an avatar's colour or shape, now shows on the element before you pick it. Move over a value, or step through the list with the arrow keys, and the element takes it at once; leave the list or press Escape and it goes back. Nothing is written until you choose.
 
+- **Kits:** A written kit's original can name the classes its framework adds while focus is inside, so the focus looks of the copy and the original are compared.
+
 ### Changed
 
+- **Kits:** The rules for writing a kit now let a component import the kit components its source builds on, share a family's state through a shared parent, and give one example for each look the source draws.
 - **Board:** A thing on the board is now only its element, as a layer in a design tool: no white page background, no shadow and no rounded frame around it. A round avatar shows as a circle on the board and while you drag it. An element with no background of its own, such as a tab, stands on the colour it had in its page, so its text stays readable on the dark canvas.
 - **Studio:** The link that opens the studio no longer stops working after a minute. It still works once, until you open it or the studio stops, so a link you click later in the chat still opens.
 
 ### Fixed
 
+- **Board:** Every element now carries out to the board: a part of a table, a shape of a drawing, an element shown only under a condition, an element passed into another, and the element a section returns. A part that takes its look from what holds it, such as a tab in a small tab list, comes out looking as it did in the page.
+- **Board:** A copy of an element that holds a list, such as a section with its rows, now shows every row on the board, not the first row repeated.
+- **Checks:** A prop a component passes on to its root element, such as `onClick` or `tabIndex`, is no longer reported as a prop the component does not have.
+- **Lessons:** A kit compile no longer fills the log of fixes, so lessons can be found again.
 - **Editor:** In a narrow window, where Properties opens over the canvas, choosing a value from a list there no longer closes the panel. You can change one value after another without opening it again.
 - **Editor:** The style rows of an element whose class is a constant built from a list of classes, such as `['row', open && 'row--open'].filter(Boolean).join(' ')`, were all locked. A change now goes to the class every row has.
-- **Board:** Carrying an element that spreads props (`{...props}`) missed that it reads them. It now brings them along, or is refused with a note, instead of making a thing that cannot be drawn.
+- **Board:** Carrying an element that spreads props (`{...props}`) missed that it reads them. It now brings them along, or writes the props they gave in the page, instead of making a thing that cannot be drawn. Put back gives the spread back as it was written.
 - **Board:** Anything in a row that a helper function draws, such as a folder row with its icon, its count and its label, now carries out to the board. The copy keeps the icons and badges as code with what they need, and Put back gives the page back as it was.
 - **Board:** A selected element that cannot move inside its page, such as a row's label, now goes out to the board when you drag it past the page. A drag inside the page still moves the row it is in, so reordering rows is unchanged.
 - **Board:** The props of an element on the board, such as an avatar's colour, were locked whenever the page they were taken from was shown at tablet width or wider. They can now be changed in the panel, for every width.

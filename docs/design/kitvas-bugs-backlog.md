@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-08. Covers the 60 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 17 open, and 43 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-310` have no row yet. `KB-308` is fixed in code, not committed, and counts in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-09. Covers the 65 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 14 open, and 51 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-315` have no row yet. `KB-308` is fixed in code, not committed, and counts in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -40,7 +40,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 12 Full regression and release | 1 | 0 | | | 1 | |
 | **All** | **14** | **28** | **19** | **19** | **2** | **2** |
 
-The kind columns count every finding of the group, open and to confirm together (43). `KB-152`, `KB-153`, `KB-304` and `KB-310`, the 4 open ones outside the groups, make the 17 open of `kitvas-bugs.md`. `KB-098` is fixed and counts in neither column.
+The kind columns count every finding of the group, open and to confirm together (43). `KB-152`, `KB-153`, `KB-312`, `KB-313` and `KB-314`, the 5 open ones outside the groups, make part of the 14 open of `kitvas-bugs.md`. `KB-098` is fixed and counts in neither column.
 
 Findings that share a cause are counted once in the table above. C1 and C9 are fixed with their findings, and of C6 the part `KB-069b` stays in its open finding.
 
@@ -135,7 +135,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-044 | `ds/unknown-prop` holds back HTML attributes a root passes on | limitation | | part b (`role`) fixed in code (2026-12-08); parts a and c open |
+| KB-044 | `ds/unknown-prop` holds back HTML attributes a root passes on | limitation · to confirm | | fixed in code (2026-12-09): a rest prop of the root element is no unknown prop; not seen in the lab |
 | KB-060 | A kit cannot hold compound parts that exist only as members | limitation | | Primer, Radix Themes, Ark |
 | KB-088 | A written kit cannot take the source's icon package when it is not React | limitation | | reassess after the compiler |
 | KB-092 | A fragment cannot take a gap away | bug · to confirm | | fixed in code (2026-12-08): a component a fragment writes takes its gaps with it; not seen in the lab |
@@ -208,7 +208,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 
 | Id | Finding | Kind | Same cause | Notes |
 | --- | --- | --- | --- | --- |
-| KB-069 | An original cannot hold a state that only a DOM property sets | limitation | C6 (b) | part a: property-only states; part a fixed |
+| KB-069 | An original cannot hold a state that only a DOM property sets | limitation · to confirm | C6 (b) | fixed in code: part a, property-only states; part b (2026-12-09), `data-kv-focus-class`; not seen in the lab |
 | KB-085 | A prop mode with no example is never drawn | limitation · to confirm | | part a fixed by plan 38; part b fixed in code (2026-12-08, rule text W20), needs an eval case |
 | KB-097 | `kit verify` of a big `code` kit takes half an hour with no progress | architecture | | the speed project; part a fixed (plan 41: pages at once, progress line), left: less work per page; the shared sheet is not done (2026-12-08): a page's sheets are compiled per example, the gain is not measured, first measure on a big `code` kit |
 
@@ -261,8 +261,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-015 | No check sees sections whose content starts at different left edges | limitation · to confirm | fixed in code, not seen in the lab |
 | KB-016 | No check sees a word broken inside itself, or a squeezed table column | limitation · to confirm | two rules; fixed in code, not seen on its draft |
 | KB-020 | No check sees content through a gap under a sticky bar | limitation · to confirm | needs one scroll; fixed in code, not seen in the lab |
-| KB-059 | No rule notices sixty menu buttons all named "Options" | limitation | parts b, c: notes a learner should write; part a fixed |
-| KB-061 | A form the browser refuses to send passes every check | limitation | part b: a learner's note; part a fixed in code, not seen in the lab |
+| KB-059 | No rule notices sixty menu buttons all named "Options" | limitation · to confirm | all parts fixed; parts b, c have the eval case `learn/prop-notes`, the owner runs it |
+| KB-061 | A form the browser refuses to send passes every check | limitation · to confirm | part b has the eval case `learn/prop-notes`, the owner runs it; part a fixed in code, not seen in the lab |
 | KB-086 | A popup panel can paint under the fields after it | limitation · to confirm | part a fixed in code by plan 36; part b fixed in code (2026-12-08, rule text W11 allows `createPortal`); both wait for the lab |
 
 **Acceptance.**
