@@ -16,11 +16,12 @@ import {
   READ_SEGMENT,
   ROW_KEY,
   type RowEvidence,
+  readText,
   SLOT_NAME,
 } from '../../../src/shared/values/reads.ts';
 import { MAX_INLINE_TEXT } from '../../channel/edit-protocol.ts';
 import type { DragSource } from '../../channel/structure-protocol.ts';
-import { type ReadBounds, readCopy, readRow } from './copy-reads.ts';
+import { type ReadBounds, readAround, readCopy, readRow } from './copy-reads.ts';
 import { elementsWith } from './tree.ts';
 
 /** The copies the page chose (`select`'s `copies`): for each id, the places of its chosen ones. */
@@ -233,14 +234,28 @@ export const READ_BOUNDS: ReadBounds = {
 };
 
 /**
- * The values the pressed copy of a move had, which a carry out of the page sends: only a copy of
- * an element drawn more than once (`item`) has values of its own; `[]` for any other source.
+ * The values a carry out of the page sends for a move, at most `MAX_READS` with strings of at most
+ * `MAX_READ_TEXT` characters together: those of the pressed copy, which only a copy of an element
+ * drawn more than once (`item`) has of its own, then those of the props of each moved element's
+ * ancestors in its own file (`readAround`), each in what is left. `[]` for any other source.
  */
 export function readsOf(source: DragSource): CopyRead[] {
-  if (source.kind !== 'move' || source.item === undefined) return [];
+  if (source.kind !== 'move') return [];
   // A copy is of one element.
   const [id] = source.ids;
-  return id === undefined ? [] : readCopy(copyAt(id, source.item), READ_BOUNDS);
+  const reads: CopyRead[] =
+    id === undefined || source.item === undefined
+      ? []
+      : readCopy(copyAt(id, source.item), READ_BOUNDS);
+  for (const one of source.ids) {
+    const left = {
+      ...READ_BOUNDS,
+      reads: READ_BOUNDS.reads - reads.length,
+      text: READ_BOUNDS.text - readText(reads),
+    };
+    reads.push(...readAround(copyAt(one, source.item), left));
+  }
+  return reads;
 }
 
 /** The answer to `read-row`: the row copy `item` of `id` is in; `null` for none. */

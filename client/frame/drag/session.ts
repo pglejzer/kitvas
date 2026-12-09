@@ -71,7 +71,7 @@ export type SessionEnv = {
   view(): Box;
   /** What the pointer had down when it was last heard: its buttons and Alt, which copies. */
   down(): { buttons: number; alt: boolean };
-  /** The values the pressed copy of `source` had, which a carry's `out` sends (`readsOf`). */
+  /** What the pressed copy of `source` and its ancestors had, for a carry's `out` (`readsOf`). */
   reads(source: DragSource): CopyRead[];
   /** Runs `step` before the next paint: a carry tells at most one move a frame. */
   frame(step: () => void): void;
@@ -127,7 +127,7 @@ type State =
   | { kind: 'pressed'; press: Press; start: Point; origin: Point; add: boolean }
   | DragState
   | { kind: 'item'; source: ItemSource; away: DragSource }
-  | { kind: 'rect'; origin: Point; add: boolean };
+  | { kind: 'rect'; origin: Point; add: boolean; away?: DragSource };
 
 const IDLE: State = { kind: 'idle' };
 
@@ -237,7 +237,8 @@ export function createSession(env: SessionEnv): Session {
   /** The threshold is behind: the press becomes what `pressOf` said it would. */
   function start(press: Press, origin: Point, add: boolean): void {
     if (press.kind === 'rect') {
-      state = { kind: 'rect', origin, add };
+      const away = press.out && moveOf([press.out.id], press.out);
+      state = { kind: 'rect', origin, add, ...(away ? { away } : {}) };
       env.log?.step('rect');
       env.started(null);
       return;
@@ -284,7 +285,12 @@ export function createSession(env: SessionEnv): Session {
     const outside = distance(point, env.view()) > 0;
     // Past the view a press goes on as a move of what a carry takes, which the page may take out
     // (FX4): a list item's copy, or the selected element that cannot move.
-    if ((state.kind === 'item' || state.kind === 'drag') && state.away && outside) {
+    if (
+      (state.kind === 'item' || state.kind === 'drag' || state.kind === 'rect') &&
+      state.away &&
+      outside
+    ) {
+      if (state.kind === 'rect') env.outline(null, []);
       state = { kind: 'drag', source: state.away, own: true, out: null, home: state };
       env.log?.step('drag');
     }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { literalize, literalText, restoreReads } from '../../../src/edit/domain/carry/literals.ts';
 import { readNeeds } from '../../../src/edit/domain/carry/reads.ts';
-import type { ReadValue, Recorded } from '../../../src/shared/index.ts';
+import { isReadValue, type ReadValue, type Recorded } from '../../../src/shared/index.ts';
 import { KIT, ROW, ROW_BADGE, SEATS, spanOf } from './sections.ts';
 
 type Read = { at: number; slot: string | number; value: ReadValue };
@@ -274,13 +274,15 @@ test('an element is written only when its name resolves: an import, the kit, a d
   assert.equal(restoreReads(made.source, made.replaced), LEAF);
 });
 
-const SPREAD = '<Badge {...p} label={member.name} />';
-const SPREAD_ROW = ROW.replace(ROW_BADGE, () => SPREAD);
+/** `element` put in the row in place of its badge, with the reads at its `<`. */
+function inRow(element: string, values: { slot: string | number; value: ReadValue }[]) {
+  const text = ROW.replace(ROW_BADGE, () => element);
+  const at = text.indexOf(element);
+  return { text, reads: values.map((one) => ({ at, ...one })) };
+}
 
-test('a spread is no place: it is left as written, and what the copy reads is refused as scope', () => {
-  const at = SPREAD_ROW.indexOf('<Badge');
-  const made = literal(SPREAD_ROW, SPREAD, [{ at, slot: 'label', value: 'Nadia Petrova' }]);
-  assert.equal(made.source, '<Badge {...p} label="Nadia Petrova" />');
+/** `readNeeds` of what `literalize` made: it must not refuse. */
+function needsOf(made: { text: string; span: { start: number; end: number } }) {
   const needs = readNeeds({
     text: made.text,
     span: made.span,
@@ -288,7 +290,126 @@ test('a spread is no place: it is left as written, and what the copy reads is re
     kitNames: KIT,
     drawnWith: [],
   });
-  assert.deepEqual(needs, { refused: 'scope' });
+  assert.ok(!('refused' in needs), JSON.stringify(needs));
+  return needs;
+}
+
+/** A ternary whose one branch is a long string: the expression is far past 2000 characters. */
+const WIDE = `<Badge label={p.dense ? '${'a quiet note '.repeat(240)}' : member.name} />`;
+
+// Failed while an expression longer than 2000 characters refused the carry as scope.
+test('an expression of 3000 characters is written as its value and given back by Put back', () => {
+  const expression = WIDE.slice(WIDE.indexOf('{'), WIDE.lastIndexOf('}') + 1);
+  assert.ok(expression.length > 3000);
+  const { text, reads } = inRow(WIDE, [{ slot: 'label', value: 'Nadia Petrova' }]);
+  const made = literal(text, WIDE, reads);
+  assert.equal(made.source, '<Badge label="Nadia Petrova" />');
+  assert.deepEqual(made.replaced, [
+    { element: 0, slot: 'label', expression, value: 'Nadia Petrova' },
+  ]);
+  needsOf(made);
+  assert.equal(restoreReads(made.source, made.replaced), WIDE);
+});
+
+const SPREAD = '<Badge {...p} label={member.name} />';
+
+// Failed while a spread was no place: it stayed as written, and the copy was refused as scope.
+test('a spread that reads a prop is written as the props the page drew, and Put back gives it back', () => {
+  const { text, reads } = inRow(SPREAD, [
+    { slot: 'label', value: 'Nadia Petrova' },
+    { slot: 'size', value: 24 },
+  ]);
+  const made = literal(text, SPREAD, reads);
+  // The label is written after the spread, so it wins there and is not the spread's.
+  assert.equal(made.source, '<Badge {...{"size": 24}} label="Nadia Petrova" />');
+  const spread: Recorded = {
+    element: 0,
+    slot: '...0',
+    expression: '{...p}',
+    value: { fields: { size: 24 } },
+  };
+  assert.deepEqual(
+    made.replaced.find((one) => one.slot === '...0'),
+    spread,
+  );
+  assert.equal(made.replaced.length, 2);
+  needsOf(made);
+  assert.equal(restoreReads(made.source, made.replaced), SPREAD);
+});
+
+test('two spreads on one tag: the last takes what the page drew, the first is empty, both come back', () => {
+  const two = '<Badge {...p} tone="calm" {...member} />';
+  const { text, reads } = inRow(two, [
+    { slot: 'label', value: 'Nadia Petrova' },
+    { slot: 'size', value: 24 },
+    { slot: 'tone', value: 'calm' },
+  ]);
+  const made = literal(text, two, reads);
+  // The tone is written before the last spread, so what the page drew of it came from there.
+  assert.equal(
+    made.source,
+    '<Badge {...{}} tone="calm" {...{"label": "Nadia Petrova", "size": 24, "tone": "calm"}} />',
+  );
+  const recorded: Recorded[] = [
+    { element: 0, slot: '...0', expression: '{...p}', value: { fields: {} } },
+    {
+      element: 0,
+      slot: '...1',
+      expression: '{...member}',
+      value: { fields: { label: 'Nadia Petrova', size: 24, tone: 'calm' } },
+    },
+  ];
+  assert.deepEqual(made.replaced, recorded);
+  needsOf(made);
+  assert.equal(restoreReads(made.source, made.replaced), two);
+});
+
+test('a spread whose names come along stays as written and is not recorded', () => {
+  const own = '<Badge {...LOOK} label={member.name} />';
+  const text = ROW.replace(ROW_BADGE, () => own).replace(
+    "const TONE = 'calm';",
+    () => "const TONE = 'calm';\nconst LOOK = { size: 24 };",
+  );
+  const at = text.indexOf(own);
+  const made = literal(text, own, [
+    { at, slot: 'label', value: 'Nadia Petrova' },
+    { at, slot: 'size', value: 24 },
+  ]);
+  assert.equal(made.source, '<Badge {...LOOK} label="Nadia Petrova" />');
+  assert.deepEqual(made.replaced, [
+    { element: 0, slot: 'label', expression: '{member.name}', value: 'Nadia Petrova' },
+  ]);
+  assert.deepEqual(
+    needsOf(made).module.map((piece) => piece.text),
+    ['const LOOK = { size: 24 };'],
+  );
+});
+
+test('a spread that reads a prop, with no reads, is an empty object and never refused', () => {
+  const { text } = inRow(SPREAD, []);
+  const made = literal(text, SPREAD, []);
+  assert.equal(made.source, '<Badge {...{}} label={null} />');
+  needsOf(made);
+  assert.equal(restoreReads(made.source, made.replaced), SPREAD);
+});
+
+test('a spread of more props than one value may hold records what fits, so the board still reads it', () => {
+  const props = Array.from({ length: 70 }, (_, index) => ({ slot: `f${index}`, value: 'x' }));
+  const { text, reads } = inRow(SPREAD, props);
+  const made = literal(text, SPREAD, reads);
+  const spread = made.replaced.find((one) => one.slot === '...0');
+  assert.ok(spread !== undefined && isReadValue(spread.value), JSON.stringify(spread?.value));
+  assert.equal(restoreReads(made.source, made.replaced), SPREAD);
+});
+
+// Pins the producer to what the board and Put back now hold: more places than the frame's reads.
+test('more than 400 places in one element are all recorded and all given back', () => {
+  const many = `<ul>${'<li>{p.total}</li>'.repeat(401)}</ul>`;
+  const { text } = inRow(many, []);
+  const made = literal(text, many, []);
+  assert.equal(made.source, `<ul>${'<li>{null}</li>'.repeat(401)}</ul>`);
+  assert.equal(made.replaced.length, 401);
+  assert.equal(restoreReads(made.source, made.replaced), many);
 });
 
 const TEAM_BADGE = '<Badge label={m.name} max={LIMIT} title={caption} />';
@@ -322,6 +443,56 @@ test('names that come along are left as written: a `.map` item with its path, a 
   assert.equal(made.source, TEAM_BADGE);
   assert.equal(made.text, TEAM);
   assert.deepEqual(made.replaced, []);
+});
+
+const CREW_LIST = [
+  '<ul>',
+  '              {group.members.map((member) => (',
+  '                <li key={member}>{member}</li>',
+  '              ))}',
+  '            </ul>',
+].join('\n');
+const CREW_ROOT = [
+  '<section className="crew">',
+  '        {GROUPS.map((group) => (',
+  '          <div key={group.name}>',
+  '            <Text>{group.name}</Text>',
+  `            ${CREW_LIST}`,
+  '          </div>',
+  '        ))}',
+  '      </section>',
+].join('\n');
+/** A section whose root draws a list inside a list of a module const. */
+const CREW = [
+  "import { Text } from '@kit';",
+  '',
+  "const GROUPS = [{ name: 'North', members: ['Ida', 'Ole'] }, { name: 'South', members: ['Una'] }];",
+  '',
+  'export function Crew() {',
+  '  return (',
+  `    ${CREW_ROOT}`,
+  '  );',
+  '}',
+  '',
+].join('\n');
+
+// Failed while a name a callback inside the copy binds was taken for a place: `{null}` or the
+// first row's value in every row.
+test('a list inside the copied element stays a list: what its callbacks bind is no place, with reads or none', () => {
+  const reads: Read[] = [
+    { at: CREW.indexOf('<div'), slot: 'key', value: 'North' },
+    { at: CREW.indexOf('<ul>'), slot: 0, value: null },
+  ];
+  for (const given of [[], reads]) {
+    const made = literal(CREW, CREW_ROOT, given);
+    assert.equal(made.source, CREW_ROOT);
+    assert.deepEqual(made.replaced, []);
+  }
+  // The other half of the rule: a list whose item comes from a list around the copy is a place.
+  const inner = literal(CREW, CREW_LIST, []);
+  assert.equal(inner.source, '<ul>\n              {null}\n            </ul>');
+  assert.equal(inner.replaced.length, 1);
+  assert.equal(restoreReads(inner.source, inner.replaced), CREW_LIST);
 });
 
 const FLAG = '<Text>{p.dense && <b>{member.name}</b>}</Text>';

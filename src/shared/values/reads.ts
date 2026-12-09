@@ -41,8 +41,19 @@ export type RowEvidence = { key: string; read: string[]; caller: string };
 /** At most this many values one carry sends; the frame drops the rest. */
 export const MAX_READS = 400;
 
-/** A longer string is not read: it is left out, so a place that needs it is written as `null`. */
-export const MAX_READ_TEXT = 500;
+/**
+ * The longest expression a detached copy remembers: as long as the source an op carries
+ * (`MAX_SOURCE`), since a recorded expression is a part of one, and the records of one copy are
+ * disjoint parts of it, so this bounds their count too.
+ */
+export const MAX_EXPRESSION = 20_000;
+
+/**
+ * The characters of all the strings one carry reads, together: a read becomes code in the thing's
+ * source, so as much as that source may hold. A string longer than what is left is not read: it
+ * is left out, so a place that needs it is written as `null`.
+ */
+export const MAX_READ_TEXT = MAX_EXPRESSION;
 
 /** A list, an object or an element may stand at most this deep inside one value. */
 export const MAX_READ_DEPTH = 4;
@@ -53,11 +64,11 @@ export const MAX_READ_PARTS = 60;
 /** The highest index of a child a read may name. */
 export const MAX_CHILD_SLOT = 200;
 
-/** The longest expression a detached copy remembers. */
-export const MAX_EXPRESSION = 2000;
-
 /** The name of a prop a read may name. */
 export const SLOT_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
+
+/** The slot a detached copy records for a spread of its tag: `...` and the spread's index. */
+export const SPREAD_SLOT = /^\.\.\.\d{1,2}$/;
 
 /** A row's key a class may be named by. */
 export const ROW_KEY = /^[A-Za-z0-9_-]{1,64}$/;
@@ -67,6 +78,23 @@ export const READ_SEGMENT = /^[A-Za-z_$][\w$]{0,63}$/;
 
 /** At most this many property names in a row's `read` chain. */
 export const MAX_READ_SEGMENTS = 4;
+
+/**
+ * The characters of the strings the values of `reads` hold, at any depth: what counts against
+ * `MAX_READ_TEXT`. It uses nothing outside itself, so the carry sweep hands it to a browser.
+ */
+export function readText(reads: readonly { value: ReadValue }[]): number {
+  const of = (value: ReadValue): number => {
+    if (typeof value === 'string') return value.length;
+    if (value === null || typeof value !== 'object') return 0;
+    const all = (items: ReadValue[]): number =>
+      items.reduce<number>((sum, one) => sum + of(one), 0);
+    if (Array.isArray(value)) return all(value);
+    if ('fields' in value) return all(Object.values(value.fields));
+    return all(Object.values(value.props)) + all(value.children);
+  };
+  return reads.reduce((sum, read) => sum + of(read.value), 0);
+}
 
 /** Whether `value` is a read value within every bound, with nothing else in it. */
 export function isReadValue(value: unknown): value is ReadValue {

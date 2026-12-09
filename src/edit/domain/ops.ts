@@ -25,6 +25,7 @@ import {
   type ReadValue,
   ROW_KEY,
   SLOT_NAME,
+  SPREAD_SLOT,
   THING_NAME,
   type Zod,
   z,
@@ -139,9 +140,12 @@ const ReadSchema = z.strictObject({
   slot: SlotSchema,
   value: ReadValueSchema,
 });
+/** The values of drawn copies' places, by the ids of their elements. */
+const ReadsSchema = z.array(ReadSchema).max(MAX_READS);
+/** A literal a detached copy holds: at a slot of a read, or at a spread of its tag. */
 const RecordedSchema = z.strictObject({
   element: z.number().int().min(0).max(MAX_SOURCE),
-  slot: SlotSchema,
+  slot: z.union([SlotSchema, z.string().regex(SPREAD_SLOT)]),
   expression: z.string().min(1).max(MAX_EXPRESSION),
   value: ReadValueSchema,
 });
@@ -247,6 +251,8 @@ export const EditOpSchema = z.discriminatedUnion('op', [
    * that renders it, its entry comes back at that place. `gap` (Put back, plan 31): the
    * whitespace the element left with, written again on its side of the element at the place.
    * `imported` (Put back): the names the kit import held there, where a name comes back.
+   * `around` (into a thing, plan 47): the values the copy the person pressed had in its ancestors'
+   * places, for those of the skeleton it stands in that read a name the thing cannot bind.
    */
   z.strictObject({
     op: z.literal('moveElement'),
@@ -256,6 +262,7 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     path: PathSchema.optional(),
     gap: GapSchema.optional(),
     imported: ImportedSchema.optional(),
+    around: ReadsSchema.optional(),
   }),
   /** `source`: one element or one fragment, as JSX; it may name kit components and literals. */
   z.strictObject({
@@ -273,9 +280,9 @@ export const EditOpSchema = z.discriminatedUnion('op', [
      * target cannot bind is written as the value `reads` give for it, and the thing the copy goes
      * into remembers them (`Thing.origin`).
      */
-    detached: z
-      .strictObject({ of: ElementIdSchema, reads: z.array(ReadSchema).max(MAX_READS) })
-      .optional(),
+    detached: z.strictObject({ of: ElementIdSchema, reads: ReadsSchema }).optional(),
+    /** As `moveElement`'s: the reads of the original's ancestors. */
+    around: ReadsSchema.optional(),
   }),
   z.strictObject({ op: z.literal('removeElement'), ...target, ...seen }),
   /**
@@ -307,7 +314,7 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     ...target,
     source: SourceSchema,
     ...seen,
-    restore: z.array(RecordedSchema).max(MAX_READS).optional(),
+    restore: z.array(RecordedSchema).max(MAX_EXPRESSION).optional(),
   }),
   /** The element as it was when the session started (the previous version), via the rename log. */
   z.strictObject({ op: z.literal('resetElement'), ...target, ...seen }),

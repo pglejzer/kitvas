@@ -64,6 +64,8 @@ export type Thing = {
   variant?: { request: string; index: number };
   /** A detached copy: the element it was copied from, and the literals it holds in place of what that read. */
   origin?: { id: string; reads: Recorded[] };
+  /** The id of the element it holds when it stands that element in its ancestors (plan 47). */
+  held?: string;
   fit?: true;
 };
 
@@ -111,12 +113,14 @@ export function thingOf({
   home,
   variant,
   origin,
+  held,
   fit,
   ...thing
-}: Omit<Thing, 'home' | 'variant' | 'origin' | 'fit'> & {
+}: Omit<Thing, 'home' | 'variant' | 'origin' | 'held' | 'fit'> & {
   home?: Parameters<typeof thingHome>[0] | undefined;
   variant?: Thing['variant'] | undefined;
   origin?: Thing['origin'] | undefined;
+  held?: string | undefined;
   fit?: true | undefined;
 }): Thing {
   return {
@@ -124,6 +128,7 @@ export function thingOf({
     ...(home === undefined ? {} : { home: thingHome(home) }),
     ...(variant === undefined ? {} : { variant }),
     ...(origin === undefined ? {} : { origin }),
+    ...(held === undefined ? {} : { held }),
     ...(fit === undefined ? {} : { fit }),
   };
 }

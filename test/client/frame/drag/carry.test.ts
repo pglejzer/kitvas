@@ -434,6 +434,33 @@ test('a move press with `out` goes past the view as a move of that element, and 
   assert.deepEqual(b.posted.at(-1), drop);
 });
 
+// Failed while a rectangle had no `out`: past the view it stayed a rectangle.
+test('a rectangle press with `out` goes past the view as a carry of that element, and back it is the rectangle again', () => {
+  const b = bench();
+  b.session.press({ kind: 'rect', out: OUT }, at(100, 100), false);
+  b.session.move(at(100, 120));
+  assert.deepEqual(b.posted, []);
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted, [{ ...carry('out', -20, 120), source: CELL_COPY }]);
+  assert.equal(b.session.out(), true);
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: CELL_COPY });
+  assert.equal(b.session.out(), false);
+  // Back in the page it draws the rectangle: a further move carries nothing.
+  const count = b.posted.length;
+  b.session.move(at(60, 70));
+  assert.equal(b.posted.length, count);
+});
+
+test('a rectangle press with no `out` stays a rectangle past the view', () => {
+  const b = bench();
+  b.session.press({ kind: 'rect' }, at(100, 100), false);
+  b.session.move(at(100, 120));
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted, []);
+  assert.equal(b.session.out(), false);
+});
+
 test('a move of one copy carries that copy; one of an element in no list names none', () => {
   const b = bench();
   const copy: Press = { kind: 'move', ids: [PLAN], pick: { id: PLAN, item: 1, path: [1] } };

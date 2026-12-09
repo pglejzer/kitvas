@@ -152,17 +152,54 @@ test('an origin reads back with its literals, and a bad one is unreadable', () =
     { id: origin.id },
     { ...origin, reads: [{ ...read, element: -1 }] },
     { ...origin, reads: [{ ...read, slot: 'a b' }] },
+    { ...origin, reads: [{ ...read, slot: '...abc' }] },
     { ...origin, reads: [{ ...read, expression: '' }] },
     { ...origin, reads: [{ ...read, expression: 'x'.repeat(MAX_EXPRESSION + 1) }] },
     { ...origin, reads: [{ ...read, value: 'x'.repeat(MAX_READ_TEXT + 1) }] },
     { ...origin, reads: [{ ...read, value: Number.POSITIVE_INFINITY }] },
     { ...origin, reads: [{ ...read, value: {} }] },
-    { ...origin, reads: Array.from({ length: MAX_READS + 1 }, () => read) },
+    { ...origin, reads: Array.from({ length: MAX_EXPRESSION + 1 }, () => read) },
   ]) {
     const where = JSON.stringify(bad).slice(0, 80);
     const things = [{ ...QUOTE, origin: bad }];
     assert.deepEqual(readBoard({ schemaVersion: 1, things }), EMPTY_BOARD, where);
   }
+});
+
+// Failed while the board held at most 2000 characters of an expression and 400 literals, fewer
+// than a carry writes: a board file over them read as the empty board.
+test('an origin holds what a carry writes: a long expression, a spread, more literals than the frame reads', () => {
+  const read = { element: 0, slot: 'size', expression: 'dense ? 24 : 32', value: 24 };
+  const id = 'sections/Roster:section/ul/li';
+  const long = { ...read, expression: `{${'x'.repeat(3000)}}` };
+  const spread = { ...read, slot: '...0', expression: '{...p}', value: { fields: { size: 24 } } };
+  const many = Array.from({ length: MAX_READS + 1 }, () => read);
+  for (const reads of [[long], [spread], many]) {
+    const copied: Thing = { ...QUOTE, origin: { id, reads } };
+    const where = JSON.stringify(reads).slice(0, 80);
+    assert.deepEqual(readBoard({ schemaVersion: 1, things: [copied] }).things, [copied], where);
+  }
+});
+
+test('a held element reads back, and an empty or overlong one is unreadable', () => {
+  const standing: Thing = { ...QUOTE, held: 'board/Quote:div/Shelf/Badge' };
+  assert.deepEqual(readBoard({ schemaVersion: 1, things: [standing] }).things, [standing]);
+  assert.deepEqual(parseBoard(boardText({ schemaVersion: 1, things: [standing] })).things, [
+    standing,
+  ]);
+  for (const held of ['', 'x'.repeat(201), 3]) {
+    const things = [{ ...QUOTE, held }];
+    assert.deepEqual(readBoard({ schemaVersion: 1, things }), EMPTY_BOARD, String(held));
+  }
+});
+
+test('renameHomes maps the held element as it maps a home anchor', () => {
+  const standing: Thing = { ...QUOTE, held: 'board/Quote:div/Shelf/Badge' };
+  const board: Board = { schemaVersion: 1, things: [standing] };
+  assert.deepEqual(
+    renameHomes(board, { 'board/Quote:div/Shelf/Badge': 'board/Quote:div/Shelf/Badge.2' })?.things,
+    [{ ...standing, held: 'board/Quote:div/Shelf/Badge.2' }],
+  );
 });
 
 test('renameHomes maps a home anchor and an origin id, and is null when neither is renamed', () => {

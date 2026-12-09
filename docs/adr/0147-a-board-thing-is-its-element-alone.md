@@ -1,6 +1,6 @@
 # 0147. A board thing is its element alone
 
-Date: 2026-12-08. Status: accepted, changed in part by ADR 0149. Owner decision; adds to ADR 0098 (how a thing's frame is shown).
+Date: 2026-12-08. Status: accepted, changed in part by ADR 0150. ADR 0149 changed it in part before. Owner decision; adds to ADR 0098 (how a thing's frame is shown).
 
 ## Context
 

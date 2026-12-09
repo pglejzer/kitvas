@@ -64,6 +64,15 @@ test("thingAddress adds thing, box and fit and keeps the channel's hash", () => 
   assert.equal(thingAddress(FRAME, 'short', card), undefined, 'a bad channel');
 });
 
+test('held is in the address when the thing has one', () => {
+  const held = 'board/Shelf1:div/Shelf/p';
+  const address = thingAddress(FRAME, CHANNEL, { name: 'Shelf1', box: 320, held }) ?? '';
+  assert.equal(new URL(address).searchParams.get('held'), held);
+  assert.ok(address.endsWith(`#kitvas=${CHANNEL}&studio=5173`));
+  const plain = thingAddress(FRAME, CHANNEL, { name: 'Shelf1', box: 320 }) ?? '';
+  assert.equal(new URL(plain).searchParams.has('held'), false);
+});
+
 test('a card and a thing are framed from a lead card that was loaded again at a scroll', () => {
   // A frame the editor loads again keeps its scroll in its hash (`frameHash`).
   const scrolled = `${FRAME}&scroll=0,240`;

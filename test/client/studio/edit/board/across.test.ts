@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  boundOf,
   carriedAs,
   homeList,
   homeOf,
   inOps,
+  isFixed,
   outOps,
   putBackOps,
   readsUnder,
@@ -109,9 +109,10 @@ test('homeOf: after the sibling before, else before the one after, else first in
   assert.equal(homeOf('nothing', structure), null);
 });
 
-test('boundOf: a part of a table or of a drawing cannot lie on the board alone', () => {
+test('a part of a table goes out as a thing like any other', () => {
   const TABLE = `${ROOT}/table`;
-  const SVG = `${ROOT}/svg`;
+  const CELL = `${TABLE}/tbody/tr/td`;
+  const SHAPE = `${ROOT}/svg/g/polygon`;
   const parts = {
     ...structure,
     elements: [
@@ -119,18 +120,42 @@ test('boundOf: a part of a table or of a drawing cannot lie on the board alone',
       entry(TABLE, ROOT, { tag: 'table' }),
       entry(`${TABLE}/tbody`, TABLE, { tag: 'tbody' }),
       entry(`${TABLE}/tbody/tr`, `${TABLE}/tbody`, { tag: 'tr' }),
-      entry(`${TABLE}/tbody/tr/td`, `${TABLE}/tbody/tr`, { tag: 'td' }),
-      entry(`${TABLE}/tbody/tr/td/span`, `${TABLE}/tbody/tr/td`, { tag: 'span' }),
-      entry(SVG, ROOT, { tag: 'svg' }),
-      entry(`${SVG}/g`, SVG, { tag: 'g' }),
-      entry(`${SVG}/g/polygon`, `${SVG}/g`, { tag: 'polygon' }),
+      entry(CELL, `${TABLE}/tbody/tr`, { tag: 'td' }),
+      entry(`${CELL}.2`, `${TABLE}/tbody/tr`, { tag: 'td' }),
+      entry(`${ROOT}/svg`, ROOT, { tag: 'svg' }),
+      entry(`${ROOT}/svg/g`, `${ROOT}/svg`, { tag: 'g' }),
+      entry(SHAPE, `${ROOT}/svg/g`, { tag: 'polygon' }),
     ],
   } as unknown as Structure;
-  assert.equal(boundOf([`${TABLE}/tbody/tr`], parts), 'table');
-  assert.equal(boundOf([`${ROOT}/p`, `${TABLE}/tbody/tr/td`], parts), 'table');
-  assert.equal(boundOf([`${SVG}/g/polygon`], parts), 'drawing');
-  // The whole table, the whole drawing and what a cell holds go as any element.
-  assert.equal(boundOf([TABLE, SVG, `${TABLE}/tbody/tr/td/span`, `${ROOT}/p`], parts), null);
+  const [cell] = thingsOut({
+    ids: [CELL],
+    boxes: [{ x: 0, y: 0, width: 80, height: 24 }],
+    at: { x: 40, y: 60 },
+    card: 1280,
+    copy: false,
+    path: undefined,
+    structure: parts,
+    taken: [],
+    placeAt: (point) => point,
+  });
+  assert.deepEqual(cell?.home, { anchor: `${CELL}.2`, place: 'before' });
+  const cut: Thing = { ...thing, name: 'Td1' };
+  assert.deepEqual(outOps([CELL], [cut], false, new Map(), undefined), [
+    { op: 'addThing', name: 'Td1', x: 10, y: 20, box: 320, card: 1280 },
+    { op: 'moveElement', id: CELL, anchor: 'board/Td1:div', place: 'first' },
+  ]);
+  // A shape of a drawing, and the cell, can move: neither is fixed.
+  assert.equal(isFixed(CELL, parts), false);
+  assert.equal(isFixed(SHAPE, parts), false);
+});
+
+test('isFixed: an element the server cannot move, which the structure says why', () => {
+  const stuck = {
+    ...structure,
+    elements: [...structure.elements, entry(`${ROOT}/b`, ROOT, { movable: 'in-expression' })],
+  } as unknown as Structure;
+  assert.equal(isFixed(`${ROOT}/b`, stuck), true);
+  assert.equal(isFixed(`${ROOT}/p`, stuck), false);
 });
 
 test("homeOf: a `.map`'s row or a condition's branch beside it is no place to stand by", () => {
@@ -237,7 +262,8 @@ test('outOps: a copy with values of its own goes detached from its original; wit
   const sources = new Map([[badge, { source: '<Badge text={label} />', file }]]);
   const reads = [{ id: badge, slot: 'text', value: 'Ada' }];
   const things = [{ ...thing, name: 'Badge1' }];
-  const [, insert] = outOps([badge], things, true, sources, undefined, new Map([[badge, reads]]));
+  const kept = new Map([[badge, { detached: reads, around: [] }]]);
+  const [, insert] = outOps([badge], things, true, sources, undefined, kept);
   assert.deepEqual(insert, {
     op: 'insertElement',
     anchor: 'board/Badge1:div',
@@ -248,14 +274,75 @@ test('outOps: a copy with values of its own goes detached from its original; wit
   });
   const plain = outOps([badge], things, true, sources, undefined);
   assert.deepEqual(outOps([badge], things, true, sources, undefined, new Map()), plain);
-  assert.deepEqual(
-    outOps([badge], things, true, sources, undefined, new Map([[badge, []]])),
-    plain,
-  );
-  assert.ok(plain.every((op) => !('detached' in op)));
-  // A move is a move, whatever was read.
-  const moved = outOps([badge], things, false, new Map(), undefined, new Map([[badge, reads]]));
+  assert.ok(plain.every((op) => !('detached' in op) && !('around' in op)));
+  // A move is a move, whatever its own values were.
+  const moved = outOps([badge], things, false, new Map(), undefined, kept);
   assert.deepEqual(moved, outOps([badge], things, false, new Map(), undefined));
+});
+
+test('a fixed element is sent as a copy that keeps its origin', () => {
+  const b = `${ROOT}/b`;
+  const stuck = {
+    ...structure,
+    elements: [...structure.elements, entry(b, ROOT, { movable: 'in-expression' })],
+  } as unknown as Structure;
+  const sources = new Map([[b, { source: '<b>Hi</b>', file: 'src/tsx/sections/Hero.tsx' }]]);
+  const reads = readsUnder([b], [], stuck);
+  assert.deepEqual([...reads], [[b, { detached: [], around: [] }]]);
+  const [, insert] = outOps([b], [thing], true, sources, undefined, reads);
+  assert.deepEqual(insert, {
+    op: 'insertElement',
+    anchor: 'board/Button1:div',
+    place: 'first',
+    source: '<b>Hi</b>',
+    from: 'src/tsx/sections/Hero.tsx',
+    detached: { of: b, reads: [] },
+  });
+});
+
+test('an element that can move, with no reads, stays a plain copy', () => {
+  const p = `${ROOT}/p`;
+  const sources = new Map([[p, { source: '<p>Hi</p>', file: 'src/tsx/sections/Hero.tsx' }]]);
+  const reads = readsUnder([p], [], structure);
+  assert.deepEqual([...reads], [[p, { around: [] }]]);
+  assert.deepEqual(
+    outOps([p], [thing], true, sources, undefined, reads),
+    outOps([p], [thing], true, sources, undefined),
+  );
+});
+
+test("reads of ancestors go to around, the subtree's to detached", () => {
+  const a = `${ROOT}/div/a`;
+  const reads = [
+    { id: `${ROOT}/div`, slot: 'tone', value: 'muted' },
+    { id: ROOT, slot: 'size', value: 'small' },
+    { id: a, slot: 'href', value: '/a' },
+    // A sibling of the carried element, and another file's element: neither.
+    { id: `${ROOT}/h1`, slot: 0, value: 'Head' },
+    { id: 'sections/Other:div/b', slot: 0, value: 'other file' },
+  ];
+  const under = readsUnder([a], reads, structure);
+  const around = [
+    { id: `${ROOT}/div`, slot: 'tone', value: 'muted' },
+    { id: ROOT, slot: 'size', value: 'small' },
+  ];
+  const own = [{ id: a, slot: 'href', value: '/a' }];
+  assert.deepEqual([...under], [[a, { detached: own, around }]]);
+  const anchor = 'board/Button1:div';
+  const [, moved] = outOps([a], [thing], false, new Map(), undefined, under);
+  assert.deepEqual(moved, { op: 'moveElement', id: a, anchor, place: 'first', around });
+  const file = 'src/tsx/sections/Hero.tsx';
+  const sources = new Map([[a, { source: '<a href={href} />', file }]]);
+  const [, copied] = outOps([a], [thing], true, sources, undefined, under);
+  assert.deepEqual(copied, {
+    op: 'insertElement',
+    anchor,
+    place: 'first',
+    source: '<a href={href} />',
+    from: file,
+    detached: { of: a, reads: own },
+    around,
+  });
 });
 
 test('readsUnder: each carried element keeps the values of itself and of what is inside it', () => {
@@ -275,16 +362,18 @@ test('readsUnder: each carried element keeps the values of itself and of what is
     [
       [
         `${ROOT}/div`,
-        [
-          { id: `${ROOT}/div/a`, slot: 'href', value: '/a' },
-          { id: `${ROOT}/div`, slot: 'hidden', value: false },
-        ],
+        {
+          detached: [
+            { id: `${ROOT}/div/a`, slot: 'href', value: '/a' },
+            { id: `${ROOT}/div`, slot: 'hidden', value: false },
+          ],
+          around: [],
+        },
       ],
-      [p, [{ id: p, slot: 'title', value: 'Hi' }]],
-      ['board/Button1:div/p', [{ id: span, slot: 0, value: 'in' }]],
+      [p, { detached: [{ id: p, slot: 'title', value: 'Hi' }], around: [] }],
+      ['board/Button1:div/p', { detached: [{ id: span, slot: 0, value: 'in' }], around: [] }],
     ],
   );
-  assert.deepEqual([...readsUnder([p], [], structure)], [[p, []]]);
 });
 
 test('inOps: a move takes the thing away when its elements were every child of its root', () => {
@@ -346,6 +435,43 @@ test('putBackOps sends the copy its home names, with the thing going away', () =
   assert.deepEqual(putBackOps(back, id, board), [
     { op: 'moveElement', id, anchor: LINK, place: 'after', path: [2] },
     { op: 'removeThing', name: 'Link1' },
+  ]);
+});
+
+test('Put back of a thing with held moves the held element home and removes the thing', () => {
+  // `<div><Shelf size="small"><p /></Shelf></div>`: the thing stands its `p` in its ancestor.
+  const root = 'board/Shelf1:div';
+  const shelf = `${root}/Shelf`;
+  const held = `${shelf}/p`;
+  const stood = {
+    ...structure,
+    elements: [
+      ...structure.elements,
+      entry(root, null, { returned: true }),
+      entry(shelf, root, { component: 'Shelf' }),
+      entry(held, shelf, { tag: 'p' }),
+    ],
+  } as unknown as Structure;
+  const home = { anchor: `${ROOT}/h1`, place: 'after' } as const;
+  const back: Thing = { ...thing, name: 'Shelf1', home, held };
+  assert.deepEqual(putBackOps(back, held, stood), [
+    { op: 'moveElement', id: held, ...home },
+    { op: 'removeThing', name: 'Shelf1' },
+  ]);
+  // The skeleton holds another element beside the held one: the thing stays on the board.
+  const more = {
+    ...stood,
+    elements: [...stood.elements, entry(`${shelf}/a`, shelf, { tag: 'a' })],
+  } as unknown as Structure;
+  assert.deepEqual(putBackOps(back, held, more), [{ op: 'moveElement', id: held, ...home }]);
+  // A prop's element is part of the ancestor's tag the skeleton keeps, not something held beside.
+  const prop = {
+    ...stood,
+    elements: [...stood.elements, entry(`${shelf}/Button`, shelf, { root: 'slot' })],
+  } as unknown as Structure;
+  assert.deepEqual(putBackOps(back, held, prop), [
+    { op: 'moveElement', id: held, ...home },
+    { op: 'removeThing', name: 'Shelf1' },
   ]);
 });
 

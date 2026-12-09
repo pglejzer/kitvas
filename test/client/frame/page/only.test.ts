@@ -96,15 +96,18 @@ function page(): Page {
   return { doc, sheets, scroll };
 }
 
+/** The selector of the element that carries `id`. */
+const at = (id: string): string => `[data-ks="${id}"]`;
+
 test('everything is hidden but the elements and what is inside them, the page paints no ground', () => {
-  const a = `[data-ks="${CARD}"]`;
-  const b = `[data-ks="${NEXT}"]`;
+  const a = at(CARD);
+  const b = at(NEXT);
   assert.equal(
-    onlyCss([CARD]),
+    onlyCss([a]),
     `html, body{background:transparent!important}body *:not(${a}, ${a} *){visibility:hidden!important}${a}{visibility:visible!important}`,
   );
   assert.equal(
-    onlyCss([CARD, NEXT]),
+    onlyCss([a, b]),
     `html, body{background:transparent!important}body *:not(${a}, ${b}, ${a} *, ${b} *){visibility:hidden!important}${a}, ${b}{visibility:visible!important}`,
   );
 });
@@ -118,7 +121,7 @@ test('`only` with an id shows that element alone at the top left and answers its
   });
   assert.deepEqual(p.scroll, { left: 40, top: 900 });
   assert.equal(p.sheets.length, 1);
-  assert.equal(p.sheets[0]?.textContent, onlyCss([CARD]));
+  assert.equal(p.sheets[0]?.textContent, onlyCss([at(CARD)]));
   // Asked again, the one sheet is used, the element stays where it is, and its ground is still the
   // one it stood on.
   assert.deepEqual(only.show([CARD]), {
@@ -137,7 +140,7 @@ test('several elements show as they stand, the box around them all at the top le
     ground: null,
   });
   assert.deepEqual(p.scroll, { left: 40, top: 880 });
-  assert.equal(p.sheets[0]?.textContent, onlyCss([CARD, NEXT]));
+  assert.equal(p.sheets[0]?.textContent, onlyCss([at(CARD), at(NEXT)]));
   // One the page does not have is left out of the box.
   const gone = 'sections/Plans:section/div/Gone';
   assert.deepEqual(only.show([gone, NEXT]), {
@@ -152,7 +155,7 @@ test('`only` with one copy of a list element answers the box of that copy alone'
   // Reports, the third copy: the copies beside it show too, outside the box the page cuts.
   assert.deepEqual(only.show([LINK], 2)?.box, { x: 0, y: 0, width: 90, height: 24 });
   assert.deepEqual(p.scroll, { left: 240, top: 20 });
-  assert.equal(p.sheets[0]?.textContent, onlyCss([LINK]));
+  assert.equal(p.sheets[0]?.textContent, onlyCss([at(LINK)]));
   // Without one, the first copy; a copy the page does not have, none.
   assert.deepEqual(createOnly(page().doc).show([LINK])?.box, { x: 0, y: 0, width: 90, height: 24 });
   assert.equal(createOnly(page().doc).show([LINK], 3), null);

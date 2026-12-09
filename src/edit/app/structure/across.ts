@@ -11,27 +11,31 @@
 import { thingFiles } from '../../../drafts/index.ts';
 import { bringInto } from '../../domain/carry/bring.ts';
 import { dropUnread, type PutBack, putBack } from '../../domain/carry/put-back.ts';
-import type { Needs } from '../../domain/carry/reads.ts';
+import { type Needs, type Piece, readNeeds } from '../../domain/carry/reads.ts';
+import { standOf } from '../../domain/carry/stand.ts';
 import { removeItemText } from '../../domain/list/items.ts';
 import { hashOf, type StructuralOp } from '../../domain/ops.ts';
 import type { Stood, TreeOp } from '../../domain/structure/apply-structure.ts';
-import { contextOf, elementSpan } from '../../domain/structure/subtree.ts';
+import { contextOf, elementSpan, parentOf } from '../../domain/structure/subtree.ts';
 import { openingTags } from '../../domain/tsx/apply-tsx.ts';
 import type { OffsetMap, Span } from '../../domain/types.ts';
 import {
   commit,
   compose,
   type Found,
+  kitOf,
   type OpResult,
   type Stop,
   same,
+  sitesOf,
   stateOf,
   syncImports,
   type Work,
 } from '../request-state.ts';
 import { carryAcross, carryCopy } from './carry.ts';
+import { placedReads, type Read } from './detach.ts';
 import { type Applied, engine, type Ready } from './engine.ts';
-import { keepHome } from './renamed.ts';
+import { keepHome, keepOnThing } from './renamed.ts';
 import { isThingFile } from './section-files.ts';
 
 type MoveOp = Extract<StructuralOp, { op: 'moveElement' }>;
@@ -52,12 +56,91 @@ function scssOf(work: Work, tsx: string): Change | null {
 
 /**
  * Into a thing (plan 31): the declarations the carry brings along (`needs`), whose classes' rules
- * come too (`CarryInput`'s `thing`); nothing into a section.
+ * come too (`CarryInput`'s `thing`), and the skeleton the element stands in (`skeleton`); nothing
+ * into a section.
  */
-function intoThing(to: string, needs: Needs | null): { thing?: readonly string[] } {
+function intoThing(to: string, needs: Needs | null, skeleton = ''): { thing?: readonly string[] } {
   if (!isThingFile(to)) return {};
   const pieces = needs === null ? [] : [...needs.module, ...needs.body];
-  return { thing: pieces.map((piece) => piece.text) };
+  return { thing: [...pieces.map((piece) => piece.text), skeleton] };
+}
+
+/**
+ * What an element stands in when it goes into a thing (plan 47, `standOf`): the halves of its
+ * ancestors' skeleton, the skeleton with a hole for the element (for its classes), and what the
+ * ancestors read.
+ */
+export type Standing = { open: string; close: string; skeleton: string; needs: Needs };
+
+/** The element's place in its skeleton while what the ancestors read is read: it reads nothing. */
+const HOLE = '<i />';
+
+/** The `Standing` of `element`, with the values `around` gives; `null` for a root of its function. */
+export async function standingOf(
+  work: Work,
+  element: Found,
+  around: readonly Read[] | undefined,
+  drawnWith: readonly string[],
+): Promise<Standing | Stop | null> {
+  const { file, text, at } = element;
+  const kitNames = kitOf(work).names;
+  const reads = await placedReads(work, file, around ?? []);
+  // Props of the draft are written as the page's values too: a thing has none.
+  const stand = standOf({ text, at, reads, kitNames, drawnWith: [] });
+  if (stand === null || 'refused' in stand) return stand;
+  let top = at;
+  for (let up = parentOf(text, top); up !== null; up = parentOf(text, top)) top = up;
+  const end = elementSpan(text, top)?.end ?? top;
+  const skeleton = stand.open + HOLE + stand.close;
+  const needs = readNeeds({
+    text: text.slice(0, top) + skeleton + text.slice(end),
+    span: { start: top, end: top + skeleton.length },
+    path: undefined,
+    kitNames,
+    drawnWith,
+  });
+  return 'refused' in needs ? needs : { ...stand, skeleton, needs };
+}
+
+/** `more` added to `some`, once each, in the source's order; how the element leaves stays its own. */
+export function joinNeeds(some: Needs, more: Needs): Needs {
+  const join = <T>(one: T[], two: T[], same: (a: T, b: T) => boolean): T[] => [
+    ...one,
+    ...two.filter((b) => !one.some((a) => same(a, b))),
+  ];
+  const byPlace = (a: Piece, b: Piece): boolean => a.at === b.at;
+  const inOrder = (pieces: Piece[]): Piece[] => pieces.sort((a, b) => a.at - b.at);
+  return {
+    ...some,
+    imports: join(some.imports, more.imports, (a, b) => a.local === b.local && a.type === b.type),
+    kit: join(some.kit, more.kit, (a, b) => a === b),
+    module: inOrder(join(some.module, more.module, byPlace)),
+    body: inOrder(join(some.body, more.body, byPlace)),
+  };
+}
+
+/**
+ * An element put into the thing `file` inside its skeleton (`source` written whole, the skeleton's
+ * top the first place `applied` created): the `<` it has there, and the board's `held` written
+ * with the id it has there.
+ */
+export async function holdIn(
+  work: Work,
+  index: number,
+  file: string,
+  applied: Applied,
+  stood: { source: string; open: string },
+): Promise<number | undefined> {
+  const top = applied.created[0];
+  if (top === undefined) return undefined;
+  const { text } = applied;
+  const before = openingTags(stood.source).filter((tag) => tag < stood.open.length).length;
+  const held = openingTags(text).filter((tag) => tag >= top)[before];
+  const code = held === undefined ? null : await work.deps.compiler.jsxDev(text, file);
+  const sites = code === null ? [] : sitesOf(file, text, code);
+  const id = sites.find((site) => site.at === held)?.id;
+  if (id !== undefined) keepOnThing(work, index, file, { held: id });
+  return held;
 }
 
 /**
@@ -161,9 +244,9 @@ function leftBehind(
 /** The class rules of a move: they leave the source when nothing there uses them any more. */
 function movedRules(
   work: Work,
-  at: { target: Found; anchor: Found; span: Span; needs: Needs },
+  at: { target: Found; anchor: Found; span: Span; needs: Needs; skeleton: string },
 ): Change[] | Stop {
-  const { target, anchor, span, needs } = at;
+  const { target, anchor, span, needs, skeleton } = at;
   const from = scssOf(work, target.file);
   const to = scssOf(work, anchor.file);
   const carried = carryAcross({
@@ -171,7 +254,7 @@ function movedRules(
     sourceScss: from?.text ?? null,
     targetScss: to?.text ?? null,
     subtree: span,
-    ...intoThing(anchor.file, needs),
+    ...intoThing(anchor.file, needs, skeleton),
   });
   if ('refused' in carried) return carried;
   return scssChanges([
@@ -211,13 +294,21 @@ function putBackHome(
  * A move to another section or thing: the subtree leaves its file (see `leftBehind`) and goes
  * into the other with the class rules it uses and what it reads, in one request. A moved element
  * keeps its identity; one copied out of a list is a new element there, as the template stays.
+ * Into a thing from the page it stands in its ancestors (`standingOf`), which the page keeps.
  */
-export function moveAcross(
+export async function moveAcross(
   work: Work,
   index: number,
   op: MoveOp,
-  at: { target: Found; anchor: Found; span: Span; ready: Ready; needs: Needs },
-): OpResult {
+  at: {
+    target: Found;
+    anchor: Found;
+    span: Span;
+    ready: Ready;
+    needs: Needs;
+    drawnWith: readonly string[];
+  },
+): Promise<OpResult> {
   const { target, anchor, span, ready, needs } = at;
   // Nothing moves into or out of a prop's JSX (decision 6).
   const slot =
@@ -230,25 +321,35 @@ export function moveAcross(
   if (back !== null) {
     return 'refused' in back ? back : putBackHome(work, index, op, { target, anchor, back });
   }
+  const out = !home && isThingFile(anchor.file);
+  const stand = out ? await standingOf(work, target, op.around, at.drawnWith) : null;
+  if (stand !== null && !('open' in stand)) return stand;
+  const all = stand === null ? needs : joinNeeds(needs, stand.needs);
   const left = leftBehind(work, op, target, span, needs);
   if (!('moved' in left)) return left;
-  const source = target.text.slice(span.start, span.end);
+  const element = target.text.slice(span.start, span.end);
+  const source = stand === null ? element : stand.open + element + stand.close;
   const put: TreeOp = { op: 'insertElement', place: op.place, source, gap: op.gap };
   const inserted = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
   if (!('moved' in inserted)) return inserted;
-  const brought = withNeeds(inserted, needs, target.file, anchor.file);
+  const brought = withNeeds(inserted, all, target.file, anchor.file);
   if (!('moved' in brought)) return brought;
   // The class rules go along; a copy out of a list leaves its template the rules it uses.
   const moving = needs.mode === 'move';
+  const skeleton = stand?.skeleton ?? '';
   const rules = moving
-    ? movedRules(work, { target, anchor, span, needs })
-    : copyRules(work, target.file, anchor.file, source, needs);
+    ? movedRules(work, { target, anchor, span, needs: all, skeleton })
+    : copyRules(work, target.file, anchor.file, source, all);
   if (!Array.isArray(rules)) return rules;
+  const held =
+    stand === null
+      ? brought.created[0]
+      : await holdIn(work, index, anchor.file, brought, { source, open: stand.open });
 
   commit(work, anchor.file, index, brought.text, compose(ready.moved, brought.moved));
   if (moving) {
     // The places inside the subtree go to its copy before the removal takes them.
-    const pairs = pairElements(target.text, span, brought.text, brought.created[0]);
+    const pairs = pairElements(target.text, span, brought.text, held);
     for (const [id, spot] of work.track) {
       if (spot === null || spot.file !== target.file || spot.at < span.start) continue;
       if (spot.at >= span.end) continue;
@@ -256,8 +357,8 @@ export function moveAcross(
       const there = { file: anchor.file, tag: spot.tag, own: false };
       work.track.set(id, copy === undefined ? null : { ...there, at: copy });
     }
-  } else {
-    for (const made of brought.created) work.created.push({ file: anchor.file, at: made });
+  } else if (held !== undefined) {
+    work.created.push({ file: anchor.file, at: held });
   }
   if (left.text !== target.text) commit(work, target.file, index, left.text, left.moved);
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);

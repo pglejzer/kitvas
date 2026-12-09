@@ -14,12 +14,11 @@ import { boxOf } from './canvas.ts';
 import { groundUnder } from './ground.ts';
 
 /**
- * The rules that hide everything in the body but the elements that carry one of `ids` and what is
- * inside them, with no ground of the page behind them: the picture is the elements alone. The
- * protocol lets only element ids through, which never leave the quotes.
+ * The rules that hide everything in the body but the elements `at` selects and what is inside
+ * them, with no ground of the page behind them: the picture is the elements alone. The protocol
+ * lets only element ids through, which never leave the quotes of a selector.
  */
-export function onlyCss(ids: readonly string[]): string {
-  const at = ids.map((id) => `[data-ks="${id}"]`);
+export function onlyCss(at: readonly string[]): string {
   const shown = at.join(', ');
   const kept = [...at, ...at.map((one) => `${one} *`)].join(', ');
   const clear = 'html, body{background:transparent!important}';
@@ -63,11 +62,10 @@ export function createOnly(doc: Document): Only {
 
   return {
     show(ids, item) {
-      const at = (id: string): Element | null | undefined =>
-        item === undefined
-          ? doc.querySelector(`[data-ks="${id}"]`)
-          : doc.querySelectorAll(`[data-ks="${id}"]`)[item];
-      const elements = (ids ?? []).flatMap((id) => at(id) ?? []);
+      const selectors = (ids ?? []).map((id) => `[data-ks="${id}"]`);
+      const at = (selector: string): Element | null | undefined =>
+        item === undefined ? doc.querySelector(selector) : doc.querySelectorAll(selector)[item];
+      const elements = selectors.flatMap((selector) => at(selector) ?? []);
       if (ids === null || elements.length === 0) {
         whole();
         return null;
@@ -81,7 +79,7 @@ export function createOnly(doc: Document): Only {
       sheet.textContent = '';
       const [one] = elements;
       const ground = one && elements.length === 1 ? groundUnder(one) : null;
-      sheet.textContent = onlyCss(ids);
+      sheet.textContent = onlyCss(selectors);
       // At once: a page that scrolls smoothly would show the elements on their way.
       const corner = around(elements);
       page.scrollBy({ left: corner?.x ?? 0, top: corner?.y ?? 0, behavior: 'instant' });

@@ -22,7 +22,7 @@ export type Picked = { id: string } & Copy;
 export type Press =
   | { kind: 'move'; ids: string[]; pick: Picked | null; out?: Picked }
   | { kind: 'item'; id: string; item: number; from: number[]; pick: Picked; out?: Picked }
-  | { kind: 'rect' };
+  | { kind: 'rect'; out?: Picked };
 
 export type PressInput = {
   /** The ids of the marked elements around the pressed point, the nearest first. */
@@ -78,17 +78,22 @@ function runOf(input: PressInput, grabbed: string, chosen: ReadonlySet<string>):
  * 4. With none up to the section's root, it draws a rectangle.
  * An element that is a list item drags as an item at any depth, whatever else the structure says
  * of it. A part of an item's template that can move drags as an element.
- * A selected element that cannot move (and is no list item nor the element a section returns) is
- * what a carry out of the page takes: the press does what steps 3 and 4 say in the page, with it
- * as `out`; when nothing in the page can move, it moves itself, so it still reaches the board.
+ * A selected element that cannot move (and is no list item) is what a carry out of the page takes:
+ * the press does what steps 3 and 4 say in the page, with it as `out`; when nothing in the page
+ * can move, it moves itself, so it still reaches the board, except the element a section returns,
+ * which stays a rectangle in the page.
  */
 export function pressOf(input: PressInput): Press {
   const walked = walkOf(input);
   const grabbed = input.add ? undefined : input.path.find((id) => input.selection.includes(id));
   if (grabbed === undefined || input.movable(grabbed)) return walked;
-  if (input.item(grabbed) || input.section(grabbed)) return walked;
+  if (input.item(grabbed)) return walked;
   const out: Picked = { id: grabbed, ...input.copy(grabbed) };
-  return walked.kind === 'rect' ? { kind: 'move', ids: [grabbed], pick: out } : { ...walked, out };
+  // The element a section returns stays a rectangle in the page, carried only past it; a press on
+  // a part of it that can move drags that part, as before.
+  if (input.section(grabbed)) return walked.kind === 'rect' ? { kind: 'rect', out } : walked;
+  if (walked.kind !== 'rect') return { ...walked, out };
+  return { kind: 'move', ids: [grabbed], pick: out };
 }
 
 function walkOf(input: PressInput): Press {

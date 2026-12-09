@@ -445,6 +445,43 @@ test('Put back is one request that moves the element home and takes the empty th
   assert.deepEqual(f.view.things(), []);
 });
 
+test('Put back of a thing with held moves the held element home and removes the thing', async () => {
+  // The thing stands its element in its ancestor: its root's child is the skeleton.
+  const root = freshRoot('Shelf1');
+  const shelf = `${root}/Shelf`;
+  const held = `${shelf}/p`;
+  const stood = (): Structure =>
+    boardStructure(
+      [thing('Shelf1', 0, 0)],
+      [
+        { id: `${HERO}/h1`, parent: HERO, hash: HASH },
+        { id: shelf, parent: root, hash: HASH },
+        { id: held, parent: shelf, hash: HASH },
+      ],
+    );
+  const moved = fixture([], [{ ...thing('Shelf1', 0, 0), home, held }], stood(), []);
+  assert.equal(await moved.editing.putBack('Shelf1'), true);
+  assert.deepEqual(moved.gestures[0]?.ops, [
+    { op: 'moveElement', id: held, ...home },
+    { op: 'removeThing', name: 'Shelf1' },
+  ]);
+  // A copy goes over its original with the held element's source, not the skeleton's.
+  const asked: string[] = [];
+  globalThis.fetch = (async (input: unknown) => {
+    const id = new URL(String(input), 'http://studio.test').searchParams.get('id') ?? '';
+    asked.push(id);
+    return Response.json({ id, file: 'src/tsx/board/Shelf1.tsx', hash: HASH, source: '<p />' });
+  }) as typeof fetch;
+  const origin = { id: `${HERO}/Shelf/p`, reads: [] };
+  const copied = fixture([], [{ ...thing('Shelf1', 0, 0), origin, held }], stood(), []);
+  assert.equal(await copied.editing.putBack('Shelf1'), true);
+  assert.deepEqual(asked, [held]);
+  assert.deepEqual(copied.gestures[0]?.ops, [
+    { op: 'replaceElement', id: origin.id, source: '<p />', restore: [] },
+    { op: 'removeThing', name: 'Shelf1' },
+  ]);
+});
+
 test('the figures take the board as the server wrote it: the home it kept, with its gap', async () => {
   const kept = { anchor: `${HERO}/h1`, place: 'last', gap: { before: ' ' } } as const;
   const written: Thing[] = [{ ...thing('Card1', 0, 0), home: kept }];

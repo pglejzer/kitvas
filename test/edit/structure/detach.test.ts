@@ -27,7 +27,8 @@ const BASE = { id: 'kitvas-ui', version: '1.3.0', hash: 'b'.repeat(64) };
 const LATER = new Date('2026-11-28T09:00:00.000Z');
 const BOARD = 'board/things.json';
 const THING = 'Badge1';
-const THING_BADGE = `board/${THING}:div/Badge`;
+/** The copy stands in the row's root, as the original does (plan 47). */
+const THING_BADGE = `board/${THING}:div/li/Badge`;
 
 const LEAF_FILE = 'src/tsx/sections/roster/Leaf.tsx';
 /** A part whose badge is given an icon element and a function by where it is drawn. */
@@ -46,11 +47,35 @@ const LEAF = [
   '',
 ].join('\n');
 
+/** A part of `element` in its `li`, with props `props`. */
+const partOf = (name: string, props: string, element: string): string =>
+  [
+    "import { Badge } from '@kit';",
+    '',
+    `export function ${name}(p: ${props}) {`,
+    '  return (',
+    `    <li className="roster__${name.toLowerCase()}">`,
+    `      ${element}`,
+    '    </li>',
+    '  );',
+    '}',
+    '',
+  ].join('\n');
+
+const WIDE_FILE = 'src/tsx/sections/roster/Wide.tsx';
+/** A badge whose label is an expression of more than 3000 characters. */
+const WIDE_BADGE = `<Badge label={p.wide ? '${'a quiet note '.repeat(240)}' : p.name} />`;
+const CHIP_FILE = 'src/tsx/sections/roster/Chip.tsx';
+/** A badge given its props by a spread of the part's own. */
+const CHIP_BADGE = '<Badge {...p} label={p.label} />';
+
 const FILES: Record<string, string> = {
   'md/layout.md': '# Layout: Team\n\n## roster\nPurpose: List the team.\nComponents: Badge, Text\n',
   [ROSTER_FILE]: ROSTER,
   [ROW_FILE]: ROW,
   [LEAF_FILE]: LEAF,
+  [WIDE_FILE]: partOf('Wide', '{ name: string; wide: boolean }', WIDE_BADGE),
+  [CHIP_FILE]: partOf('Chip', '{ label: string; tone: string }', CHIP_BADGE),
   'src/scss/sections/roster.scss': '.roster {\n  display: grid;\n}\n',
   [BOARD]: `${JSON.stringify({ schemaVersion: 1, things: [] }, null, 2)}\n`,
 };
@@ -133,7 +158,7 @@ test('a detached copy holds the literals, the board remembers them, the row stay
       "const TONE = 'calm';",
       '',
       `export function ${THING}() {`,
-      `  return <div className="badge1">${LITERAL_BADGE}</div>;`,
+      `  return <div className="badge1"><li className="roster__row">${LITERAL_BADGE}</li></div>;`,
       '}',
       '',
     ].join('\n'),
@@ -142,6 +167,7 @@ test('a detached copy holds the literals, the board remembers them, the row stay
   assert.equal(outside[ROSTER_FILE], ROSTER);
   // Needs the board's schema to keep `origin` (written beside this task).
   assert.deepEqual(parseBoard(outside[BOARD]).things[0]?.origin, { id: BADGE_ID, reads: RECORDED });
+  assert.equal(parseBoard(outside[BOARD]).things[0]?.held, THING_BADGE);
   await send(out.inverse);
   assert.deepEqual(read(), start);
 });
@@ -258,5 +284,56 @@ test('Put back keeps a literal the person changed, in every row, and restores th
   assert.equal(
     read()[ROW_FILE],
     ROW.replace(ROW_BADGE, () => restored),
+  );
+});
+
+/** The badge of part `file` copied into the thing with the values `reads` of its pressed copy. */
+const copyOf = (file: string, source: string, reads: { slot: string; value: string }[]) => {
+  const of = `sections/roster/${file.slice(file.lastIndexOf('/') + 1, -4)}:li/Badge`;
+  const op: EditOp = {
+    op: 'insertElement',
+    anchor: `board/${THING}:div`,
+    place: 'first',
+    source,
+    from: file,
+    detached: { of, reads: reads.map((read) => ({ id: of, ...read })) },
+  };
+  return { of, op };
+};
+
+/** Carry `copy` out, then Put back the thing's element as it stands: every file comes back. */
+async function outAndBack(copy: { of: string; op: EditOp }, literal: string) {
+  const { send, read, tsx } = setup();
+  const start = read();
+  await send([ADD, copy.op]);
+  const outside = read();
+  assert.ok(outside[tsx]?.includes(literal), JSON.stringify(outside[tsx]));
+  const origin = parseBoard(outside[BOARD]).things[0]?.origin;
+  assert.equal(origin?.id, copy.of);
+  await send([
+    { op: 'replaceElement', id: copy.of, source: literal, restore: origin?.reads ?? [] },
+    { op: 'removeThing', name: THING },
+  ]);
+  assert.deepEqual(read(), start);
+  return origin?.reads ?? [];
+}
+
+// Failed while an expression longer than 2000 characters refused the carry as scope.
+test('a part whose place reads a prop in an expression of 3000 characters carries out and comes back', async () => {
+  const copy = copyOf(WIDE_FILE, WIDE_BADGE, [{ slot: 'label', value: 'Nadia Petrova' }]);
+  const reads = await outAndBack(copy, '<Badge label="Nadia Petrova" />');
+  assert.ok((reads[0]?.expression.length ?? 0) > 3000);
+});
+
+// Failed while a spread that read a prop refused the carry as scope.
+test('a part whose badge spreads its props carries out as the props drawn and comes back', async () => {
+  const copy = copyOf(CHIP_FILE, CHIP_BADGE, [
+    { slot: 'label', value: 'Nadia Petrova' },
+    { slot: 'tone', value: 'calm' },
+  ]);
+  const reads = await outAndBack(copy, '<Badge {...{"tone": "calm"}} label="Nadia Petrova" />');
+  assert.deepEqual(
+    reads.find((one) => one.slot === '...0'),
+    { element: 0, slot: '...0', expression: '{...p}', value: { fields: { tone: 'calm' } } },
   );
 });

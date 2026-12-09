@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { MAX_SOURCE } from '../../../src/edit/domain/op-limits.ts';
 import {
   EditOpSchema,
   fileOfId,
@@ -9,6 +10,7 @@ import {
   styleText,
   targetOf,
 } from '../../../src/edit/index.ts';
+import { MAX_EXPRESSION, MAX_READS } from '../../../src/shared/index.ts';
 
 const id = 'sections/Pricing:section/Stack/Card.2';
 
@@ -116,6 +118,65 @@ test('the schema refuses what kitvas never writes', () => {
     false,
   );
   assert.equal(EditOpSchema.safeParse({ ...at(0), id: 'no-colon' }).success, false);
+});
+
+test("the reads of a carried element's ancestors ride on a move and on a copy, within the reads' limit", () => {
+  const read = { id: 'sections/Rack:Shelf', slot: 'size', value: 'small' };
+  const into = { anchor: 'board/Badge1:div', place: 'first' } as const;
+  const move = { op: 'moveElement', id: 'sections/Rack:Shelf/Badge', ...into, around: [read] };
+  const copy = {
+    op: 'insertElement',
+    ...into,
+    source: '<Badge label="New" />',
+    from: 'src/tsx/sections/Rack.tsx',
+    around: [read],
+  };
+  for (const op of [move, copy]) {
+    assert.deepEqual(EditOpSchema.parse(op), op);
+    const many = { ...op, around: Array.from({ length: MAX_READS + 1 }, () => read) };
+    assert.equal(EditOpSchema.safeParse(many).success, false, op.op);
+    const unnamed = { ...op, around: [{ ...read, id: 'no-colon' }] };
+    assert.equal(EditOpSchema.safeParse(unnamed).success, false, op.op);
+  }
+});
+
+// Failed while Put back held at most 400 literals of 2000 characters, and no spread.
+test("Put back's restore holds what a carry records: a spread's slot, a long expression, more than the frame reads", () => {
+  const recorded = { element: 0, slot: 'size', expression: '{p.size}', value: 24 };
+  const back = (restore: unknown[]) => ({
+    op: 'replaceElement',
+    id: 'sections/roster/Row:li/Badge',
+    source: '<Badge size={24} />',
+    restore,
+  });
+  const spread = { ...recorded, slot: '...0', expression: '{...p}', value: { fields: {} } };
+  const long = { ...recorded, expression: `{${'x'.repeat(3000)}}` };
+  const many = Array.from({ length: MAX_READS + 1 }, () => recorded);
+  for (const restore of [[spread], [long], many]) {
+    const op = back(restore);
+    assert.deepEqual(EditOpSchema.parse(op), op);
+  }
+  for (const restore of [
+    [{ ...spread, slot: '...abc' }],
+    [{ ...recorded, expression: 'x'.repeat(MAX_EXPRESSION + 1) }],
+    Array.from({ length: MAX_EXPRESSION + 1 }, () => recorded),
+  ]) {
+    assert.equal(EditOpSchema.safeParse(back(restore)).success, false);
+  }
+  // A read the frame sends names a prop or a child, never a spread.
+  const move = {
+    op: 'moveElement',
+    id: 'sections/Rack:Shelf/Badge',
+    anchor: 'board/Badge1:div',
+    place: 'first',
+    around: [{ id: 'sections/Rack:Shelf', slot: '...0', value: 'small' }],
+  };
+  assert.equal(EditOpSchema.safeParse(move).success, false);
+});
+
+// One constant bounds a recorded expression and the source it is a part of.
+test('an expression is as long as the source an op carries', () => {
+  assert.equal(MAX_EXPRESSION, MAX_SOURCE);
 });
 
 test('files, targets and written values', () => {

@@ -11,6 +11,28 @@ import type { Span } from '../../domain/types.ts';
 import { kitOf, locate, type Stop, type Work } from '../request-state.ts';
 
 type Insert = Extract<EditOp, { op: 'insertElement' }>;
+/** A value of a drawn copy's place, by its element's id. */
+export type Read = NonNullable<Insert['detached']>['reads'][number];
+
+/** The `reads` of elements of `file`, each at the `<` its element has now; the rest left out. */
+export async function placedReads(
+  work: Work,
+  file: string,
+  reads: readonly Read[],
+): Promise<PlaceRead[]> {
+  const places = new Map<string, number | null>();
+  const placed: PlaceRead[] = [];
+  for (const read of reads) {
+    if (fileOfId(read.id) !== file) continue;
+    if (!places.has(read.id)) {
+      const found = await locate(work, read.id);
+      places.set(read.id, 'at' in found && found.file === file ? found.at : null);
+    }
+    const at = places.get(read.id);
+    if (at !== undefined && at !== null) placed.push({ at, slot: read.slot, value: read.value });
+  }
+  return placed;
+}
 
 /**
  * The text of the file `op.from` with the original's subtree literalized, its span there and its
@@ -29,19 +51,10 @@ export async function detach(
   if (span === null || original.file !== op.from || source !== op.source) {
     return { refused: 'not-found' };
   }
-  const places = new Map<string, number | null>();
-  const reads: PlaceRead[] = [];
-  for (const read of detached.reads) {
-    // Only an element of the original's file is looked for: the rest cannot be in its subtree.
-    if (fileOfId(read.id) !== original.file) continue;
-    if (!places.has(read.id)) {
-      const found = await locate(work, read.id);
-      const at = 'at' in found && found.file === original.file ? found.at : -1;
-      places.set(read.id, span.start <= at && at < span.end ? at : null);
-    }
-    const at = places.get(read.id);
-    if (at !== undefined && at !== null) reads.push({ at, slot: read.slot, value: read.value });
-  }
+  // Only an element of the original's file is looked for: the rest cannot be in its subtree.
+  const reads = (await placedReads(work, original.file, detached.reads)).filter(
+    (read) => span.start <= read.at && read.at < span.end,
+  );
   const { text } = original;
   return literalize({ text, span, reads, path: op.path, kitNames: kitOf(work).names, drawnWith });
 }

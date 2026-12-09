@@ -47,8 +47,6 @@ export const BOARD_TEXT_KEYS = [
   'board.putBack',
   'board.putBack.gone',
   'board.putBack.many',
-  'board.bound.table',
-  'board.bound.drawing',
   'board.bound.parent',
   'board.variant.label',
   'board.variant.use',

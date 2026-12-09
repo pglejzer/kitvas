@@ -151,6 +151,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0144](0144-init-chooses-no-kit.md) | init chooses no kit | 2026-12-07 | accepted |
 | [0145](0145-a-list-row-part-leaves-as-a-detached-copy.md) | A part of a list row leaves as a detached copy, and its row comes from the page | 2026-12-08 | accepted |
 | [0146](0146-the-one-time-link-has-no-time-limit.md) | The one-time link has no time limit | 2026-12-08 | accepted (owner decision) |
-| [0147](0147-a-board-thing-is-its-element-alone.md) | A board thing is its element alone | 2026-12-08 | accepted, changed in part by ADR 0149 |
+| [0147](0147-a-board-thing-is-its-element-alone.md) | A board thing is its element alone | 2026-12-08 | accepted, changed in part by ADR 0150 |
 | [0148](0148-state-contrast-follows-the-control-s-own-component.md) | State contrast follows the control's own component | 2026-12-08 | accepted |
 | [0149](0149-a-board-thing-stands-on-the-ground-it-stood-on.md) | A board thing stands on the ground it stood on | 2026-12-08 | accepted (owner decision) |
+| [0150](0150-an-element-is-carried-with-what-its-parent-gave-it.md) | An element is carried with what its parent gave it | 2026-12-09 | accepted (owner decision) |

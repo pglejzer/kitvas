@@ -4,28 +4,34 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readCopy, readRow } from '../../../../client/frame/edit/copy-reads.ts';
+import { readAround, readCopy, readRow } from '../../../../client/frame/edit/copy-reads.ts';
 import { READ_BOUNDS } from '../../../../client/frame/edit/items.ts';
 import { MAX_READ_TEXT } from '../../../../src/shared/values/reads.ts';
 
 type Fiber = {
   key: string | null;
   type: unknown;
-  memoizedProps: Record<string, unknown>;
+  elementType: unknown;
+  memoizedProps: unknown;
   return: Fiber | null;
   child: Fiber | null;
   sibling: Fiber | null;
 };
 
+/** A fiber with `props`; its `return`, `child` and `sibling` are hung by `link`. */
 const fiber = (props: Record<string, unknown>, over: Partial<Fiber> = {}): Fiber => ({
   key: null,
   type: 'div',
+  elementType: 'type' in over ? over.type : 'div',
   memoizedProps: props,
   return: null,
   child: null,
   sibling: null,
   ...over,
 });
+
+/** A text the renderer drew: its fiber has no type and the string for its props. */
+const text = (value: string): Fiber => fiber({}, { type: null, memoizedProps: value });
 
 /** Hangs `children` under `parent` in their order. */
 function link(parent: Fiber, ...children: Fiber[]): Fiber {
@@ -63,7 +69,7 @@ function badgeCopy(props: Record<string, unknown>) {
   link(badge, span);
   const li = fiber({ 'data-ks': LI, className: 'roster__row' }, { type: 'li' });
   link(li, badge, fiber({ 'data-ks': NEXT, children: 'Lead' }));
-  return { li, badge, span };
+  return { li, badge, span, icon };
 }
 
 test('readCopy: the outermost fiber of the id first, then each id inside it once', () => {
@@ -119,16 +125,14 @@ test('readCopy: a plain object and an array are read; what no code can write is 
     onPick: () => undefined,
     style: { color: 'red', on: () => 1, 'bad key': 1 },
     items: ['a', () => 1, undefined],
+    // An element with no name that was never drawn: nothing was drawn for it in the page either.
     wrap: drawn('span', { children: drawn(() => null) }),
     nameless: drawn(() => null),
-    fragment: drawn(Symbol.for('react.fragment')),
     made: new Date(0),
     mark: Symbol('mark'),
     gone: undefined,
     nan: Number.NaN,
     far: Number.POSITIVE_INFINITY,
-    long: 'x'.repeat(MAX_READ_TEXT + 1),
-    edge: 'y'.repeat(MAX_READ_TEXT),
     '9lives': 'no',
     key: 'k',
     ref: 'r',
@@ -138,10 +142,167 @@ test('readCopy: a plain object and an array are read; what no code can write is 
     { id: BADGE, slot: 'style', value: { fields: { color: 'red' } } },
     { id: BADGE, slot: 'items', value: ['a', null, null] },
     { id: BADGE, slot: 'wrap', value: { element: 'span', props: {}, children: [null] } },
-    { id: BADGE, slot: 'edge', value: 'y'.repeat(MAX_READ_TEXT) },
     { id: BADGE, slot: 1, value: 'and' },
     { id: BADGE, slot: 3, value: 7 },
     { id: ICON, slot: 'name', value: 'star' },
+  ]);
+});
+
+/** A function with no name, as a call makes one. */
+const unnamed = (): (() => null) => () => null;
+
+function TrailIcon(): null {
+  return null;
+}
+
+function Frame(): null {
+  return null;
+}
+
+/** The renderer's wrappers of a function: one that skips a render, one that hands a ref on. */
+const skips = (type: unknown) => ({ $$typeof: Symbol.for('react.memo'), type, compare: null });
+const hands = (render: unknown) => ({ $$typeof: Symbol.for('react.forward_ref'), render });
+
+// Failed while a type with no name of its own was left out: a wrapped function, one made by a
+// call, a fragment. The copy draws what the page drew, with no name to bind.
+test('readCopy: an element with no name reads as the tags it drew, a wrapper as the name inside', () => {
+  const icon = drawn(unnamed(), { size: 16 });
+  const pair = drawn(unnamed());
+  const Glyph = unnamed();
+  const copy = badgeCopy({
+    icon,
+    pair,
+    first: drawn(Glyph, { tone: 'one' }),
+    second: drawn(Glyph, { tone: 'two' }),
+    fragment: drawn(Symbol.for('react.fragment'), {
+      children: [drawn('b', { children: 'x' }), 'y'],
+    }),
+    memoed: drawn(skips(SparkIcon), { size: 12 }),
+    forwarded: drawn(hands(TrailIcon)),
+    both: drawn(skips(hands(TrailIcon))),
+  });
+  // What the badge drew of them: the icon through a named component of its own, the pair as two
+  // parts, and each glyph by a fiber whose props are another object of the same values.
+  const path = fiber({ d: 'M0 0h16' }, { type: 'path' });
+  const svg = fiber(
+    { viewBox: '0 0 16 16', children: drawn('path', { d: 'M0 0h16' }) },
+    { type: 'svg' },
+  );
+  const framed = link(fiber({}, { type: Frame }), link(svg, path));
+  const drewIcon = link(fiber(icon.props, { type: icon.type }), framed);
+  const dot = fiber({ className: 'dot' }, { type: 'i' });
+  const drewPair = link(fiber(pair.props, { type: pair.type }), dot, text('two'));
+  const glyph = (tone: string) =>
+    link(fiber({ tone }, { type: Glyph }), fiber({ className: tone }, { type: 'i' }));
+  link(copy.span, copy.icon, drewIcon, drewPair, glyph('one'), glyph('two'));
+  const tag = (element: string, props: Record<string, unknown> = {}, children: unknown[] = []) => ({
+    element,
+    props,
+    children,
+  });
+  assert.deepEqual(readCopy(node(copy.span), READ_BOUNDS), [
+    {
+      id: BADGE,
+      slot: 'icon',
+      value: tag('svg', { viewBox: '0 0 16 16' }, [tag('path', { d: 'M0 0h16' })]),
+    },
+    { id: BADGE, slot: 'pair', value: [tag('i', { className: 'dot' }), 'two'] },
+    // The first fiber of the type not yet taken, in the order drawn.
+    { id: BADGE, slot: 'first', value: tag('i', { className: 'one' }) },
+    { id: BADGE, slot: 'second', value: tag('i', { className: 'two' }) },
+    { id: BADGE, slot: 'fragment', value: [tag('b', {}, ['x']), 'y'] },
+    { id: BADGE, slot: 'memoed', value: tag('SparkIcon', { size: 12 }) },
+    { id: BADGE, slot: 'forwarded', value: tag('TrailIcon') },
+    { id: BADGE, slot: 'both', value: tag('TrailIcon') },
+    { id: ICON, slot: 'name', value: 'star' },
+  ]);
+});
+
+// The skeleton a thing stands its element in writes its ancestors' props as the page had them.
+const PANEL = 'sections/Panel';
+const SHELF = `${PANEL}:Shelf`;
+const LIST = `${SHELF}/ul`;
+const ITEM = `${LIST}/li`;
+
+function Shelf(): null {
+  return null;
+}
+
+function Panel(): null {
+  return null;
+}
+
+/** An item in a list in a shelf of the panel's own function, the panel drawn by a page. */
+function shelved() {
+  const page = fiber({ 'data-ks': 'sections/Page:main/Panel', open: true }, { type: Panel });
+  const shelf = fiber(
+    { 'data-ks': SHELF, size: 'small', gap: 4, onPick: () => undefined },
+    { type: Shelf },
+  );
+  // The shelf hands its id to its own root, whose props are the component's, not the draft's.
+  const root = fiber({ 'data-ks': SHELF, className: 'shelf' });
+  // Its children are the path the thing keeps, not a prop to write.
+  const list = fiber(
+    { 'data-ks': LIST, role: 'list', key: 'k', ref: 'r', children: drawn('li', {}) },
+    { type: 'ul' },
+  );
+  const item = fiber({ 'data-ks': ITEM, className: 'item', children: 'One' }, { type: 'li' });
+  link(page, link(shelf, link(root, link(list, item))));
+  return { item, shelf };
+}
+
+test("readAround: each ancestor's props of the same file, nearest first, with functions left out", () => {
+  const { item, shelf } = shelved();
+  assert.deepEqual(readAround(node(item), READ_BOUNDS), [
+    { id: LIST, slot: 'role', value: 'list' },
+    { id: SHELF, slot: 'size', value: 'small' },
+    { id: SHELF, slot: 'gap', value: 4 },
+  ]);
+  // Inside the cap on the reads; nothing around a root of the function, nor around no fiber.
+  assert.deepEqual(readAround(node(item), { ...READ_BOUNDS, reads: 2 }), [
+    { id: LIST, slot: 'role', value: 'list' },
+    { id: SHELF, slot: 'size', value: 'small' },
+  ]);
+  assert.deepEqual(readAround(node(shelf), READ_BOUNDS), []);
+  assert.deepEqual(readAround({ className: 'x' }, READ_BOUNDS), []);
+});
+
+// Failed while a string over 500 characters was left out, so its place was written `null`.
+test('readCopy: a long string is read, up to the total of the strings of one carry', () => {
+  const note = 'n'.repeat(600);
+  assert.deepEqual(readCopy(node(badgeCopy({ note }).span), READ_BOUNDS).slice(0, 1), [
+    { id: BADGE, slot: 'note', value: note },
+  ]);
+  assert.deepEqual(
+    readCopy(node(badgeCopy({ edge: 'y'.repeat(MAX_READ_TEXT) }).span), READ_BOUNDS).slice(0, 1),
+    [{ id: BADGE, slot: 'edge', value: 'y'.repeat(MAX_READ_TEXT) }],
+  );
+  const long = badgeCopy({ long: 'x'.repeat(MAX_READ_TEXT + 1) });
+  assert.deepEqual(
+    readCopy(node(long.span), READ_BOUNDS).map((read) => read.slot),
+    ['name'],
+  );
+});
+
+// Failed while each string was bounded alone: a carry of many long ones passed what it may send.
+test('readCopy and readAround: a string longer than what is left of the total is left out', () => {
+  const { span } = badgeCopy({
+    a: 'a'.repeat(600),
+    b: 'b'.repeat(500),
+    list: ['p'.repeat(300), 'q'.repeat(300)],
+    c: 'c'.repeat(100),
+  });
+  // The icon's name finds nothing left.
+  assert.deepEqual(readCopy(node(span), { ...READ_BOUNDS, text: 1000 }), [
+    { id: BADGE, slot: 'a', value: 'a'.repeat(600) },
+    { id: BADGE, slot: 'list', value: ['p'.repeat(300), null] },
+    { id: BADGE, slot: 'c', value: 'c'.repeat(100) },
+  ]);
+  // The ancestors are read in what the copy left: here six characters, so `small` is not.
+  const { item } = shelved();
+  assert.deepEqual(readAround(node(item), { ...READ_BOUNDS, text: 6 }), [
+    { id: LIST, slot: 'role', value: 'list' },
+    { id: SHELF, slot: 'gap', value: 4 },
   ]);
 });
 

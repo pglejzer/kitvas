@@ -15,10 +15,10 @@ import {
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
-  MAX_READS,
   MAX_THINGS,
   type ReadValue,
   SLOT_NAME,
+  SPREAD_SLOT,
   THING_NAME,
   type Thing,
   thingOf,
@@ -64,15 +64,18 @@ export const ThingSchema = z.strictObject({
             element: z.number().int().min(0),
             slot: z.union([
               z.string().regex(SLOT_NAME),
+              z.string().regex(SPREAD_SLOT),
               z.number().int().min(0).max(MAX_CHILD_SLOT),
             ]),
             expression: z.string().min(1).max(MAX_EXPRESSION),
             value: z.custom<ReadValue>(isReadValue),
           }),
         )
-        .max(MAX_READS),
+        .max(MAX_EXPRESSION),
     })
     .optional(),
+  // The element it holds when it stands in that element's ancestors (plan 47).
+  held: z.string().min(1).max(200).optional(),
   fit: z.literal(true).optional(),
 });
 
@@ -163,23 +166,25 @@ export function unmarkThing(board: Board, name: string): Board | null {
 
 /**
  * The board with each thing's home naming its anchor as an edit renamed it (`renames`: old id to
- * new, ADR 0052): an element that leaves its parent changes the ids of the siblings after it.
- * `null` when no home names a renamed element.
+ * new, ADR 0052): an element that leaves its parent changes the ids of the siblings after it. The
+ * original of a detached copy and the held element follow alike. `null` when none was renamed.
  */
 export function renameHomes(board: Board, renames: Readonly<Record<string, string>>): Board | null {
   let renamed = false;
-  const renamedOf = (id: string): string | undefined =>
-    Object.hasOwn(renames, id) ? renames[id] : undefined;
+  const renamedOf = (id: string | undefined): string | undefined =>
+    id !== undefined && Object.hasOwn(renames, id) ? renames[id] : undefined;
   const things = board.things.map((thing) => {
     const { home, origin } = thing;
-    const anchor = home === undefined ? undefined : renamedOf(home.anchor);
-    const id = origin === undefined ? undefined : renamedOf(origin.id);
-    if (anchor === undefined && id === undefined) return thing;
+    const anchor = renamedOf(home?.anchor);
+    const id = renamedOf(origin?.id);
+    const held = renamedOf(thing.held);
+    if (anchor === undefined && id === undefined && held === undefined) return thing;
     renamed = true;
     return {
       ...thing,
       ...(home === undefined || anchor === undefined ? {} : { home: { ...home, anchor } }),
       ...(origin === undefined || id === undefined ? {} : { origin: { ...origin, id } }),
+      ...(held === undefined ? {} : { held }),
     };
   });
   return renamed ? { schemaVersion: 1, things } : null;

@@ -120,23 +120,6 @@ test('let go over the board, the element comes out as a thing in one request', a
   assert.equal(p.heard.length, 4);
 });
 
-test("a table's row let go over the board writes nothing and shows again in its frame", async () => {
-  const table: Structure = {
-    ...structure,
-    elements: structure.elements.map((one) => (one.id === A ? { ...one, tag: 'tr' } : one)),
-  };
-  const p = page({ structure: table });
-  p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
-  await settled();
-  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
-  await settled();
-  assert.deepEqual(p.lays, []);
-  assert.deepEqual(
-    p.a.posted.map((one) => one.type),
-    ['carried', 'drop-back'],
-  );
-});
-
 test('a move on the board that is not written shows again in its frame: `drop-back`', async () => {
   const p = page({}, 'refused');
   p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));

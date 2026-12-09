@@ -276,7 +276,7 @@ test('the menu goes into a thing with its const and its kit import, and back; ev
       ACCOUNT_ITEMS,
       '',
       'export function Menu1() {',
-      `  return <div className="menu1">${MENU}</div>;`,
+      `  return <div className="menu1"><header className="topbar">${MENU}</header></div>;`,
       '}',
       '',
     ].join('\n'),
@@ -289,7 +289,7 @@ test('the menu goes into a thing with its const and its kit import, and back; ev
   const back = await send([
     {
       op: 'moveElement',
-      id: 'board/Menu1:div/Menu',
+      id: 'board/Menu1:div/header/Menu',
       anchor: 'sections/Topbar:header/Search',
       place: 'after',
     },
@@ -318,7 +318,7 @@ test("a thing's home follows the ids the carry renamed: Put back finds the sibli
   const outside = read();
   if (home === undefined) return;
   const back = await send([
-    { op: 'moveElement', id: 'board/P1:div/p', ...home },
+    { op: 'moveElement', id: 'board/P1:div/section/p', ...home },
     { op: 'removeThing', name: 'P1' },
   ]);
   assert.deepEqual(read(), start);
@@ -347,7 +347,7 @@ for (const [id, home] of SPACED_HOMES) {
     const kept = parseBoard(outside[BOARD]).things[0]?.home;
     assert.ok(kept !== undefined);
     const back = await send([
-      { op: 'moveElement', id: 'board/P1:div/p', ...kept },
+      { op: 'moveElement', id: 'board/P1:div/section/p', ...kept },
       { op: 'removeThing', name: 'P1' },
     ]);
     assert.deepEqual(read(), start);
@@ -385,7 +385,7 @@ for (const [id, home, kept] of PAIR_HOMES) {
     assert.ok(out.outcome === 'applied');
     assert.deepEqual(out.things, parseBoard(outside[BOARD]).things);
     const back = await send([
-      { op: 'moveElement', id: 'board/P1:div/p', ...kept },
+      { op: 'moveElement', id: 'board/P1:div/section/p', ...kept },
       { op: 'removeThing', name: 'P1' },
     ]);
     assert.ok(back.outcome === 'applied');
@@ -409,7 +409,7 @@ test('a kit import in an order of its maker: the home keeps the names as they st
   assert.ok(kept !== undefined);
   assert.deepEqual(kept.imported, ['Text', 'Select', 'Badge']);
   const back = await send([
-    { op: 'moveElement', id: 'board/Select1:div/Select', ...kept },
+    { op: 'moveElement', id: 'board/Select1:div/section/Select', ...kept },
     { op: 'removeThing', name: 'Select1' },
   ]);
   assert.deepEqual(read(), start);
@@ -434,7 +434,7 @@ test('a link after text is last in its parent, as the board keeps it, and goes b
   assert.deepEqual(home, { anchor: text, place: 'last', gap: { before: ' ' } });
   if (home === undefined) return;
   const back = await send([
-    { op: 'moveElement', id: 'board/Link1:div/Link', ...home },
+    { op: 'moveElement', id: 'board/Link1:div/section/Text/Link', ...home },
     { op: 'removeThing', name: 'Link1' },
   ]);
   assert.deepEqual(read(), start);
@@ -481,7 +481,7 @@ test('the search goes into a thing with its type imports, the Props type and its
   const back = await send([
     {
       op: 'moveElement',
-      id: 'board/Search1:div/Search',
+      id: 'board/Search1:div/header/Search',
       anchor: 'sections/Topbar:header/Link',
       place: 'after',
     },
@@ -509,15 +509,18 @@ test("the owner's nav: Reports leaves its list for a thing and Put back brings i
       '',
       'export function Link1() {',
       "  const item = { label: 'Reports', href: '/reports' };",
-      `  return <div className="link1">${NAV_LINK}</div>;`,
+      // It stands in its row and the list's parents; the row's key reads the item: no value came.
+      `  return <div className="link1"><nav className="nav"><ul><li key={null}>${NAV_LINK}</li></ul></nav></div>;`,
       '}',
       '',
     ].join('\n'),
   );
-  assert.ok(out.created.includes('board/Link1:div/Link'), JSON.stringify(out.created));
+  const held = 'board/Link1:div/nav/ul/li/Link';
+  assert.ok(out.created.includes(held), JSON.stringify(out.created));
   assert.deepEqual(parseBoard(outside[BOARD]).things[0]?.home, home);
+  assert.equal(parseBoard(outside[BOARD]).things[0]?.held, held);
   const back = await send([
-    { op: 'moveElement', id: 'board/Link1:div/Link', ...home },
+    { op: 'moveElement', id: held, ...home },
     { op: 'removeThing', name: 'Link1' },
   ]);
   assert.deepEqual(read(), start);
@@ -537,11 +540,11 @@ test('a feature of one plan leaves its list for a thing and comes back beside it
   assert.ok(outside[PRICING_FILE]?.includes("features: ['Everything in Starter', 'Guests'] },"));
   assert.ok(
     outside[tsx]?.includes(
-      `  const feature = 'Timeline';\n  return <div className="feature1">${FEATURE}</div>;`,
+      `  const feature = 'Timeline';\n  return <div className="feature1"><section className="pricing"><Stack gap="12"><Card key={null}><ul>${FEATURE}</ul></Card></Stack></section></div>;`,
     ),
   );
   const back = await send([
-    { op: 'moveElement', id: 'board/Feature1:div/li', ...home },
+    { op: 'moveElement', id: 'board/Feature1:div/section/Stack/Card/ul/li', ...home },
     { op: 'removeThing', name: 'Feature1' },
   ]);
   assert.deepEqual(read(), start);
@@ -559,7 +562,8 @@ test('an element beside others in its row is a copy: its section stays as it was
   assert.equal(read()[PRICING_FILE], PRICING);
   const plan = "{ name: 'Pro', features: ['Everything in Starter', 'Timeline', 'Guests'] }";
   assert.ok(read()[tsx]?.includes(`  const plan = ${plan};\n`));
-  assert.ok(out.created.includes('board/Heading1:div/Heading'), JSON.stringify(out.created));
+  const held = 'board/Heading1:div/section/Stack/Card/Heading';
+  assert.ok(out.created.includes(held), JSON.stringify(out.created));
   await send(out.inverse);
   assert.deepEqual(read(), start);
 });
@@ -597,7 +601,7 @@ test("a list that reads a statement with JSX: the statement stands above the thi
       '',
       'export function Ul1() {',
       CELLS,
-      '  return <div className="ul1"><ul>{cells}</ul></div>;',
+      '  return <div className="ul1"><section className="grid"><ul>{cells}</ul></section></div>;',
       '}',
       '',
     ].join('\n'),
@@ -606,14 +610,17 @@ test("a list that reads a statement with JSX: the statement stands above the thi
   const { elements } = await structure();
   const root = elements.find((one) => one.file === tsx && one.returned)?.id;
   assert.equal(root, 'board/Ul1:div.2');
-  const held = elements.filter((one) => one.parent === root).map((one) => one.id);
-  assert.deepEqual(held, ['board/Ul1:div.2/ul']);
-  assert.equal(out.renames[list], held[0]);
-  // Put back as the page sends it: the root's one child to the home the board keeps.
-  const home = parseBoard(outside[BOARD]).things[0]?.home;
+  const shell = elements.filter((one) => one.parent === root).map((one) => one.id);
+  assert.deepEqual(shell, ['board/Ul1:div.2/section']);
+  const held = 'board/Ul1:div.2/section/ul';
+  assert.equal(out.renames[list], held);
+  const [thing] = parseBoard(outside[BOARD]).things;
+  assert.equal(thing?.held, held);
+  // Put back as the page sends it: the held element to the home the board keeps.
+  const home = thing?.home;
   assert.ok(home !== undefined);
   const back = await send([
-    { op: 'moveElement', id: 'board/Ul1:div.2/ul', ...home },
+    { op: 'moveElement', id: held, ...home },
     { op: 'removeThing', name: 'Ul1' },
   ]);
   // The section kept the statement: its file is as before the carry, and the thing is gone.
@@ -757,7 +764,8 @@ test("a stats grid goes into a thing with its helpers above the thing's function
   const out = await send([add('Grid1'), into('sections/Stats:section/Grid', 'Grid1')]);
   const outside = read();
   // `Delta`'s `div` stands above the thing's function, so the root the thing returns is `div.2`.
-  assert.equal(out.renames['sections/Stats:section/Grid'], 'board/Grid1:div.2/Grid');
+  const held = 'board/Grid1:div.2/section/Grid';
+  assert.equal(out.renames['sections/Stats:section/Grid'], held);
   const text = outside[tsx] ?? '';
   const order = [
     'type Change',
@@ -771,13 +779,13 @@ test("a stats grid goes into a thing with its helpers above the thing's function
     places.every((place, i) => place > (places[i - 1] ?? -1)),
     text,
   );
-  // The rules match only inside `.stats`: they come into the thing's root rule, and stay there.
-  assert.equal(outside[scss], `.grid1 {\n${STATS_RULES}\n}\n`);
+  // The grid stands in `.stats`: that rule comes whole, nested rules too; the section keeps it.
+  assert.equal(outside[scss], `.grid1 {\n}\n\n${STATS_DRAFT[STATS_SCSS]}`);
   assert.equal(outside[STATS_SCSS], STATS_DRAFT[STATS_SCSS]);
   const back = await send([
     {
       op: 'moveElement',
-      id: 'board/Grid1:div.2/Grid',
+      id: held,
       anchor: 'sections/Stats:section/p',
       place: 'after',
     },

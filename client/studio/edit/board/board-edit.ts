@@ -357,16 +357,18 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const view = attach();
     const found = view === null ? undefined : thingNamed(view, name);
     const { structure } = store.get();
-    const element = thingChildren(structure, name)[0];
-    if (found === undefined || structure === null || element === undefined) return false;
+    if (found === undefined || structure === null) return false;
+    // The element it stands in its ancestors (`held`), else the one its root holds.
+    const element = found.thing.held ?? thingChildren(structure, name)[0]?.id;
+    if (element === undefined) return false;
     if (found.thing.origin !== undefined) {
       // A detached copy goes over its original with the source it holds now, as `copy` reads it.
-      const answer = await getSubtree(ctx.slug, element.id);
+      const answer = await getSubtree(ctx.slug, element);
       if (!answer?.ok) return false;
       const ops = putBackOrigin(found.thing, answer.body.source);
       return applied(commit(ops, text('board.putBack'), false));
     }
-    const ops = putBackOps(found.thing, element.id, structure);
+    const ops = putBackOps(found.thing, element, structure);
     return ops !== null && applied(commit(ops, text('board.putBack'), false));
   }
 

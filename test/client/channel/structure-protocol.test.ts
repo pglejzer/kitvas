@@ -319,9 +319,10 @@ test("a carry's `out` may bring the pressed copy's values; one out of bounds ref
   const source = { kind: 'move', ids: [row], item: 1 };
   const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
   const one = { id: row, slot: 'title', value: 'Lena' };
+  // The strings of one carry together are at most `MAX_READ_TEXT` long: these are exactly that.
   const reads = [
     one,
-    { id: row, slot: 'aria-label', value: 'x'.repeat(MAX_READ_TEXT) },
+    { id: row, slot: 'aria-label', value: 'x'.repeat(MAX_READ_TEXT - 8) },
     { id: row, slot: 'size', value: -2.5 },
     { id: row, slot: 'open', value: false },
     { id: row, slot: 'tone', value: null },
@@ -329,6 +330,11 @@ test("a carry's `out` may bring the pressed copy's values; one out of bounds ref
   ];
   const good = { ...base, reads };
   assert.deepEqual(parseStructureFrame(good, CHANNEL), { ...head, ...good });
+  // Failed while each string was bounded alone: one character more, at any depth, refuses it all.
+  for (const more of ['x', ['x'], { fields: { note: 'x' } }]) {
+    const past = { ...base, reads: [...reads, { id: row, slot: 'more', value: more }] };
+    assert.equal(parseStructureFrame(past, CHANNEL), undefined, JSON.stringify(more));
+  }
   const many = Array.from({ length: MAX_READS }, () => one);
   assert.equal(parseStructureFrame({ ...base, reads: many }, CHANNEL)?.type, 'carry');
   const bad = [
@@ -391,6 +397,29 @@ test("a carry's read may be an element, a plain object or an array, within the d
     { fields: [] },
   ];
   for (const [index, value] of bad.entries()) {
+    const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `bad ${index}`);
+  }
+});
+
+// What an element with no name drew is read as its tags (a list of them for several).
+test("a carry's read may be the tags a nameless element drew, within the depth and the count", () => {
+  const source = { kind: 'move', ids: [row], item: 1 };
+  const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
+  const path = { element: 'path', props: { d: 'M0 0h16v16' }, children: [] };
+  const svg = { element: 'svg', props: { viewBox: '0 0 16 16' }, children: [path] };
+  const several = [{ element: 'i', props: { className: 'dot' }, children: [] }, 'and', svg];
+  for (const [index, value] of [svg, several].entries()) {
+    const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
+    assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields }, `good ${index}`);
+  }
+  // One level of tags too deep, or more parts than a value may have, refuses it all.
+  const group = (inner: unknown) => ({ element: 'g', props: {}, children: [inner] });
+  // The svg inside groups, so its path stands `MAX_READ_DEPTH` deep.
+  let deep: unknown = svg;
+  for (let at = 1; at < MAX_READ_DEPTH; at += 1) deep = group(deep);
+  const wide = { ...svg, children: Array.from({ length: MAX_READ_PARTS }, () => path) };
+  for (const [index, value] of [deep, wide].entries()) {
     const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
     assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `bad ${index}`);
   }

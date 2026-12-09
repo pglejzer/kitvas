@@ -8,10 +8,12 @@ import {
   isReadValue,
   MAX_CHILD_SLOT,
   MAX_READ_SEGMENTS,
+  MAX_READ_TEXT,
   MAX_READS,
   READ_SEGMENT,
   ROW_KEY,
   type RowEvidence,
+  readText,
   SLOT_NAME,
 } from '../../src/shared/values/reads.ts';
 import { isId, itemUpTo } from './guards.ts';
@@ -30,11 +32,17 @@ function copyRead(value: unknown): CopyRead | undefined {
     : undefined;
 }
 
-/** The values of a pressed copy, at most `MAX_READS`; `undefined` when one is out of bounds. */
+/**
+ * The values of a pressed copy, at most `MAX_READS` with strings of at most `MAX_READ_TEXT`
+ * characters together; `undefined` when one is out of bounds, or the strings are.
+ */
 export function copyReads(value: unknown): CopyRead[] | undefined {
   if (!Array.isArray(value) || value.length > MAX_READS) return undefined;
   const parsed = value.map(copyRead);
-  return parsed.every((read): read is CopyRead => read !== undefined) ? parsed : undefined;
+  return parsed.every((read): read is CopyRead => read !== undefined) &&
+    readText(parsed) <= MAX_READ_TEXT
+    ? parsed
+    : undefined;
 }
 
 const isRead = (value: unknown): value is string[] =>

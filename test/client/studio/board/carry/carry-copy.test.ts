@@ -274,8 +274,35 @@ test('an element that cannot move, drawn once, leaves as a copy', async () => {
   });
   assert.deepEqual(done.posted, [['carried', 'dropped']]);
   const put = done.lays[0]?.[0][1];
-  assert.equal(put?.op, 'insertElement');
+  // It keeps its origin, though it read nothing: Put back writes it over the original.
+  assert.deepEqual(put, {
+    op: 'insertElement',
+    anchor: 'board/Text1:div',
+    place: 'first',
+    source: '<Text>Hi</Text>',
+    from: 'src/tsx/sections/Hero.tsx',
+    detached: { of: A, reads: [] },
+  });
   assert.equal(done.lays[0]?.[1], 'board.copy.label');
+});
+
+// Failed while a part of a table was never carried: nothing written, a note why.
+test('a part of a table, drawn once, moves out as any element and no note shows', async () => {
+  const table = {
+    ...structure,
+    elements: structure.elements.map((one) => (one.id === A ? { ...one, tag: 'td' } : one)),
+  };
+  const done = await carriedWith(() => Response.json({}), {
+    tree: drawn(1, A),
+    structure: table,
+  });
+  assert.deepEqual(done.posted, [['carried', 'taken']]);
+  assert.deepEqual(done.shown, []);
+  assert.deepEqual(
+    done.lays[0]?.[0].map((op) => op.op),
+    ['addThing', 'moveElement'],
+  );
+  assert.equal(done.lays[0]?.[1], 'board.out.label');
 });
 
 // Failed while a copy whose code was not read stopped with no note.

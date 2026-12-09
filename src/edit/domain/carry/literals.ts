@@ -1,14 +1,16 @@
 // A detached copy of a part of a list row (a copy of one drawn row, not of the template): each
 // place of the subtree that reads a name the board cannot bind gets the value the pressed copy
 // had there, written as code, and the copy remembers what it replaced (`Recorded`). A place is
-// an attribute's `{…}` or a child `{…}`, the outermost first. A place with no value, and a part of
+// an attribute's `{…}`, a spread `{...x}` (written as the props it gave, `{...{"size": 24}}`) or a
+// child `{…}`, the outermost first. A name a callback or a statement inside the copied element
+// binds is no place: its lists come along. A place with no value, and a part of
 // a value that names an element nothing of the file or the kit has, is written as `null`: the copy
 // draws without that piece, and is never refused for it. Put back gives each literal still equal
 // to the value written its expression back (`restoreReads`). The values come from the frame,
 // which is not trusted: `literalText` is the only place a value becomes code.
 // Pure: text in, text out.
 
-import { MAX_EXPRESSION, type ReadValue, type Recorded } from '../../../shared/index.ts';
+import { isReadValue, type ReadValue, type Recorded, SPREAD_SLOT } from '../../../shared/index.ts';
 import { aroundOf } from '../list/nest.ts';
 import { bindingOf } from '../list/scope.ts';
 import { type ChildKind, childrenOf } from '../structure/subtree.ts';
@@ -45,8 +47,16 @@ function codeOf(value: ReadValue): string {
   return children === '' ? `${open} />` : `${open}>${children}</${value.element}>`;
 }
 
-/** How `value` is written at `slot`: a plain attribute string in quotes, anything else as code. */
+/** Whether `slot` is a spread of its tag (`...0`), not an attribute or a child. */
+const isSpread = (slot: string | number): boolean =>
+  typeof slot === 'string' && SPREAD_SLOT.test(slot);
+
+/**
+ * How `value` is written at `slot`: a spread as a spread of it, a plain attribute string in
+ * quotes, anything else as code.
+ */
 export function literalText(slot: string | number, value: ReadValue): string {
+  if (isSpread(slot)) return `{...${codeOf(value)}}`;
   return typeof slot === 'string' && typeof value === 'string' && PLAIN.test(value)
     ? `"${value}"`
     : `{${codeOf(value)}}`;
@@ -116,6 +126,16 @@ function attrValues(text: string, at: number): Slotted[] {
   });
 }
 
+/** The spreads of the element at `at` as written, by their slot `...<index>`. */
+function spreadValues(text: string, at: number): Slotted[] {
+  return (openAt(text, at)?.spreads ?? []).map((span, index) => ({
+    span,
+    slot: `...${index}`,
+    kind: 'expr' as const,
+    text: text.slice(span.start, span.end),
+  }));
+}
+
 /** A place to write: the `<` of its element, its span, the literal, and what it records. */
 type Chosen = {
   tag: number;
@@ -130,8 +150,10 @@ type Chosen = {
  * that place alone answers `scope`) written as the value `reads` give for it, with only the
  * elements whose name the file binds, the kit has or is a tag, and that then come along. A place
  * with no value, a child whose neighbouring texts are not the copy's, and a value whose names
- * cannot come are written as `null`. An expression too long to remember, or any other refusal,
- * refuses. `element` of each record counts the opening tags of the new source.
+ * cannot come are written as `null`. The last such spread of a tag holds every prop the reads
+ * give at that tag that no attribute after it writes (those win there in the original too); an
+ * earlier one is `{...{}}`. Any other refusal refuses. `element` of each record counts the opening
+ * tags of the new source.
  */
 export function literalize(input: {
   text: string;
@@ -177,17 +199,42 @@ export function literalize(input: {
       const read = one.kind === 'text' ? readAt(tag, one.slot) : undefined;
       return read === undefined || read.value === one.text;
     });
-    const places = [...attrValues(text, tag), ...children].filter(
+    const places = [...attrValues(text, tag), ...spreadValues(text, tag), ...children].filter(
       (one) => one.kind === 'expr' && one.text.startsWith('{'),
     );
+    const refusing: Slotted[] = [];
     for (const place of places) {
-      const trial = readNeeds({ text, span: place.span, path, kitNames, drawnWith });
+      const trial = readNeeds({ text, span: place.span, inside: span, path, kitNames, drawnWith });
       if (!('refused' in trial)) continue;
       if (trial.refused !== 'scope') return trial;
-      // What the record cannot hold, Put back could not give back.
-      if (place.text.length > MAX_EXPRESSION) return { refused: 'scope' };
-      const read = typeof place.slot === 'number' && !aligned ? undefined : readAt(tag, place.slot);
-      const value = read === undefined ? null : bound(tag, place, read.value);
+      refusing.push(place);
+    }
+    const lastSpread = refusing.filter((one) => isSpread(one.slot)).at(-1);
+    /**
+     * The props the reads give at `tag` that no attribute after the spread `place` writes, in
+     * their order, each while the whole is still a value a record can hold.
+     */
+    const spreadFields = (place: Slotted): { [name: string]: ReadValue } => {
+      let fields: { [name: string]: ReadValue } = {};
+      if (place !== lastSpread) return fields;
+      const after = (openAt(text, tag)?.attrs ?? [])
+        .filter((attr) => attr.span.start > place.span.start)
+        .map((attr) => attr.name);
+      for (const read of reads) {
+        if (read.at !== tag || typeof read.slot !== 'string' || after.includes(read.slot)) continue;
+        const more = { ...fields, [read.slot]: read.value };
+        if (isReadValue({ fields: more })) fields = more;
+      }
+      return fields;
+    };
+    for (const place of refusing) {
+      let value: ReadValue;
+      if (isSpread(place.slot)) value = bound(tag, place, { fields: spreadFields(place) });
+      else {
+        const read =
+          typeof place.slot === 'number' && !aligned ? undefined : readAt(tag, place.slot);
+        value = read === undefined ? null : bound(tag, place, read.value);
+      }
       const literal = literalText(place.slot, value);
       chosen.push({ tag, span: place.span, literal, slot: place.slot, value });
     }
@@ -224,7 +271,10 @@ export function restoreReads(source: string, restore: readonly Recorded[]): stri
   for (const one of [...restore].sort((a, b) => b.element - a.element)) {
     const at = openingTags(text)[one.element];
     if (at === undefined) continue;
-    const places = typeof one.slot === 'string' ? attrValues(text, at) : childSlots(text, at);
+    const places =
+      typeof one.slot === 'string'
+        ? [...attrValues(text, at), ...spreadValues(text, at)]
+        : childSlots(text, at);
     const place = places.find((candidate) => candidate.slot === one.slot);
     if (place === undefined) continue;
     const { start, end } = place.span;

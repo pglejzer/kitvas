@@ -29,9 +29,9 @@ import { contentCorner } from '../../canvas/frame-link.ts';
 import type { Box, Point } from '../../canvas/zoom.ts';
 import { getSubtree } from '../../edit/api.ts';
 import {
-  boundOf,
   carriedAs,
   homeList,
+  isFixed,
   outOps,
   readsUnder,
   sourcesOf,
@@ -187,10 +187,7 @@ export function mountCarry(deps: CarryDeps): Carry {
   async function takeOut(now: Run, at: Point): Promise<void> {
     const { structure } = ctx.store.get();
     let applied = false;
-    // A part of a table or of a drawing draws only inside it: nothing is written, the note says why.
-    const bound = structure && boundOf(now.ids, structure);
-    if (bound) toast(ctx.main, text(`board.bound.${bound}`));
-    if (structure !== null && !bound) {
+    if (structure !== null) {
       const boxes = await now.boxes;
       const things = thingsOut({
         ids: now.ids,
@@ -207,7 +204,8 @@ export function mountCarry(deps: CarryDeps): Carry {
       const answers = now.copy
         ? await Promise.all(now.ids.map((id) => getSubtree(ctx.slug, id)))
         : [];
-      // Each copy keeps the values of its own element and of what is inside it.
+      // Each copy keeps the values of its own element and of what is inside it; each element,
+      // those of its ancestors, which its thing stands it in.
       const reads = readsUnder(now.ids, now.reads, structure);
       const ops = outOps(now.ids, things, now.copy, sourcesOf(answers), now.drag.path, reads);
       // A copy whose code was not read writes nothing: the note says so, the carry drops back.
@@ -386,13 +384,13 @@ export function mountCarry(deps: CarryDeps): Carry {
     const stays = how === 'copy';
     // A move of what is drawn many times, no list named around it, would take it out of every one;
     // an element that cannot move (the server refuses it) can only leave as a copy.
-    const fixed = (id: string): boolean => {
-      const movable = structure?.elements.find((one) => one.id === id)?.movable;
-      return movable !== undefined && movable !== null;
-    };
     const part =
       how === 'move' &&
-      drag.ids.some((id) => (tree.find((node) => node.id === id)?.count ?? 0) > 1 || fixed(id));
+      drag.ids.some(
+        (id) =>
+          (tree.find((node) => node.id === id)?.count ?? 0) > 1 ||
+          (structure !== null && isFixed(id, structure)),
+      );
     const targets = targetsOf(frame, zoom);
     const copy = message.alt || part;
     const reads = message.reads ?? [];
@@ -424,7 +422,9 @@ export function mountCarry(deps: CarryDeps): Carry {
   function fromLabel(name: string, from: Point): LabelRun | null {
     const { on, structure } = ctx.store.get();
     const frame = view.frameOf(name);
-    const ids = thingChildren(structure, name).map((one) => one.id);
+    // A thing that stands its element in its ancestors (`held`) gives that element alone.
+    const held = view.things().find((one) => one.thing.name === name)?.thing.held;
+    const ids = held === undefined ? thingChildren(structure, name).map((one) => one.id) : [held];
     if (!on || frame === undefined || ids.length === 0) return null;
     const zoom = zoomNow();
     // Over another thing it lies on the board as it did: only a card takes it in.

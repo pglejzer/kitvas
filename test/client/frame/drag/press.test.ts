@@ -169,9 +169,20 @@ test('a selected element that cannot move is dragged as a copy, and picked', () 
   // Also by a child of it that is not selected.
   const inner = { ...input, path: ['A:main/Cell/Text', cell, MAIN] };
   assert.deepEqual(pressOf(inner).kind, 'move');
-  // The element a section returns has no carry: the press draws a rectangle.
-  const section = press({ ...inMain, path: [MAIN], selection: [MAIN], movable: () => false });
-  assert.deepEqual(pressOf(section), { kind: 'rect' });
+});
+
+// Failed while the element a section returns had no carry: the press drew a bare rectangle.
+test('the element a section returns, selected and pressed on its own area, is a rectangle that carries it out', () => {
+  const section = press({
+    ...inMain,
+    path: [MAIN],
+    selection: [MAIN],
+    movable: () => false,
+    copy: () => ({ item: 2 }),
+  });
+  assert.deepEqual(pressOf(section), { kind: 'rect', out: { id: MAIN, item: 2 } });
+  // Not selected: a plain rectangle, as before.
+  assert.deepEqual(pressOf({ ...section, selection: [] }), { kind: 'rect' });
 });
 
 // Failed while a selected element that cannot move had no `out`.
