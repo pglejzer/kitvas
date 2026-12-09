@@ -164,7 +164,9 @@ export const sheetCss = ({ css, scope }: OriginalStyle): string =>
  * copy's runtime makes that element beside its own template. Then `data-kv-prop-<name>="<JSON
  * primitive>"` (a property the app sets from script, such as `indeterminate`) sets
  * `element[<camelCase name>]` and the attribute goes. A value that is no JSON string, number or
- * boolean is skipped. Only the page kitvas writes holds it, never a fragment (`originalIssue`
+ * boolean is skipped. `data-kv-focus-class="<class> …"` (a class the app's script adds while focus
+ * is inside the element) is added on `focusin` and taken off after `focusout`, and the attribute
+ * goes. Only the page kitvas writes holds it, never a fragment (`originalIssue`
  * refuses a script).
  */
 const PROPERTY_LOADER = `<script>
@@ -190,7 +192,20 @@ const PROPERTY_LOADER = `<script>
           return letter.toUpperCase();
         })] = value;
       }
+      var focusClasses = element.getAttribute('data-kv-focus-class');
+      if (focusClasses === null) continue;
+      element.removeAttribute('data-kv-focus-class');
+      watchFocus(element, focusClasses.split(/\\s+/).filter(Boolean));
     }
+  }
+  function watchFocus(element, classes) {
+    function sync() {
+      for (var c = 0; c < classes.length; c += 1) {
+        element.classList.toggle(classes[c], element.matches(':focus-within'));
+      }
+    }
+    element.addEventListener('focusin', sync);
+    element.addEventListener('focusout', function () { window.requestAnimationFrame(sync); });
   }
   if (document.readyState === 'complete') apply();
   else window.addEventListener('load', apply);

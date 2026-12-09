@@ -197,6 +197,42 @@ test('a named DOM property is set before the page is measured, and its attribute
   assert.deepEqual(input.getAttributeNames(), ['data-kv-scope']);
 });
 
+test('a focus class named on an element is added on focus and removed on blur, and its attribute is gone', () => {
+  const markup = '<div data-kv-scope="Field" data-kv-focus-class="lit  ring"><input></div>';
+  assert.equal(originalIssue(markup), undefined);
+  const page = originalPage({
+    markup,
+    styles: [],
+    base: 'file:///p/',
+    frame: FRAME,
+    shell: undefined,
+  });
+  const classes = new Set<string>();
+  const handlers: Record<string, () => void> = {};
+  const field = fakeElement({ 'data-kv-scope': 'Field', 'data-kv-focus-class': 'lit  ring' });
+  field.classList = {
+    add: (...names: string[]) => {
+      for (const name of names) classes.add(name);
+    },
+    remove: (...names: string[]) => {
+      for (const name of names) classes.delete(name);
+    },
+    toggle: (name: string, on: boolean) => (on ? classes.add(name) : classes.delete(name)),
+  };
+  field.matches = () => true;
+  field.addEventListener = (type: string, handler: () => void) => {
+    handlers[type] = handler;
+  };
+  loadPage(page, [field]);
+  assert.deepEqual(field.getAttributeNames(), ['data-kv-scope']);
+  assert.deepEqual([...classes], []);
+  handlers.focusin?.();
+  assert.deepEqual([...classes].sort(), ['lit', 'ring']);
+  field.matches = () => false;
+  handlers.focusout?.();
+  assert.deepEqual([...classes], []);
+});
+
 test('a value that is no JSON primitive is skipped', () => {
   const page = originalPage({
     markup: '<input data-kv-prop-list="{}">',

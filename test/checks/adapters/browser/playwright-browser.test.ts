@@ -105,6 +105,18 @@ test('the usage is read after the uses: a component only a control shows is in i
   );
 });
 
+test('a usage record names the props its marked element takes as rest', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const used = await visit('usage.html', ['press']);
+  if (used === undefined) return t.skip(NO_BROWSER);
+  const restOf = (id: string) => used.usage.find((record) => record.id === id)?.rest ?? [];
+  // The element takes the handler, the tab index and the drag flag; it has no `bogus`.
+  assert.deepEqual(restOf('sections/Hero:Card'), ['onClick', 'tabIndex', 'draggable']);
+  // The drawer's element takes none of its props; it was read after a press, the second read.
+  assert.deepEqual(restOf('sections/Hero:Drawer'), []);
+});
+
 test('a use that leaves the page keeps the usage read before it', {
   timeout: TEST_MS,
 }, async (t) => {
