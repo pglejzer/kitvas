@@ -34,6 +34,7 @@ export function frameEntries(structure: Structure): FrameEntry[] {
     mixed: entry.mixed,
     interactive: entry.interactive,
     root: entry.root,
+    returned: entry.returned === true,
   }));
 }
 

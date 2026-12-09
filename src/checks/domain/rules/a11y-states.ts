@@ -6,20 +6,14 @@ import { contrast } from './colour.ts';
 import { ruleFinding, type VisitInput, type VisitRule } from './types.ts';
 
 /**
- * The draft passed a class or a style to the kit component that holds the node, or to one around
- * it (ADR 0096). Without one, the state's look is the kit's own.
+ * The draft passed a class or a style to the kit component that holds the node (ADR 0096, 0148): a
+ * class on a component around it styles that one. Without one, the state's look is the kit's own.
  */
 function draftStyled(input: VisitInput, node: number): boolean {
-  const styled = new Set(
-    input.report.usage
-      .filter(({ props }) => 'className' in props || 'style' in props)
-      .map(({ id }) => id),
+  const holder = input.facts.nodes[node]?.ks ?? null;
+  return input.report.usage.some(
+    ({ id, props }) => id === holder && ('className' in props || 'style' in props),
   );
-  for (let at = node; at !== -1; at = input.facts.nodes[at]?.parent ?? -1) {
-    const ks = input.facts.nodes[at]?.ks ?? null;
-    if (ks !== null && styled.has(ks)) return true;
-  }
-  return false;
 }
 
 /** The lowest contrast among the texts that fall under their minimum; null when none does. */

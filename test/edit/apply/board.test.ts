@@ -218,12 +218,13 @@ test('an element goes from a section into a new thing and back: every file byte 
   const out = await send([ADD, OUT]);
   assert.ok(out.outcome === 'applied', JSON.stringify(out));
   const outside = files();
-  assert.ok(outside[TSX]?.includes('<p>Hi</p>'));
+  // It stands in its section's root, which the section keeps.
+  assert.ok(outside[TSX]?.includes('<section className="hero"><p>Hi</p></section>'));
   assert.ok(!outside[HERO]?.includes('<p>'));
   const back = await send([
     {
       op: 'moveElement',
-      id: 'board/Quote:div/p',
+      id: 'board/Quote:div/section/p',
       anchor: 'sections/Hero:section/Button',
       place: 'after',
     },
@@ -250,7 +251,7 @@ test('a subtree that names a variable takes its declaration along, and back give
     [
       'export function Quote() {',
       "  const label = 'Hi';",
-      '  return <div className="quote"><p>{label}</p></div>;',
+      '  return <div className="quote"><section className="hero"><p>{label}</p></section></div>;',
       '}',
       '',
     ].join('\n'),
@@ -261,7 +262,7 @@ test('a subtree that names a variable takes its declaration along, and back give
   const back = await send([
     {
       op: 'moveElement',
-      id: 'board/Quote:div/p',
+      id: 'board/Quote:div/section/p',
       anchor: 'sections/Hero:section/Button',
       place: 'after',
     },

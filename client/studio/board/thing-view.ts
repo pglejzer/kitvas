@@ -8,7 +8,8 @@
 // fresh channel (`newChannel`).
 
 import type { Thing } from '../../../src/shared/values/board.ts';
-import type { Reach } from '../../channel/protocol.ts';
+import type { Ground } from '../../channel/guards.ts';
+import type { Reach, ThingShown } from '../../channel/protocol.ts';
 import { channelOf } from '../canvas/card-rules.ts';
 import { frameHeight } from '../canvas/width.ts';
 import { text } from '../edit/texts.ts';
@@ -28,10 +29,13 @@ export const ACT_WORDS: Record<ThingAct, string> = {
   compare: 'board.variant.compare',
 };
 
-/** What a thing offers: Use, Discard and Compare for a variant of Claude's, Put back for a thing with a home. */
+/**
+ * What a thing offers: Use, Discard and Compare for a variant of Claude's, Put back for a thing
+ * with a home or an origin.
+ */
 export function actsOf(thing: Thing): ThingAct[] {
   if (thing.variant !== undefined) return ['use', 'discard', 'compare'];
-  return thing.home === undefined ? [] : ['put-back'];
+  return thing.home === undefined && thing.origin === undefined ? [] : ['put-back'];
 }
 
 /** A thing on the board as the editor sees it: where it lies, its frame and its figure. */
@@ -40,6 +44,13 @@ export type ThingView = { thing: Thing; frame: Frame; figure: HTMLElement };
 /** The words a figure shows: `thing` names it ("{name} on the board"), `cannot` says it failed. */
 export type ThingTexts = { thing: string; cannot: string };
 
+/**
+ * How long a thing's frame has to draw it once its page loaded; then the label says it cannot be
+ * drawn. Counted from each load (a build taken), never from the frame's making: a kit's page may
+ * take longer than this to load.
+ */
+export const NO_BOX_MS = 4_000;
+
 export type ThingFigure = {
   view: ThingView;
   label: HTMLElement;
@@ -47,10 +58,17 @@ export type ThingFigure = {
   cut(): Cut;
   /** Puts the box's top left at world pixels `left`, `top`. */
   at(left: number, top: number): void;
-  /** The frame told its box: the cut follows it. */
-  told(width: number, height: number, reach: Reach): void;
+  /** The frame told its box: the cut follows it, on the ground the frame told (ADR 0149). */
+  told(width: number, height: number, reach: Reach, ground: Ground | null): void;
   /** The thing cannot be drawn: the label says so, and what was shown stays. */
   cannot(on: boolean): void;
+  /**
+   * Its frame loaded its page (`ready`): unless `drew` says it drew in `NO_BOX_MS`, it cannot be
+   * drawn. A page of a build without the thing (`shows`) waits for the build that has it.
+   */
+  loaded(drew: () => boolean): void;
+  /** What its frame's page shows of the thing, as each `box` tells it. */
+  shows(thing: ThingShown): void;
   /** The thing's marks changed: the label shows the variant's place. */
   marked(thing: Thing): void;
 };
@@ -62,6 +80,15 @@ export function showVariant(figure: HTMLElement, label: string | null): void {
 }
 
 const NO_REACH: Reach = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/**
+ * Paints the ground a frame told behind what it shows, in the element's own corners (ADR 0149):
+ * an element that paints no background of its own stands on the colour it stood on in its page.
+ */
+export function paintGround(element: HTMLElement, ground: Ground | null): void {
+  element.style.backgroundColor = ground?.colour ?? '';
+  element.style.borderRadius = ground?.radius ?? '';
+}
 
 /** A channel for a new frame: it only tells the frames of this page apart, nothing secret. */
 export function newChannel(): string {
@@ -116,10 +143,11 @@ export function createThingFigure(input: {
   figure.append(label, box);
 
   let shown = cutOf(thing.box, 0, NO_REACH);
-  function told(width: number, height: number, reach: Reach): void {
+  function told(width: number, height: number, reach: Reach, ground: Ground | null): void {
     shown = cutOf(width, height, reach);
     figure.style.width = `${width}px`;
     figure.style.height = `${height}px`;
+    paintGround(figure, ground);
     box.style.left = `${shown.left}px`;
     box.style.top = `${shown.top}px`;
     box.style.width = `${shown.width}px`;
@@ -130,7 +158,7 @@ export function createThingFigure(input: {
     label.style.setProperty('--board-reach', `${reach.top}px`);
   }
   // Until the frame tells its box: the box's width, nothing of its height, the label alone.
-  told(thing.box, 0, NO_REACH);
+  told(thing.box, 0, NO_REACH, null);
 
   function marked(next: Thing): void {
     // Until the request is read: the variant's place; `showVariant` puts its name.
@@ -147,6 +175,14 @@ export function createThingFigure(input: {
   }
   marked(thing);
 
+  function cannot(on: boolean): void {
+    said.hidden = !on;
+    figure.toggleAttribute('data-cannot', on);
+  }
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  /** What the page in the frame shows of the thing; `null` before it told. */
+  let page: ThingShown | null = null;
+
   return {
     view: { thing, frame: { role: 'current', channel, element, ready: false }, figure },
     label,
@@ -155,9 +191,15 @@ export function createThingFigure(input: {
       figure.style.transform = `translate(${left}px, ${top}px)`;
     },
     told,
-    cannot(on) {
-      said.hidden = !on;
-      figure.toggleAttribute('data-cannot', on);
+    cannot,
+    loaded(drew) {
+      clearTimeout(wait);
+      wait = setTimeout(() => {
+        if (!drew() && page !== 'missing') cannot(true);
+      }, NO_BOX_MS);
+    },
+    shows(thing) {
+      page = thing;
     },
     marked,
   };

@@ -2,7 +2,7 @@
 
 ### node:test, Flat Tests, 80% Coverage
 
-Tests are `test/**/*.test.ts`, run by `node --test`. Each file calls `test()` at the top level with a full sentence as its title and asserts with `node:assert/strict`; no `describe` or `it`. Temporary folders come from `test/helpers/tmp.ts`. `npm run test:coverage` fails below 80% of lines in `src/**`.
+Tests are `test/**/*.test.ts`, run by `node --test`. Each file calls `test()` at the top level with a full sentence as its title and asserts with `node:assert/strict`; no `describe` or `it`. Temporary folders come from `test/helpers/tmp.ts`, which removes them when the test file's process ends. `npm run test:coverage` fails below 80% of lines in `src/**`.
 
 ```ts
 import assert from 'node:assert/strict';

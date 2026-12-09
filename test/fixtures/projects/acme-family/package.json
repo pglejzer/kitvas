@@ -1,0 +1,8 @@
+{
+  "name": "acme-family-fixture",
+  "private": true,
+  "description": "A project of single-file components, none of it React, where components work as families: a field and its control, a bar and its action, a component with two roots.",
+  "dependencies": {
+    "vue": "3.5.13"
+  }
+}

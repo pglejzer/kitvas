@@ -134,6 +134,15 @@ test('a build names its draft script; a name that is not one is left out', () =>
   }
 });
 
+test("a refused build carries the refusal's words; a reason that is no text is left out", () => {
+  const failed = { slug: 'shop', version: 2, state: 'failed', ms: 0 };
+  const reason = 'Kit "acme" failed its last check.';
+  assert.deepEqual(buildOf(build({ ...failed, reason })), { ...failed, reason });
+  for (const other of [12, null, { text: reason }]) {
+    assert.deepEqual(buildOf(build({ ...failed, reason: other })), failed, String(other));
+  }
+});
+
 test('a page while the person edits never reloads itself, whatever the event', () => {
   const shop = (slug: string) => slug === 'shop';
   const events = [
@@ -152,6 +161,9 @@ test('a studio build reloads a page that shows its draft, once it succeeded', ()
   const built = { slug: 'shop', version: 2, state: 'succeeded', ms: 300 };
   assert.equal(needsReload(build(built), shop, false), true);
   assert.equal(needsReload(build({ ...built, state: 'failed' }), shop, false), false);
+  // A page opened on a refused build hears it at once: a load would ask for it again, and again.
+  const refused = { ...built, state: 'failed', reason: 'Kit "acme" failed its last check.' };
+  assert.equal(needsReload(build(refused), shop, false), false);
   assert.equal(needsReload(build({ ...built, slug: 'cart' }), shop, false), false);
   assert.equal(
     needsReload(build({ ...built, slug: 'cart' }), () => true, false),

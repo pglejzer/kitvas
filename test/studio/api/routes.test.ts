@@ -37,7 +37,7 @@ test('status names the plugin version and the prototype port', async () => {
   const { run } = setup();
   assert.deepEqual((await run('getStatus')).body, {
     name: 'kitvas',
-    version: '1.3.0',
+    version: '1.3.1',
     startedAt: NOW.toISOString(),
     framePort: 5001,
   });
@@ -94,14 +94,13 @@ test('a version says whether it is built and which states it has', async () => {
 test("a link names the studio's port on kitvas.localhost, with a localhost twin", async () => {
   const { run } = setup();
   const result = await run('createLink', { body: { path: '/drafts/shop' } });
-  const body = result.body as { url: string; fallbackUrl: string; expiresAt: string };
+  const body = result.body as { url: string; fallbackUrl: string };
   const url = new URL(body.url);
   assert.equal(url.origin, 'http://kitvas.localhost:5000');
   assert.equal(url.pathname, '/open');
   assert.equal(url.searchParams.get('to'), '/drafts/shop');
   assert.match(url.searchParams.get('code') ?? '', /^[A-Za-z0-9_-]{43}$/);
-  assert.equal(body.fallbackUrl, `http://localhost:5000/open${url.search}`);
-  assert.equal(body.expiresAt, new Date(NOW.getTime() + 60_000).toISOString());
+  assert.deepEqual(body, { url: body.url, fallbackUrl: `http://localhost:5000/open${url.search}` });
 });
 
 test('the route table: unique ids, API paths, a policy and schemas on every route', () => {

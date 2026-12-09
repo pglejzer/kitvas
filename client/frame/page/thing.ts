@@ -9,27 +9,41 @@
 // in place, and whenever the box changes size. The page cuts the frame down to that
 // (`client/studio/board/`). A thing the page cannot draw tells a box of no width. With the box go
 // what the page shows and the size of the element the root holds first (plan 31): the one carried
-// into it, which may have a box when the root has none (an absolute child gives it no height).
+// into it, which may have a box when the root has none (an absolute child gives it no height),
+// and the ground the element stood on, which the board paints behind it (ADR 0149). A thing that
+// stands its element in its ancestors (`held=<id>`) is that element alone: the first node the
+// element drew is the root, marked (`HELD_MARK`), and everything else the thing draws is hidden
+// as the spare picture hides it (`onlyCss`).
 
 import { MAX_BOX, THING_NAME } from '../../../src/shared/values/board.ts';
+import { isId } from '../../channel/guards.ts';
 import {
   type FrameMessage,
   MAX_REACH,
   type Reach,
   type ThingShown,
 } from '../../channel/protocol.ts';
+import { fiberOf, propsOf } from '../edit/copy-reads.ts';
+import { groundUnder } from './ground.ts';
+import { onlyCss } from './only.ts';
 
 /**
- * The thing an address asks for, its box's width and whether the box hugs what it holds (`fit`);
- * `undefined` for any other address.
+ * The thing an address asks for, its box's width, whether the box hugs what it holds (`fit`) and
+ * the element it holds in its ancestors (`held`); `undefined` for any other address.
  */
-export function thingOf(search: string): { name: string; box: number; fit: boolean } | undefined {
+export function thingOf(
+  search: string,
+): { name: string; box: number; fit: boolean; held?: string } | undefined {
   const query = new URLSearchParams(search);
   const name = query.get('thing');
   const box = Number(query.get('box'));
+  const held = query.get('held');
   if (name === null || !THING_NAME.test(name)) return undefined;
+  // Only an element id, so it never leaves the quotes of a rule.
+  if (held !== null && !isId(held)) return undefined;
   const fit = query.get('fit') === '1';
-  return Number.isInteger(box) && box >= 1 && box <= MAX_BOX ? { name, box, fit } : undefined;
+  if (!Number.isInteger(box) || box < 1 || box > MAX_BOX) return undefined;
+  return held === null ? { name, box, fit } : { name, box, fit, held };
 }
 
 /** Four sides: a rectangle's edges in the frame's viewport, or how far something goes past them. */
@@ -132,6 +146,38 @@ function* drawnOf(root: Element): Generator<{ rect: Edges; out: Edges }> {
   }
 }
 
+/** Marks what holds a thing's root. */
+const AROUND = 'data-kitvas-around';
+/** The page's own rule that clears what is marked, so its ground can be read with the rule off. */
+export const CLEAR_AROUND = `[${AROUND}]{background:transparent!important}`;
+
+/**
+ * A thing on the board is its element alone, as a layer on a design tool's canvas: what holds its
+ * root (the kit's providers, the body, the page) is marked, and `CLEAR_AROUND` paints no
+ * background behind it. The board paints the ground the element stood on (ADR 0149).
+ */
+export function clearAround(root: HTMLElement): void {
+  for (let at = root.parentElement; at !== null; at = at.parentElement) at.setAttribute(AROUND, '');
+}
+
+/** Marks the node a thing shows as its held element. */
+export const HELD_MARK = 'data-kitvas-held';
+
+/**
+ * The first node the element `held` drew, wherever its component put the id (its root, a node
+ * inside, or none): the first node of the page whose fibers lead up to one that carries the id.
+ * It uses nothing but `fiberOf` and `propsOf` at run time: the carry sweep hands it to a browser
+ * as written.
+ */
+export function drawnBy(held: string): HTMLElement | null {
+  for (const node of document.body.querySelectorAll<HTMLElement>('*')) {
+    for (let at = fiberOf(node); at; at = at.return ?? null) {
+      if (propsOf(at)?.['data-ks'] === held) return node;
+    }
+  }
+  return null;
+}
+
 export type ThingFrame = {
   /** Tells the box now: after a render, a state, other options or a build taken in place. */
   measure(): void;
@@ -143,9 +189,11 @@ export type ThingDeps = {
   box: number;
   /** The box hugs what it holds, at most `box` wide (a component from the palette). */
   fit: boolean;
+  /** The element the thing stands in its ancestors: the first node it drew is the root, alone. */
+  held?: string;
 };
 
-export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame {
+export function createThing({ channel, post, box, fit, held }: ThingDeps): ThingFrame {
   const root = document.documentElement;
   // Inline, so the kit's own rules for the body do not move the box from the room's corner. The
   // page never scrolls: what it would scroll to is cut off by the studio all the same.
@@ -156,6 +204,10 @@ export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame 
   body.setProperty('padding', `${MAX_REACH}px`);
   body.setProperty(fit ? 'max-width' : 'width', `${box}px`);
   if (fit) body.setProperty('width', 'fit-content');
+  const clear = document.createElement('style');
+  (document.head ?? root).append(clear);
+  const cleared =
+    held === undefined ? CLEAR_AROUND : `${CLEAR_AROUND}${onlyCss([`[${HELD_MARK}]`])}`;
 
   let watched: HTMLElement | null = null;
   let shift: Shift = { x: 0, y: 0 };
@@ -174,19 +226,33 @@ export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame 
 
   function measure(): void {
     const thing = shownOf(root.dataset.thing);
-    // The thing's root as the page draws it (ADR 0104): the first marked element of its document.
-    const found = thing === 'shown' ? document.querySelector<HTMLElement>('[data-ks]') : null;
-    // A new render has a new root: the observer watches the one shown.
+    // The thing's root as the page draws it (ADR 0104): the first marked element of its document,
+    // or the first node the element it holds drew.
+    const found =
+      thing !== 'shown'
+        ? null
+        : held === undefined
+          ? document.querySelector<HTMLElement>('[data-ks]')
+          : drawnBy(held);
+    // A new render has a new root: the observer watches the one shown, and only it is marked.
     if (found !== watched) {
+      watched?.removeAttribute(HELD_MARK);
       if (watched) sizes?.unobserve(watched);
       if (found) sizes?.observe(found);
       watched = found;
     }
     if (!found) {
       const none = sizeOf(undefined);
-      post({ kitvas: 1, channel, type: 'box', ...none, reach: NONE, thing, held: none });
+      const nothing = { reach: NONE, thing, held: none, ground: null };
+      post({ kitvas: 1, channel, type: 'box', ...none, ...nothing });
       return;
     }
+    // Read with the rule off, so the ground is the page's; cleared again before the page paints.
+    clear.textContent = '';
+    const ground = groundUnder(found);
+    clearAround(found);
+    if (held !== undefined) found.setAttribute(HELD_MARK, '');
+    clear.textContent = cleared;
     shift = cornerShift(found.getBoundingClientRect(), shift);
     body.setProperty('margin', `${shift.y}px 0 0 ${shift.x}px`);
     const rect = found.getBoundingClientRect();
@@ -197,7 +263,9 @@ export function createThing({ channel, post, box, fit }: ThingDeps): ThingFrame 
       ...sizeOf(rect),
       reach: reachOf(rect, drawnOf(found)),
       thing,
-      held: sizeOf(found.firstElementChild?.getBoundingClientRect()),
+      // The element: the root's first child, or the held element itself.
+      held: sizeOf(held === undefined ? found.firstElementChild?.getBoundingClientRect() : rect),
+      ground,
     });
   }
 

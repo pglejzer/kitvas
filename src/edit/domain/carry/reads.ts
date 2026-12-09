@@ -4,7 +4,7 @@
 // module, a statement of the component's body, the component's parameter, or the item of a
 // `.map` around it. That is what comes along into the file the subtree lands in (`bring.ts`).
 // Only a name nothing can bring is refused: one bound by a callback that is not a `.map` (a
-// render prop), a `.map` item without the copy's `path`, a prop of a component the file draws
+// render prop), a `.map` around the subtree whose item has no `path` of the copy, a prop of a component the file draws
 // itself, a name nothing binds that is no global.
 // Pure: text in, the needs out; the draft's code is never run.
 
@@ -27,6 +27,7 @@ import { childrenOf, freeIdentifiers } from '../structure/subtree.ts';
 import { indentAt } from '../tsx/format.ts';
 import { type ImportName, importNames } from '../tsx/import-edit.ts';
 import { codeNames, importStatements } from '../tsx/kit-imports.ts';
+import { elementEnd, openingTags } from '../tsx/tsx-reader.ts';
 import type { Refusal, Span } from '../types.ts';
 import { BROWSER_GLOBALS } from './browser-globals.ts';
 import {
@@ -107,6 +108,8 @@ type Context = {
   drawnWith: readonly string[];
   /** The subtree, and the names it reads as values (types are left out). */
   subtree: Span;
+  /** The element the subtree is a place of, or the subtree: what it declares binds. */
+  inside: Span;
   free: ReadonlySet<string>;
   queue: Span[];
   taken: Set<string>;
@@ -295,7 +298,7 @@ function typeDeclaration(context: Context, name: string, at: number): Statement 
 /** Where the name read at `at` comes from, taken into the needs; a refusal when none brings it. */
 function resolve(context: Context, name: string, at: number, own: Span): Refusal | null {
   const found = declarationOf(context.regions, name, at);
-  if (found !== null && holds(own, found.at)) return null;
+  if (found !== null && (holds(own, found.at) || holds(context.inside, found.at))) return null;
   const { needs, component } = context;
   if (found?.binding.kind === 'import') return needImport(context, name);
   if (found?.binding.kind === 'param') {
@@ -391,20 +394,32 @@ export function rowAt(
   return readRow(text, levels, frames, at, path) !== null;
 }
 
+/** The `<` of the innermost element that holds `at` (tags come in source order). */
+const ownerOf = (text: string, at: number): number =>
+  openingTags(text)
+    .filter((tag) => tag < at && elementEnd(text, tag) > at)
+    .at(-1) ?? at;
+
 /**
  * What the subtree `span` of `text` reads, and how it leaves (see `Needs`). `path`: the copy's
  * place in each `.map` around it (ADR 0060); only a carry into another file passes one.
- * `drawnWith`: the names of the components the draft draws with its own props.
+ * `drawnWith`: the names of the components the draft draws with its own props. `inside`: the
+ * element a `{…}` span is a place of (`literals.ts`): what it declares is bound, as it comes
+ * along with it.
  */
 export function readNeeds(input: {
   text: string;
   span: Span;
+  inside?: Span;
   path: readonly number[] | undefined;
   kitNames: ReadonlySet<string>;
   drawnWith: readonly string[];
 }): Needs | { refused: Refusal } {
   const { text, span, path, kitNames, drawnWith } = input;
-  const around = aroundOf(text, span.start);
+  // A `{…}` of an element (`literals.ts`) is read in the lists around the innermost element it is
+  // in, and what the element it is a place of declares binds.
+  const owner = text.charAt(span.start) !== '{' ? span.start : ownerOf(text, span.start);
+  const around = aroundOf(text, owner);
   const file = around?.regions[0];
   if (around === null || file === undefined) return { refused: 'not-found' };
   const levels = around.levels ?? [];
@@ -433,6 +448,7 @@ export function readNeeds(input: {
     kitNames,
     drawnWith,
     subtree: span,
+    inside: input.inside ?? span,
     free: new Set(freeIdentifiers(text, span)),
     queue: [span],
     taken: new Set(),

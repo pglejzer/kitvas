@@ -18,6 +18,8 @@ export type Open = {
   nameEnd: number;
   attrs: Attr[];
   spread: boolean;
+  /** Each spread `{...x}` as written, its braces included, in order. */
+  spreads: Span[];
   /** Where the first attribute or spread starts. */
   first: number | null;
   end: number;
@@ -249,23 +251,24 @@ function readOpen(scan: Scan, at: number): Open | null {
   if (name === null) return null;
   const nameEnd = at + 1 + name.length;
   const attrs: Attr[] = [];
-  let spread = false;
+  const spreads: Span[] = [];
   let first: number | null = null;
   let i = nameEnd;
   for (;;) {
     i = skipTagSpace(text, i);
     const char = text.charAt(i);
+    const spread = spreads.length > 0;
     if (char === '>') {
-      return { name, nameEnd, attrs, spread, first, end: i + 1, selfClosing: false };
+      return { name, nameEnd, attrs, spread, spreads, first, end: i + 1, selfClosing: false };
     }
     if (char === '/' && text.charAt(i + 1) === '>') {
-      return { name, nameEnd, attrs, spread, first, end: i + 2, selfClosing: true };
+      return { name, nameEnd, attrs, spread, spreads, first, end: i + 2, selfClosing: true };
     }
     first ??= i;
     if (char === '{') {
       const end = skipJs(scan, i + 1, false);
       if (end < 0 || !text.startsWith('...', skipTagSpace(text, i + 1))) return null;
-      spread = true;
+      spreads.push({ start: i, end });
       i = end;
       continue;
     }

@@ -9,7 +9,7 @@ export function linkRoutes(deps: { links: OpenLinks; port: number }): ApiRoute[]
   return [
     apiRoute({
       id: 'createLink',
-      summary: 'A one-time link that opens a studio page in a browser. It works once, for 60 s.',
+      summary: 'A one-time link that opens a studio page in a browser. It works once.',
       method: 'POST',
       path: '/api/v1/links',
       policy: 'write',
@@ -19,14 +19,13 @@ export function linkRoutes(deps: { links: OpenLinks; port: number }): ApiRoute[]
       // Built on the studio's port, not the request's Host: the CLI calls 127.0.0.1, while a
       // person opens the studio's own name.
       handle: ({ body }) => {
-        const { code, expiresAt } = deps.links.issue();
+        const code = deps.links.issue();
         const target = `/open?${new URLSearchParams({ code, to: body.path })}`;
         return {
           status: 200,
           body: {
             url: `${studioUrl(deps.port)}${target}`,
             fallbackUrl: `${fallbackStudioUrl(deps.port)}${target}`,
-            expiresAt,
           },
         };
       },

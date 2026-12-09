@@ -133,18 +133,40 @@ const clippedText: VisitRule = {
   run(input) {
     const { facts } = input;
     const { tolerance } = UI_CLIPPED_TEXT.thresholds;
-    const hasText = subtreeHas(facts, (node) => node.text !== null);
+    const texts = textNodes(facts);
+    /** Where a box starts and ends sideways or down. */
+    const span = (box: Box, down: boolean): [number, number] =>
+      down ? [box[1], box[1] + box[3]] : [box[0], box[0] + box[2]];
+    /** A visible text of the box runs past its edge sideways or down, where no scroller reaches it. */
+    const runsPast = (index: number, down: boolean): boolean =>
+      texts.some((at) => {
+        const own = facts.nodes[index];
+        const range = facts.nodes[at]?.text?.range;
+        if (!own || !range || (at !== index && !ancestorsOf(facts, at).includes(index))) {
+          return false;
+        }
+        const [start, end] = span(range, down);
+        const [edge, far] = span(own.box, down);
+        const past = start < edge - tolerance || end > far + tolerance;
+        return past && !cutByScroller(facts, at);
+      });
     const softened = subtreeHas(
       facts,
       (node) => node.style.textOverflow === 'ellipsis' || node.style.lineClamp > 0,
     );
     const found: RawFinding[] = [];
     facts.nodes.forEach((node, index) => {
-      if (node.hidden || node.scroll === null || !hasText[index]) return;
+      if (node.hidden || node.scroll === null) return;
       const [scrollWidth, clientWidth, scrollHeight, clientHeight] = node.scroll;
       // A box that scrolls on the axis the text overflows cuts nothing off.
-      const cutX = scrollWidth > clientWidth + tolerance && !SCROLLS.has(node.style.overflowX);
-      const cutY = scrollHeight > clientHeight + tolerance && !SCROLLS.has(node.style.overflowY);
+      const cutX =
+        scrollWidth > clientWidth + tolerance &&
+        !SCROLLS.has(node.style.overflowX) &&
+        runsPast(index, false);
+      const cutY =
+        scrollHeight > clientHeight + tolerance &&
+        !SCROLLS.has(node.style.overflowY) &&
+        runsPast(index, true);
       if (!cutX && !cutY) return;
       found.push(
         at(

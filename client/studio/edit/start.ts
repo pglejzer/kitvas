@@ -44,6 +44,7 @@ import { mountStructure } from './structure/structure.ts';
 import { mountHandleWrites } from './style/handle-writes.ts';
 import { mountConflict } from './sync/conflict.ts';
 import { watchSources } from './sync/live-frame.ts';
+import { mountOlderBuild } from './sync/older-build.ts';
 import { mountTimeline } from './timeline/timeline.ts';
 import { mountView } from './view/view.ts';
 import { mountWhy } from './why/why.ts';
@@ -80,6 +81,8 @@ export function startEditor(main: HTMLElement, frame: Frame): Editor | undefined
   mountChanges(ctx);
   mountAsk(ctx);
   watchSources(ctx);
+  // The frames show an older build while the studio refuses the draft's builds: a mark says why.
+  mountOlderBuild(ctx);
   // Structure (plan 14).
   mountStructure(ctx);
   mountPalette(ctx);

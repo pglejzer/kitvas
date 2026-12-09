@@ -332,8 +332,11 @@ export async function walkStates(
       });
       await walked.dispose();
       for (const example of some) {
-        if (Date.now() > until || dropped.has(example.key)) continue;
-        const done = await walkExample(page, example, controls).catch(() => false);
+        if (dropped.has(example.key)) continue;
+        // One the time does not reach here is dropped, as one whose walk failed: what an earlier
+        // window kept of it would stand for every window.
+        const done =
+          Date.now() <= until && (await walkExample(page, example, controls).catch(() => false));
         if (done) continue;
         dropped.add(example.key);
         await page.evaluate(dropExample, example.key).catch(() => undefined);

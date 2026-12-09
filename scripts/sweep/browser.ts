@@ -7,8 +7,20 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MAX_REACH } from '../../client/channel/protocol.ts';
+import { copyReads } from '../../client/channel/read-guards.ts';
+import {
+  addRead,
+  fiberOf,
+  outermost,
+  propsOf,
+  readAround,
+  readCopy,
+  readValue,
+} from '../../client/frame/edit/copy-reads.ts';
+import { READ_BOUNDS } from '../../client/frame/edit/items.ts';
+import { drawnBy, HELD_MARK } from '../../client/frame/page/thing.ts';
 import { CANDIDATES } from '../../src/checks/adapters/browser/playwright-browser.ts';
-import { defaultDepRoots, loadDep } from '../../src/shared/index.ts';
+import { type CopyRead, defaultDepRoots, loadDep, readText } from '../../src/shared/index.ts';
 
 type Playwright = typeof import('playwright-core');
 export type Browser = import('playwright-core').Browser;
@@ -82,15 +94,31 @@ function styleBody(input: { box: number; reach: number }): void {
   body.setProperty('width', `${input.box}px`);
 }
 
-/** Runs in the page: the thing's mark, its root's box and the tags inside the root. */
-function readHeld(root: string): Pick<DrawnThing, 'mark' | 'box' | 'own' | 'held'> {
+/**
+ * Runs in the page: the thing's mark, its root's box, the box of the element it holds (the node
+ * the frame marked, `held` its selector, else the root's first child), and the tags of what it
+ * holds (that node and what is inside it, else everything inside the root).
+ */
+function readHeld(input: {
+  root: string;
+  held: string | undefined;
+}): Pick<DrawnThing, 'mark' | 'box' | 'own' | 'held'> {
   const mark = document.documentElement.dataset.thing ?? null;
-  const found = document.querySelector(`[data-ks="${root}"]`);
+  const found = document.querySelector(`[data-ks="${input.root}"]`);
   if (found === null) return { mark, box: null, own: null, held: [] };
   const rect = found.getBoundingClientRect();
-  const first = found.firstElementChild?.getBoundingClientRect();
+  const kept = input.held === undefined ? null : document.querySelector(input.held);
+  const first = (
+    input.held === undefined ? found.firstElementChild : kept
+  )?.getBoundingClientRect();
   const own = first ? { width: first.width, height: first.height } : null;
-  const held = [...found.querySelectorAll('*')].map((element) => element.localName);
+  const tags =
+    input.held === undefined
+      ? [...found.querySelectorAll('*')]
+      : kept === null
+        ? []
+        : [kept, ...kept.querySelectorAll('*')];
+  const held = tags.map((one) => one.localName);
   return { mark, box: { width: rect.width, height: rect.height }, own, held };
 }
 
@@ -141,29 +169,76 @@ export async function readPage(browser: Browser, html: string, state: string): P
 }
 
 /**
+ * The values the first copy of the element `id` and its ancestors had in `state`, as the frame
+ * reads the pressed copy for a carry: its readers (`client/frame/edit/copy-reads.ts`) run in the
+ * page as written, with the bounds the frame gives them, and the answer is checked as the page
+ * checks a carry.
+ */
+export async function readCopies(
+  browser: Browser,
+  html: string,
+  input: { id: string; state: string },
+): Promise<CopyRead[]> {
+  const address = `${pathToFileURL(html).href}?state=${encodeURIComponent(input.state)}`;
+  // A pattern's text is its literal: the bounds are written into the script as they are.
+  const bounds = Object.entries(READ_BOUNDS).map(([name, value]) => `${name}: ${String(value)}`);
+  const copy = `document.querySelector(${JSON.stringify(`[data-ks="${input.id}"]`)})`;
+  const script = [
+    '(() => {',
+    ...[fiberOf, propsOf, outermost, readValue, addRead, readCopy, readAround, readText].map(
+      String,
+    ),
+    // As `readsOf` sends them: the copy's own reads, then its ancestors' in what is left.
+    `const bounds = { ${bounds.join(', ')} };`,
+    `const own = readCopy(${copy}, bounds);`,
+    'const left = { ...bounds, reads: bounds.reads - own.length, text: bounds.text - readText(own) };',
+    `return [...own, ...readAround(${copy}, left)];`,
+    '})()',
+  ].join('\n');
+  const read = await visit(browser, address, [], (page) => page.evaluate(script));
+  return copyReads(read) ?? [];
+}
+
+/**
  * One thing of the board alone in `state`, `box` wide, the root its component returns (`root`, an
  * element id read from the structure) shot into `shot`.
  */
 export async function readThing(
   browser: Browser,
   html: string,
-  input: { name: string; box: number; root: string; state: string; shot: string },
+  input: { name: string; box: number; root: string; held?: string; state: string; shot: string },
 ): Promise<DrawnThing> {
-  const { name, box, root, state, shot } = input;
-  const asked = `thing=${encodeURIComponent(name)}&box=${box}&state=${encodeURIComponent(state)}`;
+  const { name, box, root, held, state, shot } = input;
+  // As the studio asks for it (`thingAddress`): with `held`, the frame shows that element alone.
+  const stood = held === undefined ? '' : `&held=${encodeURIComponent(held)}`;
+  const asked = `thing=${encodeURIComponent(name)}&box=${box}${stood}&state=${encodeURIComponent(state)}`;
   const address = `${pathToFileURL(html).href}?${asked}`;
+  // Not framed, the page runs no frame: the node is marked as the frame marks it, by its own
+  // lookup (`drawnBy`) handed to the page as written.
+  const marked = `[${HELD_MARK}]`;
+  const marks = [
+    '(() => {',
+    ...[fiberOf, propsOf, drawnBy].map(String),
+    `drawnBy(${JSON.stringify(held)})?.setAttribute(${JSON.stringify(HELD_MARK)}, '');`,
+    '})()',
+  ].join('\n');
   const errors: string[] = [];
   const read = await visit(browser, address, errors, async (page) => {
     await page.evaluate(styleBody, { box, reach: MAX_REACH });
+    if (held !== undefined) await page.evaluate(marks);
     const drawn = await page.evaluate(readRoot);
-    const held = await page.evaluate(readHeld, root);
+    const kept = await page.evaluate(readHeld, {
+      root,
+      held: held === undefined ? undefined : marked,
+    });
     let taken: string | null = null;
-    if (held.box !== null && held.box.width > 0 && held.box.height > 0) {
+    if (kept.box !== null && kept.box.width > 0 && kept.box.height > 0) {
       mkdirSync(dirname(shot), { recursive: true });
-      await page.locator(`[data-ks="${root}"]`).screenshot({ path: shot, animations: 'disabled' });
+      const at = page.locator(held === undefined ? `[data-ks="${root}"]` : marked);
+      await at.screenshot({ path: shot, animations: 'disabled' });
       taken = shot;
     }
-    return { ...drawn, ...held, shot: taken };
+    return { ...drawn, ...kept, shot: taken };
   });
   const none = {
     tags: [],

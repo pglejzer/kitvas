@@ -170,7 +170,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
   const key = newFrameKey();
   const now = deps.now ?? (() => new Date());
   const pageSecret = options.pageSecret ?? newToken();
-  const links = createOpenLinks(now);
+  const links = createOpenLinks();
   const onError = deps.onError;
   // One log for both origins, so the limit of 20 a minute holds for the studio as a whole.
   const denied = deps.onDenied ? createDeniedLog(deps.onDenied) : undefined;
@@ -181,6 +181,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
         ...deps.live,
         drafts: deps.drafts,
         etag: etagOf,
+        t,
         publish: (type, data) => events.publish(type, data),
         // Spec 4d: a locked element another writer changed is told, never reverted.
         locks: deps.edit ? { drafts: deps.drafts, compiler: deps.edit.compiler } : undefined,
@@ -196,6 +197,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
             deps.edit?.beforeWrite?.(slug, version, etags, tab);
             live.expect(slug, version, etags, tab);
           },
+          refused: (slug) => live.refused(slug),
         }
       : deps.edit;
   const cli = deps.cli ?? {

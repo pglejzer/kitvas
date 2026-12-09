@@ -35,6 +35,7 @@ const entry = (id: string, over: Partial<FrameEntry> = {}): FrameEntry => ({
   mixed: false,
   interactive: false,
   root: null,
+  returned: false,
   ...over,
 });
 const entriesOf = (...list: FrameEntry[]): Map<string, FrameEntry> =>
@@ -94,7 +95,7 @@ const REVERSED: SlotParent = {
   ],
 };
 
-const SECTION = entry('S:stack', { movable: false, root: 'section' });
+const SECTION = entry('S:stack', { movable: false, root: 'section', returned: true });
 
 test('a flex parent flows along its direction, reversed with -reverse', () => {
   assert.deepEqual(flowOf({ display: 'flex', flexDirection: 'row' }), {
@@ -410,7 +411,7 @@ test('nothing moves into a slot or out of it, but its own elements move inside i
     entry(heading.id),
     entry(badge.id),
     entry(title.id, { movable: false, root: 'slot' }),
-    entry(card.id, { movable: false, root: 'section' }),
+    entry(card.id, { movable: false, root: 'section', returned: true }),
   );
   const chain = [heading, title, card];
   assert.equal(chooseSlot({ x: 60, y: 26 }, chain, source(), entries), null);
@@ -519,7 +520,7 @@ test('a drop a few pixels past the edge of its own parent stays in that parent',
     entry(note.id),
     entry(grid.id),
     entry(footer.id),
-    entry(section.id, { movable: false, root: 'section' }),
+    entry(section.id, { movable: false, root: 'section', returned: true }),
   );
   const dragged = source({ dragged: new Set([note.id]) });
   // 8 px under the grid the pointer is over the section. By its place alone the note would land

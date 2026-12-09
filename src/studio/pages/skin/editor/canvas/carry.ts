@@ -4,7 +4,8 @@
 
 export const SKIN_EDITOR_CARRY = `
 /* The spare frame, cut down to the carried element and moved by a transform in the world, as a
-   thing's figure is. Hidden it stays laid out, so it is ready at the next carry. */
+   thing's figure is: the element alone, as its thing shows it. Hidden it stays laid out, so it is
+   ready at the next carry. */
 .board-spare {
   position: absolute;
   top: 0;
@@ -13,8 +14,6 @@ export const SKIN_EDITOR_CARRY = `
   overflow: hidden;
   pointer-events: none;
   will-change: transform;
-  border-radius: var(--st-radius-sm);
-  box-shadow: var(--st-shadow-frame);
 }
 .board-spare[hidden] { display: block !important; visibility: hidden; }
 .board-spare > iframe {
@@ -22,7 +21,6 @@ export const SKIN_EDITOR_CARRY = `
   display: block;
   border: 0;
   color-scheme: light;
-  background: Canvas;
 }
 /* The frame a carry left keeps the pointer it holds while the other frames give it up. */
 .stage-world[data-moving] iframe[data-carried] { pointer-events: auto; }

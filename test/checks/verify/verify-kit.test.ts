@@ -221,7 +221,7 @@ test('failed steps make the kit invalid; the later steps still run', async () =>
     return [
       tscMessage(
         'build/json/kit-types.tsx',
-        lineOf(text, '["variant"] = "plain";'),
+        lineOf(text, ', "variant"> = "plain";'),
         'Not a variant.',
       ),
     ];

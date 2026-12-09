@@ -2,9 +2,9 @@
 
 ## Current State
 
-- **Version**: 1.3.0, released 2026-12-07 (tag `kitvas--v1.3.0`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
+- **Version**: 1.3.1, released 2026-12-09 (tag `kitvas--v1.3.1`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
 - **Key Features**: learn a kit, compose, rework and craft drafts, checks in a real browser, the local studio with its visual editor and the board, hand-off into code or Figma.
-- **Recent Updates**: 1.3.0 brought Angular component packages (Angular Material and PrimeNG) compiled into React kits with no agent and checked against the running package (`kit new --from code:npm:<package>`, `kit compile`, `kit brief`, `kit verify` with states), and `init` choosing no kit (ADR 0144).
+- **Recent Updates**: 1.3.1 brought the board: any element carries out onto it with what its parent gave it, list rows and the lists inside them too, a row part can be changed in one row only, a list value is previewed on hover, and checks got fixes. 1.3.0 brought Angular component packages compiled into React kits with no agent.
 
 ## Planned Enhancements
 

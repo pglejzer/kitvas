@@ -397,9 +397,12 @@ test('new creates a project kit from an installed package', async () => {
       ['tiny', true],
     ],
   );
-  // The skeleton has no components: check refuses it until the learner fills kit.json.
-  assert.equal(await h.run('check', 'acme', '--json'), 7);
-  assert.equal(h.error().code, 'KIT_INVALID');
+  // The skeleton has no components yet: check reads it and says so, until the learner fills it.
+  assert.equal(await h.run('check', 'acme', '--json'), 0);
+  assert.equal(h.data('check').valid, false);
+  assert.deepEqual(h.data('check').issues, [
+    { path: 'components', message: 'The kit has no components yet.' },
+  ]);
 });
 
 test('new from a folder says where the kit is', async () => {

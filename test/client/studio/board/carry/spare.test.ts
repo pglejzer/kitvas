@@ -114,7 +114,7 @@ test('before its frame says ready the spare shows nothing and asks nothing', asy
   assert.equal(frame.posted.length, 0);
 });
 
-test('a ready spare is told `only` the elements, at the card width, and is cut to their box', async () => {
+test('a ready spare is told `only` the elements, at the card width, and is cut to their box on their ground', async () => {
   const { spare, picture, frame } = setup();
   spare.load();
   ready(frame);
@@ -122,12 +122,23 @@ test('a ready spare is told `only` the elements, at the card width, and is cut t
   assert.deepEqual(frame.posted, [
     { kitvas: 1, channel: channelOf(frame), type: 'only', request: 1, ids: [ID, `${ID}.2`] },
   ]);
-  tell(frame, { type: 'only-box', request: 1, box: { x: 4, y: 12, width: 120, height: 40 } });
+  const ground = { colour: 'rgb(250, 250, 250)', radius: '4px' };
+  tell(frame, {
+    type: 'only-box',
+    request: 1,
+    box: { x: 4, y: 12, width: 120, height: 40 },
+    ground,
+  });
   assert.deepEqual(await shown, { width: 120, height: 40 });
   assert.equal(picture.hidden, false);
   assert.deepEqual(
     [picture.style.width, picture.style.height, frame.style.left, frame.style.top],
     ['120px', '40px', '-4px', '-12px'],
+  );
+  // One element alone stands on the ground it stood on, in its own corners.
+  assert.deepEqual(
+    [picture.style.backgroundColor, picture.style.borderRadius],
+    ['rgb(250, 250, 250)', '4px'],
   );
 });
 
@@ -139,7 +150,12 @@ test('one copy of a list element is asked for by its place among the copies (FX4
   assert.deepEqual(frame.posted, [
     { kitvas: 1, channel: channelOf(frame), type: 'only', request: 1, ids: [ID], item: 2 },
   ]);
-  tell(frame, { type: 'only-box', request: 1, box: { x: 0, y: 0, width: 90, height: 24 } });
+  tell(frame, {
+    type: 'only-box',
+    request: 1,
+    box: { x: 0, y: 0, width: 90, height: 24 },
+    ground: null,
+  });
   assert.deepEqual(await shown, { width: 90, height: 24 });
 });
 
@@ -185,7 +201,7 @@ test('a frame without the element answers null and the picture stays hidden', as
   spare.load();
   ready(frame);
   const shown = spare.show(390, [ID]);
-  tell(frame, { type: 'only-box', request: 1, box: null });
+  tell(frame, { type: 'only-box', request: 1, box: null, ground: null });
   assert.equal(await shown, null);
   assert.equal(spare.picture.hidden, true);
 });
@@ -199,11 +215,11 @@ test('an answer nothing waits for shows nothing: a newer show and hide each end 
   assert.equal(await first, null);
   const box = { x: 0, y: 0, width: 50, height: 20 };
   // The first request's answer comes late: the second is the one asked now.
-  tell(frame, { type: 'only-box', request: 1, box });
+  tell(frame, { type: 'only-box', request: 1, box, ground: null });
   assert.equal(spare.picture.hidden, true);
   spare.hide();
   assert.equal(await second, null);
-  tell(frame, { type: 'only-box', request: 2, box });
+  tell(frame, { type: 'only-box', request: 2, box, ground: null });
   assert.equal(spare.picture.hidden, true, 'the carry ended: its picture never shows');
 });
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  belongsToPanel,
   CHROME,
   clampSide,
   DEFAULT_WIDTH,
@@ -272,6 +273,21 @@ test('the button that opened a pane over the canvas closes it when pressed again
   assert.equal(overlayAfterOpen('right', 'checks', 'right', 'properties'), 'right');
   assert.equal(overlayAfterOpen('right', 'checks', null, 'checks'), 'right');
   assert.equal(overlayAfterOpen('left', 'notes', 'right', 'notes'), 'left');
+});
+
+/** A target inside the parts whose class or attribute is named; `closest` reads the selector. */
+function insideOf(...parts: string[]): { closest(selector: string): unknown } {
+  return { closest: (selector) => (parts.some((part) => selector.includes(part)) ? {} : null) };
+}
+
+test('a press in the list a select opened is not outside the panel over the canvas', () => {
+  // Failed while the list, which sits in the page body, counted as a press outside and closed
+  // the panel.
+  assert.equal(belongsToPanel(insideOf('.k-select-list')), true);
+  assert.equal(belongsToPanel(insideOf('[data-edit="menu"]')), true);
+  assert.equal(belongsToPanel(insideOf('dialog')), true);
+  assert.equal(belongsToPanel(insideOf('[data-open-pane]')), true);
+  assert.equal(belongsToPanel(insideOf()), false);
 });
 
 test('a [data-open-pane] button finds the side that holds its pane', () => {

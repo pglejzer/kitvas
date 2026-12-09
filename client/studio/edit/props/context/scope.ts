@@ -29,10 +29,19 @@ export function refusedScope(view: Inspect): Refusal | null {
   return scope !== null && scope !== undefined && 'refused' in scope ? scope.refused : null;
 }
 
-/** N for the "All N items | This item" switch over `inspected`; `null`: no switch. */
-export function switchCountOf(inspected: Inspect, views: number, format: Format): number | null {
+/**
+ * N for the "All N items | This item" switch over `inspected`; `null`: no switch. `drawn`: how many
+ * times the page draws an element in no list of its file (a part of a row another file draws).
+ */
+export function switchCountOf(
+  inspected: Inspect,
+  views: number,
+  format: Format,
+  drawn: number | null,
+): number | null {
   const { list } = inspected;
-  return scopeOf({ views, count: list?.copies ?? list?.count ?? 0, format, list });
+  const count = list === null ? (drawn ?? 0) : (list?.copies ?? list?.count ?? 0);
+  return scopeOf({ views, count, format, list });
 }
 
 /** An answer read for the item scope that carries no `itemScope` is an older plain one. */

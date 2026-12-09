@@ -50,53 +50,14 @@ function freshDraft(): SweepDraft {
 
 /** What the server refuses to carry out, and why. Every other element must go out. */
 const REFUSED: Record<string, Refusal> = {
-  // What a section's function returns moves with its section, never as an element.
-  'sections/Topbar:header': 'section-root',
-  'sections/Filters:section': 'section-root',
-  'sections/Stats:section': 'section-root',
-  'sections/Invoices:section': 'section-root',
-  'sections/Team:section': 'section-root',
-  'sections/Activity:section': 'section-root',
-  // The branch of `{open && …}` and both of the ternary are an expression's own JSX.
-  'sections/Filters:section/Stack/Text': 'in-expression',
-  'sections/Filters:section/Stack/Badge': 'in-expression',
-  'sections/Filters:section/Stack/Badge.2': 'in-expression',
-  // The roots of the helpers `Trend` and `Spark`, and the badge, read the helper's own props,
-  // which come from where the helper is used: they cannot come along.
-  'sections/Stats:div': 'scope',
+  // The badge and the sparkline's shapes of the helpers `Trend` and `Spark` read the helper's own
+  // props, which come from where the helper is used: they cannot come along.
   'sections/Stats:div/Badge': 'scope',
-  'sections/Stats:svg': 'scope',
-  // The JSX of Island's `actions` prop is replaced, never carried.
-  'sections/Team:section/Island/Button': 'slot-root',
+  'sections/Stats:svg/polygon': 'scope',
+  'sections/Stats:svg/polyline': 'scope',
   // `Array.from`'s callback is no `.map`: the step and its number it binds cannot come along.
-  'sections/Team:section/Island/ol/li': 'scope',
   'sections/Team:section/Island/ol/li/Text': 'scope',
 };
-
-const TABLE = 'sections/Invoices:section/table';
-
-/** Parts of a table or of a drawing, which draw only inside their parent: nothing is sent. */
-const BOUND = new Set([
-  // The point of the top bar's mark, and the shapes of a card's sparkline.
-  'sections/Topbar:header/svg/polygon',
-  'sections/Stats:svg/polygon',
-  'sections/Stats:svg/polyline',
-  // The head, body, rows and cells of the invoices; the table itself and a cell's span go out.
-  ...[
-    'thead',
-    'thead/tr',
-    'thead/tr/th',
-    'thead/tr/th.2',
-    'thead/tr/th.3',
-    'thead/tr/th.4',
-    'tbody',
-    'tbody/tr',
-    'tbody/tr/td',
-    'tbody/tr/td.2',
-    'tbody/tr/td.3',
-    'tbody/tr/td.4',
-  ].map((part) => `${TABLE}/${part}`),
-]);
 
 /** Moved elements that keep no home (`homeOf`): no plain sibling to stand by, and no edge. */
 const NO_HOME = new Set([
@@ -108,17 +69,13 @@ const named = (set: ReadonlySet<string>, id: string): string => (set.has(id) ? '
 
 /** What is wrong with one element's outcome: its failed steps, and each table it disagrees with. */
 function judged(outcome: Outcome): string[] {
-  const { id, bound, refused, how, thing } = outcome;
+  const { id, refused, how, thing } = outcome;
   const lines = outcome.failures.map((failure) => `${id} [${failure.step}] ${failure.detail}`);
-  if ((bound !== null) !== BOUND.has(id)) {
-    lines.push(`${id} [bound] ${bound ?? 'free'}, and BOUND ${named(BOUND, id)} it`);
-  }
   const want = REFUSED[id] ?? null;
   if (refused !== want) {
     lines.push(`${id} [out] refused ${refused ?? 'nothing'}, REFUSED says ${want ?? 'nothing'}`);
   }
-  const homeless =
-    bound === null && refused === null && how === 'move' && thing?.home === undefined;
+  const homeless = refused === null && how === 'move' && thing?.home === undefined;
   if (homeless !== NO_HOME.has(id)) {
     lines.push(`${id} [home] ${homeless ? 'none' : 'kept'}, and NO_HOME ${named(NO_HOME, id)} it`);
   }
@@ -128,7 +85,7 @@ function judged(outcome: Outcome): string[] {
 test('the fixture has 70 to 100 elements, and the tables name only elements of it', async () => {
   const ids = new Set((await structureOf(freshDraft())).elements.map((entry) => entry.id));
   assert.ok(ids.size >= 70 && ids.size <= 100, `${ids.size} elements`);
-  const stale = [...Object.keys(REFUSED), ...BOUND, ...NO_HOME].filter((id) => !ids.has(id));
+  const stale = [...Object.keys(REFUSED), ...NO_HOME].filter((id) => !ids.has(id));
   assert.deepEqual(stale, []);
 });
 

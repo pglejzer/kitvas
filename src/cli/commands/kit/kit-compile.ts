@@ -1,8 +1,11 @@
 // `kitvas kit compile <id> [--names <Name>[,<Name>…]]`: a package `code` kit written again from its
 // installed package (ADR 0112). `kit.ts` routes here.
 
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { FIX_BASE_FILE } from '../../../checks/index.ts';
 import { type CompileReport, compileKit, type ReferenceReport } from '../../../kit/index.ts';
-import type { Translate } from '../../../shared/index.ts';
+import { catalogDir, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
 import type { KitDeps } from './kit.ts';
 import { namesOf } from './kit-verify.ts';
@@ -26,6 +29,8 @@ export async function compileView(
     id,
     chosenNames(ctx),
   );
+  // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
+  rmSync(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE), { force: true });
   return { view: 'compile', id, ...report };
 }
 

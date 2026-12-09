@@ -529,27 +529,53 @@ test('state-contrast is silent for enough contrast, large text at 3, unsure grou
   assert.deepEqual(run('a11y/state-contrast', visit(page([node()]))), []);
 });
 
-test('state-contrast keeps fix inside a kit component the draft styles, itself or around it', () => {
-  const card = 'sections/Plans:Card';
-  const button = 'sections/Plans:Card/Button';
+const card = 'sections/Plans:Card';
+const button = 'sections/Plans:Card/Button';
+const cardAndButton = new Map([
+  [card, 'Card'],
+  [button, 'Button'],
+]);
+
+test('state-contrast keeps fix inside a kit component the draft styles', () => {
   const facts = page([node({ ks: card, ownKs: true }), node({ ks: button, parent: 0 })], {
     states: [read({ node: 1 })],
   });
-  const components = new Map([
-    [card, 'Card'],
-    [button, 'Button'],
-  ]);
-  const styled = (component: string, props: Record<string, string | null>) =>
-    visit(facts, {
-      seen: { components },
-      report: { usage: [{ id: component === 'Card' ? card : button, component, props }] },
+  for (const props of [{ className: 'plans__on' }, { style: null }]) {
+    const input = visit(facts, {
+      seen: { components: cardAndButton },
+      report: { usage: [{ id: button, component: 'Button', props }] },
     });
-  for (const input of [
-    styled('Button', { className: 'plans__on' }),
-    styled('Button', { style: null }),
-    styled('Card', { className: 'plans__card' }),
-  ]) {
     assert.equal(run('a11y/state-contrast', input)[0]?.severity, 'fix');
+  }
+});
+
+test("state-contrast is review when the draft styles only a kit component around the control: a class there styles that one, not the control's states", () => {
+  const usage = [
+    { id: card, component: 'Card', props: { className: 'plans__card' } },
+    { id: button, component: 'Button', props: { variant: 'primary' } },
+  ];
+  const direct = page([node({ ks: card, ownKs: true }), node({ ks: button, parent: 0 })], {
+    states: [read({ node: 1 })],
+  });
+  // An element the draft draws between them changes nothing.
+  const between = page(
+    [
+      node({ ks: card, ownKs: true }),
+      node({ ks: 'sections/Plans:div', parent: 0 }),
+      node({ ks: button, parent: 1 }),
+    ],
+    { states: [read({ node: 2 })] },
+  );
+  for (const facts of [direct, between]) {
+    const found = run(
+      'a11y/state-contrast',
+      visit(facts, { seen: { components: cardAndButton }, report: { usage } }),
+    )[0];
+    assert.equal(found?.severity, 'review');
+    assert.deepEqual(found?.hint, {
+      key: 'checkHint.kitInternal',
+      params: { component: 'Button' },
+    });
   }
 });
 

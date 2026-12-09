@@ -9,7 +9,8 @@ import { el } from './controls.ts';
 /**
  * One chip per value, the current one pressed. `current` is `null` when the tag sets nothing (or
  * the selected elements differ); `hint` is the value then in force (the catalog's default), which
- * is outlined, never filled, as a keyword the frame computes is.
+ * is outlined, never filled, as a keyword the frame computes is. `onPreview` hears the chip under
+ * the pointer or the focus, `null` when it leaves.
  */
 export function optionChips(options: {
   label: string;
@@ -17,6 +18,7 @@ export function optionChips(options: {
   current: string | null;
   hint: string | null;
   onPick(value: string): void;
+  onPreview(value: string | null): void;
 }): HTMLElement {
   const group = el('div', 'k-opts props-chips');
   group.setAttribute('role', 'group');
@@ -30,6 +32,10 @@ export function optionChips(options: {
     button.addEventListener('click', () => {
       if (value !== options.current) options.onPick(value);
     });
+    button.addEventListener('pointerenter', () => options.onPreview(value));
+    button.addEventListener('pointerleave', () => options.onPreview(null));
+    button.addEventListener('focus', () => options.onPreview(value));
+    button.addEventListener('blur', () => options.onPreview(null));
     group.append(button);
   }
   return group;

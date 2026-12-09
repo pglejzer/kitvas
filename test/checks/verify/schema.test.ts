@@ -136,7 +136,7 @@ test('a built-in kit passes without a look at any project', () => {
 
 test('a kit.json the contract refuses is an issue of the step, at the place the contract names', () => {
   const json = acmeKitJson();
-  json.components = [];
+  json.framework = 'vue';
   const kitWriter = recorder();
   const project = projectWith({});
   const result = schemaStep({ kits: acmeStore(json), kitWriter, ...project }, 'acme');
@@ -146,9 +146,9 @@ test('a kit.json the contract refuses is an issue of the step, at the place the 
   const [issue] = result.issues;
   assert.deepEqual(
     [issue?.step, issue?.path, issue?.key, issue?.params.id],
-    ['schema', 'components', 'error.KIT_INVALID', 'acme'],
+    ['schema', 'framework', 'error.KIT_INVALID', 'acme'],
   );
-  assert.match(String(issue?.params.detail), /^components: ./);
+  assert.match(String(issue?.params.detail), /^framework: ./);
   assert.deepEqual(project.asked, []);
 });
 

@@ -42,7 +42,7 @@ function pageOf(setupResult: ReturnType<typeof setup>): string {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.3.0',
+    version: '1.3.1',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');

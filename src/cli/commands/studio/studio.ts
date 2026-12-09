@@ -39,7 +39,7 @@ export type StudioCommandView =
       pid: number;
       version: string;
       draftUrl: string | null;
-      /** Opens the page in a browser once, within 60 s; the code works on one of the two links. */
+      /** Opens the page in a browser once; the code works on one of the two links. */
       openUrl: string;
       /** The same code on `localhost`, for a browser without `kitvas.localhost`. */
       fallbackUrl: string;

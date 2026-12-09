@@ -7,7 +7,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { syncKitImports, usedKitComponents } from '../../../src/edit/domain/tsx/kit-imports.ts';
+import {
+  codeNames,
+  syncKitImports,
+  usedKitComponents,
+} from '../../../src/edit/domain/tsx/kit-imports.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const FOLDERS = [join(ROOT, 'test', 'fixtures'), join(ROOT, 'kits', 'kitvas-ui')];
@@ -92,6 +96,22 @@ describe('usedKitComponents', () => {
       '}',
     );
     assert.deepEqual(used(text), ['Text']);
+  });
+});
+
+describe('codeNames', () => {
+  test('reads the names of a spread among the props, before, between and after them', () => {
+    const text = 'const a = <Badge {...first} tone={t} {...p.rest} label="x" {...last} />;';
+    const names = codeNames(text).map((word) => word.name);
+    assert.deepEqual(
+      names.filter((name) => ['first', 'p', 'rest', 't', 'last'].includes(name)),
+      ['first', 't', 'p', 'last'],
+    );
+    const at = text.indexOf('first');
+    assert.deepEqual(
+      codeNames(text).find((word) => word.name === 'first'),
+      { name: 'first', at, end: at + 5 },
+    );
   });
 });
 

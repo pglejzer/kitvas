@@ -1,5 +1,6 @@
-// The small guards the channel's protocols share: an element id, a bounded text, a count and a
-// list item's place. Each protocol checks every message with them on both sides.
+// The small guards the channel's protocols share: an element id, a bounded text, a count, a list
+// item's place and the ground of an element on the board. Each protocol checks every message with
+// them on both sides.
 
 import { isRecord } from '../../src/shared/values/guards.ts';
 
@@ -27,3 +28,21 @@ export const itemUpTo =
   (max: number) =>
   (value: unknown): value is number =>
     typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+
+/** What the board paints behind an element that paints no background of its own (ADR 0149). */
+export type Ground = { colour: string; radius: string };
+
+/** A computed colour: a keyword or a colour function (`rgb(…)`, `oklch(…)`, `color(srgb …)`). */
+const COLOUR = /^(?:[a-z]+|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([\d.,%\s/a-z+-]*\))$/;
+/** Computed corners: `4px`, `50%`, `8px 8px 0px 0px`, `3.40282e+38px`, `10px / 20px`. */
+const RADIUS = /^[\d.e+%\s/px-]*$/;
+
+/** A ground as a message carries it: `null` for none, `undefined` for one that is no ground. */
+export function groundIn(value: unknown): Ground | null | undefined {
+  if (value === null) return null;
+  if (!isRecord(value)) return undefined;
+  const { colour, radius } = value;
+  const good =
+    isText(colour, 120) && COLOUR.test(colour) && isText(radius, 120) && RADIUS.test(radius);
+  return good ? { colour, radius } : undefined;
+}

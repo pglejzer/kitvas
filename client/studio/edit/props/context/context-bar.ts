@@ -1,11 +1,12 @@
 // The edit context (spec 4c, goals 1 and 3; plan 16, task B): where style edits go. The width is
 // the edit card's (the card the person last worked in): the largest kit breakpoint at or below
-// it, every width at the base. The state is the Properties header's state bar: Default, Hover,
-// Focus, Active. A state is forced on the selected elements in every card, so what is edited is
-// seen; another selection, or leaving Edit, lets them rest again. Plan 25: a version with
-// options has a third control, the option value edits go to ("All options", or "Only Theme:
-// Dark" for a value the page shows off its default); it follows the values shown. The rules are
-// in `context-rules.ts`; `contextBarView` and `optionBarView` are what the properties panel draws.
+// it, every width at the base (a thing on the board has no page width: it edits every width).
+// The state is the Properties header's state bar: Default, Hover, Focus, Active. A state is
+// forced on the selected elements in every card, so what is edited is seen; another selection, or
+// leaving Edit, lets them rest again. Plan 25: a version with options has a third control, the
+// option value edits go to ("All options", or "Only Theme: Dark" for a value the page shows off
+// its default); it follows the values shown. The rules are in `context-rules.ts`;
+// `contextBarView` and `optionBarView` are what the properties panel draws.
 
 import { sameOption } from '../../../../../src/edit/domain/op-kinds.ts';
 import type { ContextOption, StyleContext, StyleState } from '../../../../../src/edit/index.ts';
@@ -15,7 +16,7 @@ import {
   offDefault,
 } from '../../../../../src/shared/values/options.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
-import { frameWidth } from '../../../canvas/card-list.ts';
+import { type CardSource, frameWidth } from '../../../canvas/card-list.ts';
 import type { Frame } from '../../../frames.ts';
 import { choiceStoreOf } from '../../../options/choice.ts';
 import type { EditorContext } from '../../context.ts';
@@ -119,7 +120,9 @@ export type ScopeBar = {
 
 /**
  * The item count the "All N items | This item" switch shows, or `null` when there is no switch:
- * one element only, an SCSS draft, a literal list of at least two items (ADR 0072).
+ * one element only, an SCSS draft, a literal list of at least two items (ADR 0072), or no list in
+ * its file (`list: null`) for a part the page draws at least twice (`count`), whose row the page
+ * names.
  */
 export function scopeOf(input: {
   views: number;
@@ -128,7 +131,7 @@ export function scopeOf(input: {
   list: Inspect['list'];
 }): number | null {
   const { views, count, format, list } = input;
-  if (views !== 1 || format !== 'scss' || list?.kind !== 'literal') return null;
+  if (views !== 1 || format !== 'scss' || (list !== null && list?.kind !== 'literal')) return null;
   return count >= 2 ? count : null;
 }
 
@@ -160,6 +163,16 @@ export function scopeBarView(scope: ScopeBar): HTMLElement {
   return bar;
 }
 
+/** The width context of a card: a thing on the board has no page width, so it edits every width. */
+function widthContextOf(
+  cards: CardSource | undefined,
+  frame: Frame,
+  breakpoints: readonly number[],
+): number | null {
+  if (cards?.thing(frame) != null) return null;
+  return contextWidthOf(cards?.widthOf(frame) ?? frameWidth(frame), breakpoints);
+}
+
 /**
  * "All widths, Default" (and All options) in one gesture, the selection kept: the state and the
  * option are cleared, and the edit card becomes one whose width is the base (the width context
@@ -172,8 +185,11 @@ export function showBase(ctx: Pick<EditorContext, 'store' | 'bridge' | 'main'>):
   const { cards } = bridge;
   if (cards === undefined) return;
   const breakpoints = breakpointsOf(store.get().inspected);
+  // The edit card first: a thing on the board is at the base already and stays the edit card.
   const base = (): Frame | undefined =>
-    cards.frames().find((one) => contextWidthOf(cards.widthOf(one), breakpoints) === null);
+    [bridge.frame, ...cards.frames()].find(
+      (one) => widthContextOf(cards, one, breakpoints) === null,
+    );
   if (base() === undefined) main.querySelector<HTMLElement>('a[data-dock-width]')?.click();
   const card = base();
   if (card !== undefined) cards.setEdit(card);
@@ -189,8 +205,7 @@ export function mountContextBar(ctx: EditorContext): void {
   function follow(): void {
     const { context, inspected } = store.get();
     const frame = bridge.frame;
-    const cardWidth = bridge.cards?.widthOf(frame) ?? frameWidth(frame);
-    const width = contextWidthOf(cardWidth, breakpointsOf(inspected));
+    const width = widthContextOf(bridge.cards, frame, breakpointsOf(inspected));
     bridge.setPreviewWidth?.(width);
     if (width !== context.width) store.set({ context: { ...context, width } });
   }

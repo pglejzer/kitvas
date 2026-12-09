@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { KitvasError } from '../../../src/shared/index.ts';
 import { etagOf } from '../../../src/studio/http/etag.ts';
 import type { BuiltDraft } from '../../../src/studio/live/builder.ts';
 import { startLiveLoop } from '../../../src/studio/live/live-loop.ts';
 import { QUIET_MS } from '../../../src/studio/live/watcher.ts';
 import { fakeClock } from '../../helpers/studio/fake-clock.ts';
+import { t } from '../../helpers/translate.ts';
 
 const HERO = 'src/tsx/sections/Hero.tsx';
 
@@ -21,6 +23,7 @@ test("the editor's write becomes its own source event, then a build event", asyn
     dispose: async () => undefined,
     drafts: { readText: (slug, relPath) => files.get(`${slug}/${relPath}`) },
     etag: etagOf,
+    t,
     publish: (type, data) => {
       published.push({ type, data });
     },
@@ -52,6 +55,7 @@ test('a draft page that opens builds its draft once a process, and a cached buil
     dispose: async () => undefined,
     drafts: { readText: () => undefined },
     etag: etagOf,
+    t,
     publish: (_type, data) => {
       published.push(data);
     },
@@ -67,6 +71,34 @@ test('a draft page that opens builds its draft once a process, and a cached buil
   live.opened('cart');
   await settled();
   assert.deepEqual(published, [{ slug: 'cart', version: 2, state: 'succeeded', ms: 0 }]);
+  await live.close();
+});
+
+test('a draft page that opens on a refused build is told why, and the loop keeps the reason', async () => {
+  const published: unknown[] = [];
+  const refusal = new KitvasError('KIT_VERIFY_FAILED', {
+    id: 'acme',
+    detail: 'verify.json: types',
+  });
+  const reason = t('error.KIT_VERIFY_FAILED', refusal.params);
+  const live = startLiveLoop({
+    watch: () => ({ close: () => undefined }),
+    build: async () => {
+      throw refusal;
+    },
+    dispose: async () => undefined,
+    drafts: { readText: () => undefined },
+    etag: etagOf,
+    t,
+    publish: (_type, data) => {
+      published.push(data);
+    },
+    clock: fakeClock(0),
+  });
+  live.opened('shop');
+  await settled();
+  assert.deepEqual(published, [{ slug: 'shop', version: 1, state: 'failed', ms: 0, reason }]);
+  assert.equal(live.refused('shop'), reason);
   await live.close();
 });
 
@@ -93,6 +125,7 @@ test('close stops the watch, waits for the build that runs, then stops the tools
     },
     drafts: { readText: () => 'hero' },
     etag: etagOf,
+    t,
     publish: () => undefined,
     clock,
   });

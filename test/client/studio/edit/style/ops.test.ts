@@ -152,6 +152,40 @@ test('a keyword in the class rule is written plain, and only a word of its list'
   assert.deepEqual(opsForStyle(view, 'display', plainValue('grid')), []);
 });
 
+test('"This item" on a part of a row: its new class first, then the row\'s class, then the rule', () => {
+  const ROW = { key: 'm-7', read: ['member', 'id'], caller: 'sections/Roster:ul/RosterRow' };
+  const own = 'roster__badge--m-7';
+  const view = inspected({
+    styleClass: { className: own, exists: true },
+    itemScope: { className: own, inTsx: false, path: [1], row: ROW, newClass: 'roster__badge' },
+  });
+  // Hide in this row is the display keyword `none` in the row's own rule.
+  assert.deepEqual(opsForStyle(view, 'display', plainValue('none')), [
+    { op: 'addClass', id: ID, className: 'roster__badge' },
+    { op: 'addItemClass', id: ID, path: [1], className: own, row: ROW },
+    {
+      op: 'setStyle',
+      id: ID,
+      className: own,
+      property: 'display',
+      value: { raw: 'none', mark: false },
+      before: null,
+      newRule: true,
+    },
+  ]);
+  // A same-file list's item: no row and no new class, as before.
+  const listed = inspected({
+    styleClass: { className: 'plans__card--pro', exists: true },
+    itemScope: { className: 'plans__card--pro', inTsx: false, path: [1] },
+  });
+  assert.deepEqual(opsForStyle(listed, 'display', plainValue('none'))[0], {
+    op: 'addItemClass',
+    id: ID,
+    path: [1],
+    className: 'plans__card--pro',
+  });
+});
+
 test("a word someone wrote outside the list is the change's before, as it is", () => {
   const view = ruled(ID, 'plans', [{ property: 'align-items', value: 'start', offKit: false }]);
   const [op] = opsForStyle(view, 'align-items', plainValue('center'));

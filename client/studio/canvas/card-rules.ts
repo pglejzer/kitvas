@@ -56,13 +56,13 @@ export function cardAddress(
 
 /**
  * The frame address of a thing of the board (plan 30, C5): the card's address on the thing's own
- * channel, asking for that one thing, the width of its box and whether the box hugs what it holds.
- * `undefined` as for `cardAddress`.
+ * channel, asking for that one thing, the width of its box, whether the box hugs what it holds,
+ * and the element it stands in its ancestors (`held`). `undefined` as for `cardAddress`.
  */
 export function thingAddress(
   from: string,
   channel: string,
-  { name, box, fit }: Pick<Thing, 'name' | 'box' | 'fit'>,
+  { name, box, fit, held }: Pick<Thing, 'name' | 'box' | 'fit' | 'held'>,
 ): string | undefined {
   const card = cardAddress(from, channel, undefined);
   if (card === undefined) return undefined;
@@ -70,6 +70,7 @@ export function thingAddress(
   url.searchParams.set('thing', name);
   url.searchParams.set('box', String(box));
   if (fit) url.searchParams.set('fit', '1');
+  if (held !== undefined) url.searchParams.set('held', held);
   return url.href;
 }
 

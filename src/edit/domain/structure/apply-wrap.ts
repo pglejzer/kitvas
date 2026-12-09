@@ -292,7 +292,6 @@ export function replaceElement(
   const span = elementSpan(text, at.target);
   if (span === null) return refuse('not-found');
   if (changed(text.slice(span.start, span.end), op.hash, options)) return { conflict: 'changed' };
-  if (contextOf(text, span.start) === 'expression') return refuse('in-expression');
   const raw = op.source.trim().replace(/\r?\n/g, newlineOf(text));
   const whole = elementSpan(raw, 0);
   if (whole === null || whole.start !== 0 || whole.end !== raw.length) return refuse('invalid');

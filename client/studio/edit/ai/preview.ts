@@ -83,7 +83,7 @@ export function previewChanges(ops: readonly EditOp[]): PreviewChange[] {
     .slice(0, MAX_PREVIEW);
 }
 
-/** Some of the ops show only after the build (a prop, a utility class, a removed value). */
+/** Some of the ops show only after the build (a utility class, a removed value). */
 export const showsLater = (ops: readonly EditOp[]): boolean =>
   ops.some((op) => previewOf(op) === null);
 

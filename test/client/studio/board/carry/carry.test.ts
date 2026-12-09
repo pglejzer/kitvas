@@ -120,23 +120,6 @@ test('let go over the board, the element comes out as a thing in one request', a
   assert.equal(p.heard.length, 4);
 });
 
-test("a table's row let go over the board writes nothing and shows again in its frame", async () => {
-  const table: Structure = {
-    ...structure,
-    elements: structure.elements.map((one) => (one.id === A ? { ...one, tag: 'tr' } : one)),
-  };
-  const p = page({ structure: table });
-  p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
-  await settled();
-  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
-  await settled();
-  assert.deepEqual(p.lays, []);
-  assert.deepEqual(
-    p.a.posted.map((one) => one.type),
-    ['carried', 'drop-back'],
-  );
-});
-
 test('a move on the board that is not written shows again in its frame: `drop-back`', async () => {
   const p = page({}, 'refused');
   p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
@@ -396,11 +379,11 @@ test("a palette component's catalog preview stands in its thing until the thing'
   assert.equal(shown?.src, '/k/previews/Button.png');
   assert.equal(shown?.className, 'board-stand');
   const reach = { top: 0, right: 0, bottom: 0, left: 0 };
-  const none = { thing: 'missing', held: { width: 0, height: 0 } };
+  const none = { thing: 'missing', held: { width: 0, height: 0 }, ground: null };
   window.dispatchEvent(said(t.frame, { type: 'box', width: 0, height: 0, reach, ...none }));
   await settled();
   assert.equal(figure.children.length, 1, 'a box of no width draws nothing yet');
-  const drawn = { thing: 'shown', held: { width: 120, height: 40 } };
+  const drawn = { thing: 'shown', held: { width: 120, height: 40 }, ground: null };
   window.dispatchEvent(said(t.frame, { type: 'box', width: 120, height: 40, reach, ...drawn }));
   await settled();
   assert.equal(figure.children.length, 0);

@@ -152,6 +152,36 @@ test('an effect that reads a signal through a computed member runs again once a 
   assert.match(tally, /<i class="wd-tally-mark" data-seen="6"/, tally);
 });
 
+test('what a method a timer calls 300 ms after the first drawing writes shows: the page is read only once the timers it set have run', async (t) => {
+  // Failed while the page was read once it stayed still for a fixed time: a later timer was missed (a slow machine runs
+  // a short one as late).
+  const page = await opened(t);
+  if (page === undefined) return;
+  const late = await drawnOf(
+    page,
+    [
+      "import { signal } from '@tiny/core';",
+      declaration(
+        'class TinyLate',
+        'Component',
+        drawn('wd-late', '<i class="wd-late-mark" [attr.data-seen]="_seen()"></i>'),
+        [
+          '_seen = signal(1);',
+          'ngAfterViewInit() {',
+          '  setTimeout(() => this._mark(), 300);',
+          '}',
+          '_mark() {',
+          '  this._seen.set(2);',
+          '}',
+        ],
+      ),
+    ],
+    ['TinyLate'],
+    'TinyLate',
+  );
+  assert.match(late, /<i class="wd-late-mark" data-seen="2"/, late);
+});
+
 test('an effect that writes a signal it reads runs again a few times, then stops: the page settles', async (t) => {
   // Failed while an effect ran only once (it ran once); with no cap it would run again without end.
   const page = await opened(t);

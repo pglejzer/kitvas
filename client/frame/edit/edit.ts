@@ -28,6 +28,7 @@ import {
   copyAt,
   copyOfPick,
   locateCopy,
+  rowOf,
   textElement,
 } from './items.ts';
 import { keyOf } from './keys.ts';
@@ -391,6 +392,12 @@ export function createEdit({ channel, post, preview }: EditDeps): Edit {
           // ADR 0060: which item of each list around it the copy shows, and its text.
           const { request, id, item, roots } = message;
           post({ ...head, type: 'copy-located', request, id, ...locateCopy(id, item, roots) });
+          break;
+        }
+        case 'read-row': {
+          // The row the copy is in, for a change in that row only.
+          const { request, id, item } = message;
+          post({ ...head, type: 'row-read', request, id, row: rowOf(id, item) });
           break;
         }
         case 'text-back':

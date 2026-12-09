@@ -10,6 +10,13 @@ import {
   parseStructureStudio,
 } from '../../../client/channel/structure-protocol.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths.ts';
+import {
+  MAX_CHILD_SLOT,
+  MAX_READ_DEPTH,
+  MAX_READ_PARTS,
+  MAX_READ_TEXT,
+  MAX_READS,
+} from '../../../src/shared/values/reads.ts';
 
 const CHANNEL = 'abcdefghijklmnop';
 const head = { kitvas: 1, channel: CHANNEL };
@@ -24,6 +31,7 @@ const entry = {
   mixed: false,
   interactive: false,
   root: null,
+  returned: false,
 };
 
 test('the frame may say a list item was dropped at another place', () => {
@@ -192,7 +200,7 @@ test('a handles message without its two lists of property names is refused', () 
 test('a structure entry says whether the element is a list item', () => {
   const fields = { type: 'structure', entries: [entry, { ...entry, item: false }] };
   assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
-  // An entry that leaves it out is a bad entry: the whole message is refused.
+  // An entry that leaves it out is a bad entry: it is dropped, the good ones stay.
   const silent = {
     id,
     movable: false,
@@ -201,11 +209,29 @@ test('a structure entry says whether the element is a list item', () => {
     mixed: false,
     interactive: false,
     root: null,
+    returned: false,
   };
   const bad = [silent, { ...entry, item: 'yes' }, { ...entry, item: 1 }];
   for (const [index, one] of bad.entries()) {
     const message = { type: 'structure', entries: [entry, one] };
-    assert.equal(parseStructureStudio(message, CHANNEL), undefined, `entry ${index}`);
+    const kept = { ...head, type: 'structure', entries: [entry] };
+    assert.deepEqual(parseStructureStudio(message, CHANNEL), kept, `entry ${index}`);
+  }
+});
+
+// Failed while the entry had no `returned`, and one bad entry dropped the whole message.
+test('a structure entry says whether it is the element its section returns', () => {
+  const root = { ...entry, root: 'section', returned: true };
+  const fields = { type: 'structure', entries: [entry, root] };
+  assert.deepEqual(parseStructureStudio(fields, CHANNEL), { ...head, ...fields });
+  const bad = [
+    { ...entry, returned: undefined },
+    { ...entry, returned: 'yes' },
+  ];
+  for (const [index, one] of bad.entries()) {
+    const message = { type: 'structure', entries: [one, entry] };
+    const kept = { ...head, type: 'structure', entries: [entry] };
+    assert.deepEqual(parseStructureStudio(message, CHANNEL), kept, `returned ${index}`);
   }
 });
 
@@ -225,6 +251,7 @@ test('a structure entry names the lists around the element, or says they cannot 
     mixed: false,
     interactive: false,
     root: null,
+    returned: false,
   };
   const deep = Array.from({ length: MAX_LIST_DEPTH + 1 }, () => id);
   const bad = [
@@ -236,7 +263,8 @@ test('a structure entry names the lists around the element, or says they cannot 
   ];
   for (const [index, one] of bad.entries()) {
     const message = { type: 'structure', entries: [entry, one] };
-    assert.equal(parseStructureStudio(message, CHANNEL), undefined, `lists ${index}`);
+    const kept = { ...head, type: 'structure', entries: [entry] };
+    assert.deepEqual(parseStructureStudio(message, CHANNEL), kept, `lists ${index}`);
   }
 });
 
@@ -285,6 +313,116 @@ test('a carry past the edge tells its phase, the source, the point, the buttons 
   }
   // The page never says it.
   assert.equal(parseStructureStudio(base, CHANNEL), undefined);
+});
+
+test("a carry's `out` may bring the pressed copy's values; one out of bounds refuses it all", () => {
+  const source = { kind: 'move', ids: [row], item: 1 };
+  const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
+  const one = { id: row, slot: 'title', value: 'Lena' };
+  // The strings of one carry together are at most `MAX_READ_TEXT` long: these are exactly that.
+  const reads = [
+    one,
+    { id: row, slot: 'aria-label', value: 'x'.repeat(MAX_READ_TEXT - 8) },
+    { id: row, slot: 'size', value: -2.5 },
+    { id: row, slot: 'open', value: false },
+    { id: row, slot: 'tone', value: null },
+    { id: `${row}/Text`, slot: MAX_CHILD_SLOT, value: 'Lead' },
+  ];
+  const good = { ...base, reads };
+  assert.deepEqual(parseStructureFrame(good, CHANNEL), { ...head, ...good });
+  // Failed while each string was bounded alone: one character more, at any depth, refuses it all.
+  for (const more of ['x', ['x'], { fields: { note: 'x' } }]) {
+    const past = { ...base, reads: [...reads, { id: row, slot: 'more', value: more }] };
+    assert.equal(parseStructureFrame(past, CHANNEL), undefined, JSON.stringify(more));
+  }
+  const many = Array.from({ length: MAX_READS }, () => one);
+  assert.equal(parseStructureFrame({ ...base, reads: many }, CHANNEL)?.type, 'carry');
+  const bad = [
+    { id: '<b>', slot: 'title', value: 'x' },
+    { ...one, slot: '9lives' },
+    { ...one, slot: 'on click' },
+    { ...one, slot: -1 },
+    { ...one, slot: 1.5 },
+    { ...one, slot: MAX_CHILD_SLOT + 1 },
+    { ...one, value: 'x'.repeat(MAX_READ_TEXT + 1) },
+    { ...one, value: Number.POSITIVE_INFINITY },
+    { ...one, value: Number.NaN },
+    { ...one, value: undefined },
+    { ...one, value: { text: 'x' } },
+    'title',
+  ];
+  for (const [index, read] of bad.entries()) {
+    const fields = { ...base, reads: [one, read] };
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `read ${index}`);
+  }
+  assert.equal(parseStructureFrame({ ...base, reads: [...many, one] }, CHANNEL), undefined);
+  assert.equal(parseStructureFrame({ ...base, reads: one }, CHANNEL), undefined);
+});
+
+// Failed while a read was only a string, a number, a boolean or null: an element refused it all.
+test("a carry's read may be an element, a plain object or an array, within the depth, the count and the length", () => {
+  const source = { kind: 'move', ids: [row], item: 1 };
+  const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
+  const icon = { element: 'SparkIcon', props: { size: 16, 'aria-hidden': true }, children: [] };
+  const label = { element: 'b', props: { className: 'name' }, children: ['Inbox', icon, null] };
+  /** `leaf` inside `depth` arrays. */
+  const nested = (depth: number, leaf: unknown): unknown =>
+    depth === 0 ? leaf : [nested(depth - 1, leaf)];
+  const good = [
+    icon,
+    label,
+    { fields: { gap: 4, tags: ['a', null], inner: { fields: {} } } },
+    [1, 'two', icon],
+    nested(MAX_READ_DEPTH, 'x'.repeat(MAX_READ_TEXT)),
+    Array.from({ length: MAX_READ_PARTS - 1 }, () => 1),
+  ];
+  for (const [index, value] of good.entries()) {
+    const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
+    assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields }, `good ${index}`);
+  }
+  const bad = [
+    nested(MAX_READ_DEPTH + 1, 'x'),
+    Array.from({ length: MAX_READ_PARTS }, () => 1),
+    ['x'.repeat(MAX_READ_TEXT + 1)],
+    { ...icon, props: { size: Number.NaN } },
+    { ...icon, element: 'Spark Icon' },
+    { ...icon, element: '<b>' },
+    { ...icon, props: { 'on click': 1 } },
+    { ...icon, children: 'x' },
+    { ...icon, more: 1 },
+    { element: 'b', props: {} },
+    { fields: { 'a b': 1 } },
+    { fields: { pick: undefined } },
+    { fields: {}, more: 1 },
+    { fields: [] },
+  ];
+  for (const [index, value] of bad.entries()) {
+    const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `bad ${index}`);
+  }
+});
+
+// What an element with no name drew is read as its tags (a list of them for several).
+test("a carry's read may be the tags a nameless element drew, within the depth and the count", () => {
+  const source = { kind: 'move', ids: [row], item: 1 };
+  const base = { type: 'carry', phase: 'out', source, x: -20, y: 120, buttons: 1, alt: false };
+  const path = { element: 'path', props: { d: 'M0 0h16v16' }, children: [] };
+  const svg = { element: 'svg', props: { viewBox: '0 0 16 16' }, children: [path] };
+  const several = [{ element: 'i', props: { className: 'dot' }, children: [] }, 'and', svg];
+  for (const [index, value] of [svg, several].entries()) {
+    const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
+    assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields }, `good ${index}`);
+  }
+  // One level of tags too deep, or more parts than a value may have, refuses it all.
+  const group = (inner: unknown) => ({ element: 'g', props: {}, children: [inner] });
+  // The svg inside groups, so its path stands `MAX_READ_DEPTH` deep.
+  let deep: unknown = svg;
+  for (let at = 1; at < MAX_READ_DEPTH; at += 1) deep = group(deep);
+  const wide = { ...svg, children: Array.from({ length: MAX_READ_PARTS }, () => path) };
+  for (const [index, value] of [deep, wide].entries()) {
+    const fields = { ...base, reads: [{ id: row, slot: 'icon', value }] };
+    assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `bad ${index}`);
+  }
 });
 
 test('the page says how a carry ended, or that the pointer is back over the frame', () => {
@@ -421,23 +559,31 @@ test('the page may ask the spare frame for one copy of one element alone', () =>
 test("the spare frame answers the element's box, or none", () => {
   const box = { x: 0, y: 0, width: 320, height: 180.5 };
   const good = [
-    { type: 'only-box', request: 3, box },
-    { type: 'only-box', request: 0, box: { x: -MAX_PX, y: 40, width: 0, height: MAX_PX } },
-    { type: 'only-box', request: 3, box: null },
+    { type: 'only-box', request: 3, box, ground: null },
+    { type: 'only-box', request: 3, box, ground: { colour: 'rgb(250, 250, 250)', radius: '4px' } },
+    {
+      type: 'only-box',
+      request: 0,
+      box: { x: -MAX_PX, y: 40, width: 0, height: MAX_PX },
+      ground: null,
+    },
+    { type: 'only-box', request: 3, box: null, ground: null },
   ];
   for (const fields of good) {
     assert.deepEqual(parseStructureFrame(fields, CHANNEL), { ...head, ...fields });
     assert.deepEqual(parseFrameMessage({ ...head, ...fields }, CHANNEL), { ...head, ...fields });
   }
   const bad = [
-    { type: 'only-box', request: 3 },
-    { type: 'only-box', request: -1, box },
-    { type: 'only-box', box },
-    { type: 'only-box', request: 3, box: { ...box, width: -1 } },
-    { type: 'only-box', request: 3, box: { ...box, x: Number.NaN } },
-    { type: 'only-box', request: 3, box: { ...box, y: MAX_PX + 1 } },
-    { type: 'only-box', request: 3, box: { x: 0, y: 0, width: 3 } },
-    { type: 'only-box', request: 3, box: 'big' },
+    { type: 'only-box', request: 3, ground: null },
+    { type: 'only-box', request: -1, box, ground: null },
+    { type: 'only-box', box, ground: null },
+    { type: 'only-box', request: 3, box: { ...box, width: -1 }, ground: null },
+    { type: 'only-box', request: 3, box: { ...box, x: Number.NaN }, ground: null },
+    { type: 'only-box', request: 3, box: { ...box, y: MAX_PX + 1 }, ground: null },
+    { type: 'only-box', request: 3, box: { x: 0, y: 0, width: 3 }, ground: null },
+    { type: 'only-box', request: 3, box: 'big', ground: null },
+    { type: 'only-box', request: 3, box },
+    { type: 'only-box', request: 3, box, ground: { colour: 'url(x.png)', radius: '0px' } },
   ];
   for (const [index, fields] of bad.entries()) {
     assert.equal(parseStructureFrame(fields, CHANNEL), undefined, `only-box ${index}`);

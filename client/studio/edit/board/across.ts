@@ -9,9 +9,11 @@
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { MAX_BOX, type Thing } from '../../../../src/shared/values/board.ts';
+import type { CopyRead } from '../../../../src/shared/values/reads.ts';
 import type { Subtree } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import { type Box, type Point, unionBox } from '../../canvas/zoom.ts';
 import type { Answer } from '../api.ts';
+import { isWithin } from '../layers/tree-drag.ts';
 import type { EditorState } from '../store.ts';
 import { addThingOp, freshRoot, newThing, thingChildren } from './board-ops.ts';
 
@@ -49,33 +51,10 @@ export function homeOf(id: string, structure: Structure): Home | null {
   return null;
 }
 
-/** The parts of a table, which draw only inside one (HTML's table model). */
-const TABLE_PARTS = new Set([
-  'caption',
-  'colgroup',
-  'col',
-  'thead',
-  'tbody',
-  'tfoot',
-  'tr',
-  'th',
-  'td',
-]);
-
-/**
- * Why elements cannot lie on the board on their own: a part of a table, or an element of a
- * drawing (an `svg` around it), draws only inside its parent. `null` when every one can.
- */
-export function boundOf(ids: readonly string[], structure: Structure): 'table' | 'drawing' | null {
-  const byId = new Map(structure.elements.map((element) => [element.id, element]));
-  for (const id of ids) {
-    const entry = byId.get(id);
-    if (entry && TABLE_PARTS.has(entry.tag)) return 'table';
-    for (let up = byId.get(entry?.parent ?? ''); up; up = byId.get(up.parent ?? '')) {
-      if (up.tag === 'svg') return 'drawing';
-    }
-  }
-  return null;
+/** True for an element the server cannot move (its entry says why): it leaves only as a copy. */
+export function isFixed(id: string, structure: Structure): boolean {
+  const movable = structure.elements.find((element) => element.id === id)?.movable;
+  return movable !== undefined && movable !== null;
 }
 
 /**
@@ -116,6 +95,9 @@ function homeAt(
  * `home`) and moves the element into its root; a copy adds the thing and inserts the element's
  * source with the file it came from, so its class rules come along. A copy with no source is left
  * out. `path`: the copy of the one element carried (FX4), which the move or the insert names.
+ * `reads`: by element, the values of the copy pressed (`readsUnder`); a copy with `detached` ones
+ * keeps its original (Put back writes it over it), the server writing them in as literals; those
+ * of its ancestors go `around`, for the ancestors the thing stands it in.
  */
 export function outOps(
   ids: readonly string[],
@@ -123,29 +105,60 @@ export function outOps(
   copy: boolean,
   sources: ReadonlyMap<string, Source>,
   path: readonly number[] | undefined,
+  reads?: ReadonlyMap<string, KeptReads>,
 ): EditOp[] {
   const named = path === undefined ? {} : { path: [...path] };
   return ids.flatMap((id, at): EditOp[] => {
     const thing = things[at];
     if (thing === undefined) return [];
     const anchor = freshRoot(thing.name);
+    const kept = reads?.get(id);
+    const around = kept && kept.around.length > 0 ? { around: [...kept.around] } : {};
     if (!copy) {
-      return [addThingOp(thing), { op: 'moveElement', id, anchor, place: 'first', ...named }];
+      return [
+        addThingOp(thing),
+        { op: 'moveElement', id, anchor, place: 'first', ...named, ...around },
+      ];
     }
     const from = sources.get(id);
     if (from === undefined) return [];
     const { source, file } = from;
-    return [
-      addThingOp(thing),
-      { op: 'insertElement', anchor, place: 'first', source, from: file, ...named },
-    ];
+    const detached = kept?.detached ? { detached: { of: id, reads: [...kept.detached] } } : {};
+    const put = { source, from: file, ...named, ...detached, ...around };
+    return [addThingOp(thing), { op: 'insertElement', anchor, place: 'first', ...put }];
   });
+}
+
+/** The values a carried element keeps (`readsUnder`): `detached`, its own; `around`, its ancestors'. */
+export type KeptReads = { detached?: CopyRead[]; around: CopyRead[] };
+
+/**
+ * The values of the copy pressed (`CopyRead`) that each of `ids` keeps, by the structure's parents:
+ * those of the element and of what is inside it are `detached`, given when there are some or the
+ * element is fixed (`isFixed`, its copy keeps its original all the same); those of its ancestors
+ * are `around`. Those of no carried element (another file's component drawn inside) are left out.
+ */
+export function readsUnder(
+  ids: readonly string[],
+  reads: readonly CopyRead[],
+  structure: Structure,
+): Map<string, KeptReads> {
+  const rows = new Map(structure.elements.map((entry) => [entry.id, entry]));
+  return new Map(
+    ids.map((id): [string, KeptReads] => {
+      const own = reads.filter((read) => isWithin(rows, read.id, id));
+      const around = reads.filter((read) => read.id !== id && isWithin(rows, id, read.id));
+      const keeps = own.length > 0 || isFixed(id, structure);
+      return [id, keeps ? { detached: own, around } : { around }];
+    }),
+  );
 }
 
 /**
  * Elements of a thing moved into the page at `slot` in their order, each next one after the one
  * before (ids as before the request; with a `path`, the one element into that copy of its list:
- * Put back). The thing goes away when they were every child of its root.
+ * Put back). The thing goes away when they were every child of its root, or when its `held`
+ * element goes and the ancestors it stood in hold nothing else.
  */
 export function inOps(
   thing: Thing,
@@ -159,10 +172,29 @@ export function inOps(
     return { op: 'moveElement', id, ...place };
   });
   const children = thingChildren(structure, thing.name);
-  if (children.length === ids.length && children.every((child) => ids.includes(child.id))) {
-    ops.push({ op: 'removeThing', name: thing.name });
-  }
+  const empties =
+    thing.held !== undefined && ids.includes(thing.held)
+      ? holdsOnly(thing.held, structure)
+      : children.length === ids.length && children.every((child) => ids.includes(child.id));
+  if (empties) ops.push({ op: 'removeThing', name: thing.name });
   return ops;
+}
+
+/**
+ * True when each ancestor of `held`, up to the root, holds nothing but the child on its way to
+ * `held`: an element given in a prop (`root: 'slot'`) is part of the tag the skeleton keeps.
+ */
+function holdsOnly(held: string, structure: Structure): boolean {
+  const rows = new Map(structure.elements.map((entry) => [entry.id, entry]));
+  for (let on = held, at = rows.get(held)?.parent ?? null; at !== null; ) {
+    const [holder, path] = [at, on];
+    const beside = (entry: Structure['elements'][number]): boolean =>
+      entry.parent === holder && entry.id !== path && entry.root !== 'slot';
+    if (structure.elements.some(beside)) return false;
+    on = holder;
+    at = rows.get(holder)?.parent ?? null;
+  }
+  return true;
 }
 
 /**

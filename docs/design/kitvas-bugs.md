@@ -1,50 +1,18 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-07):** 28 open · 17 fixed in code, to confirm in the lab · 0 fixed, not committed · 255 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-09):** 14 open · 51 fixed in code, to confirm in the lab · 1 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-293); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-316); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
-
-### KB-032 · Compose: one maker per section, with no rule for a big section
-
-- Seen 2026-11-30 (`project-management-mantine`): step 4 of `skills/compose/SKILL.md` says "one `kitvas:maker` agent per section" and nothing else, so a whole app drawn as one section (shared state, about 11 part files under `sections/<id>/`) went to one maker, 14 steps in a row. Earlier the main agent split such sections by hand (the kitvas.com compare, demo and docs pages: two or three makers on one section) while the CRM went to one maker: the choice depends on the run, not on a rule. The learn skill has the shape that works ("everything": groups, fragment paths, `kit merge`). Compose could say: when a section lists more than a few part files, the main agent decides how many makers; the first writes `data.ts` and the section file with each part's props (the contract), then two or three write the parts in parallel, each owning its files.
-
-### KB-044 · `ds/unknown-prop` holds back HTML attributes a system's components pass to their root
-
-- Seen in `project-management-mantine` v1 (2026-11-30): `role`, `tabIndex`, `onClick`, `draggable`, `onDragStart`, `onDragOver`, `onDrop` on `Card`, `Paper` and `Text` were 12 `fix` findings. Mantine (like MUI and antd) passes every attribute of its root element through, but L11 has the learner skip props inherited from HTML, and `usageFindings` (`src/checks/domain/page/usage.ts`, `OPEN_PROP`) opens only `aria-*`, `data-*` and `id`. A draft must wrap each such component in a plain `<div>` for drag and drop, a live region or a click. A kit could say which element a component's rest props reach (for example `rest: "div"`), and the rule could then accept that element's attributes and events.
-
-- Seen again in `travel-booking-chakra` v1 (2026-11-30), with the Chakra kit: 12 `ds/unknown-prop` in check 1, among them `role` on `Box`, `Text`, `Stack` and `Input` (a `role="status"` line, a composed combobox and its options), `value` and `onChange` on `Textarea`, and `onBlur` and `onKeyDown` the maker routed through plain `<div>` wrappers because the kit's `Input` lacked them. `role` is not in `OPEN_PROP` (`^(?:aria-|data-)|^id$`), though it is as open as `aria-*`. Lab workaround: the learner added the props to the components.
-
-- The worst case so far, in `investment-platform-mui` v1, check 1 (2026-11-30): 33 `fix` findings, all `"onClick" is not a prop of Button` (or IconButton, MenuItem, ListItemButton, TableRow, Chip). The `mui` kit (learned before L11 said "keep the props a control needs") lists no `onClick` on Button, and 91 of its 138 components list no event prop at all. `kit verify` passed it every time: nothing holds an interactive component without its events. Every draft on an older kit pays for it in fixes, or in wrappers. Lab workaround: the learner added the events to the kit.
-
-### KB-045 · To consider: R-SLOP-20 against a kit whose own component is uppercase
-
-- Seen in `project-management-mantine` v1 (2026-11-30): the maker cited R-SLOP-20 ("never uppercase or letter-spaced labels") and turned off the `text-transform` of every Mantine `Badge` with `.mantine-Badge-root { text-transform: none }`, though uppercase badges are part of Mantine's look. The rule is meant for labels a maker writes; it could say that a kit component's own type style stays.
-
-### KB-059 · No rule notices sixty menu buttons all named "Options"
-
-- Seen in `healthcare-management-carbon` v1 (2026-11-30). Each patient row and each booked slot has a Carbon `OverflowMenu` with `aria-label="Actions for <name>"`. Carbon puts `aria-label` on the menu, and names the button by `iconDescription` (default "Options"), so the 10 buttons in the table and the 50 in the schedule were all read as "Options". The deep check passed it: no rule compares the names of repeated controls. A walk script found it, because its locator for "Actions for …" matched nothing. The kit's context gave the makers `aria-label` with no note that it does not name the button.
-- Wanted: a rule (`ux/same-name` or in `a11y/`) that reports many controls of one list or table that share one name and lead to different things; and the learner rules ask for a note on a component whose name prop is not the one its name suggests (Carbon's `OverflowMenu`: `iconDescription`). The same draft twice put a `Button` or a `Link` inside an `InlineNotification`, which the kit lists with `children`: Carbon throws "component should have no interactive child nodes" and the whole page goes blank (once in a state the check saw, once only after a form was sent). The note there should say: an action goes to `ActionableNotification`.
-- Code: `src/checks/domain/rules/`, `reference/learn.md`.
-- Part a fixed by plan 36 (2026-12-01): the new rule `ux/same-name` reports, as one finding with the name and the count, at least the book entry's count of buttons in one table or list that share one name, each in its own row or item (`src/checks/domain/rules/ux-actions.ts`). Tests: "same-name: sixty buttons named Options in a list are one finding with the name and the count", "same-name: the buttons of a table, one in each row, are one finding too", "same-name: buttons named by their row give nothing", "same-name: two buttons with one name are not a list of sixty", "same-name: buttons with one name that are not in a list or a table give nothing" (`test/checks/rules/ux-same-name.test.ts`). Lab (2026-12-02): `healthcare-management-carbon`, the draft of this entry, gets `ux/same-name` ("14 buttons in one list or table are all named "Pre-op assessment"", on `Appointments`) in "Came" of `.superpowers/sdd/plan-40/measure/summary.md`, and the rule found the same kind of group on `kitvas-changelog`, `enterprise-crm-antd`, `employee-management-angular-material` and `repository-management-primer`.
-- Parts b and c stay open: they are notes a learner should write (rule L20a of `reference/learn.md`, written in plan 36). Rule text, and no test in the gate covers it; not closed: needs an eval case, which the owner runs.
 
 ### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
 
 - Seen while learning `github-primer` (`@primer/react` 38.47.0, 2026-11-30). Primer's parts exist only as properties of their parent: `ActionList.Item`, `ActionList.LeadingVisual`, `PageLayout.Pane`, `Dialog.Header`, `NavList.Item`, `UnderlineNav.Item`, `Timeline.Item`, `TreeView.Item` and about 100 more (the package's own `generated/components.json` lists them as `subcomponents`). Nothing exports them flat. kit.json names (`component.name`, `parts`, `example.imports`) must match `^[A-Z][A-Za-z0-9]*$` and be exports, so a part cannot be a component of the kit. The JSX runtime knows kit components by the export values on `__KITVAS_KIT__`, so a draft's `<ActionList.Item>` renders, but it is never recorded. The `ds` rules then never hold its props to anything, and the editor has no props panel and no Insert entry for it. Radix Themes (`Dialog.Root`) and Ark-style namespaces have the same shape; Chakra 3 escapes only because it also exports flat names.
 - Wanted: a component entry for a member, such as `{ "name": "ActionListItem", "import": { "from": "@primer/react", "name": "ActionList", "member": "Item" } }`, written into the generated entry as `export const ActionListItem = ActionList.Item`, so that drafts write `<ActionList.Item>` or the flat name and both are recorded; the schema's `parts` and `imports` then name it.
 - Code: `src/kit/domain/contract.ts` (`import`), the generated entry (`syncGeneratedEntry`), `client/jsx/jsx-dev-runtime.ts` (`kitName`), `reference/kit.schema.json`, `reference/learn.md` (L13).
-
-### KB-061 · A form that the browser refuses to send passes every check
-
-- Seen in `healthcare-management-carbon` v1 (2026-11-30). The registration form uses Carbon's `DatePicker` with `dateFormat="Y-m-d"`, but `DatePickerInput` keeps its default `pattern` `\d{1,2}\/\d{1,2}\/\d{4}` (mm/dd/yyyy). A date typed as the field asks, `1984-03-12`, fails the browser's own validation, so Register does nothing but show the browser's bubble ("Match the requested format"). The draft's own validation never ran, and the deep check (press pass included) did not see it, because no pass fills a form with valid answers and sends it. A walk script found it. The kit's context lists `pattern` with no note on its default.
-- Wanted: a pass that fills each form with answers that fit its fields (type, `pattern`, `min`, `max`, `required`) and sends it, and reports a form the browser blocks with the field and its constraint; and the learner rules ask for a note on a default that clashes with a sibling prop (`pattern` against `dateFormat`).
-- Code: `src/checks/adapters/facts/playwright-press.ts` or a new pass, `reference/learn.md`.
-- Part a fixed in code by plan 36 (2026-12-01): a forms pass fills each form with answers that fit its fields (at most 5 forms and 30 fields, nothing sent, password and file fields left alone) and asks the browser; a field it refuses is `ux/form-refused` (a `fix`) with its constraint (`src/checks/adapters/facts/playwright-forms.ts`, `src/checks/domain/rules/ux-uses.ts`). Tests: "a field whose pattern refuses the format its placeholder shows is refused; a matching one is not", "nothing is sent, no key is pressed, no field hears a thing, and every field keeps its value", "password, file and search fields are left alone, though the browser would refuse each", "the cap holds: of six forms five are filled, and the one left out is counted" (`test/checks/adapters/facts/playwright-forms.test.ts`), "form-refused: a field the browser refuses is a fix with its constraint, in a kit component too", "form-refused: a form the browser takes gives nothing" (`test/checks/rules/ux-uses.test.ts`). Not closed: `healthcare-management-carbon` has no `ux/form-refused` in the lists of `.superpowers/sdd/plan-40/measure/summary.md`, and no ledger line shows the registration form found.
-- Part b stays open: a learner's note (rule L20a of `reference/learn.md`); rule text, and no test in the gate covers it; not closed: needs an eval case, which the owner runs.
 
 ### KB-068 · The rules for written kits disagree with the schema, and leave a family across files unclear
 
@@ -97,28 +65,7 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Code:** `reference/write-kit.md` (W11, W20), `reference/write-kit-code.md` (W54, W55), `reference/kit.schema.json`.
 - **Part fixed 2026-12-01 (uncommitted), `KB-068f`:** the rule text of W46, W47 and W49 in `reference/write-kit-code.md` was rewritten with `KB-084` and `KB-077`, so the rules and the schema say the same about `source.styles`. The rest stays open.
 - **Part fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-068g`:** in a compiled kit the family questions do not arise. A compiled view imports the components it draws (W11 does not hold for compiled files, ADR 0112), a private component another draws gets its files, and an entry's `project.styles` are its own sheet and the sheets of the components it uses, with the package's shared sheets under `styles/compiled/` (the W46 and W54 conflict). Tests: "a component that draws another is drawn alike in the copy and the original" (`test/compile/back/view/view.test.ts`), "a private component another draws gets its files", "a sheet-only declaration is written under styles/compiled" (`test/compile/back/describe.test.ts`), "project styles are the own sheet and the used ones, once each" (`test/kit/compile/compiled-entry.test.ts`). The rest stays open for kits a tailor writes.
-
-### KB-069 · A `code` kit's original cannot hold a state that only a DOM property sets
-
-- **Seen:** while learning Angular Material 22.3.0, group 3 (2026-12-01).
-- **What happens:** an indeterminate checkbox (`mat-checkbox` with `indeterminate`) is drawn by the property `input.indeterminate = true`, which `:indeterminate` and Material's styles read. No HTML attribute sets it.
-  - An original is a static fragment with no script (W53), so it cannot show the state.
-  - The tailor wrote the example without an original, so the step `original` never compares it.
-  - The same holds for any state the DOM keeps only as a property: a `video`'s paused state, a `details` opened from script, a `dialog` opened with `showModal()`, the scroll position of a list.
-- **Wanted:** an original can name properties for kitvas to set once the page has loaded, for example `data-kv-prop-indeterminate="true"`, read by the original page's own loader and never by the person's code. Otherwise the report names each example left without an original and why.
-- **Code:** `src/checks/domain/kit/original-page.ts` and W51 to W53 in `reference/write-kit-code.md`.
-- **Seen again, and wider: the states a framework sets at run time** (`kit verify angular-material`, fix round 3, 2026-12-01).
-  - The step `original` holds the copy to the static original in `hover`, `active` and `focus`. Angular's own code adds classes on focus or press that the CSS reads:
-    - `mat-focused` on a form field: the primary label, the 2px outline, the floated label;
-    - `cdk-keyboard-focused` and `cdk-focused` on buttons, toggles, chips, step headers and sort headers;
-    - `mdc-slider__thumb--with-indicator` on a slider thumb.
-  - Two other differences come from the original's own behaviour: an open datepicker closes on an outside click, and a chip listbox moves focus to a chip.
-  - So a faithful copy differs from its original in exactly those states. Both tailors left these differences as they are, about a third of the step's findings. "Fixing" them would remove real behaviour from the copy.
-  - **Wanted:** for a non-React original, the step compares only `rest`, unless the original says which classes a state adds (for example `data-kv-focus-class="mat-focused"` on the host, set by the original page's loader on focus). The report names the states not compared.
-- **Part fixed 2026-12-01 (uncommitted), `KB-069b`:** a state only the copy's script sets is no longer held against a static original (see `KB-093`), and rule W53 of `reference/write-kit-code.md` says the original holds what a browser shows once the app has started. The rest stays open.
-- Part a fixed in plan 40 (2026-12-02, committed 0fdb893 to fb90c6f): an original names a state that only a DOM property sets with `data-kv-prop-<name>="<JSON primitive>"` on an element; the original page's loader sets `element[<name>] = value` once the page has loaded and removes the attribute, before any state is measured, and a value that is no JSON string, number or boolean is skipped (`src/checks/domain/kit/original-page.ts`); W53 says so. Tests: "a named DOM property is set before the page is measured, and its attribute is gone", "a value that is no JSON primitive is skipped" (`test/checks/original/page.test.ts`).
-- Lab (2026-12-02): `kit verify --only Checkbox` on the lab copy's `angular-material`, with `originals/Checkbox.4.html` (indeterminate, `data-kv-prop-indeterminate="true"`, `aria-checked="mixed"`): Checkbox.4 is compared with its original (94.2), and its only differences are the label text widths that all four examples share, a matter of the copy's kit; no difference in the box or the mixed mark (`.superpowers/sdd/plan-40/progress.md`, "KB-069a live").
-- Part b stays open: the states a framework sets at run time. Plan 35 fixed only what the line above names, a state only the copy's script sets (`KB-093`); plan 40 built part a alone, so the wanted way for an original to name the classes a state adds (`data-kv-focus-class`) is not in this fix.
+- **Parts fixed in rule text (2026-12-09), eval `evals/learn/code-family`:** a (W20 against the schema and W55), b and d (W11 families, a component built on another, a group passing props down by a context the parent's file exports, W42 nested classes as the component's own class passed as `className`), g (W54: one element that is the root of two components carries the outer one's name). Parts e (W37 covers it) and f (fixed earlier) no longer hold. Parts c (W54 when the example itself passes an element) and h (a part that is a gap under a scoped parent) stay open, to be measured live first.
 
 ### KB-079 · Learning a whole design system as a `code` kit costs a large share of a weekly plan limit
 
@@ -134,61 +81,6 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
   - Before a whole-package learn, the skill says what it will cost in agents and in a rough share of a plan, and offers the core first.
   - The larger answer is the IDEAS.md entry "Use an Angular design system as it is", which needs no rewrite at all.
 - **Code:** `skills/learn/SKILL.md` step 7b, `reference/write-kit-code.md`, `src/kit/app/new-written-kit.ts`.
-
-### KB-080 · The skills stop after two fix rounds and never ask whether the person wants more
-
-- **Seen:** `repository-management-primer` v1 (2026-11-30). After both patcher rounds, the deep check still listed 9 `fix` and 116 `review` findings:
-  - 3 real new fixes: `a11y/text-spacing` at App.tsx:177, and `a11y/contrast-on-image` at PullDetails.tsx:317 and PullParts.tsx:37;
-  - 2 left from before;
-  - 4 false positives.
-
-  The compose skill's step 8 says "At most two rounds. Anything left goes in the report", so the session stopped fixing and only reported them.
-- **Owner's word (2026-11-30):** when the rounds are used and something is still left, suggest more fix rounds to the person and let them choose. Do not end at two.
-- **Wanted:**
-  - when the cap is reached with findings left, the skill tells the person what is left in plain words (how many fixes, which are real and which look like false positives) and asks whether to run another round;
-  - on yes, one more round, and so on;
-  - the cap stays only as the point where the skill stops on its own.
-- **The same cap is in:**
-  - `skills/compose/SKILL.md` step 8 ("At most two rounds");
-  - `skills/rework/SKILL.md` step 6.5 ("At most two rounds");
-  - `skills/craft/SKILL.md` ("at most two rounds");
-  - `skills/learn/SKILL.md`: the merge rounds of steps 7b and 8, and the verify rounds of step 10 ("At most two rounds (three for a `code` kit)").
-
-  Step 11 of the learn skill already "offer[s] to try again" when `schema`, `imports` or `types` failed. Wanted: the same offer after every capped loop.
-- **Code:** the skill files above (and `evals/` cases that read the round count, if any).
-
-### KB-085 · A written component's prop mode with no example is never drawn, so its look goes unchecked
-
-- **Seen:** `employee-management-angular-material` v1, the shots of check 1 (2026-12-01). The side navigation is drawn with `ListItem button`, and every row has the browser's grey button border and a shadow.
-- **Cause:**
-  - The kit's `ListItem.tsx:61` picks its tag: `href ? 'a' : button ? 'button' : 'mat-list-item'`.
-  - `ListItem.module.css` resets `a.root` (colour, underline) but has no rule for `button.root`. Without one, the browser's border, font and centred text stay.
-  - No example uses `button`, so `render`, `look` and `original` never drew that mode. `kit verify` passed it.
-- **Wanted:**
-  - `kit verify` draws each tag a component can render (or each prop that changes the tag), not only the examples. A plain `button` left with the browser's border is a finding.
-  - Or `reference/write-kit.md` asks the tailor for one example per tag a component chooses between.
-- **Lab workaround:** the patcher changed the nav items to `href="#view"` with `preventDefault`.
-- **Code:** `src/checks/app/verify-kit.ts`, `src/checks/app/verify/`, `reference/write-kit.md`.
-- **Part fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-085a`:** a compiled kit draws each host tag after the first, each value a template compares a prop with and each boolean it reads as an example of its own, up to three; the rest are named in the compile's `leftOut` (`src/compile/domain/back/examples.ts`). Tests: "each host tag gets an example", "a prop the template compares gets one example per value", "a boolean the template reads gets an example with it on", "the cap is 3 and the rest are named in leftOut" (`test/compile/back/examples.test.ts`); in kitvas-lab `angular-material-c2`'s `MatButton` has "At rest", "tag: a" and "disabled". Not closed: a tailor's kit still draws only its examples, and the `ListItem button` case is in the agents' kit, not checked again.
-
-### KB-086 · A written kit's popup panel can paint under the fields after it, and neither `kit verify` nor `check` sees it
-
-- **Seen:** `employee-management-angular-material` v1 (2026-12-01), in my own walk of the UI after the final check. In "Add employee", the open `Select` (Department) draws its options under the next field ("Manager"), and the two texts overlap. On Leave, the `Autocomplete` (Employee) draws its options under "Type".
-- **Cause:**
-  - The kit's 11 components with a panel (`Select`, `Autocomplete`, `Datepicker`, `DateRangePicker`, `Timepicker`, `Menu`, `Tooltip`, `Paginator`, `Dialog`, `BottomSheet`, `SnackBar`) draw their `cdk-overlay-pane` inside the component, not in a container on `body` as Angular's CDK overlay does.
-  - `FormField.module.css` gives `.mat-mdc-text-field-wrapper` `z-index: 0` on a positioned box. That makes a stacking context, so the pane's `z-index: 1000` counts only inside its own field, and every later field paints over it.
-- **What nothing reports:**
-  - `kit verify` draws each example alone on a page, with nothing after it.
-  - The check's press pass opens controls but does not look at what covers the panel.
-  - The shots show every state at rest.
-- **Wanted:**
-  - The press pass, after it opens a control with a popup (`aria-expanded="true"`, a `listbox`, `menu` or `dialog`), asks `elementFromPoint` at a few points of the popup and reports when another element is on top.
-  - `reference/write-kit.md` says a copy draws a panel the source puts in an overlay through a portal on `body` (themes sit on `<html>`, so the tokens still reach it).
-- **The rules forbid that fix:** W11 says "A component imports only `react` and its own CSS Module", and `createPortal` comes from `react-dom`. The angular-material kit's fix (`OverlayPortal.tsx`) and the Vuetify kit's group 3 (`VSelect`, `VAutocomplete`, `VCombobox`, 2026-12-01) both import `react-dom` against W11. Group 3's tailor named it as a concern. Whether `kit verify` flags the import is not known yet: no verify has run on either since.
-  - Wanted too: W11 allows `react-dom` for `createPortal`.
-- **Code:** `src/checks/adapters/facts/playwright-press.ts`, a rule in `src/checks/domain/rules/`, `reference/write-kit.md`.
-- Part a fixed in code by plan 36 (2026-12-01): after a use opens a layer, the press pass reads what is painted on top at the layer's middle (`covered`), and the new rule `ui/covered-popup` reports a layer the page paints over: a `fix` at its control, a `review` the kit owns for a kit component's layer (`src/checks/adapters/facts/playwright-press.ts`, `src/checks/domain/rules/ux-uses.ts`). Tests: "a panel a use opened is covered when the next field paints over its middle" (`test/checks/adapters/facts/playwright-press.test.ts`), "covered-popup: a layer a use opened that the page paints over is a fix at its control", "covered-popup: a layer painted on top, or no layer, gives nothing", "covered-popup: a layer of a kit component is a review the kit owns" (`test/checks/rules/ux-uses.test.ts`). Not closed: `ui/covered-popup` came on `employee-management-angular-material` in `.superpowers/sdd/plan-40/measure/summary.md`, but the ledger records its cases on the lab drafts as `KB-112`, not reproduced, so the true case (the open `Select` under the next field) is not confirmed.
-- Part b stays open: W11 forbids `react-dom`, which the portal needs; the compiler's rules for written kits replace W11 (see "Reassess after the compiler" in `kitvas-bugs-backlog.md`).
 
 ### KB-088 · A written kit has no way to take the source's own icon package when it is not React
 
@@ -215,14 +107,6 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Wanted:** W rules for a Tailwind source, naming that choice and how tokens and themes work with it.
 - **Code:** `reference/write-kit.md`, `reference/write-kit-code.md`, `reference/learn.md` (L32 to L35a).
 
-### KB-092 · A fragment cannot take a gap away, so `kit merge` keeps gaps the component has since filled
-
-- **Seen:** the Vuetify kit's first fix round (2026-12-01). Group 3 built the picker menus of `VColorInput` and `VDateInput`, once groups 13 and 14 had written the pickers, and wrote both entries whole into its fragment. Its first fragment's gaps "VColorInput picker menu" and "VDateInput picker menu, multiple and range values, and the input mask" stay in `kit.json`.
-- **Cause:** `mergeFragments` (`src/kit/domain/fragments.ts`) adds or replaces a gap by its `path` and drops one only when its path is a component's name. A fragment that replaces a component in place cannot say "these gaps are gone". So the tailor asked the main session to edit `kit.json` by hand, which the learn skill forbids it.
-- **Effect:** `gaps` and the report list what the kit now does. With fragments as the way to fix in parallel, every fix round leaves its filled gaps behind.
-- **Wanted:** a component entry in a fragment replaces that component's gaps too: the fragment's gaps whose path starts with `<Name>.`, and nothing else of that name. Or a fragment may list the paths it removes.
-- **Code:** `src/kit/domain/fragments.ts` (`mergeFragments`), `reference/kit.schema.json` (the fragment), `skills/learn/SKILL.md` step 7b.
-
 ### KB-097 · To consider: `kit verify` of a big `code` kit takes half an hour, with no progress shown
 
 - **Seen:** `kit verify vuetify` (2026-12-01):
@@ -236,28 +120,7 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
   - `render`, `look` and `original` keep up to 8 pages open at once (one fewer than the threads). A whole `angular-material-c2` went from 418 s to 208 s, and the two answers are identical apart from their times.
   - A progress line (`render 12/288`) goes to stderr without `--json`. With `--json` it stays quiet, because an agent reads stderr through its shell.
   - Left: during the run the 8 cores are full (8 to 9 of 16 threads busy), so only less work per page helps now. That means the shared sheet above and a lighter page per example: each `render` page loads the whole catalog (1.7 MB of script, 0.5 MB of styles).
-
-### KB-098 · To consider: nothing keeps a tailor (or any write-only agent) inside its folder
-
-- **Seen:** learning Vuetify 4.3.5 (2026-12-01). Group 6's tailor wrote `scratchpad-placeholder.txt` (one character) at the root of the person's project, outside the kit folder. It then said it could not delete it. W1 says to write only inside the kit folder; the agent's `Write` tool reaches the whole disk, and nothing checks it.
-- **Seen again:** the same day, group 9 wrote its progress file `progress-vt-g9.json` at the project's root. My brief gave that name bare in one line and in full in another, and the agent took the bare one as relative to the project. The agent said so itself; nothing else would have shown it.
-- **Effect:** a stray file in the person's repository, found only because the agent said so. A tailor reading project files that tell it to write elsewhere (W36) has nothing that stops it either.
-- **Wanted:** after each agent, the skill lists the files changed outside the folder the agent was given (`git status` in the project, or a time-stamp scan) and names them. Or kitvas offers a command that does it.
-- **Code:** `skills/learn/SKILL.md`, `skills/compose/SKILL.md` (after each agent), `agents/*.md`.
-
-### KB-099 · To consider: a `code` kit's base cannot be checked before the groups build on it
-
-- **Seen:** learning Vuetify 4.3.5 (2026-12-01). Step 7b.2 starts one tailor for `json/tokens.json`, `source.styles` and `source.shell`, then the groups. After the base, `kit show vuetify` fails with `components: Too small: expected array to have >=1 items`, because the base has no component yet. So `kit check` and `kit show` cannot read the tokens or the theme files the twelve groups will lean on. A wrong token name in the base reaches every group before `kit merge` and `kit verify` can see it.
-- **Wanted:** `kit show` (or `kit check`) reads a kit with no components, and says only that it has none. Or the skill runs a token check on the base before it starts the groups.
-- **Code:** the kit schema's `components` minimum (`src/kit/domain/contract.ts`, `reference/kit.schema.json`), `skills/learn/SKILL.md` step 7b.
-
-### KB-129 · Tailors write each behaviour file whole and their progress file once, against the brief
-
-- **Seen:** Task E step 5, all eleven tailors (Sonnet 5.5). The brief says "Each exists: Read it and Edit it, never Write over it" and "After each member, Write `progress-<n>.json`". Every tailor wrote its behaviour files whole with Write. Most wrote the progress file once, at the end, so the agent list showed no progress. The files came out right: `types` passed for all 57 components.
-- **Cause:** not known. Perhaps a skeleton that is replaced whole reads as a file to write, and the progress line reads as optional.
-- **Wanted:** the brief asks for what the work needs: either Write is allowed for a skeleton, or the reason for Edit is given; and the progress line is followed.
-- **Code:** `src/kit/app/brief-kit.ts` (the brief text).
-- **State after plan 43 (committed f8b4e41):** the brief's rules are rewritten and tested ("a brief lets an agent Write a skeleton whole and asks it to Read and Edit a file with earlier work", "the progress line is the first of the rules", `test/kit/compile/brief-text.test.ts`). In the lab every tailor Read and Edited a file with earlier work and wrote over none: the first half holds. Nearly all wrote the progress file once, at the end (five of the first six, and each of the next three): the second half does not hold, so the finding stays open for it.
+  - Not done in the round of 2026-12-08: an original page's source sheets are compiled for each example with the classes that example uses, so one shared sheet is not the same for every page; the gain of linking it is not measured. First measure on a big `code` kit (`kit verify` takes about 30 minutes).
 
 ### KB-152 · A state a parent's code sets on one item of a list is not in the copy (open)
 
@@ -275,14 +138,6 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Wanted:** an idea, not decided: the copy's parent reads its children of a type, as the package's query does, so the part can stand inside it.
 - **Round F (2026-12-03):** the parents pass at the level `package`, but their compiled examples hold only text (KB-162). No tab, step or tile is compared anywhere.
 - **Round G (2026-12-03, ADR 0122):** the tab and the step are compared now, inside their parents, whose examples hold three of them; they keep the level `read` on their own, because their template is only a nameless template of their content. The grid tile stays a named limitation: the grid list lays its tiles out in code, from the count, the spans and the columns.
-
-### KB-156 · The stage-one end-to-end test runs out of time inside the whole gate (open)
-
-- **Seen:** 2026-12-03, plan 45, two runs of `npm run check`. The first ended on the file's 240 s timeout. The second ended on "version 1: layout, build and check are clean" with "kitvas build shop --json: stopped after 90104 ms". The file passes alone (9/9, 89 s). In the second run a 22 s `kit verify --only` of the lab ran beside it, and the gate's own browser tests ran 100 to 230 s each.
-- **Cause:** not found. The gate runs its heavy browser tests side by side, and this test's build has a 90 s cap of its own. Nobody has measured whether plan 45 made the gate heavier (its live reference tests) or the build slower.
-- **Wanted:** first measure the build's time in the gate, alone, and in the gate of the last commit. Then fix the cause (how many heavy tests run at once, or a step that got slower), never only a longer cap.
-- **Seen again (2026-12-03, rounds G and H):** the gate (1072 s, nothing else running) ended the file on its 240 s timeout at "kit build"; its two checked versions took 104 and 106 s there. Alone the file passed 9/9 in 94 s, the same two versions 34 and 35 s. Every other test of the gate passed (7226), coverage 94.12 %.
-- **Seen again (2026-12-07, gates r19 and r20, the second with nothing else running, 2287 s):** three files now run out of time, all on a draft's build (`kitvas build … stopped after 90050` and `120103 ms`): this one, `test/e2e/project-kits.test.ts` and `test/checks/layers/measure-layers.test.ts`, whose tests time out at 120 s. Gate r17c (2026-12-06) already timed out measure-layers. Alone, one after another, all three pass: 9/9 in 101 s, 4/4 in 173 s, 5/5 in 114 s. The rest of the gate passed (7841 of 7857), coverage 94.44 %.
 
 ### KB-162 · A container's compiled example holds no children, so it passes as an empty container (open)
 
@@ -304,29 +159,39 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
 - **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
 
-### KB-291 · The walk keeps the 1280 px states of an example the time cut off at 390 px (open)
+### KB-312 · An element longer than 20 000 characters cannot be carried (open)
 
-- **Seen:** 2026-12-06, plan 45, read in the code while the walk's time was raised (ADR 0140); not met in a measure since.
-- **Cause:** in `src/checks/adapters/reference/playwright-walk.ts`, inside `inWindows` (about line 335), `if (Date.now() > until || dropped.has(example.key)) continue;` skips an example once the time is out but does not drop it. Its states from the 1280 window stay, and the 390 window has none, while the doc of the walk says an example it does not reach is not walked.
-- **Wanted:** an example the time cut off in any window is dropped, as `dropExample` does for one that fails.
+- Seen: found by reading in plan 47 (2026-12-09). An op carries a source of at most `MAX_SOURCE` (`src/edit/domain/op-limits.ts`), so a longer element is refused.
+- Wanted: the server reads the element from its file by id.
 
-### KB-026 · A scroll container reads as clipped text (open)
+### KB-313 · A named element the thing cannot bind is written `null` (open)
 
-- Seen in `ai-chat-workspace-shadcn` v1 (2026-11-30), after the app became one window with the thread in the kit's `MessageScroller`: `ui/clipped-text` ("Text in this <div> is cut off by overflow") on `MessageScroller` at 390, 768 and 1280 px, and `a11y/focus-hidden` on its viewport. A region that scrolls (`overflow: auto`, with a scroll bar and keyboard scrolling) does not cut text off; the rule should leave out an element whose content can be scrolled to. Every chat, inbox or app shell with a scrolling pane gets this review.
-- Part b fixed by plan 36 (2026-12-01): `a11y/focus-hidden` leaves out a stop that is itself the scrolling pane, and still reports a stop under a sticky bar, a link in a scrolling pane included (`src/checks/domain/rules/a11y.ts`). Tests: "focus-hidden: a stop that is the scrolling pane itself is not hidden", "twin: focus-hidden still reports a stop under a sticky bar, a link in a scrolling pane included" (`test/checks/rules/a11y.test.ts`). Lab (2026-12-02): `ai-chat-workspace-shadcn` (`a11y/focus-hidden` on `MessageScrollerViewport`) is in "Gone" of `.superpowers/sdd/plan-40/measure/summary.md`.
-- Part a is not fixed: plan 36 made `ui/clipped-text` leave out a box that scrolls on the axis the text overflows (`src/checks/domain/rules/ui-layout.ts`; tests "clipped-text leaves out a box that scrolls on the axis the text overflows", "clipped-text still reports overflow that hides text, also beside a scroll on the other axis" in `test/checks/rules/ui-layout.test.ts`), but the lab still shows it.
-- Lab 2026-12-06: `ai-chat-workspace-shadcn`, `ui/clipped-text` still reports the scrolling message pane `sections/workspace/Thread.tsx:119` (`MessageScroller`) in the states filled, loading and error-send at 390, 768 and 1280 px, and also `Workspace.tsx:195` (the h1, at 768) and `Answer.tsx:48` (a code block title, at 390).
+- Seen: found by reading in plan 47 (2026-12-09). JSX held in a name that the thing cannot bind is written `null` in the thing (`src/edit/domain/carry/literals.ts`, the name case).
+- Wanted: it stands in the thing as the page drew it.
 
-### KB-048 · To consider: a kit's own hover and focus colours are `fix` findings of the draft (open)
+### KB-314 · A copy carried with Alt onto the board does not stand in its ancestors (open)
 
-- Seen in `enterprise-crm-antd` v1 (2026-11-30): eleven `a11y/state-contrast` fixes on antd's own `Button` hover (primary hover `#4096ff` with white text, 3.0:1; link hover, 1.8:1) and on sortable table headers with focus (3.2:1). The draft sets none of these colours; fixing them means overriding the system's look, which the compose rules forbid. The finding is true, but it belongs to the kit (a kit report, or `review` with "the kit's own style") rather than to the draft's fix list.
-- Plan 36 (2026-12-01) made a finding of `a11y/state-contrast` on a control inside a kit component a `review` with the kit hint, and collapsed the findings of one rule and one kit component in one visit to the first (`src/checks/domain/rules/a11y-states.ts`); tests in `test/checks/rules/a11y-states.test.ts`. The lab does not show it working.
-- Lab 2026-12-06: `enterprise-crm-antd` has 13 `a11y/state-contrast` findings of severity `fix` on the kit's own buttons' hover (for example `CustomersView.tsx:85` "Import" drops to 3.0:1 under the pointer, `:151` "Open pipeline" to 1.8:1, `CustomerTable.tsx:148` to 1.7:1) and on the table headers' focus (`CustomerTable.tsx:83`, 3.2:1).
-- Wanted: one review that names the kit, not a `fix` for each control.
+- Seen: found in plan 47 (2026-12-09). The server does not know where the copy came from, so a copied shape of a drawing or part of a table comes out alone and may not draw as in the page.
+- Wanted: a copy stands by the same rule as a move.
 
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-315 · A copy of an element that holds a list drew the first row in every row
+
+- **Seen:** found and fixed in plan 47 (2026-12-09). A copy of an element that holds a list (a section's root, or a list inside a list) took the names the list's callback binds for values to write: the thing drew the first row in every row, with a warning of two children with the same key, or `null` where a row's field was read.
+- **Fix:** a name a callback inside the copied element binds is bound, so the list comes along whole.
+- **Closed:** "a list inside the copied element stays a list: what its callbacks bind is no place, with reads or none" (`test/edit/carry/literals.test.ts`); "a fixed root holding a list in a list goes out as a copy with every list whole, and Put back gives the files back" (`test/edit/structure/stand.test.ts`).
+- **Confirm:** a section's root with a list carried onto the board in the lab shows every row.
+
+### KB-310 · Some elements could not be carried out to the board
+
+- **Seen:** the owner's rule (2026-12-08): every element can be carried out, always, whatever the kit; one that cannot is a kitvas bug. The carry sweep on the fixture found refused a section's root (7), a branch of `&&` or a ternary (3) and JSX in a prop (1), and never sent the parts of a table (12) and the shapes of a drawing (3). Found by reading: an expression over 2000 characters, a spread `{...p}`, and a component type with no name written as `null`.
+- **Fix (2026-12-09, plan 47):** a section's root, a branch of `&&` or a ternary, JSX in a prop, every part of a table and shape of a drawing carry out; a component type with no name is read as the tags it drew; an expression over 2000 characters is bounded only by the source an op carries; a spread `{...p}` is written as the props the page drew, given back by Put back.
+- **Closed:** "a part of a table goes out as a thing like any other" (`test/client/studio/edit/board/across.test.ts`); "a part of a table, drawn once, moves out as any element and no note shows" (`test/client/studio/board/carry/carry-copy.test.ts`); "sections/Ledger:table/tbody/tr goes out inside its table or drawing by the same rule, with the rules of their classes, and back" and the `svg/g/circle` one, "a copy of an element that cannot move keeps its origin with no literal, stands in its parent, and Put back by origin gives the files back" (`test/edit/structure/stand.test.ts`); "the element a section returns, selected and pressed on its own area, is a rectangle that carries it out" (`test/client/frame/drag/press.test.ts`); "readCopy: an element with no name reads as the tags it drew, a wrapper as the name inside" (`test/client/frame/edit/copy-reads.test.ts`); "an expression of 3000 characters is written as its value and given back by Put back", "a spread that reads a prop is written as the props the page drew, and Put back gives it back" (`test/edit/carry/literals.test.ts`); "a part whose place reads a prop in an expression of 3000 characters carries out and comes back", "a part whose badge spreads its props carries out as the props drawn and comes back" (`test/edit/structure/detach.test.ts`).
+- **Measured (2026-12-09):** the carry sweep in a browser on the fixture: 82 elements, 82 out, 0 refused, 0 failed.
+- **Confirm:** `npm run sweep -- <lab project> <slug>` on a copy of a lab draft refuses nothing.
 
 ### KB-007 · Images in styles are always inlined, so a draft cannot lazy-load them
 
@@ -482,11 +347,292 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - Why: the row is a component of a part file that a `.map` of another file draws, so the structure map names no list around its elements and the carry moved the one source element. And `needProp` took the props of any exported component as the draft's props, so the thing was written with the row's props, which the board never gives.
 - Fixed in code (2026-12-07): an element drawn more than once with no list named around it leaves as a copy, with a note, and its menu offers Delete from every item (`client/studio/board/carry/carry.ts`, `client/studio/edit/structure/list-parts.ts`). A carry or copy of what reads the props of a component the draft does not draw with its own props (a part file's, a helper's) is refused with `scope` before anything is written (`readNeeds` with `drawnWith`, `drawnWithProps` in `src/edit/app/structure/structure.ts`). Tests: "an element drawn many times in no list of its file leaves as a copy, and the note says so" (`carry-copy.test.ts`), "an element in no list of its file that the page draws more than once is a part" (`list-parts.test.ts`), "the props of an exported helper the draft does not draw are scope; its own component keeps them" (`reads.test.ts`), "a move or a copy of what reads the props of a helper the draft does not draw is scope" (`test/edit/structure/carry.test.ts`), and the part-file case in `structure.test.ts`. The carry sweep of its fixture: 74 elements, 0 failed.
 - Not found: who wrote `shape="circular"` and later `shape="square"` on the avatar. The carry, its undo and Put back write no prop (the sweep compares bytes), and the owner set none by hand. Also unknown: the server error behind the stuck undo.
-- Confirm: `email-client-fluent` in the lab: dragging a row's avatar onto the board is refused with a note and every row keeps its avatar; a part of a row that reads no row data comes out as a copy.
+- Confirm: `email-client-fluent` in the lab: a part of a row that reads no row data comes out as a copy, and every row keeps it. A part that reads row data: KB-296.
+
+### KB-296 · A part of a list row that shows the row's data cannot leave the page, nor change in one row
+
+- Seen by the owner (2026-12-08) on `email-client-fluent` in the lab, after KB-295: dragging a row's avatar onto the board was refused ("It uses names that do not exist there."), while a nav link of another draft left. He wants it to work, and to hide or restyle the avatar in one row.
+- Why: the avatar reads its row's props (`person.name`, `p.compact ? 24 : 32`), which no thing on the board has. ADR 0072's "This item" reads the key from a list in the element's own file, and this row's list and `key` are in another file.
+- Fixed in code (2026-12-08, ADR 0145): the drag gives a detached copy with the values of the row pressed, read from the page (`client/frame/edit/copy-reads.ts`) and written as literals by the server (`src/edit/domain/carry/literals.ts`). The thing keeps `origin`, and Put back puts it over the original with each untouched value's expression back. Properties offers "This item" for such a part, with the row's key told by the page (`rowClassAt`). Tests: `copy-reads.test.ts`, `literals.test.ts`, `detach.test.ts`, `item-class-row.test.ts`, `inspect-row.test.ts`, `item-class-apply.test.ts`, `origin.test.ts`, and the carry sweep's `Roster` fixture.
+- Confirm: in `email-client-fluent`, dragging one row's avatar onto the board gives an avatar with that sender's name and size, and every row keeps its own. Put back gives the rows back as they were. With This item on one row's avatar, Display none hides it in that row only.
+
+### KB-297 · A list row's style rows are all locked when its class is a constant built from a list of classes
+
+- Seen by the owner (2026-12-08) on `email-client-fluent` in the lab: every style row of a message row's `ListItem` was locked.
+- Why: the row's `className={cls}`, with `const cls = ['app__row', !m.read && 'app__row--unread', …].filter(Boolean).join(' ')`. The editor read a class only from a literal, a template or their `?:`/`&&` branches, not through a `const` or a joined list, so it found no class to write to ("The place to write this was not found.").
+- Fixed in code (2026-12-08): a `className` that is a `const` of the same scope is read through its value (`constSource`), and a list whose first item is a string, joined by a space after an optional `.filter(Boolean)`, gives that item's first class (`src/edit/domain/expr/class-start.ts`). Tests: the list cases in `test/edit/expr/leaves.test.ts`, `test/edit/inspect/inspect-const-class.test.ts`.
+- Confirm: in `email-client-fluent`, a message row's style rows are editable, and a change lands in `.app__row` of `app.scss` with the TSX unchanged.
+
+### KB-298 · Carrying an element that spreads props misses what the spread reads
+
+- Found while checking KB-296 (2026-12-08): `<Badge {...p} />` carried onto the board was read as reading nothing, so the thing would hold a name nothing binds and could not draw.
+- Why: the reader of the names a file's code uses (`codeNames`, `src/edit/domain/tsx/kit-imports.ts`) went over attribute values but not over spreads, which stand between attributes.
+- Fixed in code (2026-12-08): spreads are read too, so a carry brings the props when the page draws the element with the draft's props, and refuses `scope` otherwise. Test: "reads the names of a spread among the props, before, between and after them" in `test/edit/tsx/kit-imports.test.ts`.
+- Confirm: dragging an element with `{...props}` out of a section onto the board brings the props or is refused with a note, never a thing that cannot draw.
+
+### KB-299 · `kit verify` fails a prop that only one variant of a component has, and then no draft on the kit builds
+
+- Seen by the owner (2026-12-08) on `email-client-fluent` in the lab: nothing could be dragged out of the page. The `kit verify` run of 09:21 failed `types` on the drawer's `modalType` (`modal`, `non-modal`, `alert`), so every build after it was refused with `KIT_INVALID … verify.json: types`, and the page kept the build of 09:19, made before the frame's carry code changed.
+- Why: the drawer's props are a union of an inline and an overlay variant, and only the overlay one (the default) has `modalType`. The generated file typed each value as `ComponentProps<typeof X>["prop"]`, and indexing a union by a key that only some of its members have is an error in tsc.
+- Fixed in code (2026-12-08): each value is typed by `KitvasPropOf`, the prop's type in every branch that has it (`src/checks/domain/kit/kit-types.ts`). A prop no branch has is still refused. Test: "a prop only one branch of a union has takes the values of that branch, as tsc reads them" in `test/checks/verify/kit-types.test.ts`, with the real tsc.
+- Confirm: `kit verify microsoft-fluent` in the lab passes `types`, and `email-client-fluent` builds again.
+
+### KB-301 · A part of a list row dragged onto the board comes out 320 px wide, with the page's ground beside it
+
+- Seen by the owner (2026-12-08) on `email-client-fluent` in the lab: a row's 32 px avatar dragged onto the board became `Avatar1` with `box: 320`, a white strip with the avatar at its left. It was made 25 s after the studio started.
+- Why: the box of one copy of a list came from the carry's spare frame (`only-box`), which loads the build again after each build and answers nothing until it has (the Fluent page's script is 22 MB). With no box the thing takes the palette's default width, 320 px. A drag of an element drawn once was measured in its card (`locate`) and kept its width.
+- Fixed in code (2026-12-08): every carry out of a card measures the elements in the card they were pressed in, the pressed copy with them (`locate` with `item`, `client/studio/canvas/frame-link.ts`); the spare only draws the picture. A thing, and the picture, are the element alone, with no page ground, shadow or rounded cut around them (ADR 0147). Tests: "one copy of a list is measured in its card, so its thing is as wide while the spare loads" in `test/client/studio/board/carry/carry-copy.test.ts`, "a locate of one copy names the copy, as the frame takes it" in `test/client/studio/canvas/frame-link.test.ts`.
+- Confirm: in `email-client-fluent`, a row's avatar dragged onto the board at once after the page opens, or after an edit, comes out 32 px wide, a circle on the canvas with nothing around it. `Avatar1`, made before the fix, keeps its 320 px until it is put back and carried again.
+
+### KB-302 · A new thing on the board says its file has an error while its frame still loads
+
+- Seen by the owner (2026-12-08) on `email-client-fluent` in the lab: `Avatar1`, just dragged out, read "This cannot be drawn. Its file has an error." Its file was right, and it drew a few seconds later. Repeated on a copy of the lab: the label showed from 4 s to 11 s after the drop.
+- Why: the board gave a new thing's frame 4 s (`NO_BOX_MS`) from the frame's making to draw it. The Fluent page (22 MB of script) takes longer to load in a frame, and the build of the drop took 9 s in the lab.
+- Fixed in code (2026-12-08): the wait counts from each load of the frame's page (`ready`), and a page of a build without the thing (`missing`) waits for the build that has it (`loaded` and `shows`, `client/studio/board/thing-view.ts`). The 4 s from the making only let the opening screen show. A thing whose build failed now says nothing on its label: the page telling that a build was refused, and why, is KB-300. Tests: the wait's cases in `test/client/studio/board/thing-view.test.ts`.
+- Confirm: in `email-client-fluent`, an element dragged onto the board shows its name and, once its frame loaded, the element, with no note of an error in between.
+
+### KB-300 · A draft page shows an old build and says nothing when the studio's builds are refused
+
+- Seen on `email-client-fluent` in the lab (2026-12-08, with KB-299): every build was refused with `KIT_INVALID`, and the page kept showing the build of 09:19 without a word. The edits went on being written, the frame ran the old runtime, and nothing could be dragged out. The owner could not tell why.
+- Why: the build on opening a draft page is quiet (`src/studio/live/builder.ts`): a failed one tells nothing. A build after an edit tells `failed`, but without the reason, and a refused kit (`KitvasError`) is not logged.
+- Wanted: the page says that it shows an older build, and why the new one was refused, with the command that fixes it (here `kit verify`).
+- Fixed in code (2026-12-08): the studio keeps, for each draft, the reason its last build was refused, and clears it when a build succeeds. A failed build is told to the page even when it was the quiet build of opening the page, with the reason, and the edit state carries the reason too, so a page opened later knows it. The editor bar shows a small warning mark inside the version control, after the version name; its tooltip and accessible name say "Older build shown." and the reason. A kit refused because its last `kit verify` failed a blocking step is now the error `KIT_VERIFY_FAILED` (exit 74, HTTP 422): "Kit "<id>" failed <steps> in its last check, so drafts may not use it. Fix the kit, then run "kitvas kit verify <id>"." The CLI shows the same words. Code: `src/studio/live/builder.ts`, `src/studio/live/live-loop.ts`, `src/studio/api/edit/edit-routes.ts`, `src/studio/api/edit/edit-schemas.ts`, `src/checks/app/verified-kit.ts`, `client/studio/edit/sync/older-build.ts`, `src/studio/pages/editor/editor-bar.ts`. Tests: `test/studio/live/builder.test.ts`, `test/studio/live/live-loop.test.ts`, `test/studio/edit/edit-routes.test.ts`, `test/client/studio/live/job-events.test.ts`, `test/client/studio/edit/sync/older-build.test.ts`, `test/studio/pages/editor/editor-bar.test.ts`, `test/checks/verified-kit.test.ts`, `test/shared/errors.test.ts`. Seen on a copy of the lab with the kit's verify record set to a failed `types`: the mark with the words at 1280, 768 and 390 px, the bar's height unchanged.
+- Confirm: in the lab, a draft whose kit fails its verify shows the mark, and the mark goes once the kit passes and a build succeeds.
+
+### KB-291 · The walk keeps the 1280 px states of an example the time cut off at 390 px
+
+- **Seen:** 2026-12-06, plan 45, read in the code while the walk's time was raised (ADR 0140); not met in a measure since.
+- **Cause:** in `src/checks/adapters/reference/playwright-walk.ts`, inside `inWindows` (about line 335), `if (Date.now() > until || dropped.has(example.key)) continue;` skips an example once the time is out but does not drop it. Its states from the 1280 window stay, and the 390 window has none, while the doc of the walk says an example it does not reach is not walked.
+- **Wanted:** an example the time cut off in any window is dropped, as `dropExample` does for one that fails.
+- Fixed in code (2026-12-08): the walk drops an example the time did not reach in any window, as one whose walk failed, so no 1280 px states stand for an example cut off at 390 px (`inWindows` in `src/checks/adapters/reference/playwright-walk.ts`). Tests: "an example the time cut off in a later window keeps none of the states the earlier window walked", "an example walked in every window in its time is kept" (`test/checks/adapters/reference/playwright-walk.test.ts`).
+- Confirm: a reference run whose walk runs out of time keeps no states for the examples it did not reach in the last window.
+
+### KB-092 · A fragment cannot take a gap away, so `kit merge` keeps gaps the component has since filled
+
+- **Seen:** the Vuetify kit's first fix round (2026-12-01). Group 3 built the picker menus of `VColorInput` and `VDateInput`, once groups 13 and 14 had written the pickers, and wrote both entries whole into its fragment. Its first fragment's gaps "VColorInput picker menu" and "VDateInput picker menu, multiple and range values, and the input mask" stay in `kit.json`.
+- **Cause:** `mergeFragments` (`src/kit/domain/fragments.ts`) adds or replaces a gap by its `path` and drops one only when its path is a component's name. A fragment that replaces a component in place cannot say "these gaps are gone". So the tailor asked the main session to edit `kit.json` by hand, which the learn skill forbids it.
+- **Effect:** `gaps` and the report list what the kit now does. With fragments as the way to fix in parallel, every fix round leaves its filled gaps behind.
+- **Wanted:** a component entry in a fragment replaces that component's gaps too: the fragment's gaps whose path starts with `<Name>.`, and nothing else of that name. Or a fragment may list the paths it removes.
+- **Code:** `src/kit/domain/fragments.ts` (`mergeFragments`), `reference/kit.schema.json` (the fragment), `skills/learn/SKILL.md` step 7b.
+- Fixed in code (2026-12-08): a component a fragment writes takes its gaps with it: `kit merge` drops the kit's gaps of that component (its name or a path under it) and keeps the fragment's own (`mergeFragments` in `src/kit/domain/fragments.ts`). Test: "a component a fragment writes whole takes its gaps with it: the kit's gaps of it go, the fragment's stay" (`test/kit/fragments.test.ts`).
+- Confirm: a fix round's fragment that fills a component leaves none of its old gaps in kit.json.
+
+### KB-099 · A `code` kit's base cannot be checked before the groups build on it
+
+- **Seen:** learning Vuetify 4.3.5 (2026-12-01). Step 7b.2 starts one tailor for `json/tokens.json`, `source.styles` and `source.shell`, then the groups. After the base, `kit show vuetify` fails with `components: Too small: expected array to have >=1 items`, because the base has no component yet. So `kit check` and `kit show` cannot read the tokens or the theme files the twelve groups will lean on. A wrong token name in the base reaches every group before `kit merge` and `kit verify` can see it.
+- **Wanted:** `kit show` (or `kit check`) reads a kit with no components, and says only that it has none. Or the skill runs a token check on the base before it starts the groups.
+- **Code:** the kit schema's `components` minimum (`src/kit/domain/contract.ts`, `reference/kit.schema.json`), `skills/learn/SKILL.md` step 7b.
+- Fixed in code (2026-12-08): a kit with no components is read. The schema no longer asks for one, and `kitIssue.noComponents` ("The kit has no components yet.") is its only issue, so `kit show` and `kit check` list the base's token and file problems; nothing builds from it (`requireKit` refuses it). The written-kit step of the learn skill (`skills/learn/written.md`, step 2) runs `kit check` on the base when its tailor ends and sends every issue but `kitIssue.noComponents` back before the groups start. Code: `src/kit/domain/contract.ts`, `src/kit/domain/rules.ts`, `reference/kit.schema.json` (regenerated). Tests: "a kit with no component yet is read, and says only that it has none" (`test/kit/rules.test.ts`), the skeleton test of `test/kit/new-kit.test.ts`.
+- Confirm: after a base tailor in the lab, `kit check` lists only `kitIssue.noComponents`, or the base's own problems.
+
+### KB-129 · Tailors write each behaviour file whole and their progress file once, against the brief
+
+- **Seen:** Task E step 5, all eleven tailors (Sonnet 5.5). The brief says "Each exists: Read it and Edit it, never Write over it" and "After each member, Write `progress-<n>.json`". Every tailor wrote its behaviour files whole with Write. Most wrote the progress file once, at the end, so the agent list showed no progress. The files came out right: `types` passed for all 57 components.
+- **Cause:** not known. Perhaps a skeleton that is replaced whole reads as a file to write, and the progress line reads as optional.
+- **Wanted:** the brief asks for what the work needs: either Write is allowed for a skeleton, or the reason for Edit is given; and the progress line is followed.
+- **Code:** `src/kit/app/brief-kit.ts` (the brief text).
+- **State after plan 43 (committed f8b4e41):** the brief's rules are rewritten and tested ("a brief lets an agent Write a skeleton whole and asks it to Read and Edit a file with earlier work", "the progress line is the first of the rules", `test/kit/compile/brief-text.test.ts`). In the lab every tailor Read and Edited a file with earlier work and wrote over none: the first half holds. Nearly all wrote the progress file once, at the end (five of the first six, and each of the next three): the second half does not hold, so the finding stayed open for it.
+- Fixed in code (2026-12-08): the brief's progress Write is the last line of each component's section, with the running count filled in (`done` = the members of all sections so far, `total`, `step` = the component), and the closing rule line is gone (`briefText` and `section` in `src/kit/domain/brief-text.ts`). Test: "each component section ends with its own progress Write, and the rules hold none" (`test/kit/compile/brief-text.test.ts`).
+- Confirm: in a lab compile round, the tailors write their progress file after each component.
+
+### KB-032 · Compose: one maker per section, with no rule for a big section
+
+- Seen 2026-11-30 (`project-management-mantine`): step 4 of `skills/compose/SKILL.md` says "one `kitvas:maker` agent per section" and nothing else, so a whole app drawn as one section (shared state, about 11 part files under `sections/<id>/`) went to one maker, 14 steps in a row. Earlier the main agent split such sections by hand (the kitvas.com compare, demo and docs pages: two or three makers on one section) while the CRM went to one maker: the choice depends on the run, not on a rule. The learn skill has the shape that works ("everything": groups, fragment paths, `kit merge`). Compose could say: when a section lists more than a few part files, the main agent decides how many makers; the first writes `data.ts` and the section file with each part's props (the contract), then two or three write the parts in parallel, each owning its files.
+- Fixed in code (2026-12-08), rule text: `skills/compose/SKILL.md` step 4 says a section of more than a few part files may be split: the first maker writes the two files named in `files` with each part's props, then two or three makers write the parts in parallel, each owning its files. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
+- Confirm: an eval case for a section of many part files (the owner runs it).
+
+### KB-045 · R-SLOP-20 against a kit whose own component is uppercase
+
+- Seen in `project-management-mantine` v1 (2026-11-30): the maker cited R-SLOP-20 ("never uppercase or letter-spaced labels") and turned off the `text-transform` of every Mantine `Badge` with `.mantine-Badge-root { text-transform: none }`, though uppercase badges are part of Mantine's look. The rule is meant for labels a maker writes; it could say that a kit component's own type style stays.
+- Fixed in code (2026-12-08), rule text: R-SLOP-20 in `reference/anti-slop.md` is about labels a maker writes; a kit component's own type style stays as the kit draws it. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
+- Confirm: an eval case where a kit's badge is uppercase and the maker leaves it.
+
+### KB-080 · The skills stop after two fix rounds and never ask whether the person wants more
+
+- **Seen:** `repository-management-primer` v1 (2026-11-30). After both patcher rounds, the deep check still listed 9 `fix` and 116 `review` findings:
+  - 3 real new fixes: `a11y/text-spacing` at App.tsx:177, and `a11y/contrast-on-image` at PullDetails.tsx:317 and PullParts.tsx:37;
+  - 2 left from before;
+  - 4 false positives.
+
+  The compose skill's step 8 says "At most two rounds. Anything left goes in the report", so the session stopped fixing and only reported them.
+- **Owner's word (2026-11-30):** when the rounds are used and something is still left, suggest more fix rounds to the person and let them choose. Do not end at two.
+- **Wanted:**
+  - when the cap is reached with findings left, the skill tells the person what is left in plain words (how many fixes, which are real and which look like false positives) and asks whether to run another round;
+  - on yes, one more round, and so on;
+  - the cap stays only as the point where the skill stops on its own.
+- **The same cap is in:** `skills/compose/SKILL.md` step 8, `skills/rework/SKILL.md` step 6.5, `skills/craft/SKILL.md`, and `skills/learn/SKILL.md` (the merge rounds of steps 7b and 8, the verify rounds of step 10). Step 11 of the learn skill already offered to try again when `schema`, `imports` or `types` failed.
+- **Code:** the skill files above (and `evals/` cases that read the round count, if any).
+- Fixed in code (2026-12-08), rule text: after every capped fix loop the skill tells the person what is left (how many, which look false) and asks whether to run one more round, and so on; the cap is where it stops on its own. In `skills/compose/SKILL.md` step 8, `skills/rework/SKILL.md` step 5, `skills/craft/SKILL.md` (the look rounds) and `skills/learn/SKILL.md` step 10 (steps 8 and 11, `written.md` and `compiled.md` point to it). No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
+- Confirm: an eval case where findings are left after the cap, and the answer asks.
+
+### KB-085 · A written component's prop mode with no example is never drawn, so its look goes unchecked
+
+- **Seen:** `employee-management-angular-material` v1, the shots of check 1 (2026-12-01). The side navigation is drawn with `ListItem button`, and every row has the browser's grey button border and a shadow.
+- **Cause:** the kit's `ListItem.tsx:61` picks its tag (`href ? 'a' : button ? 'button' : 'mat-list-item'`); `ListItem.module.css` resets `a.root` but has no rule for `button.root`, so the browser's border, font and centred text stay. No example uses `button`, so `render`, `look` and `original` never drew that mode, and `kit verify` passed it.
+- **Wanted:** `kit verify` draws each tag a component can render, not only the examples; or `reference/write-kit.md` asks the tailor for one example per tag a component chooses between.
+- **Lab workaround:** the patcher changed the nav items to `href="#view"` with `preventDefault`.
+- **Code:** `src/checks/app/verify-kit.ts`, `src/checks/app/verify/`, `reference/write-kit.md`.
+- **Part a fixed by plan 38 (2026-12-02, committed 1bde9a6), `KB-085a`:** a compiled kit draws each host tag after the first, each value a template compares a prop with and each boolean it reads as an example of its own, up to three; the rest are named in the compile's `leftOut` (`src/compile/domain/back/examples.ts`). Tests: "each host tag gets an example", "a prop the template compares gets one example per value", "a boolean the template reads gets an example with it on", "the cap is 3 and the rest are named in leftOut" (`test/compile/back/examples.test.ts`); in kitvas-lab `angular-material-c2`'s `MatButton` has "At rest", "tag: a" and "disabled".
+- Part b fixed in code (2026-12-08), rule text: W20 of `reference/write-kit.md` asks for one example for each tag a component can render. No test in the gate covers the rule text; not closed: needs an eval case, which the owner runs.
+- Confirm: an eval case for W20 (the owner runs it); a written kit's component that picks between tags has an example for each.
+
+### KB-086 · A written kit's popup panel can paint under the fields after it, and neither `kit verify` nor `check` sees it
+
+- **Seen:** `employee-management-angular-material` v1 (2026-12-01), in my own walk of the UI after the final check. In "Add employee", the open `Select` (Department) draws its options under the next field ("Manager"), and the two texts overlap. On Leave, the `Autocomplete` (Employee) draws its options under "Type".
+- **Cause:** the kit's 11 components with a panel draw their `cdk-overlay-pane` inside the component, not in a container on `body` as Angular's CDK overlay does. `FormField.module.css` gives `.mat-mdc-text-field-wrapper` `z-index: 0` on a positioned box, which makes a stacking context, so the pane's `z-index: 1000` counts only inside its own field, and every later field paints over it.
+- **What nothing reported:** `kit verify` draws each example alone; the check's press pass opened controls but did not look at what covers the panel; the shots show every state at rest.
+- **Wanted:** the press pass asks what is on top of an opened popup and reports it; and `reference/write-kit.md` says a copy draws a panel the source puts in an overlay through a portal on `body`. W11 said "A component imports only `react` and its own CSS Module", and `createPortal` comes from `react-dom`: wanted too, W11 allows `react-dom` for `createPortal`.
+- **Code:** `src/checks/adapters/facts/playwright-press.ts`, a rule in `src/checks/domain/rules/`, `reference/write-kit.md`.
+- Part a fixed in code by plan 36 (2026-12-01): after a use opens a layer, the press pass reads what is painted on top at the layer's middle (`covered`), and the new rule `ui/covered-popup` reports a layer the page paints over: a `fix` at its control, a `review` the kit owns for a kit component's layer (`src/checks/adapters/facts/playwright-press.ts`, `src/checks/domain/rules/ux-uses.ts`). Tests: "a panel a use opened is covered when the next field paints over its middle" (`test/checks/adapters/facts/playwright-press.test.ts`), "covered-popup: a layer a use opened that the page paints over is a fix at its control", "covered-popup: a layer painted on top, or no layer, gives nothing", "covered-popup: a layer of a kit component is a review the kit owns" (`test/checks/rules/ux-uses.test.ts`). The true case (the open `Select` under the next field) was not reproduced in the lab: the ledger records its cases as `KB-112`.
+- Part b fixed in code (2026-12-08), rule text: W11 of `reference/write-kit.md` allows `createPortal` from `react-dom` for a popup panel the source draws in an overlay on `body`. Nothing in code holds a written component to W11: the `imports` step bundles a probe, and `react-dom` resolves.
+- Confirm: `employee-management-angular-material`, the open `Select` in "Add employee" shows its options over the next field; and an eval case for W11 (the owner runs it).
+
+### KB-026 · A scroll container reads as clipped text
+
+- Seen in `ai-chat-workspace-shadcn` v1 (2026-11-30), after the app became one window with the thread in the kit's `MessageScroller`: `ui/clipped-text` ("Text in this <div> is cut off by overflow") on `MessageScroller` at 390, 768 and 1280 px, and `a11y/focus-hidden` on its viewport. A region that scrolls (`overflow: auto`, with a scroll bar and keyboard scrolling) does not cut text off; the rule should leave out an element whose content can be scrolled to. Every chat, inbox or app shell with a scrolling pane gets this review.
+- Part b fixed by plan 36 (2026-12-01): `a11y/focus-hidden` leaves out a stop that is itself the scrolling pane, and still reports a stop under a sticky bar, a link in a scrolling pane included (`src/checks/domain/rules/a11y.ts`). Tests: "focus-hidden: a stop that is the scrolling pane itself is not hidden", "twin: focus-hidden still reports a stop under a sticky bar, a link in a scrolling pane included" (`test/checks/rules/a11y.test.ts`). Lab (2026-12-02): `ai-chat-workspace-shadcn` (`a11y/focus-hidden` on `MessageScrollerViewport`) is in "Gone" of `.superpowers/sdd/plan-40/measure/summary.md`.
+- Part a was not fixed then: plan 36 made `ui/clipped-text` leave out a box that scrolls on the axis the text overflows (`src/checks/domain/rules/ui-layout.ts`; tests "clipped-text leaves out a box that scrolls on the axis the text overflows", "clipped-text still reports overflow that hides text, also beside a scroll on the other axis" in `test/checks/rules/ui-layout.test.ts`), but the lab still shows it.
+- Lab 2026-12-06: `ai-chat-workspace-shadcn`, `ui/clipped-text` still reports the scrolling message pane `sections/workspace/Thread.tsx:119` (`MessageScroller`) in the states filled, loading and error-send at 390, 768 and 1280 px, and also `Workspace.tsx:195` (the h1, at 768) and `Answer.tsx:48` (a code block title, at 390).
+- Fixed in code (2026-12-08): part a. `ui/clipped-text` reports a box only when a visible text of it runs past its edge on the axis it clips, and no scroller inside the box reaches that text (`clippedText`, `src/checks/domain/rules/ui-layout.ts`). The message scroller cut no text: its root clips a hidden scroll button that hangs below its edge, and the thread scrolls in the viewport inside it. Tests: "clipped-text leaves out a box that clips something other than its text", "clipped-text leaves out text past the edge that a scroller inside the box reaches" (`test/checks/rules/ui-layout.test.ts`). On a copy of the lab (2026-12-08, `check --deep`): `Thread.tsx:119` and `Answer.tsx:48` are gone from `ai-chat-workspace-shadcn`, and `AppShell.tsx:192` (a small badge whose counter is taller than its clip) from `enterprise-crm-antd`. `Workspace.tsx:195` (the h1 at 768 px) stays a `review`: its text is cut, shown with an ellipsis.
+- Confirm: a deep check of `ai-chat-workspace-shadcn` in the lab has no `ui/clipped-text` on the message scroller.
+
+### KB-048 · To consider: a kit's own hover and focus colours are `fix` findings of the draft
+
+- Seen in `enterprise-crm-antd` v1 (2026-11-30): eleven `a11y/state-contrast` fixes on antd's own `Button` hover (primary hover `#4096ff` with white text, 3.0:1; link hover, 1.8:1) and on sortable table headers with focus (3.2:1). The draft sets none of these colours; fixing them means overriding the system's look, which the compose rules forbid. The finding is true, but it belongs to the kit (a kit report, or `review` with "the kit's own style") rather than to the draft's fix list.
+- Plan 36 (2026-12-01) made a finding of `a11y/state-contrast` on a control inside a kit component a `review` with the kit hint, and collapsed the findings of one rule and one kit component in one visit to the first (`src/checks/domain/rules/a11y-states.ts`); tests in `test/checks/rules/a11y-states.test.ts`. The lab does not show it working.
+- Lab 2026-12-06: `enterprise-crm-antd` has 13 `a11y/state-contrast` findings of severity `fix` on the kit's own buttons' hover (for example `CustomersView.tsx:85` "Import" drops to 3.0:1 under the pointer, `:151` "Open pipeline" to 1.8:1, `CustomerTable.tsx:148` to 1.7:1) and on the table headers' focus (`CustomerTable.tsx:83`, 3.2:1).
+- Wanted: one review that names the kit, not a `fix` for each control.
+- Fixed in code (2026-12-08): the finding stays `fix` only when the draft styles the kit component that holds the control, never one around it (`draftStyled`, `src/checks/domain/rules/a11y-states.ts`; ADR 0148 changes ADR 0096 in part). The draft wraps its page in a layout with a class, so every kit control inside counted as styled. Tests: "state-contrast is review when the draft styles only a kit component around the control: a class there styles that one, not the control's states" (`test/checks/rules/a11y.test.ts`), "failing hovers of kit controls inside a kit component the draft styles are still one review" (`test/checks/rules/a11y-states.test.ts`). On a copy of the lab (2026-12-08, `check --deep`): 6 `review` findings with the kit hint instead of 12 `fix`. Left `fix`: `CustomerTable.tsx:148` (6), a link button the draft gives its own class (`crm__company`, no colour); that class is the only sign the usage records give, and ADR 0096 turned down reading the sheets.
+- Confirm: a deep check of `enterprise-crm-antd` in the lab shows the kit's button and table header states as `review` findings that name the kit.
+
+### KB-303 · An element with no background of its own can hardly be seen on the board
+
+- Seen by the owner (2026-12-08), lab `email-client-fluent`: a tab ("Contacts") carried onto the board showed its grey text straight on the dark canvas. ADR 0147 had made a thing its element alone, with nothing painted around it.
+- Fixed in code (2026-12-08, ADR 0149, the owner's choice): an element that paints no background of its own stands on the colour of the nearest element around it that paints one (the page's white when none does), in its own corners. The frame tells it with the box (`groundUnder`, `client/frame/page/ground.ts`), and the board paints it behind the frame (`paintGround`, `client/studio/board/thing-view.ts`), so nothing in the element's page changes. One element alone in the picture that follows the pointer stands on the colour it had in the page it is carried from (`client/frame/page/only.ts`). Tests: "an element that paints no background stands on the nearest colour around it, in its own corners", "an element that paints a background of its own, a colour or a picture, gets no ground" (`test/client/frame/page/ground.test.ts`), "a thing stands on the ground its frame told, in its own corners, and on none once told none" (`test/client/studio/board/thing-view.test.ts`), the ground of one element alone (`test/client/frame/page/only.test.ts`, `test/client/studio/board/carry/spare.test.ts`), the grounds a message may carry (`test/client/channel/protocol.test.ts`, `test/client/channel/structure-protocol.test.ts`).
+- Confirm: in the lab, a tab carried onto the board, and its picture while it is carried, stand on the light ground of its page in its own corners; a round avatar stays round.
+
+### KB-156 · The stage-one end-to-end test runs out of time inside the whole gate
+
+- **Seen:** 2026-12-03, plan 45, two runs of `npm run check`. The first ended on the file's 240 s timeout. The second ended on "version 1: layout, build and check are clean" with "kitvas build shop --json: stopped after 90104 ms". The file passes alone (9/9, 89 s). In the second run a 22 s `kit verify --only` of the lab ran beside it, and the gate's own browser tests ran 100 to 230 s each.
+- **Cause:** not found. The gate runs its heavy browser tests side by side, and this test's build has a 90 s cap of its own. Nobody has measured whether plan 45 made the gate heavier (its live reference tests) or the build slower.
+- **Wanted:** first measure the build's time in the gate, alone, and in the gate of the last commit. Then fix the cause (how many heavy tests run at once, or a step that got slower), never only a longer cap.
+- **Seen again (2026-12-03, rounds G and H):** the gate (1072 s, nothing else running) ended the file on its 240 s timeout at "kit build"; its two checked versions took 104 and 106 s there. Alone the file passed 9/9 in 94 s, the same two versions 34 and 35 s. Every other test of the gate passed (7226), coverage 94.12 %.
+- **Seen again (2026-12-07, gates r19 and r20, the second with nothing else running, 2287 s):** three files now run out of time, all on a draft's build (`kitvas build … stopped after 90050` and `120103 ms`): this one, `test/e2e/project-kits.test.ts` and `test/checks/layers/measure-layers.test.ts`, whose tests time out at 120 s. Gate r17c (2026-12-06) already timed out measure-layers. Alone, one after another, all three pass: 9/9 in 101 s, 4/4 in 173 s, 5/5 in 114 s. The rest of the gate passed (7841 of 7857), coverage 94.44 %.
+- **Seen again (2026-12-08, two gates of one round, nothing else running):** with the default 15 files at once (2471 s), all five tests of `measure-layers.test.ts` ran out at 120 s, `project-kits.test.ts` stopped its build at 120 s, this file its build at 90 s, and `test/client/studio/live/live-motion.test.ts` missed an animation's timing (alone 3/3). The heavy browser files ran 500 to 1035 s each. The same code with `--test-concurrency=8` (2399 s) left only `measure-layers`: its first two tests took 82 and 85 s (alone 28 and 25 s), the next three ran out at 120 s (alone 18 to 25 s; the file passes 5/5 in 124 s). Its tests open no browser, they only build the `shop` draft. Everything else passed (7961 of 7968), coverage 94.51 %. So fewer files at once ends three of the four timeouts without making the gate longer; why `measure-layers`' builds stay this slow is not found.
+- **Measured and read (2026-12-08):** alone with the gate's coverage flags the file takes 169 s (its tests 25 to 38 s), against 124 s without. Each of its five tests builds the `shop` draft cold in a temp folder of its own (`shopDraft()`), so the build stamp never hits; under the gate's load each cold build is about three times slower and comes near the 120 s cap. node:test does not stop a test's work when its timeout fires, so a build that ran out keeps running beside the next test's. Nothing in the build waits on a lock, cache or pool shared between processes, and its error path returns. Not explained: why a build of this small draft takes 18 to 25 s alone.
+- **Cause found (2026-12-08):** the system's temp folder held 451 499 entries, nearly all left by the tests: 179 499 `kitvas-drafts-*`, 137 101 `kitvas-*`, 93 866 `kitvas-project-*` and more. Every test makes its folders with `tempDir` (`test/helpers/tmp.ts`, 322 calls in 130 files), which never removes them. A build of a draft inside the temp folder waits on the bundler: a CPU profile of the build is 97.8 % idle, and the bundler reads the folders above the draft as it looks for packages and settings. The same cold build of `shop` took 24 to 34 s with its folder in the temp folder and 0.26 to 0.61 s with it in a near-empty folder elsewhere. The folder grows with every gate, so the gate grew too (1072 s on 2026-12-03, 2287 s on 2026-12-07, 2471 s on 2026-12-08).
+- **Fixed in code (2026-12-08):** `tempDir` (`test/helpers/tmp.ts`) now removes every folder it made when the process that made it ends; each test file runs in a process of its own. The one test that made its own temp folder (`test/shared/i18n.test.ts`) uses `tempDir` now. The standard `.maister/docs/standards/testing/test-runner.md` says where temp folders come from. Test: "a folder made by tempDir is gone once the process that made it ends, with what was written in it" (`test/helpers/tmp.test.ts`), red with the old helper. The leftovers already in the temp folder (448 310 entries older than an hour) were removed once, by a script outside the repo.
+- **Measured after (2026-12-08):** `measure-layers.test.ts` alone 21 s, 5/5 (124 s before). The full gate 433 s (2471 s before): 7964 of 7969 passed, coverage 94.52 %, no build ran out of time. The one failure was a live test's timing under load, KB-305. That gate left one folder in the temp folder, the i18n test's.
+- **Gate after KB-305's fix (2026-12-08):** 442 s, 7966 passed, none failed, coverage 94.52 %. It left two entries in the temp folder. One was a link that the bundler's link test made beside its folder; the test now makes it inside a folder `tempDir` removes (`test/render/esbuild-bundler.test.ts`). The other was the folder of the process test (`test/studio/run/processes.test.ts`), which a process it had just ended still held under the gate's load. Alone, that test leaves nothing (3 runs).
+- **Confirm:** the gate passes with no build running out of time, and a gate leaves at most the folder of a process that is still ending in the system's temp folder (confirmed by the gate, not in the lab).
+
+### KB-305 · A live test of the compiler read the page before a late redraw inside the whole gate
+
+- **Seen:** 2026-12-08, in the gate after KB-156's fix (433 s): "an effect that reads a signal through a computed member runs again once a method writes that signal, and what it writes shows" (`test/compile/back/carried/live-effects.test.ts`) read `data-seen="2"` where `"6"` is right. Alone it passed 3 of 3.
+- **Cause:** the test helper `drawLive` (`test/compile/helpers/parity.ts`) read the page once it stayed unchanged for 50 ms. In that test the class's after-view hook sets a timer, the timer's method writes a signal, the effect runs again and the page draws again; with the gate's files filling the CPU, that redraw came more than 50 ms later. With the temp folder no longer slowing the builds, the gate's CPU is busy for real, so such waits are tested harder.
+- **Fixed in code (2026-12-08):** the page is read once it stays unchanged for 150 ms, still for at most about a second (7 rounds). Test: "what a method a timer calls 80 ms after the first drawing writes shows: the page is read only once it has stayed still for longer than that" (`test/compile/back/carried/live-effects.test.ts`), red with the 50 ms wait (`data-seen="1"`).
+- **Confirm:** the gate passes with every live test of the compiler (confirmed by the gate, not in the lab).
+
+### KB-306 · The props of an element on the board are locked by the width of the page it was taken from
+
+- **Seen:** by the owner (2026-12-08), lab `email-client-fluent`: he selected the avatar of a thing on the board and could not change its colour. The panel's width chip said "768 and up", and every prop (`color`, `active` and the rest) was locked with "A prop has one value for every width and state. Edit it at All widths, Default." A thing on the board has one frame, so All widths could not be reached. (The line that says why was there, above the props; his panel was scrolled past it.)
+- **Cause:** the width the edits go to follows the edit card. A thing's frame is as wide as the page card it was taken at (ADR 0098, so the kit's media queries answer as on the page); here 1064 px, so the context was 768 and up. "All widths, Default" looked for a page card at the base and would have left the thing.
+- **Fixed in code (2026-12-08):** an element of a thing on the board has no page width, so its edits go to every width; page cards are unchanged (`widthContextOf`, `client/studio/edit/props/context/context-bar.ts`, used by the width context and by "All widths, Default", which now keeps the edit card when it is at the base already). Tests: "an element of a thing on the board edits every width, whatever card the thing was taken at" and "\"All widths, Default\" keeps a thing on the board the edit card" (`test/client/studio/edit/props/context/context-bar.test.ts`), both red before the fix. Checked live on a copy of the lab at 1280 and 768 px (at 768 the properties panel opens from its rail): the chip says "All widths", the props are open, and choosing a colour for the avatar wrote it into `Avatar2.tsx` (`brand` at 1280, `teal` at 768) and redrew the thing.
+- **Confirm:** in the lab, the colour of the avatar on the board can be changed in the panel.
+
+### KB-307 · A closed list of values shows only names, so the person cannot see a colour before writing it
+
+- **Seen:** by the owner (2026-12-08), in the Properties panel: a prop with a closed list of values (an avatar's `color`: neutral, brand, colorful, cranberry, teal and more; its `shape`: circular, square) shows only the names of the values.
+- **Wanted (a change the owner asked for):** the selected element is drawn with the value at once, and nothing is written, until the person chooses.
+- **Fixed in code (2026-12-08, committed in `12b77ee`):** while the pointer is over a value in the list, or the arrow keys move through it, or the pointer or the focus is on a value chip, the selected element is drawn with that value. Leaving the list, Escape, or the pointer leaving a chip shows the element as it was; choosing writes as before. A prop is written on the tag, so every copy of a list row shows the value. Only text values preview this way: a number or a switch prop, and a prop written as an expression, wait for the build as before. The preview message gets a `prop` change (`client/channel/edit-protocol.ts`; the name must match `PROP_NAME` of `src/edit/domain/op-limits.ts`, the value is at most 200 characters with none of `;{}<>`; one check, `isPreviewValue`, serves styles and props). `previewOf` maps a text `setProp` to it (`client/studio/edit/style/preview-of.ts`). The frame keeps the values in `__KITVAS_PROPS__` and draws the page again once (`client/frame/edit/preview.ts`, `client/frame/runtime.ts`); the JSX dev runtime lays them over the draft's own props, below the element id (`client/jsx/jsx-dev-runtime.ts`). The prop rows wire the list's active value and the chips' pointer and focus (`client/studio/edit/props/groups/rows.ts`, `client/studio/edit/props/controls/chips.ts`), and `sendPreview` takes the last preview back when the ops show nothing (`client/studio/edit/props/panel/panel.ts`). `op-limits.ts` joined `RUNTIME_FILES` (`src/render/app/runtime-files.ts`).
+- **Side effect, intended:** a prop chosen, undone or redone, and a prop in Claude's variants, now also shows at once, before the build.
+- **Tests:** 7 tests failed on the old code, and 80 of 80 pass on the new. "a preview may change a prop to a short text, never a name the tag keeps or markup" (`test/client/channel/edit-protocol.test.ts`); "a text prop previews as a prop change; a number, a switch and a removed prop wait" and "every preview passes the channel check" (`test/client/studio/edit/style/preview-of.test.ts`); "a prop change is drawn again once with the override, and clear draws it as it was", "a prop change goes to every copy: its item is not read" and "a prop change for an id this frame does not show sets nothing and draws nothing" (`test/client/frame/edit/preview.test.ts`); "a previewed prop overrides the draft value and never the id" (`test/client/jsx-runtime.test.ts`); "a value chip under the pointer or the focus shows on the element, and leaving it takes it back" (`test/client/studio/edit/props/groups/rows.test.ts`). Checked live (2026-12-08) on a copy of the lab's `email-client-fluent`, an avatar in the inbox list, at 1280 and 768 px: over cranberry the avatar's background was rgb(238,172,178), over teal rgb(155,217,219); ArrowDown moved to the next colour; Escape gave back rgb(230,191,237) (colorful); over the "square" chip the corners went to 4px and back to round on leaving; the source file did not change through all of it. Picking teal wrote `color="teal"`; clicking the square chip wrote `shape="square"`, and the old shape stayed until the build (about 1.3 s), with no flash.
+- **Confirm:** in the lab, select an avatar in a list, open its colour list and move over the values: the avatar takes each colour, Escape gives back the old one, and a choice writes it.
+
+### KB-309 · Nothing in the folder list of a draft can be carried out to the board
+
+- **Seen:** by the owner (2026-12-08), lab `email-client-fluent`, the email client draft: no folder row, nor any part of one, could be dragged out of the page.
+- **Cause** (measured on a copy of the draft), seven:
+  1. The server refused the copy with `scope`. The row's places hold values that are elements or a function (an icon element, a count badge, a label written as a condition of two spans, a click handler), and a carry read only text, numbers, true/false and null.
+  2. The root a local helper function returns counted as the section's root, so a press inside a row stopped there and drew a rectangle.
+  3. A selected element that cannot move in the page was never dragged.
+  4. An element that cannot move, drawn once, was carried as a move, which the server refused.
+  5. When the source's code could not be read, the carry stopped with no word.
+  6. One structure entry that failed its check dropped the whole structure, and every press then drew a rectangle.
+  7. Put back of a copy taken from inside a `{…}` was refused `in-expression`.
+- **Fix** (2026-12-08), in the same order:
+  1. A carry reads and writes an element, a plain object or a list as code: an element by its type's name with its import, when the file imports it, the kit has it, or it is a tag. Anything else is written as `null` and recorded, so Put back gives the expression back.
+  2. Only the element the section's own component returns ends a press.
+  3. The owner's rule (2026-12-08): dragged past the page, the selected element goes out, as a copy. Inside the page the drag does what it did, so reordering rows is unchanged.
+  4. Such an element goes as a copy.
+  5. A note says the code could not be read.
+  6. A bad entry drops only itself.
+  7. Replacing a whole element inside an expression is allowed.
+- **Closed:** each test is red on the old code and green on the new.
+  - `test/edit/carry/literals.test.ts`: "literalText writes an element, a plain object and an array as code"; "an element, an object and a function place: code for the first two, null for the third, each recorded"; "an element is written only when its name resolves: an import, the kit, a declaration, a tag"; "a needed place with no read is written as null and recorded, and comes back"; "a child `{…}` beside a text the copy does not hold is written as null, never a guess".
+  - `test/client/frame/edit/copy-reads.test.ts`: "readCopy: an element prop and an element child read as their name, props and children"; "readCopy: a plain object and an array are read; what no code can write is not"; "readCopy: a part past the depth reads as nothing, a value with too many parts is not read".
+  - `test/edit/structure/detach.test.ts`: "a place with no value is written as null, never refused, and Put back gives it back"; "a copy whose places hold an icon element and a function: the icon comes with its import, the function is null, and Put back gives every file back".
+  - `test/client/frame/drag/press.test.ts`: "a selected element that cannot move is dragged as a copy, and picked"; "a selected element that cannot move is what a carry takes, the walk is what the page does"; "a list item drags as an item, by the copy that was pressed".
+  - `test/client/frame/drag/carry.test.ts`: "an item press with `out` goes past the view as a move of that element, and back it is the item"; "a move press with `out` goes past the view as a move of that element, and back it is the move".
+  - `test/client/studio/board/carry/carry-copy.test.ts`: "an element that cannot move, drawn once, leaves as a copy"; "a copy whose code cannot be read writes nothing and says so".
+  - `test/client/channel/structure-protocol.test.ts`: "a structure entry says whether it is the element its section returns"; "a carry's read may be an element, a plain object or an array, within the depth, the count and the length".
+  - `test/edit/structure/apply-wrap.test.ts`: "replaces an element in an expression too, and is a conflict on another hash".
+- **Seen live (2026-12-08)** on a copy of the lab draft: a bare press on the Drafts row carried the row's layout with its icon (and the icon's import), its count and its label; the selected label carried alone; Put back gave the page's files back byte for byte each time; the message list's avatar still carries. The carry sweep: 82 elements, 56 out (5 more than before, the helper roots that were refused `scope`), 0 failed.
+- **Confirm:** in the lab, in the email client draft: drag a folder row out of the page, with nothing selected; select a row's label and drag it out; Put back each; drag a row up and down inside the list, which still reorders it.
+
+### KB-311 · Compile rounds fill the log of fixes, so `npm run lessons` finds no lesson
+
+- **Seen (2026-12-09):** `npm run lessons -- kitvas-lab` gave `fixes 5000, skipped 0, groups 0`, and `docs/lessons/lessons.json` was still empty. The lab's `.kitvas/fixes.jsonl` was full (`FIX_LOG_MAX` 5000), and every fix in it was a `verify` of a compiled kit from 2026-12-04 to 12-06: 4797 in `kits/primeng-bare`, 203 in `kits/angular-material-bare`. The draft checks and the other kits' learning were pushed out. A group needs one kind of fix in at least 3 places (`REPEAT_PLACES`), so two kits can never make one.
+- **Cause:** `kit compile` rewrites a kit's components, and the next `kit verify` held them against the `fix-base.json` of the verify before the compile (`recordKitFixes`, `src/checks/app/record-fixes.ts`): each issue the compiler's change removed was logged as a fix, though no agent made it. A compile round of a whole package logged hundreds at once.
+- **Fix:** `kit compile` drops the kit's `fix-base.json` (`compileView`, `src/cli/commands/kit/kit-compile.ts`), so nothing is recorded across a compile, as nothing is across a failed schema. The verify after the compile writes a new base, and an agent's fix after that is logged as before. Noted in `src/checks/AGENTS.md`.
+- **Closed:** "a compile drops the fix base, so the next verify takes no change of the compiler for a fix" (`test/cli/kit/kit-compile.test.ts`): red on the old code (the base stayed), green on the new (15/15).
+- **Confirm:** in the lab, run `kit compile` and then `kit verify` on a compiled kit: `.kitvas/fixes.jsonl` gets no new line. The 5000 lines of the compile rounds already in the lab's log stay until 5000 newer fixes push them out, unless the owner clears them.
+
+### KB-044 · `ds/unknown-prop` holds back HTML attributes a system's components pass to their root
+
+- **Seen:** in `project-management-mantine` v1 (2026-11-30), `travel-booking-chakra` v1 and `investment-platform-mui` v1: `role`, `tabIndex`, `onClick`, `onChange`, `draggable` and drag events on components that pass every attribute of their root element through were dozens of `fix` findings, and drafts wrapped such components in a plain `<div>`.
+- **Fix:** part b (2026-12-08): `role` is as open as `aria-*`, `data-*` and `id` (`OPEN_PROP`, `src/checks/domain/page/usage.ts`). Parts a and c (2026-12-09, c closed with a by the owner's word): a prop the element carrying the component's id takes, by the browser's own property names, is a rest prop and no `ds/unknown-prop`; `children` never counts.
+- **Closed:** "a role is as open as an aria attribute: no component lists it, every element takes it", "a prop the component's root element takes (its rest props) is no unknown prop; one it does not take still is" (`test/checks/page/usage.test.ts`); "a usage record names the props its marked element takes as rest" (`test/checks/adapters/browser/playwright-browser.test.ts`).
+- **Confirm:** on a copy of a lab draft that put `onClick` or `tabIndex` on a kit component: no `ds/unknown-prop` for it.
+
+### KB-059 · No rule notices sixty menu buttons all named "Options"
+
+- **Seen:** in `healthcare-management-carbon` v1 (2026-11-30): sixty menu buttons all read as "Options", and a `Button` inside a notification that takes no interactive child blanked the page.
+- **Fix:** part a (plan 36, 2026-12-01): the rule `ux/same-name` reports buttons in one table or list that share one name, as one finding with the name and the count (`src/checks/domain/rules/ux-actions.ts`). Tests: "same-name: sixty buttons named Options in a list are one finding with the name and the count" and its four neighbours (`test/checks/rules/ux-same-name.test.ts`). Parts b and c (2026-12-09): rule L20a of `reference/learn.md` asks the learner for the notes, and now has an eval case, `evals/learn/prop-notes` (graders `button-event`, `name-prop`, `throws-child`, `default-clash`).
+- **Confirm:** the owner runs `bash evals/run.sh --cases learn/prop-notes --ablation none`.
+
+### KB-061 · A form that the browser refuses to send passes every check
+
+- **Seen:** in `healthcare-management-carbon` v1 (2026-11-30): a date field kept a default `pattern` that clashed with `dateFormat`, so Register did nothing but show the browser's bubble, and no check saw it.
+- **Fix:** part a (plan 36, 2026-12-01): a forms pass fills each form with answers that fit its fields and asks the browser; a field it refuses is `ux/form-refused` (`src/checks/adapters/facts/playwright-forms.ts`, `src/checks/domain/rules/ux-uses.ts`). Tests: "a field whose pattern refuses the format its placeholder shows is refused; a matching one is not" and its three neighbours (`test/checks/adapters/facts/playwright-forms.test.ts`); "form-refused: a field the browser refuses is a fix with its constraint, in a kit component too" and "form-refused: a form the browser takes gives nothing" (`test/checks/rules/ux-uses.test.ts`). Part b (2026-12-09): rule L20a (a default that clashes with a sibling prop) has the eval case `evals/learn/prop-notes`.
+- **Confirm:** the owner runs `bash evals/run.sh --cases learn/prop-notes --ablation none`.
+
+### KB-069 · A `code` kit's original cannot hold a state that only a DOM property sets
+
+- **Seen:** while learning Angular Material 22.3.0 (2026-12-01): an indeterminate checkbox is set by a DOM property, and a framework adds classes on focus or press (`mat-focused`, `cdk-keyboard-focused`) that a static original cannot show, so a faithful copy differed from its original in exactly those states.
+- **Fix:** part a (plan 40, 2026-12-02): `data-kv-prop-<name>` sets a DOM property once the page has loaded ("a named DOM property is set before the page is measured, and its attribute is gone", `test/checks/original/page.test.ts`). A state only the copy's script sets is no longer held against a static original (`KB-093`). Part b (2026-12-09, written kits; the compiled side was closed by ADR 0129): an original names the classes the framework adds while focus is inside with `data-kv-focus-class="<class>"`; the original page's loader adds them on focus, removes them on blur and removes the attribute; rule W55 says so (`src/checks/domain/kit/original-page.ts`).
+- **Closed:** "a focus class named on an element is added on focus and removed on blur, and its attribute is gone" (`test/checks/original/page.test.ts`); "a class named by data-kv-focus-class stands while focus is inside: the original focus frame equals a copy that shows the look with :focus-within" (`test/checks/original/live-measure.test.ts`). Eval: `evals/learn/code-family`, grader `focus-class`.
+- **Confirm:** on a written kit with a focus class, `kit verify`: the focus step no longer differs where the framework adds the class.
+
+### KB-304 · A part that takes its size from its parent comes out at the default size on the board
+
+- **Seen:** while confirming KB-303 (2026-12-08), on a copy of the lab's `email-client-fluent`: the tab "Contacts" carried onto the board was cut to "Contact", because it was drawn at its default size and not the size its tab list gave it.
+- **Fix:** ADR 0150 (2026-12-09): an element is carried inside its ancestors, from its own function up to the root it returns; the thing's frame shows only the held element.
+- **Closed:** "a part given its size by its parent goes out inside that parent alone; the page keeps the rest, and Put back and undo give every file back" (`test/edit/structure/stand.test.ts`); "a thing with a held element tells the held element's box and hides the rest of its root" (`test/client/frame/page/thing.test.ts`).
+- **Confirm:** on a copy of the lab's draft, the tab carried onto the board shows its whole text at the size it had in the page.
 
 ## Fixed
 
-The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-308 · Picking a value from a list in the Properties pane closes the pane in a narrow window (fixed 2026-12-08)
+
+- **Seen:** while checking KB-307 (2026-12-08), on the old code: in a window narrower than 1100 px the Properties pane opens over the canvas. Picking a value from any list in the pane (a prop's list, a style value's list) closed the pane, and the person had to open it again from its rail for the next change.
+- **Cause:** `client/studio/shell/panels.ts` closed the overlay pane on a `pointerdown` outside it, except inside `[data-edit="menu"], dialog, [data-open-pane]`. The select's list box is appended to `document.body` (`client/studio/ui/select/select.ts:283`), outside the pane, so a press on an option counted as outside.
+- **Fix:** a press in the list a select opened is no press outside the panel over the canvas, as the context menu, a dialog and what opens a pane already are not. The rule is one pure function, `belongsToPanel` in `client/studio/shell/layout.ts`, which `client/studio/shell/panels.ts` calls in its `pointerdown` handler in place of the inline selector.
+- **Closed:** "a press in the list a select opened is not outside the panel over the canvas" (`test/client/studio/shell/layout.test.ts`): it failed on the old rule (the selector without the list) and passes on the new (24/24).
+- **Checked live (2026-12-08):** on a copy of the lab's `email-client-fluent` at 768 px, Properties open over the canvas, an avatar in the inbox list: picking cranberry from its colour list kept the pane open (the row shows cranberry); a press on the empty canvas still closed it.
+- **Confirm:** in the lab, in a window narrower than 1100 px, open Properties over the canvas and pick a value from a list there: the pane stays open.
 
 ## Known from before (in the memory file `kitvas-next-steps`)
 

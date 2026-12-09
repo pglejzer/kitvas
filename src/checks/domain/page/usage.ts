@@ -10,6 +10,8 @@ export type UsageRecord = {
   /** The kit's export name. */
   component: string;
   props: Record<string, string | number | boolean | null>;
+  /** The props the element that carries the id takes: rest props, passed on to it. */
+  rest?: string[] | undefined;
 };
 
 /** The part of a catalog entry these rules read. */
@@ -46,7 +48,7 @@ export type UsageInput = {
 };
 
 /** Props any element may take without the catalog listing them. */
-const OPEN_PROP = /^(?:aria-|data-)|^id$/;
+const OPEN_PROP = /^(?:aria-|data-)|^(?:id|role)$/;
 
 /** The offset of a 1-based line and column. */
 function offsetOf(text: string, line: number, column: number): number {
@@ -142,6 +144,7 @@ export function usageFindings({
       const prop = known.get(name);
       if (!prop) {
         if (entry.styling.includes(name) || OPEN_PROP.test(name)) continue;
+        if (record.rest?.includes(name)) continue;
         if (entry.polymorphic?.prop === name || entry.polymorphic?.child === name) continue;
         if (entry.styling.includes('styleProps') && styleProps.includes(name)) continue;
         if (written !== null && !written.has(name)) continue;

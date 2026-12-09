@@ -38,7 +38,15 @@ export function remapOp(op: EditOp, renames: Renames): EditOp {
     }
     case 'insertElement': {
       const anchor = to(op.anchor);
-      return anchor === op.anchor ? op : { ...op, anchor };
+      const { detached } = op;
+      const of = detached === undefined ? undefined : to(detached.of);
+      const reads = detached?.reads.map((read) => ({ ...read, id: to(read.id) }));
+      const same =
+        of === detached?.of && (reads ?? []).every((read, k) => read.id === detached?.reads[k]?.id);
+      if (anchor === op.anchor && same) return op;
+      return of === undefined || reads === undefined
+        ? { ...op, anchor }
+        : { ...op, anchor, detached: { of, reads } };
     }
     case 'wrapElements': {
       const first = to(op.first);
@@ -55,6 +63,14 @@ export function remapOp(op: EditOp, renames: Renames): EditOp {
     case 'patch':
     case 'file':
       return op;
+    case 'addItemClass': {
+      const id = to(op.id);
+      const caller = op.row === undefined ? undefined : to(op.row.caller);
+      if (id === op.id && caller === op.row?.caller) return op;
+      return op.row === undefined || caller === undefined
+        ? { ...op, id }
+        : { ...op, id, row: { ...op.row, caller } };
+    }
     default: {
       const id = to(op.id);
       return id === op.id ? op : { ...op, id };

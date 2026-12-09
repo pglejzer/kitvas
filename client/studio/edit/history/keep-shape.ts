@@ -9,6 +9,7 @@ import { gapOf, importedOf } from '../../../../src/shared/values/board.ts';
 import { isRecord as isObject } from '../../../../src/shared/values/guards.ts';
 import { OPTION_ID, OPTION_VALUE } from '../../../../src/shared/values/options.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../../src/shared/values/paths.ts';
+import { MAX_READ_SEGMENTS, READ_SEGMENT, ROW_KEY } from '../../../../src/shared/values/reads.ts';
 import type { Gesture } from '../store.ts';
 import type { ChangeChip, StepEntry } from './chips.ts';
 
@@ -80,6 +81,30 @@ const imported: Check = (value) => importedOf(value) !== undefined;
 /** Where a carried element stood, as a thing's home and a Put back name it. */
 const stood = { path: optional(path), gap: optional(gap), imported: optional(imported) };
 const seen = { hash: optional(text) };
+const listOf =
+  (check: Check): Check =>
+  (value) =>
+    Array.isArray(value) && value.every(check);
+const readValue: Check = (value) =>
+  value === null ||
+  typeof value === 'string' ||
+  typeof value === 'boolean' ||
+  (typeof value === 'number' && Number.isFinite(value));
+const slot: Check = (value) => typeof value === 'string' || index(value);
+/** A detached copy (a part of a list row carried out): the original and the values it read there. */
+const detached = shaped({ of: id, reads: listOf(shaped({ id, slot, value: readValue })) });
+/** The literals Put back gives their expressions back. */
+const restore = listOf(shaped({ element: index, slot, expression: text, value: readValue }));
+/** The row a one-row class is for (its key from the page). */
+const row = shaped({
+  key: matching(ROW_KEY),
+  read: (value: unknown) =>
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_READ_SEGMENTS &&
+    value.every(matching(READ_SEGMENT)),
+  caller: id,
+});
 const style = { id, className: text, property: text };
 
 /** The fields of each op kind. */
@@ -106,12 +131,19 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   addClass: { id, className: text },
   removeClass: { id, className: text },
   moveElement: { id, anchor: id, place, ...seen, ...stood },
-  insertElement: { anchor: id, place, source: text, from: optional(text), path: optional(path) },
+  insertElement: {
+    anchor: id,
+    place,
+    source: text,
+    from: optional(text),
+    path: optional(path),
+    detached: optional(detached),
+  },
   removeElement: { id, ...seen },
   wrapElements: { first: id, last: id, open: text, ...seen },
   unwrapElement: { id, ...seen },
   replaceTag: { id, tag: text, ...seen },
-  replaceElement: { id, source: text, ...seen },
+  replaceElement: { id, source: text, restore: optional(restore), ...seen },
   resetElement: { id, ...seen },
   moveSection: { section: text, after: orNull(text) },
   insertSection: { from: shaped({ slug: text, section: text }), after: orNull(text) },
@@ -132,7 +164,7 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   duplicateItem: { id, item: index, path: optional(path) },
   removeItem: { id, item: index, path: optional(path) },
   setItemText: { id, item: index, value: text, before: text, path: optional(path) },
-  addItemClass: { id, path, className: text },
+  addItemClass: { id, path, className: text, row: optional(row) },
   patch: { file: text, hunks },
   file: { file: text, text: orNull(text), before: orNull(text) },
 };

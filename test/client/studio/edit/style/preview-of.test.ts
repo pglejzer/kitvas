@@ -4,6 +4,7 @@ import { parseEditStudio } from '../../../../../client/channel/edit-protocol.ts'
 import { previewContext, previewOf } from '../../../../../client/studio/edit/style/preview-of.ts';
 import {
   type EditOp,
+  type PropValue,
   type StyleContext,
   type StyleValue,
   styleText,
@@ -98,12 +99,27 @@ test('adding and removing a class preview as the class on and off', () => {
   });
 });
 
-test('a prop has no preview: it needs the build', () => {
-  const value = { kind: 'string', value: 'sm' } as const;
+test('a text prop previews as a prop change; a number, a switch and a removed prop wait', () => {
+  // Failed while every prop waited for the build.
   const before = { kind: 'string', value: 'md' } as const;
-  const set: EditOp = { op: 'setProp', id: ID, name: 'size', value, before, after: null };
+  const set = (value: PropValue): EditOp => ({
+    op: 'setProp',
+    id: ID,
+    name: 'size',
+    value,
+    before,
+    after: null,
+  });
+  assert.deepEqual(previewOf(set({ kind: 'string', value: 'sm' })), {
+    id: ID,
+    kind: 'prop',
+    name: 'size',
+    value: 'sm',
+  });
+  assert.equal(previewOf(set({ kind: 'number', value: 3 })), null);
+  assert.equal(previewOf(set({ kind: 'boolean', value: true })), null);
+  assert.equal(previewOf(set({ kind: 'string', value: 'a<b' })), null);
   const remove: EditOp = { op: 'removeProp', id: ID, name: 'size', before, after: null };
-  assert.equal(previewOf(set), null);
   assert.equal(previewOf(remove), null);
 });
 
@@ -121,6 +137,14 @@ test('every preview passes the channel check', () => {
     { op: 'setStyle', ...STYLE, value: { token: '--kit-space-md' }, before: null, newRule: false },
     { op: 'addClass', id: ID, className: 'card-2' },
     { op: 'removeClass', id: ID, className: 'card-2' },
+    {
+      op: 'setProp',
+      id: ID,
+      name: 'aria-label',
+      value: { kind: 'string', value: 'x'.repeat(200) },
+      before: null,
+      after: null,
+    },
   ];
   const changes = ops.map(previewOf);
   assert.ok(changes.every((change) => change !== null));

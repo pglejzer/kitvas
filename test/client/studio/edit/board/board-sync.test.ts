@@ -53,6 +53,10 @@ test('a mark that came or went is a change of marks, not of places', () => {
     mark: [button],
   });
   assert.deepEqual(diffBoard([quote, button], [quote, marked]).mark, [marked]);
+  const copied: Thing = { ...button, origin: { id: 'sections/Roster:ul/li/Badge', reads: [] } };
+  assert.deepEqual(diffBoard([quote, button], [quote, copied]).mark, [copied]);
+  const renamed: Thing = { ...button, origin: { id: 'sections/Roster:ul/li/Badge2', reads: [] } };
+  assert.deepEqual(diffBoard([quote, copied], [quote, renamed]).mark, [renamed]);
 });
 
 test('the code changed unless only the board file did: a thing placed reads nothing again', () => {

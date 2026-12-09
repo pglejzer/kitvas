@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GestureLog } from '../../../../client/frame/drag/gesture/gesture-log.ts';
-import { createSession, type Press, type Session } from '../../../../client/frame/drag/session.ts';
+import type { Press } from '../../../../client/frame/drag/press.ts';
+import { createSession, type Session } from '../../../../client/frame/drag/session.ts';
 import type { ListSlot } from '../../../../client/frame/drag/slots/item-slots.ts';
 import type { Point, Slot } from '../../../../client/frame/drag/slots/slots.ts';
 
@@ -75,6 +76,7 @@ function bench(): Bench {
     // Every point here is in the view: no drag is carried out (`carry.test.ts`).
     view: () => ({ left: 0, top: 0, width: 1000, height: 1000 }),
     down: () => ({ buttons: 1, alt: false }),
+    reads: () => [],
     frame: () => undefined,
     log,
   });

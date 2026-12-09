@@ -13,7 +13,7 @@ import { cardAddress } from '../../canvas/card-rules.ts';
 import { frameHeight } from '../../canvas/width.ts';
 import type { Size } from '../../canvas/zoom.ts';
 import { type Frame, frameMessage, sendEdit } from '../../frames.ts';
-import { newChannel } from '../thing-view.ts';
+import { newChannel, paintGround } from '../thing-view.ts';
 
 export type Spare = {
   /** What the board moves: the frame cut down to the element, laid in the canvas's world. */
@@ -67,16 +67,13 @@ export function createSpare(main: HTMLElement, lead: Frame): Spare {
     if (!heard) return;
     const { message } = heard;
     if (message.type === 'ready') frame.ready = true;
-    // The page's ground behind the picture, as every card's frame has it: no white at its edge.
-    if (message.type === 'ready' || message.type === 'shown') {
-      element.style.backgroundColor = message.ground ?? '';
-    }
     // An answer nothing waits for any more (the carry ended) shows nothing.
     if (message.type !== 'only-box' || message.request !== request || !waiting) return;
     const { box } = message;
     if (box) {
       picture.style.width = `${box.width}px`;
       picture.style.height = `${box.height}px`;
+      paintGround(picture, message.ground);
       element.style.left = `${-box.x}px`;
       element.style.top = `${-box.y}px`;
       picture.hidden = false;

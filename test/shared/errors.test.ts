@@ -27,6 +27,8 @@ test('kit codes have their own exit codes', () => {
   assert.equal(exitCodeOf('KIT_INVALID'), 7);
   assert.equal(exitCodeOf('KIT_COMPONENT_NOT_FOUND'), 8);
   assert.equal(httpStatusOf('KIT_NOT_FOUND'), 404);
+  assert.equal(exitCodeOf('KIT_VERIFY_FAILED'), 74);
+  assert.equal(httpStatusOf('KIT_VERIFY_FAILED'), 422);
 });
 
 test('Result helpers', () => {

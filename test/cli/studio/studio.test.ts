@@ -73,7 +73,7 @@ const startText = (head: string, open: string, fallback: string, opened = false)
   [
     head,
     ...(opened ? ['Opened it in your browser.'] : []),
-    `Open it with this link, which works once, for 60 seconds: ${open}`,
+    `Open it with this link, which works once: ${open}`,
     `If that address does not open (Safari before macOS 26), use: ${fallback}`,
     `After the first visit, ${STUDIO}/ opens in this browser without a link for 30 days.`,
   ].join('\n');
@@ -90,7 +90,7 @@ test('kitvas studio starts the studio of this project and prints its address', a
     url: STUDIO,
     port: 7001,
     pid: 7001,
-    version: '1.3.0',
+    version: '1.3.1',
     draftUrl: null,
     openUrl: LINK,
     fallbackUrl: FALLBACK,
@@ -170,7 +170,7 @@ test('status and stop', async () => {
   assert.equal(await h.run('studio', 'status'), 0);
   assert.equal(
     h.out.at(-1),
-    `The studio runs at ${url}/ (kitvas 1.3.0, process ${SAMPLE_STATE.pid}).`,
+    `The studio runs at ${url}/ (kitvas 1.3.1, process ${SAMPLE_STATE.pid}).`,
   );
   assert.equal(await h.run('studio', 'stop'), 0);
   assert.equal(h.out.at(-1), `The studio (process ${SAMPLE_STATE.pid}) stopped.`);

@@ -34,7 +34,7 @@ import {
 } from '../../helpers/draft/parts.ts';
 import { call, studioOver } from '../../helpers/studio/studio.ts';
 
-const BASE = { id: 'kitvas-ui', version: '1.3.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.3.1', hash: 'b'.repeat(64) };
 const TSX_FILE = 'src/tsx/sections/Pricing.tsx';
 const SCSS_FILE = 'src/scss/sections/pricing.scss';
 const STACK = 'sections/Pricing:section/Stack';
@@ -562,6 +562,27 @@ test('a studio started without the editor still answers the state, but not inspe
     const inspect = await get(`/api/v1/drafts/shop/inspect?id=${encodeURIComponent(STACK)}`);
     assert.equal(inspect.status, 500);
     assert.equal(json<Problem>(inspect.text).code, 'INTERNAL');
+  } finally {
+    await studio.close();
+  }
+});
+
+test('the edit state says why the last build was refused, and nothing once none was', async () => {
+  const reasons = new Map([['shop', 'Kit "acme" failed its last check.']]);
+  const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
+  const edit: EditDeps = {
+    compiler,
+    dispose: () => compiler.dispose(),
+    refused: (slug) => reasons.get(slug),
+  };
+  const { studio } = await studioOver(pricingDrafts(), {}, { edit });
+  const get = (path: string) =>
+    call(studio.port, { path, headers: { authorization: `Bearer ${studio.token}` } });
+  try {
+    const refused = json<EditState>((await get(EDITS)).text);
+    assert.equal(refused.reason, 'Kit "acme" failed its last check.');
+    reasons.clear();
+    assert.equal('reason' in json<EditState>((await get(EDITS)).text), false);
   } finally {
     await studio.close();
   }

@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type EditFrameMessage, parseEditFrame } from '../../../../client/channel/edit-protocol.ts';
 import type { GestureLog } from '../../../../client/frame/drag/gesture/gesture-log.ts';
-import { createSession, type Press, type Session } from '../../../../client/frame/drag/session.ts';
+import type { Press } from '../../../../client/frame/drag/press.ts';
+import { createSession, type Session } from '../../../../client/frame/drag/session.ts';
 import type { ListSlot } from '../../../../client/frame/drag/slots/item-slots.ts';
 import type { Box, Point, Slot } from '../../../../client/frame/drag/slots/slots.ts';
+import type { CopyRead } from '../../../../src/shared/values/reads.ts';
 
 const at = (x: number, y: number): Point => ({ x, y });
 /** The frame's view: a card 400 px wide and 300 px high. */
@@ -75,7 +77,8 @@ type Bench = {
   shown: (Slot | null)[];
   /** What the gesture log heard of each end: `end <why> kept|lost`. */
   heard: string[];
-  set: { slot: Slot | null; itemSlot: ListSlot | null; down: Down };
+  /** `reads`: what the pressed copy had, as the page reads it. */
+  set: { slot: Slot | null; itemSlot: ListSlot | null; down: Down; reads: CopyRead[] };
   /** Runs what waits for the next frame. */
   paint(): void;
 };
@@ -86,7 +89,7 @@ function bench(): Bench {
   const shown: (Slot | null)[] = [];
   const heard: string[] = [];
   const waiting: (() => void)[] = [];
-  const set: Bench['set'] = { slot: LINE, itemSlot: null, down: HELD };
+  const set: Bench['set'] = { slot: LINE, itemSlot: null, down: HELD, reads: [] };
   const gestures: GestureLog = {
     step: () => undefined,
     end: (why, kept) => {
@@ -123,6 +126,7 @@ function bench(): Bench {
     },
     view: () => VIEW,
     down: () => set.down,
+    reads: () => set.reads,
     frame: (step) => {
       waiting.push(step);
     },
@@ -397,6 +401,66 @@ test('a carried item the page took out hides; back over its card it is the item 
   assert.equal(back.posted.at(-1)?.type, 'reorder');
 });
 
+const CELL = 'A:main/Stack/Card/Cell';
+const OUT = { id: CELL, item: 1, path: [1] };
+/** The selected element that cannot move, as a move: what a press with `out` goes past the view as. */
+const CELL_COPY = { kind: 'move', ids: [CELL], item: 1, path: [1] };
+
+// Failed while a press had no `out`: past the view it went as the item's own copy.
+test('an item press with `out` goes past the view as a move of that element, and back it is the item', () => {
+  const b = bench();
+  b.session.press({ ...ITEM, out: OUT }, at(100, 100), false);
+  b.session.move(at(100, 120));
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted.slice(1), [{ ...carry('out', -20, 120), source: CELL_COPY }]);
+  b.set.itemSlot = FIRST;
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: CELL_COPY });
+  assert.deepEqual(b.shown.at(-1), AT_FIRST);
+  b.session.release(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...head, type: 'reorder', id: PLAN, from: [1], to: [0] });
+});
+
+// Failed while a press had no `out`: a move went past the view as the element dragged in the page.
+test('a move press with `out` goes past the view as a move of that element, and back it is the move', () => {
+  const b = bench();
+  b.session.press({ ...MOVE, out: OUT }, at(100, 100), false);
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted.at(-1), { ...carry('out', -20, 120), source: CELL_COPY });
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: CELL_COPY });
+  b.session.release(at(50, 60));
+  const drop = { ...head, type: 'drop', source: SOURCE, anchor: LINE.anchor, place: 'before' };
+  assert.deepEqual(b.posted.at(-1), drop);
+});
+
+// Failed while a rectangle had no `out`: past the view it stayed a rectangle.
+test('a rectangle press with `out` goes past the view as a carry of that element, and back it is the rectangle again', () => {
+  const b = bench();
+  b.session.press({ kind: 'rect', out: OUT }, at(100, 100), false);
+  b.session.move(at(100, 120));
+  assert.deepEqual(b.posted, []);
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted, [{ ...carry('out', -20, 120), source: CELL_COPY }]);
+  assert.equal(b.session.out(), true);
+  b.session.move(at(50, 60));
+  assert.deepEqual(b.posted.at(-1), { ...carry('in', 50, 60), source: CELL_COPY });
+  assert.equal(b.session.out(), false);
+  // Back in the page it draws the rectangle: a further move carries nothing.
+  const count = b.posted.length;
+  b.session.move(at(60, 70));
+  assert.equal(b.posted.length, count);
+});
+
+test('a rectangle press with no `out` stays a rectangle past the view', () => {
+  const b = bench();
+  b.session.press({ kind: 'rect' }, at(100, 100), false);
+  b.session.move(at(100, 120));
+  b.session.move(at(-20, 120));
+  assert.deepEqual(b.posted, []);
+  assert.equal(b.session.out(), false);
+});
+
 test('a move of one copy carries that copy; one of an element in no list names none', () => {
   const b = bench();
   const copy: Press = { kind: 'move', ids: [PLAN], pick: { id: PLAN, item: 1, path: [1] } };
@@ -428,6 +492,33 @@ test("a thing's element going home drops on a place of its list, with no preview
   // The template renders the entry once it is back: the build shows it, no preview does.
   assert.deepEqual(b.log, ['started', 'ended']);
   assert.deepEqual(b.heard, ['end released kept']);
+});
+
+test("the pressed copy's values go with the `out` only, and only when there are some", () => {
+  const b = bench();
+  const reads: CopyRead[] = [
+    { id: PLAN, slot: 'title', value: 'Team' },
+    { id: PLAN, slot: 0, value: 3 },
+  ];
+  b.set.reads = reads;
+  const copy: Press = { kind: 'move', ids: [PLAN], pick: { id: PLAN, item: 1, path: [1] } };
+  b.session.press(copy, at(100, 100), false);
+  b.session.move(at(-20, 120));
+  b.session.move(at(-30, 120));
+  b.paint();
+  b.set.down = UP;
+  b.session.release(at(-30, 120));
+  // The pick of the pressed copy comes first.
+  assert.deepEqual(b.posted.slice(1), [
+    { ...carry('out', -20, 120), source: COPY, reads },
+    { ...carry('move', -30, 120), source: COPY },
+    { ...carry('end', -30, 120, UP), source: COPY },
+  ]);
+  for (const message of b.posted) assert.deepEqual(parseEditFrame(message, 'c1'), message);
+  // None read: the `out` names none.
+  const plain = bench();
+  out(plain);
+  assert.deepEqual(plain.posted, [carry('out', -20, 120)]);
 });
 
 test('every carry the frame posts is one the studio accepts', () => {

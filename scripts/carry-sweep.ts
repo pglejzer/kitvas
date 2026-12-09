@@ -5,7 +5,10 @@
 // the thing alone draws, as wide and tall as something, with the element's text, and neither page
 // says an error the draft did not say before. Each element is drawn in a state of the draft whose
 // page draws it, the default first; one that no state draws is carried all the same, held to no
-// page, and reported as `undrawn`, which is no failure.
+// page, and reported as `undrawn`, which is no failure. One the page draws more than once, which a
+// move would take out of every place, and one the server cannot move, go out as a copy that keeps
+// its original, with the values of its first copy, and are put back over that original; one whose
+// values cannot be written (a function it reads) is refused.
 //
 //   node scripts/carry-sweep.ts                         the sweep test's fixture draft
 //   node scripts/carry-sweep.ts <project> <draft slug>  a draft of a project, on its kits
@@ -39,12 +42,20 @@ import { createTailwindCss } from '../src/render/adapters/tailwind-css.ts';
 import { type BuildReport, buildDraft, type RenderDeps } from '../src/render/index.ts';
 import {
   BOARD_FILE,
+  type CopyRead,
   defaultDepRoots,
   PLUGIN_ROOT,
   projectKitsDir,
   workspaceDir,
 } from '../src/shared/index.ts';
-import { type Browser, type Drawn, openBrowser, readPage, readThing } from './sweep/browser.ts';
+import {
+  type Browser,
+  type Drawn,
+  openBrowser,
+  readCopies,
+  readPage,
+  readThing,
+} from './sweep/browser.ts';
 import {
   type AfterOut,
   type Carried,
@@ -206,6 +217,7 @@ const drawnChecks =
       name: thing.name,
       box: thing.box,
       root,
+      ...(thing.held === undefined ? {} : { held: thing.held }),
       state,
       shot,
     });
@@ -225,7 +237,7 @@ const drawnChecks =
     // after a press (a branch of a condition, taken as drawn where its parent is) has no text
     // there to be held to.
     const was = drawn.texts[entry.id];
-    const now = alone.texts[`${root}/${entry.tag}`];
+    const now = alone.texts[thing.held ?? `${root}/${entry.tag}`];
     if (was !== undefined && was !== now)
       fail(`the thing's text is ${quoted(now)}, the page's was ${quoted(was)}`);
     return failures;
@@ -236,16 +248,15 @@ type Row = { outcome: Outcome; state: string | null };
 
 function resultOf({ outcome, state }: Row): string {
   if (outcome.failures.length > 0) return 'FAIL';
-  if (outcome.bound !== null) return 'bound';
   if (outcome.refused !== null) return 'refused';
   return state === null ? 'undrawn' : 'ok';
 }
 
 /** One line of the report for an element, and a line under it for each failed check. */
 function reported(sweep: Sweep, index: number, entry: StructureEntryView, row: Row) {
-  const { how, bound, refused, thing, failures } = row.outcome;
-  const name = bound === null && refused === null ? thing?.name : undefined;
-  const kind = bound ?? refused ?? how;
+  const { how, refused, thing, failures } = row.outcome;
+  const name = refused === null ? thing?.name : undefined;
+  const kind = refused ?? how;
   const shown = row.state === null ? '' : ` in ${row.state}`;
   const into = name === undefined ? '' : ` -> ${name}${shown}`;
   const head = `${String(index).padStart(3)} ${resultOf(row).padEnd(7)} ${kind.padEnd(13)}`;
@@ -267,14 +278,13 @@ function counted(values: readonly string[]): string {
 }
 
 /**
- * The table under the lines: how many went out and how, were drawn in no state, were bound,
- * refused and failed.
+ * The table under the lines: how many went out and how, were drawn in no state, were refused
+ * and failed.
  */
 function summary(rows: readonly Row[], shots: string): string[] {
   const outcomes = rows.map((one) => one.outcome);
   const undrawn = rows.filter((one) => resultOf(one) === 'undrawn');
-  const out = outcomes.filter((one) => one.bound === null && one.refused === null);
-  const bound = outcomes.flatMap((one) => (one.bound === null ? [] : [one.bound]));
+  const out = outcomes.filter((one) => one.refused === null);
   const refused = outcomes.flatMap((one) => (one.refused === null ? [] : [one.refused]));
   const failed = outcomes.filter((one) => one.failures.length > 0);
   const steps = failed.flatMap((one) => one.failures.map((failure) => failure.step));
@@ -285,7 +295,6 @@ function summary(rows: readonly Row[], shots: string): string[] {
     row('elements', outcomes.length, ''),
     row('out', out.length, counted(out.map((one) => one.how))),
     row('undrawn', undrawn.length, 'of those out: no state draws them, held to no page'),
-    row('bound', bound.length, counted(bound)),
     row('refused', refused.length, counted(refused)),
     row('failed', failed.length, counted(steps)),
     `shots     ${shots}`,
@@ -309,11 +318,20 @@ async function sweepDrawn(sweep: Sweep): Promise<number> {
   }
   sweep.start = startFiles(sweep.drafts, sweep.slug);
   const structure = await structureOf(sweep);
+  // Drawn more than once: a move of it leaves as a copy with the values of its first copy. They
+  // are read now, while the build is the start's: each carry below builds over it.
+  const copies = new Map<string, CopyRead[]>();
+  for (const entry of pageElements(structure)) {
+    const before = drawnIn(entry, structure, sweep.before);
+    if (before === undefined || (before.drawn.counts[entry.id] ?? 0) < 2) continue;
+    const input = { id: entry.id, state: before.state };
+    copies.set(entry.id, await readCopies(sweep.browser, first.path, input));
+  }
   const rows: Row[] = [];
   for (const [at, entry] of pageElements(structure).entries()) {
     const before = drawnIn(entry, structure, sweep.before);
     const checks = drawnChecks(sweep, at + 1, before);
-    const outcome = await sweepElement(sweep, entry, structure, checks);
+    const outcome = await sweepElement(sweep, entry, structure, checks, copies.get(entry.id));
     resetDraft(sweep, outcome.thing === null ? [] : [outcome.thing.name]);
     const row: Row = { outcome, state: before?.state ?? null };
     rows.push(row);

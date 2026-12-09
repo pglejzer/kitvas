@@ -10,9 +10,9 @@
 // A drag whose pointer goes past what shows of the frame is carried (plan 31, CB2): the page owns
 // it from there, and a lost capture or a blur ends it where the pointer was, never cancels it.
 //
-// The rules are in `session.ts` (no DOM), `item-slots.ts`, `slots.ts` and `rect.ts`. The page is
-// read by `page-read.ts` and `slot-read.ts`, and what a drop shows is in `preview.ts`. This file
-// is the pointer and the keys around them.
+// The rules are in `session.ts` and `press.ts` (no DOM), `item-slots.ts`, `slots.ts` and
+// `rect.ts`. The page is read by `page-read.ts` and `slot-read.ts`, and what a drop shows is in
+// `preview.ts`. This file is the pointer and the keys around them.
 
 import { type EditFrameMessage, MAX_COPIES } from '../../channel/edit-protocol.ts';
 import type {
@@ -21,7 +21,7 @@ import type {
   FrameEntry,
   StructureStudioMessage,
 } from '../../channel/structure-protocol.ts';
-import { carried, copyOfPick } from '../edit/items.ts';
+import { carried, copyOfPick, readsOf } from '../edit/items.ts';
 import { labelName } from '../edit/label.ts';
 import { elementsWith } from '../edit/tree.ts';
 import { hold } from '../page/busy.ts';
@@ -48,7 +48,8 @@ import {
   readRect,
   viewOf,
 } from './page-read.ts';
-import { createSession, type ItemOffer, pressOf } from './session.ts';
+import { isReturnedRoot, pressOf } from './press.ts';
+import { createSession, type ItemOffer } from './session.ts';
 import { ITEM_REACH, type ItemList, type ListSlot, listSlot } from './slots/item-slots.ts';
 import type { slotAt } from './slots/slot-read.ts';
 import { type Box, HOME_REACH, type Indicator, type Point, type Slot } from './slots/slots.ts';
@@ -102,11 +103,10 @@ export type Drag = {
   carried(how: Carried): void;
 };
 
-/** The frame's own overlays (outlines, handles, the rectangle): never a place to press. */
-const isOverlay = (target: Element): boolean => target.localName.startsWith('kitvas-');
-/** An inline text edit keeps its pointer: a drag there selects text. */
-const isTyping = (target: Element): boolean =>
-  target instanceof HTMLElement && target.isContentEditable;
+/** Never a place to press: the frame's own overlays, or an inline text edit (a drag selects text). */
+const keepsPointer = (target: Element): boolean =>
+  target.localName.startsWith('kitvas-') ||
+  (target instanceof HTMLElement && target.isContentEditable);
 
 export function createDrag(deps: DragDeps): Drag {
   let on = false;
@@ -288,6 +288,7 @@ export function createDrag(deps: DragDeps): Drag {
     previewItem: (_source, slot) => previewItem(slot),
     view: () => view,
     down: () => down,
+    reads: readsOf,
     frame: (step) => requestAnimationFrame(step),
     ...(deps.log ? { log: deps.log } : {}),
   });
@@ -305,7 +306,7 @@ export function createDrag(deps: DragDeps): Drag {
     letGo('new-press');
     if (!event.isPrimary || event.button !== 0) return;
     const target = event.target;
-    if (!(target instanceof Element) || isOverlay(target) || isTyping(target)) return;
+    if (!(target instanceof Element) || keepsPointer(target)) return;
     // A press on a scroll bar scrolls.
     const { clientWidth, clientHeight } = document.documentElement;
     if (event.clientX >= clientWidth || event.clientY >= clientHeight) return;
@@ -320,7 +321,7 @@ export function createDrag(deps: DragDeps): Drag {
       add,
       movable: (id) => entries.get(id)?.movable === true,
       item: (id) => entries.get(id)?.item === true,
-      section: (id) => entries.get(id)?.root === 'section',
+      section: (id) => isReturnedRoot(entries.get(id)),
       siblings: (id) => familyOf(id).row,
       copy: (id) => copyOfPick(copyAt(id), id, entries.get(id)?.lists),
     });

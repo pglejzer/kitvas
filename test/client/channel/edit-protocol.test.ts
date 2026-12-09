@@ -7,6 +7,7 @@ import {
   MAX_NAME,
   MAX_NODES,
   MAX_SELECTED,
+  MAX_STYLE_VALUE,
   textEditOf,
 } from '../../../client/channel/edit-protocol.ts';
 import { parseFrameMessage, parseStudioMessage } from '../../../client/channel/protocol.ts';
@@ -60,6 +61,52 @@ test('the frame cannot say a copy is where no list could put it', () => {
   for (const fields of bad) {
     assert.equal(parseFrameMessage(sent(fields), CHANNEL), undefined, JSON.stringify(fields));
   }
+});
+
+test("the page asks for a copy's row, and the frame answers it within the row's bounds", () => {
+  const ask = [
+    { type: 'read-row', request: 6, id },
+    { type: 'read-row', request: 6, id, item: 2 },
+  ];
+  for (const fields of ask) {
+    assert.deepEqual(parseStudioMessage(sent(fields), CHANNEL), sent(fields));
+  }
+  for (const fields of [
+    { type: 'read-row', request: -1, id },
+    { type: 'read-row', request: 6, id: '<b>' },
+    { type: 'read-row', request: 6, id, item: 'one' },
+  ]) {
+    assert.equal(parseStudioMessage(sent(fields), CHANNEL), undefined, JSON.stringify(fields));
+  }
+  const caller = 'sections/Roster:section/ul/RosterRow';
+  const row = { key: 'm-7', read: ['member', 'id'], caller };
+  const answers = [
+    { type: 'row-read', request: 6, id, row },
+    { type: 'row-read', request: 6, id, row: { ...row, read: ['a', 'b', 'c', '$d'] } },
+    { type: 'row-read', request: 6, id, row: null },
+  ];
+  for (const fields of answers) {
+    assert.deepEqual(parseFrameMessage(sent(fields), CHANNEL), sent(fields));
+  }
+  const bad = [
+    { ...row, key: 'm 7' },
+    { ...row, key: 'm.7' },
+    { ...row, key: '' },
+    { ...row, key: 7 },
+    { ...row, read: [] },
+    { ...row, read: ['a', 'b', 'c', 'd', 'e'] },
+    { ...row, read: ['member', 'id()'] },
+    { ...row, read: ['1st'] },
+    { ...row, read: 'member.id' },
+    { ...row, caller: '<b>' },
+    { key: 'm-7', read: ['id'] },
+  ];
+  for (const one of bad) {
+    const fields = { type: 'row-read', request: 6, id, row: one };
+    assert.equal(parseFrameMessage(sent(fields), CHANNEL), undefined, JSON.stringify(one));
+  }
+  const unanswered = { type: 'row-read', request: 6, id };
+  assert.equal(parseFrameMessage(sent(unanswered), CHANNEL), undefined);
 });
 
 test('Shift, Ctrl and Cmd add; a double click with one held edits no text', () => {
@@ -234,6 +281,29 @@ test('a preview change keeps a whole-number item and refuses any other', () => {
     parseStudioMessage(sent({ type: 'preview', changes: [change] }), CHANNEL),
     sent({ type: 'preview', changes: [change] }),
   );
+});
+
+test('a preview may change a prop to a short text, never a name the tag keeps or markup', () => {
+  // Failed while a preview had no prop change: the whole message was refused.
+  const prop = { id, kind: 'prop', name: 'tone', value: 'bright' };
+  assert.deepEqual(
+    parseStudioMessage(sent({ type: 'preview', changes: [prop] }), CHANNEL),
+    sent({ type: 'preview', changes: [prop] }),
+  );
+  const bad = [
+    { ...prop, name: 'className' },
+    { ...prop, name: 'two words' },
+    { ...prop, value: 'x'.repeat(MAX_STYLE_VALUE + 1) },
+    { ...prop, value: 'a<b' },
+  ];
+  for (const change of bad) {
+    const changes = [{ id, kind: 'text', value: 'Hi' }, change];
+    assert.equal(
+      parseStudioMessage(sent({ type: 'preview', changes }), CHANNEL),
+      undefined,
+      JSON.stringify(change),
+    );
+  }
 });
 
 test('an edit message on another channel is not ours', () => {

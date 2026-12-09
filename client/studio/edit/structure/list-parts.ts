@@ -18,6 +18,8 @@ export type PartTarget = {
   root: string | null;
   /** The items the page shows (the copies of the root); `null` when that is not known. */
   count: number | null;
+  /** A list of another file draws it: "This item" names its row from the page (ADR 0072). */
+  elsewhere?: true;
 };
 
 const countOf = (state: Pick<View, 'tree'>, id: string): number | null =>
@@ -32,7 +34,7 @@ const countOf = (state: Pick<View, 'tree'>, id: string): number | null =>
 function drawnMany(state: Pick<View, 'tree'>, entry: StructureEntry): PartTarget | null {
   if (entry.lists === null || entry.lists?.length || entry.movable === 'in-expression') return null;
   const count = countOf(state, entry.id);
-  return count !== null && count > 1 ? { id: entry.id, root: null, count } : null;
+  return count !== null && count > 1 ? { id: entry.id, root: null, count, elsewhere: true } : null;
 }
 
 /**

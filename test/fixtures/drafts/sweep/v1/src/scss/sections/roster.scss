@@ -1,0 +1,18 @@
+.roster {
+  display: grid;
+  gap: var(--kit-space-12);
+}
+
+.roster__list {
+  display: grid;
+  gap: var(--kit-space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roster__row {
+  display: flex;
+  align-items: center;
+  gap: var(--kit-space-8);
+}

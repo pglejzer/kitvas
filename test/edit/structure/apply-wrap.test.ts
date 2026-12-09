@@ -401,8 +401,12 @@ describe('replaceElement', () => {
     }
   });
 
-  test('refuses an element in an expression, and is a conflict on another hash', () => {
-    assert.deepEqual(replace(LIST, '<Card', '<Badge />'), { refused: 'in-expression' });
+  test('replaces an element in an expression too, and is a conflict on another hash', () => {
+    // Failed while an element written inside a `{…}` was refused: one whole element in place of
+    // another is code wherever it stands, and Put back of a copy taken from there replaces it.
+    const card = ['<Card key={item.id}>', '          <Text>{item.name}</Text>', '        </Card>'];
+    const swapped = applied(replace(LIST, '<Card', '<Card key={item.id} />')).text;
+    assert.equal(swapped, LIST.replace(card.join('\n'), '<Card key={item.id} />'));
     const target = at(HERO, '<Button');
     const op = { op: 'replaceElement', source: '<Badge />', hash: hashOf('x') } as const;
     assert.deepEqual(replaceElement(HERO, { target }, op, KEEP), { conflict: 'changed' });

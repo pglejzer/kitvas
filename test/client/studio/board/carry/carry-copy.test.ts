@@ -3,9 +3,13 @@ import { test } from 'node:test';
 import type { CarryMessage } from '../../../../../client/studio/board/carry/carry.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
+import type { EditOp } from '../../../../../src/edit/index.ts';
+import type { CopyRead } from '../../../../../src/shared/values/reads.ts';
 import {
   A,
+  B,
   carryOf,
+  entry,
   HEADING,
   kinds,
   LINK,
@@ -14,6 +18,7 @@ import {
   pointer,
   rows,
   settled,
+  structure,
   stubPage,
 } from './carry-page.ts';
 
@@ -38,7 +43,28 @@ test('one copy of a list comes out by its path: the spare shows that copy, its f
   const anchor = 'board/Link1:div';
   const thing = { op: 'addThing', name: 'Link1', x: 500, y: 300, box: 120, card: 400, home };
   const move = { op: 'moveElement', id: LINK, anchor, place: 'first', path: [2] };
-  assert.deepEqual(p.lays, [[[thing, move], 'board.out.label']], 'as wide as its picture');
+  assert.deepEqual(p.lays, [[[thing, move], 'board.out.label']], 'as wide as the copy');
+});
+
+test('one copy of a list is measured in its card, so its thing is as wide while the spare loads', async () => {
+  const p = page({ structure: rows });
+  // The spare loads the build again after each build: it shows nothing yet.
+  p.spare.size = null;
+  p.carry.hear(p.a.frame, copyOut(p.a.frame, LINK, 2));
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  assert.deepEqual(p.located, [[p.a.frame.channel, LINK, 2]], 'the pressed copy, in its card');
+  const [ops] = p.lays[0] ?? [];
+  assert.deepEqual(ops?.[0], {
+    op: 'addThing',
+    name: 'Link1',
+    x: 500,
+    y: 300,
+    box: 120,
+    card: 400,
+    home: { anchor: LINK, place: 'after', path: [2] },
+  });
 });
 
 test('a part of a richer row stays in its page: nothing hides, nothing is given back', async () => {
@@ -101,6 +127,89 @@ test('an element drawn many times in no list of its file leaves as a copy, and t
   }
 });
 
+const ICON = `${A}/Icon`;
+/** The structure with an icon inside A. */
+const withIcon = {
+  ...structure,
+  elements: [...structure.elements, { ...entry(ICON), parent: A, component: 'Icon' }],
+};
+const READS: CopyRead[] = [
+  { id: A, slot: 'tone', value: 'muted' },
+  { id: ICON, slot: 'size', value: 16 },
+  // B is beside A, and another file's component inside it is in no carried element.
+  { id: B, slot: 'tone', value: 'loud' },
+  { id: 'sections/Other:span', slot: 0, value: 'other' },
+];
+
+/** A carry `out` of A drawn three times with `reads`, let go on the board; the ops it lays. */
+async function copiedOut(reads?: CopyRead[]) {
+  const subtree = {
+    id: A,
+    source: '<Text tone={tone}>Hi</Text>',
+    file: 'src/tsx/sections/Hero.tsx',
+  };
+  const realFetch = globalThis.fetch;
+  const realTimeout = globalThis.setTimeout;
+  Object.assign(globalThis, {
+    fetch: () => Promise.resolve(Response.json(subtree)),
+    setTimeout: () => 0,
+  });
+  try {
+    const p = page({ tree: drawn(3, A), structure: withIcon });
+    const note = { hidden: true, dataset: {}, textContent: '', append: () => undefined };
+    Object.assign(p.ctx, { main: { querySelector: () => note } });
+    const out = carryOf(p.a.frame, 'out', 410, 100);
+    p.carry.hear(p.a.frame, reads === undefined ? out : { ...out, reads });
+    await settled();
+    window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+    await settled();
+    await settled();
+    return p.lays;
+  } finally {
+    Object.assign(globalThis, { fetch: realFetch, setTimeout: realTimeout });
+  }
+}
+
+test("a copy carries the values of the pressed copy's own element and what is inside it", async () => {
+  const lays = await copiedOut(READS);
+  const put = lays[0]?.[0][1];
+  assert.deepEqual(put, {
+    op: 'insertElement',
+    anchor: 'board/Text1:div',
+    place: 'first',
+    source: '<Text tone={tone}>Hi</Text>',
+    from: 'src/tsx/sections/Hero.tsx',
+    detached: {
+      of: A,
+      reads: [
+        { id: A, slot: 'tone', value: 'muted' },
+        { id: ICON, slot: 'size', value: 16 },
+      ],
+    },
+  });
+});
+
+test('a copy without values, or with none of its own, is the copy it was', async () => {
+  const none = await copiedOut();
+  const elsewhere = await copiedOut(READS.filter((read) => read.id !== A && read.id !== ICON));
+  for (const lays of [none, elsewhere]) {
+    const put = lays[0]?.[0][1];
+    assert.equal(put?.op, 'insertElement');
+    assert.ok(put !== undefined && !('detached' in put));
+  }
+});
+
+test('a move out of an element drawn once is a move, whatever values came with it', async () => {
+  const once = page({ tree: drawn(1, A), structure: withIcon });
+  once.carry.hear(once.a.frame, { ...carryOf(once.a.frame, 'out', 410, 100), reads: READS });
+  await settled();
+  window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+  await settled();
+  const [thing, move] = once.lays[0]?.[0] ?? [];
+  assert.equal(thing?.op, 'addThing');
+  assert.deepEqual(move, { op: 'moveElement', id: A, anchor: 'board/Text1:div', place: 'first' });
+});
+
 test('an element drawn once, and a row of a list, still move out as they did', async () => {
   const once = page({ tree: drawn(1, A) });
   once.carry.hear(once.a.frame, carryOf(once.a.frame, 'out', 410, 100));
@@ -117,6 +226,92 @@ test('an element drawn once, and a row of a list, still move out as they did', a
   await settled();
   assert.deepEqual(kinds(row.a.posted), [['carried', 'taken']]);
   assert.equal(row.lays[0]?.[1], 'board.out.label');
+});
+
+/** A carry `out` of A, let go on the board, with `fetch` answering `answer`; the page and its note. */
+async function carriedWith(
+  answer: () => Response,
+  state: Partial<EditorState>,
+): Promise<{ lays: [EditOp[], string][]; shown: string[]; posted: unknown[] }> {
+  const realFetch = globalThis.fetch;
+  const realTimeout = globalThis.setTimeout;
+  const shown: string[] = [];
+  const note = {
+    hidden: true,
+    dataset: {} as Record<string, string>,
+    set textContent(message: string) {
+      shown.push(message);
+    },
+    append: () => undefined,
+  };
+  Object.assign(globalThis, { fetch: () => Promise.resolve(answer()), setTimeout: () => 0 });
+  try {
+    const p = page(state);
+    Object.assign(p.ctx, { main: { querySelector: () => note } });
+    p.carry.hear(p.a.frame, carryOf(p.a.frame, 'out', 410, 100));
+    await settled();
+    window.dispatchEvent(pointer('pointerup', 500, 300, 0));
+    await settled();
+    await settled();
+    return { lays: p.lays, shown, posted: kinds(p.a.posted) };
+  } finally {
+    Object.assign(globalThis, { fetch: realFetch, setTimeout: realTimeout });
+  }
+}
+
+// Failed while an element that cannot move, drawn once, was carried as a move the server refuses.
+test('an element that cannot move, drawn once, leaves as a copy', async () => {
+  const subtree = { id: A, source: '<Text>Hi</Text>', file: 'src/tsx/sections/Hero.tsx' };
+  const stuck = {
+    ...structure,
+    elements: structure.elements.map((one) =>
+      one.id === A ? { ...one, movable: 'in-expression' as const } : one,
+    ),
+  };
+  const done = await carriedWith(() => Response.json(subtree), {
+    tree: drawn(1, A),
+    structure: stuck,
+  });
+  assert.deepEqual(done.posted, [['carried', 'dropped']]);
+  const put = done.lays[0]?.[0][1];
+  // It keeps its origin, though it read nothing: Put back writes it over the original.
+  assert.deepEqual(put, {
+    op: 'insertElement',
+    anchor: 'board/Text1:div',
+    place: 'first',
+    source: '<Text>Hi</Text>',
+    from: 'src/tsx/sections/Hero.tsx',
+    detached: { of: A, reads: [] },
+  });
+  assert.equal(done.lays[0]?.[1], 'board.copy.label');
+});
+
+// Failed while a part of a table was never carried: nothing written, a note why.
+test('a part of a table, drawn once, moves out as any element and no note shows', async () => {
+  const table = {
+    ...structure,
+    elements: structure.elements.map((one) => (one.id === A ? { ...one, tag: 'td' } : one)),
+  };
+  const done = await carriedWith(() => Response.json({}), {
+    tree: drawn(1, A),
+    structure: table,
+  });
+  assert.deepEqual(done.posted, [['carried', 'taken']]);
+  assert.deepEqual(done.shown, []);
+  assert.deepEqual(
+    done.lays[0]?.[0].map((op) => op.op),
+    ['addThing', 'moveElement'],
+  );
+  assert.equal(done.lays[0]?.[1], 'board.out.label');
+});
+
+// Failed while a copy whose code was not read stopped with no note.
+test('a copy whose code cannot be read writes nothing and says so', async () => {
+  const done = await carriedWith(() => Response.json({}, { status: 404 }), {
+    tree: drawn(3, A),
+  });
+  assert.deepEqual(done.lays, []);
+  assert.deepEqual(done.shown, ['board.copy.unread']);
 });
 
 test('a copy let go on the board leaves its frame as it is: no hiding, nothing to give back', async () => {

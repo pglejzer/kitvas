@@ -144,14 +144,19 @@ export function itemClassAt(
   if (inside.length > 0 && bindingOf(inside, key.name, at) !== null) return 'item-key';
   const value = classPartOf(own.array, own.item, read.key, base);
   if (value === null || !allNamed(levels, read.key, base)) return 'item-key';
-  const source = classValue(text, at);
-  const written =
-    source === null || typeof source === 'string' ? '' : text.slice(source.start, source.end);
   return {
     className: `${base}--${value}`,
     expr: key.expr,
-    inTsx: written.includes(modifierOf(base, key.expr)),
+    inTsx: givesModifier(text, at, base, key.expr),
   };
+}
+
+/** Whether the `className` of the element at `at` gives the modifier `base--${expr}` already. */
+export function givesModifier(text: string, at: number, base: string, expr: string): boolean {
+  const source = classValue(text, at);
+  const written =
+    source === null || typeof source === 'string' ? '' : text.slice(source.start, source.end);
+  return written.includes(modifierOf(base, expr));
 }
 
 /**

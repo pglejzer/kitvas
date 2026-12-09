@@ -9,13 +9,23 @@
 import {
   HOME_GAP,
   HOME_NAME,
+  isReadValue,
   MAX_BOX,
+  MAX_CHILD_SLOT,
+  MAX_EXPRESSION,
   MAX_HOME_NAMES,
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
+  MAX_READ_SEGMENTS,
+  MAX_READS,
   OPTION_ID,
   OPTION_VALUE,
+  READ_SEGMENT,
+  type ReadValue,
+  ROW_KEY,
+  SLOT_NAME,
+  SPREAD_SLOT,
   THING_NAME,
   type Zod,
   z,
@@ -118,6 +128,33 @@ const VariantMarkSchema = z.strictObject({
   request: z.string().min(1).max(100),
   index: z.number().int().min(0).max(99),
 });
+/** A value of one drawn copy, as a literal can write it (`src/shared/values/reads.ts`). */
+const ReadValueSchema = z.custom<ReadValue>(isReadValue);
+/** A prop's name, or a child's index among its element's children. */
+const SlotSchema = z.union([
+  z.string().regex(SLOT_NAME),
+  z.number().int().min(0).max(MAX_CHILD_SLOT),
+]);
+const ReadSchema = z.strictObject({
+  id: ElementIdSchema,
+  slot: SlotSchema,
+  value: ReadValueSchema,
+});
+/** The values of drawn copies' places, by the ids of their elements. */
+const ReadsSchema = z.array(ReadSchema).max(MAX_READS);
+/** A literal a detached copy holds: at a slot of a read, or at a spread of its tag. */
+const RecordedSchema = z.strictObject({
+  element: z.number().int().min(0).max(MAX_SOURCE),
+  slot: z.union([SlotSchema, z.string().regex(SPREAD_SLOT)]),
+  expression: z.string().min(1).max(MAX_EXPRESSION),
+  value: ReadValueSchema,
+});
+/** The row a drawn copy is in, as the page tells it (`RowEvidence`). */
+export const RowEvidenceSchema = z.strictObject({
+  key: z.string().regex(ROW_KEY),
+  read: z.array(z.string().regex(READ_SEGMENT)).min(1).max(MAX_READ_SEGMENTS),
+  caller: ElementIdSchema,
+});
 const HunkSchema = z.strictObject({
   find: z.string().max(MAX_HUNK),
   replace: z.string().max(MAX_HUNK),
@@ -214,6 +251,8 @@ export const EditOpSchema = z.discriminatedUnion('op', [
    * that renders it, its entry comes back at that place. `gap` (Put back, plan 31): the
    * whitespace the element left with, written again on its side of the element at the place.
    * `imported` (Put back): the names the kit import held there, where a name comes back.
+   * `around` (into a thing, plan 47): the values the copy the person pressed had in its ancestors'
+   * places, for those of the skeleton it stands in that read a name the thing cannot bind.
    */
   z.strictObject({
     op: z.literal('moveElement'),
@@ -223,6 +262,7 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     path: PathSchema.optional(),
     gap: GapSchema.optional(),
     imported: ImportedSchema.optional(),
+    around: ReadsSchema.optional(),
   }),
   /** `source`: one element or one fragment, as JSX; it may name kit components and literals. */
   z.strictObject({
@@ -235,6 +275,14 @@ export const EditOpSchema = z.discriminatedUnion('op', [
      */
     from: z.string().regex(EDIT_FILE).optional(),
     path: PathSchema.optional(),
+    /**
+     * A copy of one drawn copy of `of` (a part of a list row): each place that reads a name the
+     * target cannot bind is written as the value `reads` give for it, and the thing the copy goes
+     * into remembers them (`Thing.origin`).
+     */
+    detached: z.strictObject({ of: ElementIdSchema, reads: ReadsSchema }).optional(),
+    /** As `moveElement`'s: the reads of the original's ancestors. */
+    around: ReadsSchema.optional(),
   }),
   z.strictObject({ op: z.literal('removeElement'), ...target, ...seen }),
   /**
@@ -257,8 +305,17 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     tag: z.string().max(80).regex(COMPONENT_TAG),
     ...seen,
   }),
-  /** The element's whole source swapped for `source` (paste over). */
-  z.strictObject({ op: z.literal('replaceElement'), ...target, source: SourceSchema, ...seen }),
+  /**
+   * The element's whole source swapped for `source` (paste over). `restore` (Put back of a
+   * detached copy): each literal still equal to its value gets its expression back first.
+   */
+  z.strictObject({
+    op: z.literal('replaceElement'),
+    ...target,
+    source: SourceSchema,
+    ...seen,
+    restore: z.array(RecordedSchema).max(MAX_EXPRESSION).optional(),
+  }),
   /** The element as it was when the session started (the previous version), via the rename log. */
   z.strictObject({ op: z.literal('resetElement'), ...target, ...seen }),
   /** Sections of the layout; `after: null` puts the section first. */
@@ -369,6 +426,8 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     ...target,
     path: PathSchema,
     className: z.string().regex(CLASS_NAME),
+    /** The row the copy is in, as the page read it, for a part drawn by a list of another file. */
+    row: RowEvidenceSchema.optional(),
   }),
   /**
    * Server-made inverses (decision 4). `patch`: each hunk's `find` occurs exactly once in the

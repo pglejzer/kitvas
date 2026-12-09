@@ -7,6 +7,7 @@
 
 import { text } from '../edit/texts.ts';
 import {
+  belongsToPanel,
   CHROME,
   clampSide,
   DEFAULT_WIDTH,
@@ -390,15 +391,15 @@ export function mountPanels(main: HTMLElement): Panels {
     }).observe(conflict, { attributes: true, attributeFilter: ['hidden'] });
   }
 
-  // A click outside the panel over the canvas closes it; the context menu, dialogs and what opens
-  // a pane are not outside, as they belong to what the panel shows.
+  // A click outside the panel over the canvas closes it; the context menu, dialogs, what opens a
+  // pane and the list a select opened are not outside, as they belong to what the panel shows.
   document.addEventListener(
     'pointerdown',
     (event) => {
       if (overlay === null) return;
       const target = event.target;
       if (!(target instanceof Element) || inSide(overlay, target)) return;
-      if (target.closest('[data-edit="menu"], dialog, [data-open-pane]')) return;
+      if (belongsToPanel(target)) return;
       setOverlay(null, false);
     },
     true,

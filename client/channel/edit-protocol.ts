@@ -6,9 +6,12 @@
 // The page owns the selection and the history; the frame only reports what the person did in it
 // (a click, a key, a finished inline text) and draws what the page tells it (outlines, previews).
 
+import { PROP_NAME } from '../../src/edit/domain/op-limits.ts';
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
+import type { RowEvidence } from '../../src/shared/values/reads.ts';
 import { isCount, isId, isText, itemUpTo } from './guards.ts';
+import { rowEvidence } from './read-guards.ts';
 import {
   isPath,
   parseStructureFrame,
@@ -41,6 +44,10 @@ export const MAX_INLINE_TEXT = 2000;
 export const MAX_STYLES = 40;
 export const MAX_STYLE_VALUE = 200;
 export const MAX_PREVIEW = 40;
+
+/** A style or prop value a preview carries: short, nothing that ends a declaration or is markup. */
+export const isPreviewValue = (value: unknown): value is string =>
+  isText(value, MAX_STYLE_VALUE) && !/[;{}<>]/.test(value);
 
 /** Keys the frame passes on while edit mode is on and focus is in the frame. */
 export const EDIT_KEYS = [
@@ -87,12 +94,14 @@ export type TreeNode = {
 /**
  * A change shown in the frame at once, before the build confirms it (task E2). `item`: the copy
  * (its place among the elements that carry `id`, as in `select`'s `copies`) the change shows on,
- * and only on it; left out, every copy shows it.
+ * and only on it; left out, every copy shows it. A prop is written on the tag, so it shows on
+ * every copy whatever `item` says.
  */
 export type PreviewChange = { id: string; item?: number } & (
   | { kind: 'text'; value: string }
   | { kind: 'style'; property: string; value: string }
   | { kind: 'class'; className: string; on: boolean }
+  | { kind: 'prop'; name: string; value: string }
 );
 
 /** One element Claude's mark goes on: every copy of `id`, or copy `item` only. */
@@ -164,6 +173,8 @@ export type EditFrameMessage =
             path: number[] | null;
             text: string | null;
           }
+        /** The answer to `read-row`: the row of a list the copy is in, `null` for none. */
+        | { type: 'row-read'; request: number; id: string; row: RowEvidence | null }
       ));
 
 export type EditStudioMessage =
@@ -191,6 +202,11 @@ export type EditStudioMessage =
          * root's copies inside the copy of the root before it. The frame answers `copy-located`.
          */
         | { type: 'locate-copy'; request: number; id: string; item?: number; roots: string[] }
+        /**
+         * The row of a list copy `item` of `id` is in (the first copy without `item`), for a
+         * change in that row only. The frame answers `row-read`.
+         */
+        | { type: 'read-row'; request: number; id: string; item?: number }
         /** ADR 0060: the last inline edit of `id` was not written, so its old text comes back. */
         | { type: 'text-back'; id: string }
         | { type: 'preview'; changes: PreviewChange[] }
@@ -211,6 +227,7 @@ export const EDIT_FRAME_TYPES = new Set([
   'inspected',
   'text',
   'copy-located',
+  'row-read',
   ...STRUCTURE_FRAME_TYPES,
 ]);
 export const EDIT_STUDIO_TYPES = new Set([
@@ -221,6 +238,7 @@ export const EDIT_STUDIO_TYPES = new Set([
   'inspect',
   'edit-text',
   'locate-copy',
+  'read-row',
   'text-back',
   'preview',
   'unpreview',
@@ -269,8 +287,13 @@ function changeBody(value: unknown): PreviewChange | undefined {
   if (kind === 'text' && isText(value.value, MAX_INLINE_TEXT))
     return { id, kind, value: value.value };
   if (kind === 'style' && typeof value.property === 'string' && PROPERTY.test(value.property)) {
-    return isText(value.value, MAX_STYLE_VALUE) && !/[;{}<>]/.test(value.value)
+    return isPreviewValue(value.value)
       ? { id, kind, property: value.property, value: value.value }
+      : undefined;
+  }
+  if (kind === 'prop' && typeof value.name === 'string' && PROP_NAME.test(value.name)) {
+    return isPreviewValue(value.value)
+      ? { id, kind, name: value.name, value: value.value }
       : undefined;
   }
   if (kind === 'class' && typeof value.className === 'string' && CLASS.test(value.className)) {
@@ -353,6 +376,12 @@ export function parseEditFrame(message: Loose, channel: string): EditFrameMessag
       const place = path === null ? null : [...path];
       return { ...head, type: 'copy-located', request, id, path: place, text };
     }
+    case 'row-read': {
+      const { request, id } = message;
+      const row = rowEvidence(message.row);
+      if (!isCount(request) || !isId(id) || row === undefined) return undefined;
+      return { ...head, type: 'row-read', request, id, row };
+    }
     default:
       return parseStructureFrame(message, channel);
   }
@@ -402,6 +431,13 @@ export function parseEditStudio(message: Loose, channel: string): EditStudioMess
       if (!isCount(request) || !isId(id) || !Array.isArray(roots)) return undefined;
       if (roots.length > MAX_LIST_DEPTH || !roots.every(isId)) return undefined;
       const body = { ...head, type: 'locate-copy' as const, request, id, roots: [...roots] };
+      if (item === undefined) return body;
+      return isItem(item) ? { ...body, item } : undefined;
+    }
+    case 'read-row': {
+      const { request, id, item } = message;
+      if (!isCount(request) || !isId(id)) return undefined;
+      const body = { ...head, type: 'read-row' as const, request, id };
       if (item === undefined) return body;
       return isItem(item) ? { ...body, item } : undefined;
     }

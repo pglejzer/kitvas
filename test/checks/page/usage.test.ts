@@ -276,6 +276,22 @@ test('the prop a kit names as polymorphic is known without being listed in props
   );
 });
 
+test("a prop the component's root element takes (its rest props) is no unknown prop; one it does not take still is", () => {
+  const props = { children: 'Buy', onClick: null, tabIndex: 0, draggable: true, sizes: 'x' };
+  const unknown = (rest?: string[]) =>
+    usageFindings({
+      usage: [{ id: 'sections/Hero:section/Button', component: 'Button', props, rest }],
+      catalog: CATALOG,
+      ids: IDS,
+      sources: [],
+      state: 'filled',
+      width: 1280,
+    }).map((finding) => finding.message.params.prop);
+  assert.deepEqual(unknown(['tabIndex', 'draggable']), ['sizes']);
+  // A component that swallows its rest props has no such element: every prop is held to the catalog.
+  assert.deepEqual(unknown(), ['tabIndex', 'draggable', 'sizes']);
+});
+
 test('a prop the catalog lacks and the kit types accept is a review; one the types refuse stays a fix', () => {
   const unknown = (prop: string, file = 'src/tsx/sections/Form.tsx'): RawFinding => ({
     check: 'ds',
@@ -322,4 +338,30 @@ test('a prop the catalog lacks and the kit types accept is a review; one the typ
   assert.equal(wrong?.severity, 'fix');
   assert.equal(elsewhere?.severity, 'review');
   assert.deepEqual(types, refused);
+});
+
+test('a role is as open as an aria attribute: no component lists it, every element takes it', () => {
+  const findings = usageFindings({
+    usage: [
+      {
+        id: 'sections/Hero:section/Button',
+        component: 'Button',
+        props: { children: 'Buy', role: 'status', roles: 'x' },
+      },
+    ],
+    catalog: CATALOG,
+    ids: IDS,
+    sources: [],
+    state: 'empty',
+    width: 1280,
+  });
+  assert.deepEqual(
+    findings.map((finding) => [finding.rule, finding.message]),
+    [
+      [
+        'ds/unknown-prop',
+        { key: 'checkRule.unknownProp', params: { component: 'Button', prop: 'roles' } },
+      ],
+    ],
+  );
 });

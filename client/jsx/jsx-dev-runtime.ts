@@ -30,6 +30,8 @@ type Scope = {
   __KITVAS_USAGE__?: Map<string, Usage>;
   /** Set by a catalog page `kit verify` opens with the class probe (`client/frame/page/example.ts`). */
   __KITVAS_CLASS_PROBE__?: boolean;
+  /** Element id to the props a preview shows over the draft's (`client/frame/edit/preview.ts`). */
+  __KITVAS_PROPS__?: Map<string, Record<string, string>>;
 };
 
 /** Props that React or kitvas set, not the draft. */
@@ -96,6 +98,7 @@ export { Fragment };
 /**
  * A host element keeps the id as an attribute. A component gets it as a prop; one that forwards
  * its rest props puts it on its root node, where the id given by the draft wins over nothing.
+ * A previewed prop goes over the draft's own, below the id, so it never changes the id.
  */
 export const jsxDEV: DevCall = (type, props, key, isStatic, source, self) => {
   let marked = props;
@@ -103,7 +106,12 @@ export const jsxDEV: DevCall = (type, props, key, isStatic, source, self) => {
     const file = source.fileName.split('\\').join('/');
     const id = scope.__KITVAS_IDS__?.[`${file}:${source.lineNumber}:${source.columnNumber}`];
     if (id !== undefined) {
-      marked = { ...props, [ATTRIBUTE]: id, ...probeClass(type, props.className, id) };
+      marked = {
+        ...props,
+        ...scope.__KITVAS_PROPS__?.get(id),
+        [ATTRIBUTE]: id,
+        ...probeClass(type, props.className, id),
+      };
       recordUsage(id, type, props);
     }
   }

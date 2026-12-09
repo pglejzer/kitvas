@@ -297,6 +297,61 @@ test('an id with no element on the page is skipped', () => {
   preview.clear();
 });
 
+type Overrides = Map<string, Record<string, string>>;
+
+/** A page whose props draw again through `redraw`, with the overrides on `scope`. */
+function drawn(elements: Record<string, Fake[]>) {
+  const scope: { __KITVAS_PROPS__?: Overrides } = {};
+  let redraws = 0;
+  const preview = createPreviewOver(
+    (id) => elements[id] ?? [],
+    () => {
+      redraws += 1;
+    },
+    scope,
+  );
+  return { preview, scope, redraws: () => redraws };
+}
+
+const prop = (id: string, name: string, value: string): PreviewChange => ({
+  id,
+  kind: 'prop',
+  name,
+  value,
+});
+
+test('a prop change is drawn again once with the override, and clear draws it as it was', () => {
+  // Failed while a preview had no prop change.
+  const { preview, scope, redraws } = drawn({ a: [fake()], b: [fake()] });
+  preview.apply([prop('a', 'tone', 'bright'), prop('a', 'size', 'sm'), prop('b', 'tone', 'dim')]);
+  assert.deepEqual(scope.__KITVAS_PROPS__?.get('a'), { tone: 'bright', size: 'sm' });
+  assert.deepEqual(scope.__KITVAS_PROPS__?.get('b'), { tone: 'dim' });
+  assert.equal(redraws(), 1);
+  preview.clear();
+  assert.equal(scope.__KITVAS_PROPS__?.size, 0);
+  assert.equal(redraws(), 2);
+  // Nothing to take back: no draw.
+  preview.clear();
+  assert.equal(redraws(), 2);
+});
+
+test('a prop change goes to every copy: its item is not read', () => {
+  // Failed while a preview had no prop change.
+  const { preview, scope, redraws } = drawn({ a: [fake(), fake()] });
+  preview.apply([{ ...prop('a', 'tone', 'bright'), item: 7 }]);
+  assert.deepEqual(scope.__KITVAS_PROPS__?.get('a'), { tone: 'bright' });
+  assert.equal(redraws(), 1);
+});
+
+test('a prop change for an id this frame does not show sets nothing and draws nothing', () => {
+  const { preview, scope, redraws } = drawn({ a: [fake()] });
+  preview.apply([prop('gone', 'tone', 'bright'), text('a', 'x')]);
+  assert.equal(scope.__KITVAS_PROPS__?.get('gone'), undefined);
+  assert.equal(redraws(), 0);
+  preview.clear();
+  assert.equal(redraws(), 0);
+});
+
 test('a change with an item shows on that copy only', () => {
   const copies = [1, 2, 3].map(() => fake({ style: 'gap: 1px' }));
   const preview = page({ a: copies });

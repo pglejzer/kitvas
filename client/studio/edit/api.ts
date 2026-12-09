@@ -1,6 +1,7 @@
 // The editor's calls to the studio API (plan 13, C3), with the page cookie. The shapes are the
 // server's schemas (`src/studio/api/edit/edit-schemas.ts`); a network error answers as status 0.
 
+import type { RowEvidence } from '../../../src/shared/values/reads.ts';
 import type {
   EditEnd,
   EditOutcome,
@@ -43,10 +44,16 @@ export const inspect = (
   id: string,
   path?: readonly number[],
   scope?: 'item',
+  row?: RowEvidence,
 ): Promise<Answer<Inspect>> => {
   const copy = path === undefined ? '' : `&path=${path.join(',')}`;
   const own = scope === undefined || path === undefined ? '' : `&scope=${scope}`;
-  return call('GET', `${base(slug)}/inspect?id=${encodeURIComponent(id)}${copy}${own}`);
+  // The row the page told, for a part of a row component a list of another file draws.
+  const told =
+    row === undefined || own === ''
+      ? ''
+      : `&${new URLSearchParams({ rowKey: row.key, rowRead: row.read.join('.'), rowCaller: row.caller })}`;
+  return call('GET', `${base(slug)}/inspect?id=${encodeURIComponent(id)}${copy}${own}${told}`);
 };
 
 /**

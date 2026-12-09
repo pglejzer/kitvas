@@ -15,9 +15,11 @@
 
 import { isRecord as isObject } from '../../src/shared/values/guards.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../src/shared/values/paths.ts';
+import type { CopyRead } from '../../src/shared/values/reads.ts';
 import type { FrameBox } from './canvas-protocol.ts';
 import type { CopyRef } from './edit-protocol.ts';
-import { isCount, isId, itemUpTo } from './guards.ts';
+import { type Ground, groundIn, isCount, isId, itemUpTo } from './guards.ts';
+import { copyReads } from './read-guards.ts';
 
 const PROPERTY = /^[a-z][a-z-]{0,47}$/;
 const TOKEN_VAR = /^--kit-[A-Za-z0-9_-]{1,80}$/;
@@ -74,6 +76,8 @@ export type FrameEntry = {
   mixed: boolean;
   interactive: boolean;
   root: 'section' | 'slot' | null;
+  /** It is the element the section's own component returns, not a root a local function returns. */
+  returned: boolean;
 };
 
 /** One step of a kit scale, its size in CSS pixels as the frame computes it. */
@@ -187,9 +191,14 @@ export type StructureFrameMessage = Head &
         y: number;
         buttons: number;
         alt: boolean;
+        /** On `out` only, when it has some: what the pressed copy's props had (`copy-reads.ts`). */
+        reads?: CopyRead[];
       }
-    /** The answer to `only`: the elements' box in the frame's view, or `null` without them. */
-    | { type: 'only-box'; request: number; box: FrameBox | null }
+    /**
+     * The answer to `only`: the elements' box in the frame's view, or `null` without them, and
+     * what the board paints behind one element alone (ADR 0149).
+     */
+    | { type: 'only-box'; request: number; box: FrameBox | null; ground: Ground | null }
   );
 
 export const STRUCTURE_FRAME_TYPES = new Set([
@@ -237,14 +246,14 @@ const isProperties = (value: unknown): value is string[] =>
 
 function entry(value: unknown): FrameEntry | undefined {
   if (!isObject(value)) return undefined;
-  const { id, movable, lists, item, accepts, mixed, interactive, root } = value;
-  if (!isId(id) || !isRoot(root)) return undefined;
+  const { id, movable, lists, item, accepts, mixed, interactive, root, returned } = value;
+  if (!isId(id) || !isRoot(root) || typeof returned !== 'boolean') return undefined;
   if (typeof movable !== 'boolean' || typeof accepts !== 'boolean') return undefined;
   if (typeof mixed !== 'boolean' || typeof interactive !== 'boolean') return undefined;
   if (typeof item !== 'boolean') return undefined;
   if (!(lists === null || isLists(lists))) return undefined;
   const around = lists === null ? null : [...lists];
-  return { id, movable, lists: around, item, accepts, mixed, interactive, root };
+  return { id, movable, lists: around, item, accepts, mixed, interactive, root, returned };
 }
 
 /** One copy a rectangle took: the id, and its `item` and `path` when the frame gave them. */
@@ -385,13 +394,17 @@ export function parseStructureFrame(
       const from = source(message.source);
       if (!phase || !from || !isPx(x) || !isPx(y)) return undefined;
       if (!isButtons(buttons) || typeof alt !== 'boolean') return undefined;
-      return { ...head, type: 'carry', phase, source: from, x, y, buttons, alt };
+      const body = { ...head, type: 'carry' as const, phase, source: from, x, y, buttons, alt };
+      if (message.reads === undefined) return body;
+      const reads = copyReads(message.reads);
+      return reads ? { ...body, reads } : undefined;
     }
     case 'only-box': {
       const { request } = message;
       const box = message.box === null ? null : boxOf(message.box);
-      if (!isCount(request) || box === undefined) return undefined;
-      return { ...head, type: 'only-box', request, box };
+      const ground = groundIn(message.ground);
+      if (!isCount(request) || box === undefined || ground === undefined) return undefined;
+      return { ...head, type: 'only-box', request, box, ground };
     }
     default:
       return undefined;
@@ -408,9 +421,9 @@ export function parseStructureStudio(
     case 'structure': {
       const { entries } = message;
       if (!Array.isArray(entries) || entries.length > MAX_ENTRIES) return undefined;
-      const parsed = entries.map(entry);
-      if (parsed.some((item) => item === undefined)) return undefined;
-      return { ...head, type: 'structure', entries: parsed as FrameEntry[] };
+      // One bad entry is left out; the others stay.
+      const good = entries.map(entry).filter((item) => item !== undefined);
+      return { ...head, type: 'structure', entries: good };
     }
     case 'tokens': {
       const space = scale(message.space);

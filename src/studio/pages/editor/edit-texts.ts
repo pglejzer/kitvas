@@ -270,6 +270,7 @@ const PANEL_TEXT_KEYS = [
   'writing',
   'writing.anyway',
   'writing.line',
+  'olderBuild',
   'undo',
   'redo',
   'menu.copy-location',

@@ -5,7 +5,23 @@
 // plain values; the readers of the page come last.
 
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../src/shared/values/paths.ts';
+import {
+  type CopyRead,
+  MAX_CHILD_SLOT,
+  MAX_READ_DEPTH,
+  MAX_READ_PARTS,
+  MAX_READ_SEGMENTS,
+  MAX_READ_TEXT,
+  MAX_READS,
+  READ_SEGMENT,
+  ROW_KEY,
+  type RowEvidence,
+  readText,
+  SLOT_NAME,
+} from '../../../src/shared/values/reads.ts';
 import { MAX_INLINE_TEXT } from '../../channel/edit-protocol.ts';
+import type { DragSource } from '../../channel/structure-protocol.ts';
+import { type ReadBounds, readAround, readCopy, readRow } from './copy-reads.ts';
 import { elementsWith } from './tree.ts';
 
 /** The copies the page chose (`select`'s `copies`): for each id, the places of its chosen ones. */
@@ -203,6 +219,48 @@ export function textElement(id: string, chosen: Chosen): Element | undefined {
 export function copyAt(id: string, item: number | undefined): Element | undefined {
   return elementsWith(new Set([id]))[item ?? 0];
 }
+
+/** What the readers of a copy may read (`copy-reads.ts`): the bounds the page checks again. */
+export const READ_BOUNDS: ReadBounds = {
+  reads: MAX_READS,
+  text: MAX_READ_TEXT,
+  depth: MAX_READ_DEPTH,
+  parts: MAX_READ_PARTS,
+  child: MAX_CHILD_SLOT,
+  slot: SLOT_NAME,
+  key: ROW_KEY,
+  segment: READ_SEGMENT,
+  segments: MAX_READ_SEGMENTS,
+};
+
+/**
+ * The values a carry out of the page sends for a move, at most `MAX_READS` with strings of at most
+ * `MAX_READ_TEXT` characters together: those of the pressed copy, which only a copy of an element
+ * drawn more than once (`item`) has of its own, then those of the props of each moved element's
+ * ancestors in its own file (`readAround`), each in what is left. `[]` for any other source.
+ */
+export function readsOf(source: DragSource): CopyRead[] {
+  if (source.kind !== 'move') return [];
+  // A copy is of one element.
+  const [id] = source.ids;
+  const reads: CopyRead[] =
+    id === undefined || source.item === undefined
+      ? []
+      : readCopy(copyAt(id, source.item), READ_BOUNDS);
+  for (const one of source.ids) {
+    const left = {
+      ...READ_BOUNDS,
+      reads: READ_BOUNDS.reads - reads.length,
+      text: READ_BOUNDS.text - readText(reads),
+    };
+    reads.push(...readAround(copyAt(one, source.item), left));
+  }
+  return reads;
+}
+
+/** The answer to `read-row`: the row copy `item` of `id` is in; `null` for none. */
+export const rowOf = (id: string, item: number | undefined): RowEvidence | null =>
+  readRow(copyAt(id, item), READ_BOUNDS);
 
 /**
  * The element of one copy (`soleCopy`): copy `item` exactly, or without one the only element that

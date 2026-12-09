@@ -31,3 +31,8 @@ Components: Island, Button, Text, Avatar
 
 Purpose: Show what happened lately.
 Components: Heading, Badge, Text, Button
+
+## roster
+
+Purpose: Show who signs invoices off.
+Components: Heading, Avatar, Text, Button

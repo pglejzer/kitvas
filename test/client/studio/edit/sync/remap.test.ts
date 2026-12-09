@@ -11,6 +11,7 @@ import {
   invertRenames,
   remapCurrent,
   remapIds,
+  remapOp,
   sameStep,
 } from '../../../../../client/studio/edit/sync/remap.ts';
 import type { EditOp } from '../../../../../src/edit/index.ts';
@@ -199,4 +200,34 @@ test('turned round, renames undo themselves', () => {
   const back = { ...moved, ...remapIds(moved, invertRenames(there)) };
   assert.deepEqual(back.selection, state.selection);
   assert.deepEqual(back.undo, state.undo);
+});
+
+test('a detached copy follows the renames of its original and of every value read, a row its caller', () => {
+  const reads = [
+    { id: A, slot: 'label', value: 'Nadia Petrova' },
+    { id: C, slot: 0, value: 3 },
+  ];
+  const copy: EditOp = {
+    op: 'insertElement',
+    anchor: 'board/Badge1:div',
+    place: 'first',
+    source: '<Card label="Nadia Petrova" />',
+    from: TSX,
+    detached: { of: A, reads },
+  };
+  assert.deepEqual(remapOp(copy, { [A]: B }), {
+    ...copy,
+    detached: { of: B, reads: [{ ...reads[0], id: B }, reads[1]] },
+  });
+  assert.equal(remapOp(copy, { [STACK]: C2 }), copy);
+  const row = { key: 'm-7', read: ['c', 'id'], caller: A };
+  const item: EditOp = {
+    op: 'addItemClass',
+    id: C,
+    path: [],
+    className: 'pricing__text--m-7',
+    row,
+  };
+  assert.deepEqual(remapOp(item, { [A]: B }), { ...item, row: { ...row, caller: B } });
+  assert.equal(remapOp(item, { [STACK]: C2 }), item);
 });

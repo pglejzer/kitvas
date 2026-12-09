@@ -56,6 +56,7 @@ function told(thing: string, root: [number, number], held: [number, number]): vo
     reach,
     thing,
     held: { width: held[0], height: held[1] },
+    ground: null,
   };
   window.dispatchEvent(Object.assign(new Event('message'), { origin: 'null', source, data }));
 }

@@ -175,6 +175,32 @@ test('a home keeps the whitespace its element left with; one that is not whitesp
   }
 });
 
+test('a detached copy keeps the element it came from and its literals; one that does not read is left off', () => {
+  const thing = { name: 'Badge1', x: 0, y: 0, box: 96, card: 1280, channel: CHANNEL };
+  const origin = {
+    id: 'sections/roster/RosterRow:li/Badge',
+    reads: [
+      { element: 0, slot: 'size', expression: 'dense ? 24 : 32', value: 24 },
+      { element: 0, slot: 1, expression: 'member.role', value: 'Lead' },
+      { element: 1, slot: 'away', expression: 'member.away', value: null },
+    ],
+  };
+  assert.deepEqual(boardData(JSON.stringify([{ ...thing, origin }]))[0]?.thing.origin, origin);
+  const read = origin.reads[0];
+  for (const bad of [
+    { reads: [] },
+    { id: 7, reads: [] },
+    { ...origin, reads: 'x' },
+    { ...origin, reads: [{ ...read, element: -1 }] },
+    { ...origin, reads: [{ ...read, slot: true }] },
+    { ...origin, reads: [{ ...read, expression: 1 }] },
+    { ...origin, reads: [{ ...read, value: {} }] },
+  ]) {
+    const placed = boardData(JSON.stringify([{ ...thing, origin: bad }]))[0];
+    assert.equal(placed?.thing.origin, undefined, JSON.stringify(bad));
+  }
+});
+
 test("a home keeps the names its page's kit import held; names that do not read are left off", () => {
   const thing = { name: 'Select1', x: 0, y: 0, box: 96, card: 1280, channel: CHANNEL };
   const home = { anchor: 'sections/Tools:section/Text', place: 'after' };

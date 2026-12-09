@@ -58,13 +58,20 @@ export function sourceOf(event: StreamEvent): SourceEvent | undefined {
 export function buildOf(event: StreamEvent): BuildEvent | undefined {
   const data = dataOf(event, 'build');
   if (!data) return undefined;
-  const { slug, version, state, ms, script } = data;
+  const { slug, version, state, ms, script, reason } = data;
   if (typeof slug !== 'string' || !isVersion(version)) return undefined;
   if (state !== 'succeeded' && state !== 'failed') return undefined;
   if (typeof ms !== 'number' || !Number.isInteger(ms) || ms < 0) return undefined;
-  // The name of the build's draft script (ADR 0102); one that is not a name is left out.
-  const build: BuildEvent = { slug, version, state, ms };
-  return typeof script === 'string' && SCRIPT_NAME.test(script) ? { ...build, script } : build;
+  // The name of the build's draft script (ADR 0102) and a refusal's words; one of another kind is
+  // left out.
+  return {
+    slug,
+    version,
+    state,
+    ms,
+    ...(typeof script === 'string' && SCRIPT_NAME.test(script) ? { script } : {}),
+    ...(typeof reason === 'string' ? { reason } : {}),
+  };
 }
 
 /** The draft of a build or check that succeeded or failed; `undefined` for anything else. */

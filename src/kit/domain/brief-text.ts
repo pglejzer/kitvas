@@ -106,7 +106,16 @@ function measuredLines(part: BriefPart): string[] {
   });
 }
 
-function section(input: BriefInput, part: BriefPart, dir: string): string[] {
+const memberCount = (part: BriefPart): number =>
+  new Set(part.component.open.map((entry) => entry.name)).size;
+
+/**
+ * The Write line that ends a component's section: `done` counts the members of all sections so
+ * far.
+ */
+type Progress = { path: string; done: number; total: number };
+
+function section(input: BriefInput, part: BriefPart, dir: string, progress: Progress): string[] {
   const { component: one, values, issues, drawn } = part;
   const { package: name, version } = input.source;
   const file = `${slashes(input.packageDir)}/${one.file}`;
@@ -154,26 +163,31 @@ function section(input: BriefInput, part: BriefPart, dir: string): string[] {
   if (issues.length > 0) {
     lines.push('The last verify found:', '', ...issues.map((issue) => `- ${issue.message}`), '');
   }
+  lines.push(
+    `When this component is done, Write \`${progress.path}\` holding \`{"done":${progress.done},"total":${progress.total},"step":"${one.name}"}\`.`,
+    '',
+  );
   return lines;
 }
 
 export function briefText(input: BriefInput): string {
   const dir = slashes(input.dir);
   const names = input.parts.map((part) => part.component.name);
-  const total = input.parts.reduce(
-    (sum, part) => sum + new Set(part.component.open.map((entry) => entry.name)).size,
-    0,
-  );
-  const progress = `${dir}/briefs/progress-${input.n}.json`;
+  const total = input.parts.reduce((sum, part) => sum + memberCount(part), 0);
+  const path = `${dir}/briefs/progress-${input.n}.json`;
+  let done = 0;
+  const sections = input.parts.flatMap((part) => {
+    done += memberCount(part);
+    return section(input, part, dir, { path, done, total });
+  });
   return [
     `# Brief ${input.n}: fill the open members of ${names.join(', ')}`,
     '',
     'You write the behaviour and values files named below. Each exists. One still as the compiler left it (a behaviour file whose first line is `// SKELETON…`, a values file whose every member holds a `$fill` marker) you may Write whole; Read and Edit one with earlier work in it.',
     '',
-    ...input.parts.flatMap((part) => section(input, part, dir)),
+    ...sections,
     '## Rules',
     '',
-    `- After each member, Write \`${progress}\` holding \`{"done":<members written>,"total":${total},"step":"<member name>"}\`.`,
     ...RULES,
     ...(input.parts.some((part) => measuredLines(part).length > 0) ? [MEASURED_RULE] : []),
     '',

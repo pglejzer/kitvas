@@ -21,7 +21,11 @@
     <script>
       // As the JSX runtime records a kit component when it renders: the drawer renders on opening.
       const usage = new Map([
-        ['sections/Hero:Card', { id: 'sections/Hero:Card', component: 'Card', props: {} }],
+        ['sections/Hero:Card', {
+          id: 'sections/Hero:Card',
+          component: 'Card',
+          props: { onClick: null, tabIndex: 0, draggable: true, bogus: 'x', children: 'Team plan' },
+        }],
       ]);
       globalThis.__KITVAS_USAGE__ = usage;
       document.getElementById('open').addEventListener('click', () => {

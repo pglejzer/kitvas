@@ -70,3 +70,14 @@ test('the icon component must be in the kit', () => {
     [['icons.component', 'kitIssue.iconComponentMissing']],
   );
 });
+
+test('a kit with no component yet is read, and says only that it has none', () => {
+  assert.deepEqual(
+    issuesAfter((components, raw) => {
+      components.splice(0);
+      // An icon set drawn by a component the kit has not got yet is a problem of its own.
+      delete raw.icons;
+    }),
+    [['components', 'kitIssue.noComponents']],
+  );
+});

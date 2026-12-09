@@ -135,6 +135,8 @@ export const SKIN_CONTROLS = `
   color: var(--st-color-accent);
 }
 .k-added > .k-icon { width: 10px; height: 10px; }
+/* The same mark in the tone of what is wrong: the draft page shows an older build. */
+.k-added[data-tone="fix"] { background: var(--st-color-fix-soft); color: var(--st-color-fix); }
 /* A count beside a label. */
 .k-count {
   display: inline-grid;

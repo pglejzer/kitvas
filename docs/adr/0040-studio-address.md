@@ -1,6 +1,6 @@
 # 0040. A studio address people can keep
 
-Date: 2026-11-23. Status: accepted (owner decision, plan 9b). Supersedes the "per start" parts of ADR 0027 and the port choice of ADR 0022. Those files stay as they are.
+Date: 2026-11-23. Status: accepted, changed in part by ADR 0146. Supersedes the "per start" parts of ADR 0027 and the port choice of ADR 0022. Those files stay as they are.
 
 ## Context
 

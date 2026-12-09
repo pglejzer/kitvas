@@ -5,7 +5,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Env, propRows } from '../../../../../../client/studio/edit/props/groups/rows.ts';
 import { initialState } from '../../../../../../client/studio/edit/store.ts';
-import { STYLE_PROPERTIES, type StyleContext } from '../../../../../../src/edit/index.ts';
+import {
+  type EditOp,
+  STYLE_PROPERTIES,
+  type StyleContext,
+} from '../../../../../../src/edit/index.ts';
 import type { Inspect } from '../../../../../../src/studio/api/edit/edit-schemas.ts';
 import { standing } from '../../../../frame/fake-page.ts';
 
@@ -21,8 +25,15 @@ class Drawn {
     this.children.push(...nodes);
   };
   setAttribute = (): void => undefined;
-  addEventListener = (): void => undefined;
+  /** What each event the node hears runs. */
+  heard = new Map<string, () => void>();
+  addEventListener = (type: string, run: () => void): void => {
+    this.heard.set(type, run);
+  };
 }
+
+/** The node and every node inside it, in order. */
+const all = (node: Drawn): Drawn[] => [node, ...node.children.flatMap(all)];
 
 /** The page the rows are drawn on; it hands the editor no texts, so each shows as its key. */
 const PAGE = {
@@ -166,6 +177,26 @@ test('an open enum shows Custom…; a closed enum does not', () => {
     closed.flatMap(seen).some((one) => one.startsWith('props.custom')),
     false,
   );
+});
+
+test('a value chip under the pointer or the focus shows on the element, and leaving it takes it back', () => {
+  // Failed while a chip heard only its click: nothing was previewed.
+  const shown: (readonly EditOp[] | null)[] = [];
+  const env = { ...envAt(ANY), preview: (ops: readonly EditOp[] | null) => shown.push(ops) };
+  const chip = drawn(env)
+    .flatMap(all)
+    .find((node) => node.dataset.control === 'opt-sm');
+  assert.ok(chip);
+  for (const type of ['pointerenter', 'pointerleave', 'focus', 'blur']) chip.heard.get(type)?.();
+  const sizeSm = (ops: readonly EditOp[] | null | undefined): boolean => {
+    const op = ops?.length === 1 ? ops[0] : undefined;
+    return op?.op === 'setProp' && op.name === 'size' && op.value.value === 'sm';
+  };
+  assert.equal(shown.length, 4);
+  assert.ok(sizeSm(shown[0]));
+  assert.equal(shown[1], null);
+  assert.ok(sizeSm(shown[2]));
+  assert.equal(shown[3], null);
 });
 
 test('an element without a prop has no line at any width', () => {

@@ -130,6 +130,47 @@ test('a class added on focus marks the state as set by script', async (t) => {
   });
 });
 
+test('a class named by data-kv-focus-class stands while focus is inside: the original focus frame equals a copy that shows the look with :focus-within', async (t) => {
+  await inSession(t, async (session) => {
+    const dir = tempDir('kitvas-measure-');
+    const base = '.wrap { padding: 6px; } .wrap input { font: 14px/20px Arial, sans-serif; }';
+    const field = (attribute: string) =>
+      `<div class="wrap"${attribute}><input type="text" aria-label="Name"></div>`;
+    const original = join(dir, 'original.html');
+    writeFileSync(
+      original,
+      originalPage({
+        markup: field(' data-kv-focus-class="lit"'),
+        styles: [{ css: `${base}\n.wrap.lit { outline: 2px solid #b03030; }`, scope: undefined }],
+        base: `${pathToFileURL(dir).href}/`,
+        frame: '',
+        shell: undefined,
+      }),
+    );
+    const copy = writePage(
+      join(dir, 'copy.html'),
+      `${base}\n.wrap:focus-within { outline: 2px solid #b03030; }`,
+      `<div id="root">${field('')}</div>`,
+    );
+    const theirs = await measureOf(session, original);
+    const mine = await measureOf(session, copy);
+    const frame = (report: Measured, state: MeasureState) =>
+      report.frames.find((one) => one.state === state);
+    // At rest the class is absent: no ring on either side.
+    assert.deepEqual(frame(theirs, 'rest')?.outlines, frame(mine, 'rest')?.outlines);
+    const ring = frame(mine, 'focus')?.outlines.map((one) => one.value) ?? [];
+    assert.ok(
+      ring.some((value) => /^2px solid rgb\(176, 48, 48\)/.test(value)),
+      `the copy shows the ring: ${ring}`,
+    );
+    assert.deepEqual(frame(theirs, 'focus')?.outlines, frame(mine, 'focus')?.outlines);
+    assert.deepEqual(
+      [frame(theirs, 'focus')?.scripted, frame(mine, 'focus')?.scripted],
+      [true, false],
+    );
+  });
+});
+
 test('a field on the page marks no state as set by script', async (t) => {
   await inSession(t, async (session) => {
     const dir = tempDir('kitvas-measure-');

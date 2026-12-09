@@ -234,3 +234,27 @@ test('gaps are joined one a path, the fragment winning, and a gap now a componen
   assert.equal(merged.gaps, 3);
   assert.deepEqual(merged.added, ['Accordion']);
 });
+
+test("a component a fragment writes whole takes its gaps with it: the kit's gaps of it go, the fragment's stay", () => {
+  const kitJson: Json = {
+    components: [component('Picker'), component('Field')],
+    gaps: [
+      { path: 'Picker.menu', reason: 'missing' },
+      { path: 'Field.props.mask', reason: 'unsupported' },
+      { path: 'Picker.props.range', reason: 'unsupported' },
+      { path: 'PickerPanel', reason: 'missing' },
+    ],
+  };
+  const merged = mergeFragments(kitJson, [
+    fragment('pickers', {
+      components: [component('Picker')],
+      gaps: [{ path: 'Picker.props.range', reason: 'unverified' }],
+    }),
+  ]);
+  assert.deepEqual(merged.json.gaps, [
+    { path: 'Field.props.mask', reason: 'unsupported' },
+    { path: 'PickerPanel', reason: 'missing' },
+    { path: 'Picker.props.range', reason: 'unverified' },
+  ]);
+  assert.deepEqual(merged.replaced, ['Picker']);
+});

@@ -10,6 +10,7 @@ import { readSites } from '../../src/render/domain/sites.ts';
 import type { BundleInput } from '../../src/render/index.ts';
 import { PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { JSX_RUNTIME, REFRESH_PROLOGUE } from '../helpers/draft/render.ts';
+import { tempDir } from '../helpers/tmp.ts';
 import { FakeDocument } from './helpers/fake-dom.ts';
 import { at } from './helpers/json.ts';
 import { tempProject, writeFile } from './helpers/temp-project.ts';
@@ -152,7 +153,7 @@ test('without a project, or in a project without React, React is the copy kitvas
 
 test('a build in a folder reached through a link names its entry as in any other folder', async () => {
   const project = tempProject([]);
-  const linked = `${project}-link`;
+  const linked = join(tempDir(), 'link');
   symlinkSync(project, linked, process.platform === 'win32' ? 'junction' : 'dir');
   const { bundler, close } = tools();
   try {

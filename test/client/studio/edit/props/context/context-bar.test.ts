@@ -34,11 +34,16 @@ test('the switch is left out for several elements, a Tailwind draft or one item'
   assert.equal(scopeOf({ views: 1, count: 1, format: 'scss', list: literal }), null);
 });
 
-test('the switch is left out for a list that is not a literal array or no list', () => {
+test('the switch is left out for a list that is not a literal array, or a list not read', () => {
   const prop: Inspect['list'] = { kind: 'prop', count: null, reason: 'list-not-literal' };
   assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: prop }), null);
-  assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: null }), null);
   assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: undefined }), null);
+});
+
+test('an element in no list of its file shows the switch when the page draws it more than once', () => {
+  assert.equal(scopeOf({ views: 1, count: 3, format: 'scss', list: null }), 3);
+  assert.equal(scopeOf({ views: 1, count: 1, format: 'scss', list: null }), null);
+  assert.equal(scopeOf({ views: 1, count: 0, format: 'scss', list: null }), null);
 });
 
 const frameOf = (name: string, width: number): Frame => ({
@@ -138,6 +143,26 @@ test('edits go to every width from the phone card, and from 768 up from the tabl
   list.setEdit(tablet);
   assert.equal(store.get().context.width, 768);
   assert.equal(previews.at(-1), 768, 'previews go to the cards from 768 up');
+});
+
+test('an element of a thing on the board edits every width, whatever card the thing was taken at', () => {
+  const { store, list, previews } = setup();
+  const thing = frameOf('w', 1064);
+  list.add(thing, 'Price table');
+  list.setEdit(thing);
+  assert.equal(store.get().context.width, null);
+  assert.equal(previews.at(-1), null);
+});
+
+test('"All widths, Default" keeps a thing on the board the edit card', () => {
+  const { ctx, store, list } = setup();
+  const thing = frameOf('w', 1064);
+  list.add(thing, 'Price table');
+  list.setEdit(thing);
+  store.set({ context: { ...store.get().context, state: 'hover' } });
+  showBase(ctx);
+  assert.equal(list.edit(), thing);
+  assert.deepEqual(store.get().context, { width: null, state: null, option: null });
 });
 
 test("the kit's breakpoints come with the element's inspect answer", () => {

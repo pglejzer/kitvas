@@ -44,7 +44,10 @@ const structureOf = (elements: StructureEntry[]): Structure => ({
 });
 
 test('the frame hears of each element what a drag needs, and nothing of its source', () => {
-  const structure = structureOf([entry(`${S}/Text`), entry(S, { root: 'section', mixed: true })]);
+  const structure = structureOf([
+    entry(`${S}/Text`),
+    entry(S, { root: 'section', mixed: true, returned: true }),
+  ]);
   assert.deepEqual(frameEntries(structure), [
     {
       id: `${S}/Text`,
@@ -55,6 +58,7 @@ test('the frame hears of each element what a drag needs, and nothing of its sour
       mixed: false,
       interactive: false,
       root: null,
+      returned: false,
     },
     {
       id: S,
@@ -65,6 +69,7 @@ test('the frame hears of each element what a drag needs, and nothing of its sour
       mixed: true,
       interactive: false,
       root: 'section',
+      returned: true,
     },
   ]);
 });

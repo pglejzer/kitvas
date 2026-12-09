@@ -33,7 +33,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0024](0024-studio-events-and-jobs.md) | Studio events and jobs | 2026-11-22 | accepted |
 | [0025](0025-shared-browser.md) | One shared browser for check jobs | 2026-11-22 | accepted |
 | [0026](0026-studio-inbox.md) | The studio inbox | 2026-11-22 | accepted |
-| [0027](0027-page-access.md) | Pages open only from a one-time link | 2026-11-22 | accepted (owner decision after `docs/security.md`) |
+| [0027](0027-page-access.md) | Pages open only from a one-time link | 2026-11-22 | accepted, changed in part by ADR 0146 |
 | [0028](0028-inbox-take-is-a-write.md) | Taking notes from the inbox is a POST | 2026-11-22 | accepted |
 | [0029](0029-kit-catalog.md) | Rendered examples on the kit page | 2026-11-23 | accepted |
 | [0030](0030-project-kits.md) | Project kits and the `npm` and `repo` sources | 2026-11-23 | accepted, changed in part by ADR 0094 |
@@ -46,7 +46,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0037](0037-look-check.md) | The look check | 2026-11-23 | accepted |
 | [0038](0038-figma-and-mcp-through-the-persons-servers.md) | Figma and other MCPs only through the person's own servers | 2026-11-23 | accepted |
 | [0039](0039-no-any-from-library-types.md) | No `any` from library types | 2026-11-23 | accepted |
-| [0040](0040-studio-address.md) | A studio address people can keep | 2026-11-23 | accepted (owner decision, plan 9b) |
+| [0040](0040-studio-address.md) | A studio address people can keep | 2026-11-23 | accepted, changed in part by ADR 0146 |
 | [0041](0041-reading-and-copying-other-tools.md) | Reading and copying other tools | 2026-11-23 | accepted, changed in part by ADR 0089 |
 | [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted (owner decision, plan 10) |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
@@ -78,7 +78,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0069](0069-click-takes-the-row.md) | A click in a list takes the row first | 2026-11-25 | accepted |
 | [0070](0070-shorthand-write.md) | A shorthand is read as a source and written in place | 2026-11-25 | accepted |
 | [0071](0071-hook-data-folder.md) | The session hook reads its data folder from its environment | 2026-11-25 | accepted |
-| [0072](0072-one-list-item-style.md) | One list item's style | 2026-11-25 | accepted |
+| [0072](0072-one-list-item-style.md) | One list item's style | 2026-11-25 | accepted, changed in part by ADR 0145 |
 | [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0074 |
 | [0074](0074-tablet-width-in-every-check.md) | The tablet width in every check | 2026-11-25 | accepted |
 | [0075](0075-insert-pane-previews.md) | Previews in the Insert pane are screenshots made once per kit change | 2026-11-25 | accepted |
@@ -102,7 +102,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
-| [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted |
+| [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted, changed in part by ADR 0148 |
 | [0097](0097-handoff-into-a-new-project.md) | A hand-off into a new project: the stack's own generator, found at run time | 2026-11-28 | accepted |
 | [0098](0098-the-board-around-the-page.md) | The board around the page: each thing a frame of its own | 2026-11-28 | accepted, changed in part by ADR 0104 |
 | [0099](0099-moving-around-and-arranging-the-board.md) | Moving around and arranging the board | 2026-11-28 | accepted |
@@ -149,3 +149,9 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0142](0142-a-compiled-kits-page-takes-the-systems-fonts-when-the-theme-names-none.md) | A compiled kit's page takes the system's fonts when the theme names none | 2026-12-07 | accepted |
 | [0143](0143-the-clis-entry-is-in-scripts-not-bin.md) | The CLI's entry is in scripts/, not bin/ | 2026-12-07 | accepted |
 | [0144](0144-init-chooses-no-kit.md) | init chooses no kit | 2026-12-07 | accepted |
+| [0145](0145-a-list-row-part-leaves-as-a-detached-copy.md) | A part of a list row leaves as a detached copy, and its row comes from the page | 2026-12-08 | accepted |
+| [0146](0146-the-one-time-link-has-no-time-limit.md) | The one-time link has no time limit | 2026-12-08 | accepted (owner decision) |
+| [0147](0147-a-board-thing-is-its-element-alone.md) | A board thing is its element alone | 2026-12-08 | accepted, changed in part by ADR 0150 |
+| [0148](0148-state-contrast-follows-the-control-s-own-component.md) | State contrast follows the control's own component | 2026-12-08 | accepted |
+| [0149](0149-a-board-thing-stands-on-the-ground-it-stood-on.md) | A board thing stands on the ground it stood on | 2026-12-08 | accepted (owner decision) |
+| [0150](0150-an-element-is-carried-with-what-its-parent-gave-it.md) | An element is carried with what its parent gave it | 2026-12-09 | accepted (owner decision) |

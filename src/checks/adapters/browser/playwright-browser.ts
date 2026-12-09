@@ -139,18 +139,34 @@ async function runAxe(tags: string[]): Promise<AxeRead> {
 
 /**
  * Runs in the page: what the JSX runtime recorded, and whether this is still the page the facts
- * walk read (a use may have left it for another).
+ * walk read (a use may have left it for another). A record whose element is on the page gets
+ * `rest`: the record's props that element takes, by the browser's own property names (a component
+ * that passes its rest props on puts its id on the element they reach).
  */
 function readUsage(): { walked: boolean; records: unknown[] } {
   const scope = globalThis as {
-    __KITVAS_USAGE__?: Map<string, unknown>;
+    __KITVAS_USAGE__?: Map<string, { id: string; props: Record<string, unknown> }>;
     __KITVAS_TOOLS__?: unknown;
   };
   const store = scope.__KITVAS_USAGE__;
-  return {
-    walked: scope.__KITVAS_TOOLS__ !== undefined,
-    records: store ? [...store.values()] : [],
-  };
+  const elements = new Map<string | null, Element>();
+  for (const element of document.querySelectorAll('[data-ks]')) {
+    elements.set(element.getAttribute('data-ks'), element);
+  }
+  const records = [...(store?.values() ?? [])].map((record) => {
+    const element = elements.get(record.id);
+    if (element === undefined) return record;
+    const taken = new Set<string>();
+    for (const key in element) taken.add(key.toLowerCase());
+    // Children are the element's content, never a property a prop sets: a component must list them.
+    return {
+      ...record,
+      rest: Object.keys(record.props).filter(
+        (name) => name !== 'children' && taken.has(name.toLowerCase()),
+      ),
+    };
+  });
+  return { walked: scope.__KITVAS_TOOLS__ !== undefined, records };
 }
 
 /** Runs in the page. */
@@ -331,7 +347,14 @@ function createSession(
         // The uses draw what only a control shows (a drawer, a view), so the usage is read again
         // after them; a use that left the page leaves the first read, the draft's.
         const used = await page.evaluate(readUsage).catch(() => null);
-        if (used?.walked === true) report.usage = used.records as UsageRecord[];
+        if (used?.walked === true) {
+          // A record whose element a press took away keeps the `rest` of the first read.
+          const before = new Map(report.usage.map((record) => [record.id, record.rest]));
+          report.usage = (used.records as UsageRecord[]).map((record) => {
+            const rest = record.rest ?? before.get(record.id);
+            return rest === undefined ? record : { ...record, rest };
+          });
+        }
         // After deep: the craft pass draws clones over the page and takes them away again.
         if (passes.includes('craft')) {
           const subject = await boardSubject(page);

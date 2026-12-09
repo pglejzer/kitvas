@@ -126,7 +126,8 @@ export function startFrame(input: FrameInput): void {
   });
   const marks = createMarks();
   const motion = createMotion();
-  const preview = createPreview();
+  // A previewed prop draws the page again as it is shown (`shown` is made below, called later).
+  const preview = createPreview(() => mounted.render(shown.current(), choices.get()));
   // Edit mode stays off, with no listener on the page, until the studio turns it on.
   const edit = createEdit({ channel, post, preview });
   // Stage 4c (plan 16): live measurements, the accessibility card and the note pins.
@@ -282,7 +283,9 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'swap') swap.ask(message.live, message.script);
     else if (message.type === 'only') {
       const { request, ids, item } = message;
-      post({ kitvas: 1, channel, type: 'only-box', request, box: only.show(ids, item) });
+      const alone = only.show(ids, item);
+      const answer = { request, box: alone?.box ?? null, ground: alone?.ground ?? null };
+      post({ kitvas: 1, channel, type: 'only-box', ...answer });
     } else if (isLiveStudio(message)) {
       if (message.type === 'force') {
         const { ids, state } = message;
