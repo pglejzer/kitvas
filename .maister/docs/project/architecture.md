@@ -15,7 +15,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### The plugin surface
 
 - **Location**: `.claude-plugin/`, `skills/`, `agents/`, `reference/`, `hooks/`
-- **Purpose**: 7 skills (compose, craft, edit, handoff, kit, learn, rework), 7 agents (fitter, learner, maker, patcher, scout, sketcher, tailor), the rules they follow, and a SessionStart hook that installs dependencies.
+- **Purpose**: 7 skills (compose, craft, edit, handoff, kit, learn, rework), 8 agents (critic, fitter, learner, maker, patcher, scout, sketcher, tailor), the rules they follow, and a SessionStart hook that installs dependencies.
 
 ### The command line
 

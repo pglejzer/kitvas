@@ -9,6 +9,7 @@ import { listFiles } from '../helpers/architecture.ts';
 
 /** Characters of each rules file, with line endings counted as one. Set on 2026-12-01. */
 const BUDGETS: Record<string, number> = {
+  'agents/critic.md': 1076,
   'agents/fitter.md': 2880,
   'agents/learner.md': 3917,
   'agents/maker.md': 4215,
@@ -22,6 +23,7 @@ const BUDGETS: Record<string, number> = {
   'reference/compose.md': 10484,
   'reference/controls.md': 8699,
   'reference/craft.md': 9185,
+  'reference/critic.md': 1600,
   'reference/findings.md': 9530,
   'reference/handoff-code.md': 9949,
   'reference/handoff-figma.md': 5791,
@@ -36,7 +38,8 @@ const BUDGETS: Record<string, number> = {
   'reference/write-kit-code.md': 12448,
   'reference/write-kit-images.md': 1987,
   'reference/write-kit.md': 7822,
-  'skills/compose/SKILL.md': 14119,
+  'skills/compose/SKILL.md': 14381,
+  'skills/compose/critic.md': 2781,
   'skills/compose/kit-lacks.md': 1864,
   'skills/craft/SKILL.md': 18266,
   'skills/edit/SKILL.md': 7615,
@@ -47,7 +50,7 @@ const BUDGETS: Record<string, number> = {
   'skills/learn/SKILL.md': 13009,
   'skills/learn/compiled.md': 4941,
   'skills/learn/written.md': 5558,
-  'skills/rework/SKILL.md': 16367,
+  'skills/rework/SKILL.md': 16570,
 };
 
 const RULES = /^(reference\/[^/]+\.md|skills\/[^/]+\/[^/]+\.md|agents\/[^/]+\.md)$/;

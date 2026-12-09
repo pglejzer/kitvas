@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Critic:** After the first version of a page, kitvas asks whether a fresh pair of eyes should look at it. The critic sees only the finished page in every state and at both widths, and your brief, then lists up to ten notes on hierarchy, readability, consistency, interactions, fit to the brief and a generic look. You pick which notes to fix, and you can keep "always" or "never" as a project choice.
+
 ## [1.3.1] - 2026-12-09
 
 ### Added

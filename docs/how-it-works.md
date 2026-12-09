@@ -101,6 +101,7 @@ Claude Code runs the skills and the commands. The plugin's agents only write fil
 | `kitvas:tailor`   | A kit from a Figma file, a website scan, screenshots or a project's code in any technology |
 | `kitvas:sketcher` | Three sketches of a component, icon or logo for craft       |
 | `kitvas:scout`    | A research note from the public web                         |
+| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief only |
 | `kitvas:fitter`   | A finished draft in your project's own technology, and a report |
 
 Commands appear in these docs as `kitvas <command>`. That is shorthand, explained in [Commands](commands.md).
