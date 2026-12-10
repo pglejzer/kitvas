@@ -1,9 +1,8 @@
 // states.json: the named states of a prototype (filled, empty, loading, error…).
 
-import { type Issue, type Zod, z } from '../../shared/index.ts';
+import { type Issue, STATE_ID, type Zod, z } from '../../shared/index.ts';
 
-// At most 63 characters, the longest the studio's frame channel takes (client/channel).
-const stateId = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
+const stateId = z.string().regex(STATE_ID);
 
 export const StatesSchema = z.strictObject({
   schemaVersion: z.literal(1),

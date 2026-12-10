@@ -15,6 +15,9 @@ export const catalogDir = (cwd: string, kitId: string): string =>
   join(workspaceDir(cwd), 'cache', 'catalog', kitId);
 /** Where an installed package is bundled for a reference run: `.kitvas/cache/reference`. */
 export const referenceDir = (cwd: string): string => join(workspaceDir(cwd), 'cache', 'reference');
+/** Where a new project's starter files wait while its generator runs: `.kitvas/cache/handoff-aside`. */
+export const handoffAsideDir = (cwd: string): string =>
+  join(workspaceDir(cwd), 'cache', 'handoff-aside');
 
 export type DataDirInput = { flag?: string | undefined; env?: string | undefined; home: string };
 

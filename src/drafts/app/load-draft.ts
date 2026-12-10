@@ -8,6 +8,8 @@ export type DraftListItem = {
   slug: string;
   title: string | null;
   kit: string | null;
+  /** `null` when the draft cannot be read. */
+  kind: Draft['kind'] | null;
   /** Latest version, 0 when the draft cannot be read. */
   version: number;
   valid: boolean;
@@ -28,12 +30,13 @@ export function listDrafts(store: DraftStore): DraftListItem[] {
         slug,
         title: draft.title,
         kit: draft.kit.id,
+        kind: draft.kind,
         version: latestVersion(draft),
         valid: true,
       };
     } catch (error) {
       if (!(error instanceof KitvasError)) throw error;
-      return { slug, title: null, kit: null, version: 0, valid: false };
+      return { slug, title: null, kit: null, kind: null, version: 0, valid: false };
     }
   });
 }

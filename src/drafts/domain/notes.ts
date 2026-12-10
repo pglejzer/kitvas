@@ -10,14 +10,15 @@ export const MAX_NOTE_TEXT = 2_000;
 export const MAX_NOTES = 500;
 
 /** Copy of `ELEMENT_ID` in `src/edit/domain/ops.ts`: this module cannot import the edit module. */
-const ELEMENT = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*:[A-Za-z0-9_.$-]+(?:\/[A-Za-z0-9_.$-]+)*$/;
+export const ELEMENT_PATTERN =
+  /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*:[A-Za-z0-9_.$-]+(?:\/[A-Za-z0-9_.$-]+)*$/;
 
 export const NOTE_FOR = ['me', 'claude'] as const;
 
 export const DraftNoteSchema = z.strictObject({
   id: z.uuid(),
   /** The element as it was named on `version`; `null` for a note on the whole draft. */
-  element: z.string().max(200).regex(ELEMENT).nullable(),
+  element: z.string().max(200).regex(ELEMENT_PATTERN).nullable(),
   text: z.string().trim().min(1).max(MAX_NOTE_TEXT),
   for: z.enum(NOTE_FOR),
   /** The version it was made or last moved on. */

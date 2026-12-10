@@ -100,7 +100,7 @@ test('list, show and version', async () => {
   assert.equal(h.out.at(-1), 'Draft "shop" is now at version 2.');
   await h.run('draft', 'list', '--json');
   assert.deepEqual(h.data<{ drafts: unknown }>().drafts, [
-    { slug: 'shop', title: 'Bike shop', kit: 'tiny', version: 2, valid: true },
+    { slug: 'shop', title: 'Bike shop', kit: 'tiny', kind: 'screen', version: 2, valid: true },
   ]);
   await h.run('draft', 'list');
   assert.equal(h.out.at(-1), 'shop  Bike shop  version 2');

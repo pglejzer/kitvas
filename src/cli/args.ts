@@ -88,12 +88,22 @@ export type Flags = {
   root: string | undefined;
   /** `handoff target --new`: the folder is for a new project. */
   new: boolean;
+  /** `handoff target --aside`: the starter files of a new repository's clone wait aside (ADR 0152). */
+  aside: boolean;
+  /** `handoff target --back`: the files aside come back into their folder. */
+  back: boolean;
   /** `handoff brief --fresh <words>`: the project is made by this hand-off; the words name its stack. */
   fresh: string | undefined;
   /** `handoff env --only a,b`: the programs to ask for. `kit verify --only Button,Card`: the components the browser steps run for. */
   only: string | undefined;
   /** `kit compile|brief --names Button,Card`: only these components. */
   names: string | undefined;
+  /** `link <slug> --list`: the draft's links. */
+  list: boolean;
+  /** `link <slug> <element> --remove`: take the element's link away. */
+  remove: boolean;
+  /** `flow new --start <slug>`: the draft the flow starts at. */
+  start: string | undefined;
 };
 
 export type ParsedArgs = {
@@ -156,9 +166,14 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         current: { type: 'string' },
         root: { type: 'string' },
         new: { type: 'boolean' },
+        aside: { type: 'boolean' },
+        back: { type: 'boolean' },
         fresh: { type: 'string' },
         only: { type: 'string' },
         names: { type: 'string' },
+        list: { type: 'boolean' },
+        remove: { type: 'boolean' },
+        start: { type: 'string' },
       },
     });
     const [command, ...rest] = positionals;
@@ -211,9 +226,14 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         current: values.current,
         root: values.root,
         new: values.new === true,
+        aside: values.aside === true,
+        back: values.back === true,
         fresh: values.fresh,
         only: values.only,
         names: values.names,
+        list: values.list === true,
+        remove: values.remove === true,
+        start: values.start,
       },
     };
   } catch (cause) {
