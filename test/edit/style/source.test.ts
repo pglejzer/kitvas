@@ -411,8 +411,10 @@ test('tokenGroupsOf groups tokens by their path without the last part', () => {
   assert.deepEqual([...(baseGroups.dimension?.space ?? [])].sort(), [
     '10',
     '12',
+    '128',
     '14',
     '16',
+    '160',
     '2',
     '24',
     '32',
@@ -423,7 +425,7 @@ test('tokenGroupsOf groups tokens by their path without the last part', () => {
     '8',
     '96',
   ]);
-  assert.deepEqual(baseGroups.fontWeight, { fontWeight: ['regular', 'medium', 'bold'] });
+  assert.deepEqual(baseGroups.fontWeight, { fontWeight: ['regular', 'medium', 'bold', 'heavy'] });
 });
 
 test('a kitvas UI Stack sets direction, wrap, justify and align by its props (plan 15)', () => {

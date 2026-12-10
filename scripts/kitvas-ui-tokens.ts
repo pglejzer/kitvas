@@ -52,9 +52,25 @@ export const DARK_THEMES: readonly string[] = THEME_TABLE.filter(
  * can be built on the kit. They are not the studio's. A colour is never added here.
  */
 export const ADDED = {
-  space: { '48': '48px', '64': '64px', '96': '96px' },
-  'font-size': { '3xl': '32px', '4xl': '40px', '5xl': '48px' },
-  size: { controlMd: '36px', controlLg: '44px', measure: '448px', dialog: '640px', page: '1200px' },
+  space: { '48': '48px', '64': '64px', '96': '96px', '128': '128px', '160': '160px' },
+  radius: { xl: '24px', '2xl': '40px' },
+  'font-size': {
+    '3xl': '32px',
+    '4xl': '40px',
+    '5xl': '48px',
+    '6xl': '64px',
+    '7xl': '80px',
+  },
+  'font-weight': { heavy: '700' },
+  'line-height': { display: '1.05' },
+  size: {
+    controlMd: '36px',
+    controlLg: '44px',
+    controlXl: '56px',
+    measure: '448px',
+    dialog: '640px',
+    page: '1200px',
+  },
 } as const satisfies Record<string, Record<string, string>>;
 
 /** The token type of each scale group of the studio. */
@@ -151,6 +167,46 @@ function scaleSheet(): Sheet {
     sheet[camel(group)] = { type, tokens };
   }
   return sheet;
+}
+
+/**
+ * The layers of a CSS shadow text as shadow token values. A layer drawn in a custom property (the
+ * 1 px ring) is left out: the kit draws edges with borders.
+ */
+function shadowLayers(text: string): unknown[] {
+  const layers: unknown[] = [];
+  for (const layer of text.split(/,(?![^(]*\))/)) {
+    const match =
+      /^\s*(-?[\d.]+)(?:px)?\s+(-?[\d.]+)(?:px)?\s+(-?[\d.]+)(?:px)?\s+rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)\s*$/.exec(
+        layer,
+      );
+    if (match === null) {
+      if (layer.includes('var(')) continue;
+      throw new Error(`not a shadow layer: ${layer}`);
+    }
+    const [x = 0, y = 0, blur = 0, r = 0, g = 0, b = 0, alpha = 1] = match.slice(1).map(Number);
+    const px = (value: number): unknown => ({ value, unit: 'px' });
+    layers.push({
+      color: {
+        colorSpace: 'srgb',
+        components: [r, g, b].map((channel) => round(channel / 255)),
+        alpha: round(alpha),
+      },
+      offsetX: px(x),
+      offsetY: px(y),
+      blur: px(blur),
+      spread: px(0),
+    });
+  }
+  return layers;
+}
+
+/** The studio's elevation of a theme as public tokens. */
+function shadowSheet(theme: Theme): Sheet {
+  const { pop, frame } = THEME_SHADOWS[theme];
+  return {
+    shadow: { type: 'shadow', tokens: { pop: shadowLayers(pop), frame: shadowLayers(frame) } },
+  };
 }
 
 /** A sheet as the JSON tree of a token file. */
@@ -283,6 +339,7 @@ export function kitvasUiFiles(): GeneratedFile[] {
   const scales = scaleSheet();
   const sheetOf = (entry: (typeof THEME_TABLE)[number]): Sheet => ({
     ...colorSheet(entry.theme, entry.accent),
+    ...shadowSheet(entry.theme),
     ...scales,
   });
   const [first, ...rest] = THEME_TABLE;

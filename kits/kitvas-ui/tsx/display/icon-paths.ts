@@ -49,6 +49,9 @@ export const ICON_SHAPES = {
   'compare': [
     { tag: 'path', d: 'M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13' },
   ],
+  'play': [
+    { tag: 'path', d: 'M5 3l8 5-8 5z' },
+  ],
   'keyboard': [
     { tag: 'rect', x: 1.5, y: 4, width: 13, height: 8, rx: 1.5 },
     { tag: 'path', d: 'M4 6.6h.2M6.6 6.6h.2M9.2 6.6h.2M11.8 6.6h.2M5 9.5h6' },
@@ -63,6 +66,9 @@ export const ICON_SHAPES = {
   'insert': [
     { tag: 'rect', x: 2.5, y: 2.5, width: 11, height: 11, rx: 2.5 },
     { tag: 'path', d: 'M8 5.5v5M5.5 8h5' },
+  ],
+  'file': [
+    { tag: 'path', d: 'M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5' },
   ],
   'why': [
     { tag: 'path', d: 'M3 3h10v8H7l-3 2.5V11H3z' },
@@ -356,9 +362,6 @@ export const ICON_SHAPES = {
   'building': [
     { tag: 'path', d: 'M3.5 14V2.5h9V14M2 14h12M6 5.2h.2M9.8 5.2h.2M6 8h.2M9.8 8h.2M7 14v-3h2v3' },
   ],
-  'file': [
-    { tag: 'path', d: 'M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5' },
-  ],
   'folder': [
     { tag: 'path', d: 'M2 4.5a1 1 0 011-1h3.2l1.5 1.7H13a1 1 0 011 1v6.3a1 1 0 01-1 1H3a1 1 0 01-1-1z' },
   ],
@@ -393,9 +396,6 @@ export const ICON_SHAPES = {
   ],
   'zap': [
     { tag: 'path', d: 'M9 1.8L3.5 9H8l-1 5.2L12.5 7H8z' },
-  ],
-  'play': [
-    { tag: 'path', d: 'M5 3l8 5-8 5z' },
   ],
   'pause': [
     { tag: 'rect', x: 4, y: 3, width: 2.6, height: 10, rx: 0.6 },
