@@ -9,6 +9,7 @@ import { SKIN_EDITOR_NAVIGATION } from './canvas/navigation.ts';
 import { SKIN_EDITOR_OPTIONS } from './canvas/options.ts';
 import { SKIN_EDITOR_SELTOOLS } from './canvas/seltools.ts';
 import { SKIN_EDITOR_STAGE } from './canvas/stage.ts';
+import { SKIN_EDITOR_DRAFTS } from './left/drafts.ts';
 import { SKIN_EDITOR_INSERT } from './left/insert.ts';
 import { SKIN_EDITOR_LAYERS } from './left/layers.ts';
 import { SKIN_EDITOR_NOTES } from './left/notes.ts';
@@ -39,6 +40,7 @@ export const EDITOR_PARTS = {
   'board-tools': SKIN_EDITOR_BOARD_TOOLS,
   navigation: SKIN_EDITOR_NAVIGATION,
   carry: SKIN_EDITOR_CARRY,
+  drafts: SKIN_EDITOR_DRAFTS,
   layers: SKIN_EDITOR_LAYERS,
   versions: SKIN_EDITOR_VERSIONS,
   insert: SKIN_EDITOR_INSERT,

@@ -4,8 +4,7 @@
 // and calls them. Every change tells the draft's pages with a `requests` event. The bar of every
 // page reads the listening session alone (`listening`) and hears its `listening` event.
 
-import { SLUG } from '../../../drafts/index.ts';
-import { z } from '../../../shared/index.ts';
+import { SLUG, z } from '../../../shared/index.ts';
 import { RequestError } from '../../http/problem.ts';
 import { type ApiRoute, apiRoute } from '../../http/router.ts';
 import { newRequestProblems, refuseProblems } from '../../requests/request-checks.ts';

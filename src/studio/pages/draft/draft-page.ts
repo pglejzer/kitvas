@@ -36,6 +36,7 @@ import {
   versionStatus,
 } from '../../views/status.ts';
 import { addedNote } from '../added-mark.ts';
+import { draftRows, draftsPane } from '../editor/drafts-pane.ts';
 import { editMenu, editTexts } from '../editor/edit-panel.ts';
 import { editBlock, editorBar } from '../editor/editor-bar.ts';
 import { grip, leftSide, lockedNote, rail, rightSide } from '../editor/editor-side.ts';
@@ -268,6 +269,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),
     checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
+    drafts: draftsPane(t, draftRows(deps.drafts), slug),
     sketches: craftPick(t, draft),
     timeline: info.built && compare === null,
   };

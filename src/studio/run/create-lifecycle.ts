@@ -117,6 +117,8 @@ export type ServeInput = {
   edit?: EditDeps;
   /** The live loop's watch and warm build. */
   live?: LiveTools;
+  /** The project's flows and the watch that tells the pages a links or flows file changed. */
+  flows?: ServeDeps['flows'];
   /** Image uploads (stage 4c). */
   imageStore?: ImageStore;
   /** `kitvas doctor` for the Doctor page. */
@@ -141,6 +143,7 @@ export function serveProject(input: ServeInput): Promise<StudioState> {
     ...(input.browser ? { browser: input.browser } : {}),
     ...(input.edit ? { edit: input.edit } : {}),
     ...(input.live ? { live: input.live } : {}),
+    ...(input.flows ? { flows: input.flows } : {}),
     ...(input.imageStore ? { imageStore: input.imageStore } : {}),
     ...(input.doctor ? { doctor: input.doctor } : {}),
     ...(input.outdated ? { outdated: input.outdated } : {}),

@@ -69,7 +69,9 @@ test('the API needs the token; errors are problem details with the same headers'
     assert.equal(ok.status, 200);
     assert.equal(ok.headers['cache-control'], 'no-store');
     assert.deepEqual(JSON.parse(ok.text), {
-      items: [{ slug: 'shop', title: 'Shop', kit: 'tiny', version: 1, valid: true }],
+      items: [
+        { slug: 'shop', title: 'Shop', kit: 'tiny', kind: 'screen', version: 1, valid: true },
+      ],
       nextCursor: null,
     });
   } finally {
@@ -316,7 +318,7 @@ test('status and the generated OpenAPI document', async () => {
       (await call(studio.port, { path: '/api/v1/status', headers })).text,
     ) as { name: string; version: string; framePort: number };
     assert.equal(status.name, 'kitvas');
-    assert.equal(status.version, '1.3.1');
+    assert.equal(status.version, '1.4.0');
     assert.equal(status.framePort, studio.framePort);
     const answer = await call(studio.port, { path: '/api/v1/openapi.json', headers });
     const doc = JSON.parse(answer.text) as { paths: Record<string, unknown> };
@@ -333,6 +335,7 @@ test('status and the generated OpenAPI document', async () => {
       '/api/v1/drafts/{slug}/images/{file}',
       '/api/v1/drafts/{slug}/inspect',
       '/api/v1/drafts/{slug}/kit-lens',
+      '/api/v1/drafts/{slug}/links',
       '/api/v1/drafts/{slug}/notes',
       '/api/v1/drafts/{slug}/notes/{id}',
       '/api/v1/drafts/{slug}/notes/{id}/delete',
@@ -353,6 +356,7 @@ test('status and the generated OpenAPI document', async () => {
       '/api/v1/drafts/{slug}/waivers/withdraw',
       '/api/v1/drafts/{slug}/why',
       '/api/v1/events',
+      '/api/v1/flows',
       '/api/v1/inbox',
       '/api/v1/inbox/take',
       '/api/v1/jobs',

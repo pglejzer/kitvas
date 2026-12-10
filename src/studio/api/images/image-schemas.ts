@@ -2,9 +2,8 @@
 // `src/img/`. The body is JSON with the file as base64, so the router's JSON body reading stays
 // the only one; the route raises its own body limit (`bodyLimit`).
 
-import { SLUG } from '../../../drafts/index.ts';
 import { IMAGE_FILE } from '../../../edit/index.ts';
-import { type Zod, z } from '../../../shared/index.ts';
+import { SLUG, type Zod, z } from '../../../shared/index.ts';
 
 /** The largest image file, in bytes. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

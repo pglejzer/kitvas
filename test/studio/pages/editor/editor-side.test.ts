@@ -18,7 +18,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.3.1', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.4.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -32,6 +32,7 @@ const sides = (fields: Partial<SidesInput> = {}): SidesInput => ({
   t,
   locked: null,
   checks: html`<p>findings</p>`,
+  drafts: html`<ul><li><a href="/drafts/shop" aria-current="page">Shop</a></li></ul>`,
   sketches: null,
   timeline: true,
   ...fields,
@@ -43,12 +44,12 @@ const count = (text: string, part: string): number => text.split(part).length - 
 const tag = (text: string, part: string): string =>
   new RegExp(`<[a-z]+ [^>]*${part}[^>]*>`).exec(text)?.[0] ?? '';
 
-test('the rail has a button per left pane, Notes among them, and the fold at its end', () => {
+test('the rail has a button per left pane, Drafts first, and the fold at its end', () => {
   const text = rail(t).text;
   assert.ok(text.startsWith('<nav class="k-island rail-nav"'));
   const panes = [...text.matchAll(/data-rail-tab="([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(panes, ['layers', 'insert', 'why', 'notes']);
-  for (const pane of ['layers', 'insert', 'why', 'notes']) {
+  assert.deepEqual(panes, ['drafts', 'layers', 'insert', 'why', 'notes']);
+  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
     const button = tag(text, `data-rail-tab="${pane}"`);
     assert.ok(button.startsWith('<button type="button" class="k-icon-btn rail-btn"'), pane);
     assert.ok(button.includes(`id="editor-rail-${pane}"`), pane);
@@ -69,7 +70,7 @@ test('the left panel holds one host per pane, Layers shown, the others hidden', 
     text.startsWith('<aside class="k-island side-panel" data-side="left" id="editor-side-left"'),
   );
   assert.ok(tag(text, 'data-side="left"').includes('data-folded'));
-  for (const pane of ['layers', 'insert', 'why', 'notes']) {
+  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
     const host = tag(text, `data-pane="${pane}"`);
     assert.ok(host.startsWith('<section class="pane-host k-rise"'), pane);
     assert.ok(host.includes(`id="editor-pane-${pane}"`), pane);
@@ -80,6 +81,13 @@ test('the left panel holds one host per pane, Layers shown, the others hidden', 
   assert.ok(tag(text, 'data-pane="insert"').includes('data-edit="palette"'));
   assert.ok(tag(text, 'data-pane="why"').includes('data-edit="why"'));
   assert.ok(tag(text, 'data-pane="notes"').includes('data-edit="notes"'));
+});
+
+test('the Drafts host is first, names no region and holds the drafts list it was given', () => {
+  const text = leftSide(sides()).text;
+  assert.ok(text.indexOf('data-pane="drafts"') < text.indexOf('data-pane="layers"'));
+  assert.ok(!tag(text, 'data-pane="drafts"').includes('data-edit'));
+  assert.ok(text.includes('<a href="/drafts/shop" aria-current="page">Shop</a>'));
 });
 
 test('the Layers host holds the tree and, under it, the Versions list', () => {

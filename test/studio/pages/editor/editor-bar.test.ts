@@ -17,7 +17,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.3.1', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.4.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -176,6 +176,41 @@ test('the findings say what the checks found and open the Checks pane', () => {
   const unchecked = bar({ status: { kind: 'notChecked' } });
   assert.ok(unchecked.includes(t('studio.status.notChecked')));
   assert.ok(!/data-bar-findings[^>]*>[^<]*<span class="k-dot" data-state/.test(unchecked));
+});
+
+// As an editor's Present button: always there, so the first link needs no reload to be played,
+// and an icon alone, so the bar keeps the widths its words give way at.
+test('Play from here is always in the bar, an icon named for assistive technology', () => {
+  for (const block of [null, 'old'] as const) {
+    const text = bar({ block });
+    const play =
+      /<a class="k-icon-btn" data-bar-play href="([^"]*)" aria-label="([^"]*)"[^>]*>(.*?)<\/a>/.exec(
+        text,
+      );
+    assert.ok(play, 'the play link is there');
+    assert.equal(play[1], '/play/shop?state=filled');
+    assert.equal(play[2], t('studio.play.fromHere'));
+    assert.ok(play[3]?.includes('<svg'), 'an icon alone');
+    assert.ok(!play[3]?.includes('k-bar-word'));
+    // Never in the groups that Edit or Preview hides.
+    assert.ok(!play[0].includes('bar-in-'));
+    assert.ok(text.indexOf('data-bar-play') > text.indexOf('data-bar-findings'));
+  }
+});
+
+// The owner's report (2026-12-09): with an option picked, Play played the default value.
+test('Play from here plays the option values the page shows', () => {
+  const text = bar({ choice: { ...CHOICE, options: { direction: 'e', theme: 'light' } } });
+  const href = /data-bar-play href="([^"]*)"/.exec(text)?.[1];
+  assert.equal(href, '/play/shop?state=filled&amp;opt-direction=e&amp;opt-theme=light');
+});
+
+// The owner's report (2026-12-10): on an older version Play played the latest.
+test('Play from here carries the version shown when it is not the latest', () => {
+  const href = (version: number): string | undefined =>
+    /data-bar-play href="([^"]*)"/.exec(bar({ choice: { ...CHOICE, version } }))?.[1];
+  assert.equal(href(1), '/play/shop?state=filled&amp;version=1');
+  assert.equal(href(2), '/play/shop?state=filled');
 });
 
 test('the notes button opens the Notes pane and waits hidden for its count', () => {

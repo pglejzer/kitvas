@@ -25,7 +25,7 @@ function pages(store: DraftStore) {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.3.1',
+    version: '1.4.0',
     projectKit: () => 'kitvas-ui',
   });
   return async (id: string, ask: Ask = {}): Promise<string> => {
@@ -220,7 +220,7 @@ test('both panels have their tabs and panes, a grip and a rail; Preview shows Ch
   const body = region(text, '<div class="side-body">', 'div');
   // The rail names the left panel's panes; the panel starts folded, so none is pressed.
   const rail = region(body, '<nav class="k-island rail-nav"', 'nav');
-  for (const pane of ['layers', 'insert', 'why', 'notes']) {
+  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
     assert.ok(
       rail.includes(
         `data-rail-tab="${pane}" id="editor-rail-${pane}" aria-controls="editor-pane-${pane}" aria-pressed="false"`,
@@ -234,6 +234,8 @@ test('both panels have their tabs and panes, a grip and a rail; Preview shows Ch
   const left = region(body, '<aside class="k-island side-panel" data-side="left"', 'aside');
   assert.ok(left.includes(' data-folded>'), 'Preview starts with the left panel folded');
   // Layers holds the tree and, under it, the versions; the other panes name their region.
+  assert.ok(left.includes('data-pane="drafts" id="editor-pane-drafts"'));
+  assert.match(left, /<a [^>]*href="\/drafts\/shop"[^>]*aria-current="page"/);
   assert.ok(left.includes('data-pane="layers" id="editor-pane-layers"'));
   assert.ok(
     left.includes(
@@ -258,6 +260,7 @@ test('both panels have their tabs and panes, a grip and a rail; Preview shows Ch
   assert.doesNotMatch(right, /data-pane="checks"[^>]*hidden>/);
   // Rail, left, grip, canvas, grip, right, in that order.
   const order = [
+    'data-rail-tab="drafts"',
     'data-rail-tab="layers"',
     'data-side="left"',
     'data-grip="left"',
@@ -598,7 +601,7 @@ test('clean checks say so and suggest the next version; skipped checks are named
     ),
   );
   assert.ok(text.includes(escapeHtml(t('studio.next.good', { next: 2 }))));
-  assert.ok(!text.includes('<h2'));
+  assert.ok(!text.includes('checks-group-title'), 'no group of findings');
 });
 
 test('a kit that is gone is named by its id; a missing draft is an error', async () => {

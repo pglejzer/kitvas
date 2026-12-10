@@ -37,7 +37,7 @@ test('status names the plugin version and the prototype port', async () => {
   const { run } = setup();
   assert.deepEqual((await run('getStatus')).body, {
     name: 'kitvas',
-    version: '1.3.1',
+    version: '1.4.0',
     startedAt: NOW.toISOString(),
     framePort: 5001,
   });
@@ -46,7 +46,7 @@ test('status names the plugin version and the prototype port', async () => {
 test('drafts are listed with their latest version', async () => {
   const { run } = setup();
   assert.deepEqual((await run('listDrafts')).body, {
-    items: [{ slug: 'shop', title: 'Shop', kit: 'tiny', version: 1, valid: true }],
+    items: [{ slug: 'shop', title: 'Shop', kit: 'tiny', kind: 'screen', version: 1, valid: true }],
     nextCursor: null,
   });
 });

@@ -4,10 +4,11 @@
 import type { CheckResult } from '../../doctor/index.ts';
 import { type DraftStore, listDeleted } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
-import { httpStatusOf, KitvasError, type Translate } from '../../shared/index.ts';
+import { type FlowsFile, httpStatusOf, KitvasError, type Translate } from '../../shared/index.ts';
 import { KitParams, NoParams, SlugParams } from '../api/schemas.ts';
 import { type PageRoute, pageRoute } from '../http/router.ts';
 import type { PalettePreviews } from '../previews/answer.ts';
+import { noFlows } from '../views/flows.ts';
 import type { OutdatedEntry } from '../views/kit-status.ts';
 import { draftPage } from './draft/draft-page.ts';
 import type { FrameOrigin } from './draft/frame-src.ts';
@@ -17,6 +18,7 @@ import { guidePage } from './info/guide.ts';
 import { shortcutsPage } from './info/shortcuts.ts';
 import { kitListPage, kitPage } from './kit/kit-page.ts';
 import { kitUnreadablePage } from './kit/kit-unreadable.ts';
+import { playPage } from './play/play-page.ts';
 import type { Skin } from './skin.ts';
 import { deletedPage } from './trash/trash-list.ts';
 
@@ -40,11 +42,15 @@ export type PageDeps = {
   outdated?: ((kit: string) => OutdatedEntry[]) | undefined;
   /** The doctor's checks and its report with nothing private; left out where the studio has no doctor. */
   doctor?: (() => Promise<{ checks: CheckResult[]; report: string }>) | undefined;
+  /** The project's flows (`.kitvas/flows.json`), read on each page; none when left out. */
+  flows?: (() => FlowsFile) | undefined;
   /** A draft's page was made: the live loop's `opened`, where the studio builds drafts. */
   opened?: ((slug: string) => void) | undefined;
 };
 
-export function pageRoutes(deps: PageDeps): PageRoute[] {
+export function pageRoutes(given: PageDeps): PageRoute[] {
+  // A studio started without flows shows none.
+  const deps = { ...given, flows: given.flows ?? noFlows };
   return [
     pageRoute({
       id: 'home',
@@ -67,6 +73,16 @@ export function pageRoutes(deps: PageDeps): PageRoute[] {
           return { status: 410, body };
         }
         const page = draftPage(deps, params.slug, { query, host, nonce });
+        deps.opened?.(params.slug);
+        return page;
+      },
+    }),
+    pageRoute({
+      id: 'play',
+      path: '/play/{slug}',
+      params: SlugParams,
+      handle: ({ params, query, host, nonce }) => {
+        const page = playPage(deps, params.slug, { query, host, nonce });
         deps.opened?.(params.slug);
         return page;
       },

@@ -2,8 +2,7 @@
 // editor's requests it handed to Claude, now `taken`. Claude reads each one in full with
 // `kitvas request show <id>`.
 
-import { SLUG } from '../../drafts/index.ts';
-import { type Zod, z } from '../../shared/index.ts';
+import { SLUG, type Zod, z } from '../../shared/index.ts';
 import { REQUEST_KINDS } from '../api/requests/request-schemas.ts';
 import { InboxItemSchema } from '../inbox/inbox.ts';
 

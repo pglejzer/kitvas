@@ -7,6 +7,7 @@ import type { DraftStore } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
 import {
   DEFAULT_KIT,
+  type FlowsFile,
   memoryViewStore,
   PLUGIN_ROOT,
   type Translate,
@@ -30,7 +31,7 @@ import { createInbox } from '../inbox/inbox.ts';
 import { type CliTarget, cliRunner, JOB_LIMITS, type JobLimits } from '../jobs/cli-runner.ts';
 import { createJobs } from '../jobs/jobs.ts';
 import { keepBrowser } from '../jobs/shared-browser.ts';
-import { type LiveTools, startLiveLoop } from '../live/index.ts';
+import { type LiveTools, startLiveLoop, type WatchPort, watchFlows } from '../live/index.ts';
 import { assetRoutes, type StudioAssets } from '../pages/asset-routes.ts';
 import { openRoute } from '../pages/open-route.ts';
 import { type PageDeps, pageRoutes } from '../pages/routes.ts';
@@ -40,6 +41,7 @@ import { createDeniedLog } from '../security/denied-log.ts';
 import { createOpenLinks } from '../security/open-links.ts';
 import { frameHeaders, studioHeaders } from '../security/response-headers.ts';
 import { newFrameKey, newNonce, newToken } from '../security/token.ts';
+import { noFlows } from '../views/flows.ts';
 import { handleFrame } from './frame-handler.ts';
 import { type IdleClock, isUse, startIdleStop } from './idle-stop.ts';
 import { handleStudio } from './studio-handler.ts';
@@ -89,6 +91,11 @@ export type StudioDeps = {
   view?: ViewStore;
   /** The id of the kit the project uses (`kit use`), for the start page; `base` without it. */
   projectKit?: () => string;
+  /**
+   * The project's flows (`.kitvas/flows.json`), read on each request, and the watch over `.kitvas/`
+   * that tells the open pages a links file or the flows file changed; without it there are none.
+   */
+  flows?: { read(): FlowsFile; watch: WatchPort };
   /** `kitvas doctor` for the Doctor page, from `src/main.ts`; without it the page shows the commands. */
   doctor?: PageDeps['doctor'];
   /** The components of a `code` kit whose project files changed; without it the kit page marks none. */
@@ -244,6 +251,10 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
         frame: { port: framePort, key },
       }
     : undefined;
+  const flows = deps.flows?.read ?? noFlows;
+  const watchingFlows = deps.flows
+    ? watchFlows(deps.flows.watch, (change) => events.publish('flows', change))
+    : undefined;
   const routes = [
     ...pageRoutes({
       drafts: deps.drafts,
@@ -255,6 +266,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       previews,
       version: deps.version,
       projectKit: deps.projectKit ?? (() => DEFAULT_KIT),
+      flows,
       doctor: deps.doctor,
       outdated: deps.outdated,
       ...(live ? { opened: (slug: string) => live.opened(slug) } : {}),
@@ -275,6 +287,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       t,
       links,
       view,
+      flows,
       ...(live ? { live: { settle: (slug: string) => live.settle(slug) } } : {}),
       ...(deps.shutdown ? { shutdown: deps.shutdown } : {}),
       ...(edit ? { edit } : {}),
@@ -329,6 +342,7 @@ export async function startStudio(deps: StudioDeps, options: StudioOptions = {})
       await keeper?.close();
       inbox.close();
       await live?.close();
+      watchingFlows?.close();
       events.close();
       await Promise.all([closeServer(studioServer), closeServer(frameServer)]);
       await deps.edit?.dispose?.();

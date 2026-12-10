@@ -1,5 +1,5 @@
 // The editor screen's sides (plan 15, C4; plan 18, task A, C8). On the left a rail of icons, one
-// per pane of the left panel (Layers, Insert, Why, Notes), with the fold at its end; the panel
+// per pane of the left panel (Drafts, Layers, Insert, Why, Notes), with the fold at its end; the panel
 // shows one pane at a time. On the right a row of tabs over the right panel's panes, a fold
 // button, and the rail the panel folds to. A grip on each panel's inner edge. Every pane host is a
 // column that fills its panel and never scrolls itself; what it holds scrolls in one `.k-scroll`.
@@ -24,6 +24,8 @@ export type SidesInput = {
   locked: Html | null;
   /** The Checks pane's content: what the checks could not do, then the findings. */
   checks: Html;
+  /** The Drafts pane's content (`draftsPane`). */
+  drafts: Html;
   /** A craft draft's pick (`craftPick`); `null` for any other draft. */
   sketches: Html | null;
   /** Whether the Layers pane holds the Versions list: a built version, not compared. */
@@ -75,7 +77,13 @@ function railButton(pane: RailPane): Html {
   return html`<button type="button" class="k-icon-btn rail-btn" data-rail-tab="${pane.id}" id="editor-rail-${pane.id}" aria-controls="editor-pane-${pane.id}" aria-pressed="false" aria-label="${pane.label}" title="${pane.label}">${icon(pane.icon)}</button>`;
 }
 
-type LeftPanes = { layers: RailPane; insert: RailPane; why: RailPane; notes: RailPane };
+type LeftPanes = {
+  drafts: RailPane;
+  layers: RailPane;
+  insert: RailPane;
+  why: RailPane;
+  notes: RailPane;
+};
 
 /** The left panel's panes, in the rail's order (C8): the Layers host names no region itself. */
 function leftPanes(t: Translate): LeftPanes {
@@ -86,6 +94,7 @@ function leftPanes(t: Translate): LeftPanes {
     region: trusted(region),
   });
   return {
+    drafts: pane('drafts', 'file', ''),
     layers: pane('layers', 'layers', ''),
     insert: pane('insert', 'insert', ' data-edit="palette"'),
     // Stage 4d (plan 17, task E): the reasons of each section.
@@ -105,19 +114,20 @@ export function rail(t: Translate): Html {
 }
 
 /**
- * Layers, Insert, Why and Notes. Layers holds the tree and, under it, the Versions list
+ * Drafts, Layers, Insert, Why and Notes. Layers holds the tree and, under it, the Versions list
  * (`[data-timeline]`, filled by `client/studio/edit/timeline/`); never while comparing, as
  * compare has a card per version already.
  */
 export function leftSide(input: SidesInput): Html {
   const { t } = input;
   const note = input.locked ?? '';
-  const { layers, insert, why, notes } = leftPanes(t);
+  const { drafts, layers, insert, why, notes } = leftPanes(t);
   const versions = input.timeline
     ? html`<div class="pane-versions" data-timeline role="group" aria-label="${t('studio.edit.timeline.label')}" hidden></div>`
     : '';
   const tree = html`<div class="pane-tree" data-edit="layers">${note}</div>${versions}`;
   const panes = [
+    leftPane(drafts, false, input.drafts),
     leftPane(layers, true, tree),
     leftPane(insert, false, note),
     leftPane(why, false, note),

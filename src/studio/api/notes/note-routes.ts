@@ -10,10 +10,9 @@ import {
   latestVersion,
   loadDraft,
   notesNow,
-  SLUG,
   updateNote,
 } from '../../../drafts/index.ts';
-import { z } from '../../../shared/index.ts';
+import { SLUG, z } from '../../../shared/index.ts';
 import { type ApiRoute, apiRoute } from '../../http/router.ts';
 import { elementsNow } from '../../live/locks.ts';
 import type { ApiDeps } from '../routes.ts';

@@ -3,8 +3,7 @@
 // while a take waits ends the wait at once (`wake`), and `waiting` tells the listening state.
 
 import { randomUUID } from 'node:crypto';
-import { SLUG } from '../../drafts/index.ts';
-import { KitvasError, type Zod, z } from '../../shared/index.ts';
+import { KitvasError, SLUG, type Zod, z } from '../../shared/index.ts';
 
 export const NewNoteSchema = z.strictObject({
   kind: z.literal('note'),
