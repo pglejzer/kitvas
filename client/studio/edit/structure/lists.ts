@@ -12,6 +12,7 @@ import type { EditOp, Refusal } from '../../../../src/edit/index.ts';
 import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import { type CopyRef, textEditOf } from '../../../channel/edit-protocol.ts';
 import type { EditorContext } from '../context.ts';
+import { switchCountOf } from '../props/context/scope.ts';
 import { chosenCopy, copiesOf } from '../select/copies.ts';
 import type { EditorState } from '../store.ts';
 import { text } from '../texts.ts';
@@ -283,12 +284,14 @@ export function keyFieldOf(inspected: Pick<Inspect, 'props'> | null): string | n
 /**
  * The note above the properties: which item of how many, or why the list is read-only.
  * `keyField`: the item's field the list's `key` reads, which a copy keeps (`keyFieldOf`).
- * `many`: how many items are chosen together, when more than one.
+ * `many`: how many items are chosen together, when more than one. `switched`: the pane shows the
+ * "All N items | Item n" switch, which already names the chosen item.
  */
 export function noteText(
   target: ItemTarget | null,
   keyField: string | null = null,
   many = 0,
+  switched = false,
 ): string | null {
   if (target === null) return null;
   const { list, item, count } = target;
@@ -296,8 +299,17 @@ export function noteText(
   if (target.mismatch) return text('lists.note.mismatch');
   if (many > 1) return text('lists.note.many', { count: many });
   if (item === null) return text('lists.note.pick', { count });
+  const key = keyField === null ? null : text('lists.note.keyField', { field: keyField });
+  if (switched) return key;
   const line = text('lists.note.item', { item: item + 1, count });
-  return keyField === null ? line : `${line} ${text('lists.note.keyField', { field: keyField })}`;
+  return key === null ? line : `${line} ${key}`;
+}
+
+/** The Properties pane shows the list scope switch for the selected element (`switchCountOf`). */
+function switched(state: EditorState): boolean {
+  const { inspected, edit, selection } = state;
+  if (inspected === null || edit === null) return false;
+  return switchCountOf(inspected, selection.length, edit.format, null) !== null;
 }
 
 export function mountLists(ctx: EditorContext): void {
@@ -344,7 +356,7 @@ export function mountLists(ctx: EditorContext): void {
       ? null
       : part !== null
         ? partNote(part)
-        : noteText(itemTarget(state), keyFieldOf(state.inspected), many);
+        : noteText(itemTarget(state), keyFieldOf(state.inspected), many, switched(state));
     note.toggleAttribute('data-off', line === null);
     note.replaceChildren(line ?? '');
     if (part !== null && part.root !== null) note.append(' ', itemButton());

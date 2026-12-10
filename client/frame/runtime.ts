@@ -45,6 +45,7 @@ import { createMarks } from './page/marks.ts';
 import { measureElements, settle } from './page/measure.ts';
 import { createOnly } from './page/only.ts';
 import { createChoices } from './page/options.ts';
+import { catchLinked } from './page/press.ts';
 import { createShow } from './page/show.ts';
 import { type Bundle, createSwap, pagePorts, register, running } from './page/swap.ts';
 import { createThemeSwitch } from './page/theme-attributes.ts';
@@ -112,6 +113,8 @@ export function startFrame(input: FrameInput): void {
   const post = (message: FrameMessage): void => {
     studio.postMessage(message, studioOrigin);
   };
+  // A press on an element the studio named as linked goes to the studio; the editor names none.
+  const caught = catchLinked((id) => post({ kitvas: 1, channel, type: 'press', id }));
   /** The page's ground, told with every `ready` and `shown`: a state or a theme may change it. */
   const painted = (): { ground?: string } => {
     const ground = groundOf(document);
@@ -280,6 +283,7 @@ export function startFrame(input: FrameInput): void {
     else if (message.type === 'marks') shownMarks.set(message.marks);
     else if (message.type === 'tones') setTones({ theme: message.theme, accent: message.accent });
     else if (message.type === 'flash') flash.show(message.ids);
+    else if (message.type === 'links') caught.set(message.ids);
     else if (message.type === 'swap') swap.ask(message.live, message.script);
     else if (message.type === 'only') {
       const { request, ids, item } = message;

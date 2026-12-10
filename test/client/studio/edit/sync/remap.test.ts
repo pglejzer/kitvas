@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   type ChangeEntry,
   type EditorState,
+  type Gesture,
   initialState,
 } from '../../../../../client/studio/edit/store.ts';
 import {
@@ -10,6 +11,7 @@ import {
   heldIds,
   invertRenames,
   remapCurrent,
+  remapGesture,
   remapIds,
   remapOp,
   sameStep,
@@ -230,4 +232,18 @@ test('a detached copy follows the renames of its original and of every value rea
   };
   assert.deepEqual(remapOp(item, { [A]: B }), { ...item, row: { ...row, caller: B } });
   assert.equal(remapOp(item, { [STACK]: C2 }), item);
+});
+
+test('remap carries a link step element through a rename', () => {
+  const link = { element: A, to: { draft: 'checkout' }, before: null };
+  const step: Gesture = { ops: [], label: 'Set link', link };
+  const moved = remapGesture(step, { [A]: B });
+  assert.deepEqual(moved.link, { ...link, element: B });
+  assert.ok(sameStep(moved, step));
+  assert.equal(remapGesture(step, { [C]: C2 }), step);
+  // Claude's change: the step follows a rename, is held for the match, and leaves with its element.
+  const state: EditorState = { ...initialState('demo'), undo: [step] };
+  assert.ok(heldIds(state).includes(A));
+  assert.deepEqual(remapIds(state, { [A]: B }).undo?.[0]?.link?.element, B);
+  assert.deepEqual(forgetIds(state, new Set([A])).undo, []);
 });

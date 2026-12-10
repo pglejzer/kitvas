@@ -4,6 +4,7 @@
 
 import type { EditOp, Refusal, StyleContext } from '../../../src/edit/index.ts';
 import type { Thing } from '../../../src/shared/values/board.ts';
+import type { LinkTarget } from '../../../src/shared/values/flows.ts';
 import type { EditOutcome, EditState, Inspect } from '../../../src/studio/api/edit/edit-schemas.ts';
 import type { LiveCodeFinding } from '../../../src/studio/api/edit/live-schemas.ts';
 import type { Structure } from '../../../src/studio/api/edit/structure-schemas.ts';
@@ -46,6 +47,11 @@ export type Gesture = {
   join?: true;
   /** A joined step: each request's ops, in order; its redo sends them one request each. */
   parts?: EditOp[][];
+  /**
+   * A change of where an element leads (flows design): the step has no ops, and its undo and redo
+   * go to the links route (`before` back, `to` again), never the edits route.
+   */
+  link?: { element: string; to: LinkTarget | null; before: LinkTarget | null };
 };
 
 /** What copy and cut keep (task D4): each element's source and the TSX file it came from. */

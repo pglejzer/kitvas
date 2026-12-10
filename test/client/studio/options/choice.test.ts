@@ -4,6 +4,7 @@ import type { Frame } from '../../../../client/studio/frames.ts';
 import {
   type ChoiceControl,
   createChoiceStore,
+  keepsChoice,
   laidOver,
   optionsAddress,
   sameChoice,
@@ -173,4 +174,13 @@ test('a choice laid over another keeps what it does not name', () => {
   });
   assert.equal(sameChoice(OPTIONS, { columns: '3' }, { cards: 'outlined' }), true);
   assert.equal(sameChoice(OPTIONS, { columns: '2' }, {}), false);
+});
+
+// The owner's report (2026-12-09): with an option picked, Play played the default value.
+test("the draft page's own links and its player keep the values; other pages do not", () => {
+  assert.equal(keepsChoice('/drafts/shop', '/drafts/shop'), true);
+  assert.equal(keepsChoice('/play/shop', '/drafts/shop'), true);
+  assert.equal(keepsChoice('/play/cart', '/drafts/shop'), false);
+  assert.equal(keepsChoice('/drafts/cart', '/drafts/shop'), false);
+  assert.equal(keepsChoice('/kit/kitvas-ui', '/drafts/shop'), false);
 });

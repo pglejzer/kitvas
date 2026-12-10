@@ -99,6 +99,11 @@ export function sendState(frame: Frame, state: string): void {
   post(frame, { kitvas: 1, channel: frame.channel, type: 'state', state });
 }
 
+/** Names the elements whose press the frame hands to the studio, and nothing else. */
+export function sendLinks(frame: Frame, ids: readonly string[]): void {
+  post(frame, { kitvas: 1, channel: frame.channel, type: 'links', ids: [...ids] });
+}
+
 /** Shows these values of the version's options in the frame, in place; it answers `shown`. */
 export function sendOptions(frame: Frame, choice: OptionChoice): void {
   post(frame, { kitvas: 1, channel: frame.channel, type: 'options', choice });

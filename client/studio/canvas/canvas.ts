@@ -30,6 +30,7 @@ import {
   clampZoom,
   fitZoom,
   fromFramePoint,
+  PAD,
   type Placement,
   type Point,
   placeWorld,
@@ -275,10 +276,8 @@ export function mountCanvas(
     tell(true);
   }
 
-  /**
-   * The room or the world changed size: Fit fits the cards to it and shows them where they would
-   * be without the board's things; any other zoom keeps, and so does what shows.
-   */
+  /** The room or the world changed size: Fit fits the cards to it and shows them where they would
+   * be without the board's things; any other zoom keeps, and so does what shows. */
   function follow(): void {
     const next = fitted ? fitZoom(room(), worldSize()) : zoom;
     const changed = next !== zoom;
@@ -305,12 +304,13 @@ export function mountCanvas(
     if (dx !== 0 || dy !== 0) scroll.scrollTo(left + dx, top + dy);
   }
 
-  /** A jump to the cards; the area keeps to the view it shows then. */
+  /** A jump to the cards' top; the area keeps to the view it shows then. */
   function fit(): void {
     jumps.jumping();
     fitted = true;
     follow();
     measure();
+    scroll.scrollTop = place.top - PAD.top;
   }
 
   /** Asks the edit card (the current frame) where the selected element is; `located` answers. */

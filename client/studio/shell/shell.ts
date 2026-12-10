@@ -7,6 +7,7 @@
 
 import { shellKeyOf } from '../../channel/canvas-protocol.ts';
 import { emitShellKey, onShellKey } from './bus.ts';
+import { mountDrafts } from './drafts.ts';
 import { mountMenus } from './menus.ts';
 import { mountPanels } from './panels.ts';
 import { mountShortcuts } from './shortcuts-dialog.ts';
@@ -21,6 +22,7 @@ function inField(target: EventTarget | null): boolean {
 export function mountShell(main: HTMLElement): void {
   const menus = mountMenus(main);
   const panels = mountPanels(main);
+  mountDrafts(main);
   const shortcuts = mountShortcuts(main);
 
   // A key pressed on the page reaches the bus here; a key pressed in a frame comes as a message

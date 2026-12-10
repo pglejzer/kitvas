@@ -87,6 +87,11 @@ export function optionsAddress(
   return url.href;
 }
 
+/** A link that shows what the draft page shows: the page itself, and its player (`/play/<slug>`). */
+export function keepsChoice(linkPath: string, pagePath: string): boolean {
+  return linkPath === pagePath || linkPath === pagePath.replace(/^\/drafts\//, '/play/');
+}
+
 export function createChoiceStore(deps: ChoiceDeps): ChoiceControl {
   let options = deps.options.map((option) => ({ ...option }));
   let choice = laidOver(options, {}, deps.initial);

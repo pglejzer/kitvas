@@ -78,7 +78,7 @@ export function dragWidth(side: Side, start: number, dx: number): number {
 }
 
 /** What the person set for a panel; `null` where they set nothing and the defaults decide. */
-export type SideSetting = { width: number | null; folded: boolean | null };
+export type SideSetting = { width: number | null; folded: boolean | null; tab: string | null };
 export type Settings = Record<Side, SideSetting>;
 
 /** What `localStorage` offers that the layout uses; a fake in tests. */
@@ -91,17 +91,21 @@ export type StorageLike = {
 export const LAYOUT_KEY = 'kitvas.editor.layout';
 
 export function noSettings(): Settings {
-  return { left: { width: null, folded: null }, right: { width: null, folded: null } };
+  return {
+    left: { width: null, folded: null, tab: null },
+    right: { width: null, folded: null, tab: null },
+  };
 }
 
 function settingOf(value: unknown): SideSetting {
-  if (typeof value !== 'object' || value === null) return { width: null, folded: null };
-  const { width, folded } = value as Record<string, unknown>;
+  if (typeof value !== 'object' || value === null) return noSettings().left;
+  const { width, folded, tab } = value as Record<string, unknown>;
   const fits =
     typeof width === 'number' && Number.isFinite(width) && width >= MIN_SIDE && width <= MAX_SIDE;
   return {
     width: fits ? Math.round(width) : null,
     folded: typeof folded === 'boolean' ? folded : null,
+    tab: typeof tab === 'string' ? tab : null,
   };
 }
 

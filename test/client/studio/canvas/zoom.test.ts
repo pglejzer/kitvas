@@ -101,46 +101,45 @@ test('a typed value that is no percent is refused', () => {
   }
 });
 
-test('fit shows the whole card, by the tighter of width and height', () => {
-  // The width decides.
+test('fit fills the width of the room, whatever the height: a taller card scrolls', () => {
   assert.equal(fitZoom({ width: 640, height: 2000 }, { width: 1280, height: 800 }, NO_PAD), 0.5);
-  // The height decides.
-  assert.equal(fitZoom({ width: 2000, height: 422 }, { width: 390, height: 844 }, NO_PAD), 0.5);
+  // A card taller than the room: the height does not shrink it.
+  assert.equal(fitZoom({ width: 1150, height: 572 }, { width: 1282, height: 830 }), 0.84);
+  assert.equal(fitZoom({ width: 2000, height: 422 }, { width: 390, height: 844 }, NO_PAD), 1);
 });
 
-test('fit keeps the room around the card free for the pills, deeper at the bottom', () => {
-  const room = { width: 1280 / 2 + 2 * PAD.x, height: 800 / 2 + PAD.top + PAD.bottom };
+test('fit keeps the room at both sides of the width free', () => {
+  const room = { width: 1280 / 2 + 2 * PAD.x, height: 100 };
   assert.equal(fitZoom(room, { width: 1280, height: 800 }), 0.5);
-  assert.ok(PAD.bottom > PAD.top);
 });
 
 test('fit never overflows by rounding, never passes 100 % and never leaves the range', () => {
   assert.equal(fitZoom({ width: 1000, height: 9000 }, { width: 3000, height: 10 }, NO_PAD), 0.33);
   assert.equal(fitZoom({ width: 5000, height: 5000 }, { width: 390, height: 844 }, NO_PAD), 1);
   assert.equal(fitZoom({ width: 100, height: 100 }, { width: 10_000, height: 800 }, NO_PAD), 0.1);
-  // A room smaller than the space kept free.
+  // A room narrower than the space kept free.
   assert.equal(fitZoom({ width: 40, height: 40 }, { width: 390, height: 844 }), MIN_ZOOM);
 });
 
-test('fit is 100 % while a size is not known yet', () => {
-  assert.equal(fitZoom({ width: 0, height: 0 }, { width: 390, height: 844 }), 1);
+test('fit is 100 % while a width is not known yet', () => {
+  assert.equal(fitZoom({ width: 0, height: 600 }, { width: 390, height: 844 }), 1);
   assert.equal(fitZoom({ width: 800, height: 600 }, { width: 0, height: 0 }), 1);
 });
 
 test('fit follows the room: a narrower room gives a smaller zoom, a wider one a larger', () => {
   const world = { width: 1282, height: 830 };
-  const wide = fitZoom({ width: 1080, height: 852 }, world);
-  const narrow = fitZoom({ width: 760, height: 852 }, world);
+  const wide = fitZoom({ width: 1080, height: 400 }, world);
+  const narrow = fitZoom({ width: 760, height: 400 }, world);
   assert.ok(narrow < wide, `${narrow} < ${wide}`);
-  // And the fitted world really fits the room it was fitted to.
+  // The fitted world fits the room's width; taller than the room, it starts after the top padding.
   for (const [zoom, width] of [
     [wide, 1080],
     [narrow, 760],
   ] as const) {
-    const place = placeWorld({ width, height: 852 }, world, zoom);
+    const place = placeWorld({ width, height: 400 }, world, zoom);
     assert.ok(place.width <= width, `${place.width} <= ${width}`);
-    assert.ok(place.height <= 852);
     assert.ok(place.centred);
+    assert.equal(place.top, PAD.top);
   }
 });
 

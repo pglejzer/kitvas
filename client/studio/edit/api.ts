@@ -17,6 +17,7 @@ import type {
   Structure,
   Subtree,
 } from '../../../src/studio/api/edit/structure-schemas.ts';
+import type { LinkSet, SetLinkRequest } from '../../../src/studio/api/flows/flow-schemas.ts';
 import type {
   ImageDelete,
   ImageList,
@@ -33,6 +34,10 @@ const base = draftPath;
 
 export const getEditState = (slug: string): Promise<Answer<EditState>> =>
   call('GET', `${base(slug)}/edits`);
+
+/** Sets where an element of the draft leads in the player; `to` null removes its link. */
+export const postLink = (slug: string, body: SetLinkRequest): Promise<Answer<LinkSet>> =>
+  call('POST', `${base(slug)}/links`, body);
 
 /**
  * One element as its source writes it. `path` (ADR 0065): the rendered copy its `list` is read

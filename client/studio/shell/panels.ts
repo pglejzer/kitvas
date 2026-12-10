@@ -107,7 +107,7 @@ export function mountPanels(main: HTMLElement): Panels {
   const picked: Record<Mode, Partial<Record<Side, string>>> = { preview: {}, edit: {} };
   const start = (side: Side): View => ({
     ...openingSide(settings[side], side, mode),
-    tab: tabFor(side, mode, undefined, paneIds(side)),
+    tab: tabFor(side, mode, settings[side].tab ?? undefined, paneIds(side)),
   });
   const view: Record<Side, View> = { left: start('left'), right: start('right') };
   /** The panel open over the canvas in a narrow window. */
@@ -244,6 +244,8 @@ export function mountPanels(main: HTMLElement): Panels {
   function pick(side: Side, pane: string): void {
     picked[mode][side] = pane;
     view[side].tab = pane;
+    settings[side].tab = pane;
+    keep();
   }
 
   /** Shows `pane` in its panel, opening the panel (C8: `[data-open-pane]`). */
