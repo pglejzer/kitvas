@@ -1,12 +1,14 @@
 // `kitvas handoff compare` with a real browser: a fixture page served from a local server is shot at
 // 1280 px, once whole and once inside a frame of its own with a selector, and set beside a reference
 // drawn here. Also a page far taller than the reference, a selector that matches nothing, a server
-// that is down and an address on the private network. Skips when no browser starts.
+// that is down, an address on the private network, and pages that draw only after a slow fetch or
+// once their own web socket is open. Skips when no browser starts.
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { join } from 'node:path';
 import { type TestContext, test } from 'node:test';
 import { createPlaywrightBrowser } from '../../src/checks/adapters/browser/playwright-browser.ts';
@@ -23,19 +25,35 @@ import { KitvasError, PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { encodePng } from '../checks/adapters/png.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
-const TEST_MS = 240_000;
+const TEST_MS = 480_000;
 const PAGES = join(PLUGIN_ROOT, 'test', 'fixtures', 'handoff', 'page');
 const ROUTES: Record<string, string> = {
   '/screen': 'screen.html',
   '/framed': 'framed.html',
   '/tall': 'tall.html',
+  '/long': 'long.html',
+  '/late': 'late.html',
+  '/socket': 'socket.html',
 };
+/** The key a web socket server answers a handshake with (RFC 6455). */
+const SOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+/** Open web sockets: the server cannot close while one is open, and the browser may keep it. */
+const SOCKETS = new Set<Socket>();
+/** How long `/slow` keeps its answer: past the fixed settle and the scroll of a short page. */
+const SLOW_MS = 4000;
 const BLUE: [number, number, number, number] = [0x2f, 0x5b, 0xea, 255];
 const WHITE: [number, number, number, number] = [255, 255, 255, 255];
 
 function serve(): Promise<{ origin: string; server: Server }> {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+    if (path === '/slow') {
+      setTimeout(() => {
+        response.writeHead(200, { 'content-type': 'text/plain' });
+        response.end('data');
+      }, SLOW_MS);
+      return;
+    }
     const file = ROUTES[path];
     if (file === undefined) {
       response.writeHead(404, { 'content-type': 'text/plain' });
@@ -44,6 +62,16 @@ function serve(): Promise<{ origin: string; server: Server }> {
     }
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     response.end(readFileSync(join(PAGES, file)));
+  });
+  // `/socket` is also a web socket that opens and stays open until the browser leaves.
+  server.on('upgrade', (request, socket) => {
+    const key = request.headers['sec-websocket-key'] ?? '';
+    const accept = createHash('sha1').update(`${key}${SOCKET_GUID}`).digest('base64');
+    socket.on('error', () => undefined);
+    SOCKETS.add(socket as Socket);
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);
@@ -56,6 +84,7 @@ function serve(): Promise<{ origin: string; server: Server }> {
 
 const closeServer = (server: Server): Promise<void> =>
   new Promise((resolve) => {
+    for (const socket of SOCKETS) socket.destroy();
     server.closeAllConnections();
     server.close(() => resolve());
   });
@@ -158,6 +187,34 @@ test('the page at an address is shot, scaled and held against a reference', {
         // One factor for both: the page is still three times as tall as the reference.
         assert.ok(report.rendered.height / report.reference.height > 2.9);
         assert.ok(lookScore(report.reference, report.rendered).size < LOOK_LINE);
+      },
+    );
+
+    await t.test(
+      'a page taller than one capture is shot whole, as the draft check shoots its reference',
+      async () => {
+        const report = await compare('/long', reference(dir, 'long', 1280, 20_000, 200));
+        assert.equal(report.state, 'matched', JSON.stringify(report));
+        assert.deepEqual(pngSize(readFileSync(join(dir, 'long-shot.png'))), [1280, 20_000]);
+      },
+    );
+
+    await t.test('a page is shot once what it still fetches has come and been drawn', async () => {
+      const report = await compare('/late', reference(dir, 'late', 1280, 900, 600));
+      assert.equal(report.state, 'matched', JSON.stringify(report));
+      if (report.state !== 'matched') return;
+      const look = lookScore(report.reference, report.rendered);
+      assert.ok(look.score >= LOOK_LINE, `score ${look.score}`);
+    });
+
+    await t.test(
+      'a page is shot once its own web socket on an allowed address is open',
+      async () => {
+        const report = await compare('/socket', reference(dir, 'socket', 1280, 900, 600));
+        assert.equal(report.state, 'matched', JSON.stringify(report));
+        if (report.state !== 'matched') return;
+        const look = lookScore(report.reference, report.rendered);
+        assert.ok(look.score >= LOOK_LINE, `score ${look.score}`);
       },
     );
 

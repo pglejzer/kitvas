@@ -3,9 +3,6 @@
 // scaled by one factor, so their proportions stay as they were and the `size` part of the score still
 // says that one is taller. Pure; the browser reads the sizes from the PNG headers and cuts the images.
 
-/** A page taller than this is shot only down to this height: Chromium cuts a screenshot near 16,384 px. */
-export const MATCH_HEIGHT_MAX = 16_000;
-
 /** The smallest factor `matchScale` answers with. */
 const SCALE_MIN = 0.0001;
 /** Factors are floored to this many steps per unit, so the answer reads the same everywhere. */

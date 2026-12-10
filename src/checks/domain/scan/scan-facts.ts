@@ -7,7 +7,12 @@ import { type Zod, z } from '../../../shared/index.ts';
 /** The widths a page is scanned at: a desktop layout and a phone layout. */
 export const SCAN_WIDTHS = [1280, 390] as const;
 export const SCAN_HEIGHT = 900;
-/** Wait after the `load` event, for fonts and late styles. */
+/**
+ * The longest wait after the `load` event for the page to stop fetching (its code, its data): a page
+ * that never stops is read when it ends.
+ */
+export const QUIET_MS_MAX = 15_000;
+/** Wait after the page stopped fetching, for fonts and late styles. */
 export const SETTLE_MS = 2000;
 /** One page, from navigation to the last crop. */
 export const SCAN_TIMEOUT_MS = 45_000;

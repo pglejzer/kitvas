@@ -7,9 +7,10 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { MATCH_HEIGHT_MAX, matchScale, pngSize } from '../../domain/kit/match-scale.ts';
+import { matchScale, pngSize } from '../../domain/kit/match-scale.ts';
 import { SCAN_TIMEOUT_MS } from '../../domain/scan/scan-facts.ts';
 import type { Match, MatchReport } from '../../ports/browser.ts';
+import { wholeShot } from '../browser/tall-shot.ts';
 import { openGuarded } from '../scan/playwright-scan-view.ts';
 import { cutIn, decodeIn, firstLine, inBlankPage, PROBLEMS } from './playwright-images.ts';
 
@@ -26,11 +27,6 @@ const failed = (cause: unknown): { state: 'failed'; error: string } => ({
 });
 const blocked = (url: string): { state: 'blocked'; url: string } => ({ state: 'blocked', url });
 
-/** Runs in the page: the document's height. */
-function documentHeight(): number {
-  return document.documentElement.scrollHeight;
-}
-
 async function shootIn(context: BrowserContext, input: Match): Promise<Shot> {
   const visit = await openGuarded(context, input);
   if ('state' in visit) return visit;
@@ -38,13 +34,8 @@ async function shootIn(context: BrowserContext, input: Match): Promise<Shot> {
 
   let bytes: Uint8Array;
   if (input.selector === null) {
-    const height = await page.evaluate(documentHeight);
-    // Chromium cuts a screenshot near 16,384 px: a taller page is shot down to MATCH_HEIGHT_MAX.
-    const clip =
-      height > MATCH_HEIGHT_MAX
-        ? { clip: { x: 0, y: 0, width: input.width, height: MATCH_HEIGHT_MAX } }
-        : {};
-    bytes = await page.screenshot({ fullPage: true, animations: 'disabled', ...clip });
+    // Whole, however tall: the draft check shoots its reference whole too.
+    bytes = await wholeShot(page, { animations: 'disabled' });
   } else {
     const target = page.locator(input.selector).first();
     // Nothing matches, or the element has no box (hidden): there is nothing to compare.
