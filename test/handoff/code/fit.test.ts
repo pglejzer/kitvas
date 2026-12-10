@@ -24,6 +24,7 @@ const full = {
   wiring: [{ file: 'src/App.tsx', change: 'add the /pricing route', done: false }],
   installs: [{ name: 'clsx', why: 'the project joins class names with it' }],
   open: ['Texts are inline: the project has no message files'],
+  remove: ['src/pages/pricing/old/OldPricing.tsx'],
 };
 
 function refusal(raw: unknown, to: WriteSet = write): KitvasError {
@@ -50,6 +51,7 @@ test('an empty report of lists passes when it has a stack', () => {
       wiring: [],
       installs: [],
       open: [],
+      remove: [],
     },
     write,
   );
@@ -125,6 +127,17 @@ test('a file in .git, a .env file or a lockfile is never written, and a done wir
     refusal({ ...full, wiring }, { ...write, scope: 'open' }).params.reason,
     'protected',
   );
+});
+
+test('a file to remove is refused outside the scope, outside the project or when protected', () => {
+  assert.deepEqual(refusal({ ...full, remove: ['src/App.tsx'] }).params, {
+    at: 'remove.0',
+    reason: 'outside-scope',
+  });
+  assert.equal(refusal({ ...full, remove: ['../x/App.tsx'] }).code, 'HANDOFF_OUTSIDE');
+  const env = refusal({ ...full, remove: ['.env'] }, { ...write, scope: 'open' });
+  assert.deepEqual(env.params, { at: 'remove.0', reason: 'protected' });
+  assert.equal(readFit({ ...full, remove: ['src/App.tsx'] }, { ...write, scope: 'open' }).ok, true);
 });
 
 test('a shape that is not an object, an unknown key or a wrong role is refused', () => {

@@ -1,6 +1,6 @@
 # 0097. A hand-off into a new project: the stack's own generator, found at run time
 
-Date: 2026-11-28. Status: accepted. Adds to `0079-handoff-to-code.md`. Plan 30, part B.
+Date: 2026-11-28. Status: accepted, changed in part by ADR 0152. Adds to `0079-handoff-to-code.md`. Plan 30, part B.
 
 ## Context
 

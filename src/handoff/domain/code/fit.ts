@@ -34,6 +34,8 @@ export const FitReportSchema = z.strictObject({
   /** A package the result needs; the person installs it, so the reason is required. */
   installs: z.array(z.strictObject({ name: z.string().min(1), why: z.string().trim().min(1) })),
   open: z.array(z.string()),
+  /** Files inside the scope the result makes unneeded: the fitter cannot delete, the skill does on a yes. */
+  remove: z.array(z.string().min(1)),
 });
 
 export type FitReport = Zod.infer<typeof FitReportSchema>;
@@ -48,8 +50,8 @@ const outside = (path: string): Result<FitReport> =>
  * The report as the skill may rely on it, or the first thing wrong with it:
  * - `HANDOFF_INVALID`, `at: 'stack'`: no stack line (or the shape is wrong anywhere else: `at` names it);
  * - `HANDOFF_OUTSIDE`: a path that leaves the project (absolute, `..`, a drive letter, a backslash);
- * - `HANDOFF_INVALID`, `reason: 'protected'`: a written file in `.git/`, a `.env*` file or a lockfile;
- * - `HANDOFF_INVALID`, `reason: 'outside-scope'`: a `wiring` entry marked done outside the write set;
+ * - `HANDOFF_INVALID`, `reason: 'protected'`: a written or removed file in `.git/`, a `.env*` file or a lockfile;
+ * - `HANDOFF_INVALID`, `reason: 'outside-scope'`: a `wiring` entry marked done, or a file to remove, outside the write set;
  * - `HANDOFF_INVALID`, `at: 'installs.N.why'`: a package with no reason.
  */
 export function readFit(raw: unknown, write: WriteSet): Result<FitReport> {
@@ -65,6 +67,9 @@ export function readFit(raw: unknown, write: WriteSet): Result<FitReport> {
   for (const entry of report.wiring) {
     if (!isInsideProject(entry.file)) return outside(entry.file);
   }
+  for (const path of report.remove) {
+    if (!isInsideProject(path)) return outside(path);
+  }
   for (const [index, file] of report.files.entries()) {
     if (isProtectedPath(file.path)) return invalid(`files.${index}.path`, 'protected');
   }
@@ -72,6 +77,10 @@ export function readFit(raw: unknown, write: WriteSet): Result<FitReport> {
     if (!entry.done) continue;
     if (isProtectedPath(entry.file)) return invalid(`wiring.${index}.file`, 'protected');
     if (!inWriteSet(entry.file, write)) return invalid(`wiring.${index}.file`, 'outside-scope');
+  }
+  for (const [index, path] of report.remove.entries()) {
+    if (isProtectedPath(path)) return invalid(`remove.${index}`, 'protected');
+    if (!inWriteSet(path, write)) return invalid(`remove.${index}`, 'outside-scope');
   }
   return ok(report);
 }
