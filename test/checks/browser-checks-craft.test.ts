@@ -121,8 +121,8 @@ test('a draft with no kind, a screen and a rework draft keep the screen plan', (
   const screen = visitPlan(false).map((one) => one.passes);
   // 390 and 1280 with their passes, then 768 with the width rules only (ADR 0074).
   assert.deepEqual(screen, [
-    ['reflow', 'focus', 'states', 'spacing'],
-    ['focus', 'states', 'spacing', 'press', 'forms'],
+    ['reflow', 'focus', 'states', 'spacing', 'reveal'],
+    ['focus', 'states', 'spacing', 'reveal', 'press', 'forms'],
     [],
   ]);
   assert.deepEqual(

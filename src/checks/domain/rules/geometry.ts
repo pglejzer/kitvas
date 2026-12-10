@@ -1,7 +1,7 @@
 // What the layout and look rules share: children, ancestors, frames, bands and rows of boxes.
 
 import { UI_NESTED_FRAME } from '../guidelines/ui-layout.ts';
-import type { FactNode, PageFacts } from '../page/facts.ts';
+import type { Colour, FactNode, PageFacts } from '../page/facts.ts';
 import { parseColour } from './colour.ts';
 
 const FRAME = UI_NESTED_FRAME.thresholds;
@@ -92,12 +92,18 @@ export function textNodes(facts: PageFacts): number[] {
 
 export type Cues = { border: boolean; shadow: boolean; fill: boolean };
 
+/** What is painted around a node: its parent's ground, white at the page's root. */
+export function groundAround(facts: PageFacts, index: number): Colour {
+  const parent = facts.nodes[index]?.parent ?? -1;
+  return (parent >= 0 ? facts.nodes[parent]?.style.ground : undefined) ?? WHITE;
+}
+
 /** The visible cues of a node big enough to be a frame; null for a control, a hidden or a small node. */
 export function cuesOf(facts: PageFacts, index: number): Cues | null {
   const node = facts.nodes[index];
   if (!node || node.hidden || isControl(node)) return null;
   if (node.box[2] < FRAME.frameMinWidth || node.box[3] < FRAME.frameMinHeight) return null;
-  const above = (node.parent >= 0 ? facts.nodes[node.parent]?.style.ground : undefined) ?? WHITE;
+  const above = groundAround(facts, index);
   const background = parseColour(node.style.background);
   return {
     // A box needs a border on all four sides; one side is a divider, not a frame.

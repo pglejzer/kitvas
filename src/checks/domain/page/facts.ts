@@ -29,6 +29,8 @@ export type NodeStyle = {
   /** What is painted behind the node: its own and its ancestors' backgrounds composited over white, opaque. */
   ground: Colour;
   backgroundImage: boolean;
+  /** True when the node's `::before` or `::after` is drawn and paints a colour or an image. */
+  layer: boolean;
   /** Top, right, bottom, left; 0 when the side's style is none or its colour is fully transparent. */
   border: [number, number, number, number];
   /** Colour of the widest visible side; '' when none. */
@@ -277,6 +279,11 @@ export type PageFacts = {
    * followed (the address's hash set to it and the page settled), as the link writes them.
    */
   followed: string[];
+  /**
+   * Lines of text the page drew only once one of its openers was pressed (a menu button, a
+   * disclosure), as a person finds them there; empty when the pass did not run or failed.
+   */
+  revealed: string[];
 };
 
 /**
@@ -313,6 +320,8 @@ export const FOCUS_STOP_CAP = 60;
 export const STATE_CONTROL_CAP = 60;
 /** The most controls the `press` pass uses. */
 export const PRESS_CONTROL_CAP = 40;
+/** The most openers (a menu button, a disclosure, a details) the `reveal` pass opens. */
+export const REVEAL_CAP = 20;
 /** The most forms, and the most fields in all, the `forms` pass fills. */
 export const FORM_CAP = 5;
 export const FORM_FIELD_CAP = 30;

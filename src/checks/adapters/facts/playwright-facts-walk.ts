@@ -380,6 +380,11 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
       if (paintValue.toLowerCase() === 'currentcolor') paintValue = style.color;
       return paint(paintValue);
     };
+    const layer = ['::before', '::after'].some((which) => {
+      const part = getComputedStyle(element, which);
+      if (part.content === 'none' || part.content === 'normal') return false;
+      return part.backgroundImage !== 'none' || !paint(part.backgroundColor).endsWith('00');
+    });
     return {
       fontSize: round(fontSize),
       fontWeight: px(style.fontWeight) || 400,
@@ -390,6 +395,7 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
       background: paint(style.backgroundColor),
       ground: hexOf(groundOf(element, grounds)),
       backgroundImage: style.backgroundImage !== 'none' && style.backgroundImage !== '',
+      layer,
       border,
       borderColor,
       radius: round(radius),

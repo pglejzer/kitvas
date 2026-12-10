@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Openers: a menu button, a disclosure, a details</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+      #nav[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Top:main">
+        <p data-ks="sections/Top:main/p">Always here</p>
+        <p hidden data-ks="sections/Top:main/gone">Never shown</p>
+        <div id="menu-root" data-ks="sections/Top:main/menu">
+          <button id="menu" type="button" aria-haspopup="menu" aria-expanded="false" data-ks="sections/Top:main/menu/button">Menu</button>
+        </div>
+        <button id="toggle" type="button" aria-expanded="false" aria-controls="nav" data-ks="sections/Top:main/toggle">More</button>
+        <nav id="nav" hidden data-ks="sections/Top:main/nav"><a href="#pricing">Pricing</a></nav>
+        <details id="faq" data-ks="sections/Top:main/faq">
+          <summary>Is it free?</summary>
+          <p>Yes, it is <b>free</b>.</p>
+        </details>
+        <button id="plain" type="button" data-ks="sections/Top:main/plain">Plain</button>
+      </main>
+    </div>
+    <script>
+      // The menu draws its list only while it is open, as a React menu does, and Escape closes it.
+      // The disclosure shows its nav and does not hear Escape; pressed again, it closes.
+      const byId = (id) => document.getElementById(id);
+      const menu = byId('menu');
+      const closeMenu = () => {
+        byId('menu-list')?.remove();
+        menu.setAttribute('aria-expanded', 'false');
+      };
+      menu.addEventListener('click', () => {
+        if (byId('menu-list')) return closeMenu();
+        const list = document.createElement('div');
+        list.id = 'menu-list';
+        list.setAttribute('role', 'menu');
+        list.innerHTML =
+          '<a role="menuitem" href="#features">Features</a><a role="menuitem" href="#github">GitHub</a>';
+        byId('menu-root').append(list);
+        menu.setAttribute('aria-expanded', 'true');
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeMenu();
+      });
+      const toggle = byId('toggle');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!open));
+        byId('nav').hidden = open;
+      });
+      byId('plain').addEventListener('click', () => {
+        byId('plain').textContent = 'Pressed';
+      });
+    </script>
+  </body>
+</html>

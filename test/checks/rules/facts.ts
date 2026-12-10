@@ -20,6 +20,7 @@ export const STYLE: NodeStyle = {
   background: '#00000000',
   ground: '#ffffffff',
   backgroundImage: false,
+  layer: false,
   border: [0, 0, 0, 0],
   borderColor: '',
   radius: 0,
@@ -103,6 +104,7 @@ export function page(nodes: FactNode[], part: Partial<PageFacts> = {}): PageFact
     refused: [],
     missingFonts: [],
     followed: [],
+    revealed: [],
     ...part,
   };
 }

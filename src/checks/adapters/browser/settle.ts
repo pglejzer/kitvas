@@ -14,6 +14,20 @@ export function finishEntrances(): void {
 }
 
 /**
+ * Runs in the page: every lazy image is made eager and waited for (at most 3 s), so one below the
+ * first screen is drawn in the shot and has its size in the facts. No scroll: a scroll fires
+ * observers and moves sticky bars.
+ */
+export async function loadLazy(): Promise<void> {
+  const lazy = document.querySelectorAll<HTMLImageElement>('img[loading="lazy" i]');
+  for (const image of lazy) image.loading = 'eager';
+  const loaded = Promise.all(
+    [...lazy].filter((image) => !image.complete).map((image) => image.decode().catch(() => null)),
+  );
+  await Promise.race([loaded, new Promise((done) => window.setTimeout(done, 3000))]);
+}
+
+/**
  * Runs in the page: two frames, so the page has laid out and painted what changed, then until the
  * body has had no change for 50 ms, at most 500 ms: a framework applies what an event sets over
  * several turns (its checks, its hooks, the timers they start).

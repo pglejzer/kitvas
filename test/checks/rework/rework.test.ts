@@ -214,3 +214,24 @@ test('reworkScore gives exact numbers', () => {
   // a: 3 -> 1 (fixed 2, left 1); b: 2 -> 3 (fixed 0, left 2); c: 1 -> 0 (fixed 1, left 0)
   assert.deepEqual(reworkScore(before, after), { fixed: 3, left: 3 });
 });
+
+// KB-318: the owner's home page rework (2026-12-09) kept its header links in the kit's Menu at 390.
+test('an item the page shows once an opener is used, such as a link in a closed menu, is not missing', () => {
+  const closed = visit(
+    page([textNode('kitvas')], { viewport: [390, 800], revealed: ['Features', 'Runs locally'] }),
+  );
+  assert.deepEqual(
+    protectedFindings(
+      [item('nav-2', 'link', 'Features'), item('nav-3', 'action', 'Runs locally')],
+      [closed],
+    ),
+    [],
+  );
+});
+
+test('twin: an item neither on the page nor behind an opener is missing', () => {
+  const closed = visit(
+    page([textNode('kitvas')], { viewport: [390, 800], revealed: ['Features'] }),
+  );
+  assert.equal(protectedFindings([item('nav-5', 'link', 'GitHub')], [closed]).length, 1);
+});

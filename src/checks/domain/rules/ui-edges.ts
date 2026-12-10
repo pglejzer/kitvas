@@ -3,9 +3,14 @@
 // run at every width visit.
 
 import type { RawFinding } from '../findings/finding.ts';
-import { UI_FAINT_DIVIDER, UI_SECTION_EDGES, UI_STICKY_GAP } from '../guidelines/ui-edges.ts';
+import {
+  UI_FAINT_DIVIDER,
+  UI_FRAME_ON_EDGE,
+  UI_SECTION_EDGES,
+  UI_STICKY_GAP,
+} from '../guidelines/ui-edges.ts';
 import { contrast } from './colour.ts';
-import { ancestorsOf, cuesOf } from './geometry.ts';
+import { ancestorsOf, cuesOf, frameOf, groundAround } from './geometry.ts';
 import type { VisitRule } from './types.ts';
 import { ruleFinding } from './types.ts';
 
@@ -122,6 +127,62 @@ const stickyGap: VisitRule = {
   },
 };
 
+const frameOnEdge: VisitRule = {
+  id: UI_FRAME_ON_EDGE.id,
+  run(input) {
+    const { maxGap } = UI_FRAME_ON_EDGE.thresholds;
+    const { nodes } = input.facts;
+    const found: RawFinding[] = [];
+    nodes.forEach((frame, index) => {
+      // A part inside an element's own markup (a kit component's) is placed by that element, not the draft.
+      if (!frame.ownKs || frameOf(input.facts, index) === null) return;
+      const [left, top, width, height] = frame.box;
+      for (const [at, ground] of nodes.entries()) {
+        if (at === index || ground.hidden) continue;
+        const paints =
+          ground.style.ground !== groundAround(input.facts, at) ||
+          ground.style.backgroundImage ||
+          ground.style.layer;
+        if (!paints) continue;
+        const [gLeft, gTop, gWidth, gHeight] = ground.box;
+        if (gLeft > left || gLeft + gWidth < left + width || gWidth <= width + maxGap) continue;
+        if (ancestorsOf(input.facts, at).includes(index)) continue;
+        // An edge where another node of the same fill, across the frame, takes over is no edge.
+        const goesOn = (line: number) =>
+          nodes.some(
+            (other, there) =>
+              there !== at &&
+              there !== index &&
+              !other.hidden &&
+              other.style.ground === ground.style.ground &&
+              !other.style.backgroundImage &&
+              other.box[0] <= left &&
+              other.box[0] + other.box[2] >= left + width &&
+              (Math.abs(other.box[1] - line) <= 1 ||
+                Math.abs(other.box[1] + other.box[3] - line) <= 1),
+          );
+        const edges = [gTop, gTop + gHeight].filter((line) => !goesOn(line));
+        const gap = Math.min(
+          ...[top, top + height].flatMap((edge) => edges.map((other) => Math.abs(edge - other))),
+        );
+        if (gap > maxGap) continue;
+        found.push(
+          ruleFinding(input, {
+            rule: UI_FRAME_ON_EDGE.id,
+            severity: 'review',
+            node: index,
+            message: { key: `checkRule.${UI_FRAME_ON_EDGE.key}`, params: {} },
+            hint: { key: `checkHint.${UI_FRAME_ON_EDGE.key}`, params: { gap: Math.round(gap) } },
+            kit: 'keep',
+          }),
+        );
+        return;
+      }
+    });
+    return found;
+  },
+};
+
 const faintDivider: VisitRule = {
   id: UI_FAINT_DIVIDER.id,
   run(input) {
@@ -163,4 +224,4 @@ const faintDivider: VisitRule = {
   },
 };
 
-export const UI_EDGES_RULES: VisitRule[] = [sectionEdges, stickyGap, faintDivider];
+export const UI_EDGES_RULES: VisitRule[] = [sectionEdges, stickyGap, frameOnEdge, faintDivider];

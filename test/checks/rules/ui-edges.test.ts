@@ -309,6 +309,155 @@ test('faint-divider: a line that reads on its ground gives nothing', () => {
   assert.deepEqual(run('ui/faint-divider', [hr]), []);
 });
 
+/** A band 400 px high across the page, and a bordered frame at `top` of the given height. */
+function bandAndFrame(
+  band: Partial<NodeStyle>,
+  top: number,
+  height = 300,
+  inside = false,
+): FactNode[] {
+  return [
+    node({ tag: 'section', ks: 'sections/Hero:section', box: [0, 0, 1280, 400], style: band }),
+    node({
+      tag: 'div',
+      parent: inside ? 0 : -1,
+      ks: 'sections/Hero:div',
+      box: [100, top, 600, height],
+      ownKs: true,
+      style: { border: [1, 1, 1, 1], borderColor: '#202020ff' },
+    }),
+  ];
+}
+
+test('frame-on-edge: a frame that starts where a layered band ends is reported', () => {
+  const found = run('ui/frame-on-edge', bandAndFrame({ layer: true }, 400));
+  assert.equal(found.length, 1);
+  assert.equal(found[0]?.severity, 'review');
+  assert.equal(found[0]?.element, 'sections/Hero:div');
+  assert.deepEqual(found[0]?.hint.params, { gap: 0 });
+});
+
+test('frame-on-edge: a band with its own fill is a ground too', () => {
+  const filled = { background: '#f4f5f7ff', ground: '#f4f5f7ff' };
+  assert.equal(run('ui/frame-on-edge', bandAndFrame(filled, 400)).length, 1);
+});
+
+test('frame-on-edge: a frame that crosses the band edge clearly gives nothing', () => {
+  assert.deepEqual(run('ui/frame-on-edge', bandAndFrame({ layer: true }, 280)), []);
+});
+
+test('frame-on-edge: a frame well below the band gives nothing', () => {
+  assert.deepEqual(run('ui/frame-on-edge', bandAndFrame({ layer: true }, 448)), []);
+});
+
+test('frame-on-edge: a frame well inside its band gives nothing', () => {
+  const found = run('ui/frame-on-edge', bandAndFrame({ layer: true }, 32, 336, true));
+  assert.deepEqual(found, []);
+});
+
+test('frame-on-edge: a band with the ground of its parent and no image or layer gives nothing', () => {
+  assert.deepEqual(run('ui/frame-on-edge', bandAndFrame({}, 400)), []);
+});
+
+test('frame-on-edge: a ground no wider than the frame gives nothing', () => {
+  const nodes = [
+    node({
+      tag: 'div',
+      ks: 'sections/Hero:div/wrap',
+      box: [100, 0, 600, 400],
+      style: { layer: true },
+    }),
+    node({
+      tag: 'div',
+      ks: 'sections/Hero:div',
+      box: [100, 400, 600, 300],
+      ownKs: true,
+      style: { border: [1, 1, 1, 1], borderColor: '#202020ff' },
+    }),
+  ];
+  assert.deepEqual(run('ui/frame-on-edge', nodes), []);
+});
+
+/** A pill inside a filled band, and a next band right under it with the fill given. */
+function bandsAndPill(next: string): FactNode[] {
+  const fill = (ground: string) => ({ background: ground, ground });
+  return [
+    node({
+      tag: 'header',
+      ks: 'sections/Top:header',
+      box: [0, 0, 1280, 104],
+      style: fill('#1d1f23ff'),
+    }),
+    node({
+      tag: 'div',
+      parent: 0,
+      ks: 'sections/Top:header/div',
+      box: [48, 48, 1184, 56],
+      ownKs: true,
+      style: { border: [1, 1, 1, 1], borderColor: '#202020ff', ...fill('#eef0f3ff') },
+    }),
+    node({
+      tag: 'section',
+      ks: 'sections/Intro:section',
+      box: [0, 104, 1280, 400],
+      style: fill(next),
+    }),
+  ];
+}
+
+test('frame-on-edge: a band that goes on in a next band of the same fill has no edge there', () => {
+  assert.deepEqual(run('ui/frame-on-edge', bandsAndPill('#1d1f23ff')), []);
+});
+
+test('frame-on-edge: a next band of another fill keeps the edge', () => {
+  assert.equal(run('ui/frame-on-edge', bandsAndPill('#0f1013ff')).length, 1);
+});
+
+test('frame-on-edge: a framed part inside the same element (a thumb in its track) gives nothing', () => {
+  const nodes = [
+    node({
+      tag: 'fieldset',
+      ks: 'sections/Hero:div/Switch',
+      box: [48, 824, 378, 34],
+      style: { background: '#282b31ff', ground: '#282b31ff' },
+    }),
+    node({
+      tag: 'span',
+      parent: 0,
+      ks: 'sections/Hero:div/Switch',
+      box: [51, 827, 64, 28],
+      style: { border: [1, 1, 1, 1], borderColor: '#202020ff' },
+    }),
+  ];
+  assert.deepEqual(run('ui/frame-on-edge', nodes), []);
+});
+
+test('frame-on-edge: a part inside a kit component is not held to a ground outside it', () => {
+  const nodes = [
+    node({
+      tag: 'span',
+      ks: 'sections/Hero:div/span',
+      box: [-38, 495, 467, 430],
+      style: { backgroundImage: true },
+    }),
+    node({
+      tag: 'fieldset',
+      ownKs: true,
+      ks: 'sections/Hero:div/Switch',
+      box: [40, 485, 240, 42],
+      style: { background: '#282b31ff', ground: '#282b31ff' },
+    }),
+    node({
+      tag: 'span',
+      parent: 1,
+      ks: 'sections/Hero:div/Switch',
+      box: [43, 488, 69, 36],
+      style: { border: [1, 1, 1, 1], borderColor: '#202020ff' },
+    }),
+  ];
+  assert.deepEqual(run('ui/frame-on-edge', nodes), []);
+});
+
 test('faint-divider: a thick border is no divider', () => {
   const card = node({
     tag: 'div',

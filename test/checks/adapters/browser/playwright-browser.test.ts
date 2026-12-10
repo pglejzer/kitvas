@@ -4,7 +4,7 @@
 // test/fixtures/checks/ (read its README). Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { PageFacts } from '../../../../src/checks/domain/page/facts.ts';
@@ -12,6 +12,7 @@ import type { PageReport } from '../../../../src/checks/domain/page/page.ts';
 import type { BrowserSession, Pass } from '../../../../src/checks/ports/browser.ts';
 import { CLASS_PROBE, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
+import { decodePng, encodePng } from '../png.ts';
 import { NO_BROWSER, openSession } from '../site.ts';
 
 const TEST_MS = 120_000;
@@ -246,4 +247,36 @@ test('the forms and views passes run only when the visit asks, and say what thei
   assert.deepEqual(views?.leftOut, { forms: 0, views: 0 });
   const plain = await visit('views.html');
   assert.deepEqual(plain?.views, []);
+});
+
+test('a lazy image below the first screen is loaded before the facts and the shot', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  const root = join(tempDir('kitvas-lazy-'), 'build');
+  mkdirSync(join(root, 'html'), { recursive: true });
+  mkdirSync(join(root, 'img'), { recursive: true });
+  writeFileSync(
+    join(root, 'img', 'red.png'),
+    encodePng(200, 100, () => [255, 0, 0, 255]),
+  );
+  const page = join(root, 'html', 'index.html');
+  writeFileSync(
+    page,
+    `<!doctype html><html><body style="margin:0"><div id="root"><div style="height:3000px;background:#fff"></div><img src="../img/red.png" loading="lazy" decoding="async" width="200" height="100"></div></body></html>`,
+  );
+  const shot = join(root, 'shots', 'filled-1280.png');
+  const report = await session.visit({
+    page,
+    state: 'filled',
+    width: 1280,
+    height: 900,
+    screenshot: shot,
+    card: null,
+    passes: [],
+    options: {},
+  });
+  const image = factsOf(report).nodes.find((node) => node.image !== null)?.image;
+  assert.deepEqual(image?.natural, [200, 100]);
+  assert.deepEqual(decodePng(readFileSync(shot)).pixel(100, 3050), [255, 0, 0, 255]);
 });

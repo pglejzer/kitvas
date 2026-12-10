@@ -270,6 +270,16 @@ test('text over a gradient is a node axe could not decide; plain text is not', {
   assert.equal(over.node.style.color, '#ffffffff');
 });
 
+test('a drawn ::before that paints a gradient is a layer; a plain section has none', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('frame-edge.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  const facts = factsOf(report);
+  assert.equal(find(facts, 'lit').node.style.layer, true);
+  assert.equal(find(facts, 'plain').node.style.layer, false);
+});
+
 test('a hidden native input behind a combobox is unreachable; a plain or focusable one is not', {
   timeout: TEST_MS,
 }, async (t) => {
