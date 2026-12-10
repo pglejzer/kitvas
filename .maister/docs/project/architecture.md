@@ -35,7 +35,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### Drafts
 
 - **Location**: `src/drafts/`
-- **Purpose**: versions, layout, section context, shared values, options, the board, the trash.
+- **Purpose**: versions, layout, section context, shared values, options, the board, the trash, and the links between drafts (`links.json`) that flows walk (ADR 0151).
 
 ### Rendering
 
@@ -55,7 +55,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### The studio
 
 - **Location**: `src/studio/`, `client/studio/`
-- **Purpose**: the servers on 127.0.0.1, the API, security checks, and the pages: start, draft, editor, kit, guide, doctor.
+- **Purpose**: the servers on 127.0.0.1, the API, security checks, and the pages: start, draft, editor, play (a flow, one screen at a time), kit, guide, doctor.
 
 ### Hand-off and doctor
 

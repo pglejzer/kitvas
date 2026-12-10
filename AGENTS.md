@@ -49,11 +49,12 @@ The detail of a folder is in the AGENTS.md of that folder.
 - How a project's own code finds its files and types (its tsconfig.json with what it extends and references, and `resolve` of kit.json; one record for esbuild, Sass and tsc): `src/shared/project/`, the learner's rules L35b to L35d in `reference/learn-project.md` and L36a in `reference/learn-fixes.md`. ADR 0092. Its public env variables in every bundle (`readPublicEnv`): ADR 0095.
 - Rework and craft (`/kitvas:rework`, `/kitvas:craft`, `agents/sketcher.md`, `reference/craft.md`): draft kinds, `before/`, additions layer, `kit detect`. ADRs 0045 to 0047.
 - Drafts (versions, layout, section context), shared values and options of a version, deleting a draft: `src/drafts/`.
+- Links between drafts, flows and the player (`kitvas link`, `kitvas flow`, `/play/<slug>`, `skills/compose/flow.md`): `src/drafts/app/links/`, `src/shared/settings/flows-file.ts`, `src/studio/pages/play/`. ADR 0151.
 - Building a draft (bundle, styles, element ids): `src/render/`. Code bundled into prototypes lives in the top-level `client/` folder.
 - Checks of a draft (findings, rules, `checks.json`), controls in a check, the log of fixes and the lessons: `src/checks/`.
 - Doctor (`kitvas doctor`, the report with nothing private): `src/doctor/`, `src/cli/commands/project/doctor.ts`. ADR 0063.
 - Web research (`kitvas:scout`, `agents/scout.md`, rules in `reference/scout.md`): one agent with `WebSearch` and `WebFetch` that writes `<draft>/v<N>/md/research.md`; called by the compose and craft skills. ADR 0062.
-- Critic (`kitvas:critic`, `agents/critic.md`, rules in `reference/critic.md`, the flow in `skills/compose/critic.md`, read by compose and rework): one agent with `Read` and `Write` that judges a version from its shots and brief only and writes `<draft>/v<N>/md/critic.md`.
+- Critic (`kitvas:critic`, `agents/critic.md`, rules in `reference/critic.md`, the flow in `skills/compose/critic.md`, read by compose and rework): one agent with `Read` and `Write` that judges a version from its shots and brief, by `reference/anti-slop.md`, the guideline book's manual entries and the project's decisions, and writes `<draft>/v<N>/md/critic.md`.
 - Hand-off to Figma and into the person's project (`/kitvas:handoff figma | code`): `src/handoff/`.
 - The editor's write-back, its structure and the board around the page: `src/edit/`.
 - The local studio (servers, API routes, security checks, pages), the editor with Claude, tools on the canvas, the Insert pane's kit previews, the start page, the logo, the info pages and the studio's look: `src/studio/`.

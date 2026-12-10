@@ -8,7 +8,7 @@
 <p align="center"><strong>Build with your design system. Validate automatically. Edit visually.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.3.1-b4571a" alt="Version 1.3.1">
+  <img src="https://img.shields.io/badge/version-1.4.0-b4571a" alt="Version 1.4.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.22.3%2B%20%7C%2026.13.1%2B-b4571a" alt="Node 24.22.3 or later, or 26.13.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -88,7 +88,7 @@ Not every change needs a sentence to Claude. Select an element in the studio and
 
 - A change in the studio lands in the draft's own TSX and SCSS, or Tailwind classes, touching only the lines it changes. Kit tokens come first, every step can be undone, and a change that cannot be written is refused with the reason.
 - One version can hold options, such as the number of columns, a kind of card or a theme. They share one build, and the check visits each value. Values a person chooses on the page, such as a date range, can be shared between sections.
-- Each round is a version. Two versions open side by side, and the timeline shows any earlier one read-only.
+- Each round is a version. Compare shows two versions side by side, one over the other or with a swipe line, and the Versions list shows any earlier one read-only.
 - The editor needs no model. To ask Claude from it, with a sentence about what you selected or with Improve, keep a `/kitvas:edit <draft>` session listening.
 
 ### Hand off
@@ -107,7 +107,7 @@ Not every change needs a sentence to Claude. Select an element in the studio and
 </p>
 
 - You describe a screen. Claude reads the kit and your project's decisions and writes a brief and a layout.
-- Agents write the sections, and kitvas builds the draft and checks it in a browser. Claude reads the screenshots and fixes findings in at most two rounds.
+- Agents write the sections, and kitvas builds the draft and checks it in a browser. Claude reads the screenshots and fixes findings in two rounds, then says what is left and asks whether to run one more.
 - The studio opens on 127.0.0.1, where you look at the draft, edit it or ask Claude from the editor.
 - Feedback in chat starts a new version and runs the same path again. When the draft is right, a hand-off puts it into your code or your Figma file.
 
@@ -128,10 +128,10 @@ More in [How it works](docs/how-it-works.md).
 
 ![Version 1 and version 2 of the dashboard side by side, with the one change marked on the page and counted](docs/readme/versions.png)
 
-| The start page                                                                   | A generated draft                                                                                                                                 | The Checks tab                                                                                                        |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| ![The studio's start page with the drafts of the project](docs/readme/start.png) | ![The generated revenue dashboard as a page: a top bar, filters, four key numbers, a chart, plans and a table of accounts](docs/readme/draft.png) | ![The Checks tab of the dashboard: nothing to fix, two notes to review, marked on the canvas](docs/readme/checks.png) |
-| Every draft in one grid, newest first, with a picture from the check.            | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
+| The start page                                                                                      | A generated draft                                                                                                                                 | The Checks tab                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| ![The studio's start page with the drafts of the project](docs/readme/start.png)                    | ![The generated revenue dashboard as a page: a top bar, filters, four key numbers, a chart, plans and a table of accounts](docs/readme/draft.png) | ![The Checks tab of the dashboard: nothing to fix, two notes to review, marked on the canvas](docs/readme/checks.png) |
+| Every draft with a picture from the check, newest first, with a search, filters and a menu of kits. | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
 
 ## Use cases
 
@@ -145,19 +145,19 @@ More in [How it works](docs/how-it-works.md).
 
 ## Skills
 
-| Skill                           | You give                                                                     | You get                                                                                   |
-| ------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `/kitvas`                       | Nothing                                                                      | Whether kitvas is ready, the kit in use, the workspace                                    |
-| `/kitvas:compose`               | A description of a screen, or feedback on a draft                            | A built and checked draft, and a studio link                                              |
-| `/kitvas:rework`                | A page you have: a URL, a screenshot or a Figma link                         | A better version in your kit, checked against a list of things that must stay             |
-| `/kitvas:craft`                 | A missing component, icon or logo, and an example                            | Three sketches; the one you pick goes into your kit's additions                           |
-| `/kitvas:learn`                 | A design system: a package, a folder, a Figma file, a website or screenshots | A kit in `.kitvas/kits/<id>/`                                                             |
-| `/kitvas:kit`                   | A question about the kit                                                     | Its components, tokens and icons                                                          |
-| `/kitvas:edit <draft>`          | A draft open in the studio editor                                            | Claude answers the editor's requests while the session listens                            |
-| `/kitvas:handoff figma <draft>` | A finished draft, your Figma file and your Figma MCP                         | Editable layers in Figma, with the kit's tokens as variables                              |
-| `/kitvas:handoff code <draft>`  | A finished draft and where it goes in your project                           | The draft in your project's own technology, checked by your scripts and against the draft |
+| Skill                           | You give                                                                                             | You get                                                                                   |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `/kitvas`                       | Nothing, or a draft to delete or bring back                                                          | Whether kitvas is ready, the kit in use, the workspace; the doctor; deleted drafts        |
+| `/kitvas:compose`               | A description of a screen, or feedback on a draft                                                    | A built and checked draft, and a studio link                                              |
+| `/kitvas:rework`                | A page you have: a URL, a screenshot or a Figma link                                                 | A better version in your kit, checked against a list of things that must stay             |
+| `/kitvas:craft`                 | A missing component, icon or logo, and an example                                                    | Three sketches; the one you pick goes into your kit's additions                           |
+| `/kitvas:learn`                 | A design system: a package, a folder, code in any technology, a Figma file, a website or screenshots | A kit in `.kitvas/kits/<id>/`                                                             |
+| `/kitvas:kit`                   | A question about the kit                                                                             | Its components, tokens and icons                                                          |
+| `/kitvas:edit <draft>`          | A draft open in the studio editor                                                                    | Claude answers the editor's requests while the session listens                            |
+| `/kitvas:handoff figma <draft>` | A finished draft, your Figma file and your Figma MCP                                                 | Editable layers in Figma, with the kit's tokens as variables                              |
+| `/kitvas:handoff code <draft>`  | A finished draft and where it goes in your project                                                   | The draft in your project's own technology, checked by your scripts and against the draft |
 
-Rework keeps the content and purpose and may change the layout. For a URL, the report says how many of the original's problems are gone.
+Rework keeps the content and purpose and may change the layout. For a URL, the report says how many of the original's problems are gone. After compose or rework, Claude offers a critic, an agent that judges the finished draft from its screenshots as a first-time viewer would and writes numbered notes ([The critic](docs/skills.md#the-critic)).
 
 ## Runs on your machine
 
@@ -183,17 +183,23 @@ There is no global `kitvas` command. In these docs `kitvas <command>` means `nod
 ## Documentation
 
 - [How it works](docs/how-it-works.md): the path of one screen, how the parts talk, where files live, and what each agent writes.
+- [Skills](docs/skills.md): every skill, what it asks, its defaults and options, and what it writes.
+- [The studio](docs/studio.md): the start page, the draft page in Preview, Compare with Side by side, Overlay and Swipe, the player and flows, and what each screen width offers.
 - [Your design system](docs/kits.md): how to learn a kit from a package, a folder, code in any technology, Figma, a website or screenshots.
 - [Checks](docs/checks.md): what `kitvas check` covers and how findings are waived.
-- [The studio editor](docs/editor.md): the studio, every key and rule of the editor, and what works offline.
+- [The studio editor](docs/editor.md): editing by hand, the panels, every key, the menus, structure, Insert, Layers, locks and live findings.
+- [Properties](docs/properties.md): every control of the Properties pane, its values, limits and read-only rows.
+- [Versions and history](docs/history.md): saving versions, undo and redo, the Changes pane, the Versions list and conflicts.
+- [Claude in the studio](docs/ask-claude.md): the listening session, the ask bar, the Claude tab, variants, Notes and the reasons of a section.
 - [The board](docs/board.md): trying components beside the page, taking elements out and putting them back, Claude's variants as things, and moving around the board.
-- [Commands](docs/commands.md): every command, and how to run one by hand.
+- [Commands](docs/commands.md): every command and flag, how to run one by hand, and every error and exit code.
+- [Files](docs/files.md): the files kitvas keeps in your project and in your user folder, their shapes and limits, and the environment variables.
 - [Security](docs/security.md): what leaves your machine, the threat model and the controls. Report a vulnerability through [SECURITY.md](SECURITY.md).
 - [When something does not work](docs/troubleshooting.md): `kitvas doctor`, how to open an issue, and the limits.
 
 ## Status
 
-1.3.1. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
+1.4.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
 
 ## Develop
 

@@ -5,9 +5,9 @@ How kitvas turns an idea into a checked prototype. For what kitvas is and how to
 One screen takes this path:
 
 1. A kit supplies the components, tokens and icons: one learned from your project, or the built-in kitvas UI kit.
-2. The skill writes a brief, then plans the sections in `layout.md`. One agent writes the TSX and SCSS of each section.
+2. The skill writes a brief, then plans the sections in `layout.md`. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
 3. `kitvas build` bundles the version into a page with two scripts: `build/js/vendor.js` holds React, the kit and kitvas's runtime, and `build/js/index.js` holds the draft's own code.
-4. `kitvas check` runs the build, types, the kit's rules and the browser checks, and a fix round follows when there are findings.
+4. `kitvas check` runs the build, types, the kit's rules and the browser checks, and a fix round follows when there are findings. After two rounds Claude says what is left and asks whether to run one more ([Checks](checks.md)).
 5. The studio shows the version at every width, state and version, with the findings marked on the page. In Edit, a board around the page holds what you try or keep aside ([The board](board.md)).
    A version may also hold options, declared in `src/json/options.json`. Each section takes them as a prop beside `state`, and the page's root carries `data-opt-<id>="<value>"`. A value is a condition in the one source, so there is one build and the studio switches by drawing again. The check visits each other value, one at a time, at two widths; hand-off takes the default combination. Adding or dropping an option is a new version.
 
@@ -38,6 +38,8 @@ A draft is a folder of plain files, `.kitvas/drafts/<slug>/`, with a folder for 
 - `why/` holds the reasons Claude wrote for each section.
 - `board/things.json` says where each thing on the board lies.
 - `build/` holds what a build made: the page, its two scripts, its sheet, the findings and the screenshots.
+
+Beside the draft's versions sits `links.json`: the elements that lead to another draft, and optionally to one of its states. A flow, in the project's `.kitvas/flows.json`, names only its first screen; the others are found by following the links from it. A link that cannot be followed (its draft or state is gone) is worked out each time the flow is read, never stored. The studio's player plays a flow one screen at a time. It plays the latest version of each screen; Play from the draft page of an older version plays that version ([The studio](studio.md#the-player-and-flows)).
 
 The commands, the studio and the hand-off all read these files. Nothing about a draft lives only in the studio's memory.
 
@@ -85,13 +87,13 @@ The editor needs no model. When you ask Claude from it (the ask bar, Improve, a 
 
 | Place                            | Holds                                                                                                                                                                 |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.kitvas/` in your project       | `decisions.md` (the project's settings and decisions, shared through git), `kits/` (kits you learned), `additions/` (what craft added), `drafts/<slug>/` (`draft.json`, notes, the editor's locks and hidden elements, requests, waivers and the record of hand-offs, then `v<N>/` with `md`, `src`, `why`, `board`, `build` and `handoff`), `trash/` (deleted drafts) |
-| `~/.kitvas/` in your home folder | `config.json` (the studio's look), `data/` (the plugin's npm packages, Chromium in `data/browsers/`, the studio's state files), `data-dir` (where the data folder is) |
+| `.kitvas/` in your project       | `decisions.md` (the project's settings and decisions, shared through git), `flows.json` (flows), `fixes.jsonl` (the log of fixes), `kits/` (kits you learned), `additions/` (what craft added), `drafts/<slug>/` (`draft.json`, notes, the editor's locks and hidden elements, requests, waivers and the record of hand-offs, then `v<N>/` with `md`, `src`, `why`, `board`, `build` and `handoff`), `trash/` (deleted drafts), `cache/` (what kitvas can build again). All of it is described in [Files](files.md) |
+| `~/.kitvas/` in your home folder | `config.json` (your language, how long the studio idles, the studio's look), `data/` (the plugin's npm packages, Chromium in `data/browsers/`, the studio's state files), `data-dir` (where the data folder is) |
 | The studio                       | A local process that serves pages and prototypes on 127.0.0.1 until it is stopped, or until 240 minutes pass without use (`studioIdleMinutes` in `config.json`; 0 never stops it)                                                                                     |
 
 ## Agents
 
-Claude Code runs the skills and the commands. The plugin's agents only write files; each runs on Sonnet:
+Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when it is offered ([The critic](skills.md#the-critic)):
 
 | Agent             | Writes                                                      |
 | ----------------- | ----------------------------------------------------------- |
@@ -101,7 +103,7 @@ Claude Code runs the skills and the commands. The plugin's agents only write fil
 | `kitvas:tailor`   | A kit from a Figma file, a website scan, screenshots or a project's code in any technology |
 | `kitvas:sketcher` | Three sketches of a component, icon or logo for craft       |
 | `kitvas:scout`    | A research note from the public web                         |
-| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief only |
+| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules |
 | `kitvas:fitter`   | A finished draft in your project's own technology, and a report |
 
 Commands appear in these docs as `kitvas <command>`. That is shorthand, explained in [Commands](commands.md).

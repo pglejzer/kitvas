@@ -16,10 +16,6 @@ Today the studio opens only on your own machine. You would let it be reached ove
 
 You turn it on yourself, and each person you invite gets their own link. Your files and your Claude session do the work, so the studio is there for the others only while it runs on your machine.
 
-## Click-through prototypes
-
-A button in one draft opens another draft, so a few screens play as one flow: sign up, then the empty dashboard, then the first project. Today each draft stands alone, with its own states and options.
-
 ## Ready kits for popular design systems
 
 Today every project learns its kit from scratch: for a whole package such as Mantine or Chakra UI that means several helper agents and a lot of tokens. kitvas would ship ready kits for the popular systems (Ant Design, Mantine, Chakra UI, MUI, shadcn/ui), learned and checked once, in their default theme. You pick one and it is yours in seconds, with no agent.

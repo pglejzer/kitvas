@@ -103,7 +103,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0094](0094-tailwind-3-from-the-project.md) | Tailwind 3 from the project | 2026-11-27 | accepted |
 | [0095](0095-public-env-from-the-project.md) | Public environment variables from the project | 2026-11-28 | accepted |
 | [0096](0096-state-contrast-of-a-kit-s-own-look.md) | State contrast of a kit's own look is for review | 2026-11-28 | accepted, changed in part by ADR 0148 |
-| [0097](0097-handoff-into-a-new-project.md) | A hand-off into a new project: the stack's own generator, found at run time | 2026-11-28 | accepted |
+| [0097](0097-handoff-into-a-new-project.md) | A hand-off into a new project: the stack's own generator, found at run time | 2026-11-28 | accepted, changed in part by ADR 0152 |
 | [0098](0098-the-board-around-the-page.md) | The board around the page: each thing a frame of its own | 2026-11-28 | accepted, changed in part by ADR 0104 |
 | [0099](0099-moving-around-and-arranging-the-board.md) | Moving around and arranging the board | 2026-11-28 | accepted |
 | [0102](0102-a-draft-builds-into-a-vendor-part-and-its-own-part.md) | A draft builds into a vendor part and its own part | 2026-11-28 | accepted, changed in part by ADR 0103 |
@@ -155,3 +155,6 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0148](0148-state-contrast-follows-the-control-s-own-component.md) | State contrast follows the control's own component | 2026-12-08 | accepted |
 | [0149](0149-a-board-thing-stands-on-the-ground-it-stood-on.md) | A board thing stands on the ground it stood on | 2026-12-08 | accepted (owner decision) |
 | [0150](0150-an-element-is-carried-with-what-its-parent-gave-it.md) | An element is carried with what its parent gave it | 2026-12-09 | accepted (owner decision) |
+| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted (owner decision) |
+| [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
+| [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
