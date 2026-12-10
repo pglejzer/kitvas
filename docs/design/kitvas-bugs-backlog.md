@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-09. Covers the 65 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 14 open, and 51 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-315` have no row yet. `KB-308` is fixed in code, not committed, and counts in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-09. Covers the 78 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 15 open, and 63 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-317`, `KB-320` to `KB-325`, `KB-328` to `KB-330` have no row yet. `KB-308` and `KB-318` are fixed in code, not committed, and count in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -240,6 +240,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-083 | `ds/unknown-token` reads an interpolated name as a token | bug · to confirm | | part b: the same in `kit verify` `tokens`; both parts fixed in code, no lab case |
 | KB-112 | `ui/covered-popup` on menus that are on top in a fresh page | bug · to confirm | | fixed in code; gone on `enterprise-crm-antd`, `email-client-fluent` not checked |
 | KB-250 | `ux/broken-anchor` reports a link whose target the page draws once the hash changes | bug · to confirm | | fixed in code, not seen in the lab |
+| KB-327 | A loading state's skeleton is reported as a placeholder picture | bug | | `ui/placeholder-media`, maybe `ui/frame-on-edge`; seen in three lab drafts; not investigated |
 
 **Acceptance.**
 - Each rule change has a fixture built from the case it was seen in, and the paired test of "Narrowing a rule" above.
@@ -281,6 +282,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-028 | A fixed overlay example gets no preview | bug · to confirm | related to `KB-096`: a part fixed to the window; fixed in code, previews not made again in the lab |
 | KB-047 | The editor cannot edit anything inside a section's part files | bug · to confirm | the owner's decision on R-COMPOSE-1 first; fixed in code, the editor by hand on a lab draft is missing |
 | KB-249 | The Checks panel says "0 To fix" while the draft has 1 to fix in another state | bug · to confirm | like `KB-014`; fixed in code, the studio by hand at 390, 768 and 1280 px is missing |
+| KB-326 | The editor had no way to another draft but back through the start page | bug · to confirm | fixed in code (2026-12-10): a Drafts pane in the left rail; the studio by hand at 768 and 1280 px is missing |
 
 **Acceptance.**
 - `KB-014`: the count on a card equals what the draft page shows or links to, by state and width.

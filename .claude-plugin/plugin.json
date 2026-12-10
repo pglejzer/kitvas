@@ -1,6 +1,6 @@
 {
   "name": "kitvas",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "Build UI prototypes from any design system, in any project, and check them in a local studio.",
   "author": { "name": "Piotr Glejzer", "url": "https://github.com/pglejzer" },
   "homepage": "https://github.com/pglejzer/kitvas#readme",

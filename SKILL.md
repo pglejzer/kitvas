@@ -20,7 +20,7 @@ Example output:
 {
   "ok": true,
   "data": {
-    "version": "1.3.1",
+    "version": "1.4.0",
     "node": "v26.13.1",
     "language": "en",
     "kit": "kitvas-ui",
