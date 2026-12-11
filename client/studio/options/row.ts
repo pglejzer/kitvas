@@ -22,6 +22,7 @@ import { type Frame, sendOptions } from '../frames.ts';
 import {
   type ChoiceControl,
   createChoiceStore,
+  keepsChoice,
   laidOver,
   optionsAddress,
   registerChoiceStore,
@@ -132,14 +133,14 @@ export function mountOptions(main: HTMLElement, deps: OptionsDeps): OptionsPage 
     else axes.removeAttribute('data-more');
   }
 
-  /** The links the page's controls hold keep the values: the address says them all. */
+  /** The links of the page's controls and Play keep the values: the address says them all. */
   function drawLinks(): void {
     const choice = control.get();
     const all = control.options();
     for (const link of main.querySelectorAll<HTMLAnchorElement>('a[href]')) {
       if (link.hasAttribute('data-value')) continue;
       try {
-        if (new URL(link.href).pathname !== location.pathname) continue;
+        if (!keepsChoice(new URL(link.href).pathname, location.pathname)) continue;
         link.href = optionsAddress(link.href, all, choice);
       } catch {
         // A link the browser cannot read stays as the server wrote it.

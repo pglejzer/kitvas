@@ -8,6 +8,7 @@ import {
 import { createStore, type Gesture } from '../../../../../client/studio/edit/store.ts';
 import type { EditOp, SimpleOp } from '../../../../../src/edit/index.ts';
 import type { EditOutcome, EditRequest } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+import type { SetLinkRequest } from '../../../../../src/studio/api/flows/flow-schemas.ts';
 
 export const id = 'sections/Pricing:section/Stack/Card.2';
 export const CARD = 'sections/Pricing:section/Stack/Card';
@@ -93,6 +94,8 @@ export function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']
     etags: { [SCSS]: '"old"', [TSX]: '"old-tsx"' },
   });
   const requests: EditRequest[] = [];
+  /** What the links route was sent. */
+  const links: SetLinkRequest[] = [];
   const sent: EditStudioBody[] = [];
   let clock = 1_000;
   const io: HistoryIo = {
@@ -102,6 +105,10 @@ export function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']
       return next ?? { ok: false, status: 0, code: null };
     },
     now: () => clock,
+    link: async (_slug, body) => {
+      links.push(body);
+      return { ok: true, status: 200, body: { before: null, links: [] } };
+    },
     ...(state ? { state } : {}),
   };
   const stub = {} as unknown as HTMLElement;
@@ -111,5 +118,5 @@ export function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']
     flash: (ids: readonly string[]) => flashed.push([...ids]),
   } as unknown as Bridge;
   const history = createHistory({ slug: 'demo', main: stub, panel: stub, store, bridge }, io);
-  return { store, history, requests, sent, flashed, tick: (ms: number) => (clock += ms) };
+  return { store, history, requests, links, sent, flashed, tick: (ms: number) => (clock += ms) };
 }

@@ -9,6 +9,17 @@ import type { ElementDiff } from './diff.ts';
 export const CHANGED_LABEL = '~';
 export const ADDED_LABEL = '+';
 
+/** Works compare's Marks toggle (pressed at first, as the server wrote it); `change` hears each press. */
+export function mountMarksToggle(host: ParentNode, change: (on: boolean) => void): void {
+  const button = host.querySelector('[data-marks-toggle]');
+  let on = true;
+  button?.addEventListener('click', () => {
+    on = !on;
+    button.setAttribute('aria-pressed', String(on));
+    change(on);
+  });
+}
+
 /**
  * Compare's marks: `~` on changed and `+` on added elements; none without a diff. At most
  * `MAX_ITEMS`: the frame refuses a longer list whole.

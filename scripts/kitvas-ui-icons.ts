@@ -54,7 +54,6 @@ export const PRODUCT_ICONS = {
     '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2C6 3.8 5.4 5.8 5.4 8S6 12.2 8 14c2-1.8 2.6-3.8 2.6-6S10 3.8 8 2z"/>',
   building: '<path d="M3.5 14V2.5h9V14M2 14h12M6 5.2h.2M9.8 5.2h.2M6 8h.2M9.8 8h.2M7 14v-3h2v3"/>',
   // Files.
-  file: '<path d="M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5"/>',
   folder:
     '<path d="M2 4.5a1 1 0 011-1h3.2l1.5 1.7H13a1 1 0 011 1v6.3a1 1 0 01-1 1H3a1 1 0 01-1-1z"/>',
   download: '<path d="M8 3v7.5M5 7.5l3 3 3-3M3 10.5V13h10v-2.5"/>',
@@ -72,7 +71,6 @@ export const PRODUCT_ICONS = {
   key: '<circle cx="5.2" cy="10.8" r="2.7"/><path d="M7.2 8.8l6.3-6.3M11 5l2 2M9.2 6.8l1.4 1.4"/>',
   zap: '<path d="M9 1.8L3.5 9H8l-1 5.2L12.5 7H8z"/>',
   // Media and light.
-  play: '<path d="M5 3l8 5-8 5z"/>',
   pause:
     '<rect x="4" y="3" width="2.6" height="10" rx=".6"/><rect x="9.4" y="3" width="2.6" height="10" rx=".6"/>',
   camera: '<path d="M2 5.5h2.6l1.2-2h4.4l1.2 2H14V13H2z"/><circle cx="8" cy="9" r="2.4"/>',

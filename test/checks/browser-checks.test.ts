@@ -87,11 +87,11 @@ test('every state is visited at 390 with reflow and at 1280 with a screenshot, a
   assert.deepEqual(
     fake.visits.map((one) => [one.state, one.width, one.height, one.passes]),
     [
-      ['filled', 390, 844, ['reflow', 'focus', 'states', 'spacing']],
-      ['filled', 1280, 900, ['focus', 'states', 'spacing', 'press', 'forms']],
+      ['filled', 390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal']],
+      ['filled', 1280, 900, ['focus', 'states', 'spacing', 'reveal', 'press', 'forms']],
       ['filled', 768, 1024, []],
-      ['empty', 390, 844, ['reflow', 'focus', 'states', 'spacing']],
-      ['empty', 1280, 900, ['focus', 'states', 'spacing', 'press', 'forms']],
+      ['empty', 390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal']],
+      ['empty', 1280, 900, ['focus', 'states', 'spacing', 'reveal', 'press', 'forms']],
       ['empty', 768, 1024, []],
     ],
   );
@@ -156,8 +156,13 @@ test('deep adds its pass at 390 and 1280, and the deep widths with no pass and n
   assert.deepEqual(
     visitPlan(true).map((plan) => [plan.width, plan.height, plan.passes, plan.shot]),
     [
-      [390, 844, ['reflow', 'focus', 'states', 'spacing', 'deep'], true],
-      [1280, 900, ['focus', 'states', 'spacing', 'press', 'forms', 'deep', 'views'], true],
+      [390, 844, ['reflow', 'focus', 'states', 'spacing', 'reveal', 'deep'], true],
+      [
+        1280,
+        900,
+        ['focus', 'states', 'spacing', 'reveal', 'press', 'forms', 'deep', 'views'],
+        true,
+      ],
       [768, 1024, [], false],
       [1024, 768, [], false],
       [1440, 900, [], false],

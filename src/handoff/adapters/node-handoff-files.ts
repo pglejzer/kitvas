@@ -66,5 +66,12 @@ export function createNodeHandoffFiles(): HandoffFiles {
         writeFileSync(full, content);
       }
     },
+    writeFile(path, content) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    },
+    removeFile(path) {
+      rmSync(path, { force: true });
+    },
   };
 }

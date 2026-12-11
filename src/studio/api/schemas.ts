@@ -1,11 +1,12 @@
 // Shapes of API payloads and path parameters. Draft data uses the drafts module's own schemas.
 
-import { SLUG, StatesSchema } from '../../drafts/index.ts';
-import { z } from '../../shared/index.ts';
+import { DRAFT_KINDS, StatesSchema } from '../../drafts/index.ts';
+import { SLUG, z } from '../../shared/index.ts';
 import { KIT_ID } from '../frame/frame-url.ts';
 import { JobSchema } from '../jobs/job.ts';
 import { PAGE_PATH } from '../security/open-links.ts';
 import { BuildEventSchema, SourceEventSchema } from './edit/edit-schemas.ts';
+import { FlowsEventSchema } from './flows/flow-schemas.ts';
 import { DraftsEventSchema } from './trash/trash-schemas.ts';
 
 export const NoParams = z.strictObject({});
@@ -32,6 +33,7 @@ export const DraftItemSchema = z.strictObject({
   slug: z.string(),
   title: z.string().nullable(),
   kit: z.string().nullable(),
+  kind: z.enum(DRAFT_KINDS).nullable(),
   version: z.number().int(),
   valid: z.boolean(),
 });
@@ -78,6 +80,7 @@ export const StudioEventSchema = z.discriminatedUnion('event', [
   z.strictObject({ event: z.literal('source'), id: z.string(), data: SourceEventSchema }),
   z.strictObject({ event: z.literal('build'), id: z.string(), data: BuildEventSchema }),
   z.strictObject({ event: z.literal('drafts'), id: z.string(), data: DraftsEventSchema }),
+  z.strictObject({ event: z.literal('flows'), id: z.string(), data: FlowsEventSchema }),
   z.strictObject({ event: z.literal('reset'), id: z.string(), data: z.strictObject({}) }),
 ]);
 

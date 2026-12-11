@@ -10,6 +10,7 @@ import {
   type DraftKind,
   type DraftStore,
   draftChangedAt,
+  flowSummary,
   listDeleted,
   listDrafts,
   loadDraft,
@@ -17,7 +18,7 @@ import {
   versionInfo,
 } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
-import type { Translate } from '../../shared/index.ts';
+import type { FlowsFile, Translate } from '../../shared/index.ts';
 import { agoOf, byChange, chosenKit, kitChoices, kitHref } from '../views/start.ts';
 import { type DraftStatus, needsAttention, statusLine, versionStatus } from '../views/status.ts';
 import { type FrameOrigin, pictureSrc } from './draft/frame-src.ts';
@@ -25,6 +26,7 @@ import { type Html, html } from './html.ts';
 import { page } from './shell.ts';
 import type { Skin } from './skin.ts';
 import { kitLabel, startBlock } from './start/block.ts';
+import { type FlowCard, flowCards } from './start/flow-cards.ts';
 import { foldedGrid, foldState } from './start/fold.ts';
 import { startFoot } from './start/foot.ts';
 import { kitMenu, kitName, kitWords } from './start/kit-menu.ts';
@@ -44,6 +46,8 @@ export type GalleryDeps = {
   version: string;
   /** The id of the kit the project uses; `base` when it chose none. */
   projectKit(): string;
+  /** The project's flows, listed under the drafts; none when left out. */
+  flows?: (() => FlowsFile) | undefined;
   /** The clock; tests pass their own. */
   now?: () => Date;
 };
@@ -72,7 +76,7 @@ type Card = {
 };
 
 /** A draft whose time cannot be read is shown without one, never left off the page. */
-function changedOf(store: DraftStore, slug: string): Date | null {
+export function changedOf(store: DraftStore, slug: string): Date | null {
   try {
     return draftChangedAt(store, slug);
   } catch {
@@ -206,6 +210,28 @@ function card(t: Translate, item: Card, now: Date, show: 'all' | 'attention'): H
   return html`<li class="gallery-card" data-search="${item.words}">${thumb}<h3>${name}</h3><p class="gallery-meta k-meta">${kitLink(t, item, show)}${kind}${version}${changedMark(t, item.changed, now)}</p>${statusMark(t, item.status)}${cardDelete(t, item.slug, item.title)}</li>`;
 }
 
+/** The flows' cards: each opens the player at its start, with the start screen's picture. */
+function flowsOf(deps: GalleryDeps, cards: Card[]): FlowCard[] {
+  return (deps.flows?.().flows ?? []).map((flow) => {
+    const { screens, broken } = flowSummary(deps.drafts, flow);
+    const query = new URLSearchParams(
+      flow.start.state === undefined ? {} : { state: flow.start.state },
+    );
+    query.set('flow', flow.id);
+    const start = cards.find((item) => item.slug === flow.start.draft);
+    return {
+      name: flow.name,
+      href: `/play/${flow.start.draft}?${query.toString()}`,
+      thumb:
+        start === undefined
+          ? html`<div class="gallery-thumb" data-empty></div>`
+          : thumbOf(deps.t, start),
+      screens,
+      broken,
+    };
+  });
+}
+
 type Shown = 'all' | 'attention' | 'deleted';
 
 /**
@@ -314,7 +340,7 @@ export function galleryPage(deps: GalleryDeps, request: PageRequest): string {
   });
   const foot = startFoot({ t, version: deps.version, host: request.host });
   const texts = trashTexts({ t, nonce: request.nonce });
-  const body = html`<main class="k-page start">${foldState(request.nonce)}${block}<section class="start-drafts"><header class="gallery-head"><h2>${heading}</h2>${controls}</header><div data-gallery-body>${content}</div></section>${foot}${texts}<script type="module" src="/assets/gallery.js"></script></main>`;
+  const body = html`<main class="k-page start">${foldState(request.nonce)}${block}<section class="start-drafts"><header class="gallery-head"><h2>${heading}</h2>${controls}</header><div data-gallery-body>${content}</div></section>${flowCards(t, flowsOf(deps, cards))}${foot}${texts}<script type="module" src="/assets/gallery.js"></script></main>`;
   return page({
     title,
     nonce: request.nonce,

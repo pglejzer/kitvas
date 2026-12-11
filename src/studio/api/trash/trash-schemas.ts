@@ -1,8 +1,7 @@
 // Deleted drafts (ADR 0064): the shapes of the trash routes and of the `drafts` event. The rules are
 // in the drafts module (`app/trash.ts`).
 
-import { SLUG } from '../../../drafts/index.ts';
-import { type Zod, z } from '../../../shared/index.ts';
+import { SLUG, type Zod, z } from '../../../shared/index.ts';
 
 /** A deleted draft as the pages and the CLI list it. */
 export const DeletedItemSchema = z.strictObject({

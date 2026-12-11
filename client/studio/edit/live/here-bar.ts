@@ -1,9 +1,8 @@
 // The line above the Properties pane (spec 4c, goal 5): what the live checks say of the selected
-// element, in one row of a fixed height that is there for as long as an element is selected. A
-// finding that comes or goes changes the row's words and never its height, so nothing under it
-// moves while the person is in a drag or a field of the pane. The cards open under the row only
-// when the person asks, and the choice is kept in `localStorage` (guarded: the row works without
-// it).
+// element, in one row of a fixed height, there only while they found something on it (standing or
+// dismissed). When the line comes or goes by itself, the pane scrolls on by its height
+// (`steady.ts`), so nothing the person is in moves. The cards open under the row only when the
+// person asks, and the choice is kept in `localStorage` (guarded: the row works without it).
 
 import { icon } from '../../ui/icon.ts';
 import { el } from '../props/controls/controls.ts';
@@ -34,7 +33,7 @@ export function writeOpen(storage: StorageLike | null, open: boolean): void {
 /** What the row says, before the words are looked up. */
 export type BarWords = {
   /** The count line: its text key and the count it names. */
-  key: 'live.here.none' | 'live.here.one' | 'live.here.many' | 'live.here.dismissed';
+  key: 'live.here.one' | 'live.here.many' | 'live.here.dismissed';
   count: number;
   /** The dot: the worst finding still standing, `good` with none. */
   tone: 'fix' | 'review' | 'good';
@@ -44,14 +43,20 @@ export type BarWords = {
   cards: boolean;
 };
 
-/** Pure: the row's words for the selected element's group (`undefined`: nothing found). */
-export function barWords(group: LiveGroup | undefined): BarWords {
+/** Pure: the row's words for the selected element's group; `null` (no row) when nothing was found. */
+export function barWords(group: LiveGroup | undefined): BarWords | null {
   const rows = group?.rows ?? [];
+  if (rows.length === 0) return null;
   const standing = rows.filter((row) => !row.waived);
   const [lead] = standing;
   if (lead === undefined) {
-    const key = rows.length === 0 ? 'live.here.none' : 'live.here.dismissed';
-    return { key, count: rows.length, tone: 'good', first: null, cards: rows.length > 0 };
+    return {
+      key: 'live.here.dismissed',
+      count: rows.length,
+      tone: 'good',
+      first: null,
+      cards: true,
+    };
   }
   const name = rowNameKey(lead);
   return {

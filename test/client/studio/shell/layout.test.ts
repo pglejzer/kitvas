@@ -113,12 +113,26 @@ test('a drag widens the left panel to the right and the right panel to the left'
 test('the settings come back from storage as they were written', () => {
   const storage = memory();
   const settings: Settings = {
-    left: { width: 300, folded: false },
-    right: { width: null, folded: true },
+    left: { width: 300, folded: false, tab: 'drafts' },
+    right: { width: null, folded: true, tab: null },
   };
   assert.equal(writeSettings(storage, settings), true);
   assert.ok(storage.items.has(LAYOUT_KEY));
   assert.deepEqual(readSettings(storage), settings);
+});
+
+test('a stored pane opens again; one the page lacks falls back to the mode default', () => {
+  const stored: Settings = {
+    left: { width: null, folded: null, tab: 'drafts' },
+    right: { width: null, folded: null, tab: 'gone' },
+  };
+  const storage = memory();
+  writeSettings(storage, stored);
+  const back = readSettings(storage);
+  const lefts = ['drafts', 'layers', 'insert'];
+  assert.equal(tabFor('left', 'edit', back.left.tab ?? undefined, lefts), 'drafts');
+  assert.equal(tabFor('left', 'edit', back.left.tab ?? undefined, ['layers', 'insert']), 'layers');
+  assert.equal(tabFor('right', 'edit', back.right.tab ?? undefined, ['properties']), 'properties');
 });
 
 test('missing, broken or foreign storage gives no settings, and the screen still works', () => {
@@ -143,8 +157,8 @@ test('a layout stored before the rail loads as it was: the same key and the same
   );
   const settings = readSettings(storage);
   assert.deepEqual(settings, {
-    left: { width: 272, folded: false },
-    right: { width: 320, folded: true },
+    left: { width: 272, folded: false, tab: null },
+    right: { width: 320, folded: true, tab: null },
   });
   assert.deepEqual(openingSide(settings.left, 'left', 'preview'), { width: 272, folded: false });
   assert.deepEqual(openingSide(settings.right, 'right', 'edit'), { width: 320, folded: true });
@@ -163,8 +177,8 @@ test('a stored width outside 220 to 720 or a fold that is not a boolean is dropp
     }),
   );
   assert.deepEqual(readSettings(storage), {
-    left: { width: null, folded: null },
-    right: { width: 250, folded: false },
+    left: { width: null, folded: null, tab: null },
+    right: { width: 250, folded: false, tab: null },
   });
 });
 
@@ -200,10 +214,10 @@ test('a switch back to Preview leaves an open panel open, so nothing moves', () 
 });
 
 test('a fold or width the person set wins over every mode, on load and on a switch', () => {
-  const set = { width: 400, folded: true };
+  const set = { width: 400, folded: true, tab: null };
   assert.deepEqual(openingSide(set, 'left', 'edit'), { width: 400, folded: true });
   assert.equal(foldOnSwitch(set, 'left', 'edit', false), true);
-  const open = { width: null, folded: false };
+  const open = { width: null, folded: false, tab: null };
   const opened = openingSide(open, 'left', 'preview');
   assert.deepEqual(opened, { width: DEFAULT_WIDTH.left, folded: false });
   assert.equal(foldOnSwitch(open, 'left', 'preview', false), false);

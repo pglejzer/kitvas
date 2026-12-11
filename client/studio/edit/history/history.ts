@@ -28,7 +28,7 @@ import type {
   EditState,
 } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { CopyRef } from '../../../channel/edit-protocol.ts';
-import { type Answer, getEditState, postEdits } from '../api.ts';
+import { type Answer, getEditState, postEdits, postLink } from '../api.ts';
 import { boardView } from '../board/board-access.ts';
 import { thingOfId } from '../board/board-ops.ts';
 import type { History, HistoryDeps } from '../context.ts';
@@ -46,6 +46,7 @@ import {
 import { appliedNote } from './applied.ts';
 import { valuesOf } from './change-chips.ts';
 import { opChips, type StepEntry } from './chips.ts';
+import { backLink, type PostLink } from './link-step.ts';
 import { joinSteps, mergeGestures, undoOpsOf } from './steps.ts';
 
 /** Two edits of one property this close together are one undo step (R13): a stepper drag. */
@@ -57,6 +58,8 @@ export type HistoryIo = {
   now(): number;
   /** The edit state, read again after the first edit of a session for its true `startedAt`. */
   state?(slug: string): Promise<Answer<EditState>>;
+  /** The links route, for the undo and redo of a link step; the real one when left out. */
+  link?: PostLink;
 };
 
 const realIo: HistoryIo = { post: postEdits, now: () => Date.now(), state: getEditState };
@@ -400,6 +403,11 @@ export function createHistory(deps: HistoryDeps, io: HistoryIo = realIo): Histor
       const stack = store.get()[kind];
       const top = stack[stack.length - 1];
       if (!top || (only !== undefined && top.ops !== only)) return false;
+      if (top.link) {
+        // A link is in no version: its step goes to the links route, never the edits route.
+        last = null;
+        return backLink(store, io.link ?? postLink, kind, top, top.link);
+      }
       if (kind === 'redo' && top.parts) {
         // One request a part: a later part names elements an earlier one made. A part that is
         // not applied stops the redo, and the parts before it stay one step.

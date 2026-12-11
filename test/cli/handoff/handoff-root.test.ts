@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, parse, relative } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, parse, relative } from 'node:path';
 import { test } from 'node:test';
 import {
   type CodeBrief,
@@ -163,7 +163,7 @@ test('target --root --new on a missing folder answers new, and a space in the na
   const h = handoffCli();
   const folder = join(tempDir(), 'new site');
   assert.equal(await h.run('handoff', 'target', '--root', folder, '--new', '--json'), 0);
-  assert.deepEqual(h.data(), { view: 'new', root: folder, state: 'new' });
+  assert.deepEqual(h.data(), { view: 'new', root: folder, state: 'new', starter: [] });
   assert.equal(await h.run('handoff', 'target', '--root', folder, '--new'), 0);
   assert.ok((h.out.at(-1) ?? '').includes('not there yet'));
 });
@@ -180,14 +180,147 @@ test('on a folder with one dot file is HANDOFF_NOT_EMPTY and names it; so is a f
   const h = handoffCli();
   const folder = join(tempDir(), 'new site');
   mkdirSync(folder);
-  writeFileSync(join(folder, '.gitignore'), 'x');
+  writeFileSync(join(folder, '.editorconfig'), 'x');
   assert.equal(await h.run('handoff', 'target', '--root', folder, '--new', '--json'), 72);
   assert.equal(h.failure().code, 'HANDOFF_NOT_EMPTY');
-  assert.ok(h.failure().message.includes('.gitignore'));
+  assert.ok(h.failure().message.includes('.editorconfig'));
   const file = join(tempDir(), 'a file');
   writeFileSync(file, 'x');
   assert.equal(await h.run('handoff', 'target', '--root', file, '--new', '--json'), 72);
   assert.ok(h.failure().message.includes('a file'));
+});
+
+test('on a folder holding only a .git folder, as a fresh clone of an empty repository, answers empty', async () => {
+  const h = handoffCli();
+  const folder = join(tempDir(), 'new site');
+  mkdirSync(join(folder, '.git', 'refs'), { recursive: true });
+  writeFileSync(join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--new', '--json'), 0);
+  assert.equal(h.data().state, 'empty');
+});
+
+test('a .git folder beside another file is HANDOFF_NOT_EMPTY and names the other file only', async () => {
+  const h = handoffCli();
+  const folder = join(tempDir(), 'new site');
+  mkdirSync(join(folder, '.git', 'refs'), { recursive: true });
+  writeFileSync(join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  writeFileSync(join(folder, 'index.html'), 'x');
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--new', '--json'), 72);
+  assert.equal(h.failure().code, 'HANDOFF_NOT_EMPTY');
+  assert.ok(h.failure().message.includes('index.html'));
+  assert.equal(h.failure().message.includes('.git'), false);
+});
+
+/** A fresh clone of a repository: a `.git` folder and these files. */
+function clone(files: Record<string, string | Uint8Array>): string {
+  const folder = join(tempDir(), 'new site');
+  mkdirSync(join(folder, '.git'), { recursive: true });
+  writeFileSync(join(folder, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, name)), { recursive: true });
+    writeFileSync(join(folder, name), content);
+  }
+  return folder;
+}
+
+test('a folder holding only starter files of a new repository answers starter and lists them', async () => {
+  const h = handoffCli();
+  const folder = clone({ 'Readme.md': 'x', 'License.txt': 'x', '.gitignore': 'x' });
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--new', '--json'), 0);
+  assert.deepEqual(h.data(), {
+    view: 'new',
+    root: folder,
+    state: 'starter',
+    starter: ['.gitignore', 'License.txt', 'Readme.md'],
+  });
+});
+
+test('a starter name in a subfolder, or another file beside starter files, is still HANDOFF_NOT_EMPTY and names only that file', async () => {
+  const h = handoffCli();
+  const nested = clone({ 'docs/README.md': 'x' });
+  assert.equal(await h.run('handoff', 'target', '--root', nested, '--new', '--json'), 72);
+  assert.ok(h.failure().message.includes('docs/README.md'));
+  const beside = clone({ 'README.md': 'x', 'index.html': 'x' });
+  assert.equal(await h.run('handoff', 'target', '--root', beside, '--new', '--json'), 72);
+  assert.ok(h.failure().message.includes('index.html'));
+  assert.equal(h.failure().message.includes('README.md'), false);
+});
+
+test('--aside on a folder with another file is HANDOFF_NOT_EMPTY and moves nothing', async () => {
+  const h = handoffCli();
+  const folder = clone({ 'README.md': 'x', 'index.html': 'x' });
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--aside', '--json'), 72);
+  assert.ok(existsSync(join(folder, 'README.md')));
+});
+
+test('--aside puts the starter files aside, and the folder is empty for the generator', async () => {
+  const h = handoffCli();
+  const folder = clone({ 'README.md': 'x', LICENSE: 'x' });
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--aside', '--json'), 0);
+  assert.deepEqual(h.data().aside, ['LICENSE', 'README.md']);
+  assert.equal(existsSync(join(folder, 'README.md')), false);
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--new', '--json'), 0);
+  assert.equal(h.data().state, 'empty');
+});
+
+test("--back brings them back: the person's README and licence replace the generator's, and .gitignore gains the lines it lacked", async () => {
+  const h = handoffCli();
+  const mine = Buffer.from('# Mine\r\nzażółć\r\n');
+  const folder = clone({
+    'README.md': mine,
+    LICENSE: 'MIT',
+    '.gitignore': 'node_modules\r\n.env.local\r\n',
+  });
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--aside', '--json'), 0);
+  writeFileSync(join(folder, 'README.md'), 'generated');
+  writeFileSync(join(folder, '.gitignore'), 'node_modules\n.next');
+  assert.equal(await h.run('handoff', 'target', '--root', folder, '--back', '--json'), 0);
+  assert.deepEqual(readFileSync(join(folder, 'README.md')), mine);
+  assert.equal(readFileSync(join(folder, 'LICENSE'), 'utf8'), 'MIT');
+  assert.equal(
+    readFileSync(join(folder, '.gitignore'), 'utf8'),
+    'node_modules\n.next\n.env.local\n',
+  );
+  assert.deepEqual(h.data().replaced, ['README.md']);
+  assert.deepEqual(h.data().merged, ['.gitignore']);
+  assert.deepEqual(h.data().back, ['.gitignore', 'LICENSE', 'README.md']);
+
+  const failed = clone({ 'README.md': mine, LICENSE: 'MIT', '.gitignore': 'a\n' });
+  assert.equal(await h.run('handoff', 'target', '--root', failed, '--aside', '--json'), 0);
+  assert.equal(await h.run('handoff', 'target', '--root', failed, '--back', '--json'), 0);
+  assert.deepEqual(h.data().replaced, []);
+  assert.deepEqual(h.data().merged, []);
+  assert.deepEqual(h.data().back, ['.gitignore', 'LICENSE', 'README.md']);
+  assert.deepEqual(readFileSync(join(failed, 'README.md')), mine);
+  assert.equal(readFileSync(join(failed, '.gitignore'), 'utf8'), 'a\n');
+});
+
+test('--aside again before --back is HANDOFF_ASIDE_BUSY naming the first folder, and so is --back with another root', async () => {
+  const h = handoffCli();
+  const first = clone({ 'README.md': 'x' });
+  const second = clone({ 'README.md': 'y' });
+  assert.equal(await h.run('handoff', 'target', '--root', first, '--aside', '--json'), 0);
+  assert.equal(await h.run('handoff', 'target', '--root', second, '--aside', '--json'), 79);
+  assert.equal(h.failure().code, 'HANDOFF_ASIDE_BUSY');
+  assert.ok(h.failure().message.includes(first));
+  assert.equal(readFileSync(join(second, 'README.md'), 'utf8'), 'y');
+  assert.equal(await h.run('handoff', 'target', '--root', second, '--back', '--json'), 79);
+  assert.equal(await h.run('handoff', 'target', '--root', first, '--back', '--json'), 0);
+  assert.equal(readFileSync(join(first, 'README.md'), 'utf8'), 'x');
+});
+
+test('--back with nothing aside answers that nothing was aside', async () => {
+  const h = handoffCli();
+  assert.equal(await h.run('handoff', 'target', '--root', clone({}), '--back', '--json'), 0);
+  assert.deepEqual(h.data().back, []);
+});
+
+test('--aside and --back without --root are USAGE', async () => {
+  const h = handoffCli();
+  for (const flag of ['--aside', '--back']) {
+    assert.notEqual(await h.run('handoff', 'target', flag, '--json'), 0);
+    assert.equal(h.failure().code, 'USAGE');
+  }
 });
 
 test('on the folder kitvas runs in is HANDOFF_NOT_EMPTY, and --new without --root is USAGE', async () => {

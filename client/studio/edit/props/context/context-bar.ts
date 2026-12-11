@@ -73,9 +73,9 @@ export function contextBarView(options: {
 
 /**
  * The bar's third control (plan 25): "All options", then "Only <Option>: <Value>" for each value
- * the page shows that differs from its default. A full-width line of its own under the width and
- * the states, there for every version with options (disabled while every value is the default),
- * so a switch of a value never moves the rows; a redraw replaces this line only.
+ * the page shows that differs from its default. It sits in the row of the width and the states
+ * with a width of its own that its words never change, there for every version with options
+ * (disabled while every value is the default), so a switch of a value never moves the rows.
  */
 export function optionBarView(bar: {
   list: readonly DraftOption[];
@@ -110,11 +110,11 @@ export function optionBarView(bar: {
   return control;
 }
 
-/** The list scope switch: `chosen` is whether one copy of the item is picked on the canvas. */
+/** The list scope switch: `item` is the place of the copy picked on the canvas, `null` for none. */
 export type ScopeBar = {
   mode: 'all' | 'item';
   count: number;
-  chosen: boolean;
+  item: number | null;
   pick(mode: 'all' | 'item'): void;
 };
 
@@ -135,7 +135,10 @@ export function scopeOf(input: {
   return count >= 2 ? count : null;
 }
 
-/** The switch under the context bar: all the list's items, or the one picked on the canvas. */
+/**
+ * The switch under the context bar: all the list's items, or the one picked on the canvas, named
+ * by its place ("Item 3"), so no note above the pane needs to say which it is.
+ */
 export function scopeBarView(scope: ScopeBar): HTMLElement {
   const bar = el('div', 'k-seg props-scope');
   bar.setAttribute('role', 'group');
@@ -144,14 +147,19 @@ export function scopeBarView(scope: ScopeBar): HTMLElement {
   bar.dataset.row = 'scope';
   const buttons: [mode: 'all' | 'item', label: string][] = [
     ['all', text('props.scope.all', { count: scope.count })],
-    ['item', text('props.scope.item')],
+    [
+      'item',
+      scope.item === null
+        ? text('props.scope.item')
+        : text('props.scope.itemAt', { item: scope.item + 1 }),
+    ],
   ];
   for (const [mode, label] of buttons) {
     const button = el('button', undefined, label);
     button.type = 'button';
     button.dataset.control = `scope-${mode}`;
     button.setAttribute('aria-pressed', String(mode === scope.mode));
-    if (mode === 'item' && !scope.chosen) {
+    if (mode === 'item' && scope.item === null) {
       button.disabled = true;
       button.title = text('props.scope.pickCopy');
     }

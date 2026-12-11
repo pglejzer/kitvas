@@ -2,8 +2,7 @@
 // small `deleted.json` beside its `draft.json` says what it was and when it went. Pure: no files
 // here; `app/trash.ts` moves the folders.
 
-import { type Zod, z } from '../../shared/index.ts';
-import { SLUG } from './names.ts';
+import { SLUG, type Zod, z } from '../../shared/index.ts';
 
 export const TRASH_FILE = 'deleted.json';
 

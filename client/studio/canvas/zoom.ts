@@ -66,17 +66,13 @@ export function parsePercent(text: string): number | null {
 }
 
 /**
- * Fit: the zoom at which the whole world (every card) shows inside the room, rounded down to a
- * whole percent so it never overflows by rounding. Never above 100 %: a small card stays sharp.
- * 100 % while a size is not known yet.
+ * Fit: the zoom at which the world (every card) fills the room's width, whatever its height (a
+ * taller world scrolls), rounded down to a whole percent so it never overflows by rounding. Never
+ * above 100 %: a small card stays sharp. 100 % while a width is not known yet.
  */
 export function fitZoom(room: Size, world: Size, pad: Pad = PAD): number {
-  const wide = room.width - 2 * pad.x;
-  const high = room.height - pad.top - pad.bottom;
-  if (!(world.width > 0) || !(world.height > 0) || !(room.width > 0) || !(room.height > 0)) {
-    return 1;
-  }
-  const ratio = Math.min(wide / world.width, high / world.height);
+  if (!(world.width > 0) || !(room.width > 0)) return 1;
+  const ratio = (room.width - 2 * pad.x) / world.width;
   if (!(ratio > 0)) return MIN_ZOOM;
   return clampZoom(Math.min(1, Math.floor(ratio * 100) / 100));
 }

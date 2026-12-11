@@ -1,8 +1,8 @@
 // What the properties panel shows for its selection (plan 15, task C; spec goal 8; plan 18f, task
 // 2 as mock v10 draws it, spec S4.6). The head stays in view: the crumbs and the element (its kit
-// icon, name, chip and the move arrows), the scope row (the width chip and the states), and "All
-// N items | This item" for a list item. Under it scroll the suggestion, the notes, then the groups
-// in their fixed order: the component's props, Text, Layout, Radius, Spacing, Size, Typography,
+// icon, name, chip and the move arrows), the scope row (the width chip, the states and the option
+// picker, wrapping only in a narrow pane), and "All N items | Item n" for a list item. Under it
+// scroll "Leads to", the suggestion, the notes, then the groups in their fixed order: the component's props, Text, Layout, Radius, Spacing, Size, Typography,
 // Background, Border, and Accessibility folded at the bottom. The Source strip is the foot. One
 // element shows every row; several show the rows they share, and a group without one is left out.
 
@@ -46,20 +46,24 @@ export type PanelUi = {
   toggle(id: FoldId): void;
   pickSide(layer: BoxLayer, side: BoxSide): void;
   link(link: BoxLink): void;
-  /** The list scope switch (ADR 0072): whether one copy is picked, and how to change the mode. */
-  scope: { chosen: boolean; pick(mode: 'all' | 'item'): void };
+  /** The list scope switch (ADR 0072): the place of the copy picked (`null`: none), the mode. */
+  scope: { item: number | null; pick(mode: 'all' | 'item'): void };
   /** The live finding of a rule on the selected element, for Accessibility's links. */
   finding: FindingOf;
   /** The arranging row of several things (plan 31): align, distribute, tidy up. */
   arrange(how: ArrangeHow): void;
+  /** The "Leads to" row of one selected element (`leads-to.ts`); `null` for none. */
+  leadsTo(env: Env): HTMLElement | null;
 };
 
 /**
- * The panel's parts: `head` stays in view; under it scroll the suggestion (`offer`), the `notes`
- * that hold for every row, and the `groups`; `foot` is the Source strip, in view at the bottom.
+ * The panel's parts: `head` stays in view; under it scroll "Leads to" (`leads`), the suggestion
+ * (`offer`), the `notes` that hold for every row, and the `groups`; `foot` is the Source strip, in
+ * view at the bottom.
  */
 export type PropsView = {
   head: HTMLElement[];
+  leads: HTMLElement | null;
   offer: HTMLElement | null;
   notes: HTMLElement[];
   groups: HTMLElement[];
@@ -176,14 +180,18 @@ export function propsView(env: Env, ui: PanelUi): PropsView {
       select: (id) => env.select(id),
       notes: explanations(env),
     }),
-    contextBarView({ context: env.state.context, pick: (state) => env.pickState(state) }),
   ];
+  const where = contextBarView({
+    context: env.state.context,
+    pick: (state) => env.pickState(state),
+  });
   if (env.options !== null) {
     const { option } = env.state.context;
-    head.push(optionBarView({ ...env.options, option, redraw: () => env.redraw() }));
+    where.append(optionBarView({ ...env.options, option, redraw: () => env.redraw() }));
   }
+  head.push(where);
   if (env.scope !== null) {
-    head.push(scopeBarView({ ...env.scope, chosen: ui.scope.chosen, pick: ui.scope.pick }));
+    head.push(scopeBarView({ ...env.scope, item: ui.scope.item, pick: ui.scope.pick }));
   }
   // Two or more things of the board: align, distribute, tidy up (plan 31).
   const { selection, structure } = env.state;
@@ -214,5 +222,7 @@ export function propsView(env: Env, ui: PanelUi): PropsView {
       }),
     );
   }
-  return { head, offer, notes: notes(env), groups, foot: footOf(env) };
+  // Where a press on the one selected element leads in the player (flows design).
+  const leads = ui.leadsTo(env);
+  return { head, leads, offer, notes: notes(env), groups, foot: footOf(env) };
 }

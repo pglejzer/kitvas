@@ -1,6 +1,7 @@
 // Names inside a workspace: draft slugs, section ids, the files derived from them.
 
-export const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
+import { SLUG } from '../../shared/index.ts';
+
 /** Lower-case words joined by single hyphens, starting with a letter. */
 export const SECTION_ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 

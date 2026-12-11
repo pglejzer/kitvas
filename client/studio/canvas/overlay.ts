@@ -15,6 +15,7 @@ import type { Canvas } from './canvas.ts';
 import type { CardSource } from './card-list.ts';
 import { FIRST_AMOUNT, mountOverlayControls, type OverlayMode } from './overlay-controls.ts';
 import { widthCards } from './together.ts';
+import type { View } from './views.ts';
 import type { Box } from './zoom.ts';
 
 /** The figure, where it lies now (`from`) and the box it is laid over (`to`), in world pixels. */
@@ -138,6 +139,7 @@ function run(
   figure: HTMLElement,
   measure: () => { from: Box; to: Box },
   ended?: () => void,
+  laying?: (on: boolean) => void,
 ): Running {
   const stop = new AbortController();
   let laid: ReturnType<typeof layOver> | undefined;
@@ -165,6 +167,7 @@ function run(
     shown = { mode, amount };
     if (mode !== 'side') {
       if (!laid) {
+        laying?.(true);
         laid = lay();
         placed?.observe(figure, { attributes: true, attributeFilter: ['style'] });
         // A key pressed in a frame goes to that frame, not to the page that hears Esc: take the focus back.
@@ -173,6 +176,7 @@ function run(
       laid.show(mode, amount);
       return;
     }
+    if (laid) laying?.(false);
     laid?.end();
     laid = undefined;
     placed?.disconnect();
@@ -205,18 +209,36 @@ function run(
   };
 }
 
-/** A compare page: the compared card over the current one. Nothing without compare's controls. */
-export function mountCompare(main: HTMLElement): void {
+/**
+ * A compare page: the compared card over the current one, which the canvas centres at the zoom the
+ * person has while it is laid, and shows the view from before once it is not. Nothing without
+ * compare's controls.
+ */
+export function mountCompare(main: HTMLElement, canvas?: Canvas): void {
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
   const host = main.querySelector<HTMLElement>('[data-overlay-controls]');
   const before = main.querySelector<HTMLElement>('[data-card="before"]');
   const older = before?.querySelector('.card-frame');
   const newer = main.querySelector('[data-card="current"] .card-frame');
   if (!world || !host || !before || !older || !newer) return;
-  const overlay = run(host, world, before, () => ({
-    from: boxIn(world, older),
-    to: boxIn(world, newer),
-  }));
+  let rest: View | undefined;
+  const overlay = run(
+    host,
+    world,
+    before,
+    () => ({ from: boxIn(world, older), to: boxIn(world, newer) }),
+    undefined,
+    (on) => {
+      if (!canvas) return;
+      if (!on) {
+        if (rest) canvas.go(rest);
+        return;
+      }
+      rest = canvas.view();
+      const card = boxIn(world, newer);
+      canvas.go({ x: card.x + card.width / 2, y: card.y + card.height / 2, zoom: rest.zoom });
+    },
+  );
   // Another width resizes both cards: the older one is laid on the newer one again.
   onResize(world, overlay.again);
 }

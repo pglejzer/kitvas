@@ -19,7 +19,7 @@ function kitPageOf(kits: KitStore, project: string | undefined, id: string): str
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.3.1',
+    version: '1.4.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');
@@ -127,6 +127,18 @@ test('every frame of a page has a channel of its own', () => {
     kitPageOf(builtinKits(), project, 'kitvas-ui'),
     'channels change per render',
   );
+});
+
+test('each frame is named by its channel, so Back loads it afresh', () => {
+  const project = tempDir('kitvas-project-');
+  writeCatalog(project, { ...KIT_STAMP, shown: ['Button.1', 'Button.2'], skipped: [] });
+  const text = kitPageOf(builtinKits(), project, 'kitvas-ui');
+  const frames = [...text.matchAll(/<iframe class="kit-frame"[^>]*>/g)].map((match) => match[0]);
+  assert.equal(frames.length, 2);
+  for (const frame of frames) {
+    const channel = /data-channel="([^"]+)"/.exec(frame)?.[1];
+    assert.ok(channel !== undefined && frame.includes(` name="${channel}"`), frame);
+  }
 });
 
 test('the script tag carries the nonce and the page has no inline style attribute', () => {

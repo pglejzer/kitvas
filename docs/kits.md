@@ -2,32 +2,67 @@
 
 A kit describes one design system: components, tokens and icons. The rework and craft skills look for yours first (`kitvas kit detect`) and offer to learn it before they fall back to the built-in kitvas UI kit. For the rest of kitvas, see the [README](../README.md).
 
+This page covers the built-in kit, learning a kit from each kind of source, checking it with `kit verify`, and what a kit holds. The conversation of `/kitvas:learn` step by step is in [skills.md](skills.md). Every flag of `kitvas kit` is in [commands.md](commands.md). The checks of a draft are in [checks.md](checks.md).
+
+## The built-in kitvas UI kit
+
+`kitvas-ui` is the only built-in kit. It carries the studio's own look, is MIT-licensed, and uses the typeface Figtree (SIL OFL). It is the kit of a project that sets none, and the one used when no learned kit exists. `kitvas kit use <id>` changes it.
+
+- Components: in the groups action, input, layout, typography, display, navigation, overlay and feedback. They include Button, IconButton, Link, Input, Select, Checkbox, Radio, Switch, Slider, Stepper, DateField, Search, SegmentedControl, Textarea, Card, Grid, Stack, Row, Group, Bar, Island, Inverse, Separator, Heading, Text, Kbd, Table, Badge, Chip, Pill, Count, Dot, Avatar, Progress, Swatch, EmptyState, Icon, Nav, Tabs, Breadcrumbs, Pagination, Menu, Popover, Tooltip, Toast, Dialog and Alert.
+- Sizes and states: controls come in `sm` (28 px, the default), `md` (36 px) and `lg` (44 px). Every control has rest, hover, focus, pressed and disabled looks; a field also has an invalid look.
+- Display pages: for landing pages and hero sections the tokens go further, with text of 64 and 80 px (`--kit-font-size-6xl`, `-7xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
+- Icons: the studio's own 62 icons and 50 more made for product screens.
+- Themes: eight, listed below.
+
+### The eight themes
+
+A draft offers them through its `theme` option. Each theme has one token file in the kit's `json/` folder.
+
+| Theme id | Label |
+| --- | --- |
+| `light` (the default) | Light |
+| `dark` | Dark |
+| `light-teal` | Light, teal |
+| `dark-teal` | Dark, teal |
+| `light-coral` | Light, coral |
+| `dark-coral` | Dark, coral |
+| `light-rose` | Light, rose |
+| `dark-rose` | Dark, rose |
+
+## Learning a kit
+
 kitvas can learn from:
 
-- an npm package (public or private) or a folder of your own components, with Tailwind 3 and 4 supported;
-- the code of your components, in any technology (`kitvas kit new <id> --from code:<folder>`);
-- an installed component package of another technology (`kitvas kit new <id> --from code:npm:<package>`): kitvas compiles its components with no agent (`kitvas kit compile`), and `kitvas kit brief` hands agents only the members it left open;
-- a Figma file, read through your own Figma MCP;
-- a website, or screenshots.
+| Source | Meaning |
+| --- | --- |
+| `npm:<package>` | A React design-system package already installed in your project, public or private. |
+| `repo:<folder>` | A folder of your own React components that kitvas can build. |
+| `code:<folder>` | The code of your components, templates or styles, in any technology or none. |
+| `code:npm:<package>` | An installed component package of another technology. kitvas compiles it with no agent. |
+| `figma:<url>` | A Figma design link, read through your own Figma MCP. |
+| `web:<url>` | A website, up to 5 pages. |
+| `images:<folder>` | Screenshots. |
 
 To set one up:
 
-1. If it is a package, install it in your project yourself. kitvas never installs a design system.
+1. If it is a package, install it in your project yourself. kitvas never installs a design system. When a package is missing, kitvas gives you the install command and stops.
 2. Run `/kitvas:learn`. The kit lives in `.kitvas/kits/<id>/`; commit it to share it with your team.
-3. `kitvas kit verify <id>` checks the kit against your real packages: imports, types, every example rendered in the browser, and the tokens. `/kitvas:learn` fixes what it reports.
-4. `kitvas kit use <id>` makes it the project's kit.
+3. `kitvas kit verify <id>` checks the kit. `/kitvas:learn` fixes what it reports.
+4. `kitvas kit use <id>` makes it the project's kit. `/kitvas:learn` offers it when `schema`, `imports` and `types` passed, then opens the kit's page in the studio.
 
 What craft adds goes to `.kitvas/additions/<kit-id>/`, next to the kit, never into the kit's package.
 
-## What a kit holds besides components
+### What you are asked
 
-- `helpers`: what the system's components need in use and is not a component, such as a function, a hook, an imperative API or a date library. A draft imports a helper from `@kit` by its name, as it imports a component (ADR 0111).
-- `styleProps`: the props every component takes for styling, written once. A component that takes them lists `styleProps` in its `styling`.
-- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
-- Tokens may also be shadows (`shadow`) and easing curves (`cubicBezier`). A kit keeps up to six breakpoints.
-- A component that only its parent uses is a gap with the reason `part`.
+With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `npm`, `repo` or `code` it also asks the scope: the core (about 30 components, a few minutes), which is the default, or everything the source exports. Naming components skips the scope question. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
 
-## A kit from code in any technology
+### An npm package or a folder of your components
+
+Tailwind 3 and 4 are supported; the major version of `tailwindcss` decides the build. Tailwind 2 or older is refused. The package needs React 18 or newer. If `imports` fails for a reason kitvas cannot fix in the kit, `/kitvas:learn` offers a `code` kit instead.
+
+To add components to a learned kit, `kitvas kit show <id>` lists its components and gaps, and `kitvas kit exports <id>` says how many the package offers (`total`), how many the kit covers and how many are still `open`. Up to 20 names go to one agent. More are split into groups of about 20 names (a family stays together), at most 6 groups at once, and `kitvas kit merge <id>` joins the parts. A fragment is at most 2 MiB, there are at most 20, and a name that is in two fragments is refused. For a website kit, run `kitvas kit scan <id> --url <address>` first.
+
+### A kit from code in any technology
 
 Drafts are written in React. When your components are written in anything else, `/kitvas:learn` reads their code as text and writes each one again in React, with your own names and values. Nothing of your project is built or run.
 
@@ -36,24 +71,163 @@ kitvas kit new acme --from code:src/components
 ```
 
 - Each component in the kit says which of your files it came from (`project`). A hand-off writes the result back in your project's technology and points at your own component.
-- For every example the agent also writes the component's own markup as your code draws it, in `originals/`. kitvas compiles your real style files, draws that original in its own browser beside the copy and compares the two in numbers: sizes within half a pixel, every other value exactly, the hover, focus and pressed looks too. Then it compares them as pictures. `kitvas kit verify <id>` reports each value that differs, and the agent fixes it, in at most three rounds.
-- A copy may not match the original in every detail. To have each copy checked against the real thing, give the address of your running app (a local one counts), screenshots or a Figma file. You may give them later: `/kitvas:learn` compares and fixes the kit you have, without a new conversion (`kitvas kit scan`, `kitvas kit images`, `kitvas kit crop`).
+- For every example the agent also writes the component's own markup as your code draws it, in `originals/`. kitvas compiles your real style files, draws that original in its own browser beside the copy and compares the two in numbers: sizes within half a pixel, every other value to 0.01, the hover, focus and pressed looks too, and at 390 px when the styles have a width breakpoint. Then it compares them as pictures. `kitvas kit verify <id>` reports each value that differs, and the agent fixes it.
+- A copy may not match the original in every detail. Before it starts, `/kitvas:learn` tells you so. To have each copy checked against the real thing, give the address of your running app (a local one counts), a page that shows the components, screenshots or a Figma file. You may give them later: `/kitvas:learn` compares and fixes the kit you have, without a new conversion (`kitvas kit scan`, `kitvas kit images`, `kitvas kit crop`). Learning is never refused for lack of them; the report says what was not compared.
+
+The kit records the files of each component. When they change, `kitvas kit detect` and `kitvas kit show` name the component as out of date ("Out of date, its project files changed"), and `/kitvas:learn` converts only those again.
+
+### An installed package of another technology
+
+```bash
+kitvas kit new acme --from code:npm:<package>
+kitvas kit compile acme
+```
+
+- kitvas compiles the package's components with no agent. A full compile needs Angular 21 or 22; older versions mostly compile and agents fill the rest.
+- Before it writes any file, `kit new` refuses a package in no technology kitvas compiles so far. The message names what works. A `code:` folder inside `node_modules` is refused too.
+- `kitvas kit compile <id>` writes the kit again from the installed package and keeps what agents filled in. It reports what is done, what still needs behaviour, what still needs its look, and what was not compiled, with the reasons. `--names A,B` compiles only those components.
+- `kitvas kit brief <id>` writes a brief for each member the compiler left open, so agents fill only those. With none left it says so. `--names A,B` limits it.
+- When the installed package changes, tell `/kitvas:learn`, or let it see that the package's version differs from the one recorded. It compiles again, keeps what agents filled, and reports what `changed` and what was `removed`.
+- The final report says how many components finished with no agent, how many agents completed, how many the first pass wrote, and how many could not be written.
+
+### A Figma file
+
+Needs your own Figma MCP. A Starter plan, or a View or Collab seat, has 20 read calls a month. Learning uses about 6 calls; `/kitvas:learn` stops and asks when fewer than 6 are left. A Figma Community file must first be opened in Figma and the link of your copy given. It reads the page list, the components page, the variable definitions and one to three screenshots; it makes no call per component. Each answer is saved at once. When Figma limits the calls, it stops and never retries. `kitvas kit crop <id>` cuts reference pictures from what it saved.
+
+### A website
+
+`kitvas kit scan <id> --url <address>` reads up to 5 pages, each at 1280 and 390 px, and keeps their facts and crops. Limits per scan: 45 seconds a page, a page height of 8 000 px, 12 candidates of each kind, 300 crops and 20 MB.
+
+- A private address is refused, unless the page is your own local server and you say so (`--allow-private`).
+- A page behind a login cannot be scanned. Use your own browser MCP, or give screenshots.
+- A scan that finds no candidates means the page draws late or is empty. When a scan fails, `/kitvas:learn` offers screenshots.
+
+### Screenshots
+
+`kitvas kit images <id> --from <folder>` copies PNG, JPEG or WebP files into the kit: at most 200 files of at most 10 MB each, and the name may use only letters, digits, `-`, `_` and `.`. Files that are skipped are listed with the reason: the name, a file that cannot be read, the size or the type. The agent then marks the components in them and `kitvas kit crop <id>` cuts the references.
+
+### Fix rounds
+
+After `kit verify`, the agent fixes only the issues it reported, then checks only the components it touched (`--only`). A round that changed a shared file, such as the tokens, a shared style sheet or the page shell, is verified whole. There are at most two rounds, three for a `code` kit. After the last, one whole `kit verify` runs and `/kitvas:learn` asks whether to run one more round. A render error that names a missing environment variable is not the agent's to fix: `/kitvas:learn` names the variable and asks you to set it in `.env.local`. Public variables starting with `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, `GATSBY_`, `EXPO_PUBLIC_` or `PUBLIC_` are put into the bundle.
+
+### The report
+
+At the end `/kitvas:learn` reports the kit id and source, the number of components, and for an npm or folder kit how many are covered of the total (never "complete" while some stay open). It also reports what went to gaps, the themes found and any that could not be learned, and each verify step by name. It lists the look scores, the examples with no reference, and for a `code` kit the level of each component (see [Levels of comparison](#levels-of-comparison)).
+
+## Checking a kit with kit verify
+
+`kitvas kit verify <id>` runs seven steps. Each ends `passed`, `failed` or `skipped`.
+
+| Step | What it checks |
+| --- | --- |
+| `schema` | `kit.json` against the contract. Only a failed `schema` skips the rest. |
+| `imports` | A probe imports the kit's entry and then every component from its own module. |
+| `types` | Every example is type-checked. Messages in the design system's own files are not reported. |
+| `render` | Every example is rendered in the browser. It also finds that a component takes `className` when an example shows it, and a written kit whose component reaches no example page fails. |
+| `tokens` | For an npm or folder kit: the kit's tokens against the browser, for each theme that has a token file, with colours compared as painted. For a written kit: each `var(--kit-…)` of its components held to the kit's tokens, with no browser. |
+| `look` | Written kits only. Each example is scored against its reference by size, colour and structure; the lowest counts, and a score under 90 is a finding. |
+| `original` | `code` kits only. The copy is compared with the original drawn from your markup and styles, in numbers and then as pictures. |
+
+`kit verify` keeps at most 8 pages open at once, one fewer than the cores. It prints progress as `<step> <done>/<total>` on the error stream, except with `--json`. Verify, `look` and `original` never block a draft; a kit with failed `look` or `original` is reported as not valid though drafts still use it. A valid kit can still carry advice.
+
+### Skipped steps
+
+- The answer lists `Not run: <steps>`.
+- `render`, `look`, `original` and the tokens of a kit from a package or a folder need Chrome, Edge or Chromium. Without one, the answer says none was found and to run `kitvas browser install`, and that the copies were not compared with their originals.
+- `tokens` is not run when the kit maps no token onto a variable, or when the kit page did not build.
+- `look` is not run for a kit with no pictures, or for a kit that is not a written one.
+
+### Only some components
+
+`kitvas kit verify <id> --only <Name>[,<Name>…]` draws and compares only the named components, for a quick look after a change to them. A big kit takes minutes this way where the whole kit takes half an hour. The report says "Only <names> went through render, look and original". The kit keeps the record of its last whole run, not of this one.
+
+`kitvas kit verify <id> --current <Name>` marks a component that was looked at against the project as it is now and needed no change.
+
+### Levels of comparison
 
 Every component is labelled with how it was checked:
 
 | Label | Compared with |
 | --- | --- |
 | Compared with the app | your running app, screenshots or Figma, as pictures |
+| Compared with the package | what the installed package itself drew for each example, value by value |
 | Compared with the code | the original that kitvas drew from your markup and style files, in numbers |
-| Read only | nothing: the reason is given, such as a style language kitvas cannot compile |
+| Read only | nothing: the reason is given |
 
-A component carries its strongest label; under its examples the kit page shows each comparison that was made, with its numbers. kitvas never calls a component exact that it did not compare.
+A component carries its strongest label. The answer of `kit verify` counts them in one line: `Compared: <n> with the app, <n> with the package, <n> with the code, <n> read only.` Under a component's examples the kit page shows each comparison that was made, with its numbers. kitvas never calls a component exact that it did not compare.
 
-The kit records the files of each component. When they change, `kitvas kit detect` and `kitvas kit show` name the component as out of date, and `/kitvas:learn` converts only those again. `kitvas kit verify <id> --current <Name>` marks a component that was looked at against the project as it is now and needed no change.
+Read only has three reasons:
 
-`kitvas kit verify <id> --only <Name>[,<Name>…]` draws and compares only the named components, for a quick look after a change to them. A big kit takes minutes this way where the whole kit takes half an hour. The kit keeps the record of its last whole run.
+| Reason | Meaning |
+| --- | --- |
+| No original and no picture | There was nothing to hold the copy against. |
+| Styles could not be compiled | Its original was not drawn. |
+| Styles need the project's own build | The browser cannot read them until that build runs. |
 
-A whole `kit verify` compares its issues with the last whole run. kitvas keeps the problems a round fixed in `.kitvas/fixes.jsonl`: the rule, the place and the lines that changed. A problem counts as fixed only when a file it points to changed, and nothing is recorded after a failed schema, when a step ran in one run and not in the other, or for a run with `--only`. The file keeps the last 5,000 fixes, stays on your computer and is never sent. It is how the makers of kitvas find the fixes that repeat and turn them into rules (ADR 0110).
+### What the messages mean
+
+Advice needs no fix. A difference says what to change.
+
+| Message | What it means and what to do |
+| --- | --- |
+| A component "was read, not measured: its original could not be drawn" | Advice. It stays Read only. Nothing to fix unless you want it compared. |
+| A component "was read, not measured: the browser cannot read N things in its styles" | Advice. Only the project's own build would make them readable. |
+| "N state(s) were not compared with the original, because the copy's script changes the page there" | Advice. A static original has no script. Nothing to fix. |
+| An example "is not compared with its original: its element draws nothing where it stands" | Advice. Only its parent or a script would show it. |
+| `<element> has <property> <copy>; its original has <original> (at <where>)` | A difference. Change the copy's value to the original's. |
+| "N more differences from its original than are listed" | Fix the listed ones and run again. |
+| An example "at <width> px looks <score>/100 like its original" | The picture must match exactly. It catches what numbers do not read, such as an underline, a text shadow or a background picture. |
+| "could not be compared with its original" or "The original of … was not opened" | The comparison did not run. The message gives the detail. |
+| "its original stands in the page … but a file uses the component on a page without it" | A rule of one page among several stays out of the copy. Drop that page from the example. |
+| An example reports an error, is rejected or did not render | Fix the example. |
+| A token value differs in the browser, has no value, or a font is not available | Fix the kit's token or the font. A kit page that keeps the browser's own margin or font is reported too. |
+| A component does not pass `...rest` or `className` to its root | The editor cannot pick it, or a draft cannot style it. Pass them on. |
+| A look score is under 90, a reference is missing, or it could not be compared | `look` finds it; a missing reference is advice. |
+
+Other problems come from the contract, such as a duplicate component, an enum without values, an unknown import, a name that is not allowed, a missing file, a package that is not installed, a theme or an addition that does not fit, a fragment, or a kit id that a built-in kit already has (a project kit with that id is hidden). `kitvas kit check <id>` lists them per file.
+
+### The log of fixes
+
+A whole `kit verify` compares its issues with the last whole run. kitvas keeps the problems a round fixed in `.kitvas/fixes.jsonl`: the rule, the place and the lines that changed. A problem counts as fixed only when a file it points to changed. Nothing is recorded after a failed schema, when a step ran in one run and not in the other, for a run with `--only`, or across `kit compile`. The file keeps the last 5,000 fixes, stays on your computer and is never sent. It is how the makers of kitvas find the fixes that repeat and turn them into rules (ADR 0110).
+
+### Kit statuses
+
+`kit detect` and the kit page show a status for each kit:
+
+- verified;
+- "not verified for its current state": the kit changed since the last run;
+- "Not verified yet";
+- "Verification found N problem(s)";
+- "Out of date": its files in your project changed after it was written, or are gone;
+- "Cannot be read".
+
+## The kit commands
+
+| Command | What it does |
+| --- | --- |
+| `kitvas kit` or `kit show [id]` | Name, counts, gaps, problems, themes and added tokens. |
+| `kit list` | The kits, with a mark on one that is not valid. |
+| `kit check [id]` | Problems per file. |
+| `kit component <Name> [id]` | Props, defaults, examples and accessibility notes. |
+| `kit css [id]` | The token sheet: the base, then each theme. |
+| `kit build [id]`, `kit previews [id]` | The kit page's catalog, and the pictures the editor's Insert pane shows. |
+| `kit new <id> --from <source>` | Writes a skeleton. It does not validate. |
+| `kit compile`, `kit brief` | Compiled kits, above. |
+| `kit scan`, `kit images`, `kit crop` | Website and screenshot sources, above. |
+| `kit exports [id]`, `kit merge <id>` | What a package offers, and joining fragments. |
+| `kit verify [id]` | Checking a kit, above. |
+| `kit use <id>` | Makes it the project's kit (written to `.kitvas/decisions.md`). |
+| `kit detect` | The project's kits and their status, the kit in use, signs of a design system (component folders, design-system packages, Figma links in notes) and components that are out of date. |
+
+Questions in the chat, such as "which components does the kit have", go to `/kitvas:kit`, which reads the kit and says when it lacks something. Exit code 6 means the kit does not exist; 7 means it is broken, so run `kit check <id>`. All flags are in [commands.md](commands.md).
+
+## What a kit holds besides components
+
+- `helpers`: what the system's components need in use and is not a component, such as a function, a hook, an imperative API or a date library. A draft imports a helper from `@kit` by its name, as it imports a component (ADR 0111). A helper named like a component or an earlier helper is refused.
+- `styleProps`: the props every component takes for styling, written once. A component that takes them lists `styleProps` in its `styling`.
+- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
+- Tokens may also be shadows (`shadow`) and easing curves (`cubicBezier`); the editor offers neither, and Figma gets neither as a variable. A kit keeps up to six breakpoints.
+- A component that only its parent uses is a gap with the reason `part`.
 
 ## Themes
 
@@ -74,9 +248,16 @@ A kit may have themes, such as light and dark (ADR 0083). `tokens.themes` in `ki
 - `attributes` are what the design system's own components need to switch, `class` or a `data-…` name. The page puts them on `<body>` while the theme shows. A system whose components take every colour from the kit's tokens needs none.
 - A version offers themes with the option `theme` in its `options.json`; its values are the kit's theme ids.
 
+## What your project adds
+
 Your project can add what the kit lacks without changing the kit, in `.kitvas/additions/<kit-id>/`:
 
 - `tokens.json` holds new tokens, in the same shape as the kit's token file. A path the kit already has is refused.
-- `tokens.<theme>.json` holds the values of one theme. A theme id the kit lacks is a new theme, labelled with its id. A value the kit's own theme file sets is refused, and so is a file for the default theme.
+- `tokens.<theme>.json` holds the values of one theme. A theme id the kit lacks is a new theme, labelled with its id. A value the kit's own theme file sets is refused, and so is a file for the default theme. A kit with no themes gets the theme `default` once your project adds one.
+- `additions.json` holds the components that craft adds. A name the kit already has is refused unless you replace it.
 
 Added tokens and themes are marked "Added by this project" in the studio. A file with a problem is left out, and `kitvas kit check <id>` names it; the rest of the kit still works.
+
+## The kit page in the studio
+
+Each kit has a page in the studio, listed under "Available kits", with the one your project uses marked. It has a search ("Search this kit"), the components by category with counts, the tokens by group with contrast shown on white and on black, a props table for each component (Prop, Type, Values, Default, Required), the examples with their references, the look score, the comparison label, a "Deprecated" mark and "Verified on <date>". A kit that failed, is out of date or was never verified carries a note saying so. The studio is described in [studio.md](studio.md).

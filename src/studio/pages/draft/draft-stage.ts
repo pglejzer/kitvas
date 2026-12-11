@@ -71,7 +71,7 @@ function frameBox(input: FrameInput): Html {
   const channel = newChannel();
   const src = withChannel(input.src, channel, input.host);
   const grip = input.role === 'current' ? handle(input.t, input.width) : '';
-  return html`<div class="card-frame"><iframe src="${src}" width="${input.width}" height="${frameHeight(input.width)}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${input.title}" data-frame="${input.role}" data-channel="${channel}"></iframe>${grip}</div>`;
+  return html`<div class="card-frame"><iframe src="${src}" width="${input.width}" height="${frameHeight(input.width)}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${input.title}" data-frame="${input.role}" data-channel="${channel}" name="${channel}"></iframe>${grip}</div>`;
 }
 
 export type StageInput = {
@@ -110,12 +110,15 @@ function summary(t: Translate): Html {
  * then (a version with a board).
  */
 function overlayControls(t: Translate, hidden: boolean): Html {
+  const marks = hidden
+    ? ''
+    : html`<button type="button" class="k-btn" data-marks-toggle aria-pressed="true">${t('studio.compare.marks')}</button>`;
   const mode = (name: 'side' | 'overlay' | 'swipe'): Html =>
     html`<button type="button" class="k-btn" data-overlay-mode="${name}" aria-pressed="false">${t(`studio.compare.${name}`)}</button>`;
   const opacity = t('studio.compare.opacity');
   const position = t('studio.compare.position');
   const away = hidden ? html` hidden` : '';
-  return html`<div class="k-pop k-pill cmp-controls" data-overlay-controls role="group" aria-label="${t('studio.compare.overlay')}"${away}>${mode('side')}${mode('overlay')}${mode('swipe')}<input class="cmp-opacity" type="range" min="0" max="100" value="50" data-overlay-amount data-label-overlay="${opacity}" data-label-swipe="${position}" aria-label="${opacity}" title="${opacity}" hidden></div>`;
+  return html`<div class="k-pop k-pill cmp-controls" data-overlay-controls role="group" aria-label="${t('studio.compare.overlay')}"${away}>${mode('side')}${mode('overlay')}${mode('swipe')}${marks}<input class="cmp-opacity" type="range" min="0" max="100" value="50" data-overlay-amount data-label-overlay="${opacity}" data-label-swipe="${position}" aria-label="${opacity}" title="${opacity}" hidden></div>`;
 }
 
 /**
@@ -142,7 +145,7 @@ function widthCard(input: StageInput, width: Width): Html {
   const channel = newChannel();
   const src = withChannel(input.src, channel, input.host);
   const title = `${t('studio.page.frame', { title: input.name })}, ${t('studio.draft.wide', { width })}`;
-  const frame = html`<div class="card-frame"><iframe src="${src}" width="${width}" height="${frameHeight(width)}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" data-frame="width" data-channel="${channel}"></iframe></div>`;
+  const frame = html`<div class="card-frame"><iframe src="${src}" width="${width}" height="${frameHeight(width)}" sandbox="allow-scripts" referrerpolicy="no-referrer" title="${title}" data-frame="width" data-channel="${channel}" name="${channel}"></iframe></div>`;
   return html`<figure class="card-box" data-card="width" data-card-width="${width}"><figcaption class="card-caption"><span class="card-name">${input.name}</span><span class="card-size" data-card-size>${cardSize(t, width)}</span></figcaption>${frame}</figure>`;
 }
 

@@ -34,8 +34,9 @@ Also read `reference/anti-slop.md`, in this folder, for a `craft` logo or icon: 
 - R-FIT-23: When the brief has `shared`, the sections share those values through the page. Keep each one where the project keeps a page's state (the page component's state, a hook, a store, or the URL query when the project keeps filters there), starting at its `default`, with the choices in `values` (`null` is free text). Give the value to every file in `readIn` and a way to change it to every file in `setIn`, in the project's own way. Never port the `shared` and `setShared` props or `shared.json` as they are. A value you cannot keep the project's way goes under `open`.
 - R-FIT-15: Keep the accessibility of the draft: roles and landmarks, `alt` text, labels and `aria-*` attributes, the order of headings, focus order, visible focus rings, a target size of 24 px. When the project's component wraps a control, check the label and the focus ring still reach the element.
 - R-FIT-16: Keep the layout at 390 and 1280 px wide. The draft's SCSS is the reference for spacing, alignment and breakpoints; translate it to the project's styling, with its own units and tokens.
-- R-FIT-25: In a fresh project the generator's demo page and demo styles are replaced, not kept beside the result. The result is the home page or route. Do the wiring (route, entry import, layout, global styles) inside the scope and mark it `done: true`. Demo assets the result no longer uses go under `open`.
+- R-FIT-25: In a fresh project the generator's demo page and demo styles are replaced, not kept beside the result. The result is the home page or route. Do the wiring (route, entry import, layout, global styles) inside the scope and mark it `done: true`. Unused demo files go under `remove`.
 - R-FIT-24: When the brief has `tailwind`, write the project's classes in that version and with that prefix (v3 `hover:tw-p-4`, v4 `tw:hover:p-4`); the draft's own classes already follow it. Never mix the two syntaxes.
+- R-FIT-26: A file in the scope the result makes unneeded (a replaced part, a demo file) goes under `remove`; the skill deletes it on a yes. Never one still imported.
 
 ## Draft kinds
 
@@ -46,6 +47,6 @@ Also read `reference/anti-slop.md`, in this folder, for a `craft` logo or icon: 
 ## Report
 
 - R-FIT-20: Write the report as JSON to the path in `report`; every key is present, and a list with nothing in it is `[]`:
-  `{ "schemaVersion": 1, "stack": "<one line>", "files": [{ "path", "role": "view|component|style|asset|data|wiring" }], "components": [{ "kit", "to", "note" }], "tokens": [{ "var", "to" }], "wiring": [{ "file", "change", "done" }], "installs": [{ "name", "why" }], "open": ["<one line>"] }`.
+  `{ "schemaVersion": 1, "stack": "<one line>", "files": [{ "path", "role": "view|component|style|asset|data|wiring" }], "components": [{ "kit", "to", "note" }], "tokens": [{ "var", "to" }], "wiring": [{ "file", "change", "done" }], "installs": [{ "name", "why" }], "open": ["<one line>"], "remove": ["<path>"] }`.
   Paths are relative to the project root, with forward slashes. `files` lists every file you wrote or edited, once.
 - R-FIT-21: The first line of the final message is `STATUS: DONE` or `STATUS: BLOCKED` and the reason. Then at most 5 lines: files written, what could not be mapped, what is open. Do not paste code.

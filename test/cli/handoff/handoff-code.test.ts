@@ -208,6 +208,7 @@ test('changes reads the fitter report only through readFit: read, or refused wit
     wiring: [],
     installs: [],
     open: [],
+    remove: [],
   };
   const save = (value: unknown) =>
     h.store.writeText('shop', 'v1/handoff/code/fit.json', JSON.stringify(value));

@@ -6,6 +6,7 @@
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { gapOf, importedOf } from '../../../../src/shared/values/board.ts';
+import type { LinkTarget } from '../../../../src/shared/values/flows.ts';
 import { isRecord as isObject } from '../../../../src/shared/values/guards.ts';
 import { OPTION_ID, OPTION_VALUE } from '../../../../src/shared/values/options.ts';
 import { MAX_LIST_DEPTH, MAX_LIST_PLACE } from '../../../../src/shared/values/paths.ts';
@@ -196,12 +197,31 @@ function readRenames(value: unknown): Record<string, string> | null {
   return pairs.length === entries.length ? Object.fromEntries(pairs) : null;
 }
 
+/** Where a link leads: a draft, and perhaps one of its states. */
+const target = shaped({ draft: text, state: optional(text) });
+const linked = shaped({ element: id, to: orNull(target), before: orNull(target) });
+
+const targetOf = (value: unknown): LinkTarget | null =>
+  isObject(value) && typeof value.draft === 'string'
+    ? { draft: value.draft, ...(typeof value.state === 'string' ? { state: value.state } : {}) }
+    : null;
+
+/** A link step's `link`, made again from its checked fields; `null` when one does not fit. */
+function readLink(value: unknown): Gesture['link'] | null {
+  if (value === undefined) return undefined;
+  if (!linked(value) || !isObject(value) || typeof value.element !== 'string') return null;
+  return { element: value.element, to: targetOf(value.to), before: targetOf(value.before) };
+}
+
 /** One undo or redo step, made again from its checked fields; `null` when one does not fit. */
 export function readGesture(value: unknown): Gesture | null {
   if (!isObject(value) || typeof value.label !== 'string') return null;
   const ops = readOps(value.ops);
-  if (ops === null || ops.length === 0) return null;
+  // Only a link step (flows design) has no ops: its `link` is what its undo and redo send.
+  const link = readLink(value.link);
+  if (ops === null || link === null || (ops.length === 0) === (link === undefined)) return null;
   const gesture: Gesture = { ops, label: value.label };
+  if (link !== undefined) gesture.link = link;
   if (value.undoOps !== undefined) {
     const undoOps = readOps(value.undoOps);
     if (undoOps === null) return null;

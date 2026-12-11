@@ -36,6 +36,7 @@ export const RUNTIME_FILES: readonly string[] = [
     'frame/drag/handles/handles-sheet.ts',
     'frame/page/hush.ts',
     'frame/page/links.ts',
+    'frame/page/press.ts',
     'frame/page/example.ts',
     'frame/page/options.ts',
     'frame/page/shared-values.ts',

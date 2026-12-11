@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-10
+
+### Added
+
+- **Critic:** After the first version of a page, kitvas asks whether a fresh pair of eyes should look at it. The critic sees only the finished page and your brief, and lists up to ten notes, for example on readability, on whether the page does what you asked, or on whether it looks generic. If the page has several directions or themes, it can judge each of them. You pick which notes to fix, and you can tell kitvas to always ask or never ask again.
+- **Flows:** Screens can now click through. In the editor you pick an element, such as a button, and say which screen it leads to; the Play from here button in the draft's bar then plays from the screen you see, one screen at a time, with Back and Restart. Compose builds a flow when your description names several screens in order, and the critic can judge the flow as a whole. Flows show as cards on the start page, `kitvas flow` and `kitvas link` make and check them from the command line, and Undo and Redo cover a link.
+- **Compose and rework:** When you ask for several directions of one page, kitvas asks whether you want separate drafts or one draft that switches between them. With one draft, you flip between the directions in the Options bar beside Theme.
+- **Kits:** The built-in kitvas UI kit can now make bold landing pages and hero sections: bigger and heavier headings, rounder corners, more space between sections and a 56 px control height. A page can also use its two shadows.
+- **Studio:** When you compare two versions, a Marks button next to Side by side, Overlay and Swipe shows or hides the outlines of what changed. Turn them off to see the pictures clean, then on again to see where the changes are.
+- **Hand-off:** A new project can now go into a fresh clone of a repository made with a README, a licence or a .gitignore. Those files are kept: your own README and licence win over the ones the generator makes, and your .gitignore lines are added to the one it makes.
+- **Studio:** The editor has a Drafts pane, the first one in the left panel. It lists your drafts, newest change first, each with its title and version, and marks the one you have open. Search by name, click a row, and that draft opens, so you no longer go back to the start page to switch. Each side panel also opens on the pane you used last.
+- **Documentation:** The docs now describe every option. New pages cover Skills, The studio (the start page, the draft page, Compare with its three views, the player and flows, and what each screen width offers), Properties, Versions and history, Claude in the studio, and Files. Commands, Checks, Kits, the editor, the board and Troubleshooting are written again with every flag, rule, message and limit.
+- **Check rules:** A new finding, `ui/frame-on-edge`, notes a framed box that starts or ends right on the line where the background behind it changes, such as a picture that begins exactly where a bright hero band ends. The fix is a clear overlap or a clear gap.
+
+### Changed
+
+- **Studio:** Fit now fills the width of the canvas with your page, up to 100%, and shows the top of it. Before, a tall page was shrunk to fit its whole height and opened at about half size. Now you scroll down a tall page, and Fit still follows when you open or close a panel.
+
+### Fixed
+
+- **Studio:** After you pressed the browser's Back to a draft, a kit or a played flow, clicking and selecting did nothing until you reloaded the page. They now work at once. Overlay and Swipe show the card in the middle of the canvas, and Side by side gives you the earlier view back. Play plays the version the draft page shows, not only the latest, and Close returns to it.
+- **Rework:** A link or text you keep in a closed menu on a phone, such as the header links behind a Menu button, is no longer reported as missing.
+- **Hand-off:** Handing a screen to code in a new project no longer says the folder is not empty when it holds only the `.git` folder of a fresh clone of an empty repository. It now goes ahead.
+- **Hand-off:** Comparing the result with the draft waits until your page has loaded its code and data, and lets it open its live connection to your dev server, so a page that draws late is no longer shot half-loaded. A long page is shot whole, like the draft, so two pages that look the same now score the same, also on a phone.
+- **Hand-off:** A helper can now name files its result made unneeded, such as a part it replaced, and the skill deletes them on your yes. Before, they stayed in your project for you to find.
+- **Checks:** The screenshots of a check now show pictures that load only when you scroll to them, so they no longer appear as empty frames. A very long page, such as a landing page on a phone, is shot whole instead of repeating its top at the bottom. Small text on a tall page now stays readable for the critic.
+
 ## [1.3.1] - 2026-12-09
 
 ### Added

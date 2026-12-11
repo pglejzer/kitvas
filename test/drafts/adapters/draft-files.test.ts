@@ -124,8 +124,8 @@ test('lists drafts, valid or not, and an empty workspace', () => {
   writeFileSync(join(root, 'about', 'draft.json'), '{}');
   addVersion(store, 'shop', NOW);
   assert.deepEqual(listDrafts(store), [
-    { slug: 'about', title: null, kit: null, version: 0, valid: false },
-    { slug: 'shop', title: 'Shop', kit: 'tiny', version: 2, valid: true },
+    { slug: 'about', title: null, kit: null, kind: null, version: 0, valid: false },
+    { slug: 'shop', title: 'Shop', kit: 'tiny', kind: 'screen', version: 2, valid: true },
   ]);
 });
 

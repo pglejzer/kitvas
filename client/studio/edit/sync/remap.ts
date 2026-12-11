@@ -98,10 +98,15 @@ export function remapGesture(gesture: Gesture, renames: Renames): Gesture {
   const undoOps = gesture.undoOps === undefined ? undefined : remapOps(gesture.undoOps, renames);
   const parts = gesture.parts?.map((part) => remapOps(part, renames));
   const sameParts = parts?.every((part, at) => part === gesture.parts?.[at]) ?? true;
-  if (ops === gesture.ops && undoOps === gesture.undoOps && sameParts) return gesture;
+  // A link step names its element outside its ops.
+  const { link } = gesture;
+  const element = link === undefined ? undefined : renamed(renames, link.element);
+  const sameOps = ops === gesture.ops && undoOps === gesture.undoOps && sameParts;
+  if (sameOps && element === link?.element) return gesture;
   const next: Gesture = { ...gesture, ops };
   if (undoOps !== undefined) next.undoOps = undoOps;
   if (parts !== undefined) next.parts = parts;
+  if (link !== undefined && element !== undefined) next.link = { ...link, element };
   origins.set(next, originOf(gesture));
   return next;
 }
@@ -195,8 +200,14 @@ export function remapIds(
   return patch;
 }
 
+/** Every element id a step names: those of its ops and inverse, and a link step's element. */
+const stepIds = (step: Gesture): string[] => [
+  ...[...step.ops, ...(step.undoOps ?? [])].flatMap((op) => idsOf(op)),
+  ...(step.link ? [step.link.element] : []),
+];
+
 const stepNames = (step: Gesture, gone: ReadonlySet<string>): boolean =>
-  [...step.ops, ...(step.undoOps ?? [])].some((op) => idsOf(op).some((id) => gone.has(id)));
+  stepIds(step).some((id) => gone.has(id));
 
 /**
  * Elements no longer found after Claude's change: they leave the selection, the hover, the hidden
@@ -223,9 +234,7 @@ export function heldIds(state: EditorState): string[] {
   if (state.conflict) gestures.push(state.conflict.gesture);
   if (state.refused) gestures.push(state.refused.gesture);
   for (const gesture of gestures) {
-    for (const op of [...gesture.ops, ...(gesture.undoOps ?? [])]) {
-      for (const id of idsOf(op)) ids.add(id);
-    }
+    for (const id of stepIds(gesture)) ids.add(id);
   }
   return [...ids];
 }

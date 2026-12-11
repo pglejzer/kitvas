@@ -9,7 +9,8 @@ import { listFiles } from '../helpers/architecture.ts';
 
 /** Characters of each rules file, with line endings counted as one. Set on 2026-12-01. */
 const BUDGETS: Record<string, number> = {
-  'agents/fitter.md': 2880,
+  'agents/critic.md': 1342,
+  'agents/fitter.md': 2941,
   'agents/learner.md': 3917,
   'agents/maker.md': 4215,
   'agents/patcher.md': 3150,
@@ -20,10 +21,11 @@ const BUDGETS: Record<string, number> = {
   'reference/compose-options.md': 1103,
   'reference/compose-rework.md': 1178,
   'reference/compose.md': 10484,
-  'reference/controls.md': 8699,
+  'reference/controls.md': 8872,
   'reference/craft.md': 9185,
+  'reference/critic.md': 2479,
   'reference/findings.md': 9530,
-  'reference/handoff-code.md': 9949,
+  'reference/handoff-code.md': 10120,
   'reference/handoff-figma.md': 5791,
   'reference/learn-base.md': 9210,
   'reference/learn-fixes.md': 1179,
@@ -36,18 +38,20 @@ const BUDGETS: Record<string, number> = {
   'reference/write-kit-code.md': 12448,
   'reference/write-kit-images.md': 1987,
   'reference/write-kit.md': 7822,
-  'skills/compose/SKILL.md': 14119,
+  'skills/compose/SKILL.md': 14642,
+  'skills/compose/critic.md': 5009,
+  'skills/compose/flow.md': 1376,
   'skills/compose/kit-lacks.md': 1864,
   'skills/craft/SKILL.md': 18266,
   'skills/edit/SKILL.md': 7615,
   'skills/handoff/SKILL.md': 2243,
-  'skills/handoff/code.md': 8740,
+  'skills/handoff/code.md': 8814,
   'skills/handoff/figma.md': 3366,
   'skills/kit/SKILL.md': 6207,
   'skills/learn/SKILL.md': 13009,
   'skills/learn/compiled.md': 4941,
   'skills/learn/written.md': 5558,
-  'skills/rework/SKILL.md': 16367,
+  'skills/rework/SKILL.md': 16692,
 };
 
 const RULES = /^(reference\/[^/]+\.md|skills\/[^/]+\/[^/]+\.md|agents\/[^/]+\.md)$/;

@@ -94,7 +94,7 @@ export function locksNow(drafts: DraftStore, slug: string, latest: number): Lock
 }
 
 /** The element ids of a version's last build; `null` when it has none that reads. */
-function builtIds(drafts: DraftStore, slug: string, version: number): Set<string> | null {
+export function builtIds(drafts: DraftStore, slug: string, version: number): Set<string> | null {
   let raw: unknown;
   try {
     raw = drafts.readJson(slug, `${versionFolder(version)}/build/json/ids.json`);

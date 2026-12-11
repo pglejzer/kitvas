@@ -212,7 +212,7 @@ button.checks-tile:disabled:hover { background: none; }
   overflow: auto;
   border-bottom: 1px solid var(--st-color-line);
 }
-.checks-here[data-off] { display: none; }
+.checks-here[data-off], .checks-here:empty { display: none; }
 /* Edit off and no full check to tell of: nothing to show. */
 .checks-live[data-off]:has(.checks-live-status:empty) { display: none; }
 .checks-live[data-off] .checks-live-title { display: none; }
@@ -268,8 +268,9 @@ button.checks-tile:disabled:hover { background: none; }
 .checks-live-row .checks-actions .k-btn { flex: none; }
 /* "Use <token>" gives way to a long token name: it is cut with an ellipsis, Ask Claude stays whole. */
 .checks-live-row .checks-actions > .k-btn { flex: 0 1 auto; min-width: 0; }
-/* The line above Properties (here-bar.ts): one row of a fixed height for as long as an element
-   is selected, so a finding that comes or goes moves nothing under it. Its cards open on a press. */
+/* The line above Properties (here-bar.ts): one row of a fixed height, there only while the live
+   checks found something on the element; steady.ts keeps the pane still when it comes or goes.
+   Its cards open on a press. */
 .checks-here { display: grid; align-content: start; }
 .checks-here-bar {
   display: flex;

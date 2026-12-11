@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PAGE_HEIGHT_MAX, SCAN_TIMEOUT_MS } from '../../domain/scan/scan-facts.ts';
 import type { Survey, SurveyReport } from '../../ports/browser.ts';
+import { documentHeight } from '../browser/tall-shot.ts';
 import { measureFacts } from '../facts/playwright-facts.ts';
 import { readInventory } from '../facts/playwright-inventory.ts';
 import { firstLine } from '../images/playwright-images.ts';
@@ -16,11 +17,6 @@ type BrowserContext = import('playwright-core').BrowserContext;
 
 const failed = (cause: unknown): SurveyReport => ({ state: 'failed', error: firstLine(cause) });
 const blocked = (url: string): SurveyReport => ({ state: 'blocked', url });
-
-/** Runs in the page: the document's height. */
-function documentHeight(): number {
-  return document.documentElement.scrollHeight;
-}
 
 /** Runs in the page: whether a viewport meta with a `width=` is there. */
 function hasViewportMeta(): boolean {

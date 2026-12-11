@@ -23,7 +23,7 @@ import { thingWith } from '../carry/sections.ts';
 const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
 after(() => compiler.dispose());
 
-const BASE = { id: 'kitvas-ui', version: '1.3.1', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.4.0', hash: 'b'.repeat(64) };
 const LATER = new Date('2026-11-28T09:00:00.000Z');
 const BOARD = 'board/things.json';
 

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A page that draws once its data comes</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #ffffff;
+      }
+      .band {
+        height: 600px;
+        background: #2f5bea;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      fetch('/slow')
+        .then((answer) => answer.text())
+        .then(() => {
+          const band = document.createElement('div');
+          band.className = 'band';
+          document.body.prepend(band);
+        });
+    </script>
+  </body>
+</html>

@@ -140,10 +140,19 @@ export async function guardRequests(
       }
     },
   );
-  // A web socket is no request the routes see, so none is opened at all.
+  // A web socket is no request the routes see: it is judged here by its address, `ws:` as `http:` and
+  // `wss:` as `https:`. A dev server's page may not start without its own socket.
   await context.routeWebSocket(
     () => true,
-    (socket) => socket.close(),
+    async (socket) => {
+      const url = parse(socket.url().replace(/^ws/, 'http'));
+      if (url !== undefined && (await judge(url)) === 'allowed') socket.connectToServer();
+      else await socket.close();
+    },
   );
+  // A page the routes answer has no address of its own, so the browser takes it for a public one and
+  // blocks its sockets to this machine (Local Network Access); the policy has judged them already.
+  // A browser without that check has no such permission.
+  await context.grantPermissions(['local-network-access']).catch(() => undefined);
   return guard;
 }

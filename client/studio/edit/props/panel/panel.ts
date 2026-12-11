@@ -4,10 +4,8 @@
 // another panel. With several elements selected it reads each of them and shows the rows they
 // share; a change goes to each as one gesture. A redraw keeps the focus, the caret and a
 // half-typed value. The parts are in `props-*.ts`; this file mounts them and keeps their state.
-// Plan 18 (task C, C8): the pane holds a head that stays in view and one part that scrolls; both
-// are kept across redraws, so the scroll stays where the person left it. The rows of a new
-// selection rise in once. Plan 18f (task 2): the Source strip is the pane's foot, in view under
-// the rows; the drawing helpers are `pane-draw.ts`.
+// Plan 18 (C8): a head that stays in view over one part that scrolls, both kept across redraws;
+// a new selection's rows rise in once. Plan 18f: the Source strip is the foot (`pane-draw.ts`).
 
 import type { EditOp, StyleProperty } from '../../../../../src/edit/index.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
@@ -40,6 +38,7 @@ import { BOX_START, type BoxState, ruleLink, pickSide as withSide } from '../gro
 import { readFolds, toggleFold, viewerStorage, writeFolds } from '../groups/groups.ts';
 import type { Env } from '../groups/rows.ts';
 import { createDrawScheduler } from './draw.ts';
+import { leadsToView } from './leads-to.ts';
 import {
   emptyView,
   fill,
@@ -158,7 +157,7 @@ export function mountProps(ctx: EditorContext): void {
     folds,
     box,
     scope: {
-      chosen: itemTargetOf(store.get()) !== null,
+      item: itemTargetOf(store.get())?.item ?? null,
       pick(mode) {
         if (mode === scope) return;
         scope = mode;
@@ -187,6 +186,7 @@ export function mountProps(ctx: EditorContext): void {
     },
     finding: (rule) => findingIn(ctx.panel, rule),
     arrange: (how) => void boardEditing(ctx).arrange(how),
+    leadsTo: (env) => leadsToView(env, ctx),
   });
 
   /** The selected elements as read, the first one first; `null` while one is being read. */
@@ -309,8 +309,8 @@ export function mountProps(ctx: EditorContext): void {
             },
     };
     const view = propsView(env, ui());
-    // Under the head: the suggestion, what a handle could not write, then the notes.
-    const lead: HTMLElement[] = view.offer === null ? [] : [view.offer];
+    // Under the head: "Leads to", the suggestion, what a handle could not write, then the notes.
+    const lead: HTMLElement[] = [view.leads, view.offer].filter((part) => part !== null);
     if (handleNote !== null) {
       const said = el('p', 'props-hint', text(handleNote));
       said.setAttribute('role', 'status');

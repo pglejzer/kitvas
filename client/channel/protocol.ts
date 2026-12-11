@@ -57,6 +57,9 @@ export const MAX_SIZE = 1e6;
 /** The most elements one `flash` names: more rings at once than this point at nothing. */
 export const MAX_FLASH = 24;
 
+/** The most linked elements one `links` names. */
+export const MAX_LINKS = 200;
+
 /** The elements one `flash` names: each id once, the first `MAX_FLASH` (a longer list is refused). */
 export function flashIds(ids: readonly string[]): string[] {
   return [...new Set(ids)].slice(0, MAX_FLASH);
@@ -141,6 +144,8 @@ export type FrameMessage =
       held: { width: number; height: number };
       ground: Ground | null;
     }
+  /** A press landed on the linked element `id` (a player's frame; the page does not hear it). */
+  | { kitvas: 1; channel: string; type: 'press'; id: string }
   | EditFrameMessage
   | CanvasFrameMessage
   | LiveFrameMessage;
@@ -169,6 +174,8 @@ export type StudioMessage =
    * names the build's draft script (ADR 0102): a page whose render came from it takes the sheet.
    */
   | { kitvas: 1; channel: string; type: 'swap'; live: number; script?: string }
+  /** The elements whose press leads to another screen: the frame catches a press on them. */
+  | { kitvas: 1; channel: string; type: 'links'; ids: string[] }
   | EditStudioMessage
   | CanvasStudioMessage
   | LiveStudioMessage;
@@ -326,6 +333,12 @@ export function parseFrameMessage(data: unknown, channel: string): FrameMessage 
     const inner = { width: held.width, height: held.height };
     return { kitvas: 1, channel, type: 'box', width, height, reach, thing, held: inner, ground };
   }
+  if (message.type === 'press') {
+    const { id } = message;
+    return typeof id === 'string' && ELEMENT_ID.test(id)
+      ? { kitvas: 1, channel, type: 'press', id }
+      : undefined;
+  }
   return undefined;
 }
 
@@ -384,6 +397,14 @@ export function parseStudioMessage(data: unknown, channel: string): StudioMessag
     const parsed = marks.map(mark);
     if (parsed.some((item) => item === undefined)) return undefined;
     return { kitvas: 1, channel, type: 'marks', marks: parsed as Mark[] };
+  }
+  if (message.type === 'links') {
+    const { ids } = message;
+    if (!Array.isArray(ids) || ids.length > MAX_LINKS) return undefined;
+    const checked = ids.filter((id): id is string => typeof id === 'string' && ELEMENT_ID.test(id));
+    return checked.length === ids.length && new Set(checked).size === checked.length
+      ? { kitvas: 1, channel, type: 'links', ids: checked }
+      : undefined;
   }
   return undefined;
 }

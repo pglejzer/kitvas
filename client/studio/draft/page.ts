@@ -43,7 +43,7 @@ import { mountOptions } from '../options/row.ts';
 import { mountDraftBoard } from './board-mount.ts';
 import { diffElements, type ElementDiff, removedMarks } from './diff.ts';
 import { markStateOption, sameOriginHref, stateLinkOf, swapSections, writeSummary } from './dom.ts';
-import { pageMarks } from './marks.ts';
+import { mountMarksToggle, pageMarks } from './marks.ts';
 import type { Opening } from './opening.ts';
 
 /** How long the current frame has to show a new state before the page is loaded the plain way. */
@@ -64,6 +64,8 @@ type Page = {
   /** The state the page shows, or is switching to. */
   state: string;
   diff: ElementDiff | undefined;
+  /** Compare's Marks toggle: off sends the cards no marks. */
+  marksOn: boolean;
   round: Round | undefined;
   requests: number;
   pending: Pending | undefined;
@@ -109,10 +111,11 @@ const findingsHidden = (page: Page): boolean =>
 function refreshMarks(page: Page): void {
   page.lensChanged();
   const frame = currentFrame(page);
-  if (frame?.ready) sendMarks(frame, pageMarks(page.diff));
+  const diff = page.marksOn ? page.diff : undefined;
+  if (frame?.ready) sendMarks(frame, pageMarks(diff));
   // What only the compared side has is marked there, in the second tone (plan 31).
   const before = page.frames.find((item) => item.role === 'before');
-  if (before?.ready) sendMarks(before, removedMarks(page.diff));
+  if (before?.ready) sendMarks(before, removedMarks(diff));
 }
 
 /** The cards the lenses draw on: the width shown and the cards beside it, never a compared one. */
@@ -233,6 +236,14 @@ async function switchState(page: Page, state: string, href: string): Promise<voi
   page.main.dataset.state = state;
   markStateOption(page.main, state);
   history.replaceState(history.state, '', href);
+  // "Play from here" (a draft with links, or a flow's start) starts at the state shown, with the
+  // option values the options row keeps on it.
+  const play = page.main.querySelector<HTMLAnchorElement>('[data-bar-play]');
+  if (play) {
+    const address = new URL(play.href);
+    address.searchParams.set('state', state);
+    play.href = address.href;
+  }
   const shown = waitForShown(page, state);
   for (const frame of [...page.frames, ...extraFrames(page)]) sendState(frame, state);
   if (!(await shown)) {
@@ -315,6 +326,7 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
     compare: main.dataset.compare !== undefined && roles.has('before') && roles.has('current'),
     state: main.dataset.state ?? '',
     diff: undefined,
+    marksOn: true,
     round: undefined,
     requests: 0,
     pending: undefined,
@@ -369,7 +381,13 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   const board = onBoard?.board;
   const carry = onBoard?.carry;
   // Compare lays one side over the other (plan 31, `../canvas/overlay.ts`).
-  if (page.compare) mountCompare(main);
+  if (page.compare) mountCompare(main, canvas);
+  if (page.compare) {
+    mountMarksToggle(main, (on) => {
+      page.marksOn = on;
+      refreshMarks(page);
+    });
+  }
   if (editor?.store.get().on === true) {
     // The page opens in Edit: the screen waits for the tree the Layers pane draws.
     const listed = opening.hold();

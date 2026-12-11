@@ -3,7 +3,12 @@
 // `craft new` and `handoff compare` open their page the same way.
 
 import { setTimeout as delay } from 'node:timers/promises';
-import { SCAN_HEIGHT, SCAN_TIMEOUT_MS, SETTLE_MS } from '../../domain/scan/scan-facts.ts';
+import {
+  QUIET_MS_MAX,
+  SCAN_HEIGHT,
+  SCAN_TIMEOUT_MS,
+  SETTLE_MS,
+} from '../../domain/scan/scan-facts.ts';
 import type { ScanPolicy } from '../../ports/browser.ts';
 import { firstLine } from '../images/playwright-images.ts';
 import { type Guard, guardRequests } from './playwright-scan-policy.ts';
@@ -84,6 +89,8 @@ export async function openGuarded(
   if (guard.refused !== undefined) return blocked(guard.refused);
   // A redirect the browser followed ends at its last answer, so 3xx here was not followed.
   if (status >= 300) return failed(`the page answered with status ${status}`);
+  // A page that still fetches its code or its data has not come in yet.
+  await page.waitForLoadState('networkidle', { timeout: QUIET_MS_MAX }).catch(() => undefined);
   await delay(SETTLE_MS);
   // The page may have tried to go somewhere else while it settled.
   if (guard.refused !== undefined) return blocked(guard.refused);

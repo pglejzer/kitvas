@@ -211,11 +211,9 @@ export function bringIntoView(element: Element): void {
 /**
  * Runs in the page: presses the control as a mouse does, the pointer and the mouse going down and
  * up at its middle, then the click. Radix menu and select triggers open on the pointer going down
- * and never on a bare click event.
+ * and never on a bare click event. The `reveal` pass presses its openers with it too.
  */
-export function clickControl(at: number): void {
-  const element = (window as unknown as PressWindow).__KITVAS_PRESS__?.targets[at]?.element;
-  if (element === undefined) return;
+export function pressAsMouse(element: Element): void {
   const box = element.getBoundingClientRect();
   const middle = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
   const base = { bubbles: true, cancelable: true, composed: true, button: 0, ...middle };
@@ -380,7 +378,7 @@ async function pressOne(
       } else if (kind === 'search') {
         await element.fill(TYPED, { timeout: USE_TIMEOUT_MS });
       } else {
-        await page.evaluate(clickControl, at);
+        await element.evaluate(pressAsMouse);
       }
       await page.evaluate(settle);
     } catch (error) {

@@ -1,11 +1,11 @@
 // The passes of a visit after its screenshot, in the order of ADR 0044: `reflow` (the page resized
 // to REFLOW_VIEWPORT and back), `focus` (`playwright-facts-focus.ts`), `states` (a control under the
 // pointer and with focus, `playwright-states.ts`), `deep` (`playwright-deep.ts`), `spacing`, because
-// its override changes the layout of every text, and then the uses of the page, which change it for
-// good: `press` (`playwright-press.ts`), `forms` (`playwright-forms.ts`) and `views` last
-// (`playwright-views.ts`). Each pass names nodes by the indexes of the facts walk
-// (`window.__KITVAS_NODES__`). A pass that throws leaves its field empty or null, and the next one
-// still runs.
+// its override changes the layout of every text, `reveal` (`playwright-reveal.ts`), which leaves the
+// page as it was, and then the uses of the page, which change it for good: `press`
+// (`playwright-press.ts`), `forms` (`playwright-forms.ts`) and `views` last (`playwright-views.ts`).
+// Each pass names nodes by the indexes of the facts walk (`window.__KITVAS_NODES__`). A pass that
+// throws leaves its field empty or null, and the next one still runs.
 //
 // The functions passed to `page.evaluate` use nothing from this module.
 
@@ -18,6 +18,7 @@ import { focusWalk } from './playwright-facts-focus.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
 import { formsPass } from './playwright-forms.ts';
 import { pressPass } from './playwright-press.ts';
+import { revealPass } from './playwright-reveal.ts';
 import { statesPass } from './playwright-states.ts';
 import { viewsPass } from './playwright-views.ts';
 
@@ -327,6 +328,9 @@ export async function runPasses(
   }
   if (visit.passes.includes('spacing')) {
     facts.spacing = await attempt(() => spacingPass(page, facts), null);
+  }
+  if (visit.passes.includes('reveal')) {
+    facts.revealed = await attempt(() => revealPass(page), []);
   }
   if (visit.passes.includes('press')) {
     const used = await attempt(() => pressPass(page), { press: [], pressLeft: null });

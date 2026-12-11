@@ -16,10 +16,6 @@ Today the studio opens only on your own machine. You would let it be reached ove
 
 You turn it on yourself, and each person you invite gets their own link. Your files and your Claude session do the work, so the studio is there for the others only while it runs on your machine.
 
-## Click-through prototypes
-
-A button in one draft opens another draft, so a few screens play as one flow: sign up, then the empty dashboard, then the first project. Today each draft stands alone, with its own states and options.
-
 ## Ready kits for popular design systems
 
 Today every project learns its kit from scratch: for a whole package such as Mantine or Chakra UI that means several helper agents and a lot of tokens. kitvas would ship ready kits for the popular systems (Ant Design, Mantine, Chakra UI, MUI, shadcn/ui), learned and checked once, in their default theme. You pick one and it is yours in seconds, with no agent.
@@ -54,19 +50,3 @@ Two things are unknown:
 Today kitvas is a Claude Code plugin: you install it with `claude plugin`, its skills and helper agents are written for Claude Code, and the studio's Claude tab sends your requests to a Claude session. kitvas would also work in the other popular agents, such as OpenAI's Codex, Google's Gemini CLI, Cursor and GitHub Copilot, so you can keep the one you already use.
 
 Much of kitvas already runs without an agent: the `kitvas` command builds and checks drafts, and the studio runs on your machine. Each agent would need its own way to install kitvas, the skills and helper agents in the form that agent reads, and a session that listens to the studio's requests.
-
-## A critic that sees only the result
-
-Today the agents that make a draft also judge it, and the check measures rules: contrast, sizes against the kit's tokens, controls that do nothing. Nobody looks at the finished page with fresh eyes.
-
-A new helper agent, `critic`, would get only the built page (the check's shots in every state and width) and the person's original brief. It would never see the makers' notes, the section contexts or the history of the draft. It would judge:
-
-- the visual hierarchy and the composition;
-- readability, typography and spacing;
-- whether the page looks consistent;
-- whether the interactions are easy to guess;
-- the quality of the UX;
-- whether the page does what the brief asked;
-- the generic AI look, by the rules of `reference/anti-slop.md`.
-
-What it finds would come back as `review` findings beside the check's, so the patcher can fix them and the person decides on the rest.

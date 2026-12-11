@@ -484,6 +484,18 @@ test('a key read from another field of the item is named, as a copy keeps it', (
   assert.equal(noteText(itemTarget(stateWith(CARD, LITERAL, 3, null)), 'id'), 'lists.note.pick');
 });
 
+test('with the scope switch in the pane, the note leaves the item and its number to the switch', () => {
+  const item = itemTarget(stateWith(CARD, LITERAL, 3, 1));
+  assert.equal(noteText(item, null, 0, true), null);
+  // What the switch does not say stays: the key a copy keeps, the pick, a read-only list.
+  assert.equal(noteText(item, 'id', 0, true), 'lists.note.keyField');
+  assert.equal(
+    noteText(itemTarget(stateWith(CARD, LITERAL, 3, null)), null, 0, true),
+    'lists.note.pick',
+  );
+  assert.equal(noteText(itemTarget(stateWith(CARD, PROP, 3, 1)), null, 0, true), 'lists.note.prop');
+});
+
 test('the menu says whether the list actions act on the item or on every item', () => {
   const f = fixture(LITERAL, 1);
   const items = menuItems(actionsFor(f.store.get()), 0, false, true);

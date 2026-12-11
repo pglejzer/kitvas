@@ -7,6 +7,7 @@ export * from './app/code/env.ts';
 export * from './app/code/list-project.ts';
 export * from './app/code/new-folder.ts';
 export * from './app/code/read-target.ts';
+export * from './app/code/starter-aside.ts';
 export * from './app/figma/assets.ts';
 export * from './app/figma/bundle.ts';
 export * from './app/figma/prepare.ts';

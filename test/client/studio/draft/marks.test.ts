@@ -4,7 +4,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_ITEMS, parseStudioMessage } from '../../../../client/channel/protocol.ts';
-import { pageMarks } from '../../../../client/studio/draft/marks.ts';
+import { mountMarksToggle, pageMarks } from '../../../../client/studio/draft/marks.ts';
+
+/** The toggle button: what the mount touches of it. */
+class Button extends EventTarget {
+  attrs = new Map<string, string>();
+  setAttribute(name: string, value: string): void {
+    this.attrs.set(name, value);
+  }
+}
+
+test('the Marks toggle flips aria-pressed on each press and tells the page the new state', () => {
+  const button = new Button();
+  const host = { querySelector: () => button };
+  const heard: boolean[] = [];
+  mountMarksToggle(host as unknown as ParentNode, (on) => heard.push(on));
+  button.dispatchEvent(new Event('click'));
+  assert.equal(button.attrs.get('aria-pressed'), 'false');
+  button.dispatchEvent(new Event('click'));
+  assert.equal(button.attrs.get('aria-pressed'), 'true');
+  assert.deepEqual(heard, [false, true]);
+});
 
 test('compare marks ~ on changed and + on added elements, and nothing on removed ones', () => {
   const diff = { changed: ['a:main', 'a:main/p'], added: ['a:main/new'], removed: ['a:old'] };

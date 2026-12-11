@@ -491,3 +491,30 @@ test('a frame refuses anything else the studio sends', () => {
     assert.equal(parseStudioMessage(data, CHANNEL), undefined, name);
   }
 });
+
+test('a frame takes links: distinct element ids, at most 200', () => {
+  const ids = ['index:button', 'index:a'];
+  const parsed = parseStudioMessage(sent({ type: 'links', ids }), CHANNEL);
+  assert.deepEqual(parsed, { kitvas: 1, channel: CHANNEL, type: 'links', ids });
+  assert.ok(parseStudioMessage(sent({ type: 'links', ids: [] }), CHANNEL));
+  const many = Array.from({ length: 200 }, (_, index) => `index:a${index}`);
+  assert.ok(parseStudioMessage(sent({ type: 'links', ids: many }), CHANNEL));
+  const refused: [string, unknown][] = [
+    ['201 ids', sent({ type: 'links', ids: [...many, 'index:more'] })],
+    ['a bad id', sent({ type: 'links', ids: ['index:Hero main'] })],
+    ['a duplicate', sent({ type: 'links', ids: ['index:a', 'index:a'] })],
+    ['ids that are no list', sent({ type: 'links', ids: 'index:a' })],
+    ['no ids', sent({ type: 'links' })],
+  ];
+  for (const [name, data] of refused) {
+    assert.equal(parseStudioMessage(data, CHANNEL), undefined, name);
+  }
+});
+
+test('the studio takes press from a frame, and refuses one without an id', () => {
+  const parsed = parseFrameMessage(sent({ type: 'press', id: 'index:button' }), CHANNEL);
+  assert.deepEqual(parsed, { kitvas: 1, channel: CHANNEL, type: 'press', id: 'index:button' });
+  for (const data of [sent({ type: 'press' }), sent({ type: 'press', id: 'a b' })]) {
+    assert.equal(parseFrameMessage(data, CHANNEL), undefined);
+  }
+});

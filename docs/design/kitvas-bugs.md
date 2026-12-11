@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-09):** 14 open · 51 fixed in code, to confirm in the lab · 1 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-09):** 14 open · 59 fixed in code, to confirm in the lab · 2 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-316); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-330); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -174,9 +174,113 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - Seen: found in plan 47 (2026-12-09). The server does not know where the copy came from, so a copied shape of a drawing or part of a table comes out alone and may not draw as in the page.
 - Wanted: a copy stands by the same rule as a move.
 
+### KB-327 · A loading state's skeleton is reported as a placeholder picture (open)
+
+- **Seen:** the check's `ui/placeholder-media` (and in one case `ui/frame-on-edge`) reports the skeleton blocks a `loading` state shows, though a skeleton is what a loading state should show (`ux/loading-indicator` asks for one). In kitvas-lab drafts the findings are only in the state `loading`, at widths 390 and 1280:
+  - kitvas-showcase v4: `ui/placeholder-media` at `src/tsx/sections/Featured.tsx:41` and `src/tsx/sections/Gallery.tsx:312`; `ui/frame-on-edge` at `src/tsx/sections/Intro.tsx:52` (also 768).
+  - kitvas-showcase-demo v3: `ui/placeholder-media` at `src/tsx/sections/Related.tsx:24` and `:25`.
+  - kitvas-design-systems v4: `ui/placeholder-media` at `src/tsx/sections/Featured.tsx:37`.
+- **Cause:** not investigated yet.
+- **Wanted:** a skeleton in a state whose name starts with `loading` is not reported as a placeholder picture. Whether `ui/frame-on-edge` should skip it too is to judge when it is fixed.
+
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-330 · A code hand-off could not take away the files its result made unneeded
+
+- **Seen:** 2026-12-10, handing the seven Object-look drafts into kitvas-page: the files the new pages replaced had to be found and deleted by hand.
+- **Cause:** a fitter has no tool to delete a file, its report (`FitReportSchema`, `src/handoff/domain/code/fit.ts`) had no place to name one, and `skills/handoff/code.md` had no step for them. R-FIT-25 put a fresh project's unused demo files under `open`, as prose.
+- **Fix:** the report has `remove`, the paths inside the scope the result makes unneeded. `readFit` refuses a path that leaves the project (`HANDOFF_OUTSIDE`), a protected one (`.git/`, `.env*`, a lockfile) and one outside the write set (`HANDOFF_INVALID`, `at: remove.N`). Rule R-FIT-26 (`reference/handoff-code.md`) and `agents/fitter.md` tell the fitter to list them; step C4b of `skills/handoff/code.md` shows the list and deletes each file on the person's yes. R-FIT-25's demo files now go under `remove`. Any stack: the list holds paths only.
+- **Closed:** `test/handoff/code/fit.test.ts` (a new test for `remove`; the full report carries one) and `test/cli/handoff/handoff-code.test.ts`, red first: 8 failed on the old schema, 20 of 20 pass on the new.
+- **Confirm:** in the lab, a code hand-off of a draft that replaces a page made of parts: `fit.json` lists the old parts under `remove`, and the skill asks before it deletes them.
+
+### KB-329 · `handoff compare` shot a page before its code and its data had come
+
+- **Seen:** 2026-12-10, `handoff compare` of kitvas-showcase-demo against kitvas-page at localhost:3000: the site's shot showed "Loading the prototype…", and at 390 px the compare page still showed its 1280 layout. In a browser 5 to 6 s after `load` both pages were right.
+- **Cause:** `openGuarded` (`src/checks/adapters/scan/playwright-scan-view.ts`) waited for `load` and then a fixed `SETTLE_MS` (2 s). A page that fetches its code or its data after `load` (a dev server building on the first request, a page drawn in the browser) had not drawn yet. Then the guard of that visit (`guardRequests`, `playwright-scan-policy.ts`) closed every web socket unjudged; and since the routes answer the page, the browser takes it for a public page and blocks its sockets to this machine anyway (Local Network Access, `net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`). A Next dev server's page does not hydrate before its own socket is open: kitvas-page's demo stayed at "Loading the prototype…" and its 1280 layout for good (a page probe: no socket, no hydration; the same visit without the guard, both). The website scan uses the same visit.
+- **Fix:** after `load` the visit waits until the page has had no request open for 500 ms (`networkidle`), at most `QUIET_MS_MAX` (15 s, `src/checks/domain/scan/scan-facts.ts`); a page that never goes quiet is read when the wait ends. The settle and the scroll follow as before. A web socket is judged by the same policy as a request (`ws:` as `http:`, `wss:` as `https:`) and connected when it is allowed, so a dev server's socket on loopback opens and one to a refused address stays closed; the guard grants the context `local-network-access`, since the policy has judged every request and socket already. Any page and any framework: both read the network only.
+- **Closed:** `test/e2e/match.e2e.test.ts`, "a page is shot once what it still fetches has come and been drawn": the fixture `test/fixtures/handoff/page/late.html` draws its band after a fetch the server answers in 4 s; and "a page is shot once its own web socket on an allowed address is open": `socket.html` draws its band when its socket to the test server opens. Each red on the old visit, green on the new.
+- **Confirm:** in the lab, `handoff compare` of kitvas-showcase-demo against kitvas-page: the site's shot shows the prototype, and at 390 px its narrow layout.
+
+### KB-328 · `handoff compare` cut the person's page at 16 000 px while the draft's shot is whole
+
+- **Seen:** 2026-12-10, `handoff compare` of kitvas-changelog against kitvas-page's `/changelog` at 390 px scored 36.9 for two pages that look the same: the draft's shot was whole, the site's stopped at 16 000 px.
+- **Cause:** `shootIn` (`src/checks/adapters/images/playwright-match.ts`) clipped its full-page shot at `SHOT_HEIGHT_MAX`, while the reference, the check's `filled-<width>.png`, is shot whole in parts since KB-321. The size part of the score read a shorter page.
+- **Fix:** `wholeShot` (`src/checks/adapters/browser/tall-shot.ts`) shoots any page whole in the check's parts and joins them; `handoff compare` and the check's `takeShot` share the parts. `SHOT_HEIGHT_MAX` is gone; `matchScale` still scales both images to `PIXELS_MAX`.
+- **Closed:** `test/e2e/match.e2e.test.ts`, "a page taller than one capture is shot whole, as the draft check shoots its reference": a 20 000 px page (`long.html`) was kept as 1280x16000 on the old code and is 1280x20000 on the new.
+- **Confirm:** in the lab, the compare of kitvas-changelog at 390 px against kitvas-page scores as the pages look.
+
+### KB-326 · The editor had no way to another draft but back through the start page
+
+- **Seen:** the owner asked for it on 2026-12-10: moving between drafts meant going back to the start page each time.
+- **Fix:** a Drafts pane (a file icon, label "Drafts") is the first pane of the editor's left rail, in Preview, Edit and Compare. It lists every draft in the start page's order (newest change first), each row with its title and "Version N", and marks the open draft. A search field ("Search drafts") matches the title and the slug and shows the start page's no-match line. A row opens that draft. The left and right panels now reopen the pane picked last, kept per viewer in the browser with the panel widths; a stored pane the page lacks falls back to the mode's default. Code: `src/studio/pages/editor/drafts-pane.ts` (new), `src/studio/pages/editor/editor-side.ts`, `src/studio/pages/draft/draft-page.ts`, `src/studio/pages/gallery.ts` (`changedOf` exported), `src/studio/pages/icons/paths.ts` (the `file` icon moved here from `scripts/kitvas-ui-icons.ts`, so the kit's icon set is unchanged), `src/studio/pages/skin/editor/left/drafts.ts` (new), `client/studio/shell/drafts.ts` (new), `client/studio/shell/panels.ts`, `client/studio/shell/layout.ts`, two keys in `locales/en.json`.
+- **Closed:** `test/studio/pages/editor/drafts-pane.test.ts`, `test/studio/pages/editor/editor-side.test.ts`, `test/client/studio/shell/drafts.test.ts`, `test/client/studio/shell/layout.test.ts` and `test/studio/pages/pages.test.ts`, red first: on the old code 8 tests failed and 2 files could not load their module; on the new code 64 of 64 pass.
+- **Confirm:** in the lab, open any draft in the studio at 768 and 1280 px, open Drafts, search, open another draft; Drafts is open again there. At 390 px the rails are gone and nothing breaks.
+
+### KB-325 · "Play from here" on an older version played the latest one
+
+- **Seen:** on a draft page showing an older version (the bar's version picker), "Play from here" played the latest version.
+- **Cause:** the player always took the latest version.
+- **Fix:** the player reads the version from its address (`?version=`, parsed by the draft page's own `pickVersion`, `src/studio/views/draft-query.ts`) and plays that version: its states, options, frame and the links whose element is in it. A missing or unknown version plays the latest. A link to another state of the same draft keeps the version played; a link to another draft opens that draft's latest version. Close goes back to the version played. The bar's Play link carries the version shown when it is not the latest. Code: `src/studio/pages/play/play-page.ts`, `playLink` in `src/studio/pages/editor/editor-bar.ts`.
+- **Closed:** "the player plays the version it is asked for …", "an unknown version plays the latest", "a link to this draft keeps the version played …" (`test/studio/pages/play/play-page.test.ts`) and "Play from here carries the version shown when it is not the latest" (`test/studio/pages/editor/editor-bar.test.ts`), red on the old code and green on the new.
+- **Confirm:** in the lab, open kitvas-landing version 3, press Play, then Close.
+
+### KB-324 · Overlay and Swipe left the one card off to the side of the canvas
+
+- **Seen:** in Overlay and Swipe the canvas shows one card (the compared card lies over the current one), but it stayed where it stood beside the compared card, so half the canvas was empty. The owner's screenshot: width 1328, zoom 52%.
+- **Cause:** the figure is laid over the current card with a transform while the world keeps the side-by-side layout.
+- **Fix:** starting Overlay or Swipe centres the view on the current card at the zoom in use, and Side by side or Esc gives the view from before back. "Compare with the element" keeps its view. Code: `mountCompare` and `run` in `client/studio/canvas/overlay.ts`; `page.ts` passes the canvas.
+- **Closed:** "overlay and swipe centre the current card …" (`test/client/studio/canvas/overlay.test.ts`), red on the old code and green on the new.
+- **Known limit:** with Fit on, Overlay or Swipe keeps the zoom's number and Fit stops following the room.
+- **Confirm:** in the lab, the same comparison at Fit and at a set zoom, Swipe then Esc.
+
+### KB-323 · Compare's outlines covered the page and could not be hidden
+
+- **Seen:** comparing two versions on a draft page, every changed element carries an outline with `~`, every added one `+`, and what only the compared side has is outlined on its card. They show in Side by side, Overlay and Swipe and nothing hides them, so with many changes they cover the page and hide the very picture Overlay and Swipe compare.
+- **Fix:** a "Marks" toggle in compare's controls pill, after Side by side, Overlay and Swipe, pressed when the page opens. Off sends both cards no marks, and any later refresh keeps them off. The lenses' pins, the summary line and the mode stay. It is not kept across a reload (the lenses are not either). Only for Compare of two versions: "Compare with the element" has no marks and no toggle. Code: `overlayControls` in `src/studio/pages/draft/draft-stage.ts`, `mountMarksToggle` in `client/studio/draft/marks.ts`, `refreshMarks` in `client/studio/draft/page.ts`, `studio.compare.marks` in `locales/en.json`.
+- **Closed:** "the compare pill holds the toggle, pressed; the editor's element pill none" (`test/studio/pages/draft/draft-stage.test.ts`) and "a press flips it and tells the page" (`test/client/studio/draft/marks.test.ts`), red on the old code and green on the new.
+- **Confirm:** in the lab, compare kitvas-landing v4 with v3 and press Marks in Side by side, Overlay and Swipe.
+
+### KB-322 · The critic and the look step saw a tall shot shrunk too far to read
+
+- **Seen:** 2026-12-10. Two `kitvas:critic` runs on kitvas-landing v3 got `filled-1280.png` (1280x14270) and `filled-390.png` (390x18851). Both wrote that the shots reached them at about 1/5 and 1/7 of their size, so they judged composition only: no body text, link labels, figures or tap targets.
+- **Cause:** the readers got only the whole full-page shot (the critic flow, `skills/compose/critic.md` step 2, and the compose look step, `skills/compose/SKILL.md` step 7), and the Read tool shrinks an image to fit its long side.
+- **Fix:** `takeShot` (`src/checks/adapters/browser/tall-shot.ts`) shoots a page taller than `PART_HEIGHT` (1800 px) in parts, writes each to `build/shots/parts/<stem>.part<NN>.png` and joins the same parts into the whole shot. The critic flow (`skills/compose/critic.md`), the critic rules (`reference/critic.md`), the compose look step and rework's look step read the parts for text and the whole shot for composition. The rules budgets of `reference/critic.md` and `skills/compose/critic.md` were raised to their new size (`test/guards/rules-budget.test.ts`).
+- **Closed:** `test/checks/adapters/browser/tall-shot.test.ts`: parts that continue each other, none for a short page, an option shot's parts named after it. Red on the old `takeShot`, green on the new.
+- **Confirm:** in the lab, a critic on kitvas-landing reads the page's text on the parts.
+
+### KB-321 · A page taller than 16 384 px repeated its top in the draft check's screenshot
+
+- **Seen:** 2026-12-10 in kitvas-lab. At 390 px kitvas-landing v3 is about 18 800 px tall, and `filled-390.png` is 390x18801: its last ~2 400 px showed the top bar and hero again instead of Install, FAQ and the footer. v2 (390x17671) showed the same.
+- **Cause:** one `fullPage` capture; Chromium draws at most about 16 384 device px and repeats the top past that.
+- **Fix:** `takeShot` (`src/checks/adapters/browser/tall-shot.ts`) shoots a tall page in parts (`PART_HEIGHT`, KB-322), and `stackPngs` (`png-stack.ts`) joins them into the same one PNG. A shorter page is shot as before, byte for byte.
+- **Closed:** `test/checks/adapters/browser/png-stack.test.ts` and `test/checks/adapters/browser/tall-shot.test.ts`, red on the old visit and green on the new.
+- **Confirm:** in the lab, a new check of kitvas-landing: `filled-390.png` ends with Install, FAQ and the footer.
+
+### KB-320 · The draft check's screenshots showed lazy images empty
+
+- **Seen:** 2026-12-10 in kitvas-lab, draft kitvas-landing v2 and v3. The Showcase and Compare sections draw `<img loading="lazy">` in framed boxes below the first screen. In `build/shots/filled-1280.png` and `filled-390.png` (dark and light) every such frame was empty, while the hero's eager image showed and the image files exist.
+- **Cause:** `openPage` waits only for `load` and the full-page shot does not scroll, so a lazy image below the first screen is never requested; the facts read its `naturalWidth` as 0 too.
+- **Fix:** `loadLazy` (`src/checks/adapters/browser/settle.ts`) runs in the page right after `openPage`: every lazy image is set to eager and awaited (`decode()`, capped at 3 s), with no scroll.
+- **Closed:** "a lazy image below the first screen is loaded before the facts and the shot" (`test/checks/adapters/browser/playwright-browser.test.ts`), red on the old visit and green on the new.
+- **Confirm:** in the lab, a new check of kitvas-landing shows the Showcase and Compare pictures in `build/shots/`.
+
+### KB-317 · A code hand-off into a new project refused a fresh clone of an empty repository
+
+- **Seen:** found on 2026-12-09, while planning the kitvas website, whose repository is such a clone. `/kitvas:handoff code` into a new project refused a folder that held only a `.git` folder with "is not empty" (`HANDOFF_NOT_EMPTY`), and the person had to pick another folder.
+- **Cause:** `readNewFolder` (`src/handoff/app/code/new-folder.ts`) walked the folder with nothing skipped, so it listed the files under `.git/`.
+- **Fix:** the walk skips the folder named `.git`; a dot file is still a file.
+- **Closed:** "on a folder holding only a .git folder, as a fresh clone of an empty repository, answers empty" and "a .git folder beside another file is HANDOFF_NOT_EMPTY and names the other file only" (`test/cli/handoff/handoff-root.test.ts`).
+- **Left open on purpose:** a new repository created with a README, a licence or a .gitignore is still refused; that is a separate finding the owner has not decided on yet.
+- **Confirm:** in the lab, a code hand-off into a new project in a fresh clone of an empty repository goes ahead.
+
+### KB-316 · Back to a studio page brought its frames back at an old channel
+
+- **Seen:** found in plan 49's live check (2026-12-09), on the draft page and the kit page as well as the player. The studio sends its pages with `no-store`, so the browser's Back loads a page again, and it brought each frame back at its old address, whose channel the new page does not hear. Presses, selection and frame messages were dead after Back.
+- **Fix:** every frame a studio page writes is named by its channel (`name="<channel>"`), so Back loads it afresh.
+- **Closed:** "each frame is named by its channel, so Back loads it afresh" (`test/studio/pages/draft/draft-stage.test.ts`, `test/studio/pages/kit-catalog.test.ts`, `test/studio/pages/play/play-page.test.ts`). Checked in Edge; Firefox not checked.
+- **Confirm:** in the lab, open a draft, edit, go to the player by "Play from here", press the browser's Back: selecting an element works; in the player, Back then Enter on a linked button goes on.
 
 ### KB-315 · A copy of an element that holds a list drew the first row in every row
 
@@ -624,6 +728,14 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-318 · `ux/protected` reported a header link in a closed menu at 390 as missing (fixed 2026-12-09)
+
+- **Seen:** the owner's lab rework of the kitvas home page (2026-12-09), all five directions and the joined draft `kitvas-home-directions`. At 390 the header's links "Features", "Runs locally" and "GitHub" sit in the kit's `Menu`, closed at rest, and each was a `fix` finding "The protected item … is missing"; at 1280 the same links passed. No patcher could fix it without dropping the menu.
+- **Cause:** `haystack` in `src/checks/domain/rework/rework.ts` read only the nodes the page drew at rest, and a closed menu draws no items; the `press` pass, which opens menus, runs only at 1280.
+- **Fix:** a new pass, `reveal` (`src/checks/adapters/facts/playwright-reveal.ts`), runs at 390 and 1280: it opens each opener (a button with `aria-haspopup` or `aria-expanded="false"`, a closed details' summary), keeps the text the page then shows (`PageFacts.revealed`) and closes it again. `ux/protected` counts that text as on the page.
+- **Closed:** "an item the page shows once an opener is used, such as a link in a closed menu, is not missing" and its twin "an item neither on the page nor behind an opener is missing" (`test/checks/rework/rework.test.ts`), "the reveal pass reads what a menu, a disclosure and a details show, and closes them again" (`test/checks/adapters/facts/playwright-reveal.test.ts`).
+- **Checked in the lab (2026-12-09):** `kitvas check kitvas-home-directions` gave no `ux/protected` finding; the three at 390 are gone, the other findings are the ones it had before.
 
 ### KB-308 · Picking a value from a list in the Properties pane closes the pane in a narrow window (fixed 2026-12-08)
 

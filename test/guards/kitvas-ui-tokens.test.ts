@@ -143,6 +143,44 @@ test("the kit's icons are the studio's, then its product icons, each drawn once"
   assert.equal(new Set(names).size, names.length);
 });
 
+test('the kit grows its scales for display pages: 64 and 80 px text, weight 700, line height 1.05, radii 24 and 40, spaces 128 and 160, a 56 px control', () => {
+  const tokens = themeTokens('light');
+  const px = (value: number) => ({ value, unit: 'px' });
+  assert.deepEqual(tokens.get('fontSize.6xl'), px(64));
+  assert.deepEqual(tokens.get('fontSize.7xl'), px(80));
+  assert.equal(tokens.get('fontWeight.heavy'), 700);
+  assert.equal(tokens.get('lineHeight.display'), 1.05);
+  assert.deepEqual(tokens.get('radius.xl'), px(24));
+  assert.deepEqual(tokens.get('radius.2xl'), px(40));
+  assert.deepEqual(tokens.get('space.128'), px(128));
+  assert.deepEqual(tokens.get('space.160'), px(160));
+  assert.deepEqual(tokens.get('size.controlXl'), px(56));
+});
+
+test("the studio's elevation is a public shadow token, light in the base and dark in every dark theme, without the ring layer", () => {
+  const layers = (id: string, name: string): Record<string, unknown>[] => {
+    const value = flat(
+      JSON.parse(fileText(`${KIT}/json/tokens${id === 'light' ? '' : `.${id}`}.json`)),
+    ).get(`shadow.${name}`);
+    assert.ok(Array.isArray(value), `${id} shadow.${name} is not a list`);
+    return value.filter(
+      (layer): layer is Record<string, unknown> => typeof layer === 'object' && layer !== null,
+    );
+  };
+  const light = layers('light', 'pop');
+  assert.equal(light.length, 2);
+  assert.deepEqual(light[0]?.offsetY, { value: 12, unit: 'px' });
+  assert.deepEqual(light[0]?.blur, { value: 32, unit: 'px' });
+  assert.equal((light[0]?.color as { alpha?: number } | undefined)?.alpha, 0.16);
+  assert.equal(layers('light', 'frame').length, 2);
+  for (const id of DARK_THEMES) {
+    assert.equal((layers(id, 'pop')[0]?.color as { alpha?: number } | undefined)?.alpha, 0.5, id);
+    assert.equal(layers(id, 'frame').length, 2, id);
+  }
+  const lightTeal = flat(JSON.parse(fileText(`${KIT}/json/tokens.light-teal.json`)));
+  assert.ok(![...lightTeal.keys()].some((path) => path.startsWith('shadow.')));
+});
+
 test('the added steps add no colour', () => {
   const colors = [
     'canvas panel raised raisedStrong pressed pop line lineStrong ink inkMid inkSoft fix review good',

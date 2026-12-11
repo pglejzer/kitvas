@@ -596,3 +596,39 @@ test('a listener runs before an undo is queued, so the step it applies is the on
     [['Set gap'], ['Nudge']],
   );
 });
+
+test('a link step is undone and redone through the links route', async () => {
+  const { store, history, requests, links } = setup([]);
+  const to = { draft: 'checkout', state: 'paid' };
+  const before = { draft: 'cart' };
+  const step: Gesture = { ops: [], label: 'Set link', link: { element: CARD, to, before } };
+  store.set({ undo: [step] });
+  assert.equal(await history.undo(), true);
+  assert.deepEqual(links, [{ element: CARD, to: before }]);
+  assert.deepEqual(store.get().undo, []);
+  assert.deepEqual(store.get().redo, [step], 'redo keeps the step');
+  assert.equal(await history.redo(), true);
+  assert.deepEqual(links, [
+    { element: CARD, to: before },
+    { element: CARD, to },
+  ]);
+  assert.deepEqual(requests, [], 'the edits route gets nothing');
+  assert.deepEqual(store.get().undo, [step]);
+  assert.deepEqual(store.get().redo, []);
+  // A link is in no version: the list of what differs from the saved one has no line for it.
+  assert.deepEqual(store.get().changes, []);
+  assert.equal(store.get().busy, false);
+});
+
+test('a kept link step is read back with its link, and one with a bad target is dropped', () => {
+  const link = { element: CARD, to: { draft: 'checkout', state: 'paid' }, before: null };
+  assert.deepEqual(readGesture({ ops: [], label: 'Set link', link }), {
+    ops: [],
+    label: 'Set link',
+    link,
+  });
+  const bad = { ...link, to: { draft: 7 } };
+  assert.equal(readGesture({ ops: [], label: 'Set link', link: bad }), null);
+  // Only a link step has no ops.
+  assert.equal(readGesture({ ops: [], label: 'Set link' }), null);
+});

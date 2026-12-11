@@ -73,7 +73,9 @@ export const SKIN_EDITOR_PROPS = `
   cursor: help;
 }
 .props-jump { display: flex; flex: none; gap: var(--st-space-2); }
-/* The scope row: the width as a chip, the state as a segmented control; the list scope under it. */
+/* The scope row: the width as a chip, the state as a segmented control and the option picker,
+   whose width comes from the room and never from its words, so a value it shows moves nothing;
+   the list scope under it. */
 .props-where {
   display: flex;
   flex-wrap: wrap;
@@ -81,8 +83,14 @@ export const SKIN_EDITOR_PROPS = `
   gap: var(--st-space-6) var(--st-space-8);
 }
 .props-states > button { padding: 0 var(--st-space-8); font-size: var(--st-font-size-sm); }
+.props-where > [data-row="context-option"] { flex: 1 1 var(--st-size-label); min-width: 0; }
 .props-scope { justify-self: start; }
 .props-scope > button { padding: 0 var(--st-space-8); font-size: var(--st-font-size-sm); }
+/* "Leads to", a row: the target draft and its state side by side, each taking the room it gets;
+   a broken link's words under them. */
+.props-leads-picks { display: flex; gap: var(--st-space-4); min-width: 0; }
+.props-leads > .props-error { grid-column: 2; margin: 0; }
+.props-leads-picks > .k-select { flex: 1 1 0; min-width: 0; }
 
 /* Under the head, before the groups: the suggestion and the notes that hold for every row. */
 .props-lead {

@@ -45,7 +45,8 @@ import { drawnFonts } from './font-draws.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
 import { watchBase } from './playwright-base.ts';
 import { readVars } from './playwright-vars.ts';
-import { finishEntrances, settle } from './settle.ts';
+import { finishEntrances, loadLazy, settle } from './settle.ts';
+import { takeShot } from './tall-shot.ts';
 
 type Playwright = typeof import('playwright-core');
 type PlaywrightBrowser = import('playwright-core').Browser;
@@ -321,6 +322,7 @@ function createSession(
           report.pageErrors.push(cause instanceof Error ? cause.message : String(cause));
           return report;
         }
+        await page.evaluate(loadLazy);
         await page.evaluate(settle);
         // An entrance (a fade, a rise) is over before anything is read or shot.
         await page.evaluate(finishEntrances);
@@ -338,7 +340,7 @@ function createSession(
         report.contrastUnsure = axe.unsure;
         if (screenshot !== null) {
           mkdirSync(dirname(screenshot), { recursive: true });
-          await page.screenshot({ path: screenshot, fullPage: true });
+          await takeShot(page, screenshot);
           report.shot = true;
         }
         if (card !== null) await writeCard(page, card);

@@ -45,6 +45,8 @@ export type ServeDeps = {
   view?: ViewStore;
   /** The id of the kit the project uses, for the start page. */
   projectKit?: () => string;
+  /** The project's flows and the watch over its links and flows files, from `src/main.ts`. */
+  flows?: StudioDeps['flows'];
   /** `kitvas doctor` for the Doctor page, from `src/main.ts`. */
   doctor?: StudioDeps['doctor'];
   /** The components of a `code` kit whose project files changed, from `src/main.ts`. */
@@ -89,6 +91,7 @@ export async function serveStudio(deps: ServeDeps): Promise<StudioState> {
       ...(deps.imageStore ? { imageStore: deps.imageStore } : {}),
       ...(deps.view ? { view: deps.view } : {}),
       ...(deps.projectKit ? { projectKit: deps.projectKit } : {}),
+      ...(deps.flows ? { flows: deps.flows } : {}),
       ...(deps.doctor ? { doctor: deps.doctor } : {}),
       ...(deps.outdated ? { outdated: deps.outdated } : {}),
       ...(deps.previews ? { previews: deps.previews } : {}),

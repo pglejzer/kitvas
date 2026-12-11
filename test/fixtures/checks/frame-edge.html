@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A lit ground and a framed box</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      .lit { position: relative; height: 200px; }
+      .lit::before { content: ''; position: absolute; inset: 0; background: radial-gradient(#3a3a3a, #ffffff); }
+      .plain { height: 100px; }
+      .frame { margin: 0 24px; height: 120px; border: 1px solid #202020; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section id="lit" class="lit" data-ks="sections/Hero:section"></section>
+      <div class="frame" data-ks="sections/Hero:div"></div>
+      <section id="plain" class="plain" data-ks="sections/Plain:section"></section>
+    </div>
+  </body>
+</html>

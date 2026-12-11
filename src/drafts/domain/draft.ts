@@ -1,7 +1,6 @@
 // draft.json: what a draft is and which versions it has.
 
-import { KitvasError, type Zod, z } from '../../shared/index.ts';
-import { SLUG } from './names.ts';
+import { KitvasError, SLUG, type Zod, z } from '../../shared/index.ts';
 
 const text = z.string().min(1);
 

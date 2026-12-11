@@ -33,6 +33,21 @@ export const UI_STICKY_GAP = {
   key: 'uiStickyGap',
 } as const satisfies Guideline;
 
+export const UI_FRAME_ON_EDGE = {
+  id: 'ui/frame-on-edge',
+  check: 'ui',
+  chapter: 'layout',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  // The top or bottom of a framed box lies within `maxGap` px of the top or bottom of a ground
+  // that reaches across it: they touch. A box that crosses the edge by more is meant.
+  thresholds: { maxGap: 8 },
+  sources: [],
+  screens: null,
+  key: 'uiFrameOnEdge',
+} as const satisfies Guideline;
+
 export const UI_FAINT_DIVIDER = {
   id: 'ui/faint-divider',
   check: 'ui',
@@ -52,5 +67,6 @@ export const UI_FAINT_DIVIDER = {
 export const UI_EDGES_GUIDELINES: readonly Guideline[] = [
   UI_SECTION_EDGES,
   UI_STICKY_GAP,
+  UI_FRAME_ON_EDGE,
   UI_FAINT_DIVIDER,
 ];

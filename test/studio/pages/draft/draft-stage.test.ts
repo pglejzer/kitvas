@@ -140,6 +140,18 @@ test('the two frames of a comparison talk on different channels', () => {
   assert.notEqual(channels[0], channels[1]);
 });
 
+// The page is sent with no-store, so Back loads it again; a frame the browser finds by its old name
+// would come back at its old address, on a channel the new page does not hear.
+test('each frame is named by its channel, so Back loads it afresh', () => {
+  const text = stage(input({ width: 768, cards: 3 })).text;
+  const frames = [...text.matchAll(/<iframe [^>]*>/g)].map((match) => match[0]);
+  assert.equal(frames.length, 3);
+  for (const frame of frames) {
+    const channel = /data-channel="([^"]+)"/.exec(frame)?.[1];
+    assert.ok(channel !== undefined && frame.includes(` name="${channel}"`), frame);
+  }
+});
+
 test('compare has the summary the script fills, floating outside the scroller', () => {
   const other = SRC.replace('v3', 'v1');
   const text = stage(input({ compare: { version: 1, built: true, src: other } })).text;
@@ -168,10 +180,17 @@ test('compare has the overlay and swipe controls with the compare words, shown',
   assert.ok(slider.includes('data-overlay-amount') && slider.includes('value="50"'));
   assert.ok(slider.includes(`aria-label="${escapeHtml(t('studio.compare.opacity'))}"`));
   assert.ok(!text.includes('style='));
+  const words = escapeHtml(t('studio.compare.marks'));
+  assert.ok(
+    text.includes(
+      `<button type="button" class="k-btn" data-marks-toggle aria-pressed="true">${words}</button>`,
+    ),
+  );
 });
 
 test('the editor with a board has the same controls hidden; without a board, none', () => {
   const withBoard = stage(input({ board: [] })).text;
+  assert.ok(!withBoard.includes('data-marks-toggle'));
   assert.match(withBoard, /<div class="k-pop k-pill cmp-controls"[^>]* hidden>/);
   assert.equal(count(withBoard, 'data-overlay-mode='), 3);
   assert.ok(!stage(input()).text.includes('data-overlay-controls'));

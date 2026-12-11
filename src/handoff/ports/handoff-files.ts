@@ -23,4 +23,8 @@ export interface HandoffFiles {
   kindOf(path: string): 'file' | 'folder' | undefined;
   /** Makes `dir` hold exactly these files: what was there before is removed. */
   replaceFolder(dir: string, files: readonly PackageFile[]): void;
+  /** Writes a file at an absolute path, its folders made when missing. */
+  writeFile(path: string, content: string | Uint8Array): void;
+  /** Removes a file at an absolute path. */
+  removeFile(path: string): void;
 }

@@ -10,6 +10,7 @@ import {
   provideOverlay,
   shareAt,
 } from '../../../../client/studio/canvas/overlay.ts';
+import type { View } from '../../../../client/studio/canvas/views.ts';
 import type { Box } from '../../../../client/studio/canvas/zoom.ts';
 import type { Frame } from '../../../../client/studio/frames.ts';
 
@@ -188,9 +189,30 @@ function compare() {
   main.inside.set('[data-overlay-controls]', host);
   main.inside.set('[data-card="before"]', before);
   main.inside.set('[data-card="current"] .card-frame', newer);
-  mountCompare(main as unknown as HTMLElement);
-  return { world, host, before, buttons, slider, older, newer };
+  /** The view the person has (zoom 0.4), and every view the canvas was asked to show. */
+  const shown: View[] = [];
+  const canvas = { view: () => ({ x: 700, y: 300, zoom: 0.4 }), go: (to: View) => shown.push(to) };
+  mountCompare(main as unknown as HTMLElement, canvas as unknown as Canvas);
+  return { world, host, before, buttons, slider, older, newer, shown };
 }
+
+test('overlay and swipe centre the current card at the zoom the person has; leaving gives the view back', () => {
+  const { buttons, shown } = compare();
+  assert.deepEqual(shown, []);
+  // The newer card in the world: x 1200 to 1980, y 100 to 1700.
+  const centred = { x: 1590, y: 900, zoom: 0.4 };
+  const before = { x: 700, y: 300, zoom: 0.4 };
+  click(buttons[1] as Part);
+  assert.deepEqual(shown, [centred]);
+  // A change of mode while laid asks for nothing more.
+  click(buttons[2] as Part);
+  assert.equal(shown.length, 1);
+  click(buttons[0] as Part);
+  assert.deepEqual(shown, [centred, before]);
+  click(buttons[2] as Part);
+  press('Escape');
+  assert.deepEqual(shown.slice(2), [centred, before]);
+});
 
 test('overlay lays the compared card over the current one by a transform, at the slider opacity', () => {
   const { host, before, buttons, slider, world } = compare();
@@ -327,6 +349,9 @@ function element(to: Box) {
   const cardsAsked: unknown[] = [];
   const at: { box: Box | null } = { box: to };
   const canvas = {
+    // "Compare with the element" keeps the view: any call to these fails the test.
+    view: () => assert.fail('asked the view'),
+    go: () => assert.fail('moved the view'),
     locate: async (card: Frame, id: string) => {
       asked.push(id);
       cardsAsked.push(card);

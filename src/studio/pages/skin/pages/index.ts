@@ -3,6 +3,7 @@
 import { SKIN_GALLERY } from './gallery.ts';
 import { SKIN_INFO } from './info.ts';
 import { SKIN_KIT } from './kit.ts';
+import { SKIN_PLAY } from './play.ts';
 import { SKIN_START } from './start.ts';
 import { SKIN_STATES } from './states.ts';
 import { SKIN_TRASH } from './trash.ts';
@@ -12,6 +13,7 @@ export const PAGE_PARTS = {
   gallery: SKIN_GALLERY,
   info: SKIN_INFO,
   kit: SKIN_KIT,
+  play: SKIN_PLAY,
   start: SKIN_START,
   states: SKIN_STATES,
   trash: SKIN_TRASH,

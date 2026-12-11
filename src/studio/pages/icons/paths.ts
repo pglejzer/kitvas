@@ -20,12 +20,14 @@ export const ICONS = {
     '<path d="M2.5 5h5M11.5 5h2M2.5 11h2M8.5 11h5"/><circle cx="9.5" cy="5" r="1.8"/><circle cx="6.5" cy="11" r="1.8"/>',
   more: '<circle cx="3.5" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12.5" cy="8" r=".6"/>',
   compare: '<path d="M2.5 5.5h9M9 3l2.5 2.5L9 8M13.5 10.5h-9M7 8l-2.5 2.5L7 13"/>',
+  play: '<path d="M5 3l8 5-8 5z"/>',
   keyboard:
     '<rect x="1.5" y="4" width="13" height="8" rx="1.5"/><path d="M4 6.6h.2M6.6 6.6h.2M9.2 6.6h.2M11.8 6.6h.2M5 9.5h6"/>',
   help: '<circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 113 1.4c-.7.5-1.3.9-1.3 1.8M8 11.6v.2"/>',
   // The rail and the panels.
   layers: '<path d="M8 2l6 3-6 3-6-3 6-3zM2 8l6 3 6-3M2 11l6 3 6-3"/>',
   insert: '<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M8 5.5v5M5.5 8h5"/>',
+  file: '<path d="M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5"/>',
   why: '<path d="M3 3h10v8H7l-3 2.5V11H3z"/>',
   note: '<path d="M3 2.5h10v8l-3 3H3zM10 13.5v-3h3"/>',
   // The right panel's tabs.

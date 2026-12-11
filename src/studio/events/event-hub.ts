@@ -11,6 +11,8 @@ import { RequestError } from '../http/problem.ts';
  *   for the studio, beside the `requests` of each draft; the bar of every page hears it.
  * `locks` (spec 4d): another writer changed a locked element, data `{slug, changed: string[]}`.
  * `drafts` (ADR 0064): a draft was deleted, restored or removed for good, data `{slug, change}`.
+ * `flows` (plan 49): a draft's links or the project's flows changed, data `{slug}` (`null` for the
+ *   flows file).
  */
 export type EventType =
   | 'job'
@@ -20,7 +22,8 @@ export type EventType =
   | 'requests'
   | 'listening'
   | 'locks'
-  | 'drafts';
+  | 'drafts'
+  | 'flows';
 
 export type StudioEvent = { id: number; type: EventType | 'reset'; data: unknown };
 

@@ -30,12 +30,13 @@ function numbersIn(text: string): number[] {
   return values;
 }
 
-type Haystack = { nodes: FactNode[]; texts: string[] };
+/** `revealed`: what the page shows once an opener is used (a link in a closed menu), as a person finds it there. */
+type Haystack = { nodes: FactNode[]; texts: string[]; revealed: string[] };
 
 function haystack(visit: VisitInput): Haystack {
   const nodes = visit.facts.nodes.filter((node) => !node.hidden);
   const texts = nodes.flatMap((node) => (node.text ? [normalise(node.text.whole)] : []));
-  return { nodes, texts };
+  return { nodes, texts, revealed: visit.facts.revealed.map(normalise) };
 }
 
 const contains = (haystackText: string, needle: string): boolean =>
@@ -56,8 +57,12 @@ function wordsWithin(haystackText: string, needle: string): boolean {
 function matches(item: ProtectedItem, hay: Haystack): boolean {
   const find = normalise(item.find);
   if (find === '') return true;
-  const { nodes, texts } = hay;
-  const actionNames = nodes.flatMap((node) => (node.action ? [normalise(node.action.name)] : []));
+  const { nodes, revealed } = hay;
+  const texts = [...hay.texts, ...revealed];
+  const actionNames = [
+    ...nodes.flatMap((node) => (node.action ? [normalise(node.action.name)] : [])),
+    ...revealed,
+  ];
   switch (item.kind) {
     case 'text':
     case 'heading':

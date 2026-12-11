@@ -10,7 +10,7 @@
 // (`skin/editor/shell/bar.ts`); the icon and the name stay.
 
 import type { Draft } from '../../../drafts/index.ts';
-import type { Translate } from '../../../shared/index.ts';
+import { OPTION_PARAM, type Translate } from '../../../shared/index.ts';
 import type { DraftChoice } from '../../views/draft-query.ts';
 import { type DraftStatus, statusLine } from '../../views/status.ts';
 import type { ChoiceLink } from '../draft/draft-links.ts';
@@ -204,14 +204,32 @@ function notesButton(t: Translate): Html {
   return html`<button type="button" class="k-btn" data-bar-notes data-open-pane="notes" title="${open}" hidden>${name}<span class="k-count" data-count></span></button>`;
 }
 
+/**
+ * "Play from here": the player at this screen and state. Always there and an icon alone, as an
+ * editor's Present button is: a first link plays with no reload, and the bar keeps its widths. In
+ * no mode group and on a phone too; `client/studio/draft/page.ts` follows the state shown and the
+ * options row the values. It plays the option values and the version the page shows.
+ */
+function playLink(input: BarInput): Html {
+  const { t, draft, choice } = input;
+  const name = t('studio.play.fromHere');
+  const query = new URLSearchParams({ state: choice.state });
+  if (choice.version !== input.latest) query.set('version', String(choice.version));
+  for (const [id, value] of Object.entries(choice.options ?? {})) {
+    query.set(`${OPTION_PARAM}${id}`, value);
+  }
+  return html`<a class="k-icon-btn" data-bar-play href="/play/${draft.slug}?${query.toString()}" aria-label="${name}" title="${name}">${icon('play')}</a>`;
+}
+
 function barEnd(input: BarInput): Html {
   const { t } = input;
   const status = barStatusSlot(t);
   const findings = findingsButton(input);
   const compare = compareMenu(input);
+  const play = playLink(input);
   const tail = html`<span class="k-sep bar-sep" aria-hidden="true"></span>${viewButton(t)}${moreMenu(input)}`;
   if (input.block !== null) {
-    return html`<div class="k-bar-end">${status}${findings}${compare}${tail}</div>`;
+    return html`<div class="k-bar-end">${status}${findings}${compare}${play}${tail}</div>`;
   }
   const undo = t('studio.edit.shell.undo');
   const redo = t('studio.edit.shell.redo');
@@ -219,7 +237,7 @@ function barEnd(input: BarInput): Html {
   const preview = html`<span class="bar-group bar-in-preview">${findings}${notesButton(t)}${compare}</span>`;
   const session = html`<span class="bar-session bar-in-edit k-clip" data-edit-session role="status"></span>`;
   const save = html`<button type="button" class="k-btn" data-edit-unsave hidden>${t('studio.edit.shell.unsave')}</button><button type="button" class="k-btn k-btn-primary bar-save" data-edit-save disabled>${t('studio.edit.save')}</button>`;
-  return html`<div class="k-bar-end">${status}${session}${edit}${preview}${tail}${save}</div>`;
+  return html`<div class="k-bar-end">${status}${session}${edit}${preview}${play}${tail}${save}</div>`;
 }
 
 export function editorBar(input: BarInput): Html {

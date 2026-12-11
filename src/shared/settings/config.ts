@@ -61,7 +61,7 @@ export type UserConfig = Zod.infer<typeof UserConfigSchema>;
 
 export type Settings = {
   language: string;
-  /** The project's kit as `.kitvas/decisions.md` names it, `base` when it says none. */
+  /** The project's kit as `.kitvas/decisions.md` names it, `kitvas-ui` when it says none. */
   kit: string;
   /** The language of the copy in drafts; null when the project's decisions say none. */
   copy: string | null;

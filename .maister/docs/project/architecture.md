@@ -15,7 +15,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### The plugin surface
 
 - **Location**: `.claude-plugin/`, `skills/`, `agents/`, `reference/`, `hooks/`
-- **Purpose**: 7 skills (compose, craft, edit, handoff, kit, learn, rework), 7 agents (fitter, learner, maker, patcher, scout, sketcher, tailor), the rules they follow, and a SessionStart hook that installs dependencies.
+- **Purpose**: 7 skills (compose, craft, edit, handoff, kit, learn, rework), 8 agents (critic, fitter, learner, maker, patcher, scout, sketcher, tailor), the rules they follow, and a SessionStart hook that installs dependencies.
 
 ### The command line
 
@@ -35,7 +35,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### Drafts
 
 - **Location**: `src/drafts/`
-- **Purpose**: versions, layout, section context, shared values, options, the board, the trash.
+- **Purpose**: versions, layout, section context, shared values, options, the board, the trash, and the links between drafts (`links.json`) that flows walk (ADR 0151).
 
 ### Rendering
 
@@ -55,7 +55,7 @@ Each module under `src/` has `domain/` (pure rules), `app/` (use cases), `adapte
 ### The studio
 
 - **Location**: `src/studio/`, `client/studio/`
-- **Purpose**: the servers on 127.0.0.1, the API, security checks, and the pages: start, draft, editor, kit, guide, doctor.
+- **Purpose**: the servers on 127.0.0.1, the API, security checks, and the pages: start, draft, editor, play (a flow, one screen at a time), kit, guide, doctor.
 
 ### Hand-off and doctor
 

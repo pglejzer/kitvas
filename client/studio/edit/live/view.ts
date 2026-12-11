@@ -217,14 +217,17 @@ export function mountLiveView(ctx: EditorContext): LiveView {
     const next = keyOf([shown, model.selected, group, hereOpen]);
     if (next === shownProps) return;
     shownProps = next;
-    // Another element: the pane under the block is drawn anew, so it is not held in place.
-    if (model.selected !== hereElement) steady?.own();
-    hereElement = model.selected;
-    if (!shown) {
+    // Another element, or Edit turned on or off: the pane under the block is drawn anew, so it is
+    // not held in place.
+    const element = shown ? model.selected : null;
+    if (element !== hereElement) steady?.own();
+    hereElement = element;
+    const words = shown ? barWords(group) : null;
+    // Nothing found on the element: no line, the pane's head starts at once.
+    if (words === null) {
       props.replaceChildren();
       return;
     }
-    const words = barWords(group);
     const open = hereOpen && words.cards;
     const bar = hereBar({
       words,

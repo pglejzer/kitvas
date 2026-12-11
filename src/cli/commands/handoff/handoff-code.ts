@@ -28,7 +28,19 @@ import type { CommandContext } from '../../registry.ts';
 import { type DraftDeps, openDrafts, slugAt } from '../draft/draft.ts';
 import { type EnvView, renderEnv } from './handoff-env.ts';
 import { parseWidths } from './handoff-figma.ts';
-import { freshOf, type NewView, renderNew, rootOf, runNewFolder } from './handoff-root.ts';
+import {
+  type AsideView,
+  type BackView,
+  freshOf,
+  type NewView,
+  renderAside,
+  renderBack,
+  renderNew,
+  rootOf,
+  runAside,
+  runBack,
+  runNewFolder,
+} from './handoff-root.ts';
 
 export type BriefRun = { brief: CodeBrief; dir: string; listed: boolean };
 export type CompareInput = {
@@ -72,6 +84,8 @@ export type FitState =
 export type CodeView =
   | EnvView
   | NewView
+  | AsideView
+  | BackView
   | ({ view: 'target' } & TargetFacts)
   | { view: 'brief'; brief: CodeBrief; dir: string; listed: boolean }
   | ({ view: 'changes'; slug: string; version: number; fit: FitState } & ProjectChanges)
@@ -127,6 +141,8 @@ function writeSetOf(
 
 export function runTarget(deps: CodeCommandDeps, ctx: CommandContext): CodeView {
   const root = rootOf(ctx);
+  if (ctx.flags.aside) return runAside(deps, ctx, root);
+  if (ctx.flags.back) return runBack(deps, ctx, root);
   if (ctx.flags.new) return runNewFolder(deps, ctx, root);
   const project = root ?? ctx.cwd;
   const base = ctx.flags.in === undefined ? '' : folderOf(deps, project, 'in', ctx.flags.in);
@@ -263,6 +279,10 @@ export function renderCode(data: CodeView, t: Translate): string {
       return renderEnv(data, t);
     case 'new':
       return renderNew(data, t);
+    case 'aside':
+      return renderAside(data, t);
+    case 'back':
+      return renderBack(data, t);
     case 'target': {
       const lines = [
         t('handoff.target.head', {

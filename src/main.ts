@@ -34,10 +34,12 @@ import {
   createDecisionsCommand,
   createDoctorCommand,
   createDraftCommand,
+  createFlowCommand,
   createHandoffCommand,
   createInboxCommand,
   createKitCommand,
   createLayoutCommand,
+  createLinkCommand,
   createMapCommand,
   createRequestCommand,
   createReworkCommand,
@@ -75,6 +77,7 @@ import {
   pluginVersion,
   projectKitsDir,
   readDecisionsText,
+  readFlows,
   resolveDataDir,
   type Translate,
   workspaceDir,
@@ -278,6 +281,8 @@ export function main(argv: string[]): Promise<number> {
           dispose: () => compiler.dispose(),
         },
         imageStore: createImageStore(projectDrafts),
+        // Read on each request; the watch is over `.kitvas/`, for the links files and flows.json.
+        flows: { read: () => readFlows(project), watch: fsWatchPort(workspaceDir(project)) },
         buildMemory,
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
         previews: {
@@ -349,6 +354,8 @@ export function main(argv: string[]): Promise<number> {
     createCraftCommand({ ...drafts, kitWriter, start: craftStart }),
     createReworkCommand({ ...drafts, start: reworkStart }),
     createLayoutCommand(drafts),
+    createLinkCommand(drafts),
+    createFlowCommand(drafts),
     createContextCommand(drafts),
     createMapCommand(drafts),
     createBuildCommand({ ...drafts, render }),

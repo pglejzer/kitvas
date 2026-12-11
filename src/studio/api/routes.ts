@@ -9,7 +9,7 @@ import {
   versionInfo,
 } from '../../drafts/index.ts';
 import type { KitStore } from '../../kit/index.ts';
-import { KitvasError, type Translate, type ViewStore } from '../../shared/index.ts';
+import { type FlowsFile, KitvasError, type Translate, type ViewStore } from '../../shared/index.ts';
 import type { EventHub } from '../events/event-hub.ts';
 import { etagOf, requireIfMatch } from '../http/etag.ts';
 import { type ApiRoute, apiRoute } from '../http/router.ts';
@@ -22,6 +22,7 @@ import { kitLensRoutes } from './edit/kit-lens-routes.ts';
 import { optionsRoutes } from './edit/options-routes.ts';
 import { structureRoutes } from './edit/structure-routes.ts';
 import { eventRoutes } from './event-routes.ts';
+import { flowRoutes } from './flows/flow-routes.ts';
 import { historyRoutes } from './history/history-routes.ts';
 import { imageRoutes } from './images/image-routes.ts';
 import type { ImageStore } from './images/image-rules.ts';
@@ -74,6 +75,8 @@ export type ApiDeps = {
   imageStore?: ImageStore;
   /** The view the person chose (theme, panels, accent), kept in their own settings file. */
   view: ViewStore;
+  /** The project's flows (`.kitvas/flows.json`), read on each request. */
+  flows(): FlowsFile;
   /** The live loop: a delete waits for the draft's running build to end (`live-loop.ts`). */
   live?: { settle(slug: string): Promise<void> };
   /** The Insert pane's kit previews and where they are served (ADR 0075); none without them. */
@@ -200,6 +203,8 @@ export function apiRoutes(deps: ApiDeps): ApiRoute[] {
     // Stage 4d (plan 17).
     ...requestRoutes(deps),
     ...noteRoutes(deps),
+    // Links to other drafts and flows (plan 49).
+    ...flowRoutes(deps),
     ...viewRoutes(deps),
     ...historyRoutes(deps),
     ...whyRoutes(deps),

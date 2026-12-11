@@ -32,20 +32,18 @@ const group = (rows: LiveRow[], tone: LiveGroup['tone'] = 'review'): LiveGroup =
 });
 
 test('the line names the findings still standing, with the first one in short words', () => {
-  assert.deepEqual(barWords(undefined), {
-    key: 'live.here.none',
-    count: 0,
-    tone: 'good',
-    first: null,
-    cards: false,
-  });
+  // An element the live checks found nothing on has no line: the pane's head starts at once.
+  assert.equal(barWords(undefined), null);
+  assert.equal(barWords(group([])), null);
   const one = barWords(group([row()]));
+  assert.ok(one !== null);
   assert.equal(one.key, 'live.here.one');
   assert.equal(one.count, 1);
   assert.equal(one.tone, 'review');
   assert.equal(one.cards, true);
   assert.ok(one.first !== null && 'key' in one.first, 'a known rule has a short name');
   const two = barWords(group([row({ waived: true }), row(), row({ rule: 'ds/raw-size' })], 'fix'));
+  assert.ok(two !== null);
   assert.equal(two.key, 'live.here.many');
   assert.equal(two.count, 2);
   assert.equal(two.tone, 'fix');
@@ -53,7 +51,7 @@ test('the line names the findings still standing, with the first one in short wo
 
 test('a rule with no short name gives its own words, dismissed findings are only counted', () => {
   const plain = barWords(group([row({ rule: 'x/unknown', message: 'Something is off.' })]));
-  assert.deepEqual(plain.first, { words: 'Something is off.' });
+  assert.deepEqual(plain?.first, { words: 'Something is off.' });
   assert.deepEqual(barWords(group([row({ waived: true }), row({ waived: true })])), {
     key: 'live.here.dismissed',
     count: 2,
@@ -95,8 +93,9 @@ test('the pane scrolls on by what the block above it grew or shrank', () => {
   // A finding left: back by the same amount, never under the top.
   assert.equal(steadyScroll(1079, 385, 210), 904);
   assert.equal(steadyScroll(100, 385, 210), 0);
-  // The block came or left whole (another selection, Edit off): the pane is left alone.
-  assert.equal(steadyScroll(300, 0, 34), 300);
-  assert.equal(steadyScroll(300, 34, 0), 300);
+  // The line came or left whole by itself (a first finding on a clean element, its last one
+  // gone): the rows stay too. Another selection or Edit off is the person's own and is skipped.
+  assert.equal(steadyScroll(300, 0, 34), 334);
+  assert.equal(steadyScroll(300, 34, 0), 266);
   assert.equal(steadyScroll(300, 34, 34), 300);
 });

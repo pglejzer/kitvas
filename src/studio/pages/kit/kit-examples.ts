@@ -55,7 +55,7 @@ export function exampleFigure(
   // A fresh channel for every frame: it only tells the frames of one page apart.
   const channel = newChannel();
   const frame = shown
-    ? html`<iframe class="kit-frame" data-example="${key}" data-channel="${channel}" src="${withChannel(catalog.src(key), channel, catalog.host)}" sandbox="allow-scripts" title="${t('studio.kit.exampleFrame', { component, title: example.title })}" loading="lazy"></iframe>`
+    ? html`<iframe class="kit-frame" data-example="${key}" data-channel="${channel}" name="${channel}" src="${withChannel(catalog.src(key), channel, catalog.host)}" sandbox="allow-scripts" title="${t('studio.kit.exampleFrame', { component, title: example.title })}" loading="lazy"></iframe>`
     : '';
   const note = html`<p class="k-quiet" data-preview-note="${key}"${skipped ? '' : HIDDEN}>${t('studio.kit.noPreview')}</p>`;
   const reference = referenceImage(catalog, key, component, example);

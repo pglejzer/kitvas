@@ -49,6 +49,7 @@ export const DEEP_WIDTH_RULE_IDS: readonly string[] = [
   'ui/wrapped-action',
   'ui/narrow-column',
   'ui/section-edges',
+  'ui/frame-on-edge',
   'ui/sticky-gap',
   'ui/broken-word',
   'ui/squeezed-column',
