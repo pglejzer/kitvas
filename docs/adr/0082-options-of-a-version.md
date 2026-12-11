@@ -1,6 +1,6 @@
 # 0082. Options of a version: conditions in one source
 
-Date: 2026-11-26. Status: accepted. Changes ADR 0055 in part (the style contexts). Plan 25.
+Date: 2026-11-26. Status: accepted, changed in part by ADR 0154. Changes ADR 0055 in part (the style contexts). Plan 25.
 
 ## Context
 

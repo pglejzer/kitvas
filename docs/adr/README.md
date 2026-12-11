@@ -88,7 +88,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0079](0079-handoff-to-code.md) | A draft goes into the person's code: facts from kitvas, the files from the fitter agent | 2026-11-25 | accepted |
 | [0080](0080-client-imports-pure-src.md) | The client imports values from package-free files of `src/` | 2026-11-26 | accepted |
 | [0081](0081-learn-a-whole-package.md) | Learning a whole package: the schema as a file, the exports read from the package, fragments merged by kitvas | 2026-11-26 | accepted |
-| [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted |
+| [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted, changed in part by ADR 0154 |
 | [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0114 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
 | [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0109 |
@@ -158,3 +158,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted (owner decision) |
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
+| [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
