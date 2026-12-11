@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { A11Y_REFLOW } from '../../../src/checks/domain/guidelines/a11y.ts';
 import {
-  type ActionFacts,
   type FieldFacts,
   type FocusStop,
   guidelineFor,
@@ -55,21 +54,6 @@ function field(part: Partial<FieldFacts> = {}): FieldFacts {
   };
 }
 
-function action(part: Partial<ActionFacts> = {}): ActionFacts {
-  return {
-    kind: 'button',
-    name: 'Menu',
-    text: '',
-    href: null,
-    submit: false,
-    disabled: false,
-    menu: false,
-    current: null,
-    lines: 1,
-    ...part,
-  };
-}
-
 function stop(part: Partial<FocusStop> = {}): FocusStop {
   return {
     node: 0,
@@ -92,7 +76,7 @@ test('every a11y rule has a guideline entry and gives nothing on an empty page',
     'a11y/focus-hidden',
     'a11y/focus-order',
     'a11y/control-contrast',
-    'a11y/icon-contrast',
+    'a11y/graphic-contrast',
     'a11y/focus-contrast',
     'a11y/contrast-unsure',
     'a11y/error-text',
@@ -352,35 +336,26 @@ test('control-contrast inside a kit component is review with the kitInternal hin
   assert.deepEqual(finding?.hint, { key: 'checkHint.kitInternal', params: { component: 'Input' } });
 });
 
-test('icon-contrast reports an icon-only button whose icon is faint', () => {
-  const facts = page([
-    node({ ks: 'b', tag: 'button', action: action(), style: { ground: '#ffffffff' } }),
-    node({ tag: 'svg', parent: 0, style: { stroke: '#ddddddff' } }),
-  ]);
-  assert.deepEqual(brief(run('a11y/icon-contrast', visit(facts))), [
+test('graphic-contrast reports a graphic most of whose pixels do not stand out', () => {
+  const facts = page([node(), node({ ks: 'logo', role: 'img', parent: 0 })], {
+    graphics: [{ node: 1, covered: 200, share: 0.9 }],
+  });
+  assert.deepEqual(brief(run('a11y/graphic-contrast', visit(facts))), [
     {
-      rule: 'a11y/icon-contrast',
-      severity: 'review',
-      element: 'b',
-      message: 'checkRule.a11yIconContrast',
-      hint: 'checkHint.a11yIconContrast',
+      rule: 'a11y/graphic-contrast',
+      severity: 'fix',
+      element: 'logo',
+      message: 'checkRule.a11yGraphicContrast',
+      hint: 'checkHint.a11yGraphicContrast',
     },
   ]);
 });
 
-test('icon-contrast is silent for a dark icon, a button with text, or no svg', () => {
-  const dark = page([
-    node({ tag: 'button', action: action() }),
-    node({ tag: 'svg', parent: 0, style: { fill: '#222222ff' } }),
-  ]);
-  assert.deepEqual(run('a11y/icon-contrast', visit(dark)), []);
-  const withText = page([
-    node({ tag: 'button', action: action({ text: 'Menu' }) }),
-    node({ tag: 'svg', parent: 0, style: { stroke: '#dddddddd' } }),
-  ]);
-  assert.deepEqual(run('a11y/icon-contrast', visit(withText)), []);
-  const noSvg = page([node({ tag: 'button', action: action() }), node({ tag: 'span', parent: 0 })]);
-  assert.deepEqual(run('a11y/icon-contrast', visit(noSvg)), []);
+test('graphic-contrast is silent for a graphic that reads, or with no graphics measured', () => {
+  const nodes = [node(), node({ ks: 'logo', role: 'img', parent: 0 })];
+  const reads = page(nodes, { graphics: [{ node: 1, covered: 200, share: 0.2 }] });
+  assert.deepEqual(run('a11y/graphic-contrast', visit(reads)), []);
+  assert.deepEqual(run('a11y/graphic-contrast', visit(page(nodes))), []);
 });
 
 test('focus-contrast reports a custom ring under 3:1, not the default ring', () => {

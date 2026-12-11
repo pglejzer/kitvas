@@ -24,7 +24,7 @@ const BUDGETS: Record<string, number> = {
   'reference/controls.md': 8872,
   'reference/craft.md': 9185,
   'reference/critic.md': 2479,
-  'reference/findings.md': 9530,
+  'reference/findings.md': 9533,
   'reference/handoff-code.md': 10120,
   'reference/handoff-figma.md': 5791,
   'reference/learn-base.md': 9210,

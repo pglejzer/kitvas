@@ -105,6 +105,7 @@ export function page(nodes: FactNode[], part: Partial<PageFacts> = {}): PageFact
     missingFonts: [],
     followed: [],
     revealed: [],
+    graphics: [],
     ...part,
   };
 }

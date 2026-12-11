@@ -5,14 +5,14 @@ import {
   A11Y_CONTROL_CONTRAST,
   A11Y_FOCUS_CONTRAST,
   A11Y_FOCUS_ORDER,
-  A11Y_ICON_CONTRAST,
+  A11Y_GRAPHIC_CONTRAST,
   A11Y_REFLOW,
   AUTOCOMPLETE_TYPES,
   AUTOCOMPLETE_WORDS,
 } from '../guidelines/a11y.ts';
 import { NON_TEXT_TYPES } from '../guidelines/ux-forms.ts';
 import type { FactNode, PageFacts } from '../page/facts.ts';
-import { contrast, parseColour } from './colour.ts';
+import { contrast } from './colour.ts';
 import { ancestorsOf, cutByScroller } from './geometry.ts';
 import { type At, ruleFinding, type VisitRule } from './types.ts';
 
@@ -53,16 +53,6 @@ function selfOrAncestor(
     if (!current) return false;
     if (test(current)) return true;
     index = current.parent;
-  }
-  return false;
-}
-
-/** `ancestor` is `node` or one of its ancestors. */
-function isWithin(nodes: readonly FactNode[], node: number, ancestor: number): boolean {
-  let index = node;
-  for (let steps = 0; index >= 0 && steps <= nodes.length; steps += 1) {
-    if (index === ancestor) return true;
-    index = nodes[index]?.parent ?? -1;
   }
   return false;
 }
@@ -271,37 +261,26 @@ const controlContrast: VisitRule = {
   },
 };
 
-/** The first of fill, stroke and colour that paints something. */
-function inkOf(node: FactNode): string | null {
-  for (const colour of [node.style.fill, node.style.stroke, node.style.color]) {
-    const parsed = parseColour(colour);
-    if (parsed && parsed.a > 0) return colour;
-  }
-  return null;
-}
-
-const iconContrast: VisitRule = {
-  id: 'a11y/icon-contrast',
+/** A graphic most of whose pixels do not stand out from what is behind them (the `graphics` pass). */
+const graphicContrast: VisitRule = {
+  id: 'a11y/graphic-contrast',
   run(input) {
-    const { nodes } = input.facts;
-    const { ratio } = A11Y_ICON_CONTRAST.thresholds;
-    const found: RawFinding[] = [];
-    nodes.forEach((node, index) => {
-      if (node.action?.text.trim() !== '') return;
-      const low = nodes.some((svg, svgIndex) => {
-        if (svg.tag !== 'svg' || !isWithin(nodes, svgIndex, index)) return false;
-        const ink = inkOf(svg);
-        return ink !== null && contrast(ink, node.style.ground) < ratio;
-      });
-      if (!low) return;
-      found.push(
+    const { ratio, share } = A11Y_GRAPHIC_CONTRAST.thresholds;
+    return input.facts.graphics
+      .filter((graphic) => graphic.share > share)
+      .map((graphic) =>
         ruleFinding(
           input,
-          at('a11y/icon-contrast', 'review', index, 'a11yIconContrast', {}, { min: ratio }),
+          at(
+            'a11y/graphic-contrast',
+            'fix',
+            graphic.node,
+            'a11yGraphicContrast',
+            {},
+            { min: ratio },
+          ),
         ),
       );
-    });
-    return found;
   },
 };
 
@@ -413,7 +392,7 @@ export const A11Y_RULES: VisitRule[] = [
   focusHidden,
   focusOrder,
   controlContrast,
-  iconContrast,
+  graphicContrast,
   focusContrast,
   contrastUnsure,
   errorText,

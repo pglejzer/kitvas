@@ -99,9 +99,9 @@ export type VisitPlan = { width: number; height: number; passes: Pass[]; shot: b
 const USES: readonly Pass[] = ['press', 'forms', 'views'];
 
 /**
- * A phone and a laptop with their passes (both `states` and `reveal`, only the laptop the uses:
- * `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), and with `deep`
- * the deep widths, measured only. A craft board gets the phone and the laptop with the `craft` pass
+ * A phone and a laptop with their passes (both `states`, `reveal` and `graphics`, only the laptop
+ * the uses: `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), and
+ * with `deep` the deep widths, measured only. A craft board gets the phone and the laptop with the `craft` pass
  * alone, `deep` or not: it is a board of sketches, not a screen to stress.
  */
 export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'): VisitPlan[] {
@@ -115,10 +115,24 @@ export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'):
     ];
   }
   const plan: VisitPlan[] = [
-    { ...phone, passes: ['reflow', 'focus', 'states', 'spacing', 'reveal', ...extra], shot: true },
+    {
+      ...phone,
+      passes: ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics', ...extra],
+      shot: true,
+    },
     {
       ...laptop,
-      passes: ['focus', 'states', 'spacing', 'reveal', 'press', 'forms', ...extra, ...views],
+      passes: [
+        'focus',
+        'states',
+        'spacing',
+        'reveal',
+        'graphics',
+        'press',
+        'forms',
+        ...extra,
+        ...views,
+      ],
       shot: true,
     },
     { ...TABLET_VIEWPORT, passes: [], shot: false },

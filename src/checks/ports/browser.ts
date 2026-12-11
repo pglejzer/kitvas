@@ -30,8 +30,9 @@ export type Visit = {
 /**
  * `reflow` runs only at 390: the page resized to 320×568. `deep` only with `kitvas check --deep`.
  * `states` puts each control under the pointer and gives it focus; `reveal` opens each opener and
- * closes it again; `press` uses each control and runs only at 1280, last, because it changes the
- * page for good (ADR 0085).
+ * closes it again; `graphics` shoots each graphic hidden and inverted to see whether it stands out
+ * from what is behind it; `press` uses each control and runs only at 1280, last, because it changes
+ * the page for good (ADR 0085).
  */
 export type Pass =
   | 'focus'
@@ -41,6 +42,7 @@ export type Pass =
   | 'craft'
   | 'states'
   | 'reveal'
+  | 'graphics'
   | 'press'
   | 'forms'
   | 'views';

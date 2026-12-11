@@ -43,16 +43,28 @@ const PHONE_WIDTH = VIEWPORTS[0].width;
 const TOLERANCE = 1;
 /** Radians a transform of html or body may turn before it counts as rotated. */
 const TURN_MIN = 0.01;
-/** Unsure nodes sampled at most per visit: each costs two shots. */
-const CONTRAST_NODES_MAX = 40;
+/** Nodes sampled from pixels at most per visit and pass: each costs a few shots. */
+export const CONTRAST_NODES_MAX = 40;
 /** A pixel is text when its change between the two shots is at least this share of the largest… */
 const INK_SHARE = 0.5;
 /** …and at least this much, summed over red, green and blue, so no rounding noise counts as text. */
 const INK_DIFF_MIN = 6;
 /** Fewer text pixels than this give no ratio. */
 const INK_PIXELS_MIN = 4;
-/** The attribute that marks the node whose text is made transparent for its second shot. */
-const INK_MARK = 'data-kitvas-ink';
+/** The attribute that marks the node a shot changes (its text made transparent, its graphic hidden). */
+export const INK_MARK = 'data-kitvas-ink';
+/** The sheet that makes the marked node's text, its children's and its pseudo-elements' transparent. */
+const CLEAR_SHEET = (() => {
+  const at = `[${INK_MARK}]`;
+  // Text shadows stay: they are part of what the text is read against.
+  return `${at}, ${at} *, ${at}::before, ${at}::after, ${at} *::before, ${at} *::after {
+    color: transparent !important;
+    -webkit-text-fill-color: transparent !important;
+    text-decoration-color: transparent !important;
+    caret-color: transparent !important;
+    transition: none !important;
+  }`;
+})();
 
 const none = (): Stressed => ({ clipped: [], over: [] });
 
@@ -265,7 +277,7 @@ function readOrientation(turnMin: number): Upright {
 }
 
 /** Runs in the page: a listed node's box on the page, inside the document, and its font. */
-function readInk(index: number): Ink | null {
+export function readInk(index: number): Ink | null {
   const listed = (window as unknown as { __KITVAS_NODES__?: unknown }).__KITVAS_NODES__;
   const element = Array.isArray(listed) ? listed[index] : undefined;
   if (!(element instanceof Element) || !element.isConnected) return null;
@@ -284,30 +296,51 @@ function readInk(index: number): Ink | null {
   };
 }
 
-/** Runs in the page: the text of a node, its children and pseudo-elements made transparent, or back. */
-function clearInk({ index, on, mark }: { index: number; on: boolean; mark: string }): void {
+/**
+ * Runs in the page: a listed node marked with `mark` and `sheet` added to the page, or with `sheet`
+ * null, the mark and the sheet taken out again.
+ */
+export function markNode({
+  index,
+  mark,
+  sheet,
+}: {
+  index: number;
+  mark: string;
+  sheet: string | null;
+}): void {
   const listed = (window as unknown as { __KITVAS_NODES__?: unknown }).__KITVAS_NODES__;
   const element = Array.isArray(listed) ? listed[index] : undefined;
-  const sheet = `${mark}-sheet`;
-  if (!on) {
+  const id = `${mark}-sheet`;
+  if (sheet === null) {
     if (element instanceof Element) element.removeAttribute(mark);
-    document.getElementById(sheet)?.remove();
+    document.getElementById(id)?.remove();
     return;
   }
   if (!(element instanceof Element)) return;
   element.setAttribute(mark, '');
   const style = document.createElement('style');
-  style.id = sheet;
-  const at = `[${mark}]`;
-  // Text shadows stay: they are part of what the text is read against.
-  style.textContent = `${at}, ${at} *, ${at}::before, ${at}::after, ${at} *::before, ${at} *::after {
-    color: transparent !important;
-    -webkit-text-fill-color: transparent !important;
-    text-decoration-color: transparent !important;
-    caret-color: transparent !important;
-    transition: none !important;
-  }`;
+  style.id = id;
+  style.textContent = sheet;
   document.head.append(style);
+}
+
+/** A shot of a box of the page, its animations stopped so shots in a row show the same frame. */
+export function shootBox(page: Page, [x, y, width, height]: Ink['box']): Promise<Uint8Array> {
+  return page.screenshot({ clip: { x, y, width, height }, fullPage: true, animations: 'disabled' });
+}
+
+/** A shot of a node's box with `sheet` on the marked node; the mark and the sheet always leave. */
+export function shootMarked(
+  page: Page,
+  index: number,
+  box: Ink['box'],
+  sheet: string,
+): Promise<Uint8Array> {
+  return page
+    .evaluate(markNode, { index, mark: INK_MARK, sheet })
+    .then(() => shootBox(page, box))
+    .finally(() => page.evaluate(markNode, { index, mark: INK_MARK, sheet: null }));
 }
 
 const pair = (channel: number): string => Math.round(channel).toString(16).padStart(2, '0');
@@ -357,15 +390,8 @@ export function inkRatio(shown: Pixels, bare: Pixels): number | null {
 async function sampleInk(page: Page, index: number): Promise<Sample | null> {
   const ink = await page.evaluate(readInk, index);
   if (ink === null) return null;
-  const [x, y, width, height] = ink.box;
-  // Animations are stopped for each shot, so both show the same frame.
-  const shoot = (): Promise<Uint8Array> =>
-    page.screenshot({ clip: { x, y, width, height }, fullPage: true, animations: 'disabled' });
-  const shown = await shoot();
-  const bare = await page
-    .evaluate(clearInk, { index, on: true, mark: INK_MARK })
-    .then(shoot)
-    .finally(() => page.evaluate(clearInk, { index, on: false, mark: INK_MARK }));
+  const shown = await shootBox(page, ink.box);
+  const bare = await shootMarked(page, index, ink.box, CLEAR_SHEET);
   const errors: string[] = [];
   const shownPixels = await decodeIn(page, shown, 'the shot', errors);
   const barePixels = await decodeIn(page, bare, 'the shot without text', errors);
