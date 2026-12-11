@@ -63,7 +63,7 @@ A craft board is visited at 390 and 1280 px only. Besides the build, types, `ds`
 ## Shared values and options
 
 - Shared values: `ux/shared-unused` reads the sections and reports a value that no control sets or that no section reads.
-- Options: the default combination is checked as always, then each value that is not an option's default is visited, one at a time, at 390 and 1280 px in the baseline state. Screenshots of these visits are named `<state>-<width>.<option>-<value>.png`. A finding seen only with a value names it. `options/no-effect` reports a value whose pages look the same as the default's, and `options/unknown` a `data-opt-` selector in the SCSS that names an option or value the file does not declare.
+- Options: the default combination is checked as always, then each value that is not an option's default is visited alone, then each pair of such values from two different options (never more than two at once), at 390 and 1280 px in the baseline state. Screenshots of these visits are named `<state>-<width>.<option>-<value>.png`, and `<state>-<width>.<option>-<value>.<option>-<value>.png` for a pair. A finding seen only with a value or a pair names it. `options/no-effect` reports a value whose pages look the same as the default's, and `options/unknown` a `data-opt-` selector in the SCSS that names an option or value the file does not declare.
 
 ## Severity
 
@@ -123,7 +123,7 @@ Any rule id of the axe engine (`a11y/<axe id>`) is a finding too: `fix` for a cr
 | `a11y/focus-hidden` | mixed | A fixed or sticky bar does not cover the element that has focus. |
 | `a11y/focus-order` | review | Focus moves through a column from top to bottom, never back up. |
 | `a11y/control-contrast` | mixed | The border or fill of an input, select, checkbox, radio or switch has at least 3:1 contrast. |
-| `a11y/icon-contrast` | review | An icon that is the only content of a button or link has at least 3:1. |
+| `a11y/graphic-contrast` | fix | A graphic with no text of its own (an icon, a logo, a drawn image) has at least 3:1 with what is behind it, read from its pixels. |
 | `a11y/focus-contrast` | fix | A custom focus ring has at least 3:1 with what is next to it. |
 | `a11y/contrast-unsure` | review | Text over an image, gradient or overlay, and a symbol a tool cannot measure, is to be checked by eye. |
 | `a11y/state-contrast` | fix | A control's text keeps 4.5:1 (3:1 for large text) under the pointer and with keyboard focus, also when the control is on. |

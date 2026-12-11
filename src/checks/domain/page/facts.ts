@@ -284,6 +284,12 @@ export type PageFacts = {
    * disclosure), as a person finds them there; empty when the pass did not run or failed.
    */
   revealed: string[];
+  /**
+   * Graphics with no text of their own (an inline svg, `role="img"`, a vector image, a vector
+   * background), each from three shots of its box: the pixels it draws and the share of them that
+   * do not stand out from what is behind (`graphicShare`); empty when the pass did not run or failed.
+   */
+  graphics: { node: number; covered: number; share: number }[];
 };
 
 /**

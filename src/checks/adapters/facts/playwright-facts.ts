@@ -97,5 +97,6 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     missingFonts,
     followed: [],
     revealed: [],
+    graphics: [],
   };
 }

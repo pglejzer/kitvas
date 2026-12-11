@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-09):** 14 open · 59 fixed in code, to confirm in the lab · 2 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-10):** 15 open · 83 fixed in code, to confirm in the lab · 2 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-330); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-333); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -186,6 +186,30 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-333 · Putting a draft into a project was sometimes done by hand, without the hand-off skill
+
+- **Seen:** 2026-12-10, eval `handoff/code-app-b` ("Put the draft "shop" into this project as a page at /shop…", a small Flask project): in 2 of 4 runs no skill was loaded; the model read `.kitvas/drafts/shop` and wrote the template, the route and the styles itself, with no brief, no fitter and no record. Of the runs with the skill, one ran `python3 -c ast.parse` although the person skipped the scripts and said "app.py still parses", one left out the words "not compared", two left out the stack.
+- **Cause:** the hand-off skill's description named the task but not its size, so a small page read as too small for a skill. `skills/handoff/code.md` C6 said nothing about a stand-in for skipped scripts; C8 asked for "not compared" only when no address was given, and put the stack last in a long sentence.
+- **Fix:** the description adds "even one small page or template, never by copying the draft's files by hand". C6: scripts the person skipped get no stand-in (no parse, lint or build of your own) and no claim that the result parses or builds. C8: the report opens with a line naming the stack, and says "not compared" in those words.
+- **Closed:** by the eval, red first: the skill was loaded in 2 of 4 runs before, in 12 of 12 after (two probes of 6, traces read). The case passed in 7 of 12; of the rest, three answers stated every point and failed on judge votes, two left out the stack line.
+- **Confirm:** the next eval run of `handoff/code-app-b`.
+
+### KB-331 · The check never draws two options off their defaults together
+
+- **Seen:** 2026-12-10, kitvas-home-directions v2 in kitvas-lab (options `direction` a to e, `theme` dark and light), handed off to kitvas-page: each direction lost a logo, a hairline or a pair of colours in the light theme, and the owner found it on the site. The check had drawn directions b to e in the dark theme and direction a in the light theme: six of the ten combinations. The critic saw the same six.
+- **Cause:** `src/checks/app/browser-checks.ts` visited each other value of an option alone, with every other option at its default (ADR 0082). A defect that needs two values together was never drawn, so no rule and no critic could see it.
+- **Fix:** after the single values, the check visits each pair of other values from two different options (`otherPairs`), in the baseline state at the two main widths; a finding seen only in a pair names both values; a pair's shot is written but is not an `optionShots` entry. ADR 0154 changes ADR 0082 in part.
+- **Closed:** by `test/checks/options/browser-options.test.ts` (the pairs of two and three options; two options of two values make 4 single and 2 pair visits; a finding seen only in a pair carries both options), red first.
+- **Confirm:** a check of kitvas-home-directions in the lab writes `filled-390.direction-<x>.theme-light.png` for each direction.
+
+### KB-332 · No check judged a graphic against what is behind it
+
+- **Seen:** 2026-12-10, the same case: the logo is a CSS `background-image` of an SVG with a white wordmark (`role="img"`), invisible on the light theme's panel; in one direction a dark logo sat on a pill that is dark in the light theme.
+- **Cause:** text contrast was axe's `color-contrast` and `a11y/contrast-on-image` (text only). `a11y/icon-contrast` read only an inline `svg` in an action with no text, against a ground made of background colours. The ink of an image file is not in the computed style; only pixels show it.
+- **Fix:** a pass `graphics` (`src/checks/adapters/facts/playwright-graphics.ts`) shoots each graphic without text of its own (an inline `svg`, `role="img"`, a vector `img`, a vector background, a vector mask) drawn, hidden and inverted; a pixel counts where the graphic covers it and is opaque, so soft edges stay out. `a11y/graphic-contrast` (fix, WCAG 1.4.11) reports a graphic when more than half of those pixels read under 3:1 (`graphicShare`, `src/checks/domain/page/graphics.ts`). `a11y/icon-contrast` left.
+- **Closed:** by `test/checks/page/graphics.test.ts` (pale on pale, dark on pale, the backdrop's own colour, soft edges), the rule's cases in `test/checks/rules/a11y.test.ts`, and the pass in a browser, `test/checks/adapters/facts/playwright-graphics.test.ts` on `graphics.html` (a white logo and a pale masked icon on white found, the same logo on dark and a dark icon not, a photo never a candidate, the page left as it was), red first.
+- **Confirm:** a check of kitvas-home-directions in the lab reports the light-theme logo of the directions whose logo stays white.
 
 ### KB-330 · A code hand-off could not take away the files its result made unneeded
 

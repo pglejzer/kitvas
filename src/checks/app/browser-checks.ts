@@ -99,9 +99,9 @@ export type VisitPlan = { width: number; height: number; passes: Pass[]; shot: b
 const USES: readonly Pass[] = ['press', 'forms', 'views'];
 
 /**
- * A phone and a laptop with their passes (both `states` and `reveal`, only the laptop the uses:
- * `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), and with `deep`
- * the deep widths, measured only. A craft board gets the phone and the laptop with the `craft` pass
+ * A phone and a laptop with their passes (both `states`, `reveal` and `graphics`, only the laptop
+ * the uses: `press` and `forms`, and `views` with `deep`), a tablet measured only (ADR 0074), and
+ * with `deep` the deep widths, measured only. A craft board gets the phone and the laptop with the `craft` pass
  * alone, `deep` or not: it is a board of sketches, not a screen to stress.
  */
 export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'): VisitPlan[] {
@@ -115,10 +115,24 @@ export function visitPlan(deep: boolean, kind: BrowserInput['kind'] = 'screen'):
     ];
   }
   const plan: VisitPlan[] = [
-    { ...phone, passes: ['reflow', 'focus', 'states', 'spacing', 'reveal', ...extra], shot: true },
+    {
+      ...phone,
+      passes: ['reflow', 'focus', 'states', 'spacing', 'reveal', 'graphics', ...extra],
+      shot: true,
+    },
     {
       ...laptop,
-      passes: ['focus', 'states', 'spacing', 'reveal', 'press', 'forms', ...extra, ...views],
+      passes: [
+        'focus',
+        'states',
+        'spacing',
+        'reveal',
+        'graphics',
+        'press',
+        'forms',
+        ...extra,
+        ...views,
+      ],
       shot: true,
     },
     { ...TABLET_VIEWPORT, passes: [], shot: false },
@@ -222,7 +236,7 @@ export async function browserChecks(
   const page = join(input.versionDir, 'build', 'html', 'index.html');
   const optionShots: OptionShot[] = [];
   /** The visits of each other value, kept apart: their rules run with the value as their option. */
-  const byValue = new Map<string, { value: OtherValue; visits: VisitInput[] }>();
+  const byValue = new Map<string, { value: OtherValue[]; visits: VisitInput[] }>();
   try {
     for (const state of input.states) {
       for (const { width, height, passes, shot } of visitPlan(input.deep, input.kind)) {
@@ -264,16 +278,19 @@ export async function browserChecks(
         });
       }
     }
-    // Each option's other values, one at a time, in the baseline state at the two main widths:
-    // never the product of the options (plan 25, C7). A craft board has no options.
-    const others = input.kind === 'craft' ? [] : otherValues(input.options ?? []);
-    for (const other of others) {
+    // Each option's other values one at a time, then each pair of other values of two different
+    // options (ADR 0154), in the baseline state at the two main widths: never three at once.
+    // A craft board has no options.
+    const options = input.kind === 'craft' ? [] : (input.options ?? []);
+    const combos = [...otherValues(options).map((other) => [other]), ...otherPairs(options)];
+    for (const others of combos) {
+      const key = others.map((other) => `${other.id}=${other.value}`).join('&');
       for (const { width, height, passes: planned, shot } of visitPlan(input.deep, input.kind)) {
         if (!shot) continue;
         // The page is used once per state; another value of an option keeps `states` only.
         const passes = planned.filter((pass) => !USES.includes(pass));
         const stem = `build/shots/${input.baseline}-${width}`;
-        const file = `${stem}.${other.id}-${other.value}.png`;
+        const file = `${stem}${others.map((other) => `.${other.id}-${other.value}`).join('')}.png`;
         const screenshot = join(input.versionDir, ...file.split('/'));
         const report = await session.visit({
           page,
@@ -283,7 +300,7 @@ export async function browserChecks(
           screenshot,
           card: null,
           passes,
-          options: { [other.id]: other.value },
+          options: Object.fromEntries(others.map((other) => [other.id, other.value])),
         });
         const seen = {
           state: input.baseline,
@@ -291,11 +308,15 @@ export async function browserChecks(
           ids: input.ids,
           components: componentsOf(report.usage),
         };
-        findings.push(...tagged(pageFindings(report, seen, input), other));
-        if (report.shot) optionShots.push({ ...other, width, file, base: `${stem}.png` });
+        findings.push(...tagged(pageFindings(report, seen, input), others));
+        // A pair has no default shot to be held against: only a single value is an option shot.
+        const [single] = others;
+        if (report.shot && single && others.length === 1) {
+          optionShots.push({ ...single, width, file, base: `${stem}.png` });
+        }
         if (report.facts === null) continue;
         if (report.facts.truncated) truncated = true;
-        const group = byValue.get(`${other.id}=${other.value}`) ?? { value: other, visits: [] };
+        const group = byValue.get(key) ?? { value: others, visits: [] };
         group.visits.push({
           facts: report.facts,
           report,
@@ -304,7 +325,7 @@ export async function browserChecks(
           screen: input.screen,
           stateKind: 'baseline',
         });
-        byValue.set(`${other.id}=${other.value}`, group);
+        byValue.set(key, group);
       }
     }
   } finally {
@@ -341,8 +362,20 @@ export function otherValues(options: readonly DraftOption[]): OtherValue[] {
   );
 }
 
-const tagged = (found: RawFinding[], other: OtherValue): RawFinding[] =>
-  found.map((finding) => ({ ...finding, options: [{ id: other.id, value: other.value }] }));
+/** Each pair of other values from two different options, in the options' order. */
+export function otherPairs(options: readonly DraftOption[]): OtherValue[][] {
+  return options.flatMap((first, i) =>
+    otherValues([first]).flatMap((a) =>
+      options.slice(i + 1).flatMap((second) => otherValues([second]).map((b) => [a, b])),
+    ),
+  );
+}
+
+const tagged = (found: RawFinding[], others: OtherValue[]): RawFinding[] =>
+  found.map((finding) => ({
+    ...finding,
+    options: others.map((other) => ({ id: other.id, value: other.value })),
+  }));
 
 /** What one visit's report says on its own: errors, axe and the kit's components in use. */
 function pageFindings(report: PageReport, seen: Seen, input: BrowserInput): RawFinding[] {

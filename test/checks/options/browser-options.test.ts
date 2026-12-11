@@ -5,6 +5,7 @@ import {
   type BrowserInput,
   type BrowserRules,
   browserChecks,
+  otherPairs,
   otherValues,
 } from '../../../src/checks/index.ts';
 import type { DraftOption } from '../../../src/shared/index.ts';
@@ -30,6 +31,16 @@ const THEME: DraftOption = {
   values: [
     { id: 'light', label: 'Light' },
     { id: 'dark', label: 'Dark' },
+  ],
+};
+
+const DENSITY: DraftOption = {
+  id: 'density',
+  label: 'Density',
+  default: 'cosy',
+  values: [
+    { id: 'cosy', label: 'Cosy' },
+    { id: 'tight', label: 'Tight' },
   ],
 };
 
@@ -64,13 +75,38 @@ test('a version without options makes the visits it always made', async () => {
   assert.deepEqual(result.optionShots, []);
 });
 
-test('two options of two values add four visits: each other value at both main widths', async () => {
+test('the pairs are each other value of one option with each of a later option, never within one', () => {
+  assert.deepEqual(otherPairs([COLUMNS, THEME]), [
+    [
+      { id: 'columns', value: '2' },
+      { id: 'theme', value: 'dark' },
+    ],
+    [
+      { id: 'columns', value: '4' },
+      { id: 'theme', value: 'dark' },
+    ],
+  ]);
+  assert.deepEqual(otherPairs([COLUMNS]), []);
+  assert.deepEqual(otherPairs([]), []);
+  const three = otherPairs([COLUMNS, THEME, DENSITY]).map((pair) =>
+    pair.map((other) => `${other.id}=${other.value}`).join(' '),
+  );
+  assert.deepEqual(three, [
+    'columns=2 theme=dark',
+    'columns=2 density=tight',
+    'columns=4 theme=dark',
+    'columns=4 density=tight',
+    'theme=dark density=tight',
+  ]);
+});
+
+test('two options of two values add the four single visits, then the pair, at both main widths', async () => {
   const two: DraftOption = { ...COLUMNS, values: COLUMNS.values.slice(0, 2), default: '2' };
   const options: DraftOption[] = [two, THEME];
   const fake = fakeBrowser();
   const result = await browserChecks(fake.browser, input({ options }), NO_RULES);
   const added = fake.visits.slice(6);
-  assert.equal(fake.visits.length, 6 + 4);
+  assert.equal(fake.visits.length, 6 + 6);
   assert.deepEqual(
     added.map((visit) => [visit.state, visit.width, visit.options, visit.passes.length > 0]),
     [
@@ -78,9 +114,16 @@ test('two options of two values add four visits: each other value at both main w
       ['filled', 1280, { columns: '3' }, true],
       ['filled', 390, { theme: 'dark' }, true],
       ['filled', 1280, { theme: 'dark' }, true],
+      ['filled', 390, { columns: '3', theme: 'dark' }, true],
+      ['filled', 1280, { columns: '3', theme: 'dark' }, true],
     ],
   );
   assert.equal(added[2]?.screenshot, join(DIR, 'build', 'shots', 'filled-390.theme-dark.png'));
+  assert.equal(
+    added[4]?.screenshot,
+    join(DIR, 'build', 'shots', 'filled-390.columns-3.theme-dark.png'),
+  );
+  // The pair has no default shot to be held against: only the single values are option shots.
   assert.deepEqual(
     result.optionShots.map((shot) => shot.file),
     [
@@ -117,4 +160,30 @@ test('a finding seen only with columns=2 carries that option; one seen by defaul
   assert.ok(byDefault.length > 0);
   // The same finding of a value comes tagged too: the merge makes it the default one.
   assert.ok(everywhere.some((finding) => finding.options?.[0]?.value === '2'));
+});
+
+test('a finding seen only with two values on together carries both options', async () => {
+  const fake = fakeBrowser((visit) => ({
+    pageErrors:
+      visit.options.columns === '2' && visit.options.theme === 'dark' ? ['only the pair'] : [],
+  }));
+  const result = await browserChecks(
+    fake.browser,
+    input({ states: ['filled'], options: [COLUMNS, THEME] }),
+    NO_RULES,
+  );
+  const only = result.findings.filter((finding) =>
+    JSON.stringify(finding.message.params).includes('only the pair'),
+  );
+  assert.ok(only.length > 0);
+  assert.ok(
+    only.every(
+      (finding) =>
+        finding.options?.length === 2 &&
+        finding.options[0]?.id === 'columns' &&
+        finding.options[0]?.value === '2' &&
+        finding.options[1]?.id === 'theme' &&
+        finding.options[1]?.value === 'dark',
+    ),
+  );
 });

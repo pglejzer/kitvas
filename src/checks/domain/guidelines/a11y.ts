@@ -98,17 +98,20 @@ export const A11Y_CONTROL_CONTRAST = {
   key: 'a11yControlContrast',
 } as const satisfies Guideline;
 
-export const A11Y_ICON_CONTRAST = {
-  id: 'a11y/icon-contrast',
+export const A11Y_GRAPHIC_CONTRAST = {
+  id: 'a11y/graphic-contrast',
   check: 'a11y',
   chapter: 'contrast',
   mode: 'auto',
-  severity: 'review',
+  severity: 'fix',
   basis: 'source',
-  thresholds: { ratio: 3 },
+  // `share`: the part of a graphic's pixels under `ratio` against what is behind them, past which
+  // the graphic does not read. `opaque`: the error, summed over red, green and blue, allowed when a
+  // pixel and its inverted shot add up to white; only such pixels count, never the soft edges.
+  thresholds: { ratio: 3, share: 0.5, opaque: 24 },
   sources: [{ name: 'WCAG 1.4.11 Non-text Contrast', url: `${WCAG}/non-text-contrast.html` }],
   screens: null,
-  key: 'a11yIconContrast',
+  key: 'a11yGraphicContrast',
 } as const satisfies Guideline;
 
 export const A11Y_FOCUS_CONTRAST = {
@@ -211,7 +214,7 @@ export const A11Y_GUIDELINES: readonly Guideline[] = [
   A11Y_FOCUS_HIDDEN,
   A11Y_FOCUS_ORDER,
   A11Y_CONTROL_CONTRAST,
-  A11Y_ICON_CONTRAST,
+  A11Y_GRAPHIC_CONTRAST,
   A11Y_FOCUS_CONTRAST,
   A11Y_CONTRAST_UNSURE,
   A11Y_STATE_CONTRAST,
