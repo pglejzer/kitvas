@@ -2,7 +2,7 @@
 
 ## Current State
 
-- **Version**: 1.4.0, released 2026-12-10 (tag `kitvas--v1.4.0`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
+- **Version**: 1.4.0, released 2026-12-11 (tag `kitvas--v1.4.0`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
 - **Key Features**: learn a kit, compose, rework and craft drafts, checks in a real browser, the local studio with its visual editor and the board, hand-off into code or Figma.
 - **Recent Updates**: 1.4.0 brought the critic, flows with Play from here, several directions in one draft, Marks in Compare, the Drafts pane, docs of every option, the `ui/frame-on-edge` rule, and a hand-off compare that waits for the page and shoots it whole. 1.3.1 brought the board: any element carries out onto it with what its parent gave it, list rows and the lists inside them too, a row part can be changed in one row only, a list value is previewed on hover, and checks got fixes. 1.3.0 brought Angular component packages compiled into React kits with no agent.
 

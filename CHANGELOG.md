@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
-## [1.4.0] - 2026-12-10
+## [1.4.0] - 2026-12-11
 
 ### Added
 
@@ -17,9 +17,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Studio:** The editor has a Drafts pane, the first one in the left panel. It lists your drafts, newest change first, each with its title and version, and marks the one you have open. Search by name, click a row, and that draft opens, so you no longer go back to the start page to switch. Each side panel also opens on the pane you used last.
 - **Documentation:** The docs now describe every option. New pages cover Skills, The studio (the start page, the draft page, Compare with its three views, the player and flows, and what each screen width offers), Properties, Versions and history, Claude in the studio, and Files. Commands, Checks, Kits, the editor, the board and Troubleshooting are written again with every flag, rule, message and limit.
 - **Check rules:** A new finding, `ui/frame-on-edge`, notes a framed box that starts or ends right on the line where the background behind it changes, such as a picture that begins exactly where a bright hero band ends. The fix is a clear overlap or a clear gap.
+- **Check rules:** A new finding, `a11y/graphic-contrast`, notes a logo, icon or other graphic that does not stand out from what is behind it, such as a white logo on a light bar. kitvas reads the pixels the graphic covers, so it also judges a logo drawn as an image or a background, not only an inline icon. It replaces `a11y/icon-contrast`.
 
 ### Changed
 
+- **Checks:** A draft with options is now also checked with two options off their defaults together, such as each direction in the light theme. Before, each value was drawn only with the others at their defaults, so a logo lost in one direction's light theme was never seen. This adds a few visits for each pair of options.
 - **Studio:** Fit now fills the width of the canvas with your page, up to 100%, and shows the top of it. Before, a tall page was shrunk to fit its whole height and opened at about half size. Now you scroll down a tall page, and Fit still follows when you open or close a panel.
 
 ### Fixed
