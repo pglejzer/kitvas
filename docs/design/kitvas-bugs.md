@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-10):** 15 open · 83 fixed in code, to confirm in the lab · 2 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-13):** 21 open · 66 fixed in code, to confirm in the lab · 4 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-333); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-341); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -183,9 +183,64 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Cause:** not investigated yet.
 - **Wanted:** a skeleton in a state whose name starts with `loading` is not reported as a placeholder picture. Whether `ui/frame-on-edge` should skip it too is to judge when it is fixed.
 
+### KB-336 · The check never looks for text that overlaps after a press (open)
+
+- **Seen:** 2026-12-11, kitvas-lab draft `kitvas-marketplace` v4. On a card, the text block was pinned to the bottom and laid over a picture that had floating labels. Pressing its button added a status line. The block grew upward, and its text covered the labels. The check reported nothing. The owner found it by clicking.
+- **What the check does today:** the `press` pass (`src/checks/adapters/facts/playwright-press.ts`, ADR 0085) presses each control and reads where the page changed (`own`, `page`, `none`). For a dialog or menu it opens, it reads whether something covers its middle (`covered`). Text blocks that overlap are measured only in the spacing pass (`src/checks/adapters/facts/playwright-passes.ts` around lines 245 to 290, WCAG 1.4.12, after `SPACING_OVERRIDE`). Shots are taken at rest.
+- **Wanted:** after each press, text blocks that overlap and did not overlap before the press are a finding. The pass already measures overlapping pairs and could reuse that measurement.
+- Until then the manual guideline `ux/late-content-room` asks for it from the shots. That only works when a shot shows the pressed state.
+
+### KB-337 · A component that the layout's shared part names is missing from every section's context (open)
+
+- **Seen:** 2026-12-13, kitvas-lab, building one brief in several kits.
+  - `revenue-overview-mui` v1 (kit `mui`): `## shared` of the layout said every section wraps its content in `Container` with `maxWidth="lg"`. No section's `Components:` line named `Container`, and each saved context (`build/context/<section>.json`, `kit` components) held only the components of its own line, so the makers never had `Container`. Each built the page frame in SCSS its own way (a raw max-width, its own paddings).
+  - `product-page-kitvas-ui` v1: one section padded with `max(24px, (100% - page) / 2)`, the others used a border-box max-width, and the description's content sat 24 px further in than the other sections until a patcher aligned it.
+- **Cause:** a section's context holds the components of its own `Components:` line only. The shared part is not read for component names.
+- **Wanted:** a kit component the shared part names reaches every section's context, or `kitvas layout` reports a shared part that names a kit component no section lists.
+- **Code:** `src/drafts/app/context.ts` (the section context), `src/drafts/` layout parsing.
+
+### KB-338 · R-COMPOSE-45 leaves a kit control with no way to carry its name outside kitvas UI (open)
+
+- **Seen:** 2026-12-13, kitvas-lab, drafts `revenue-overview-mui`, `revenue-overview-shadcn` and `product-page-shadcn` v1 (kits `mui`, `shadcn-ui`).
+  - R-COMPOSE-45 (`reference/compose.md:52`) says `id`, `aria-*` and `title` go, with a kit other than kitvas-ui, "only on plain elements or where the context lists them", and "No other `id` attributes". R-COMPOSE-22 asks every control for a visible label or an `aria-label`, and a field's label needs the control's `id`.
+  - Makers wrapped kit controls in a plain `div role="group" aria-label` or a `fieldset` to carry the name (a group around the component's own group); put `id` on an input component for its label's `htmlFor`, against the rule; put `aria-label` on a toggle group only because the kit's own example does it. Each named the conflict in its report.
+- **Cause:** the check already treats a prop that the element carrying the component takes as a rest prop and skips it (`src/checks/domain/page/usage.ts`), so the components pass these attributes to their element. The rule and the context do not say so.
+- **Wanted:** the rule allows `id`, `aria-*` and `title` on a kit component whose element takes them, and the context says which components pass them on.
+- **Code:** `reference/compose.md` (R-COMPOSE-45, R-COMPOSE-22), the section context.
+
+### KB-339 · `ux/current-page` looks only at links, one navigation landmark at a time (open)
+
+- **Seen:** 2026-12-13, kitvas-lab, `product-page-kitvas-ui`, `product-page-shadcn` and a third product draft, v1.
+  - A breadcrumb whose current item is text with `aria-current="page"`, not a link, is flagged. In `product-page-kitvas-ui` the patcher gave the last crumb an invented URL to clear it.
+  - On a product page (`Screen: detail`) the site's category links have no current item by right (the page is a product, not a category), and that nav is flagged in all three product drafts.
+- **Cause:** `currentPage` in `src/checks/domain/rules/ux-flow.ts:192` counts, per navigation landmark, only nodes whose action is a link, and looks for `aria-current` among them.
+- **Wanted:** an item with `aria-current` counts as its nav's current mark whether it is a link or not; a nav whose links all lead elsewhere is not flagged when another nav of the page (a breadcrumb) marks the current page.
+
+### KB-340 · `ds/unknown-prop` flags real props of an npm kit that its catalog does not list (open)
+
+- **Seen:** 2026-12-13, kitvas-lab, `revenue-overview-mui` v1 (kit `mui`, learned from the npm package with its types). Each of these was "not a prop of X in the kit's catalog" (review): `sortDirection` on `TableCell`, `href` on `MenuItem`, `allowScrollButtonsMobile` on `Tabs`, `disableKeyboardNavigation` on `LineChart` and `SparkLineChart`. The same version's `types` check, which runs tsc against the package's own types, passed with all of them.
+- **Cause:** not investigated yet. The catalog does not list these props, and the package's types accept them.
+- **Wanted:** a prop the package's types accept is not `ds/unknown-prop`, or the learner lists every prop of the component's props type in the catalog.
+- **Code:** `src/checks/domain/page/usage.ts`, the learner's catalog (`reference/learn.md`).
+
+### KB-341 · `a11y/graphic-contrast` on a picture that fills its box clears only with a background colour nobody sees (open)
+
+- **Seen:** 2026-12-13, kitvas-lab, `product-page-kitvas-ui` and `product-page-shadcn` v1. An `<img>` of an SVG product picture that paints its own light ground over its whole box was `fix` a11y/graphic-contrast against the page's light ground.
+  - A 1 px border in a token that meets 3:1, drawn on the page around the picture, did not clear it. A background colour on the `<img>` did, though the opaque picture hides that colour. Both patchers chose the background after reading the hint ("a ground of its own").
+- **Cause:** `findGraphics` in `src/checks/adapters/facts/playwright-graphics.ts:46` leaves out any element with a background colour of its own (the inverted shot would flip it too), so the colour clears the finding whether or not anyone sees it.
+- **Wanted:** decide what the rule asks of a picture that fills its box (its subject against its own ground, or a visible edge), count a frame that meets 3:1 as that edge, and stop counting a hidden background colour as a fix.
+
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-334 · A compiled kit's code needs a package that `kit check` never names
+
+- **Seen:** 2026-12-11, the kit `angular-material-bare` in kitvas-lab (181 components compiled from @angular/material 22.3.0): 42 files of its carried code (`components/carried/`) import `rxjs` (and `rxjs/operators`), a package installed beside the compiled package. Its `kit.json` named only react, react-dom and @fontsource/roboto in `runtime.packages`. Copied into a fresh project without `rxjs`, `kit check` named only @angular/material and @fontsource/roboto as missing; the draft's build would fail later on `rxjs`.
+- **Cause:** `kit compile` wrote the package names the carried code imports into the carried files but never into `runtime.packages`; and `projectIssues` (`src/kit/app/project-checks.ts`) checked `source.package` and the targets of the style and provider imports, never `runtime.packages`.
+- **Fix:** `kit compile` (whole and `--names`) adds to `runtime.packages` each package the carried files import as a bare specifier, with the version installed in the project; existing entries stay; a package not installed is left out (`carriedPackages`, `withPackages` in `src/kit/domain/sources.ts`, used in `nextKitJson` of `src/kit/app/compile-kit.ts`). `kit check` and `kit verify` now report each `runtime.packages` entry that is not installed (`kitIssue.packageMissing` at `runtime.packages.<n>`), except react and react-dom, which the build supplies from kitvas's own copies when the project has none (`REACT_PACKAGES`, also used by `new-kit.ts`). A package also named by an import is reported once, at its import.
+- **Closed:** by `test/kit/project-checks.test.ts` (a declared package not installed is reported at its place; react-dom declared and not installed is not; a package also imported is reported once, at its import) and `test/kit/compile/carried-packages.test.ts` (the installed version is added; an existing entry is kept and a second compile writes nothing; an import of a package not installed is not named), red first. `kit check` on all 18 kits of kitvas-lab still reports no issue.
+- Confirm: `angular-material-bare` in kitvas-lab, the next compile names `rxjs` 7.8.2 in `runtime.packages`; `kit check` in a project without `rxjs` then reports it.
 
 ### KB-333 · Putting a draft into a project was sometimes done by hand, without the hand-off skill
 
@@ -249,15 +304,6 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Fix:** the player reads the version from its address (`?version=`, parsed by the draft page's own `pickVersion`, `src/studio/views/draft-query.ts`) and plays that version: its states, options, frame and the links whose element is in it. A missing or unknown version plays the latest. A link to another state of the same draft keeps the version played; a link to another draft opens that draft's latest version. Close goes back to the version played. The bar's Play link carries the version shown when it is not the latest. Code: `src/studio/pages/play/play-page.ts`, `playLink` in `src/studio/pages/editor/editor-bar.ts`.
 - **Closed:** "the player plays the version it is asked for …", "an unknown version plays the latest", "a link to this draft keeps the version played …" (`test/studio/pages/play/play-page.test.ts`) and "Play from here carries the version shown when it is not the latest" (`test/studio/pages/editor/editor-bar.test.ts`), red on the old code and green on the new.
 - **Confirm:** in the lab, open kitvas-landing version 3, press Play, then Close.
-
-### KB-324 · Overlay and Swipe left the one card off to the side of the canvas
-
-- **Seen:** in Overlay and Swipe the canvas shows one card (the compared card lies over the current one), but it stayed where it stood beside the compared card, so half the canvas was empty. The owner's screenshot: width 1328, zoom 52%.
-- **Cause:** the figure is laid over the current card with a transform while the world keeps the side-by-side layout.
-- **Fix:** starting Overlay or Swipe centres the view on the current card at the zoom in use, and Side by side or Esc gives the view from before back. "Compare with the element" keeps its view. Code: `mountCompare` and `run` in `client/studio/canvas/overlay.ts`; `page.ts` passes the canvas.
-- **Closed:** "overlay and swipe centre the current card …" (`test/client/studio/canvas/overlay.test.ts`), red on the old code and green on the new.
-- **Known limit:** with Fit on, Overlay or Swipe keeps the zoom's number and Fit stops following the room.
-- **Confirm:** in the lab, the same comparison at Fit and at a set zoom, Swipe then Esc.
 
 ### KB-323 · Compare's outlines covered the page and could not be hidden
 
@@ -752,6 +798,23 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-324 · Overlay and Swipe left the one card off to the side of the canvas (fixed 2026-12-13)
+
+- **Seen:** in Overlay and Swipe the canvas shows one card (the compared card lies over the current one), but it stayed where it stood beside the compared card, so half the canvas was empty. The owner's screenshot: width 1328, zoom 52%.
+- **Seen:** 2026-12-13: still off-centre in the lab (v6 against v5, 390 px at 100% and 1280 px at 75%); the first fix only asked the canvas to scroll.
+- **Cause:** the canvas can only scroll, and the sizer had no room right of the right-hand card, so the browser clamped the scroll and the card stayed off the pane's middle.
+- **Fix:** while Overlay or Swipe is laid, the compare code scrolls the pane (horizontal only) to put the current card's centre in its middle and gives the sizer the room that needs; Side by side or Esc removes the room and gives the scroll back. "Compare with the element" keeps its view. Code: `centreCard` and `mountCompare` in `client/studio/canvas/overlay.ts`.
+- **Closed:** "overlay and swipe put the current card's centre in the pane's middle" and "side by side and Esc give the scroll back and remove the room" (`test/client/studio/canvas/overlay.test.ts`), red on the old code and green on the new.
+- **Confirmed:** 2026-12-13 in the lab's studio, kitvas-landing v6 against v5: the card's centre 0 px off the pane's middle in Swipe and Overlay at 390 px (100%), 1280 px (fit) and 1280 px (75%), and Esc gave the view back each time; the owner checked it too.
+
+### KB-335 · A skill's search for stray files walked every file under node_modules (fixed 2026-12-11)
+
+- **Seen:** 2026-12-11 in kitvas-lab, which has no git. After its makers ended, the compose skill ran its stray-file search, `find . -type f -newermt "<the time>" -not -path "./.kitvas/*" -not -path "./node_modules/*" -not -path "./.git/*"`. Two runs went on for about an hour, and they were stopped by hand.
+- **Cause:** `-not -path` only filters what find prints. find still walks every file under `node_modules` and `.kitvas`. The same command sat in `skills/compose`, `craft`, `learn` and `rework` (`SKILL.md`).
+- **Fix:** the four skills now run `find . \( -path ./.kitvas -o -path ./node_modules -o -path ./.git \) -prune -o -type f -newermt "<the time>" -print`. `-prune` never enters those folders. To stay within the rules budget, the next sentence lost one word ("Name each to the person in one line").
+- **Closed:** "skills: a find for new files prunes .kitvas, node_modules and .git instead of filtering them" (`test/guards/skills.test.ts`). Every `find .` line with `-newermt` in a skill must prune the three folders and must not use `-not -path`. It failed first on all four skills and now passes.
+- **Measured:** in kitvas-lab the new command takes 0.7 s.
 
 ### KB-318 · `ux/protected` reported a header link in a closed menu at 390 as missing (fixed 2026-12-09)
 
