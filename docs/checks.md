@@ -184,7 +184,7 @@ All `review` unless noted.
 | `ui/transition-all` | review | A transition names its properties, never `all`. |
 | `ui/image-size` | review | Images carry their size (width and height, or an aspect ratio). |
 
-`ui/transition-all` and `ui/image-size` read the sources. The nine manual entries are read by the skill in its look step and no tool runs them: `ui/squint`, `ui/few-sizes`, `ui/one-boundary`, `ui/real-media`, `ui/ground-colour`, `ui/mobile-text` (body text at least 16 px on a phone), `ui/real-copy`, `ui/brand-visible` and `ui/thumb-reach`.
+`ui/transition-all` and `ui/image-size` read the sources. The ten manual entries are read by the skill in its look step and no tool runs them: `ui/squint`, `ui/few-sizes`, `ui/one-boundary`, `ui/real-media`, `ui/ground-colour`, `ui/mobile-text` (body text at least 16 px on a phone), `ui/real-copy`, `ui/brand-visible`, `ui/thumb-reach` and `ui/row-same-anatomy` (cards side by side in one row share one build).
 
 A page captured for a rework gets `ui/no-viewport` (`fix`): the page sets a viewport meta tag.
 
@@ -237,7 +237,7 @@ A page captured for a rework gets `ui/no-viewport` (`fix`): the page sets a view
 | `ux/autofocus` | review | Nothing grabs focus by itself when the page opens. |
 | `ux/shared-unused` | fix | A shared value is set by a control and read by a section. |
 
-`ux/paste-blocked` and `ux/autofocus` read the sources. The nine manual entries are `ux/error-says-fix`, `ux/confirm-destructive`, `ux/validate-late`, `ux/one-question`, `ux/toggle-immediate`, `ux/success-feedback`, `ux/headings-specific`, `ux/front-load` and `ux/guest-checkout` (checkout screens only).
+`ux/paste-blocked` and `ux/autofocus` read the sources. The twelve manual entries are `ux/error-says-fix`, `ux/confirm-destructive`, `ux/validate-late`, `ux/one-question`, `ux/toggle-immediate`, `ux/success-feedback`, `ux/headings-specific`, `ux/front-load`, `ux/guest-checkout` (checkout screens only), `ux/listing-card-minimum` (list screens only), `ux/available-first` (list screens only) and `ux/late-content-room`.
 
 A rework draft adds two rules:
 

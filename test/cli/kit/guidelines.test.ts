@@ -44,7 +44,7 @@ test('--mode keeps one mode', async () => {
   const h = harness();
   assert.equal(await h.run('--mode', 'manual', '--json'), 0);
   const views = h.views();
-  assert.equal(views.length, 20);
+  assert.equal(views.length, 24);
   assert.ok(views.every((view) => view.mode === 'manual'));
 });
 
@@ -67,6 +67,14 @@ test('--screen leaves out entries for other screens', async () => {
   const checkout = harness();
   assert.equal(await checkout.run('--mode', 'manual', '--screen', 'checkout', '--json'), 0);
   assert.ok(checkout.views().some((view) => view.id === 'ux/guest-checkout'));
+
+  assert.ok(!landingIds.includes('ux/listing-card-minimum'));
+  assert.ok(!landingIds.includes('ux/available-first'));
+  const list = harness();
+  assert.equal(await list.run('--mode', 'manual', '--screen', 'list', '--json'), 0);
+  const listIds = list.views().map((view) => view.id);
+  assert.ok(listIds.includes('ux/listing-card-minimum'));
+  assert.ok(listIds.includes('ux/available-first'));
 });
 
 test('an id shows that one entry', async () => {
