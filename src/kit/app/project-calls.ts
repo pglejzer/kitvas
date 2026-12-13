@@ -6,7 +6,7 @@ import type { ProviderCall } from '../ports/package-reference.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 
 /** What the reading asks of the project's files. */
-export type SourceFiles = Pick<ProjectSetup, 'walk' | 'readBytes'>;
+export type SourceFiles = Pick<ProjectSetup, 'walk' | 'readBytes' | 'packageVersion'>;
 
 const FOLDER = 'src';
 /** A script or a module; a file of types and a test hold no call the application makes. */

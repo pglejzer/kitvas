@@ -4,7 +4,13 @@ import { join, relative } from 'node:path';
 import { KitvasError } from '../../shared/index.ts';
 import { type Kit, KitSchema, type KitSource, PROJECT_PATH } from '../domain/contract.ts';
 import { GENERATED_ENTRY, generatedEntry } from '../domain/generated-entry.ts';
-import { isPackageSpecifier, majorVersion, packageOf, type SourceFlag } from '../domain/sources.ts';
+import {
+  isPackageSpecifier,
+  majorVersion,
+  packageOf,
+  REACT_PACKAGES,
+  type SourceFlag,
+} from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter, TextFile } from '../ports/kit-writer.ts';
@@ -118,7 +124,7 @@ function refuseOldTailwind(files: ProjectSetup, source: ProjectSource): void {
 function skeleton(id: string, source: ProjectSource, files: ProjectSetup): Kit {
   const packages: Kit['runtime']['packages'] = [];
   if (source.type === 'npm') packages.push({ name: source.package, version: source.version });
-  for (const name of ['react', 'react-dom']) {
+  for (const name of REACT_PACKAGES) {
     const version = files.packageVersion(name);
     if (version !== undefined && !packages.some((entry) => entry.name === name)) {
       packages.push({ name, version });

@@ -26,6 +26,7 @@ import {
   requestOf,
   withReference,
 } from '../domain/reference.ts';
+import { carriedPackages, withPackages } from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitFiles, KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
@@ -240,7 +241,7 @@ function nextKitJson(
   entries: { name: string }[],
   kitFolder: string,
   whole: { gone: ReadonlySet<string> } | undefined,
-  own: { written: boolean; base: BaseFiles | undefined },
+  own: { written: boolean; base: BaseFiles | undefined; found: { name: string }[] },
 ): Record<string, unknown> {
   const fresh = new Map(entries.map((entry) => [entry.name, entry]));
   const nameOf = (entry: unknown): unknown => (isRecord(entry) ? entry.name : undefined);
@@ -279,7 +280,11 @@ function nextKitJson(
       ...(whole === undefined ? {} : { version: compiled.source.version }),
       styles: lists.styles,
     },
-    runtime: { ...runtime, styles: { ...styles, files: lists.files } },
+    runtime: {
+      ...runtime,
+      packages: withPackages(runtime.packages, own.found),
+      styles: { ...styles, files: lists.files },
+    },
     components: [...kept, ...entries.filter((entry) => !had.has(entry.name))],
   };
 }
@@ -379,7 +384,8 @@ export async function compileKit(
   const raw = recordOf(files.kitJson);
   const kitFolder = kitFolderOf(files, project);
   const styles = strings(recordOf(raw.source).styles);
-  const calls = projectProviderCalls(deps.projectFiles(project), project, fresh.source.package);
+  const disk = deps.projectFiles(project);
+  const calls = projectProviderCalls(disk, project, fresh.source.package);
   // Always every example, in the kit's order, so generated ids stay the same between runs.
   const runOn = (sheets: string[]): Promise<ReferenceRun> =>
     deps.reference === undefined
@@ -427,7 +433,8 @@ export async function compileKit(
       : namedRecord(compiled, chosen, referenced.record, kitRecord);
   // With nothing of the package's kept, the sheets its code wrote leave with its record.
   const ownSheet = record === undefined ? undefined : referenced.written;
-  const own = { written: ownSheet !== undefined, base };
+  const found = carriedPackages(compiled.files, (name) => disk.packageVersion(name));
+  const own = { written: ownSheet !== undefined, base, found };
   const next = nextKitJson(raw, compiled, entries, kitFolder, stale, own);
   // A kit with no component is no kit yet (the contract wants one): its entry waits for the first.
   const hasComponents = Array.isArray(next.components) && next.components.length > 0;
