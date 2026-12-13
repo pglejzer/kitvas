@@ -57,6 +57,23 @@ test('skills: size, name and a "Use when" description', () => {
   assert.deepEqual(problems, []);
 });
 
+test('skills: a find for new files prunes .kitvas, node_modules and .git instead of filtering them', () => {
+  const problems: string[] = [];
+  for (const path of skills) {
+    for (const line of read(path).split(/\r?\n/)) {
+      if (!/find \./.test(line) || !line.includes('-newermt')) continue;
+      if (line.includes('-not -path')) {
+        problems.push(`${path} filters with -not -path, which still walks every file`);
+      }
+      const pruned = ['./.kitvas', './node_modules', './.git'].every((dir) => line.includes(dir));
+      if (!line.includes('-prune') || !pruned) {
+        problems.push(`${path} must -prune ./.kitvas, ./node_modules and ./.git`);
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
+
 test('the root skill is listed in the manifest, or an installed plugin never loads /kitvas', () => {
   if (!existsSync(join(PLUGIN_ROOT, 'SKILL.md'))) return;
   // An installed plugin reads skills from skills/ and from the manifest's paths only; "./" adds the
