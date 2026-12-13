@@ -60,9 +60,13 @@ export const ADDED = {
     '5xl': '48px',
     '6xl': '64px',
     '7xl': '80px',
+    '8xl': '96px',
+    '9xl': '128px',
   },
   'font-weight': { heavy: '700' },
   'line-height': { display: '1.05' },
+  motion: { reveal: '720ms', drift: '1400ms' },
+  ease: { emphasis: 'cubic-bezier(0.16, 1, 0.3, 1)', 'in-out': 'cubic-bezier(0.65, 0, 0.35, 1)' },
   size: {
     controlMd: '36px',
     controlLg: '44px',
@@ -82,6 +86,7 @@ const SCALE_TYPES = {
   'font-weight': 'fontWeight',
   'line-height': 'number',
   motion: 'duration',
+  ease: 'cubicBezier',
   size: 'dimension',
 } as const;
 
@@ -110,6 +115,11 @@ function measure(text: string, unit: 'px' | 'ms'): unknown {
 function scaleValue(type: (typeof SCALE_TYPES)[keyof typeof SCALE_TYPES], text: string): unknown {
   if (type === 'dimension') return measure(text, 'px');
   if (type === 'duration') return measure(text, 'ms');
+  if (type === 'cubicBezier') {
+    const points = /^cubic-bezier\(([^)]*)\)$/.exec(text)?.[1]?.split(',').map(Number) ?? [];
+    if (points.length !== 4) throw new Error(`not a cubic-bezier: ${text}`);
+    return points;
+  }
   if (type === 'fontFamily') {
     return text.split(',').map((part) => part.trim().replace(/^"|"$/g, ''));
   }

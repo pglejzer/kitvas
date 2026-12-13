@@ -1,0 +1,26 @@
+// A block of code in mono, wrapping, with a 2 px line at its start and an optional copy button.
+.kit-code-block {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kit-space-8);
+  min-width: 0;
+  padding: var(--kit-space-8) var(--kit-space-12);
+  border-left: 2px solid var(--kit-color-line-strong);
+  color: var(--kit-color-ink);
+
+  &__pre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--kit-font-mono);
+    font-size: var(--kit-font-size-md);
+    line-height: var(--kit-line-height-normal);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__copy {
+    flex: none;
+  }
+}

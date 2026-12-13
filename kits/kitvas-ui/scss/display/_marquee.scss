@@ -1,0 +1,52 @@
+// A strip that loops its content sideways: two equal copies in one track, edges faded by a mask.
+// The track pauses under the pointer, on focus inside and by the button; under reduced motion the
+// shared rule stops it and the button goes.
+.kit-marquee {
+  display: flex;
+  align-items: center;
+  gap: var(--kit-space-8);
+  --_fade: var(--kit-space-64);
+
+  &__view {
+    flex: 1;
+    min-width: 0;
+    overflow: clip;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--kit-color-ink) var(--_fade),
+      var(--kit-color-ink) calc(100% - var(--_fade)),
+      transparent
+    );
+  }
+
+  &__track {
+    display: flex;
+    width: max-content;
+    animation: kit-marquee 40s linear infinite;
+  }
+
+  &__copy {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--kit-space-24);
+    padding-inline-end: var(--kit-space-24);
+  }
+
+  &--paused &__track,
+  &:hover &__track,
+  &:focus-within &__track {
+    animation-play-state: paused;
+  }
+
+  &__toggle {
+    flex: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__toggle {
+      display: none;
+    }
+  }
+}

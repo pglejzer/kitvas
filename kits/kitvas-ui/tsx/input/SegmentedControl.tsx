@@ -9,8 +9,10 @@ export type SegmentedControlProps = Omit<
   ComponentPropsWithRef<'fieldset'>,
   'onChange' | 'defaultValue' | 'value' | 'children'
 > & {
-  /** The group's name for assistive technology; it is not drawn. */
+  /** The group's name for assistive technology; drawn above the track when `hideLabel` is false. */
   label: string;
+  /** `false` draws the label above the track. */
+  hideLabel?: boolean;
   options: SegmentedOption[];
   value?: string | undefined;
   defaultValue?: string | undefined;
@@ -21,10 +23,12 @@ export type SegmentedControlProps = Omit<
 
 /**
  * One of several, as a fieldset of native radio inputs: one tab stop, the arrow keys move the
- * choice, and a form reads it. The legend is hidden to the eye; the segments carry their own text.
+ * choice, and a form reads it. The legend is hidden to the eye; with `hideLabel` false the same
+ * text is drawn above the track as a field label.
  */
 export function SegmentedControl({
   label,
+  hideLabel = true,
   options,
   value,
   defaultValue,
@@ -34,7 +38,7 @@ export function SegmentedControl({
   ...rest
 }: SegmentedControlProps) {
   const name = useId();
-  return (
+  const track = (
     <fieldset
       {...rest}
       className={cx('kit-segmented', size !== 'sm' && `kit-segmented--${size}`, className)}
@@ -58,5 +62,15 @@ export function SegmentedControl({
         </label>
       ))}
     </fieldset>
+  );
+  return hideLabel ? (
+    track
+  ) : (
+    <div className="kit-field">
+      <span className="kit-field__label" aria-hidden="true">
+        {label}
+      </span>
+      {track}
+    </div>
   );
 }

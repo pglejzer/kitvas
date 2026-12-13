@@ -23,4 +23,16 @@
     margin-left: var(--kit-space-4);
     vertical-align: -1px;
   }
+
+  // The trailing icon slides a few px right on hover and focus, transform only.
+  @media (prefers-reduced-motion: no-preference) {
+    &__trailing {
+      transition: transform var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    &--trailing:hover &__trailing,
+    &--trailing:focus-visible &__trailing {
+      transform: translateX(var(--kit-space-4));
+    }
+  }
 }

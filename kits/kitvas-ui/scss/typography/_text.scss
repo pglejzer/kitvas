@@ -90,6 +90,41 @@
   font-size: var(--kit-font-size-5xl);
 }
 
+.kit-text--6xl,
+.kit-heading--6xl {
+  font-size: var(--kit-font-size-6xl);
+}
+
+.kit-text--7xl,
+.kit-heading--7xl {
+  font-size: var(--kit-font-size-7xl);
+}
+
+.kit-text--8xl,
+.kit-heading--8xl {
+  font-size: var(--kit-font-size-8xl);
+}
+
+.kit-text--9xl,
+.kit-heading--9xl {
+  font-size: var(--kit-font-size-9xl);
+}
+
+// The display sizes sit tighter: the display line height and a small negative tracking.
+.kit-text--5xl,
+.kit-heading--5xl,
+.kit-text--6xl,
+.kit-heading--6xl,
+.kit-text--7xl,
+.kit-heading--7xl,
+.kit-text--8xl,
+.kit-heading--8xl,
+.kit-text--9xl,
+.kit-heading--9xl {
+  line-height: var(--kit-line-height-display);
+  letter-spacing: -0.02em;
+}
+
 // A key of a shortcut: a quiet box, `inkMid` text, which reads on every step of fill.
 .kit-kbd {
   padding: 0 var(--kit-space-4);

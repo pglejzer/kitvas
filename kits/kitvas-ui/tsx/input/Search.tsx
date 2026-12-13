@@ -3,18 +3,30 @@ import { cx } from '../core/cx.ts';
 import { Icon } from '../display/Icon.tsx';
 
 export type SearchProps = Omit<ComponentPropsWithRef<'input'>, 'type' | 'size'> & {
-  /** The accessible name. It is hidden to the eye; the placeholder is the visible hint. */
+  /** The accessible name. Hidden to the eye unless `hideLabel` is false. */
   label: string;
+  /** `false` draws the label above the field. */
+  hideLabel?: boolean;
   /** The control height: 28, 36 or 44 px. */
   size?: 'sm' | 'md' | 'lg';
 };
 
-export function Search({ label, size = 'sm', id, className, ...rest }: SearchProps) {
+export function Search({
+  label,
+  hideLabel = true,
+  size = 'sm',
+  id,
+  className,
+  ...rest
+}: SearchProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   return (
     <div className={cx('kit-field', className)}>
-      <label className="kit-visually-hidden" htmlFor={inputId}>
+      <label
+        className={cx('kit-field__label', hideLabel && 'kit-visually-hidden')}
+        htmlFor={inputId}
+      >
         {label}
       </label>
       <div className="kit-field__search">

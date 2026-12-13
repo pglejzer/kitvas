@@ -49,6 +49,10 @@
     font-size: var(--kit-font-size-lg);
   }
 
+  &--pill {
+    border-radius: var(--kit-radius-full);
+  }
+
   // Tones: `--_fill` and `--_on` for a solid button; `--_soft` is the fill of the others, `--_rest`
   // the text of an outline button on the ground and `--_plain` that of a plain one. `--_ring` is
   // the tone's edge, `--_ring-solid` the edge of a solid button, which lies on its fill.

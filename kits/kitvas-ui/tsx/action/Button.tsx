@@ -6,6 +6,8 @@ type Look = {
   /** The control height: 28, 36 or 44 px. */
   size?: 'sm' | 'md' | 'lg';
   tone?: 'neutral' | 'accent' | 'danger';
+  /** `pill` makes the radius full. */
+  shape?: 'pill';
   children: ReactNode;
 };
 
@@ -19,6 +21,7 @@ const classes = (
   variant: Look['variant'] = 'solid',
   size: Look['size'] = 'sm',
   tone: Look['tone'] = 'neutral',
+  shape?: Look['shape'],
   className?: string,
 ): string =>
   cx(
@@ -26,12 +29,13 @@ const classes = (
     `kit-button--${variant}`,
     `kit-button--${tone}`,
     size !== 'sm' && `kit-button--${size}`,
+    shape && `kit-button--${shape}`,
     className,
   );
 
 export function Button(props: ButtonProps) {
   if (props.href !== undefined) {
-    const { variant, size, tone, className, children, href, disabled, ...rest } = props;
+    const { variant, size, tone, shape, className, children, href, disabled, ...rest } = props;
     return (
       <a
         {...rest}
@@ -39,15 +43,15 @@ export function Button(props: ButtonProps) {
         role={disabled ? 'link' : rest.role}
         aria-disabled={disabled ? true : undefined}
         tabIndex={disabled ? -1 : rest.tabIndex}
-        className={classes(variant, size, tone, className)}
+        className={classes(variant, size, tone, shape, className)}
       >
         {children}
       </a>
     );
   }
-  const { variant, size, tone, type = 'button', className, children, ...rest } = props;
+  const { variant, size, tone, shape, type = 'button', className, children, ...rest } = props;
   return (
-    <button {...rest} type={type} className={classes(variant, size, tone, className)}>
+    <button {...rest} type={type} className={classes(variant, size, tone, shape, className)}>
       {children}
     </button>
   );

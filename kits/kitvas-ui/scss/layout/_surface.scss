@@ -25,6 +25,27 @@
   &--island {
     box-shadow: var(--_shadow-island);
   }
+
+  // The whole card is one link: ink text, no underline, an edge that comes on hover.
+  &--link {
+    display: block;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+    text-decoration: none;
+
+    &:hover,
+    &:active {
+      border-color: var(--kit-color-line-strong);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    * {
+      text-decoration: none;
+    }
+  }
 }
 
 // A panel on the page: ground `panel`, a large radius and the island's shadow.
@@ -141,7 +162,10 @@
 // everything inside reads them. The focus colour is set too: it is the accent's alias and was
 // computed on the page. The steps of fill are declared again here, as a step inherited from an
 // outer surface was computed with the outer colours.
-.kit-inverse {
+// `dark` stays dark in both themes: it takes the inverse colours in the light themes only, and the
+// page's own in the dark ones (no ancestor carries a dark theme attribute).
+.kit-inverse:not(.kit-inverse--dark),
+.kit-inverse--dark:not([data-opt-theme^="dark"] *) {
   --kit-color-canvas: var(--kit-inverse-canvas);
   --kit-color-ink: var(--kit-inverse-ink);
   --kit-color-ink-mid: var(--kit-inverse-ink-mid);
@@ -157,7 +181,9 @@
   --kit-color-focus: var(--kit-inverse-accent);
   --_quiet: var(--kit-color-raised);
   --_quiet-strong: var(--kit-color-pressed);
+}
 
+.kit-inverse {
   padding: var(--_pad, var(--kit-space-16));
   background: var(--kit-color-canvas);
   color: var(--kit-color-ink);

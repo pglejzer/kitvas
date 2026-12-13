@@ -63,6 +63,14 @@ const COMPONENTS = [
   'Table',
   'Progress',
   'EmptyState',
+  'Price',
+  'List',
+  'Marquee',
+  'Reveal',
+  'RevealText',
+  'Gallery',
+  'Disclosure',
+  'CodeBlock',
 ];
 
 const THEMES = [
@@ -76,9 +84,9 @@ const THEMES = [
   'dark-rose',
 ];
 
-test('the kitvas UI kit is valid and has its 47 components', () => {
+test('the kitvas UI kit is valid and has its 55 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 47);
+  assert.equal(COMPONENTS.length, 55);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -289,6 +297,24 @@ test('Button takes href and the catalog shows it in an example', () => {
   );
 });
 
+test('Card takes href and the catalog shows it in an example', () => {
+  assert.ok(propOf('Card', 'href'), 'Card lists href');
+  assert.ok(
+    component('Card').examples.some((example) => /<Card\b[^>]*\bhref=/.test(example.code)),
+    'a Card example uses href',
+  );
+});
+
+test('Search and SegmentedControl take hideLabel, true by default, with an example', () => {
+  for (const name of ['Search', 'SegmentedControl']) {
+    assert.equal(propOf(name, 'hideLabel')?.default, true, `${name} lists hideLabel, default true`);
+    assert.ok(
+      component(name).examples.some((example) => /\bhideLabel=\{false\}/.test(example.code)),
+      `a ${name} example uses hideLabel={false}`,
+    );
+  }
+});
+
 test('a Menu item takes href and the catalog says so, with an example', () => {
   const items = propOf('Menu', 'items');
   assert.match(items?.description ?? '', /\bhref\b/);
@@ -314,6 +340,122 @@ test('Alert takes live, true by default, and live={false} is the static callout'
   assert.ok(
     component('Alert').examples.some((example) => /live=\{false\}/.test(example.code)),
     'an Alert example uses live={false}',
+  );
+});
+
+test('Reveal and RevealText share one scroll helper that leaves content visible until a scroll and does nothing under reduced motion', () => {
+  const helper = read('tsx', 'core', 'reveal.ts');
+  assert.match(helper, /prefers-reduced-motion: reduce/);
+  assert.match(helper, /addEventListener\('scroll', onScroll, \{ passive: true, once: true \}\)/);
+  assert.match(helper, /kit-reveal--waiting/);
+  assert.match(helper, /kit-reveal--in/);
+  for (const name of ['Reveal', 'RevealText']) {
+    assert.match(read('tsx', 'display', `${name}.tsx`), /useRevealOnScroll\(ref\)/);
+  }
+  assert.equal(propOf('Reveal', 'effect')?.default, 'rise');
+  assert.equal(propOf('RevealText', 'by')?.default, 'word');
+  const sheet = read('scss', 'display', '_reveal.scss');
+  assert.match(sheet, /kit-reveal--waiting/);
+  assert.doesNotMatch(sheet, /transition/);
+});
+
+test('Gallery names its slides and its controls, and starts paused under reduced motion', () => {
+  const source = read('tsx', 'display', 'Gallery.tsx');
+  assert.match(source, /aria-roledescription="carousel"/);
+  assert.match(source, /aria-roledescription="slide"/);
+  assert.match(source, /`\$\{index \+ 1\} of \$\{count\}`/);
+  for (const name of ['Previous slide', 'Next slide', 'Show slide', 'Pause', 'Play']) {
+    assert.ok(source.includes(name), `no "${name}" name`);
+  }
+  assert.match(source, /if \(reduced\(\)\) setPlaying\(false\)/);
+  assert.equal(propOf('Gallery', 'seconds')?.default, 5);
+  assert.match(read('scss', 'display', '_gallery.scss'), /scroll-snap-type: x mandatory/);
+});
+
+test('Marquee draws its content twice, hides and inerts the second copy, and names its button', () => {
+  const source = read('tsx', 'display', 'Marquee.tsx');
+  assert.equal(source.match(/\{children\}/g)?.length, 2);
+  assert.match(source, /aria-hidden="true" inert/);
+  assert.match(source, /`Pause \$\{label\}`/);
+  assert.match(source, /`Play \$\{label\}`/);
+  assert.equal(propOf('Marquee', 'seconds')?.default, 40);
+  assert.match(read('scss', 'display', '_marquee.scss'), /prefers-reduced-motion: reduce/);
+});
+
+test('Text and Heading reach 9xl, and the display sizes take the display line height and a tighter tracking', () => {
+  const sizes = ['6xl', '7xl', '8xl', '9xl'];
+  for (const name of ['Text', 'Heading']) {
+    const values = propOf(name, 'size')?.values ?? [];
+    for (const size of sizes) {
+      assert.ok(values.includes(size), `${name} lists ${size}`);
+      assert.ok(read('tsx', 'typography', `${name}.tsx`).includes(`'${size}'`));
+    }
+  }
+  const sheet = read('scss', 'typography', '_text.scss');
+  for (const size of sizes) assert.match(sheet, new RegExp(`--kit-font-size-${size}`));
+  assert.match(sheet, /line-height: var\(--kit-line-height-display\);\s*letter-spacing: -/);
+});
+
+test('Button takes a pill shape for the button and the link form, with a full radius', () => {
+  assert.deepEqual(propOf('Button', 'shape')?.values, ['pill']);
+  const source = read('tsx', 'action', 'Button.tsx');
+  assert.equal(source.match(/classes\(variant, size, tone, shape, className\)/g)?.length, 2);
+  assert.match(
+    read('scss', 'action', '_button.scss'),
+    /&--pill \{\s*border-radius: var\(--kit-radius-full\)/,
+  );
+});
+
+test('a trailing Link icon is hidden, kept with the last word, and slides only without reduced motion', () => {
+  assert.deepEqual(propOf('Link', 'trailing')?.values, ['arrow', 'chevron']);
+  const source = read('tsx', 'action', 'Link.tsx');
+  assert.match(source, /external\?: false;\s*[\s\S]*trailing: 'arrow' \| 'chevron'/);
+  assert.match(source, /'arrow-right' : 'chevron-right'/);
+  const sheet = read('scss', 'action', '_link.scss');
+  assert.match(sheet, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*translateX/);
+  assert.doesNotMatch(sheet.replace(/@media[\s\S]*$/, ''), /translateX/);
+});
+
+test('Inverse stays dark in both themes with scheme dark, keyed on the dark theme attribute', () => {
+  assert.equal(propOf('Inverse', 'scheme')?.default, 'flip');
+  assert.deepEqual(propOf('Inverse', 'scheme')?.values, ['flip', 'dark']);
+  assert.match(read('tsx', 'layout', 'Inverse.tsx'), /kit-inverse--dark/);
+  assert.match(
+    read('scss', 'layout', '_surface.scss'),
+    /\.kit-inverse--dark:not\(\[data-opt-theme\^="dark"\] \*\)/,
+  );
+});
+
+test('RevealText keeps the characters of a word in one unbreakable wrapper and can play on load', () => {
+  assert.equal(propOf('RevealText', 'on')?.default, 'scroll');
+  assert.deepEqual(propOf('RevealText', 'on')?.values, ['scroll', 'load']);
+  assert.match(read('tsx', 'display', 'RevealText.tsx'), /kit-reveal-text__word/);
+  // What played on load is never hidden again by the first scroll.
+  assert.match(read('tsx', 'core', 'reveal.ts'), /classList\.contains\('kit-reveal--in'\)/);
+  assert.match(
+    read('scss', 'display', '_reveal.scss'),
+    /&__word \{\s*display: inline-block;\s*white-space: nowrap;/,
+  );
+});
+
+test('Disclosure is a native details with a plus that turns only without reduced motion, and CodeBlock copies on request', () => {
+  const disclosure = read('tsx', 'display', 'Disclosure.tsx');
+  assert.match(disclosure, /<details \{\.\.\.rest\}/);
+  assert.match(disclosure, /<summary/);
+  assert.match(disclosure, /name="plus"/);
+  const sheet = read('scss', 'display', '_disclosure.scss');
+  assert.match(sheet, /& \+ & \{\s*border-top: 1px solid var\(--kit-color-line\)/);
+  assert.match(sheet, /mixins\.focus-ring/);
+  assert.match(sheet, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*rotate: 45deg/);
+  const code = read('tsx', 'display', 'CodeBlock.tsx');
+  assert.match(code, /navigator\.clipboard\.writeText\(code\)/);
+  assert.match(code, /copyLabel \? \(/);
+  assert.match(code, /'check' : 'copy'/);
+  assert.match(code, /role="status"/);
+  assert.match(code, /'Copied'/);
+  assert.match(
+    read('scss', 'display', '_code-block.scss'),
+    /border-left: 2px solid var\(--kit-color-line-strong\)/,
   );
 });
 

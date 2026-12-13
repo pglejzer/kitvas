@@ -99,6 +99,12 @@
           "description": "accent paints the solid and soft variants with the accent, danger with the fix colour."
         },
         {
+          "name": "shape",
+          "type": "enum",
+          "values": ["pill"],
+          "description": "pill gives the button a full radius, for a page's main action."
+        },
+        {
           "name": "type",
           "type": "enum",
           "values": ["button", "submit", "reset"],
@@ -358,6 +364,12 @@
           "description": "Opens in a new tab, adds an icon and a hidden note."
         },
         {
+          "name": "trailing",
+          "type": "enum",
+          "values": ["arrow", "chevron"],
+          "description": "An arrow or chevron icon after the text that slides right on hover and focus. Not with external."
+        },
+        {
           "name": "children",
           "type": "node",
           "required": true
@@ -372,6 +384,11 @@
         {
           "title": "Another site",
           "code": "<Link href=\"https://example.com\" external>Documentation</Link>",
+          "imports": ["Link"]
+        },
+        {
+          "title": "With an arrow",
+          "code": "<Link href=\"/docs\" trailing=\"arrow\">Read the docs</Link>",
           "imports": ["Link"]
         }
       ],
@@ -399,9 +416,24 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["xs", "sm", "label", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl"],
+          "values": [
+            "xs",
+            "sm",
+            "label",
+            "md",
+            "lg",
+            "xl",
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "7xl",
+            "8xl",
+            "9xl"
+          ],
           "default": "md",
-          "description": "A step of the font size scale. md (13 px) is for labels and the short lines of an interface; running text of three lines or more takes lg (15 px)."
+          "description": "A step of the font size scale. md (13 px) is for labels and the short lines of an interface; running text of three lines or more takes lg (15 px). 5xl and up (48 to 128 px) are display sizes with a tight line height."
         },
         {
           "name": "tone",
@@ -460,8 +492,23 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["xs", "sm", "label", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl"],
-          "description": "Defaults to the size that matches the level: 3xl, 2xl, xl, lg."
+          "values": [
+            "xs",
+            "sm",
+            "label",
+            "md",
+            "lg",
+            "xl",
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "7xl",
+            "8xl",
+            "9xl"
+          ],
+          "description": "Defaults to the size that matches the level: 3xl, 2xl, xl, lg. 5xl and up (48 to 128 px) are display sizes with a tight line height."
         },
         {
           "name": "children",
@@ -676,6 +723,11 @@
           "default": "div"
         },
         {
+          "name": "href",
+          "type": "string",
+          "description": "With it the whole card is one link and as is ignored."
+        },
+        {
           "name": "padding",
           "type": "enum",
           "values": ["none", "md", "lg"],
@@ -705,6 +757,11 @@
           "title": "Lifted, with a form",
           "code": "<Card elevation=\"low\" padding=\"lg\"><Input label=\"Email\" type=\"email\" /></Card>",
           "imports": ["Card", "Input"]
+        },
+        {
+          "title": "A card that is one link",
+          "code": "<Card href=\"/kits/material\"><Text>Material</Text></Card>",
+          "imports": ["Card", "Text"]
         }
       ]
     },
@@ -960,6 +1017,13 @@
           "description": "A step of the space scale, in px."
         },
         {
+          "name": "scheme",
+          "type": "enum",
+          "values": ["flip", "dark"],
+          "default": "flip",
+          "description": "flip takes the other theme's colours. dark stays dark in every theme: a dark band on a light page that does not turn light in the dark theme."
+        },
+        {
           "name": "children",
           "type": "node",
           "required": true
@@ -975,6 +1039,11 @@
           "title": "A callout",
           "code": "<Inverse><Text>Everything inside reads the inverted colours.</Text></Inverse>",
           "imports": ["Inverse", "Text"]
+        },
+        {
+          "title": "Dark in both themes",
+          "code": "<Inverse scheme=\"dark\" padding=\"48\"><Heading level={2}>Install it</Heading></Inverse>",
+          "imports": ["Inverse", "Heading"]
         }
       ],
       "a11y": ["Inverse paints only the colours; add padding with a Stack or a className."]
@@ -1185,7 +1254,13 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The accessible name, hidden to the eye."
+          "description": "The accessible name, hidden to the eye; drawn above the field when hideLabel is false."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": true,
+          "description": "Hides the label to the eye."
         },
         {
           "name": "size",
@@ -1227,6 +1302,11 @@
         {
           "title": "Large, with a start value",
           "code": "<Search label=\"Search the docs\" size=\"lg\" defaultValue=\"invoices\" />",
+          "imports": ["Search"]
+        },
+        {
+          "title": "With its label drawn",
+          "code": "<Search label=\"Search kits\" hideLabel={false} placeholder=\"Search kits\" />",
           "imports": ["Search"]
         }
       ],
@@ -1758,7 +1838,13 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The group's name for assistive technology; it is not drawn."
+          "description": "The group's name for assistive technology; drawn above the track when hideLabel is false."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": true,
+          "description": "Hides the label to the eye."
         },
         {
           "name": "options",
@@ -1807,6 +1893,11 @@
         {
           "title": "Device, with icons",
           "code": "<SegmentedControl label=\"Device\" size=\"md\" defaultValue=\"phone\" options={[{ value: 'phone', label: 'Phone', icon: 'phone' }, { value: 'laptop', label: 'Laptop', icon: 'laptop' }]} />",
+          "imports": ["SegmentedControl"]
+        },
+        {
+          "title": "With its label drawn",
+          "code": "<SegmentedControl label=\"Billing\" hideLabel={false} defaultValue=\"month\" options={[{ value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }]} />",
           "imports": ["SegmentedControl"]
         }
       ],
@@ -2780,6 +2871,337 @@
         }
       ],
       "a11y": ["Do not rely on colour alone; the text must say the status."]
+    },
+    {
+      "name": "Price",
+      "category": "display",
+      "description": "An amount in large figures with its period beside it on the same baseline.",
+      "import": {
+        "from": "@kit",
+        "name": "Price"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "amount",
+          "type": "string",
+          "required": true,
+          "description": "The figure with its currency, e.g. 10 USD."
+        },
+        {
+          "name": "period",
+          "type": "string",
+          "description": "What the amount covers, e.g. a month."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg", "xl"],
+          "default": "md",
+          "description": "The amount's size: 3xl, 4xl or 5xl."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A monthly price",
+          "code": "<Price amount=\"10 USD\" period=\"a month\" />",
+          "imports": ["Price"]
+        },
+        {
+          "title": "Large, without a period",
+          "code": "<Price amount=\"Free\" size=\"xl\" />",
+          "imports": ["Price"]
+        }
+      ]
+    },
+    {
+      "name": "List",
+      "category": "display",
+      "description": "A list of short points, each with a neutral marker and its text wrapping beside it.",
+      "import": {
+        "from": "@kit",
+        "name": "List"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Array of nodes, one list item each."
+        },
+        {
+          "name": "marker",
+          "type": "enum",
+          "values": ["dot", "check"],
+          "default": "dot",
+          "description": "A small dot or the check icon."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Plain points",
+          "code": "<List items={['Every kit', 'Local, no account']} />",
+          "imports": ["List"]
+        },
+        {
+          "title": "With checks",
+          "code": "<List marker=\"check\" items={['Ready kits', 'Updates', 'Templates']} />",
+          "imports": ["List"]
+        }
+      ]
+    },
+    {
+      "name": "Gallery",
+      "category": "display",
+      "description": "A row of slides that snap into place, one wide with its neighbours peeking at the sides, with arrows, one dot per slide and a play button. It advances by itself, and stops under the pointer, on focus, once paused and when the person asks for reduced motion.",
+      "import": {
+        "from": "@kit",
+        "name": "Gallery"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "One child per slide."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the gallery shows, e.g. Screens. Names the region and the play button."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "default": 5,
+          "description": "Seconds each slide stays before the next one comes."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Three screens",
+          "code": "<Gallery label=\"Screens\"><Card>Start page</Card><Card>Editor</Card><Card>Kit page</Card></Gallery>",
+          "imports": ["Gallery", "Card"]
+        },
+        {
+          "title": "A slower change",
+          "code": "<Gallery label=\"Quotes\" seconds={9}><Text>Fast</Text><Text>Local</Text></Gallery>",
+          "imports": ["Gallery", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "Disclosure",
+      "category": "display",
+      "description": "One question row: a summary with a plus icon at the end that turns when the row is open, and the answer under it. Rows stacked in one surface are split by a line between them.",
+      "import": {
+        "from": "@kit",
+        "name": "Disclosure"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "summary",
+          "type": "node",
+          "required": true,
+          "description": "The question."
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "description": "Starts the row open."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "description": "The answer."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Questions in one surface",
+          "code": "<Card><Disclosure summary=\"Is it free?\">Yes, and local.</Disclosure><Disclosure summary=\"Does it need an account?\">No.</Disclosure></Card>",
+          "imports": ["Disclosure", "Card"]
+        },
+        {
+          "title": "Open at first",
+          "code": "<Disclosure summary=\"What is a kit?\" open><Text>A design system described for kitvas.</Text></Disclosure>",
+          "imports": ["Disclosure", "Text"]
+        }
+      ],
+      "a11y": ["The row is a native details element: the summary opens it from the keyboard."]
+    },
+    {
+      "name": "CodeBlock",
+      "category": "display",
+      "description": "A block of code in mono that wraps, with a 2 px line at its start and an optional button that copies it.",
+      "import": {
+        "from": "@kit",
+        "name": "CodeBlock"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true,
+          "description": "The code to show."
+        },
+        {
+          "name": "copyLabel",
+          "type": "string",
+          "description": "Adds a button with this accessible name that copies the code and shows a check for about 2 seconds. Without it there is no button."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A command with a copy button",
+          "code": "<CodeBlock code=\"npm install\" copyLabel=\"Copy the command\" />",
+          "imports": ["CodeBlock"]
+        },
+        {
+          "title": "Plain code",
+          "code": "<CodeBlock code={'const total = 2 + 3;'} />",
+          "imports": ["CodeBlock"]
+        }
+      ]
+    },
+    {
+      "name": "Reveal",
+      "category": "display",
+      "description": "Shows its content as it is, and plays an entrance when it scrolls into view. Nothing is hidden until a person scrolls, so a page shot without scrolling is whole; under reduced motion it never moves.",
+      "import": {
+        "from": "@kit",
+        "name": "Reveal"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        },
+        {
+          "name": "effect",
+          "type": "enum",
+          "values": ["rise", "fade", "scale"],
+          "default": "rise",
+          "description": "How the content comes in."
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "default": 0,
+          "description": "Milliseconds to wait before the entrance starts."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A card that rises in",
+          "code": "<Reveal><Card>Ready kits</Card></Reveal>",
+          "imports": ["Reveal", "Card"]
+        },
+        {
+          "title": "A later fade",
+          "code": "<Reveal effect=\"fade\" delay={200}><Text>Local, no account</Text></Reveal>",
+          "imports": ["Reveal", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "RevealText",
+      "category": "display",
+      "description": "Inline text that rises in piece by piece, each word or character after the one before, when it scrolls into view. A screen reader reads the text once; it is shown whole until a person scrolls.",
+      "import": {
+        "from": "@kit",
+        "name": "RevealText"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "text",
+          "type": "string",
+          "required": true,
+          "description": "The text to show."
+        },
+        {
+          "name": "by",
+          "type": "enum",
+          "values": ["char", "word"],
+          "default": "word",
+          "description": "The piece that rises in."
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "default": 0,
+          "description": "Milliseconds to wait before the first piece starts."
+        },
+        {
+          "name": "on",
+          "type": "enum",
+          "values": ["scroll", "load"],
+          "default": "scroll",
+          "description": "scroll plays when the text scrolls into view; load plays once when it mounts, for a heading in the first screen."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A heading by word",
+          "code": "<Heading level={1}><RevealText text=\"Prototypes in your own design system\" /></Heading>",
+          "imports": ["RevealText", "Heading"]
+        },
+        {
+          "title": "By character",
+          "code": "<Text><RevealText text=\"Local and free\" by=\"char\" /></Text>",
+          "imports": ["RevealText", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "Marquee",
+      "category": "display",
+      "description": "A strip that loops its content sideways, with faded edges and a button to pause it. It pauses under the pointer and on focus, and stands still when the person asks for reduced motion.",
+      "import": {
+        "from": "@kit",
+        "name": "Marquee"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "One copy of the content; the kit draws it twice."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What moves, e.g. Design systems. Names the region and the pause button."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "default": 40,
+          "description": "Seconds for one loop."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A row of names",
+          "code": "<Marquee label=\"Design systems\"><Text>Material</Text><Text>Carbon</Text><Text>Polaris</Text></Marquee>",
+          "imports": ["Marquee", "Text"]
+        },
+        {
+          "title": "A slower loop",
+          "code": "<Marquee label=\"Kits\" seconds={80}><Pill>Light</Pill><Pill>Dark</Pill></Marquee>",
+          "imports": ["Marquee", "Pill"]
+        }
+      ]
     },
     {
       "name": "Chip",

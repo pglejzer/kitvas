@@ -22,6 +22,11 @@
     @include mixins.disabled;
   }
 
+  // Under a drawn label, in a field column: the track keeps its own width.
+  .kit-field > & {
+    align-self: flex-start;
+  }
+
   &--md {
     --_control: var(--kit-size-control-md);
   }

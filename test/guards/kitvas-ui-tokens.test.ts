@@ -143,11 +143,13 @@ test("the kit's icons are the studio's, then its product icons, each drawn once"
   assert.equal(new Set(names).size, names.length);
 });
 
-test('the kit grows its scales for display pages: 64 and 80 px text, weight 700, line height 1.05, radii 24 and 40, spaces 128 and 160, a 56 px control', () => {
+test('the kit grows its scales for display pages: 64, 80, 96 and 128 px text, weight 700, line height 1.05, radii 24 and 40, spaces 128 and 160, a 56 px control', () => {
   const tokens = themeTokens('light');
   const px = (value: number) => ({ value, unit: 'px' });
   assert.deepEqual(tokens.get('fontSize.6xl'), px(64));
   assert.deepEqual(tokens.get('fontSize.7xl'), px(80));
+  assert.deepEqual(tokens.get('fontSize.8xl'), px(96));
+  assert.deepEqual(tokens.get('fontSize.9xl'), px(128));
   assert.equal(tokens.get('fontWeight.heavy'), 700);
   assert.equal(tokens.get('lineHeight.display'), 1.05);
   assert.deepEqual(tokens.get('radius.xl'), px(24));
@@ -155,6 +157,15 @@ test('the kit grows its scales for display pages: 64 and 80 px text, weight 700,
   assert.deepEqual(tokens.get('space.128'), px(128));
   assert.deepEqual(tokens.get('space.160'), px(160));
   assert.deepEqual(tokens.get('size.controlXl'), px(56));
+});
+
+test('the kit grows its motion: reveal and drift durations and three easings as cubicBezier tokens', () => {
+  const tokens = themeTokens('light');
+  assert.deepEqual(tokens.get('motion.reveal'), { value: 720, unit: 'ms' });
+  assert.deepEqual(tokens.get('motion.drift'), { value: 1400, unit: 'ms' });
+  assert.deepEqual(tokens.get('ease.out'), [0.2, 0.7, 0.2, 1]);
+  assert.deepEqual(tokens.get('ease.emphasis'), [0.16, 1, 0.3, 1]);
+  assert.deepEqual(tokens.get('ease.inOut'), [0.65, 0, 0.35, 1]);
 });
 
 test("the studio's elevation is a public shadow token, light in the base and dark in every dark theme, without the ring layer", () => {

@@ -1,0 +1,38 @@
+// A list of short points: a neutral marker and the text beside it, wrapping under itself.
+.kit-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-8);
+  margin: 0;
+  padding: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-lg);
+  list-style: none;
+
+  &__item {
+    display: flex;
+    gap: var(--kit-space-8);
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  &__text {
+    min-width: 0;
+  }
+
+  &__mark {
+    flex: none;
+  }
+
+  &--dot &__mark {
+    width: var(--kit-space-4);
+    height: var(--kit-space-4);
+    border-radius: var(--kit-radius-full);
+    background: var(--kit-color-ink);
+  }
+
+  &--check &__mark {
+    align-self: center;
+  }
+}
