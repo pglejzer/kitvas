@@ -381,7 +381,7 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
   const board = onBoard?.board;
   const carry = onBoard?.carry;
   // Compare lays one side over the other (plan 31, `../canvas/overlay.ts`).
-  if (page.compare) mountCompare(main, canvas);
+  if (page.compare) mountCompare(main);
   if (page.compare) {
     mountMarksToggle(main, (on) => {
       page.marksOn = on;
