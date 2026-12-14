@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { UX_USES_RULES } from '../../../src/checks/domain/rules/ux-uses.ts';
 import type { PressRead, RawFinding, VisitInput } from '../../../src/checks/index.ts';
-import { node, page, visit } from './facts.ts';
+import { node, page, text, visit } from './facts.ts';
 
 function run(id: string, input: VisitInput) {
   const rule = UX_USES_RULES.find((candidate) => candidate.id === id);
@@ -27,6 +27,7 @@ const read = (part: Partial<PressRead> = {}): PressRead => ({
   name: 'Department',
   effect: 'page',
   covered: false,
+  overlapping: [],
   ...part,
 });
 
@@ -79,6 +80,45 @@ test('covered-popup: a layer of a kit component is a review the kit owns', () =>
   const [found] = run('ui/covered-popup', inKit(facts, ks, 'Select'));
   assert.equal(found?.severity, 'review');
   assert.deepEqual(found?.hint, { key: 'checkHint.kitInternal', params: { component: 'Select' } });
+});
+
+test('overlap-after-use: a pair that newly overlaps is a review at the second text, naming the use', () => {
+  const facts = page(
+    [
+      node({ ks: 'sections/Card:div/label', text: text('Sale') }),
+      node({ ks: 'sections/Card:div/body', text: text('Cotton shirt') }),
+    ],
+    { press: [read({ name: 'Show more', overlapping: [[0, 1]] })] },
+  );
+  assert.deepEqual(shape(run('ui/overlap-after-use', visit(facts))), [
+    [
+      'ui/overlap-after-use',
+      'review',
+      'sections/Card:div/body',
+      {
+        key: 'checkRule.uiOverlapAfterUse',
+        params: { name: 'Show more', first: 'Sale', second: 'Cotton shirt' },
+      },
+      { key: 'checkHint.uiOverlapAfterUse', params: {} },
+    ],
+  ]);
+});
+
+test('overlap-after-use: a use with no new pair gives nothing', () => {
+  const facts = page([node({ ks: 'sections/Card:div' })], {
+    press: [read(), read({ kind: 'choice' })],
+  });
+  assert.deepEqual(run('ui/overlap-after-use', visit(facts)), []);
+});
+
+test('overlap-after-use: text inside a kit component is a review the kit owns', () => {
+  const ks = 'sections/Card:Badge';
+  const facts = page([node({ ks: 'sections/Card:div' }), node({ ks })], {
+    press: [read({ overlapping: [[0, 1]] })],
+  });
+  const [found] = run('ui/overlap-after-use', inKit(facts, ks, 'Badge'));
+  assert.equal(found?.severity, 'review');
+  assert.deepEqual(found?.hint, { key: 'checkHint.kitInternal', params: { component: 'Badge' } });
 });
 
 test('form-refused: a field the browser refuses is a fix with its constraint, in a kit component too', () => {

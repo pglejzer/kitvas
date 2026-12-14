@@ -13,7 +13,7 @@ import { readEscapes } from './playwright-facts-escapes.ts';
 import { readMissingFonts } from './playwright-facts-fonts.ts';
 import { readTexts } from './playwright-facts-text.ts';
 import { type FactsRoot, type FactsWindow, walkNodes } from './playwright-facts-walk.ts';
-import { SLACK } from './playwright-passes.ts';
+import { SLACK } from './playwright-spacing.ts';
 
 type Page = import('playwright-core').Page;
 

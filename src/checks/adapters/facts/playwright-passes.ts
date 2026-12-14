@@ -1,8 +1,8 @@
 // The passes of a visit after its screenshot, in the order of ADR 0044: `reflow` (the page resized
 // to REFLOW_VIEWPORT and back), `focus` (`playwright-facts-focus.ts`), `states` (a control under the
-// pointer and with focus, `playwright-states.ts`), `deep` (`playwright-deep.ts`), `spacing`, because
-// its override changes the layout of every text, `reveal` (`playwright-reveal.ts`) and `graphics`
-// (`playwright-graphics.ts`), which leave the page as it was, and then the uses of the page, which change it for good: `press`
+// pointer and with focus, `playwright-states.ts`), `deep` (`playwright-deep.ts`), `spacing`
+// (`playwright-spacing.ts`), because its override changes the layout of every text, `reveal`
+// (`playwright-reveal.ts`) and `graphics` (`playwright-graphics.ts`), which leave the page as it was, and then the uses of the page, which change it for good: `press`
 // (`playwright-press.ts`), `forms` (`playwright-forms.ts`) and `views` last (`playwright-views.ts`).
 // Each pass names nodes by the indexes of the facts walk (`window.__KITVAS_NODES__`). A pass that
 // throws leaves its field empty or null, and the next one still runs.
@@ -20,23 +20,22 @@ import { formsPass } from './playwright-forms.ts';
 import { graphicsPass } from './playwright-graphics.ts';
 import { pressPass } from './playwright-press.ts';
 import { revealPass } from './playwright-reveal.ts';
+import {
+  newProblems,
+  readSpacing,
+  SLACK,
+  type SpacingInput,
+  textBlocks,
+} from './playwright-spacing.ts';
 import { statesPass } from './playwright-states.ts';
 import { viewsPass } from './playwright-views.ts';
 
 type Page = import('playwright-core').Page;
 
-/** A box or a scroll size past its edge by this much or less is rounding, not overflow. */
-export const SLACK = 1;
 /** The style element of the spacing override, so it can be taken out again. */
 const OVERRIDE_ID = 'kitvas-spacing-override';
 
 export type PassVisit = { width: number; height: number; passes: readonly Pass[] };
-export type SpacingInput = {
-  /** Text blocks with their parent node, for overlaps between siblings. */
-  blocks: { node: number; parent: number }[];
-  slack: number;
-};
-export type SpacingRead = { clipped: number[]; pairs: [number, number][] };
 
 /**
  * Runs in the page at the reflow size: the document's scroll width and the deepest nodes whose
@@ -104,131 +103,6 @@ export function readReflow(edge: number): { scrollWidth: number; over: number[] 
   };
 }
 
-/**
- * Runs in the page: text blocks whose text is cut off, and pairs of sibling text blocks that
- * overlap. Cut off: some of its text lies past the padding box of the block, or of an ancestor,
- * that cuts its overflow (hidden or clip) on that axis; or its text runs out of its own box on an
- * axis it does not cut. The block is named, never the box that cuts it. A text block's extent is
- * its box and its text.
- */
-export function readSpacing({ blocks, slack }: SpacingInput): SpacingRead {
-  const nodes = (window as unknown as FactsWindow).__KITVAS_NODES__ ?? [];
-  const cuts = (value: string): boolean => value === 'hidden' || value === 'clip';
-  const range = document.createRange();
-  const textRects = (element: Element): DOMRect[] => {
-    range.selectNodeContents(element);
-    return Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
-  };
-  type Edges = { left: number; top: number; right: number; bottom: number };
-  type Cutter = Edges & { x: boolean; y: boolean };
-  const cutters = new Map<Element, Cutter | null>();
-  /** The padding box an element cuts its overflow to, and on which axes; null when on neither. */
-  const cutterOf = (element: Element): Cutter | null => {
-    const known = cutters.get(element);
-    if (known !== undefined) return known;
-    const style = getComputedStyle(element);
-    const x = cuts(style.overflowX);
-    const y = cuts(style.overflowY);
-    let cutter: Cutter | null = null;
-    if (x || y) {
-      const rect = element.getBoundingClientRect();
-      const side = (value: string): number => Number.parseFloat(value) || 0;
-      cutter = {
-        x,
-        y,
-        left: rect.left + side(style.borderLeftWidth),
-        top: rect.top + side(style.borderTopWidth),
-        right: rect.right - side(style.borderRightWidth),
-        bottom: rect.bottom - side(style.borderBottomWidth),
-      };
-    }
-    cutters.set(element, cutter);
-    return cutter;
-  };
-  const scrolls = (value: string): boolean => value === 'auto' || value === 'scroll';
-  /**
-   * Some of the text lies past what the element, or an ancestor, cuts its overflow to. Above a
-   * scroll box, an axis it scrolls is no longer cut: text out of its view is scrolled to.
-   */
-  const cutOff = (element: Element, rects: DOMRect[]): boolean => {
-    let acrossCut = true;
-    let downCut = true;
-    for (let up: Element | null = element; up !== null; up = up.parentElement) {
-      if (up === document.body) return false;
-      const cutter = cutterOf(up);
-      if (cutter !== null) {
-        const past = rects.some(
-          (rect) =>
-            (acrossCut &&
-              cutter.x &&
-              (rect.right > cutter.right + slack || rect.left < cutter.left - slack)) ||
-            (downCut &&
-              cutter.y &&
-              (rect.bottom > cutter.bottom + slack || rect.top < cutter.top - slack)),
-        );
-        if (past) return true;
-      }
-      const style = getComputedStyle(up);
-      if (scrolls(style.overflowX)) acrossCut = false;
-      if (scrolls(style.overflowY)) downCut = false;
-      if (!acrossCut && !downCut) return false;
-    }
-    return false;
-  };
-  const clipped = new Set<number>();
-  type Extent = Edges & { node: number };
-  const groups = new Map<number, Extent[]>();
-  for (const { node, parent } of blocks) {
-    const element = nodes[node];
-    if (element === undefined || !element.isConnected) continue;
-    const box = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-    // On an axis the block cuts, its text never shows past its box.
-    const acrossOpen = !cuts(style.overflowX);
-    const downOpen = !cuts(style.overflowY);
-    const rects = textRects(element);
-    const spills = rects.some(
-      (rect) =>
-        (acrossOpen && (rect.right > box.right + slack || rect.left < box.left - slack)) ||
-        (downOpen && (rect.bottom > box.bottom + slack || rect.top < box.top - slack)),
-    );
-    if (spills || cutOff(element, rects)) clipped.add(node);
-    const extent: Extent = {
-      node,
-      left: box.left,
-      top: box.top,
-      right: box.right,
-      bottom: box.bottom,
-    };
-    for (const rect of rects) {
-      if (acrossOpen) {
-        extent.left = Math.min(extent.left, rect.left);
-        extent.right = Math.max(extent.right, rect.right);
-      }
-      if (downOpen) {
-        extent.top = Math.min(extent.top, rect.top);
-        extent.bottom = Math.max(extent.bottom, rect.bottom);
-      }
-    }
-    const group = groups.get(parent) ?? [];
-    group.push(extent);
-    groups.set(parent, group);
-  }
-  const pairs: [number, number][] = [];
-  for (const group of groups.values()) {
-    group.forEach((one, at) => {
-      for (const other of group.slice(at + 1)) {
-        const wide = Math.min(one.right, other.right) - Math.max(one.left, other.left);
-        const tall = Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top);
-        if (wide > slack && tall > slack) {
-          pairs.push([Math.min(one.node, other.node), Math.max(one.node, other.node)]);
-        }
-      }
-    });
-  }
-  return { clipped: Array.from(clipped).sort((a, b) => a - b), pairs };
-}
-
 /** Runs in the page. */
 function addOverride({ id, css }: { id: string; css: string }): void {
   const style = document.createElement('style');
@@ -240,24 +114,6 @@ function addOverride({ id, css }: { id: string; css: string }): void {
 /** Runs in the page. */
 function removeOverride(id: string): void {
   document.getElementById(id)?.remove();
-}
-
-/** What the override made new: clipped text blocks, and the overlapping pairs. */
-export function newProblems(
-  before: SpacingRead,
-  after: SpacingRead,
-): NonNullable<PageFacts['spacing']> {
-  const wasClipped = new Set(before.clipped);
-  const pairKey = ([one, other]: [number, number]): string => `${one}:${other}`;
-  const wasPaired = new Set(before.pairs.map(pairKey));
-  return {
-    clipped: [...new Set(after.clipped)]
-      .filter((node) => !wasClipped.has(node))
-      .sort((a, b) => a - b),
-    overlapping: after.pairs
-      .filter((pair) => !wasPaired.has(pairKey(pair)))
-      .sort((a, b) => a[0] - b[0] || a[1] - b[1]),
-  };
 }
 
 /** The page at 320 × 568: its scroll width and the nodes past the edge. The size is put back. */
@@ -277,12 +133,7 @@ export async function reflowPass(
 
 /** WCAG 1.4.12: what is cut off or overlaps with SPACING_OVERRIDE and was not before it. */
 export async function spacingPass(page: Page, facts: PageFacts): Promise<PageFacts['spacing']> {
-  const input: SpacingInput = {
-    blocks: facts.nodes.flatMap((node, at) =>
-      node.text === null || node.hidden ? [] : [{ node: at, parent: node.parent }],
-    ),
-    slack: SLACK,
-  };
+  const input: SpacingInput = { blocks: textBlocks(facts), slack: SLACK };
   const before = await page.evaluate(readSpacing, input);
   await page.evaluate(addOverride, { id: OVERRIDE_ID, css: SPACING_OVERRIDE });
   try {
@@ -303,7 +154,8 @@ async function attempt<T>(run: () => Promise<T>, otherwise: T): Promise<T> {
 
 /**
  * The passes the visit asks for, in their fixed order; they need the facts' node list. `read` walks
- * the page again for each view the `views` pass opens (the walk's module reads SLACK from here).
+ * the page again for each view the `views` pass opens (the walk's module reads SLACK from
+ * `playwright-spacing.ts`).
  */
 export async function runPasses(
   page: Page,
@@ -337,7 +189,7 @@ export async function runPasses(
     facts.graphics = await attempt(() => graphicsPass(page), []);
   }
   if (visit.passes.includes('press')) {
-    const used = await attempt(() => pressPass(page), { press: [], pressLeft: null });
+    const used = await attempt(() => pressPass(page, facts), { press: [], pressLeft: null });
     facts.press = used.press;
     facts.pressLeft = used.pressLeft;
   }

@@ -28,6 +28,19 @@ export const UI_COVERED_POPUP = {
   key: 'uiCoveredPopup',
 } as const satisfies Guideline;
 
+export const UI_OVERLAP_AFTER_USE = {
+  id: 'ui/overlap-after-use',
+  check: 'ui',
+  chapter: 'layout',
+  mode: 'auto',
+  severity: 'review',
+  basis: 'heuristic',
+  thresholds: {},
+  sources: [],
+  screens: null,
+  key: 'uiOverlapAfterUse',
+} as const satisfies Guideline;
+
 export const UX_FORM_REFUSED = {
   id: 'ux/form-refused',
   check: 'ux',
@@ -44,5 +57,6 @@ export const UX_FORM_REFUSED = {
 export const UX_USES_GUIDELINES: readonly Guideline[] = [
   UX_PRESS_STOPPED,
   UI_COVERED_POPUP,
+  UI_OVERLAP_AFTER_USE,
   UX_FORM_REFUSED,
 ];

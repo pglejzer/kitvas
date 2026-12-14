@@ -227,6 +227,8 @@ export type PressRead = {
   effect: 'none' | 'own' | 'page';
   /** A layer this use opened is painted under something else at the layer's middle. */
   covered: boolean;
+  /** Pairs of text blocks (indexes in `nodes`) that overlap after this use and did not before it. */
+  overlapping: [number, number][];
 };
 
 export type FixedBar = {

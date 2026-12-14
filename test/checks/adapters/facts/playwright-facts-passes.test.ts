@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { newProblems } from '../../../../src/checks/adapters/facts/playwright-passes.ts';
+import { newProblems } from '../../../../src/checks/adapters/facts/playwright-spacing.ts';
 import {
   type FactNode,
   FOCUS_STOP_CAP,

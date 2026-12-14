@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Text that starts to overlap after a use</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; width: 358px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+      .card { margin-top: 40px; }
+      .stage { position: relative; height: 120px; background: #eeeeee; }
+      .chip { position: absolute; left: 8px; top: 80px; padding: 2px 6px; font-size: 14px; background: #ffffff; }
+      .chip + .chip { left: 120px; }
+      .body { margin-top: 10px; }
+      .body p { margin: 0; }
+      /* The old pair overlaps from the start, before any use. */
+      .stage-old { height: 60px; }
+      .stage-old .chip { top: 20px; }
+      .body-old { margin-top: -30px; }
+      .row { position: relative; height: 40px; margin-top: 40px; }
+      .track { overflow: hidden; width: 200px; height: 24px; }
+      .beside { position: absolute; left: 240px; top: 0; margin: 0; }
+      #slide { display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Card:main">
+        <nav data-ks="sections/Card:main/nav">
+          <button id="pull" type="button" data-ks="sections/Card:main/nav/pull">Pull up</button>
+          <button id="recolour" type="button" data-ks="sections/Card:main/nav/recolour">Recolour</button>
+          <button id="move" type="button" data-ks="sections/Card:main/nav/move">Move slide</button>
+        </nav>
+        <div class="card" data-ks="sections/Card:main/card">
+          <div class="stage" data-ks="sections/Card:main/card/stage">
+            <span class="chip" id="chip-one" data-ks="sections/Card:main/card/stage/one">Sale</span>
+            <span class="chip" id="chip-two" data-ks="sections/Card:main/card/stage/two">New</span>
+          </div>
+          <div class="body" id="body-one" data-ks="sections/Card:main/card/body">
+            <p id="line-one" data-ks="sections/Card:main/card/body/line">Cotton shirt in two colours</p>
+          </div>
+        </div>
+        <div class="card" data-ks="sections/Card:main/old">
+          <div class="stage stage-old" data-ks="sections/Card:main/old/stage">
+            <span class="chip" id="chip-old" data-ks="sections/Card:main/old/stage/chip">Used</span>
+          </div>
+          <div class="body body-old" data-ks="sections/Card:main/old/body">
+            <p id="line-old" data-ks="sections/Card:main/old/body/line">Already under its label</p>
+          </div>
+        </div>
+        <div class="row" data-ks="sections/Card:main/row">
+          <div class="track" data-ks="sections/Card:main/row/track">
+            <span id="slide" data-ks="sections/Card:main/row/track/slide">Slide text</span>
+          </div>
+          <p class="beside" id="beside" data-ks="sections/Card:main/row/beside">Beside</p>
+        </div>
+      </main>
+    </div>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      byId('pull').addEventListener('click', () => {
+        byId('body-one').style.marginTop = '-30px';
+      });
+      byId('recolour').addEventListener('click', () => {
+        byId('line-old').style.color = '#444444';
+      });
+      byId('move').addEventListener('click', () => {
+        byId('slide').style.transform = 'translateX(240px)';
+      });
+    </script>
+  </body>
+</html>

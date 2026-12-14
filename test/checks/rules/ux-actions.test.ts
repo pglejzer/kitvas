@@ -326,6 +326,7 @@ const press = (
   name: 'Weekly',
   effect,
   covered: false,
+  overlapping: [],
 });
 
 test('dead-control: a button that changes nothing, and a choice, select or search that stays inside itself', () => {
