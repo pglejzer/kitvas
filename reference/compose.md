@@ -49,7 +49,7 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 
 - R-COMPOSE-19: Do not add `data-ks` yourself. The build stamps every host element; findings point to elements by those ids.
 - R-COMPOSE-20: Keep the JSX tree stable between versions: do not wrap or reorder elements without a reason, so ids do not shift.
-- R-COMPOSE-45: For an in-page link, put `id` with the section id on the section's root element and link to it as `href="#<id>"`. To name a region by its heading, give the heading an `id` and the region `aria-labelledby`. No other `id` attributes. `id`, `aria-*` and `title` are HTML attributes, not listed props: the `kitvas-ui` kit's components pass them to their element; with another kit put them only on plain elements or where the context lists them.
+- R-COMPOSE-45: For an in-page link, put `id` with the section id on the section's root and link to it as `href="#<id>"`. To name a region, give its heading an `id` and the region `aria-labelledby`. An `id` goes only on a section root, a heading a region names, or a control its label ties to. `id`, `aria-*` and `title` may go on a kit component to name it or tie its label; the check catches one that drops them. No wrapper group only to carry a name.
 
 ## Accessibility
 
