@@ -197,7 +197,6 @@ test('actions carry their name, visible text and href; images their natural size
     submit: false,
     disabled: false,
     menu: false,
-    current: null,
     lines: 1,
   });
   assert.deepEqual(find(facts, 'close').node.action, {
@@ -208,7 +207,6 @@ test('actions carry their name, visible text and href; images their natural size
     submit: false,
     disabled: false,
     menu: false,
-    current: null,
     lines: 1,
   });
   const save = find(facts, 'save').node.action;

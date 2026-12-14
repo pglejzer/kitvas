@@ -185,8 +185,7 @@ const hiddenNav: VisitRule = {
 };
 
 const isCurrent = (node: FactNode): boolean => {
-  const current = node.action?.current ?? null;
-  return current !== null && current !== 'false';
+  return node.current !== null && node.current !== 'false';
 };
 
 const currentPage: VisitRule = {
@@ -197,18 +196,21 @@ const currentPage: VisitRule = {
     if (screen !== null && !UX_CURRENT_PAGE.screens.some((kind) => kind === screen)) return [];
     const navs = new Map<number, { links: number; current: boolean }>();
     input.facts.nodes.forEach((node, index) => {
-      if (node.landmark !== 'navigation' || node.action?.kind !== 'link') return;
+      if (node.landmark !== 'navigation') return;
       // No link of the footer can be the page the person is on.
       if (inLandmark(input.facts, index, 'contentinfo')) return;
       const root = landmarkRoot(input, index);
       const entry = navs.get(root) ?? { links: 0, current: false };
-      entry.links += 1;
+      // Links are counted; any item, a text crumb too, may mark the page.
+      if (node.action?.kind === 'link') entry.links += 1;
       entry.current = entry.current || isCurrent(node);
       navs.set(root, entry);
     });
+    // A page whose navigation, a breadcrumb for one, marks where the person is, says it.
+    if ([...navs.values()].some((entry) => entry.current)) return [];
     const findings: RawFinding[] = [];
-    for (const [root, { links, current }] of navs) {
-      if (links < UX_CURRENT_PAGE.thresholds.minLinks || current) continue;
+    for (const [root, { links }] of navs) {
+      if (links < UX_CURRENT_PAGE.thresholds.minLinks) continue;
       findings.push(
         ruleFinding(input, {
           rule: UX_CURRENT_PAGE.id,

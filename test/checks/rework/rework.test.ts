@@ -63,7 +63,6 @@ test('a relabelled button matches by containment either way', () => {
         submit: false,
         disabled: false,
         menu: false,
-        current: null,
         lines: 1,
       },
     });
@@ -126,7 +125,6 @@ const actionNode = (name: string) =>
       submit: false,
       disabled: false,
       menu: false,
-      current: null,
       lines: 1,
     },
   });

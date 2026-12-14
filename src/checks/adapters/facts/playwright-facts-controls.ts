@@ -294,7 +294,6 @@ export function readControls(): ControlFacts[] {
       submit,
       disabled: element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true',
       menu: element.hasAttribute('aria-haspopup') || element.hasAttribute('aria-expanded'),
-      current: element.getAttribute('aria-current'),
       lines: labelLines(element),
     };
   };

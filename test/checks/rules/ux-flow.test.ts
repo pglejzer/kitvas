@@ -31,7 +31,6 @@ function action(name: string, part: Partial<ActionFacts> = {}): ActionFacts {
     submit: false,
     disabled: false,
     menu: false,
-    current: null,
     lines: 1,
     ...part,
   };
@@ -184,7 +183,8 @@ const navLink = (name: string, current: string | null = null, parent = 0) =>
     tag: 'a',
     landmark: 'navigation',
     parent,
-    action: action(name, { kind: 'link', href: `/${name}`, current }),
+    current,
+    action: action(name, { kind: 'link', href: `/${name}` }),
   });
 const NAV = node({ tag: 'nav', landmark: 'navigation' });
 
@@ -244,6 +244,38 @@ test('current-page: silent with a current link, one link, aria-current false and
     1,
   );
   assert.deepEqual(run('ux/current-page', visit(page([]))), []);
+});
+
+test('current-page: a text item that marks the page, in the same or another navigation, silences it', () => {
+  const crumb = (parent: number) =>
+    node({ tag: 'li', landmark: 'navigation', parent, current: 'page' });
+  assert.deepEqual(
+    run('ux/current-page', visit(page([NAV, navLink('Home'), navLink('Shelf'), crumb(0)]))),
+    [],
+  );
+  const second = node({ tag: 'nav', landmark: 'navigation' });
+  assert.deepEqual(
+    run('ux/current-page', visit(page([NAV, navLink('Home'), navLink('Shelf'), second, crumb(3)]))),
+    [],
+  );
+});
+
+test('current-page: two navigations with none marked give one finding each', () => {
+  const second = node({ tag: 'nav', landmark: 'navigation' });
+  const found = run(
+    'ux/current-page',
+    visit(
+      page([
+        NAV,
+        navLink('Home'),
+        navLink('Shelf'),
+        second,
+        navLink('A', null, 3),
+        navLink('B', null, 3),
+      ]),
+    ),
+  );
+  assert.equal(found.length, 2);
 });
 
 test('placeholder-text: lorem ipsum is fix, a bare template word is review', () => {

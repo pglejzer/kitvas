@@ -443,8 +443,7 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
       box: boxOf(rect),
       hidden: hiddenOf(element, rect, style, seen),
       style: styleOf(element, style, rect.width, grounds),
-      // Filled in by `readTexts` (`playwright-facts-text.ts`).
-      text: null,
+      text: null, // Filled in by `readTexts` (`playwright-facts-text.ts`).
       scroll:
         cut(style.overflowX) || cut(style.overflowY)
           ? [element.scrollWidth, element.clientWidth, element.scrollHeight, element.clientHeight]
@@ -454,6 +453,7 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
       image: null,
       busy: element.getAttribute('aria-busy') === 'true',
       live: liveOf(element, tag, role),
+      current: element.getAttribute('aria-current'),
     };
   };
 

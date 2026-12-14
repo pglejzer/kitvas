@@ -24,7 +24,6 @@ const action = (part: Partial<ActionFacts> = {}): ActionFacts => ({
   submit: false,
   disabled: false,
   menu: false,
-  current: null,
   lines: 1,
   ...part,
 });
