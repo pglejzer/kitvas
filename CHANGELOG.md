@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Speed:** In a project without git, kitvas could sit for about an hour after making a page, a kit or a component, while it looked for files left in the wrong place. That look now takes under a second.
 - **Kits:** A kit compiled from a component package now lists every package its code needs, such as the one that Angular Material components lean on. Before, `kit check` named only the main package, and a draft could fail to build later on a package it never mentioned. Now `kit check` tells you which package your project lacks before you start a draft.
+- **Board:** A long element, such as a section with a big list, now comes onto the board whole, and undo gives it back. An icon held in a name the part cannot use comes as the icon you saw, not as an empty spot. A table row or a shape of a drawing that you copy out draws as it did on the page.
+- **Compose:** What the layout's shared part says about a kit control, such as a page container, now reaches every section, so each one builds the page frame the same way. Makers may also name a kit control directly, with no extra wrapper around it.
+- **Checks:** A loading skeleton is no longer reported as a placeholder picture. A breadcrumb's current item counts as marking the current page, and a page whose navigation marks it is no longer flagged. Real properties of a package kit that its catalog leaves out are no longer flagged. A picture that fills its whole box is no longer judged against the page behind it.
 - **Studio:** When you compare two versions, Overlay and Swipe now put the card in the middle of the canvas at every width and zoom. In 1.4.0 it stayed to the side when both cards fit on screen, leaving half the canvas empty. Side by side and Esc still bring back the view you had.
 
 ## [1.4.0] - 2026-12-11

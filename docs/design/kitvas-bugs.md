@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-13):** 21 open · 66 fixed in code, to confirm in the lab · 4 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-14):** 11 open · 76 fixed in code, to confirm in the lab · 4 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -159,80 +159,99 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
 - **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
 
-### KB-312 · An element longer than 20 000 characters cannot be carried (open)
+## Fixed in code, to confirm in the lab
+
+Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-312 · An element longer than 20 000 characters could not be carried
 
 - Seen: found by reading in plan 47 (2026-12-09). An op carries a source of at most `MAX_SOURCE` (`src/edit/domain/op-limits.ts`), so a longer element is refused.
-- Wanted: the server reads the element from its file by id.
+- **Cause:** every copy op carried the element's source, capped by `MAX_SOURCE`.
+- **Fix:** every copy the page makes (Alt carry, Alt drop, duplicate) and Put back names its element by id (`of` on `insertElement` and `replaceElement`, exactly one of `source` and `of`; paste, the palette, history restore and lock restore keep `source`). The server reads the element from its file itself (`locateSpan` in `src/edit/app/request-state.ts`, `givenSource` in `src/edit/app/structure/structural.ts`), at any length. `MAX_EXPRESSION` equals `MAX_FILE` (200 000), the new `MAX_RECORDS` (20 000) caps counts, and `MAX_READ_TEXT` (20 000) stands on its own (`src/shared/values/reads.ts`). The page no longer fetches the subtree before a copy, and the toast for a copy whose code could not be read is gone.
+- **Closed:** by `test/edit/structure/stand.test.ts` ("a copy of an element longer than an op may carry is read by the server, whole, and undo gives every file back": a list section over 20 000 characters copied whole), `test/drafts/domain/board.test.ts` ("an origin holds what a carry writes: a long expression, a spread, more literals than the frame reads": a 30 000-character recorded expression still reads), and `test/edit/domain/ops.test.ts` ("an expression is as long as a file the editor writes", "a copy and a Put back name the element whose code they take, with no source"), red first.
+- Confirm: in kitvas-lab, Alt-carry a section whose element is over 20 000 characters onto the board; it comes whole, and undo gives the files back.
 
-### KB-313 · A named element the thing cannot bind is written `null` (open)
+### KB-313 · A named element the thing could not bind was written `null`
 
 - Seen: found by reading in plan 47 (2026-12-09). JSX held in a name that the thing cannot bind is written `null` in the thing (`src/edit/domain/carry/literals.ts`, the name case).
-- Wanted: it stands in the thing as the page drew it.
+- **Cause:** the carry knew only the name, so a name the thing could not bind had nothing to write but `null`.
+- **Fix:** the frame sends what the page drew for a named element (`drawn`, beside the name, with its own part and text budgets, `client/frame/edit/copy-reads.ts`). `known()` in `src/edit/domain/carry/literals.ts` writes `drawn` where the thing cannot bind the name, `null` only when the page drew nothing, and records the place without `drawn`.
+- **Closed:** by `test/edit/carry/literals.test.ts` ("an element whose name cannot come is written as what the page drew for it, and recorded without it"), `test/edit/structure/detach.test.ts` ("an icon whose name the thing cannot bind is written as what the page drew, and Put back gives every file back") and `test/client/frame/edit/copy-reads.test.ts` ("readCopy: a named element comes with what the page drew for it, its own parts aside"), red first.
+- Confirm: in kitvas-lab, carry out an element whose icon is held in a name the thing cannot bind; it stands as the drawn icon, not empty.
 
-### KB-314 · A copy carried with Alt onto the board does not stand in its ancestors (open)
+### KB-314 · A copy carried with Alt onto the board did not stand in its ancestors
 
 - Seen: found in plan 47 (2026-12-09). The server does not know where the copy came from, so a copied shape of a drawing or part of a table comes out alone and may not draw as in the page.
-- Wanted: a copy stands by the same rule as a move.
+- **Cause:** a copy by id from the page into a thing was written alone, while a move stood in its ancestors.
+- **Fix:** a copy by id from the page into a thing stands in its ancestors by the same `standingOf` a move uses, when its original is not in a thing. A detached copy from one thing into another now goes alone, like a move.
+- **Closed:** by `test/edit/structure/stand.test.ts` (a plain copy of a table row and of a drawing's shape stands in its table or drawing, "a plain copy of ${one.id} stands in its table or drawing as a move does, and the page keeps its files"; "a plain copy of the root of its function goes alone"), red first.
+- Confirm: in kitvas-lab, Alt-carry a table row and a shape of an svg onto the board; each draws as in the page.
 
-### KB-327 · A loading state's skeleton is reported as a placeholder picture (open)
+### KB-327 · A loading state's skeleton was reported as a placeholder picture
 
 - **Seen:** the check's `ui/placeholder-media` (and in one case `ui/frame-on-edge`) reports the skeleton blocks a `loading` state shows, though a skeleton is what a loading state should show (`ux/loading-indicator` asks for one). In kitvas-lab drafts the findings are only in the state `loading`, at widths 390 and 1280:
   - kitvas-showcase v4: `ui/placeholder-media` at `src/tsx/sections/Featured.tsx:41` and `src/tsx/sections/Gallery.tsx:312`; `ui/frame-on-edge` at `src/tsx/sections/Intro.tsx:52` (also 768).
   - kitvas-showcase-demo v3: `ui/placeholder-media` at `src/tsx/sections/Related.tsx:24` and `:25`.
   - kitvas-design-systems v4: `ui/placeholder-media` at `src/tsx/sections/Featured.tsx:37`.
-- **Cause:** not investigated yet.
-- **Wanted:** a skeleton in a state whose name starts with `loading` is not reported as a placeholder picture. Whether `ui/frame-on-edge` should skip it too is to judge when it is fixed.
+- **Cause:** `ui/placeholder-media` and `ui/frame-on-edge` ran in every state.
+- **Fix:** both stay silent in a state of kind `loading` (`placeholderBoxes` in `src/checks/domain/rules/ui-look.ts`, `frameOnEdge` in `src/checks/domain/rules/ui-edges.ts`).
+- **Closed:** by `test/checks/rules/ui-look.test.ts` ("placeholder-media and the wireframe media signal stay silent in a loading state") and `test/checks/rules/ui-edges.test.ts` ("frame-on-edge: stays silent in a loading state"), red first.
+- Confirm: recheck kitvas-showcase v4; no such finding in `loading`.
 
-### KB-336 · The check never looks for text that overlaps after a press (open)
+### KB-336 · The check never looked for text that overlaps after a press
 
 - **Seen:** 2026-12-11, kitvas-lab draft `kitvas-marketplace` v4. On a card, the text block was pinned to the bottom and laid over a picture that had floating labels. Pressing its button added a status line. The block grew upward, and its text covered the labels. The check reported nothing. The owner found it by clicking.
-- **What the check does today:** the `press` pass (`src/checks/adapters/facts/playwright-press.ts`, ADR 0085) presses each control and reads where the page changed (`own`, `page`, `none`). For a dialog or menu it opens, it reads whether something covers its middle (`covered`). Text blocks that overlap are measured only in the spacing pass (`src/checks/adapters/facts/playwright-passes.ts` around lines 245 to 290, WCAG 1.4.12, after `SPACING_OVERRIDE`). Shots are taken at rest.
-- **Wanted:** after each press, text blocks that overlap and did not overlap before the press are a finding. The pass already measures overlapping pairs and could reuse that measurement.
-- Until then the manual guideline `ux/late-content-room` asks for it from the shots. That only works when a shot shows the pressed state.
+- **Cause:** the `press` pass (`src/checks/adapters/facts/playwright-press.ts`, ADR 0085) read where the page changed and whether something covered a dialog's middle, but text blocks that overlap were measured only in the spacing pass. Shots are taken at rest.
+- **Fix:** the press pass reads, after each press, the text blocks that overlap and did not before (`PressRead.overlapping`), with the spacing reads moved to `src/checks/adapters/facts/playwright-spacing.ts`. A new review rule `ui/overlap-after-use` (`src/checks/domain/guidelines/ux-uses.ts`, `src/checks/domain/rules/ux-uses.ts`) reports each new pair.
+- **Closed:** by `test/checks/adapters/facts/playwright-press.test.ts` ("a use that pulls text over text of another parent tells the new pair, and only that one", "text a use moved out of a clipping box overlaps nothing"; fixture `test/fixtures/checks/press-overlap.html`) and `test/checks/rules/ux-uses.test.ts` (the three `overlap-after-use` cases), red first.
+- Confirm: recheck kitvas-marketplace v4; the card's press is reported.
 
-### KB-337 · A component that the layout's shared part names is missing from every section's context (open)
+### KB-337 · A component that the layout's shared part names was missing from every section's context
 
 - **Seen:** 2026-12-13, kitvas-lab, building one brief in several kits.
   - `revenue-overview-mui` v1 (kit `mui`): `## shared` of the layout said every section wraps its content in `Container` with `maxWidth="lg"`. No section's `Components:` line named `Container`, and each saved context (`build/context/<section>.json`, `kit` components) held only the components of its own line, so the makers never had `Container`. Each built the page frame in SCSS its own way (a raw max-width, its own paddings).
   - `product-page-kitvas-ui` v1: one section padded with `max(24px, (100% - page) / 2)`, the others used a border-box max-width, and the description's content sat 24 px further in than the other sections until a patcher aligned it.
-- **Cause:** a section's context holds the components of its own `Components:` line only. The shared part is not read for component names.
-- **Wanted:** a kit component the shared part names reaches every section's context, or `kitvas layout` reports a shared part that names a kit component no section lists.
-- **Code:** `src/drafts/app/context.ts` (the section context), `src/drafts/` layout parsing.
+- **Cause:** a section's context held the components of its own `Components:` line only. The shared part was not read for component names.
+- **Fix:** a kit component named in backticks in the layout's `## shared` reaches every section's context (`sharedComponents` in `src/drafts/domain/layout.ts`, used in `src/drafts/app/context.ts`). `skills/compose/SKILL.md` tells the composer to put kit component names in backticks there.
+- **Closed:** by `test/drafts/domain/layout.test.ts` ("the shared text names a kit component only in a backtick span, by its leading word") and `test/drafts/app/context.test.ts` ("a kit component the shared part names in backticks joins the entries, not the section line"), red first.
+- Confirm: the next compose of a page like revenue-overview-mui; each section's context lists `Container`.
 
-### KB-338 · R-COMPOSE-45 leaves a kit control with no way to carry its name outside kitvas UI (open)
+### KB-338 · R-COMPOSE-45 left a kit control with no way to carry its name outside kitvas UI
 
 - **Seen:** 2026-12-13, kitvas-lab, drafts `revenue-overview-mui`, `revenue-overview-shadcn` and `product-page-shadcn` v1 (kits `mui`, `shadcn-ui`).
   - R-COMPOSE-45 (`reference/compose.md:52`) says `id`, `aria-*` and `title` go, with a kit other than kitvas-ui, "only on plain elements or where the context lists them", and "No other `id` attributes". R-COMPOSE-22 asks every control for a visible label or an `aria-label`, and a field's label needs the control's `id`.
   - Makers wrapped kit controls in a plain `div role="group" aria-label` or a `fieldset` to carry the name (a group around the component's own group); put `id` on an input component for its label's `htmlFor`, against the rule; put `aria-label` on a toggle group only because the kit's own example does it. Each named the conflict in its report.
-- **Cause:** the check already treats a prop that the element carrying the component takes as a rest prop and skips it (`src/checks/domain/page/usage.ts`), so the components pass these attributes to their element. The rule and the context do not say so.
-- **Wanted:** the rule allows `id`, `aria-*` and `title` on a kit component whose element takes them, and the context says which components pass them on.
-- **Code:** `reference/compose.md` (R-COMPOSE-45, R-COMPOSE-22), the section context.
+- **Cause:** the check already treats a prop that the element carrying the component takes as a rest prop and skips it (`src/checks/domain/page/usage.ts`), so the components pass these attributes to their element. The rule and the context did not say so.
+- **Fix:** R-COMPOSE-45 (`reference/compose.md:52`) now allows `id`, `aria-*` and `title` on a kit component to name it or tie its label, says the check catches one that drops them, and forbids a wrapper group only to carry a name.
+- **Closed:** by the rule text (no code); `test/guards/rules-budget.test.ts` passes.
+- Confirm: the next compose in kit `mui` or `shadcn-ui`; makers name controls on the component, with no wrapper group.
 
-### KB-339 · `ux/current-page` looks only at links, one navigation landmark at a time (open)
+### KB-339 · `ux/current-page` looked only at links, one navigation landmark at a time
 
 - **Seen:** 2026-12-13, kitvas-lab, `product-page-kitvas-ui`, `product-page-shadcn` and a third product draft, v1.
   - A breadcrumb whose current item is text with `aria-current="page"`, not a link, is flagged. In `product-page-kitvas-ui` the patcher gave the last crumb an invented URL to clear it.
   - On a product page (`Screen: detail`) the site's category links have no current item by right (the page is a product, not a category), and that nav is flagged in all three product drafts.
-- **Cause:** `currentPage` in `src/checks/domain/rules/ux-flow.ts:192` counts, per navigation landmark, only nodes whose action is a link, and looks for `aria-current` among them.
-- **Wanted:** an item with `aria-current` counts as its nav's current mark whether it is a link or not; a nav whose links all lead elsewhere is not flagged when another nav of the page (a breadcrumb) marks the current page.
+- **Cause:** `currentPage` in `src/checks/domain/rules/ux-flow.ts` counted, per navigation landmark, only nodes whose action is a link, and looked for `aria-current` among them.
+- **Fix:** `aria-current` is read on every node (`FactNode.current`, read in `src/checks/adapters/facts/playwright-facts-walk.ts`). In `src/checks/domain/rules/ux-flow.ts` any item of a nav marks it current, link or not, and a nav that marks the current page silences the rule for the page.
+- **Closed:** by `test/checks/rules/ux-flow.test.ts` ("current-page: a text item that marks the page, in the same or another navigation, silences it"), red first.
+- Confirm: recheck product-page-kitvas-ui v1; no `ux/current-page` on the category nav or the breadcrumb.
 
-### KB-340 · `ds/unknown-prop` flags real props of an npm kit that its catalog does not list (open)
+### KB-340 · `ds/unknown-prop` flagged real props of an npm kit that its catalog does not list
 
 - **Seen:** 2026-12-13, kitvas-lab, `revenue-overview-mui` v1 (kit `mui`, learned from the npm package with its types). Each of these was "not a prop of X in the kit's catalog" (review): `sortDirection` on `TableCell`, `href` on `MenuItem`, `allowScrollButtonsMobile` on `Tabs`, `disableKeyboardNavigation` on `LineChart` and `SparkLineChart`. The same version's `types` check, which runs tsc against the package's own types, passed with all of them.
-- **Cause:** not investigated yet. The catalog does not list these props, and the package's types accept them.
-- **Wanted:** a prop the package's types accept is not `ds/unknown-prop`, or the learner lists every prop of the component's props type in the catalog.
-- **Code:** `src/checks/domain/page/usage.ts`, the learner's catalog (`reference/learn.md`).
+- **Cause:** the catalog does not list these props, and the package's types accept them; the usage check held a draft only to the catalog.
+- **Fix:** a `ds/unknown-prop` finding is dropped only when the types check reported no `types/` finding in its file: a file tsc passes whole accepted every prop in it. tsc names one problem per element, so a file with any type message keeps its findings (`withoutAcceptedProps` in `src/checks/domain/page/usage.ts`, called in `src/checks/app/run-checks.ts`). The hint key `checkHint.unknownPropTyped` is gone.
+- **Closed:** by `test/checks/page/usage.test.ts` ("a file the types pass whole drops its unknown props; a file with a type message keeps every one" and "a type message that names another prop of the file does not drop the finding"), red first.
+- Confirm: recheck revenue-overview-mui v1; no `ds/unknown-prop` for `sortDirection`, `href`, `allowScrollButtonsMobile` or `disableKeyboardNavigation`.
 
-### KB-341 · `a11y/graphic-contrast` on a picture that fills its box clears only with a background colour nobody sees (open)
+### KB-341 · `a11y/graphic-contrast` on a picture that fills its box cleared only with a background colour nobody sees
 
 - **Seen:** 2026-12-13, kitvas-lab, `product-page-kitvas-ui` and `product-page-shadcn` v1. An `<img>` of an SVG product picture that paints its own light ground over its whole box was `fix` a11y/graphic-contrast against the page's light ground.
   - A 1 px border in a token that meets 3:1, drawn on the page around the picture, did not clear it. A background colour on the `<img>` did, though the opaque picture hides that colour. Both patchers chose the background after reading the hint ("a ground of its own").
-- **Cause:** `findGraphics` in `src/checks/adapters/facts/playwright-graphics.ts:46` leaves out any element with a background colour of its own (the inverted shot would flip it too), so the colour clears the finding whether or not anyone sees it.
-- **Wanted:** decide what the rule asks of a picture that fills its box (its subject against its own ground, or a visible edge), count a frame that meets 3:1 as that edge, and stop counting a hidden background colour as a fix.
-
-## Fixed in code, to confirm in the lab
-
-Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+- **Cause:** `findGraphics` in `src/checks/adapters/facts/playwright-graphics.ts` leaves out any element with a background colour of its own (the inverted shot would flip it too), so the colour cleared the finding whether or not anyone saw it.
+- **Decision (the owner's, 2026-12-14, option 3 of three):** a picture whose drawing covers at least `fill` 0.9 of its box is out of the rule's scope (`src/checks/domain/page/graphics.ts`, `fill` in `src/checks/domain/guidelines/a11y.ts`); the hint no longer offers "a ground of its own". Turned down: counting a visible frame as the edge, and judging the subject against its own ground.
+- **Closed:** by `test/checks/page/graphics.test.ts` ("a picture that draws its whole box is a picture, out of scope") and `test/checks/adapters/facts/playwright-graphics.test.ts` ("the graphics pass tells a graphic that vanishes from one that reads, and leaves the page as it was", fixture `graphics.html`), red first.
+- Confirm: recheck product-page-kitvas-ui v1; the product picture is not a finding.
 
 ### KB-334 · A compiled kit's code needs a package that `kit check` never names
 
