@@ -337,6 +337,14 @@ test('frame-on-edge: a frame that starts where a layered band ends is reported',
   assert.deepEqual(found[0]?.hint.params, { gap: 0 });
 });
 
+test('frame-on-edge: stays silent in a loading state', () => {
+  const rule = UI_EDGES_RULES.find((entry) => entry.id === 'ui/frame-on-edge');
+  assert.ok(rule);
+  const nodes = bandAndFrame({ layer: true }, 400);
+  const loading = rule.run(visit(page(nodes, { viewport: [1280, 800] }), { stateKind: 'loading' }));
+  assert.deepEqual(loading, []);
+});
+
 test('frame-on-edge: a band with its own fill is a ground too', () => {
   const filled = { background: '#f4f5f7ff', ground: '#f4f5f7ff' };
   assert.equal(run('ui/frame-on-edge', bandAndFrame(filled, 400)).length, 1);

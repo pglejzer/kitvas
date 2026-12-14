@@ -130,6 +130,8 @@ const stickyGap: VisitRule = {
 const frameOnEdge: VisitRule = {
   id: UI_FRAME_ON_EDGE.id,
   run(input) {
+    // A skeleton bar is a stand-in the loaded content replaces; its gap says nothing about the design.
+    if (input.stateKind === 'loading') return [];
     const { maxGap } = UI_FRAME_ON_EDGE.thresholds;
     const { nodes } = input.facts;
     const found: RawFinding[] = [];
