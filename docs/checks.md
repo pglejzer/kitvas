@@ -97,7 +97,7 @@ In the tables, "Severity" is what a finding of the rule gets.
 | `ds/raw-size` | fix when the value equals a token, review when it is off the scale | A spacing, radius or font size is written by hand. A kit with no tokens of that kind gets no size findings. |
 | `ds/tailwind-arbitrary` | fix for an arbitrary colour, else review | A Tailwind class holds an arbitrary value; use a class from the theme. |
 | `ds/tailwind-unknown` | review | A Tailwind class produced no CSS; check the spelling. |
-| `ds/unknown-prop` | fix; review when the kit's types accept it | A component gets a prop its catalog does not list. |
+| `ds/unknown-prop` | fix; no finding in a file the types check passed whole | A component gets a prop its catalog does not list. |
 | `ds/bad-value` | fix | A prop gets a value it does not take; the message lists the allowed ones. |
 | `ds/missing-prop` | fix | A required prop is missing. |
 

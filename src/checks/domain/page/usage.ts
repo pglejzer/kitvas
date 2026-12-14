@@ -186,22 +186,16 @@ export function usageFindings({
 }
 
 /**
- * A prop the catalog lacks that the kit's types accept is outside the catalog, not wrong: a review.
- * The types refuse it when a type message of the same file names it.
+ * A prop the catalog lacks that the kit's types accept is outside the catalog, not wrong: no finding.
+ * A file the types check passed whole accepted every prop in it. A file with any type message keeps
+ * its findings: tsc names one problem per element, so its messages do not say which props it accepted.
  */
-export function acceptedByTypes(findings: RawFinding[]): RawFinding[] {
-  const refusals = findings
-    .filter((finding) => finding.rule.startsWith('types/'))
-    .map((finding) => ({ file: finding.file, text: String(finding.message.params.text ?? '') }));
-  return findings.map((finding) => {
-    if (finding.rule !== 'ds/unknown-prop' || finding.severity !== 'fix') return finding;
-    const prop = `'${String(finding.message.params.prop ?? '')}'`;
-    if (refusals.some((one) => one.file === finding.file && one.text.includes(prop)))
-      return finding;
-    return {
-      ...finding,
-      severity: 'review',
-      hint: { key: 'checkHint.unknownPropTyped', params: finding.hint.params },
-    };
-  });
+export function withoutAcceptedProps(findings: RawFinding[]): RawFinding[] {
+  const typed = new Set(
+    findings.filter((finding) => finding.rule.startsWith('types/')).map((finding) => finding.file),
+  );
+  return findings.filter(
+    (finding) =>
+      finding.rule !== 'ds/unknown-prop' || finding.severity !== 'fix' || typed.has(finding.file),
+  );
 }
