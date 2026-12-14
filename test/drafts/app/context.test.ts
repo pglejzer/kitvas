@@ -241,6 +241,21 @@ test('a section lists only its own kit components', () => {
   );
 });
 
+test('a kit component the shared part names in backticks joins the entries, not the section line', () => {
+  const { store } = shopDraft();
+  store.writeText(
+    'shop',
+    'v1/md/layout.md',
+    `${GOOD_LAYOUT}\n## shared\nShow each section on an \`Icon\`-led row.\n`,
+  );
+  const context = sectionContext(store, kits, 'shop', 'hero', NO_FILES);
+  assert.deepEqual(
+    context.kit.components.map((component) => component.name),
+    ['Button', 'Icon'],
+  );
+  assert.deepEqual(context.section.components, ['Button']);
+});
+
 test('a Tailwind kit says so and names the theme variables its tokens map onto', () => {
   const root = copyKit('tiny');
   const kit = tinyKitJson() as {

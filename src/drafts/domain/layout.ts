@@ -118,6 +118,14 @@ export function parseLayout(text: string): Layout {
   return { ...layout, unknownScreen: screenLine };
 }
 
+/** The kit components the shared text names: a backtick span whose leading word is one, once each. */
+export function sharedComponents(shared: string, known: ReadonlySet<string>): string[] {
+  const names = [...shared.matchAll(/`\s*([A-Za-z_$][\w$]*)[^`]*`/g)].map(
+    (match) => match[1] ?? '',
+  );
+  return [...new Set(names.filter((name) => known.has(name)))];
+}
+
 /** `known` holds the component names of the draft's kit. */
 export function layoutIssues(layout: Layout, known: ReadonlySet<string>): Issue[] {
   const top: Issue[] =

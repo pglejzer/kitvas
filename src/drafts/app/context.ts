@@ -12,6 +12,7 @@ import {
   type LoadedKit,
 } from '../../kit/index.ts';
 import { type DraftOption, KitvasError, type SharedValue } from '../../shared/index.ts';
+import { sharedComponents } from '../domain/layout.ts';
 import { pascalCase, versionFolder } from '../domain/names.ts';
 import { DEFAULT_STATES, type States, StatesSchema } from '../domain/states.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
@@ -129,7 +130,9 @@ export function sectionContext(
   const icons = kit.kit.icons?.source === 'component' ? kit.kit.icons.names : [];
   const tailwind = kit.kit.runtime.styles.tailwind !== undefined;
   const styling: SectionContext['styling'] = tailwind ? 'tailwind' : 'sheets';
-  const components = section.components.map((name) => findComponent(kit, name));
+  const known = new Set(kit.kit.components.map(({ name }) => name));
+  const names = new Set([...section.components, ...sharedComponents(layout.shared, known)]);
+  const components = [...names].map((name) => findComponent(kit, name));
   // Only images that exist: a missing one must not send an agent to a path that is not there.
   const references = components.flatMap((component) =>
     component.examples.flatMap((example) =>

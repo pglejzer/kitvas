@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layoutIssues, parseLayout } from '../../../src/drafts/domain/layout.ts';
+import { layoutIssues, parseLayout, sharedComponents } from '../../../src/drafts/domain/layout.ts';
 import { layoutTemplate } from '../../../src/drafts/domain/templates.ts';
 
 const KNOWN = new Set(['Heading', 'Text', 'Button', 'Card']);
@@ -68,6 +68,14 @@ test('the shared block is kept as text and is not a section', () => {
   );
   assert.deepEqual(layoutIssues(layout, KNOWN), []);
   assert.equal(parseLayout(GOOD).shared, '');
+});
+
+test('the shared text names a kit component only in a backtick span, by its leading word', () => {
+  const known = new Set(['Card', 'Button', 'Stack']);
+  const text =
+    'Wrap each section in `Card` with `Button size="lg"`. The Card is plain; `Frame` is not.';
+  assert.deepEqual(sharedComponents(text, known), ['Card', 'Button']);
+  assert.deepEqual(sharedComponents('Use `card` and a Stack.', known), []);
 });
 
 test('shared is not a valid section id', () => {
