@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readAround, readCopy, readRow } from '../../../../client/frame/edit/copy-reads.ts';
 import { READ_BOUNDS } from '../../../../client/frame/edit/items.ts';
-import { MAX_READ_TEXT } from '../../../../src/shared/values/reads.ts';
+import { isReadValue, MAX_READ_TEXT } from '../../../../src/shared/values/reads.ts';
 
 type Fiber = {
   key: string | null;
@@ -216,6 +216,51 @@ test('readCopy: an element with no name reads as the tags it drew, a wrapper as 
     { id: BADGE, slot: 'both', value: tag('TrailIcon') },
     { id: ICON, slot: 'name', value: 'star' },
   ]);
+});
+
+function CheckMark(): null {
+  return null;
+}
+
+/** An element of `CheckMark` and the fiber the page drew it by: a drawing with one shape. */
+function checkDrawn(props: Record<string, unknown>) {
+  const element = drawn(CheckMark, props);
+  const svg = fiber({ viewBox: '0 0 8 8' }, { type: 'svg' });
+  const path = fiber({ d: 'M1 1h6' }, { type: 'path' });
+  const drew = link(fiber(element.props, { type: CheckMark }), link(svg, path));
+  return { element, drew };
+}
+
+const CHECK_DRAWN = {
+  element: 'svg',
+  props: { viewBox: '0 0 8 8' },
+  children: [{ element: 'path', props: { d: 'M1 1h6' }, children: [] }],
+};
+
+// Failed while a named element read only its name: one the place cannot bind was written `null`.
+test('readCopy: a named element comes with what the page drew for it, its own parts aside', () => {
+  const one = checkDrawn({ size: 16 });
+  const many = Array.from({ length: 20 }, (_, at) => checkDrawn({ tone: `t${at}` }));
+  const copy = badgeCopy({ icon: one.element, icons: many.map((check) => check.element) });
+  link(copy.span, copy.icon, one.drew, ...many.map((check) => check.drew));
+  const reads = readCopy(node(copy.span), READ_BOUNDS);
+  assert.deepEqual(reads[0], {
+    id: BADGE,
+    slot: 'icon',
+    value: { element: 'CheckMark', props: { size: 16 }, children: [], drawn: CHECK_DRAWN },
+  });
+  // Twenty named elements still read as one value, each with its own drawing.
+  assert.deepEqual(reads[1], {
+    id: BADGE,
+    slot: 'icons',
+    value: many.map((_, at) => ({
+      element: 'CheckMark',
+      props: { tone: `t${at}` },
+      children: [],
+      drawn: CHECK_DRAWN,
+    })),
+  });
+  assert.ok(reads.every((read) => isReadValue(read.value)));
 });
 
 // The skeleton a thing stands its element in writes its ancestors' props as the page had them.

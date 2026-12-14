@@ -362,10 +362,8 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
     const element = found.thing.held ?? thingChildren(structure, name)[0]?.id;
     if (element === undefined) return false;
     if (found.thing.origin !== undefined) {
-      // A detached copy goes over its original with the source it holds now, as `copy` reads it.
-      const answer = await getSubtree(ctx.slug, element);
-      if (!answer?.ok) return false;
-      const ops = putBackOrigin(found.thing, answer.body.source);
+      // A detached copy goes over its original with the source it holds now, which the server reads.
+      const ops = putBackOrigin(found.thing, element);
       return applied(commit(ops, text('board.putBack'), false));
     }
     const ops = putBackOps(found.thing, element, structure);

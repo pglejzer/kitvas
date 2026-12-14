@@ -465,19 +465,12 @@ test('Put back of a thing with held moves the held element home and removes the 
     { op: 'moveElement', id: held, ...home },
     { op: 'removeThing', name: 'Shelf1' },
   ]);
-  // A copy goes over its original with the held element's source, not the skeleton's.
-  const asked: string[] = [];
-  globalThis.fetch = (async (input: unknown) => {
-    const id = new URL(String(input), 'http://studio.test').searchParams.get('id') ?? '';
-    asked.push(id);
-    return Response.json({ id, file: 'src/tsx/board/Shelf1.tsx', hash: HASH, source: '<p />' });
-  }) as typeof fetch;
+  // A copy goes over its original with the held element, not the skeleton, which the server reads.
   const origin = { id: `${HERO}/Shelf/p`, reads: [] };
   const copied = fixture([], [{ ...thing('Shelf1', 0, 0), origin, held }], stood(), []);
   assert.equal(await copied.editing.putBack('Shelf1'), true);
-  assert.deepEqual(asked, [held]);
   assert.deepEqual(copied.gestures[0]?.ops, [
-    { op: 'replaceElement', id: origin.id, source: '<p />', restore: [] },
+    { op: 'replaceElement', id: origin.id, of: held, restore: [] },
     { op: 'removeThing', name: 'Shelf1' },
   ]);
 });

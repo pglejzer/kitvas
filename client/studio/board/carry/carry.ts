@@ -27,14 +27,12 @@ import { frameWidth } from '../../canvas/card-list.ts';
 import { cardAt, type PageRect } from '../../canvas/card-rules.ts';
 import { contentCorner } from '../../canvas/frame-link.ts';
 import type { Box, Point } from '../../canvas/zoom.ts';
-import { getSubtree } from '../../edit/api.ts';
 import {
   carriedAs,
   homeList,
   isFixed,
   outOps,
   readsUnder,
-  sourcesOf,
   thingsOut,
 } from '../../edit/board/across.ts';
 import type { BoardEditing } from '../../edit/board/board-edit.ts';
@@ -43,7 +41,6 @@ import type { EditorContext } from '../../edit/context.ts';
 import { dragTo, toFramePoint } from '../../edit/select/forward.ts';
 import { sayDone } from '../../edit/structure/refusal-note.ts';
 import { text } from '../../edit/texts.ts';
-import { toast } from '../../edit/toast.ts';
 import { type Frame, sendEdit } from '../../frames.ts';
 import type { BoardView } from '../board.ts';
 import { keysOf, type MoveKeys } from '../move.ts';
@@ -200,16 +197,10 @@ export function mountCarry(deps: CarryDeps): Carry {
         taken: view.things().map((one) => one.thing.name),
         placeAt: (point, card) => view.placeAt(point, card),
       });
-      // A copy carries each element's code and the file its class rules are in.
-      const answers = now.copy
-        ? await Promise.all(now.ids.map((id) => getSubtree(ctx.slug, id)))
-        : [];
       // Each copy keeps the values of its own element and of what is inside it; each element,
       // those of its ancestors, which its thing stands it in.
       const reads = readsUnder(now.ids, now.reads, structure);
-      const ops = outOps(now.ids, things, now.copy, sourcesOf(answers), now.drag.path, reads);
-      // A copy whose code was not read writes nothing: the note says so, the carry drops back.
-      if (ops.length === 0 && now.copy) toast(ctx.main, text('board.copy.unread'));
+      const ops = outOps(now.ids, things, now.copy, now.drag.path, reads);
       const count = now.ids.length;
       const label = text(now.copy ? 'board.copy.label' : 'board.out.label', { count });
       const written = ops.length > 0 ? await deps.editing.lay(ops, label) : null;

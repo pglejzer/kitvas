@@ -5,6 +5,7 @@ import {
   frameMoveOps,
   thingLeft,
 } from '../../../../../client/studio/edit/insert/frame-drop.ts';
+import type { EditOp } from '../../../../../src/edit/index.ts';
 import type {
   Structure,
   StructureEntry,
@@ -66,34 +67,20 @@ test('a dropped group keeps its document order: the first to the slot, each next
   );
 });
 
-test('a drop with Alt inserts a copy of each element at the slot, in document order', () => {
-  const file = 'src/tsx/sections/Hero.tsx';
-  const sources = new Map([
-    [`${S}/Text`, { source: '<Text>A</Text>', file }],
-    [`${S}/Text.2`, { source: '<Text>B</Text>', file }],
-  ]);
+// Failed while a copy carried its element's code, read first and at most 20 000 characters long.
+test('a drop with Alt inserts a copy of each element by its id at the slot, in document order', () => {
   const ids = [`${S}/Text.2`, `${S}/Text`];
   const copied = (anchor: string, place: 'before' | 'after' | 'first' | 'last') =>
-    frameCopyOps(ids, { anchor, place }, structure, sources).map((op) =>
-      op.op === 'insertElement' ? [op.anchor, op.place, op.source, op.from] : [],
-    );
-  assert.deepEqual(copied('sections/Plans:Stack', 'last'), [
-    ['sections/Plans:Stack', 'last', '<Text>A</Text>', file],
-    ['sections/Plans:Stack', 'last', '<Text>B</Text>', file],
+    frameCopyOps(ids, { anchor, place }, structure);
+  const stack = 'sections/Plans:Stack';
+  assert.deepEqual(copied(stack, 'last'), [
+    { op: 'insertElement', anchor: stack, place: 'last', of: `${S}/Text` },
+    { op: 'insertElement', anchor: stack, place: 'last', of: `${S}/Text.2` },
   ]);
   // Each insert after one anchor, or first in it, lands before the one inserted before it.
-  assert.deepEqual(
-    copied(`${S}/Text.2`, 'after').map((op) => op[2]),
-    ['<Text>B</Text>', '<Text>A</Text>'],
-  );
-  assert.deepEqual(
-    copied('sections/Plans:Stack', 'first').map((op) => op[2]),
-    ['<Text>B</Text>', '<Text>A</Text>'],
-  );
-  // One element's code missing copies none of them.
-  const one = new Map([[`${S}/Text`, { source: '<Text>A</Text>', file }]]);
-  const slot = { anchor: `${S}/Text`, place: 'before' } as const;
-  assert.deepEqual(frameCopyOps(ids, slot, structure, one), []);
+  const ofs = (ops: EditOp[]) => ops.map((op) => (op.op === 'insertElement' ? op.of : null));
+  assert.deepEqual(ofs(copied(`${S}/Text.2`, 'after')), [`${S}/Text.2`, `${S}/Text`]);
+  assert.deepEqual(ofs(copied(stack, 'first')), [`${S}/Text.2`, `${S}/Text`]);
 });
 
 test('elements of one thing dropped beside anything not of that thing leave their thing', () => {

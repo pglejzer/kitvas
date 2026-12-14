@@ -12,12 +12,12 @@ export function originGone(thing: Thing, structure: Structure): boolean {
   return id !== undefined && !structure.elements.some((element) => element.id === id);
 }
 
-/** The ops of Put back for a detached copy whose element's source is `source`; none without an origin. */
-export function putBackOrigin(thing: Thing, source: string): EditOp[] {
+/** The ops of Put back for a detached copy whose element is `element`; none without an origin. */
+export function putBackOrigin(thing: Thing, element: string): EditOp[] {
   const { origin } = thing;
   if (origin === undefined) return [];
   return [
-    { op: 'replaceElement', id: origin.id, source, restore: origin.reads },
+    { op: 'replaceElement', id: origin.id, of: element, restore: origin.reads },
     { op: 'removeThing', name: thing.name },
   ];
 }

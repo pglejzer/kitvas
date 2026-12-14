@@ -184,20 +184,15 @@ test('copyLocation writes the lines to the clipboard, and says false when it is 
   assert.equal(await copyLocation(f.ctx, [], io), false);
 });
 
-test('duplicate inserts each element source after it, from the file it was read in', async () => {
+// Failed while duplicate read each element's code first and sent it, at most 20 000 characters.
+test('duplicate inserts a copy of each element by its id after it, reading nothing first', async () => {
   const f = fixture([CARD]);
-  stubFetch({ [`/api/v1/drafts/demo/subtree?id=${CARD}`]: subtree(CARD, '<Card>x</Card>') });
+  const asked = stubFetch({});
   await runAction(f.ctx, 'duplicate');
   assert.deepEqual(f.gestures[0]?.ops, [
-    { op: 'insertElement', anchor: CARD, place: 'after', source: '<Card>x</Card>', from: FILE },
+    { op: 'insertElement', anchor: CARD, place: 'after', of: CARD },
   ]);
-});
-
-test('duplicate sends nothing when a source cannot be read', async () => {
-  const f = fixture([HEAD, CARD]);
-  stubFetch({ [`/api/v1/drafts/demo/subtree?id=${HEAD}`]: subtree(HEAD, '<Heading />') });
-  await runAction(f.ctx, 'duplicate');
-  assert.deepEqual(f.gestures, []);
+  assert.deepEqual(asked, []);
 });
 
 test('cut copies first and then removes; the clipboard is the editor clip', async () => {

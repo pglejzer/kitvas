@@ -11,7 +11,6 @@ import {
   outOps,
   putBackOps,
   readsUnder,
-  type Source,
   thingsOut,
 } from '../../client/studio/edit/board/across.ts';
 import { thingChildren, thingRoot } from '../../client/studio/edit/board/board-ops.ts';
@@ -32,7 +31,6 @@ import {
   type EditResult,
   type Refusal,
   readStructure,
-  readSubtree,
   type StructureEntryView,
   type StructureView,
   sectionScss,
@@ -266,17 +264,9 @@ function thingProblems(
   return problems;
 }
 
-/** The element's code and its file, as the page's `getSubtree` gives them for a copy. */
-async function sourceOf(sweep: SweepDraft, id: string): Promise<Source> {
-  const { source, file } = await readSubtree(sweep, sweep.slug, id);
-  return { source, file };
-}
-
-/** Put back of a detached copy: the thing's element over its original; `null` without one. */
-async function overOrigin(sweep: SweepDraft, thing: Thing, id: string): Promise<EditOp[] | null> {
-  if (thing.origin === undefined) return null;
-  return putBackOrigin(thing, (await sourceOf(sweep, id)).source);
-}
+/** Put back of a detached copy: the thing's element `id` over its original; `null` without one. */
+const overOrigin = (thing: Thing, id: string): EditOp[] | null =>
+  thing.origin === undefined ? null : putBackOrigin(thing, id);
 
 /**
  * Steps 1 to 5 for one element of the draft, whose files are as `sweep.start` says: the ops the
@@ -320,10 +310,7 @@ export async function sweepElement(
   });
   if (thing === undefined) return fail('out', 'thingsOut made no thing');
   outcome.thing = thing;
-  const sources = new Map<string, Source>(
-    detached ? [[entry.id, await sourceOf(sweep, entry.id)]] : [],
-  );
-  const ops = outOps([entry.id], [thing], detached, sources, path, reads);
+  const ops = outOps([entry.id], [thing], detached, path, reads);
   // 2. Out.
   const out = await send(sweep, ops);
   if (out.outcome === 'refused') {
@@ -367,7 +354,7 @@ export async function sweepElement(
     kept === undefined || element === undefined
       ? null
       : over
-        ? await overOrigin(sweep, kept, element)
+        ? overOrigin(kept, element)
         : putBackOps(kept, element, later);
   const where = JSON.stringify((over ? kept?.origin?.id : kept?.home) ?? null);
   if (back === null) return fail('put back', `no place for ${where}`);

@@ -213,15 +213,21 @@ test('a detached copy follows the renames of its original and of every value rea
     op: 'insertElement',
     anchor: 'board/Badge1:div',
     place: 'first',
-    source: '<Card label="Nadia Petrova" />',
-    from: TSX,
-    detached: { of: A, reads },
+    of: A,
+    detached: { reads },
   };
   assert.deepEqual(remapOp(copy, { [A]: B }), {
     ...copy,
-    detached: { of: B, reads: [{ ...reads[0], id: B }, reads[1]] },
+    of: B,
+    detached: { reads: [{ ...reads[0], id: B }, reads[1]] },
   });
   assert.equal(remapOp(copy, { [STACK]: C2 }), copy);
+  // A plain copy and a Put back name their element by id too, which follows its renames.
+  const plain: EditOp = { op: 'insertElement', anchor: STACK, place: 'last', of: A };
+  assert.deepEqual(remapOp(plain, { [A]: B, [STACK]: C2 }), { ...plain, anchor: C2, of: B });
+  const back: EditOp = { op: 'replaceElement', id: C, of: A, restore: [] };
+  assert.deepEqual(remapOp(back, { [A]: B }), { ...back, of: B });
+  assert.equal(remapOp(back, { [STACK]: C2 }), back);
   const row = { key: 'm-7', read: ['c', 'id'], caller: A };
   const item: EditOp = {
     op: 'addItemClass',
