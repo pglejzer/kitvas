@@ -15,7 +15,7 @@ import { elementIds, readSites } from '../../render/index.ts';
 import type { DraftOption, TailwindTheme } from '../../shared/index.ts';
 import { fileOfId } from '../domain/ops.ts';
 import type { SiteId } from '../domain/structure/renames.ts';
-import { parentOf } from '../domain/structure/subtree.ts';
+import { elementSpan, parentOf } from '../domain/structure/subtree.ts';
 import { themeOrDefault } from '../domain/style/utilities.ts';
 import { offsetOf, openingTags, readTag } from '../domain/tsx/apply-tsx.ts';
 import { syncKitImports } from '../domain/tsx/kit-imports.ts';
@@ -203,6 +203,14 @@ export async function locate(work: Work, id: string): Promise<Found | Stop> {
   const text = spot === null ? null : stateOf(work, spot.file).text;
   if (spot === null || text === null || text[spot.at] !== '<') return { refused: 'not-found' };
   return { file: spot.file, at: spot.at, text };
+}
+
+/** `locate` with the element's span in its text. */
+export async function locateSpan(work: Work, id: string): Promise<(Found & { span: Span }) | Stop> {
+  const found = await locate(work, id);
+  if (!('at' in found)) return found;
+  const span = elementSpan(found.text, found.at);
+  return span === null ? { refused: 'not-found' } : { ...found, span };
 }
 
 /** `file` becomes `next`; every place kept in it goes along `moved` (`null` text: removed). */

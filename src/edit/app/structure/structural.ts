@@ -6,12 +6,13 @@
 import { loadDraft } from '../../../drafts/index.ts';
 import { restoreReads } from '../../domain/carry/literals.ts';
 import { readNeeds } from '../../domain/carry/reads.ts';
-import { fileOfId, type Place, type StructuralOp } from '../../domain/ops.ts';
+import type { Place, StructuralOp } from '../../domain/ops.ts';
 import type { TreeOp } from '../../domain/structure/apply-structure.ts';
 import { returnedAt } from '../../domain/structure/returned.ts';
 import { childrenOf, elementSpan, parentOf } from '../../domain/structure/subtree.ts';
 import { readTag } from '../../domain/tsx/apply-tsx.ts';
 import { indentAt, reindent, sourceIndent } from '../../domain/tsx/format.ts';
+import type { Span } from '../../domain/types.ts';
 import { catalogComponent } from '../edit-state.ts';
 import {
   accepts,
@@ -23,6 +24,7 @@ import {
   kitNamesOf,
   kitOf,
   locate,
+  locateSpan,
   type OpResult,
   type Stop,
   same,
@@ -121,6 +123,23 @@ async function moveElement(work: Work, index: number, op: OpOf<'moveElement'>): 
   return 'done';
 }
 
+/**
+ * The source an insert or a replace writes, from exactly one of its fields: `source` as given, or
+ * the element `of` names as it stands, of any length, which is then the `original`.
+ */
+async function givenSource(
+  work: Work,
+  op: OpOf<'insertElement' | 'replaceElement'>,
+): Promise<{ source: string; original: (Found & { span: Span }) | null } | Stop> {
+  if (op.of === undefined) {
+    return op.source === undefined ? { refused: 'invalid' } : { source: op.source, original: null };
+  }
+  if (op.source !== undefined) return { refused: 'invalid' };
+  const original = await locateSpan(work, op.of);
+  if (!('at' in original)) return original;
+  return { source: original.text.slice(original.span.start, original.span.end), original };
+}
+
 async function insertElement(
   work: Work,
   index: number,
@@ -128,33 +147,43 @@ async function insertElement(
 ): Promise<OpResult> {
   const anchor = await locate(work, op.anchor);
   if (!('at' in anchor)) return anchor;
+  const given = await givenSource(work, op);
+  if (!('source' in given)) return given;
+  const { original } = given;
+  // `detached` is a copy of one drawn copy of `of`.
+  if (op.detached !== undefined && original === null) return { refused: 'invalid' };
   // The scope rule (decision 6): a duplicate in its own function may read what that function
   // has, a copy brings what it reads from the file it came from (plan 31), and any other source
   // names only kit components, HTML tags and literals.
   const target = { text: anchor.text, at: anchor.at };
   const kitNames = kitOf(work).names;
-  const drawnWith = op.from === undefined ? [] : drawnIn(work, op.from);
+  const from = original?.file ?? op.from;
+  const drawnWith = from === undefined ? [] : drawnIn(work, from);
   // A detached copy holds the values of the copy the person pressed where its names cannot come.
-  const copy = op.detached === undefined ? null : await detach(work, op, op.detached, drawnWith);
-  if (copy !== null && !('source' in copy)) return copy;
-  // A detached copy into a thing stands in its original's ancestors (plan 47), as a move does.
-  const { detached } = op;
-  const original =
-    copy === null || detached === undefined || !isThingFile(anchor.file)
+  const copy =
+    op.detached === undefined || original === null
       ? null
-      : { file: fileOfId(detached.of), text: copy.text, at: copy.span.start };
-  const stand = original === null ? null : await standingOf(work, original, op.around, drawnWith);
+      : await detach(work, original, op.detached.reads, op.path, drawnWith);
+  if (copy !== null && !('source' in copy)) return copy;
+  // The copy as it is read where it stands: literalized when detached, else as written.
+  const read = copy ?? original;
+  // A copy from the page into a thing stands in its original's ancestors (plan 47), as a move does.
+  const stood =
+    original === null || isThingFile(original.file) || !isThingFile(anchor.file)
+      ? null
+      : { file: original.file, text: (copy ?? original).text, at: original.at };
+  const stand = stood === null ? null : await standingOf(work, stood, op.around, drawnWith);
   if (stand !== null && !('open' in stand)) return stand;
-  const element = copy?.source ?? op.source;
+  const element = copy?.source ?? given.source;
   const source = stand === null ? element : stand.open + element + stand.close;
   const refusal = checkPaste(source, kitNames, target);
-  const fromText = op.from === undefined ? null : stateOf(work, op.from).text;
+  const fromText = from === undefined ? null : stateOf(work, from).text;
   const { path } = op;
   const needs =
-    refusal === null || refusal === 'invalid' || op.from === undefined || fromText === null
+    refusal === null || refusal === 'invalid' || fromText === null
       ? null
-      : copy !== null
-        ? readNeeds({ text: copy.text, span: copy.span, path, kitNames, drawnWith })
+      : read !== null
+        ? readNeeds({ text: read.text, span: read.span, path, kitNames, drawnWith })
         : copyNeeds({ fromText, source, path, kitNames, drawnWith });
   if (refusal !== null && needs === null) return { refused: refusal };
   if (needs !== null && 'refused' in needs) return needs;
@@ -164,12 +193,12 @@ async function insertElement(
   const put: TreeOp = { op: 'insertElement', place: op.place, source };
   const placed = engine(anchor.file, ready.text, { anchor: anchor.at }, put, work);
   if (!('moved' in placed)) return placed;
-  const from = op.from ?? anchor.file;
-  const inserted = brings === null ? placed : withNeeds(placed, brings, from, anchor.file);
+  const home = from ?? anchor.file;
+  const inserted = brings === null ? placed : withNeeds(placed, brings, home, anchor.file);
   if (!('moved' in inserted)) return inserted;
   // A copy from another section brings its class rules. Its own section keeps them: the copied
   // element may still use them there, and after a cut an unused rule harms nothing.
-  const rules = from === anchor.file ? [] : copyRules(work, from, anchor.file, source, brings);
+  const rules = home === anchor.file ? [] : copyRules(work, home, anchor.file, source, brings);
   if (!Array.isArray(rules)) return rules;
   // In its skeleton, the copy is the element made, not the skeleton's top.
   const held =
@@ -180,8 +209,8 @@ async function insertElement(
   keep(work, anchor.file, index, made, true, ready.moved);
   for (const rule of rules) commit(work, rule.file, index, rule.text, same);
   // `detached` keeps the origin, also with no literal, so Put back finds the original (plan 47).
-  if (detached !== undefined && copy !== null) {
-    keepOnThing(work, index, anchor.file, { origin: { id: detached.of, reads: copy.replaced } });
+  if (copy !== null && op.of !== undefined) {
+    keepOnThing(work, index, anchor.file, { origin: { id: op.of, reads: copy.replaced } });
   }
   return 'done';
 }
@@ -270,12 +299,15 @@ async function replaceElement(
 ): Promise<OpResult> {
   const target = await locate(work, op.id);
   if (!('at' in target)) return target;
+  const given = await givenSource(work, op);
+  if (!('source' in given)) return given;
   const { loaded, names } = kitOf(work);
   const place = { text: target.text, at: target.at };
-  // Put back of a detached copy: its unchanged literals read what the original read again. The
-  // copy moves to the original's depth first, where its records' lines were written.
+  // Put back of a detached copy (the thing's element `of`): its unchanged literals read what the
+  // original read again. The copy moves to the original's depth first, where its records' lines
+  // were written.
   const depth = indentAt(target.text, target.at);
-  const moved = reindent(op.source, sourceIndent(op.source), depth);
+  const moved = reindent(given.source, sourceIndent(given.source), depth);
   const source = restoreReads(moved, op.restore ?? []);
   const refusal = checkPaste(source, names, place);
   // Spec 4d (bring back, kit suggestions): a source that stands where an element stood may read

@@ -3,9 +3,10 @@
 // had there, written as code, and the copy remembers what it replaced (`Recorded`). A place is
 // an attribute's `{…}`, a spread `{...x}` (written as the props it gave, `{...{"size": 24}}`) or a
 // child `{…}`, the outermost first. A name a callback or a statement inside the copied element
-// binds is no place: its lists come along. A place with no value, and a part of
-// a value that names an element nothing of the file or the kit has, is written as `null`: the copy
-// draws without that piece, and is never refused for it. Put back gives each literal still equal
+// binds is no place: its lists come along. A part of a value that names an element nothing of the
+// file or the kit has is written as the tags and texts the page drew for it (`drawn`), and a place
+// with no value, or such an element that drew nothing, as `null`: the copy draws without that
+// piece, and is never refused for it. A recorded value never holds `drawn`. Put back gives each literal still equal
 // to the value written its expression back (`restoreReads`). The values come from the frame,
 // which is not trusted: `literalText` is the only place a value becomes code.
 // Pure: text in, text out.
@@ -62,7 +63,10 @@ export function literalText(slot: string | number, value: ReadValue): string {
     : `{${codeOf(value)}}`;
 }
 
-/** `value` with each element `named` does not take written as `null`, at any depth. */
+/**
+ * `value` with each element `named` does not take written as what the page drew for it, and as
+ * `null` when it drew nothing, at any depth; no element keeps its `drawn`.
+ */
 function known(value: ReadValue, named: (name: string) => boolean): ReadValue {
   if (value === null || typeof value !== 'object') return value;
   const each = (one: ReadValue): ReadValue => known(one, named);
@@ -70,7 +74,7 @@ function known(value: ReadValue, named: (name: string) => boolean): ReadValue {
     Object.fromEntries(Object.entries(from).map(([name, one]) => [name, each(one)]));
   if (Array.isArray(value)) return value.map(each);
   if ('fields' in value) return { fields: all(value.fields) };
-  if (!named(value.element)) return null;
+  if (!named(value.element)) return value.drawn === undefined ? null : each(value.drawn);
   return { element: value.element, props: all(value.props), children: value.children.map(each) };
 }
 
@@ -148,9 +152,9 @@ type Chosen = {
 /**
  * The subtree `span` of `text` with each place that reads a name nothing brings (`readNeeds` of
  * that place alone answers `scope`) written as the value `reads` give for it, with only the
- * elements whose name the file binds, the kit has or is a tag, and that then come along. A place
- * with no value, a child whose neighbouring texts are not the copy's, and a value whose names
- * cannot come are written as `null`. The last such spread of a tag holds every prop the reads
+ * elements whose name the file binds, the kit has or is a tag, and that then come along; any other
+ * element is what the page drew for it (`known`). A place with no value, a child whose
+ * neighbouring texts are not the copy's, and a value whose names cannot come are written as `null`. The last such spread of a tag holds every prop the reads
  * give at that tag that no attribute after it writes (those win there in the original too); an
  * earlier one is `{...{}}`. Any other refusal refuses. `element` of each record counts the opening
  * tags of the new source.
