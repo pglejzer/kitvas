@@ -2,8 +2,9 @@
 // image, a vector background, a vector mask that a background colour paints) shot three times in its
 // box, as it is, hidden and inverted, and how much of it stands out from what is behind it
 // (`graphicShare`). Raster images are photos and screenshots and stay out, and so does a graphic
-// with a background colour of its own and no mask, which the inverted shot would flip too. The page
-// is left as it was.
+// with a background colour of its own and no mask, which the inverted shot would flip too, and a
+// picture that fills its box (`fill`), which is a picture whatever its colour. The page is left as
+// it was.
 //
 // Functions passed to `page.evaluate` run in the page: they use no name from outside themselves.
 

@@ -35,13 +35,13 @@ function colourAt(pixels: Pixels, at: number): Rgba {
  * `covered`: the pixels the graphic draws fully, those that change when it is hidden or inverted
  * (the inverted shot finds a graphic painted in its backdrop's own colour) and where it is opaque.
  * `share`: of those, the part whose contrast between the graphic and the backdrop under it is below
- * `ratio`; 0 when none.
+ * `ratio`; 0 when none. A graphic that covers `fill` of its box or more is a picture: nothing.
  */
 export function graphicShare(
   shown: Pixels,
   bare: Pixels,
   inverted: Pixels,
-  { ratio, opaque }: { ratio: number; opaque: number },
+  { ratio, opaque, fill }: { ratio: number; opaque: number; fill: number },
 ): { covered: number; share: number } {
   let covered = 0;
   let faint = 0;
@@ -51,5 +51,7 @@ export function graphicShare(
     covered += 1;
     if (contrastRatio(colourAt(shown, at), colourAt(bare, at)) < ratio) faint += 1;
   }
+  // A picture that draws its whole box is a picture, like a raster image: its alt text carries it.
+  if (covered >= fill * shown.width * shown.height) return { covered: 0, share: 0 };
   return { covered, share: covered === 0 ? 0 : faint / covered };
 }

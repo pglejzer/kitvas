@@ -108,7 +108,8 @@ export const A11Y_GRAPHIC_CONTRAST = {
   // `share`: the part of a graphic's pixels under `ratio` against what is behind them, past which
   // the graphic does not read. `opaque`: the error, summed over red, green and blue, allowed when a
   // pixel and its inverted shot add up to white; only such pixels count, never the soft edges.
-  thresholds: { ratio: 3, share: 0.5, opaque: 24 },
+  // `fill`: the part of its box a graphic draws, from which it is a picture and left out.
+  thresholds: { ratio: 3, share: 0.5, opaque: 24, fill: 0.9 },
   sources: [{ name: 'WCAG 1.4.11 Non-text Contrast', url: `${WCAG}/non-text-contrast.html` }],
   screens: null,
   key: 'a11yGraphicContrast',

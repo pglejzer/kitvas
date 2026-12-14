@@ -404,7 +404,7 @@
   "checkHint.a11yFocusHidden": "Keep the focused element clear of the fixed or sticky bar: give the page scroll padding for the bar, or make the bar smaller.",
   "checkHint.a11yFocusOrder": "Put the elements in the source in the order people read them, and do not use tabindex above 0 or reversed order on focusable elements.",
   "checkHint.a11yFocusVisible": "Add a visible focus style with :focus-visible, such as an outline from a colour token. Do not set outline to none.",
-  "checkHint.a11yGraphicContrast": "Give the graphic a colour that reaches {min}:1 against what is behind it in every theme and option, or put it on a ground of its own.",
+  "checkHint.a11yGraphicContrast": "Give the graphic a colour that reaches {min}:1 against what is behind it in every theme and option.",
   "checkHint.a11yReflow": "Let the content wrap or stack at {width}px: use flexible widths, min-width of 0, and wrap or scroll tables and code inside their own box.",
   "checkHint.a11yTextSpacing": "Do not fix the height or width of text boxes. Let them grow with their text, and avoid overflow hidden on text.",
   "checkHint.uiCenteredText": "Align the text to the start. Keep centring for short items such as a heading or a single line.",

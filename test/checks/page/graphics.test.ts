@@ -49,6 +49,15 @@ test('a graphic in the colour of its backdrop is found through the inverted shot
   });
 });
 
+test('a picture that draws its whole box is a picture, out of scope', () => {
+  const pale: Rgb = [250, 250, 250];
+  const all = WIDTH * HEIGHT;
+  assert.deepEqual(graphicShare(box(all, pale), bare, box(all, negative(pale)), LIMITS), {
+    covered: 0,
+    share: 0,
+  });
+});
+
 test('the soft edge of a graphic blends with its backdrop and does not count', () => {
   const dark: Rgb = [30, 30, 30];
   const shown = box(24, dark, 40, [200, 200, 200]);
