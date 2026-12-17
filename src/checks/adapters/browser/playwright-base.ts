@@ -78,11 +78,17 @@ function readFont(): boolean {
   return plain === undefined ? true : getComputedStyle(holder).fontFamily !== plain;
 }
 
+/** A page that is used again keeps its session, which has watched sheets since it began. */
+const watched = new WeakMap<Page, CDPSession>();
+
 /** The browser's own view of the page's sheets, watched from before the page loads. */
 async function watchSheets(page: Page): Promise<CDPSession> {
+  const known = watched.get(page);
+  if (known !== undefined) return known;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
+  watched.set(page, cdp);
   return cdp;
 }
 

@@ -385,6 +385,9 @@ async function pressOne(
     state.using = { node, name };
     // What is shown before the use is no layer it opened; the look may scroll, so it comes first.
     await page.evaluate(openLayers);
+    // The last use may have started a smooth scroll that still runs: the control is brought into view
+    // only once the page stands where that scroll leads.
+    await page.evaluate(scrollRest);
     await element.evaluate(bringIntoView);
     const opened = state.dialogs;
     await page.evaluate(scrollRest);

@@ -202,6 +202,56 @@ export async function decodeIn(
   return undefined;
 }
 
+/** Runs in the page: each box of one image as RGBA bytes on white, all in one base64, in order. */
+async function pixelsOf({
+  source,
+  boxes,
+}: {
+  source: string;
+  boxes: [number, number, number, number][];
+}): Promise<string> {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const parts = boxes.map(([x, y, width, height]) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) throw new Error('no canvas');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, x, y, width, height, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height).data;
+  });
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const url = String(reader.result);
+      resolve(url.slice(url.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(new Blob(parts));
+  });
+}
+
+/** The pixels of each box of one PNG image, on white, in order. */
+export async function pixelsIn(
+  page: Page,
+  bytes: Uint8Array,
+  boxes: [number, number, number, number][],
+): Promise<Pixels[]> {
+  const all = fromBase64(
+    await page.evaluate(pixelsOf, { source: dataUrl(bytes, 'image/png'), boxes }),
+  );
+  let at = 0;
+  return boxes.map(([, , width, height]) => {
+    const data = all.subarray(at, at + width * height * 4);
+    at += width * height * 4;
+    return { width, height, data };
+  });
+}
+
 /** `kit crop`: each box cut out of its image and written as PNG; one report per input, in order. */
 export async function cropImages(
   browser: PlaywrightBrowser,

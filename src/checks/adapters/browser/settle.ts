@@ -30,12 +30,24 @@ export async function loadLazy(): Promise<void> {
 /**
  * Runs in the page: two frames, so the page has laid out and painted what changed, then until the
  * body has had no change for 50 ms, at most 500 ms: a framework applies what an event sets over
- * several turns (its checks, its hooks, the timers they start).
+ * several turns (its checks, its hooks, the timers they start). With `early` true, on a page `prepare`
+ * watched, it ends after the two frames when nothing changed since the call, no timer is due within
+ * 50 ms and nothing moves: only the look changes there, and what an event starts is not waited for.
  */
-export function settle(): Promise<null> {
+export function settle(early?: unknown): Promise<null> {
+  const waits = (
+    window as unknown as { __KITVAS_WAITS__?: { changed: number; due(ms: number): boolean } }
+  ).__KITVAS_WAITS__;
+  const before = waits?.changed;
   return new Promise((done) =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
+        const moving = document.getAnimations().some(({ playState }) => playState === 'running');
+        const quiet = waits !== undefined && waits.changed === before && !waits.due(50);
+        if (early === true && quiet && !moving) {
+          done(null);
+          return;
+        }
         const end = (): void => {
           watch.disconnect();
           window.clearTimeout(idle);

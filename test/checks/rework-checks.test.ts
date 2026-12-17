@@ -93,6 +93,7 @@ function setup(nodes: FactNode[], options: Setup = {}) {
       {
         render: { drafts: store, kits: createFolderKitStore(FIXTURE_KITS), ...tools },
         types: createTscChecker({ roots: [PLUGIN_ROOT] }),
+        pages: 1,
         t,
         ...browser,
       },

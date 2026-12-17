@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import {
+  LAYER_SVG_MAX,
   LAYER_TEXT_MAX,
   LAYERS_NODE_CAP,
   type LayerFacts,
@@ -43,7 +44,13 @@ after(async () => {
 async function walk(state: string): Promise<LayerFacts | undefined> {
   if (session === undefined) return undefined;
   assert.ok(session.layers, 'the real browser walks layers');
-  const report = await session.layers({ page: PAGE, state, width: 390, height: 844 });
+  const report = await session.layers({
+    page: PAGE,
+    state,
+    width: 390,
+    height: 844,
+    svgMax: LAYER_SVG_MAX,
+  });
   if (report.state === 'failed') assert.fail(`the walk failed: ${report.error}`);
   return report.facts;
 }

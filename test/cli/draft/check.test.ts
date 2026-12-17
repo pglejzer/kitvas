@@ -44,6 +44,7 @@ async function harness(browser?: Browser) {
     kits: createFolderKitStore(FIXTURE_KITS),
     render: renderTools,
     types: () => createTscChecker({ roots: [PLUGIN_ROOT] }),
+    pages: 1,
     ...(browser ? { browser: () => browser } : {}),
   };
   const commands = [createDraftCommand(deps), createCheckCommand(deps)];

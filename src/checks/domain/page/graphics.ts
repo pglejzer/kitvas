@@ -31,27 +31,49 @@ function colourAt(pixels: Pixels, at: number): Rgba {
   return { r: channel(0), g: channel(1), b: channel(2), a: 1 };
 }
 
+/** The width and height of the box round the pixels at `ats`, in a picture `width` wide. */
+function spanOf(ats: number[], width: number): [number, number] {
+  let [left, right, top, bottom] = [width, 0, Number.POSITIVE_INFINITY, 0];
+  for (const at of ats) {
+    const [x, y] = [at % width, Math.floor(at / width)];
+    left = Math.min(left, x);
+    right = Math.max(right, x + 1);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y + 1);
+  }
+  return [right - left, bottom - top];
+}
+
 /**
  * `covered`: the pixels the graphic draws fully, those that change when it is hidden or inverted
  * (the inverted shot finds a graphic painted in its backdrop's own colour) and where it is opaque.
  * `share`: of those, the part whose contrast between the graphic and the backdrop under it is below
- * `ratio`; 0 when none. A graphic that covers `fill` of its box or more is a picture: nothing.
+ * `ratio`; 0 when none, and when the other pixels span `reach` of the graphic by themselves. A
+ * graphic that covers `fill` of its box or more is a picture: nothing.
  */
 export function graphicShare(
   shown: Pixels,
   bare: Pixels,
   inverted: Pixels,
-  { ratio, opaque, fill }: { ratio: number; opaque: number; fill: number },
+  { ratio, opaque, fill, reach }: { ratio: number; opaque: number; fill: number; reach: number },
 ): { covered: number; share: number } {
-  let covered = 0;
-  let faint = 0;
+  const covered: number[] = [];
+  const clear: number[] = [];
   for (let at = 0; at < shown.width * shown.height; at += 1) {
     if (!differs(shown, bare, at) && !differs(inverted, bare, at)) continue;
     if (!isOpaque(shown, inverted, at, opaque)) continue;
-    covered += 1;
-    if (contrastRatio(colourAt(shown, at), colourAt(bare, at)) < ratio) faint += 1;
+    covered.push(at);
+    if (contrastRatio(colourAt(shown, at), colourAt(bare, at)) >= ratio) clear.push(at);
   }
   // A picture that draws its whole box is a picture, like a raster image: its alt text carries it.
-  if (covered >= fill * shown.width * shown.height) return { covered: 0, share: 0 };
-  return { covered, share: covered === 0 ? 0 : faint / covered };
+  if (covered.length === 0 || covered.length >= fill * shown.width * shown.height) {
+    return { covered: 0, share: 0 };
+  }
+  const [width, height] = spanOf(covered, shown.width);
+  const [clearWidth, clearHeight] = spanOf(clear, shown.width);
+  const carried = clearWidth >= reach * width && clearHeight >= reach * height;
+  return {
+    covered: covered.length,
+    share: carried ? 0 : (covered.length - clear.length) / covered.length,
+  };
 }

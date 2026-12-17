@@ -81,7 +81,7 @@ test('the built page is walked at each width in the order asked, in one browser'
     const fake = fakeBrowser((visit) => ({ state: 'walked', facts: factsAt(visit.width) }));
     const measured = await measureLayers(
       { render, browser: fake.browser },
-      { slug: 'shop', state: 'filled', widths: [1280, 390, 768, 1000] },
+      { slug: 'shop', state: 'filled', widths: [1280, 390, 768, 1000], svgMax: 4000 },
     );
     assert.equal(measured.version, 1);
     assert.equal(measured.built, true);
@@ -97,10 +97,10 @@ test('the built page is walked at each width in the order asked, in one browser'
     );
     const page = join(dir, 'v1', 'build', 'html', 'index.html');
     assert.deepEqual(fake.walks, [
-      { page, state: 'filled', width: 1280, height: 900 },
-      { page, state: 'filled', width: 390, height: 844 },
-      { page, state: 'filled', width: 768, height: 1024 },
-      { page, state: 'filled', width: 1000, height: 900 },
+      { page, state: 'filled', width: 1280, height: 900, svgMax: 4000 },
+      { page, state: 'filled', width: 390, height: 844, svgMax: 4000 },
+      { page, state: 'filled', width: 768, height: 1024, svgMax: 4000 },
+      { page, state: 'filled', width: 1000, height: 900, svgMax: 4000 },
     ]);
     assert.deepEqual([fake.opened(), fake.closed()], [1, 1]);
   });
@@ -117,7 +117,7 @@ test('a walk that fails is an error, and the other widths still come', {
     );
     const measured = await measureLayers(
       { render, browser: fake.browser },
-      { slug: 'shop', state: 'empty', widths: [1280, 390] },
+      { slug: 'shop', state: 'empty', widths: [1280, 390], svgMax: 4000 },
     );
     assert.equal(measured.built, true);
     assert.deepEqual(measured.errors, ['390: the page rendered nothing']);
@@ -138,7 +138,7 @@ test('a draft that does not build is walked at no width', { timeout: BUILD_MS },
     const fake = fakeBrowser((visit) => ({ state: 'walked', facts: factsAt(visit.width) }));
     const measured = await measureLayers(
       { render, browser: fake.browser },
-      { slug: 'shop', state: 'filled', widths: [1280, 390] },
+      { slug: 'shop', state: 'filled', widths: [1280, 390], svgMax: 4000 },
     );
     assert.equal(measured.built, false);
     assert.equal(measured.version, 1);
@@ -155,7 +155,7 @@ test('a browser that cannot walk layers says so, once, and is closed', {
     const fake = fakeBrowser();
     const measured = await measureLayers(
       { render, browser: fake.browser },
-      { slug: 'shop', state: 'filled', widths: [1280, 390] },
+      { slug: 'shop', state: 'filled', widths: [1280, 390], svgMax: 4000 },
     );
     assert.equal(measured.built, true);
     assert.equal(measured.errors.length, 1);
@@ -172,7 +172,7 @@ test('the session is closed when a walk throws', { timeout: BUILD_MS }, async ()
     await assert.rejects(
       measureLayers(
         { render, browser: fake.browser },
-        { slug: 'shop', state: 'filled', widths: [1280] },
+        { slug: 'shop', state: 'filled', widths: [1280], svgMax: 4000 },
       ),
       /the browser went away/,
     );

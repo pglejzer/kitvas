@@ -21,7 +21,13 @@ export type MeasuredLayers = {
 
 export type MeasureLayersDeps = { render: RenderDeps; browser: Browser };
 
-export type MeasureLayersInput = { slug: string; state: string; widths: number[] };
+export type MeasureLayersInput = {
+  slug: string;
+  state: string;
+  widths: number[];
+  /** The longest inline SVG markup kept whole: `LAYER_SVG_MAX` for the hand-off. */
+  svgMax: number;
+};
 
 /** The sizes the checks visit; a width they know is walked at their height. */
 const KNOWN_SIZES = [...VIEWPORTS, TABLET_VIEWPORT, ...DEEP_VIEWPORTS];
@@ -51,7 +57,13 @@ export async function measureLayers(
   const session = await deps.browser.open();
   try {
     for (const width of input.widths) {
-      const visit = { page: build.path, state: input.state, width, height: heightOf(width) };
+      const visit = {
+        page: build.path,
+        state: input.state,
+        width,
+        height: heightOf(width),
+        svgMax: input.svgMax,
+      };
       const report = await session.layers?.(visit);
       if (report === undefined) {
         errors.push(CANNOT);

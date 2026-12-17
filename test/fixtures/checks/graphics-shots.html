@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Graphics that share shots: two apart, two overlapping, one far below</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; }
+      .mark {
+        width: 120px;
+        height: 32px;
+        background-repeat: no-repeat;
+        background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 32'><rect x='2' y='4' width='24' height='24' fill='%23fff'/><rect x='34' y='8' width='80' height='16' fill='%23fff'/></svg>");
+      }
+      .stack { position: relative; height: 60px; margin: 16px 0; }
+      .stack > * { position: absolute; top: 0; }
+      #over-icon { left: 20px; top: 4px; }
+      .spacer { height: 3000px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Top:main">
+        <div id="apart-mark" class="mark" role="img" aria-label="Wordmark" data-ks="sections/Top:main/a"></div>
+        <svg id="apart-icon" role="img" aria-label="Cross" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d2025" stroke-width="2" data-ks="sections/Top:main/b">
+          <path d="M4 12h16M12 4v16M6 6l12 12" />
+        </svg>
+        <div class="stack" data-ks="sections/Top:main/stack">
+          <div id="over-mark" class="mark" role="img" aria-label="Wordmark" data-ks="sections/Top:main/c"></div>
+          <svg id="over-icon" role="img" aria-label="Cross" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1d2025" stroke-width="2" data-ks="sections/Top:main/d">
+            <path d="M4 12h16M12 4v16M6 6l12 12" />
+          </svg>
+        </div>
+        <div class="spacer" data-ks="sections/Top:main/spacer"></div>
+        <div id="far-mark" class="mark" role="img" aria-label="Wordmark" data-ks="sections/Top:main/e"></div>
+      </main>
+    </div>
+    <script>
+      // What a page that follows its width with code would see of a shot that narrows it.
+      window.seen = [];
+      window.addEventListener('resize', () => window.seen.push('resize'));
+      window.matchMedia('(min-width: 300px)').addEventListener('change', () => window.seen.push('media'));
+    </script>
+  </body>
+</html>

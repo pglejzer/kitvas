@@ -12,6 +12,16 @@ const TEST_MS = 120_000;
 before(openBrowser);
 after(closeBrowser);
 
+test('a line the page drew from the start is never revealed, whatever closes over it', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const revealed = await withFixture('reveal-lingering.html', (page) => revealPass(page));
+  if (revealed === undefined) return t.skip(NO_BROWSER);
+  assert.ok(revealed.includes('Popup text'), revealed.join(' | '));
+  assert.ok(revealed.includes('Second line'), revealed.join(' | '));
+  assert.ok(!revealed.includes('Drawn from the start'), revealed.join(' | '));
+});
+
 test('the reveal pass reads what a menu, a disclosure and a details show, and closes them again', {
   timeout: TEST_MS,
 }, async (t) => {

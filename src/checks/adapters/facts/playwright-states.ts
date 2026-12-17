@@ -216,6 +216,7 @@ export function readTexts(at: number): StateText[] {
       opacity *= Number.isFinite(own) ? own : 1;
       if (style.backgroundImage !== 'none') unsure = true;
     }
+    if (opacity === 0) continue;
     const ground = tools.ground(holder);
     const [gr, gg, gb] = channels(ground);
     const [r, g, b, alpha] = channels(tools.paint(css.color));
@@ -267,7 +268,7 @@ async function readControl(page: Page, at: number, reads: StateRead[]): Promise<
       const point = await page.evaluate(aim, { at, middle });
       if (point === null) return false;
       await page.mouse.move(point[0], point[1]);
-      await page.evaluate(settle);
+      await page.evaluate(settle, true);
       if (await page.evaluate(hovered, at)) return true;
       await page.mouse.move(-10, -10);
       return false;
@@ -275,11 +276,11 @@ async function readControl(page: Page, at: number, reads: StateRead[]): Promise<
     const over = (await tryHover(false)) || (await tryHover(true));
     if (over) record('hover', changedTexts(rest, await page.evaluate(readTexts, at)));
     await page.mouse.move(-10, -10);
-    await page.evaluate(settle);
+    await page.evaluate(settle, true);
 
     await page.keyboard.press('Shift');
     if (await page.evaluate(focusControl, at)) {
-      await page.evaluate(settle);
+      await page.evaluate(settle, true);
       record('focus', changedTexts(rest, await page.evaluate(readTexts, at)));
     }
     await page.evaluate(blurAll);

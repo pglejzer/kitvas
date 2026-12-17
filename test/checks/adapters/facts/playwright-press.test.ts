@@ -130,6 +130,16 @@ test('a control of the current page is not used; its neighbours are', {
   );
 });
 
+test('a button that scrolls to a section is not dead when the one before it scrolled to the same place', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-scroll.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  const effect = (name: string) => reads.find((read) => read.name === name)?.effect;
+  assert.equal(effect('See pricing'), 'page');
+  assert.equal(effect('Compare plans'), 'page');
+});
+
 test('a summary is used: opening its own details is own, a toggle that changes the page is page', {
   timeout: TEST_MS,
 }, async (t) => {

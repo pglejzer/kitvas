@@ -20,6 +20,11 @@
       #still:hover { border-color: #ff0000; }
       /* The focus ring is not the only thing: the text colour changes with it. */
       #focusy:focus-visible { color: #eeeeee; }
+      /* Focus adds a text for screen readers alone, in a box of no size drawn with no opacity. */
+      #spoken span { display: none; }
+      #spoken:focus-visible span { display: block; position: absolute; width: 0; height: 0; overflow: hidden; opacity: 0; }
+      /* Focus fades the text a person reads. */
+      #fading:focus-visible span { opacity: 0.2; }
       /* A disabled and a hidden control that would change if they could be reached. */
       #off:hover, #gone:hover { background: #000000; color: #000000; }
       #gone { display: none; }
@@ -32,6 +37,8 @@
         <button id="recolour" type="button" data-ks="sections/States:main/recolour">Recolour</button>
         <button id="still" type="button" data-ks="sections/States:main/still">Still</button>
         <button id="focusy" type="button" data-ks="sections/States:main/focusy">Focusy</button>
+        <button id="spoken" type="button" data-ks="sections/States:main/spoken"><span>Tab 1 of 4</span>Spoken</button>
+        <button id="fading" type="button" data-ks="sections/States:main/fading"><span>Fading</span></button>
         <button id="off" type="button" disabled data-ks="sections/States:main/off">Off</button>
         <button id="gone" type="button" data-ks="sections/States:main/gone">Gone</button>
       </main>

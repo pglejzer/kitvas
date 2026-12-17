@@ -34,6 +34,7 @@ test('the states pass reads a control only where its text is painted differently
       ['toggle', 'hover'],
       ['recolour', 'hover'],
       ['focusy', 'focus'],
+      ['fading', 'focus'],
     ],
   );
   const [toggle, recolour, focusy] = reads;
@@ -53,6 +54,22 @@ test('the states pass reads a control only where its text is painted differently
   assert.equal(focusy?.texts[0]?.ground, '#ffffffff');
   // The page is as it was: nothing focused, the added style gone.
   assert.deepEqual(left, { focused: true, style: false });
+});
+
+test('a text drawn with no opacity is not read, and one that fades with focus is', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const texts = await withFixture('states.html', async (page, facts) => {
+    const reads = await statesPass(page);
+    return (id: string) => reads.find((read) => facts.nodes[read.node]?.domId === id)?.texts;
+  });
+  if (texts === undefined) return t.skip(NO_BROWSER);
+  assert.equal(texts('spoken'), undefined);
+  // #111111 at a fifth over white.
+  assert.deepEqual(
+    texts('fading')?.map(({ ink, ground }) => [ink, ground]),
+    [['#cfcfcfff', '#ffffffff']],
+  );
 });
 
 test('the states pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {

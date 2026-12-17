@@ -59,6 +59,8 @@ export type CheckDeps = {
   types: TypeChecker;
   /** Without one, a11y, ui, ux and runtime are skipped. */
   browser?: Browser;
+  /** The most visits of the browser checks open at once; the answer is the same. */
+  pages: number;
   /** Where the problems a round fixed are kept (ADR 0110); without one, none are. */
   fixLog?: FixLog | undefined;
   t: Translate;
@@ -383,6 +385,7 @@ export async function runChecks(
     baseline: states.baseline,
     defaultState: states.defaultState,
     kind: draft.kind,
+    pages: deps.pages,
     t: deps.t,
   });
   raw.push(...page.findings);

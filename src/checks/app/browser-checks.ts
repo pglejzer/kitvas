@@ -2,7 +2,7 @@
 // ui, ux and a11y rules over what each visit measured (ADR 0044).
 
 import { join } from 'node:path';
-import type { DraftOption, Translate } from '../../shared/index.ts';
+import { type DraftOption, pool, type Translate } from '../../shared/index.ts';
 import type { IdEntry } from '../domain/code/ids.ts';
 import type { SourceFile } from '../domain/code/source-rules.ts';
 import type { RawFinding, Shot } from '../domain/findings/finding.ts';
@@ -31,7 +31,7 @@ import {
   type VisitInput,
   type VisitRule,
 } from '../domain/rules/index.ts';
-import type { Browser, Pass } from '../ports/browser.ts';
+import type { Browser, Pass, Visit } from '../ports/browser.ts';
 
 export type BrowserInput = {
   /** Absolute folder of the draft version. */
@@ -55,6 +55,8 @@ export type BrowserInput = {
   kind?: 'screen' | 'rework' | 'craft';
   /** The version's options (plan 25); each value other than its default is visited once more. */
   options?: readonly DraftOption[];
+  /** The most visits open at once; the answer is the same at any number. */
+  pages: number;
   /** Words a view's finding inside the message that says which view it was seen in. */
   t: Translate;
 };
@@ -221,6 +223,72 @@ function viewFindings(visit: VisitInput, rules: readonly VisitRule[], t: Transla
   });
 }
 
+/** One visit to make: what to ask the browser, and what reading its report needs. */
+type PlannedVisit = {
+  visit: Visit;
+  /** The shot's file, relative to the version. */
+  file: string;
+  /** For a visit of option values: those values and the default combination's shot beside it. */
+  option: { others: OtherValue[]; base: string } | null;
+};
+
+/**
+ * Every visit of the run in the order its report is read: each state at each size, then each
+ * option's other values one at a time, then each pair of other values of two different options
+ * (ADR 0154), in the baseline state at the two main widths: never three at once. A craft board
+ * has no options.
+ */
+function plannedVisits(input: BrowserInput): PlannedVisit[] {
+  const page = join(input.versionDir, 'build', 'html', 'index.html');
+  const plan = visitPlan(input.deep, input.kind);
+  const planned: PlannedVisit[] = [];
+  for (const state of input.states) {
+    for (const { width, height, passes, shot } of plan) {
+      const file = `build/shots/${state}-${width}.png`;
+      const picture = state === input.defaultState && width === CARD_PICTURE.width && shot;
+      planned.push({
+        file,
+        option: null,
+        visit: {
+          page,
+          state,
+          width,
+          height,
+          screenshot: shot ? join(input.versionDir, ...file.split('/')) : null,
+          card: picture ? join(input.versionDir, 'build', 'shots', CARD_PICTURE.file) : null,
+          passes,
+          options: {},
+        },
+      });
+    }
+  }
+  const options = input.kind === 'craft' ? [] : (input.options ?? []);
+  const combos = [...otherValues(options).map((other) => [other]), ...otherPairs(options)];
+  for (const others of combos) {
+    for (const { width, height, passes, shot } of plan) {
+      if (!shot) continue;
+      const stem = `build/shots/${input.baseline}-${width}`;
+      const file = `${stem}${others.map((other) => `.${other.id}-${other.value}`).join('')}.png`;
+      planned.push({
+        file,
+        option: { others, base: `${stem}.png` },
+        visit: {
+          page,
+          state: input.baseline,
+          width,
+          height,
+          screenshot: join(input.versionDir, ...file.split('/')),
+          card: null,
+          // The page is used once per state; another value of an option keeps `states` only.
+          passes: passes.filter((pass) => !USES.includes(pass)),
+          options: Object.fromEntries(others.map((other) => [other.id, other.value])),
+        },
+      });
+    }
+  }
+  return planned;
+}
+
 /** One browser for the whole run, closed at the end whatever happens. */
 export async function browserChecks(
   browser: Browser,
@@ -233,103 +301,62 @@ export async function browserChecks(
   const visits: VisitInput[] = [];
   let truncated = false;
   const leftOut = { forms: 0, views: 0 };
-  const page = join(input.versionDir, 'build', 'html', 'index.html');
   const optionShots: OptionShot[] = [];
   /** The visits of each other value, kept apart: their rules run with the value as their option. */
   const byValue = new Map<string, { value: OtherValue[]; visits: VisitInput[] }>();
+  let done: (PlannedVisit & { report: PageReport })[];
   try {
-    for (const state of input.states) {
-      for (const { width, height, passes, shot } of visitPlan(input.deep, input.kind)) {
-        const file = `build/shots/${state}-${width}.png`;
-        const screenshot = shot ? join(input.versionDir, ...file.split('/')) : null;
-        const picture = state === input.defaultState && width === CARD_PICTURE.width && shot;
-        const report = await session.visit({
-          page,
-          state,
-          width,
-          height,
-          screenshot,
-          card: picture ? join(input.versionDir, 'build', 'shots', CARD_PICTURE.file) : null,
-          passes,
-          options: {},
-        });
-        const seen = {
-          state,
-          width,
-          ids: input.ids,
-          components: componentsOf(report.usage),
-        };
-        // The deep widths add the layout rules only; errors, axe and usage are the same page's.
-        if (isMainWidth(width)) findings.push(...pageFindings(report, seen, input));
-        if (screenshot !== null && report.shot) shots.push({ state, width, file });
-        // Every state shows the same forms and links: the note gives the most one visit left out.
-        leftOut.forms = Math.max(leftOut.forms, report.leftOut.forms);
-        leftOut.views = Math.max(leftOut.views, report.leftOut.views);
-        // A page that did not load measured nothing: the runtime findings say why.
-        if (report.facts === null) continue;
-        if (report.facts.truncated) truncated = true;
-        visits.push({
-          facts: report.facts,
-          report,
-          seen,
-          catalog: input.catalog,
-          screen: input.screen,
-          stateKind: stateKind(state, input.baseline),
-        });
-      }
-    }
-    // Each option's other values one at a time, then each pair of other values of two different
-    // options (ADR 0154), in the baseline state at the two main widths: never three at once.
-    // A craft board has no options.
-    const options = input.kind === 'craft' ? [] : (input.options ?? []);
-    const combos = [...otherValues(options).map((other) => [other]), ...otherPairs(options)];
-    for (const others of combos) {
-      const key = others.map((other) => `${other.id}=${other.value}`).join('&');
-      for (const { width, height, passes: planned, shot } of visitPlan(input.deep, input.kind)) {
-        if (!shot) continue;
-        // The page is used once per state; another value of an option keeps `states` only.
-        const passes = planned.filter((pass) => !USES.includes(pass));
-        const stem = `build/shots/${input.baseline}-${width}`;
-        const file = `${stem}${others.map((other) => `.${other.id}-${other.value}`).join('')}.png`;
-        const screenshot = join(input.versionDir, ...file.split('/'));
-        const report = await session.visit({
-          page,
-          state: input.baseline,
-          width,
-          height,
-          screenshot,
-          card: null,
-          passes,
-          options: Object.fromEntries(others.map((other) => [other.id, other.value])),
-        });
-        const seen = {
-          state: input.baseline,
-          width,
-          ids: input.ids,
-          components: componentsOf(report.usage),
-        };
-        findings.push(...tagged(pageFindings(report, seen, input), others));
-        // A pair has no default shot to be held against: only a single value is an option shot.
-        const [single] = others;
-        if (report.shot && single && others.length === 1) {
-          optionShots.push({ ...single, width, file, base: `${stem}.png` });
-        }
-        if (report.facts === null) continue;
-        if (report.facts.truncated) truncated = true;
-        const group = byValue.get(key) ?? { value: others, visits: [] };
-        group.visits.push({
-          facts: report.facts,
-          report,
-          seen,
-          catalog: input.catalog,
-          screen: input.screen,
-          stateKind: 'baseline',
-        });
-        byValue.set(key, group);
-      }
-    }
+    done = await pool(plannedVisits(input), input.pages, async (planned) => ({
+      ...planned,
+      report: await session.visit(planned.visit),
+    }));
   } finally {
     await session.close();
+  }
+  // The reports are read in the visits' order, so the answer is the same at any `pages`.
+  for (const { visit, file, option, report } of done) {
+    const { state, width, screenshot } = visit;
+    const seen = { state, width, ids: input.ids, components: componentsOf(report.usage) };
+    if (option === null) {
+      // The deep widths add the layout rules only; errors, axe and usage are the same page's.
+      if (isMainWidth(width)) findings.push(...pageFindings(report, seen, input));
+      if (screenshot !== null && report.shot) shots.push({ state, width, file });
+      // Every state shows the same forms and links: the note gives the most one visit left out.
+      leftOut.forms = Math.max(leftOut.forms, report.leftOut.forms);
+      leftOut.views = Math.max(leftOut.views, report.leftOut.views);
+      // A page that did not load measured nothing: the runtime findings say why.
+      if (report.facts === null) continue;
+      if (report.facts.truncated) truncated = true;
+      visits.push({
+        facts: report.facts,
+        report,
+        seen,
+        catalog: input.catalog,
+        screen: input.screen,
+        stateKind: stateKind(state, input.baseline),
+      });
+      continue;
+    }
+    const { others, base } = option;
+    findings.push(...tagged(pageFindings(report, seen, input), others));
+    // A pair has no default shot to be held against: only a single value is an option shot.
+    const [single] = others;
+    if (report.shot && single && others.length === 1) {
+      optionShots.push({ ...single, width, file, base });
+    }
+    if (report.facts === null) continue;
+    if (report.facts.truncated) truncated = true;
+    const key = others.map((other) => `${other.id}=${other.value}`).join('&');
+    const group = byValue.get(key) ?? { value: others, visits: [] };
+    group.visits.push({
+      facts: report.facts,
+      report,
+      seen,
+      catalog: input.catalog,
+      screen: input.screen,
+      stateKind: 'baseline',
+    });
+    byValue.set(key, group);
   }
   // A craft board is laid out by kitvas: only the craft rules judge it, never the screen rules.
   const used = input.kind === 'craft' ? { ...rules, visit: [], states: [], deep: [] } : rules;

@@ -106,27 +106,34 @@ function blur(plane: Float32Array, width: number, height: number, sigma: number)
   }
   for (let index = 0; index < kernel.length; index += 1) kernel[index] = (kernel[index] ?? 0) / sum;
 
+  // Line by line, each edge pixel repeated past its edge, so the inner loop holds only the sum.
   const across = new Float32Array(plane.length);
+  const line = new Float32Array(width + radius * 2);
   for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    line.fill(plane[row] ?? 0, 0, radius);
+    line.set(plane.subarray(row, row + width), radius);
+    line.fill(plane[row + width - 1] ?? 0, radius + width);
     for (let x = 0; x < width; x += 1) {
       let total = 0;
-      for (let offset = -radius; offset <= radius; offset += 1) {
-        const at = Math.min(Math.max(x + offset, 0), width - 1);
-        total += (plane[y * width + at] ?? 0) * (kernel[offset + radius] ?? 0);
-      }
-      across[y * width + x] = total;
+      for (let at = 0; at < kernel.length; at += 1)
+        total += (line[x + at] ?? 0) * (kernel[at] ?? 0);
+      across[row + x] = total;
     }
   }
+  // Row by row: the sums of a whole row are kept together, added in the kernel's order.
   const down = new Float32Array(plane.length);
+  const totals = new Float64Array(width);
   for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      let total = 0;
-      for (let offset = -radius; offset <= radius; offset += 1) {
-        const at = Math.min(Math.max(y + offset, 0), height - 1);
-        total += (across[at * width + x] ?? 0) * (kernel[offset + radius] ?? 0);
+    totals.fill(0);
+    for (let at = 0; at < kernel.length; at += 1) {
+      const row = Math.min(Math.max(y + at - radius, 0), height - 1) * width;
+      const weight = kernel[at] ?? 0;
+      for (let x = 0; x < width; x += 1) {
+        totals[x] = (totals[x] ?? 0) + (across[row + x] ?? 0) * weight;
       }
-      down[y * width + x] = total;
     }
+    down.set(totals, y * width);
   }
   return down;
 }

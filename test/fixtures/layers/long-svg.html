@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A long inline svg</title>
+    <style>
+      body { margin: 0; background: #fff; color: #111; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Mark:main"></main>
+    </div>
+    <script>
+      // One path of 400 strokes: about 4,800 characters of markup, over the hand-off's 4,000.
+      const d = Array.from({ length: 400 }, (_, at) => `M${at} 0L${at} 16`).join('');
+      document.querySelector('main').innerHTML =
+        `<svg width="64" height="64" viewBox="0 0 400 16" fill="none"><path d="${d}" stroke="currentColor"/></svg>`;
+    </script>
+  </body>
+</html>

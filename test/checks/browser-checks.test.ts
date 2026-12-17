@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   BROWSER_RULES,
+  type Browser,
   type BrowserInput,
   type BrowserRules,
   browserChecks,
@@ -20,6 +22,7 @@ import {
   type VisitRule,
   visitPlan,
 } from '../../src/checks/index.ts';
+import type { DraftOption } from '../../src/shared/index.ts';
 import { fakeBrowser, t } from '../helpers/draft/checks.ts';
 import { node, page, text, visit } from './rules/facts.ts';
 
@@ -36,6 +39,7 @@ const input = (over: Partial<BrowserInput> = {}): BrowserInput => ({
   screen: null,
   baseline: 'filled',
   defaultState: 'filled',
+  pages: 1,
   t,
   ...over,
 });
@@ -557,4 +561,56 @@ test('what the caps of the uses left out is the most any visit left out, for the
   assert.deepEqual(cut.leftOut, { forms: 3, views: 2 });
   const whole = await browserChecks(fakeBrowser().browser, input(), NO_RULES);
   assert.deepEqual(whole.leftOut, { forms: 0, views: 0 });
+});
+
+/** A browser whose later visits end before earlier ones, and that counts the most open at once. */
+function slowStart() {
+  const fake = fakeBrowser((shown) => ({ facts: factsOf(shown) }));
+  let running = 0;
+  let most = 0;
+  let started = 0;
+  const browser: Browser = {
+    async open() {
+      const session = await fake.browser.open();
+      return {
+        ...session,
+        async visit(shown) {
+          const order = started;
+          started += 1;
+          running += 1;
+          most = Math.max(most, running);
+          await delay(Math.max(0, 10 - order) * 2);
+          const report = await session.visit(shown);
+          running -= 1;
+          return report;
+        },
+      };
+    },
+  };
+  return { browser, most: () => most };
+}
+
+test('visits run up to `pages` at once and the answer is the same as one at a time', async () => {
+  const options: DraftOption[] = [
+    {
+      id: 'columns',
+      label: 'Columns',
+      default: '3',
+      values: [
+        { id: '2', label: '2' },
+        { id: '3', label: '3' },
+      ],
+    },
+  ];
+  const rules: BrowserRules = { ...NO_RULES, visit: [spy('ui/each-visit').rule] };
+  const states = ['filled', 'empty'];
+  const one = slowStart();
+  const many = slowStart();
+  const first = await browserChecks(one.browser, input({ states, options, pages: 1 }), rules);
+  const second = await browserChecks(many.browser, input({ states, options, pages: 3 }), rules);
+
+  assert.ok(first.findings.length >= 6);
+  assert.deepEqual(second, first);
+  assert.equal(one.most(), 1);
+  assert.equal(many.most(), 3);
 });

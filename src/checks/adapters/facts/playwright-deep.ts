@@ -11,6 +11,7 @@ import { type DeepFacts, LANDSCAPE_VIEWPORT, LONG_NUMBER } from '../../domain/pa
 import { VIEWPORTS } from '../../domain/page/page.ts';
 import { contrast } from '../../domain/rules/colour.ts';
 import { settle } from '../browser/settle.ts';
+import { STILL } from '../browser/still.ts';
 import { decodeIn } from '../images/playwright-images.ts';
 
 type Page = import('playwright-core').Page;
@@ -297,28 +298,30 @@ export function readInk(index: number): Ink | null {
 }
 
 /**
- * Runs in the page: a listed node marked with `mark` and `sheet` added to the page, or with `sheet`
- * null, the mark and the sheet taken out again.
+ * Runs in the page: each listed node marked with `mark` (its value as given) and `sheet` added to
+ * the page, or with `sheet` null, the marks and the sheet taken out again.
  */
 export function markNode({
-  index,
+  nodes,
   mark,
   sheet,
 }: {
-  index: number;
+  nodes: { index: number; value: string }[];
   mark: string;
   sheet: string | null;
 }): void {
   const listed = (window as unknown as { __KITVAS_NODES__?: unknown }).__KITVAS_NODES__;
-  const element = Array.isArray(listed) ? listed[index] : undefined;
   const id = `${mark}-sheet`;
+  for (const { index, value } of nodes) {
+    const element = Array.isArray(listed) ? listed[index] : undefined;
+    if (!(element instanceof Element)) continue;
+    if (sheet === null) element.removeAttribute(mark);
+    else element.setAttribute(mark, value);
+  }
   if (sheet === null) {
-    if (element instanceof Element) element.removeAttribute(mark);
     document.getElementById(id)?.remove();
     return;
   }
-  if (!(element instanceof Element)) return;
-  element.setAttribute(mark, '');
   const style = document.createElement('style');
   style.id = id;
   style.textContent = sheet;
@@ -327,7 +330,12 @@ export function markNode({
 
 /** A shot of a box of the page, its animations stopped so shots in a row show the same frame. */
 export function shootBox(page: Page, [x, y, width, height]: Ink['box']): Promise<Uint8Array> {
-  return page.screenshot({ clip: { x, y, width, height }, fullPage: true, animations: 'disabled' });
+  return page.screenshot({
+    clip: { x, y, width, height },
+    fullPage: true,
+    animations: 'disabled',
+    style: STILL,
+  });
 }
 
 /** A shot of a node's box with `sheet` on the marked node; the mark and the sheet always leave. */
@@ -337,10 +345,11 @@ export function shootMarked(
   box: Ink['box'],
   sheet: string,
 ): Promise<Uint8Array> {
+  const nodes = [{ index, value: '' }];
   return page
-    .evaluate(markNode, { index, mark: INK_MARK, sheet })
+    .evaluate(markNode, { nodes, mark: INK_MARK, sheet })
     .then(() => shootBox(page, box))
-    .finally(() => page.evaluate(markNode, { index, mark: INK_MARK, sheet: null }));
+    .finally(() => page.evaluate(markNode, { nodes, mark: INK_MARK, sheet: null }));
 }
 
 const pair = (channel: number): string => Math.round(channel).toString(16).padStart(2, '0');

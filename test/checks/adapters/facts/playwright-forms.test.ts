@@ -11,7 +11,14 @@ import { closeBrowser, openBrowser, withFixture } from './fixture-page.ts';
 
 const TEST_MS = 120_000;
 /** The fields of the first form of forms.html, by their labels. */
-const REGISTER = ['Date of birth', 'Start date', 'Currency code', 'Email', 'Invite code'];
+const REGISTER = [
+  'Date of birth',
+  'Start date',
+  'Arrival',
+  'Currency code',
+  'Email',
+  'Invite code',
+];
 
 before(openBrowser);
 after(closeBrowser);
@@ -24,8 +31,9 @@ test('a field whose pattern refuses the format its placeholder shows is refused;
     birth: facts.nodes.findIndex((node) => node.domId === 'birth'),
   }));
   if (seen === undefined) return t.skip(NO_BROWSER);
-  // "Start date" shows mm/dd/yyyy, which its pattern takes; "Currency code" and "Email" show no
-  // format, so nothing says what a person would type: they are left empty, and never refused.
+  // "Start date" shows mm/dd/yyyy, which its pattern takes; "Arrival" shows a month by its name, and
+  // "Currency code" and "Email" show no format, so nothing says what a person would type: they are
+  // left empty, and never refused.
   assert.deepEqual(
     seen.filled.refused.filter((one) => REGISTER.includes(one.name)),
     [{ node: seen.birth, name: 'Date of birth', constraint: 'pattern' }],
@@ -50,6 +58,7 @@ test('nothing is sent, no key is pressed, no field hears a thing, and every fiel
   assert.deepEqual(seen.values, [
     ['birth', ''],
     ['start', ''],
+    ['arrival', ''],
     ['currency', ''],
     ['email', ''],
     ['code', ''],

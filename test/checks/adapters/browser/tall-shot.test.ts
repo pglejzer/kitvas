@@ -62,12 +62,12 @@ function pageFile(name: string, height: number): string {
   return file;
 }
 
-async function visitShot(page: string, shot: string): Promise<void> {
+async function visitShot(page: string, shot: string, width = WIDTH): Promise<void> {
   assert.ok(session);
   await session.visit({
     page,
     state: 'filled',
-    width: WIDTH,
+    width,
     height: 800,
     screenshot: shot,
     card: null,
@@ -136,6 +136,27 @@ test('the parts of an option shot are named after the whole file', {
     [WIDTH, 1800],
   );
   assert.equal(existsSync(join(shots, 'parts', 'filled-390.theme-dark.part03.png')), true);
+});
+
+test('no transition runs while the page is narrowed for the shot', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (session === undefined) return t.skip(NO_BROWSER);
+  // The narrow moment of a taller-than-window shot jumps the block out at once, and the way back
+  // would hold it out for 10 s: a shot without STILL shows the ground where the block stands.
+  const file = join(dir, 'slide', 'build', 'html', 'index.html');
+  mkdirSync(join(dir, 'slide', 'build', 'html'), { recursive: true });
+  writeFileSync(
+    file,
+    `<!doctype html><html><head><style>
+#block { position: absolute; left: 0; top: 100px; width: 200px; height: 200px; background: #f00;
+  transition: transform 10s step-end; }
+@media (max-width: 1000px) { #block { transform: translateX(-200px); transition: transform 10s step-start; } }
+</style></head><body style="margin:0"><div style="height:1500px"></div><div id="block"></div></body></html>`,
+  );
+  const shot = join(dir, 'slide', 'build', 'shots', 'filled-1280.png');
+  await visitShot(file, shot, 1280);
+  assert.deepEqual(decodePng(readFileSync(shot)).pixel(100, 200), RED);
 });
 
 test('a page under the limit is the plain full-page shot, byte for byte', {
