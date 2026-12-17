@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PAGE_HEIGHT_MAX, SCAN_TIMEOUT_MS } from '../../domain/scan/scan-facts.ts';
 import type { Survey, SurveyReport } from '../../ports/browser.ts';
+import { STILL } from '../browser/still.ts';
 import { documentHeight } from '../browser/tall-shot.ts';
 import { measureFacts } from '../facts/playwright-facts.ts';
 import { readInventory } from '../facts/playwright-inventory.ts';
@@ -33,6 +34,7 @@ async function surveyIn(context: BrowserContext, input: Survey): Promise<SurveyR
   const shot = await page.screenshot({
     fullPage: height <= PAGE_HEIGHT_MAX,
     animations: 'disabled',
+    style: STILL,
   });
   const facts = await measureFacts(page, { root: 'page' });
   const inventory = await page.evaluate(readInventory, { width: input.width });

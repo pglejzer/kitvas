@@ -1,4 +1,5 @@
-import { type RefObject, useEffect, useLayoutEffect, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect } from 'react';
+import { placeFloating } from './place.ts';
 
 /**
  * While `open`, calls `onDismiss` on Escape and on a press outside `root`. The caller decides what
@@ -29,25 +30,48 @@ export function useDismiss(
 }
 
 /**
- * True when something that floats from the start (or end) edge of its anchor would leave the
- * viewport, so the caller anchors it to the other edge. Measured once, when it opens.
+ * While `open`, shows `panel` (a `popover="manual"` element) in the top layer and places it by
+ * `anchor`: under it or over it, kept inside the view. It is placed again on scroll and resize.
+ * `matchWidth` makes the panel at least as wide as the anchor.
  */
-export function useKeepInView(
+export function useFloating(
   open: boolean,
-  element: RefObject<HTMLElement | null>,
-  anchor: 'start' | 'end',
-): boolean {
-  const [flip, setFlip] = useState(false);
+  anchor: RefObject<HTMLElement | null>,
+  panel: RefObject<HTMLElement | null>,
+  align: 'start' | 'end',
+  matchWidth = false,
+): void {
   useLayoutEffect(() => {
-    if (!open) {
-      setFlip(false);
-      return;
-    }
-    const box = element.current?.getBoundingClientRect();
-    if (!box) return;
-    const margin = 16;
-    const width = document.documentElement.clientWidth;
-    setFlip(anchor === 'start' ? box.right > width - margin : box.left < margin);
-  }, [open, anchor, element]);
-  return flip;
+    const box = panel.current;
+    const from = anchor.current;
+    if (!open || !box || !from) return;
+    box.showPopover();
+    const place = () => {
+      const target = from.getBoundingClientRect();
+      box.style.minWidth = matchWidth ? `${target.width}px` : '';
+      const placed = placeFloating({
+        anchor: target,
+        panel: { width: box.offsetWidth, height: box.scrollHeight },
+        view: {
+          width: document.documentElement.clientWidth,
+          height: document.documentElement.clientHeight,
+        },
+        align,
+      });
+      box.style.left = `${placed.left}px`;
+      box.style.top = `${placed.top}px`;
+      box.style.maxHeight = `${placed.maxHeight}px`;
+    };
+    place();
+    const resized = new ResizeObserver(place);
+    resized.observe(box);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      resized.disconnect();
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      if (box.matches(':popover-open')) box.hidePopover();
+    };
+  }, [open, anchor, panel, align, matchWidth]);
 }

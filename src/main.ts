@@ -11,12 +11,15 @@ import { createPlaywrightHost } from './checks/adapters/browser/playwright-host.
 import { createFileFixLog } from './checks/adapters/fixes/file-fix-log.ts';
 import { createTscChecker } from './checks/adapters/tsc-checker.ts';
 import {
+  craftSvgs,
   cropKit,
+  LAYER_SVG_MAX,
   makePreviews,
   measureLayers,
   readPreviews,
   referenceRun,
   refuseFailedKit,
+  roughSheet,
   SHARED_BROWSER_ENV,
   type StartReworkInput,
   scanKit,
@@ -136,6 +139,8 @@ export function main(argv: string[]): Promise<number> {
       browsersDir,
       ...(shared ? { shared } : {}),
     });
+  // Pages open side by side, one core left for the rest of the machine.
+  const pages = Math.max(1, Math.min(8, availableParallelism() - 1));
   const types = () => createTscChecker({ roots: defaultDepRoots() });
   // Build tools made for one job and let go after it, whatever happens.
   const withTools = async <T>(job: (tools: ReturnType<typeof render>) => Promise<T>) => {
@@ -171,8 +176,7 @@ export function main(argv: string[]): Promise<number> {
           projectStyles: projectStyles(tools),
           types: types(),
           browser: browser(),
-          // Pages open side by side, one core left for the rest of the machine.
-          pages: Math.max(1, Math.min(8, availableParallelism() - 1)),
+          pages,
           progress,
           // The problems a whole run fixed, kept in the project's `.kitvas/` (ADR 0110).
           fixLog: createFileFixLog(workspaceDir(project)),
@@ -229,6 +233,19 @@ export function main(argv: string[]): Promise<number> {
   });
   const craftStart = (project: string, input: Parameters<typeof startCraft>[1], t: Translate) =>
     startCraft(startDeps(project, t), input);
+  const craftRough = (project: string, slug: string, t: Translate) =>
+    roughSheet({ drafts: drafts.draftsAt(project), browser: browser(), t }, slug);
+  // `craft export` draws the picked icon or logo from its built board.
+  const craftSvg = (project: string, final: Parameters<typeof craftSvgs>[1]) =>
+    withTools((tools) =>
+      craftSvgs(
+        {
+          render: { drafts: drafts.draftsAt(project), kits: kitsAt(project), ...tools },
+          browser: browser(),
+        },
+        final,
+      ),
+    );
   const reworkStart = (project: string, input: StartReworkInput, t: Translate) =>
     startRework(
       {
@@ -351,7 +368,13 @@ export function main(argv: string[]): Promise<number> {
       reference,
     }),
     createDraftCommand({ ...drafts, studio: { lifecycle: studio.lifecycle } }),
-    createCraftCommand({ ...drafts, kitWriter, start: craftStart }),
+    createCraftCommand({
+      ...drafts,
+      kitWriter,
+      start: craftStart,
+      rough: craftRough,
+      svgs: craftSvg,
+    }),
     createReworkCommand({ ...drafts, start: reworkStart }),
     createLayoutCommand(drafts),
     createLinkCommand(drafts),
@@ -364,6 +387,7 @@ export function main(argv: string[]): Promise<number> {
       render,
       types,
       browser,
+      pages,
       fixLog: (project) => createFileFixLog(workspaceDir(project)),
     }),
     createHandoffCommand({
@@ -371,7 +395,10 @@ export function main(argv: string[]): Promise<number> {
       render,
       // The layer walk (plan 21) opens the browser once for the widths of one send.
       measure: (renderDeps, input) =>
-        measureLayers({ render: renderDeps, browser: browser() }, input),
+        measureLayers(
+          { render: renderDeps, browser: browser() },
+          { ...input, svgMax: LAYER_SVG_MAX },
+        ),
       files: createNodeHandoffFiles(),
       newSendId: () => randomBytes(5).toString('hex'),
       now: () => new Date(),

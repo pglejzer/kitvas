@@ -1,6 +1,7 @@
 import {
   type ComponentPropsWithoutRef,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useId,
   useRef,
@@ -10,7 +11,7 @@ import { Button } from '../action/Button.tsx';
 import { cx } from '../core/cx.ts';
 import { Icon } from '../display/Icon.tsx';
 import type { IconName } from '../display/icon-paths.ts';
-import { useDismiss, useKeepInView } from '../overlay/dismiss.ts';
+import { useDismiss, useFloating } from '../overlay/dismiss.ts';
 
 export type MenuItem =
   | {
@@ -27,9 +28,14 @@ export type MenuItem =
 const ENABLED = '[role="menuitem"]:not(:disabled):not([aria-disabled="true"])';
 
 export type MenuProps = Omit<ComponentPropsWithoutRef<'div'>, 'children' | 'onSelect'> & {
-  /** The trigger's text. */
+  /** The trigger's text; with `trigger` it is only the accessible name. */
   label: string;
   icon?: IconName;
+  /** An Icon or an Avatar drawn in the button instead of the icon, the label and the chevron. */
+  trigger?: ReactNode;
+  variant?: 'outline' | 'soft' | 'plain';
+  /** The button height: 28, 36 or 44 px; `touch` is 36 and 44 up to 768 px wide. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
   items: MenuItem[];
   onSelect?: (id: string) => void;
 };
@@ -44,13 +50,23 @@ const keyed = (items: MenuItem[]): { item: MenuItem; key: string }[] => {
   });
 };
 
-export function Menu({ label, icon, items, onSelect, className, ...rest }: MenuProps) {
+export function Menu({
+  label,
+  icon,
+  trigger: drawn,
+  variant = 'outline',
+  size = 'sm',
+  items,
+  onSelect,
+  className,
+  ...rest
+}: MenuProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const flip = useKeepInView(open, list, 'start');
+  useFloating(open, trigger, list, 'start');
 
   const enabled = (): HTMLElement[] =>
     Array.from(list.current?.querySelectorAll<HTMLElement>(ENABLED) ?? []);
@@ -96,7 +112,9 @@ export function Menu({ label, icon, items, onSelect, className, ...rest }: MenuP
     <div {...rest} ref={root} className={cx('kit-menu', className)}>
       <Button
         ref={trigger}
-        variant="outline"
+        variant={variant}
+        size={size}
+        aria-label={drawn !== undefined ? label : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
@@ -108,17 +126,24 @@ export function Menu({ label, icon, items, onSelect, className, ...rest }: MenuP
           }
         }}
       >
-        {icon ? <Icon name={icon} /> : null}
-        {label}
-        <Icon name="chevron-down" />
+        {drawn !== undefined ? (
+          drawn
+        ) : (
+          <>
+            {icon ? <Icon name={icon} /> : null}
+            {label}
+            <Icon name="chevron-down" />
+          </>
+        )}
       </Button>
       {open ? (
         <div
           ref={list}
           id={listId}
+          popover="manual"
           role="menu"
           aria-label={label}
-          className={`kit-menu__list kit-menu__list--${flip ? 'end' : 'start'}`}
+          className="kit-menu__list"
           onKeyDown={onKeyDown}
         >
           {keyed(items).map(({ item, key }) =>

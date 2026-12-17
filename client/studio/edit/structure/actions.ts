@@ -10,7 +10,7 @@ import type {
 } from '../../../../src/edit/index.ts';
 import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { StructureEntry } from '../../../../src/studio/api/edit/structure-schemas.ts';
-import { getSubtree, inspect as readInspect } from '../api.ts';
+import { inspect as readInspect } from '../api.ts';
 import { boardEditing } from '../board/board-edit.ts';
 import { thingOfRoot } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
@@ -314,13 +314,9 @@ async function duplicate(
   ids: readonly string[],
   done: string | null,
 ): Promise<void> {
-  const ops: EditOp[] = [];
-  for (const id of ids) {
-    const answer = await getSubtree(ctx.slug, id);
-    if (!answer.ok) return;
-    const { source, file } = answer.body;
-    ops.push({ op: 'insertElement', anchor: id, place: 'after', source, from: file });
-  }
+  const ops = ids.map(
+    (id): EditOp => ({ op: 'insertElement', anchor: id, place: 'after', of: id }),
+  );
   await send(ctx, ops, label('duplicate', { count: ids.length }), true, done);
 }
 

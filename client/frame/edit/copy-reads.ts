@@ -77,7 +77,8 @@ export type Reading = {
  * that is longer takes nothing), a finite number, a boolean, `null`, a list, a
  * plain object, or an element. An element whose type has a name (a tag, or a component's
  * `displayName` or `name`, read through a wrapper's `type` or `render`) is that name, its props
- * and its children; a fragment is the list of its children; one with no name is what its fiber
+ * and its children, and for a component what its fiber drew (`drawn`, read as a value of its own
+ * with parts and characters of its own, left off when it does not fit); a fragment is the list of its children; one with no name is what its fiber
  * drew: its tags, a text its string, several a list (a component inside gives what it drew). A
  * part no code can write (a function, an element with no name never drawn) or one `depth` deep is
  * left out of an object and is `null` in a list; a value of more than `parts` parts is not read.
@@ -138,27 +139,24 @@ export function readValue(
     if (typeof own === 'string' && own !== '') name = own;
     else wrapped = inside.type ?? inside.render;
   }
-  if (typeof name === 'string' && bounds.segment.test(name)) {
-    const kids = listed(items);
-    return kids === undefined ? undefined : { element: name, props: named(rest), children: kids };
-  }
-  if (typeof type === 'string') return undefined;
-  // No name code can write: what the page drew for it, found by its props, else by its type.
-  if (at.drawn === undefined) {
-    const found: Fiber[] = [];
-    const stack: Fiber[] = [at.top];
-    for (let fiber = stack.pop(); fiber !== undefined; fiber = stack.pop()) {
-      found.push(fiber);
-      if (fiber !== at.top && fiber.sibling) stack.push(fiber.sibling);
-      if (fiber.child) stack.push(fiber.child);
+  /** The fiber the page drew this element by: found by its props, else by its type, once each. */
+  const fiberFor = (): Fiber | undefined => {
+    if (at.drawn === undefined) {
+      const found: Fiber[] = [];
+      const stack: Fiber[] = [at.top];
+      for (let fiber = stack.pop(); fiber !== undefined; fiber = stack.pop()) {
+        found.push(fiber);
+        if (fiber !== at.top && fiber.sibling) stack.push(fiber.sibling);
+        if (fiber.child) stack.push(fiber.child);
+      }
+      at.drawn = found;
     }
-    at.drawn = found;
-  }
-  const fiber =
-    at.drawn.find((one) => one.memoizedProps === props) ??
-    at.drawn.find((one) => !at.taken.has(one) && one.elementType === type);
-  if (fiber === undefined) return undefined;
-  at.taken.add(fiber);
+    const fiber =
+      at.drawn.find((one) => one.memoizedProps === props) ??
+      at.drawn.find((one) => !at.taken.has(one) && one.elementType === type);
+    if (fiber !== undefined) at.taken.add(fiber);
+    return fiber;
+  };
   /** What `drew` drew, `deep` deep: a text, an element of a tag, or else what its children drew. */
   const drawnBy = (drew: Fiber, deep: number): unknown[] => {
     const own = drew.memoizedProps;
@@ -173,10 +171,29 @@ export function readValue(
     const kept = typeof own === 'object' && own !== null ? own : {};
     return [{ $$typeof, type: drew.type, props: { ...kept, children: inner } }];
   };
+  const asOne = (made: unknown[]): unknown => (made.length === 1 ? made[0] : made);
+  if (typeof name === 'string' && bounds.segment.test(name)) {
+    const kids = listed(items);
+    if (kids === undefined) return undefined;
+    const read = { element: name, props: named(rest), children: kids };
+    // A component's name the place may not bind: what the page drew for it comes beside it, a
+    // value of its own with budgets of its own, so the value reads as it would without it.
+    const fiber = typeof type === 'string' ? undefined : fiberFor();
+    const made = fiber === undefined ? [] : drawnBy(fiber, 0);
+    if (made.length === 0) return read;
+    const room = { parts: bounds.parts };
+    const own = { ...at, left: { text: bounds.text } };
+    const drawn = readValue(asOne(made), 0, room, own);
+    return drawn === undefined || room.parts < 0 ? read : { ...read, drawn };
+  }
+  if (typeof type === 'string') return undefined;
+  // No name code can write: what the page drew for it, found by its props, else by its type.
+  const fiber = fiberFor();
+  if (fiber === undefined) return undefined;
   const made = drawnBy(fiber, depth);
   // Read in this value's place: it is not a part of its own.
   left.parts += 1;
-  return readValue(made.length === 1 ? made[0] : made, depth, left, at);
+  return readValue(asOne(made), depth, left, at);
 }
 
 /** Adds the read of `found` to `reads`: a child's index, or a prop's name code can write. */

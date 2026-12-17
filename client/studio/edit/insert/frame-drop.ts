@@ -10,13 +10,12 @@
 // card shows the new build (`../../board/carry/`), and goes back to its place when nothing is written.
 // Let go on a place of the list its home is in (the drop's `path`, FX4), it is Put back there, into
 // the copy that place is. A carry with Alt held (`copy` on its source) copies instead: the elements
-// stay where they are and their code lands at the slot, in one request.
+// stay where they are and a copy of each lands at the slot, in one request.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
 import type { Structure } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import type { Place } from '../../../channel/structure-protocol.ts';
-import { getSubtree } from '../api.ts';
-import { inOps, putBackOps, type Source, sourcesOf } from '../board/across.ts';
+import { inOps, putBackOps } from '../board/across.ts';
 import { boardView } from '../board/board-access.ts';
 import { boardEditing } from '../board/board-edit.ts';
 import { thingOfId } from '../board/board-ops.ts';
@@ -51,23 +50,14 @@ export function frameMoveOps(ids: readonly string[], slot: Slot, structure: Stru
 }
 
 /**
- * The copies a drop with Alt makes: each element's code inserted at the slot with the file it came
- * from, in document order. After an anchor or first in it each insert lands at the same place, so
- * the last goes first. None when any element's code is missing.
+ * The copies a drop with Alt makes: a copy of each element by its id (`of`, the server reads it)
+ * inserted at the slot, in document order. After an anchor or first in it each insert lands at the
+ * same place, so the last goes first.
  */
-export function frameCopyOps(
-  ids: readonly string[],
-  slot: Slot,
-  structure: Structure,
-  sources: ReadonlyMap<string, Source>,
-): EditOp[] {
+export function frameCopyOps(ids: readonly string[], slot: Slot, structure: Structure): EditOp[] {
   const sorted = inOrder(ids, structure);
-  if (sorted.some((id) => !sources.has(id))) return [];
   const order = slot.place === 'after' || slot.place === 'first' ? sorted.reverse() : sorted;
-  return order.flatMap((id): EditOp[] => {
-    const from = sources.get(id);
-    return from ? [{ op: 'insertElement', ...slot, source: from.source, from: from.file }] : [];
-  });
+  return order.map((id): EditOp => ({ op: 'insertElement', ...slot, of: id }));
 }
 
 /**
@@ -94,9 +84,8 @@ export function reloadFrame(bridge: Pick<EditorContext['bridge'], 'frame'>): voi
 
 /** A copy of each element at the slot, one undo step; nothing written, the card shows the code. */
 async function copyIn(ctx: EditorContext, ids: readonly string[], slot: Slot): Promise<void> {
-  const answers = await Promise.all(ids.map((id) => getSubtree(ctx.slug, id)));
   const { structure } = ctx.store.get();
-  const ops = structure ? frameCopyOps(ids, slot, structure, sourcesOf(answers)) : [];
+  const ops = structure ? frameCopyOps(ids, slot, structure) : [];
   const label = text('board.copy.label', { count: ids.length });
   const outcome = ops.length > 0 ? await ctx.history.apply({ ops, label }) : null;
   if (outcome?.outcome !== 'applied') reloadFrame(ctx.bridge);

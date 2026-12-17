@@ -5,7 +5,7 @@
 
 import { pageAddress } from '../../../shared/index.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
-import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
+import { LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
 import type { LayerReport, LayerVisit } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
@@ -67,7 +67,7 @@ export async function walkLayers(
       cap: LAYERS_NODE_CAP,
       visits: VISIT_CAP,
       textMax: LAYER_TEXT_MAX,
-      svgMax: LAYER_SVG_MAX,
+      svgMax: visit.svgMax,
     });
     return { state: 'walked', facts: layerFacts(raw) };
   } catch (cause) {

@@ -29,7 +29,8 @@ function askForms({ forms, fields }: { forms: number; fields: number }): Asked {
   if (tools === undefined) throw new Error('the forms pass needs the facts walk');
   const LEFT_ALONE = new Set(['password', 'file', 'search', 'hidden', 'checkbox', 'radio']);
   // Letters of a date or time format, digits and their separators; at least one letter or digit.
-  const FORMAT = /^(?=.*[0-9ymdhs])[-0-9ymdhs/.: ]+$/i;
+  // `mmm` and `ddd` stand for the name of a month or a day, so digits are not what a person types.
+  const FORMAT = /^(?!.*(?:mmm|ddd))(?=.*[0-9ymdhs])[-0-9ymdhs/.: ]+$/i;
   const fillable = (field: Element): field is HTMLInputElement =>
     field instanceof HTMLInputElement &&
     !LEFT_ALONE.has(field.type) &&

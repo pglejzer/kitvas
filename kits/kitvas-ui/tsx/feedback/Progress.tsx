@@ -7,9 +7,11 @@ export type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   label: string;
   /** 0 to 100. Leave it out while the length is not known. */
   value?: number;
+  /** Shown and announced in place of the percentage. */
+  valueText?: string;
 };
 
-export function Progress({ label, value, className, ...rest }: ProgressProps) {
+export function Progress({ label, value, valueText, className, ...rest }: ProgressProps) {
   const labelId = useId();
   const known = value !== undefined;
   const percent = known ? Math.min(100, Math.max(0, Math.round(value))) : 0;
@@ -17,7 +19,7 @@ export function Progress({ label, value, className, ...rest }: ProgressProps) {
     <div {...rest} className={cx('kit-progress', !known && 'kit-progress--unknown', className)}>
       <div className="kit-progress__head">
         <span id={labelId}>{label}</span>
-        {known ? <span className="kit-progress__value">{percent}%</span> : null}
+        {known ? <span className="kit-progress__value">{valueText ?? `${percent}%`}</span> : null}
       </div>
       <div
         className="kit-progress__track"
@@ -26,6 +28,7 @@ export function Progress({ label, value, className, ...rest }: ProgressProps) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={known ? percent : undefined}
+        aria-valuetext={known ? valueText : undefined}
       >
         <span
           className="kit-progress__bar"

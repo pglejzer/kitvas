@@ -135,7 +135,7 @@ type Shooter = {
 };
 
 /** A session that can shoot, or `BROWSER_MISSING`. */
-async function openShooter(browser: Browser | undefined): Promise<Shooter> {
+export async function openShooter(browser: Browser | undefined): Promise<Shooter> {
   if (!browser) throw new KitvasError('BROWSER_MISSING');
   const session: BrowserSession = await browser.open();
   const { shoot } = session;

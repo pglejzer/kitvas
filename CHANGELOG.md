@@ -4,6 +4,44 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-17
+
+### Added
+
+- **Kits:** The built-in kitvas UI kit can now make shop and catalog pages. A whole card can open as a link, a price shows with its period, such as 10 USD a month, and a list can mark its items with checks. A search field or a row of choices can show its label on screen. The kit now has 69 components, 22 more than in 1.4.0.
+- **Kits:** The built-in kitvas UI kit can now make landing pages that move. Text and blocks rise in as you scroll, a gallery plays its pictures by itself, and a row of names slides past with a button to pause it. New parts also give you question rows that open, command blocks with a copy button, pill buttons, links whose arrow slides on hover, headings up to 128 px and a dark band that stays dark in the light theme. Nothing moves for people who turn motion off.
+- **Kits, the frame of an application:** The built-in kitvas UI kit can now make a whole application. A page frame holds a top bar and side navigation, and turns the navigation into a menu on a narrow screen. A phone also gets a bar of links at its foot. Panels slide in from any side, steps show where a person is in a process, and messages stack in one corner and leave by themselves.
+- **Kits, data:** Tables in the kitvas UI kit can now have rows you tick, a column of actions, columns that leave on a small screen and a message when there is nothing to show. New parts show a figure with its trend, how full something is, a list of facts and the shape of what is still loading.
+- **Kits, fields:** The kitvas UI kit now has a field that filters a list while you type, a pair of dates, a range with two handles and groups of fields with one name. Controls can grow to 44 px on a phone, so a finger hits them.
+- **Kits, menus:** A menu or a panel of the kitvas UI kit now opens above its button when there is no room below, and a table no longer cuts it.
+- **Kits, icons:** The kitvas UI kit has eleven new icons, such as wifi, pool, kitchen, car and a warning sign: 123 in all.
+- **Compose:** When kitvas reviews a page it made, it now also looks for catalog cards crowded with text, items not out yet shown before the ones you can get, cards in one row built differently, and a message after a click that covers other text.
+- **Craft:** A logo or an icon now starts as a dozen or half a dozen rough black shapes. kitvas looks at them together, also at the size of a browser tab, keeps the three strongest and tells you which, so you can name another.
+- **Craft:** For a logo, kitvas asks whether it should follow your design system or have a look of its own. At the end it asks whether to add it to a kit, and to which one.
+- **Craft:** Exporting an icon or a logo also gives you SVG files with fixed colours, ready for a website, a browser tab or a document. A logo comes in colour and in one colour.
+
+### Changed
+
+- **Compose:** A draft may now use a violet accent or one soft gradient when the design calls for it, such as a brand's colour or a head band. Gradient text, glows and the stock purple-to-blue look stay out.
+- **Compose:** Before it builds a section, kitvas settles what a person sees first and second, the columns on a phone and on a wide screen, and which one or two things are large. Pages may use the moving parts of your kit when the design asks for them.
+- **Checks:** Checks are about twice as fast, and several times faster for a draft with many options. kitvas looks at several views at once, shoots the icons and logos of a view together, and the answer stays the same.
+- **Kits:** Checking a learned kit is two to six times faster, depending on the kit, and building from a package with many parts is faster too. The answers stay the same.
+- **Craft:** The page with the three sketches shows each logo large as well as small, with clear space around it in every kit.
+
+### Fixed
+
+- **Compose:** What the layout says about a section below its purpose line now reaches the agent that builds it. Before, those lines were dropped without a word, and the agent had to guess the composition.
+- **Compose:** A page made in Fluent UI, or in another design system that leaves the page's own margin to your app, no longer has a thin white frame around it.
+- **Compose:** What the layout's shared part says about a kit control, such as a page container, now reaches every section, so each one builds the page frame the same way. Makers may also name a kit control directly, with no extra wrapper around it.
+- **Checks:** A loading skeleton is no longer reported as a placeholder picture. A picture that fills its whole box is no longer judged against the page behind it. A chart with a clear line over a pale area is no longer called hard to see, and neither is a text that only a screen reader gets.
+- **Checks:** A button that scrolls the page to a section is no longer called dead when the button before it scrolled to the same place. A breadcrumb's current item counts as marking the current page, and a page whose navigation marks it is no longer flagged.
+- **Checks:** Real properties of a package kit that its catalog leaves out are no longer flagged. A date field that shows a month by its name (`d mmm yyyy`) is no longer said to refuse its own format.
+- **Checks:** On a page that changes with its width, kitvas now judges every icon and logo, where it used to miss some. A picture of a long page no longer catches a sidebar halfway through sliding in.
+- **Speed:** In a project without git, kitvas could sit for about an hour after making a page, a kit or a component, while it looked for files left in the wrong place. That look now takes under a second.
+- **Kits:** A kit compiled from a component package now lists every package its code needs, such as the one that Angular Material components lean on. Before, `kit check` named only the main package, and a draft could fail to build later on a package it never mentioned. Now `kit check` tells you which package your project lacks before you start a draft.
+- **Board:** A long element, such as a section with a big list, now comes onto the board whole, and undo gives it back. An icon held in a name the part cannot use comes as the icon you saw, not as an empty spot. A table row or a shape of a drawing that you copy out draws as it did on the page.
+- **Studio:** When you compare two versions, Overlay and Swipe now put the card in the middle of the canvas at every width and zoom. In 1.4.0 it stayed to the side when both cards fit on screen, leaving half the canvas empty. Side by side and Esc still bring back the view you had.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added

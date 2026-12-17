@@ -125,8 +125,6 @@ export type ActionFacts = {
   disabled: boolean;
   /** aria-haspopup or aria-expanded is present. */
   menu: boolean;
-  /** aria-current; null when absent. */
-  current: string | null;
   /** Rendered lines of the visible label (line boxes grouped by top); 1 when it has none to measure. */
   lines: number;
 };
@@ -170,6 +168,8 @@ export type FactNode = {
   busy: boolean;
   /** role status, alert or progressbar, or an aria-live value; null when none. */
   live: string | null;
+  /** The element's own aria-current; null when absent. */
+  current: string | null;
 };
 
 export type FocusStop = {
@@ -227,6 +227,8 @@ export type PressRead = {
   effect: 'none' | 'own' | 'page';
   /** A layer this use opened is painted under something else at the layer's middle. */
   covered: boolean;
+  /** Pairs of text blocks (indexes in `nodes`) that overlap after this use and did not before it. */
+  overlapping: [number, number][];
 };
 
 export type FixedBar = {

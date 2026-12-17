@@ -10,7 +10,9 @@ Made with `/kitvas:craft` (draft `kitvas-logo-fable`, version 3, sketch A). The 
 
 - `KitvasLogo.tsx`: the React component. `size` is the height; under 24 px it draws the icon alone. `tone` is `colour` (copper icon and parts, the word in `currentColor`) or `mono` (everything in `currentColor`).
 - `kitvas-logo.svg`, `kitvas-logo-white.svg`: the icon with the word and the two loose parts, for light and for dark grounds.
+- `kitvas-logo.png`, `kitvas-logo-white.png`: the same two files as PNGs, 1440 × 368 px with a transparent ground (`magick -background none -density 768 <file>.svg -depth 8 PNG32:<file>.png`).
 - `kitvas-mark.svg`, `kitvas-mark-white.svg`: the icon alone, in copper and in white (for one-colour use on dark or photo grounds).
+- `kitvas-mark.png`, `kitvas-mark-white.png`: the same two files as PNGs, 512 × 512 px with a transparent ground (`magick -background none -density 2880 <file>.svg -resize 512x512 -depth 8 PNG32:<file>.png`).
 - `kitvas-icon.svg`: the copper icon on an ink square, 512 px. `.claude-plugin/icon.png` is this file as a PNG.
 
 The colours are copper (`#b4571a`), ink (`#1d2025`) and white (`#ffffff`).

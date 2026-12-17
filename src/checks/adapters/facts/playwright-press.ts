@@ -11,6 +11,9 @@
 // on top (`covered`), then closed with Escape, as a person closes it, before the next use: the page
 // behind it takes no input. A use that starts to leave the page ends the pass (`pressLeft`): the
 // visit owns its state, and loading the page again would double its time.
+// After each use that changed something it reads where the text stands (`playwright-spacing.ts`,
+// all text blocks as one group) and keeps the pairs that newly overlap (`overlapping`). Text a use
+// creates has no node, so only text present before the use is measured.
 // It runs last in a visit: using the controls changes the page for good.
 //
 // The functions passed to `page.evaluate` use nothing from this module: they share state through
@@ -19,6 +22,14 @@
 import { type PageFacts, PRESS_CONTROL_CAP, type PressRead } from '../../domain/page/facts.ts';
 import { settle } from '../browser/settle.ts';
 import type { FactsWindow } from './playwright-facts-walk.ts';
+import {
+  newProblems,
+  readSpacing,
+  SLACK,
+  type SpacingInput,
+  type SpacingRead,
+  textBlocks,
+} from './playwright-spacing.ts';
 import { describeControl } from './playwright-states.ts';
 
 type Page = import('playwright-core').Page;
@@ -47,8 +58,16 @@ type PressStore = {
 type PressWindow = FactsWindow & { __KITVAS_PRESS__?: PressStore | undefined };
 type Listed = { kind: PressRead['kind']; at: number };
 type Seen = { own: boolean; outside: boolean; moved: boolean; address: boolean; scrolled: boolean };
-/** What the pass keeps across uses: the dialogs seen, and the control of the use in progress. */
-type UseState = { dialogs: number; using: { node: number; name: string } | null };
+/**
+ * What the pass keeps across uses: the dialogs seen, the control of the use in progress, and where
+ * the text stood at the last read (`last`), as the text blocks `input` name, all of one group.
+ */
+type UseState = {
+  dialogs: number;
+  using: { node: number; name: string } | null;
+  input: SpacingInput;
+  last: SpacingRead | null;
+};
 
 /**
  * Runs in the page: the controls to use, in document order and at most `cap`, kept for the next
@@ -366,6 +385,9 @@ async function pressOne(
     state.using = { node, name };
     // What is shown before the use is no layer it opened; the look may scroll, so it comes first.
     await page.evaluate(openLayers);
+    // The last use may have started a smooth scroll that still runs: the control is brought into view
+    // only once the page stands where that scroll leads.
+    await page.evaluate(scrollRest);
     await element.evaluate(bringIntoView);
     const opened = state.dialogs;
     await page.evaluate(scrollRest);
@@ -392,7 +414,15 @@ async function pressOne(
       await page.evaluate(settle);
     }
     const effect = effectOf(seen, state.dialogs - opened);
-    return { node, kind, name, effect, covered: layers.covered };
+    // Where text stands is read after the layers are closed, and a failed read costs this use's pairs only.
+    let overlapping: PressRead['overlapping'] = [];
+    if (effect !== 'none') {
+      const now = await page.evaluate(readSpacing, state.input).catch(() => null);
+      if (now !== null && state.last !== null)
+        overlapping = newProblems(state.last, now).overlapping;
+      state.last = now;
+    }
+    return { node, kind, name, effect, covered: layers.covered, overlapping };
   } finally {
     await handle.dispose().catch(() => undefined);
   }
@@ -402,10 +432,23 @@ async function pressOne(
  * What using each control did, last in a visit; the page stays as the uses left it. A use that
  * left the page ends the pass, with the control and how many after it were not used.
  */
-export async function pressPass(page: Page): Promise<Pick<PageFacts, 'press' | 'pressLeft'>> {
+export async function pressPass(
+  page: Page,
+  facts: PageFacts,
+): Promise<Pick<PageFacts, 'press' | 'pressLeft'>> {
   const press: PressRead[] = [];
   let pressLeft: PageFacts['pressLeft'] = null;
-  const state: UseState = { dialogs: 0, using: null };
+  // One parent for every block, so text of different parents is compared too.
+  const input: SpacingInput = {
+    blocks: textBlocks(facts).map(({ node }) => ({ node, parent: -1 })),
+    slack: SLACK,
+  };
+  const state: UseState = {
+    dialogs: 0,
+    using: null,
+    input,
+    last: await page.evaluate(readSpacing, input).catch(() => null),
+  };
   const onDialog = (dialog: import('playwright-core').Dialog): void => {
     state.dialogs += 1;
     dialog.dismiss().catch(() => undefined);

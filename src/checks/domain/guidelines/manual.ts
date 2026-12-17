@@ -146,6 +146,15 @@ export const MANUAL_GUIDELINES: readonly Guideline[] = [
   // Baymard's checkout research is not among the verified sources, so this one stays heuristic.
   manual({ id: 'ux/guest-checkout', chapter: 'forms', screens: ['checkout'] }),
   manual({
+    id: 'ux/listing-card-minimum',
+    chapter: 'cards',
+    sources: [nng('ecommerce-homepages-listing-pages')],
+    screens: ['list'],
+  }),
+  manual({ id: 'ux/available-first', chapter: 'content', screens: ['list'] }),
+  manual({ id: 'ui/row-same-anatomy', chapter: 'cards' }),
+  manual({ id: 'ux/late-content-room', chapter: 'states' }),
+  manual({
     id: 'a11y/drag-alternative',
     chapter: 'input',
     sources: [wcag('2.5.7 Dragging Movements', 'dragging-movements')],

@@ -2,6 +2,7 @@
 // Pure rules shared by the kit checks, the generated entry and the builds, so all of them read a
 // target the same way.
 
+import { isRecord } from '../../shared/index.ts';
 import { IDENTIFIER, KIT_PATH, type Kit, PACKAGE_SPECIFIER, PROJECT_PATH } from './contract.ts';
 import type { KitIssue } from './issues.ts';
 
@@ -17,6 +18,41 @@ export function packageOf(specifier: string): string {
     .split('/')
     .slice(0, specifier.startsWith('@') ? 2 : 1)
     .join('/');
+}
+
+/** The two packages a build supplies from kitvas's own copies when the project has none. */
+export const REACT_PACKAGES: readonly string[] = ['react', 'react-dom'];
+
+/** A bare specifier a carried file imports from, as `kit compile` writes the line. */
+const CARRIED_IMPORT = /^import [^'"]*from '([^.'][^']*)';$/gm;
+
+/**
+ * The packages the carried files of a compiled kit import (`components/carried/`), each with the
+ * version `versionOf` finds installed; one not installed is left out. Sorted by name.
+ */
+export function carriedPackages(
+  files: readonly { path: string; text: string }[],
+  versionOf: (name: string) => string | undefined,
+): { name: string; version: string }[] {
+  const names = new Set(
+    files
+      .filter((file) => file.path.startsWith('components/carried/'))
+      .flatMap((file) =>
+        [...file.text.matchAll(CARRIED_IMPORT)].map(([, spec = '']) => packageOf(spec)),
+      ),
+  );
+  return [...names].sort().flatMap((name) => {
+    const version = versionOf(name);
+    return version === undefined ? [] : [{ name, version }];
+  });
+}
+
+/** The kit's `runtime.packages` with each of `found` it does not name yet, after its own. */
+export function withPackages(existing: unknown, found: { name: string }[]): unknown {
+  if (found.length === 0) return existing;
+  const list = Array.isArray(existing) ? existing : [];
+  const named = new Set(list.map((entry) => (isRecord(entry) ? entry.name : undefined)));
+  return [...list, ...found.filter((one) => !named.has(one.name))];
 }
 
 /** The major number of an installed version: `18.3.1` -> 18, `19.0.0-rc.1` -> 19. */

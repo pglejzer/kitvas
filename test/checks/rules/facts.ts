@@ -60,6 +60,7 @@ export function node(part: NodePart = {}): FactNode {
     image: null,
     busy: false,
     live: null,
+    current: null,
     ...rest,
     style: { ...STYLE, ...style },
   };

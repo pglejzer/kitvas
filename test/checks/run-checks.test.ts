@@ -325,7 +325,7 @@ test("a Tailwind project kit: class findings, and only the draft's type errors",
     fs: createNodeBuildFs(),
     runtimeFiles: [],
   };
-  const report = await runChecks({ render, types, t }, 'shop');
+  const report = await runChecks({ render, types, pages: 1, t }, 'shop');
 
   assert.equal(report.built, true);
   const versionDir = join(project, '.kitvas', 'drafts', 'shop', 'v1');

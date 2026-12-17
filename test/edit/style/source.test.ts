@@ -97,7 +97,6 @@ test('the kitvas UI props of the table set their properties, and the rest is the
     ['Text', 'font-size', { kind: 'prop', prop: 'size' }],
     ['Text', 'font-weight', { kind: 'prop', prop: 'weight' }],
     ['Heading', 'font-size', { kind: 'prop', prop: 'size' }],
-    ['Button', 'font-size', { kind: 'prop', prop: 'size' }],
     ['Button', 'color', { kind: 'prop', prop: 'tone' }],
     ['Badge', 'color', { kind: 'prop', prop: 'tone' }],
     // `variant` is in no row of the table: the edit is a rule that says it overrides the kit.
@@ -106,6 +105,8 @@ test('the kitvas UI props of the table set their properties, and the rest is the
     ['Card', 'padding-block', { kind: 'kit' }],
     ['Stack', 'padding', { kind: 'kit' }],
     ['Heading', 'color', { kind: 'kit' }],
+    // Button's `size` is a control height: its `touch` is no step of the type scale.
+    ['Button', 'font-size', { kind: 'kit' }],
     // Icon's `size` is a number, not a scale of tokens.
     ['Icon', 'font-size', { kind: 'kit' }],
   ];

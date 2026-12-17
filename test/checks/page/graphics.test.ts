@@ -49,9 +49,49 @@ test('a graphic in the colour of its backdrop is found through the inverted shot
   });
 });
 
+test('a picture that draws its whole box is a picture, out of scope', () => {
+  const pale: Rgb = [250, 250, 250];
+  const all = WIDTH * HEIGHT;
+  assert.deepEqual(graphicShare(box(all, pale), bare, box(all, negative(pale)), LIMITS), {
+    covered: 0,
+    share: 0,
+  });
+});
+
 test('the soft edge of a graphic blends with its backdrop and does not count', () => {
   const dark: Rgb = [30, 30, 30];
   const shown = box(24, dark, 40, [200, 200, 200]);
   const drawnInverted = box(24, negative(dark), 40, [215, 215, 215]);
   assert.deepEqual(graphicShare(shown, bare, drawnInverted, LIMITS), { covered: 24, share: 0 });
+});
+
+/** The box with each pixel in the colour `paint` gives it, or in the backdrop's. */
+function drawn(paint: (x: number, y: number) => Rgb | undefined): Pixels {
+  const pixels = box(0, BACKDROP);
+  for (let at = 0; at < WIDTH * HEIGHT; at += 1) {
+    const colour = paint(at % WIDTH, Math.floor(at / WIDTH));
+    if (colour !== undefined) pixels.data.set(colour, at * 4);
+  }
+  return pixels;
+}
+
+const PALE: Rgb = [225, 235, 250];
+const DARK: Rgb = [30, 30, 30];
+
+test('a clear line that runs over a whole chart carries the pale area under it', () => {
+  const chart = (line: Rgb, area: Rgb): Pixels =>
+    drawn((x, y) => {
+      // The line ends a row above the foot of the area, as where an axis starts under the lowest value.
+      const top = HEIGHT - 2 - Math.floor((x * (HEIGHT - 1)) / WIDTH);
+      return y < top ? undefined : y === top ? line : area;
+    });
+  const read = graphicShare(chart(DARK, PALE), bare, chart(negative(DARK), negative(PALE)), LIMITS);
+  assert.deepEqual(read, { covered: 57, share: 0 });
+});
+
+test('a pale graphic with one dark spot still reads under the ratio', () => {
+  const icon = (spot: Rgb, body: Rgb): Pixels =>
+    drawn((x, y) => (x === 5 && y === 4 ? spot : x < 8 && y < 6 ? body : undefined));
+  const read = graphicShare(icon(DARK, PALE), bare, icon(negative(DARK), negative(PALE)), LIMITS);
+  assert.deepEqual(read, { covered: 48, share: 47 / 48 });
 });

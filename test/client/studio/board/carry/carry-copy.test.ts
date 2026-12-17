@@ -84,8 +84,10 @@ test('a part of a richer row stays in its page: nothing hides, nothing is given 
 const drawn = (count: number, ...ids: string[]): EditorState['tree'] =>
   ids.map((id) => ({ id, parent: null, name: id, count }));
 
-test('an element drawn many times in no list of its file leaves as a copy, and the note says so', async () => {
-  const subtree = { id: A, source: '<Text>Hi</Text>', file: 'src/tsx/sections/Hero.tsx' };
+// Failed while a copy read its element's code first (`getSubtree`) and sent it, at most 20 000
+// characters: the server reads the element the copy names.
+test('an element drawn many times in no list of its file leaves as a copy by its id, and the note says so', async () => {
+  let fetched = 0;
   const realFetch = globalThis.fetch;
   const realTimeout = globalThis.setTimeout;
   const shown: string[] = [];
@@ -98,7 +100,10 @@ test('an element drawn many times in no list of its file leaves as a copy, and t
     append: () => undefined,
   };
   Object.assign(globalThis, {
-    fetch: () => Promise.resolve(Response.json(subtree)),
+    fetch: () => {
+      fetched += 1;
+      return Promise.resolve(Response.json({}));
+    },
     setTimeout: () => 0,
   });
   try {
@@ -112,16 +117,10 @@ test('an element drawn many times in no list of its file leaves as a copy, and t
     await settled();
     assert.deepEqual(kinds(p.a.posted), [['carried', 'dropped']]);
     const thing = { op: 'addThing', name: 'Text1', x: 500, y: 300, box: 120, card: 400 };
-    const { source, file } = subtree;
-    const put = {
-      op: 'insertElement',
-      anchor: 'board/Text1:div',
-      place: 'first',
-      source,
-      from: file,
-    };
+    const put = { op: 'insertElement', anchor: 'board/Text1:div', place: 'first', of: A };
     assert.deepEqual(p.lays, [[[thing, put], 'board.copy.label']]);
     assert.deepEqual(shown, ['lists.done.copyOut']);
+    assert.equal(fetched, 0, 'nothing is read first');
   } finally {
     Object.assign(globalThis, { fetch: realFetch, setTimeout: realTimeout });
   }
@@ -143,15 +142,10 @@ const READS: CopyRead[] = [
 
 /** A carry `out` of A drawn three times with `reads`, let go on the board; the ops it lays. */
 async function copiedOut(reads?: CopyRead[]) {
-  const subtree = {
-    id: A,
-    source: '<Text tone={tone}>Hi</Text>',
-    file: 'src/tsx/sections/Hero.tsx',
-  };
   const realFetch = globalThis.fetch;
   const realTimeout = globalThis.setTimeout;
   Object.assign(globalThis, {
-    fetch: () => Promise.resolve(Response.json(subtree)),
+    fetch: () => Promise.resolve(Response.json({})),
     setTimeout: () => 0,
   });
   try {
@@ -177,10 +171,8 @@ test("a copy carries the values of the pressed copy's own element and what is in
     op: 'insertElement',
     anchor: 'board/Text1:div',
     place: 'first',
-    source: '<Text tone={tone}>Hi</Text>',
-    from: 'src/tsx/sections/Hero.tsx',
+    of: A,
     detached: {
-      of: A,
       reads: [
         { id: A, slot: 'tone', value: 'muted' },
         { id: ICON, slot: 'size', value: 16 },
@@ -261,14 +253,13 @@ async function carriedWith(
 
 // Failed while an element that cannot move, drawn once, was carried as a move the server refuses.
 test('an element that cannot move, drawn once, leaves as a copy', async () => {
-  const subtree = { id: A, source: '<Text>Hi</Text>', file: 'src/tsx/sections/Hero.tsx' };
   const stuck = {
     ...structure,
     elements: structure.elements.map((one) =>
       one.id === A ? { ...one, movable: 'in-expression' as const } : one,
     ),
   };
-  const done = await carriedWith(() => Response.json(subtree), {
+  const done = await carriedWith(() => Response.json({}), {
     tree: drawn(1, A),
     structure: stuck,
   });
@@ -279,9 +270,8 @@ test('an element that cannot move, drawn once, leaves as a copy', async () => {
     op: 'insertElement',
     anchor: 'board/Text1:div',
     place: 'first',
-    source: '<Text>Hi</Text>',
-    from: 'src/tsx/sections/Hero.tsx',
-    detached: { of: A, reads: [] },
+    of: A,
+    detached: { reads: [] },
   });
   assert.equal(done.lays[0]?.[1], 'board.copy.label');
 });
@@ -303,15 +293,6 @@ test('a part of a table, drawn once, moves out as any element and no note shows'
     ['addThing', 'moveElement'],
   );
   assert.equal(done.lays[0]?.[1], 'board.out.label');
-});
-
-// Failed while a copy whose code was not read stopped with no note.
-test('a copy whose code cannot be read writes nothing and says so', async () => {
-  const done = await carriedWith(() => Response.json({}, { status: 404 }), {
-    tree: drawn(3, A),
-  });
-  assert.deepEqual(done.lays, []);
-  assert.deepEqual(done.shown, ['board.copy.unread']);
 });
 
 test('a copy let go on the board leaves its frame as it is: no hiding, nothing to give back', async () => {

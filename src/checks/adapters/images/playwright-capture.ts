@@ -8,6 +8,7 @@ import { pageAddress } from '../../../shared/index.ts';
 import type { Capture, CaptureReport } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
+import { STILL } from '../browser/still.ts';
 import { decodeIn, firstLine, inBlankPage, PROBLEMS } from './playwright-images.ts';
 import { pageSize, REACH_MAX, shadowReach, widened } from './playwright-reach.ts';
 
@@ -75,6 +76,7 @@ async function shoot(
       fullPage: true,
       clip: { x, y, width, height },
       animations: 'disabled',
+      style: STILL,
     });
   } finally {
     await context.close().catch(() => undefined);

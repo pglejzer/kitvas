@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kitvas-ui",
   "name": "kitvas UI",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "source": {
     "type": "builtin"
   },
@@ -87,9 +87,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height: 28, 36 or 44 px."
+          "description": "Control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide, for a screen used on a phone."
         },
         {
           "name": "tone",
@@ -97,6 +97,12 @@
           "values": ["neutral", "accent", "danger"],
           "default": "neutral",
           "description": "accent paints the solid and soft variants with the accent, danger with the fix colour."
+        },
+        {
+          "name": "shape",
+          "type": "enum",
+          "values": ["pill"],
+          "description": "pill gives the button a full radius, for a page's main action."
         },
         {
           "name": "type",
@@ -148,6 +154,11 @@
           "title": "A link that looks like a button",
           "code": "<Button tone=\"accent\" href=\"/install\">Install</Button>",
           "imports": ["Button"]
+        },
+        {
+          "title": "An icon before and after the label",
+          "code": "<Button tone=\"accent\" size=\"touch\"><Icon name=\"cart\" />Add to cart<Icon name=\"chevron-right\" /></Button>",
+          "imports": ["Button", "Icon"]
         }
       ],
       "a11y": [
@@ -280,7 +291,18 @@
             "camera",
             "mic",
             "sun",
-            "moon"
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
           ],
           "required": true
         },
@@ -293,9 +315,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height and width: 28, 36 or 44 px."
+          "description": "Control height and width: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
         },
         {
           "name": "variant",
@@ -309,12 +331,22 @@
           "description": "Marks a button that switches something on and off; sets aria-pressed."
         },
         {
+          "name": "filled",
+          "type": "boolean",
+          "description": "Fills the icon, for a saved heart or a full star."
+        },
+        {
           "name": "disabled",
           "type": "boolean"
         },
         {
           "name": "onClick",
           "type": "callback"
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "description": "A count at the top right corner of the icon, hidden from assistive technology, so the label says the number. Nothing at 0."
         }
       ],
       "examples": [
@@ -332,14 +364,27 @@
           "title": "Large, for touch",
           "code": "<IconButton icon=\"plus\" label=\"Add item\" size=\"lg\" variant=\"outline\" />",
           "imports": ["IconButton"]
+        },
+        {
+          "title": "Notifications with a count",
+          "code": "<IconButton icon=\"bell\" label=\"Notifications, 3 new\" count={3} size=\"touch\" />",
+          "imports": ["IconButton"]
+        },
+        {
+          "title": "A saved heart",
+          "code": "<IconButton icon=\"heart\" label=\"Save Lisbon\" variant=\"soft\" size=\"md\" pressed filled />",
+          "imports": ["IconButton"]
         }
       ],
-      "a11y": ["label is required: it is the accessible name and the tooltip."]
+      "a11y": [
+        "label is required: it is the accessible name and the tooltip.",
+        "The count is hidden from assistive technology: put the number in the label."
+      ]
     },
     {
       "name": "Link",
       "category": "action",
-      "description": "A link to another page or site, underlined with the accent.",
+      "description": "A link with an underline of the accent. With an href it goes to another page; without an href and with onClick it is a button with a link's look, for a view of the same page. With cover it makes the whole Card around it the link.",
       "import": {
         "from": "@kit",
         "name": "Link"
@@ -358,9 +403,25 @@
           "description": "Opens in a new tab, adds an icon and a hidden note."
         },
         {
+          "name": "trailing",
+          "type": "enum",
+          "values": ["arrow", "chevron"],
+          "description": "An arrow or chevron icon after the text that slides right on hover and focus. Not with external."
+        },
+        {
           "name": "children",
           "type": "node",
           "required": true
+        },
+        {
+          "name": "cover",
+          "type": "boolean",
+          "description": "The link's area covers the Card it stands in, so the whole card opens it. Other buttons, links and fields of the card stay pressable."
+        },
+        {
+          "name": "onClick",
+          "type": "callback",
+          "description": "Without href: the link is a button with a link's look and this runs when it is pressed."
         }
       ],
       "examples": [
@@ -373,9 +434,27 @@
           "title": "Another site",
           "code": "<Link href=\"https://example.com\" external>Documentation</Link>",
           "imports": ["Link"]
+        },
+        {
+          "title": "With an arrow",
+          "code": "<Link href=\"/docs\" trailing=\"arrow\">Read the docs</Link>",
+          "imports": ["Link"]
+        },
+        {
+          "title": "A whole card that opens a page",
+          "code": "<Card><Stack gap=\"8\"><Link href=\"#\" cover>Lisbon, 4 nights</Link><Text tone=\"muted\">From 420 euro, free cancellation.</Text><IconButton icon=\"heart\" label=\"Save Lisbon\" /></Stack></Card>",
+          "imports": ["Card", "Stack", "Link", "Text", "IconButton"]
+        },
+        {
+          "title": "A link that changes the view of the page",
+          "code": "<Link onClick={() => {}}>Show all 12 rooms</Link>",
+          "imports": ["Link"]
         }
       ],
-      "a11y": ["The link text says where it goes; avoid \"click here\"."]
+      "a11y": [
+        "The link text says where it goes; avoid \"click here\".",
+        "A link with cover names the card: put the card's title in it."
+      ]
     },
     {
       "name": "Text",
@@ -399,9 +478,24 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["xs", "sm", "label", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl"],
+          "values": [
+            "xs",
+            "sm",
+            "label",
+            "md",
+            "lg",
+            "xl",
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "7xl",
+            "8xl",
+            "9xl"
+          ],
           "default": "md",
-          "description": "A step of the font size scale. md (13 px) is for labels and the short lines of an interface; running text of three lines or more takes lg (15 px)."
+          "description": "A step of the font size scale. md (13 px) is for labels and the short lines of an interface; running text of three lines or more takes lg (15 px). 5xl and up (48 to 128 px) are display sizes with a tight line height."
         },
         {
           "name": "tone",
@@ -460,13 +554,49 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["xs", "sm", "label", "md", "lg", "xl", "2xl", "3xl", "4xl", "5xl"],
-          "description": "Defaults to the size that matches the level: 3xl, 2xl, xl, lg."
+          "values": [
+            "xs",
+            "sm",
+            "label",
+            "md",
+            "lg",
+            "xl",
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "7xl",
+            "8xl",
+            "9xl"
+          ],
+          "description": "Defaults to the size that matches the level: 3xl, 2xl, xl, lg. 5xl and up (48 to 128 px) are display sizes with a tight line height."
         },
         {
           "name": "children",
           "type": "node",
           "required": true
+        },
+        {
+          "name": "phoneSize",
+          "type": "enum",
+          "values": [
+            "xs",
+            "sm",
+            "label",
+            "md",
+            "lg",
+            "xl",
+            "2xl",
+            "3xl",
+            "4xl",
+            "5xl",
+            "6xl",
+            "7xl",
+            "8xl",
+            "9xl"
+          ],
+          "description": "The font size up to 768 px wide, a step of the same scale as size."
         }
       ],
       "examples": [
@@ -478,6 +608,11 @@
         {
           "title": "A large display line",
           "code": "<Heading level={1} size=\"5xl\">Ship it</Heading>",
+          "imports": ["Heading"]
+        },
+        {
+          "title": "A large title that shrinks on a phone",
+          "code": "<Heading level={1} size=\"5xl\" phoneSize=\"3xl\">Find your next stay</Heading>",
           "imports": ["Heading"]
         }
       ],
@@ -509,6 +644,41 @@
           "title": "Beside a label",
           "code": "<Text>Save <Kbd>Ctrl</Kbd> <Kbd>S</Kbd></Text>",
           "imports": ["Kbd", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "CodeBlock",
+      "category": "typography",
+      "description": "A block of code in mono that wraps, with a 2 px line at its start and an optional button that copies it.",
+      "import": {
+        "from": "@kit",
+        "name": "CodeBlock"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "code",
+          "type": "string",
+          "required": true,
+          "description": "The code to show."
+        },
+        {
+          "name": "copyLabel",
+          "type": "string",
+          "description": "Adds a button with this accessible name that copies the code and shows a check for about 2 seconds. Without it there is no button."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A command with a copy button",
+          "code": "<CodeBlock code=\"npm install\" copyLabel=\"Copy the command\" />",
+          "imports": ["CodeBlock"]
+        },
+        {
+          "title": "Plain code",
+          "code": "<CodeBlock code={'const total = 2 + 3;'} />",
+          "imports": ["CodeBlock"]
         }
       ]
     },
@@ -605,9 +775,8 @@
       "props": [
         {
           "name": "columns",
-          "type": "number",
-          "default": 2,
-          "description": "1 to 12."
+          "type": "object",
+          "description": "A number from 1 to 12 for equal columns, or an array of parts such as [8, 4] for columns of those proportions; an array is one column up to 1024 px wide."
         },
         {
           "name": "gap",
@@ -641,6 +810,12 @@
           "name": "children",
           "type": "node",
           "required": true
+        },
+        {
+          "name": "phoneColumns",
+          "type": "number",
+          "default": 1,
+          "description": "How many columns stay up to 768 px wide: 1 or 2."
         }
       ],
       "examples": [
@@ -653,6 +828,16 @@
           "title": "Two fields",
           "code": "<Grid><Input label=\"First name\" /><Input label=\"Last name\" /></Grid>",
           "imports": ["Grid", "Input"]
+        },
+        {
+          "title": "A main column and a side column",
+          "code": "<Grid columns={[8, 4]} gap=\"16\"><Card>Itinerary</Card><Card>Price summary</Card></Grid>",
+          "imports": ["Grid", "Card"]
+        },
+        {
+          "title": "Two small tiles side by side on a phone",
+          "code": "<Grid columns={4} phoneColumns={2}><Card>Wi-Fi</Card><Card>Pool</Card><Card>Parking</Card><Card>Kitchen</Card></Grid>",
+          "imports": ["Grid", "Card"]
         }
       ]
     },
@@ -674,6 +859,11 @@
           "type": "enum",
           "values": ["div", "section", "article"],
           "default": "div"
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "description": "With it the whole card is one link and as is ignored."
         },
         {
           "name": "padding",
@@ -705,6 +895,16 @@
           "title": "Lifted, with a form",
           "code": "<Card elevation=\"low\" padding=\"lg\"><Input label=\"Email\" type=\"email\" /></Card>",
           "imports": ["Card", "Input"]
+        },
+        {
+          "title": "A card that is one link",
+          "code": "<Card href=\"/kits/material\"><Text>Material</Text></Card>",
+          "imports": ["Card", "Text"]
+        },
+        {
+          "title": "A card that is one link, with a button beside it",
+          "code": "<Card><Stack direction=\"row\" justify=\"between\" align=\"center\"><Link href=\"#\" cover>Dr. Silva, cardiology</Link><IconButton icon=\"bookmark\" label=\"Save Dr. Silva\" /></Stack></Card>",
+          "imports": ["Card", "Stack", "Link", "IconButton"]
         }
       ]
     },
@@ -960,6 +1160,13 @@
           "description": "A step of the space scale, in px."
         },
         {
+          "name": "scheme",
+          "type": "enum",
+          "values": ["flip", "dark"],
+          "default": "flip",
+          "description": "flip takes the other theme's colours. dark stays dark in every theme: a dark band on a light page that does not turn light in the dark theme."
+        },
+        {
           "name": "children",
           "type": "node",
           "required": true
@@ -975,9 +1182,151 @@
           "title": "A callout",
           "code": "<Inverse><Text>Everything inside reads the inverted colours.</Text></Inverse>",
           "imports": ["Inverse", "Text"]
+        },
+        {
+          "title": "Dark in both themes",
+          "code": "<Inverse scheme=\"dark\" padding=\"48\"><Heading level={2}>Install it</Heading></Inverse>",
+          "imports": ["Inverse", "Heading"]
         }
       ],
       "a11y": ["Inverse paints only the colours; add padding with a Stack or a className."]
+    },
+    {
+      "name": "Container",
+      "category": "layout",
+      "description": "The page's width: centred, at most the page width, with side padding of 16 px on a phone and 32 px above, outside the width. Take it around the content of a page or of a section.",
+      "import": {
+        "from": "@kit",
+        "name": "Container"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "as",
+          "type": "enum",
+          "values": ["div", "section", "main", "header", "footer"],
+          "default": "div",
+          "description": "The element the width is drawn on."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        }
+      ],
+      "examples": [
+        {
+          "title": "A page",
+          "code": "<Container as=\"main\"><Heading level={2}>Upcoming trips</Heading><Text tone=\"muted\">Three bookings are waiting for payment.</Text></Container>",
+          "imports": ["Container", "Heading", "Text"]
+        },
+        {
+          "title": "A footer in the page's width",
+          "code": "<Container as=\"footer\"><Text size=\"sm\" tone=\"muted\">Prices include taxes and fees.</Text></Container>",
+          "imports": ["Container", "Text"]
+        }
+      ],
+      "a11y": [
+        "Choose the element by what it is: main for the page's content, footer for its foot."
+      ]
+    },
+    {
+      "name": "PageHeader",
+      "category": "layout",
+      "description": "The head of a screen: a way back, the title as the h1, a description and the actions. Take it at the top of every screen of an application.",
+      "import": {
+        "from": "@kit",
+        "name": "PageHeader"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The h1 of the screen."
+        },
+        {
+          "name": "description",
+          "type": "node",
+          "description": "A line or two under the title, in the muted tone."
+        },
+        {
+          "name": "before",
+          "type": "node",
+          "description": "A way back or Breadcrumbs, above the title."
+        },
+        {
+          "name": "actions",
+          "type": "node",
+          "description": "Buttons at the end of the line, level with the title; under the text when there is no room."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A list screen with an action",
+          "code": "<PageHeader title=\"Patients\" description=\"Everyone seen at the clinic this month.\" actions={<Button tone=\"accent\">Add patient</Button>} />",
+          "imports": ["PageHeader", "Button"]
+        },
+        {
+          "title": "A record with a way back",
+          "code": "<PageHeader before={<Breadcrumbs items={[{ label: 'Bookings', href: '#' }, { label: 'Lisbon, 4 nights' }]} />} title=\"Lisbon, 4 nights\" description=\"12 to 16 May, two guests.\" />",
+          "imports": ["PageHeader", "Breadcrumbs"]
+        }
+      ],
+      "a11y": ["The title is the page's only h1."]
+    },
+    {
+      "name": "AppShell",
+      "category": "layout",
+      "description": "The frame of a product: a sticky bar on top, a column of navigation at the side and the page beside it. Up to 1024 px the column becomes a Drawer opened by a menu button in the bar.",
+      "import": {
+        "from": "@kit",
+        "name": "AppShell"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "header",
+          "type": "node",
+          "required": true,
+          "description": "What stands in the bar, after the menu button."
+        },
+        {
+          "name": "nav",
+          "type": "node",
+          "required": true,
+          "description": "The navigation, usually a Nav. A press on a link or a button in the drawer closes it."
+        },
+        {
+          "name": "navLabel",
+          "type": "string",
+          "default": "Menu",
+          "description": "The name of the menu button and of the drawer."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "The page, drawn in a main element."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A clinic's frame",
+          "code": "<AppShell header={<Text weight=\"medium\">Northfield Clinic</Text>} nav={<Nav label=\"Main\" value=\"patients\" items={[{ id: \"patients\", label: \"Patients\", icon: \"user\" }, { id: \"visits\", label: \"Visits\", icon: \"calendar\" }]} />}><Heading level={1}>Patients</Heading></AppShell>",
+          "imports": ["AppShell", "Text", "Nav", "Heading"]
+        },
+        {
+          "title": "A translated menu name",
+          "code": "<AppShell navLabel=\"Navigation\" header={<Text>Trips</Text>} nav={<Nav label=\"Sections\" items={[{ id: \"trips\", label: \"My trips\" }]} />}><Text>No trips booked yet.</Text></AppShell>",
+          "imports": ["AppShell", "Text", "Nav"]
+        }
+      ],
+      "a11y": [
+        "The page is a main element and the bar a header; the side column is an aside holding the navigation.",
+        "The menu button has the name of `navLabel`."
+      ]
     },
     {
       "name": "Input",
@@ -1011,9 +1360,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height: 28, 36 or 44 px."
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
         },
         {
           "name": "type",
@@ -1072,6 +1421,11 @@
         {
           "title": "Large, with a hint",
           "code": "<Input label=\"Name\" size=\"lg\" hint=\"As on your card\" />",
+          "imports": ["Input"]
+        },
+        {
+          "title": "A touch field",
+          "code": "<Input label=\"Phone\" type=\"tel\" size=\"touch\" />",
           "imports": ["Input"]
         }
       ],
@@ -1185,14 +1539,20 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The accessible name, hidden to the eye."
+          "description": "The accessible name, hidden to the eye; drawn above the field when hideLabel is false."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": true,
+          "description": "Hides the label to the eye."
         },
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height: 28, 36 or 44 px."
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
         },
         {
           "name": "value",
@@ -1227,6 +1587,16 @@
         {
           "title": "Large, with a start value",
           "code": "<Search label=\"Search the docs\" size=\"lg\" defaultValue=\"invoices\" />",
+          "imports": ["Search"]
+        },
+        {
+          "title": "With its label drawn",
+          "code": "<Search label=\"Search kits\" hideLabel={false} placeholder=\"Search kits\" />",
+          "imports": ["Search"]
+        },
+        {
+          "title": "A touch search",
+          "code": "<Search label=\"Search hotels\" placeholder=\"Where to?\" size=\"touch\" />",
           "imports": ["Search"]
         }
       ],
@@ -1278,9 +1648,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height: 28, 36 or 44 px."
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
         },
         {
           "name": "value",
@@ -1320,6 +1690,11 @@
           "title": "Taller, with an error",
           "code": "<Select label=\"Country\" size=\"md\" error=\"Choose a country\" options={[{ value: 'pl', label: 'Poland' }, { value: 'de', label: 'Germany' }, { value: 'fr', label: 'France' }]} />",
           "imports": ["Select"]
+        },
+        {
+          "title": "A touch select",
+          "code": "<Select label=\"Rooms\" size=\"touch\" options={[{ value: '1', label: '1 room' }, { value: '2', label: '2 rooms' }]} />",
+          "imports": ["Select"]
         }
       ],
       "a11y": ["Always pass label; use hideLabel to hide it visually."]
@@ -1356,9 +1731,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height: 28, 36 or 44 px."
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
         },
         {
           "name": "min",
@@ -1408,6 +1783,11 @@
         {
           "title": "With a start value",
           "code": "<DateField label=\"Start\" defaultValue=\"2026-06-15\" size=\"md\" />",
+          "imports": ["DateField"]
+        },
+        {
+          "title": "A touch date",
+          "code": "<DateField label=\"Check-in\" size=\"touch\" />",
           "imports": ["DateField"]
         }
       ],
@@ -1519,6 +1899,11 @@
         {
           "name": "onChange",
           "type": "callback"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "A note under the box; the box turns invalid and the note is joined by aria-describedby."
         }
       ],
       "state": [
@@ -1538,11 +1923,17 @@
           "title": "Checked at the start",
           "code": "<Checkbox label=\"Send me the receipt\" defaultChecked />",
           "imports": ["Checkbox"]
+        },
+        {
+          "title": "An unaccepted term",
+          "code": "<Checkbox label=\"I accept the cancellation terms\" error=\"Accept the terms to book.\" />",
+          "imports": ["Checkbox"]
         }
       ],
       "a11y": [
         "The label is the checkbox's name; always pass it.",
-        "className goes to the label row, other attributes to the input."
+        "className goes to the label row, other attributes to the input.",
+        "An error sets aria-invalid on the box and joins its note by aria-describedby."
       ]
     },
     {
@@ -1646,6 +2037,12 @@
           "name": "onChange",
           "type": "callback",
           "description": "Called with the new checked value (a boolean)."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
         }
       ],
       "state": [
@@ -1664,6 +2061,11 @@
         {
           "title": "Unavailable",
           "code": "<Switch label=\"Sync over mobile data\" disabled />",
+          "imports": ["Switch"]
+        },
+        {
+          "title": "A switch in a table row",
+          "code": "<Switch label=\"Notify guests\" hideLabel defaultChecked />",
           "imports": ["Switch"]
         }
       ],
@@ -1718,6 +2120,11 @@
           "name": "onChange",
           "type": "callback",
           "description": "Called with the new value (a number)."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "Takes the number and returns the text shown beside the label and used as aria-valuetext, such as a price."
         }
       ],
       "state": [
@@ -1737,6 +2144,11 @@
           "title": "Steps of a quarter",
           "code": "<Slider label=\"Opacity\" min={0} max={1} step={0.25} defaultValue={0.5} />",
           "imports": ["Slider"]
+        },
+        {
+          "title": "A formatted value",
+          "code": "<Slider label=\"Budget\" min={0} max={2000} step={50} defaultValue={600} format={(n) => `€${n}`} />",
+          "imports": ["Slider"]
         }
       ],
       "a11y": [
@@ -1747,7 +2159,7 @@
     {
       "name": "SegmentedControl",
       "category": "input",
-      "description": "One choice of a few short options in a joined track; the chosen one carries the accent edge.",
+      "description": "One choice of a few short options in a joined track; the chosen one carries the accent edge. Never wider than its container: it scrolls sideways in its own box, with the chosen one in view.",
       "import": {
         "from": "@kit",
         "name": "SegmentedControl"
@@ -1758,7 +2170,13 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The group's name for assistive technology; it is not drawn."
+          "description": "The group's name for assistive technology; drawn above the track when hideLabel is false."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": true,
+          "description": "Hides the label to the eye."
         },
         {
           "name": "options",
@@ -1777,9 +2195,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "touch"],
           "default": "sm",
-          "description": "Control height: 28, 36 or 44 px."
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
         },
         {
           "name": "disabled",
@@ -1808,11 +2226,510 @@
           "title": "Device, with icons",
           "code": "<SegmentedControl label=\"Device\" size=\"md\" defaultValue=\"phone\" options={[{ value: 'phone', label: 'Phone', icon: 'phone' }, { value: 'laptop', label: 'Laptop', icon: 'laptop' }]} />",
           "imports": ["SegmentedControl"]
+        },
+        {
+          "title": "With its label drawn",
+          "code": "<SegmentedControl label=\"Billing\" hideLabel={false} defaultValue=\"month\" options={[{ value: 'month', label: 'Monthly' }, { value: 'year', label: 'Yearly' }]} />",
+          "imports": ["SegmentedControl"]
+        },
+        {
+          "title": "Many options in a narrow box",
+          "code": "<SegmentedControl label=\"Month\" size=\"touch\" defaultValue=\"jul\" options={[{ value: 'may', label: 'May' }, { value: 'jun', label: 'June' }, { value: 'jul', label: 'July' }, { value: 'aug', label: 'August' }, { value: 'sep', label: 'September' }]} />",
+          "imports": ["SegmentedControl"]
         }
       ],
       "a11y": [
         "label names the group; always pass it.",
-        "Built on radio inputs: one Tab stop, the arrow keys move the choice."
+        "Built on radio inputs: one Tab stop, the arrow keys move the choice.",
+        "When the options do not fit, the track scrolls sideways and shows the chosen one."
+      ]
+    },
+    {
+      "name": "FieldGroup",
+      "category": "input",
+      "description": "Fields that belong together, in a fieldset with a legend, an optional hint and an error. Take it for an address, a guest list or any set of fields answered as one.",
+      "import": {
+        "from": "@kit",
+        "name": "FieldGroup"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "legend",
+          "type": "string",
+          "required": true,
+          "description": "The group's name, drawn above the fields."
+        },
+        {
+          "name": "hideLegend",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the legend for screen readers only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the fields."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint, is announced and marks the group invalid."
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "values": ["column", "row"],
+          "default": "column",
+          "description": "`row` lays the fields side by side and wraps them."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        }
+      ],
+      "examples": [
+        {
+          "title": "Guests of a booking",
+          "code": "<FieldGroup legend=\"Guests\" hint=\"Up to six people per room.\"><Input label=\"Adults\" type=\"number\" defaultValue=\"2\" /><Input label=\"Children\" type=\"number\" defaultValue=\"0\" /></FieldGroup>",
+          "imports": ["FieldGroup", "Input"]
+        },
+        {
+          "title": "A row with an error",
+          "code": "<FieldGroup legend=\"Card expiry\" direction=\"row\" error=\"This card has expired.\"><Select label=\"Month\" options={[{ value: '03', label: '03' }]} /><Select label=\"Year\" options={[{ value: '2024', label: '2024' }]} /></FieldGroup>",
+          "imports": ["FieldGroup", "Select"]
+        }
+      ],
+      "a11y": [
+        "A fieldset and its legend name the group for assistive technology.",
+        "The hint or error is joined to the group by aria-describedby; an error is announced."
+      ]
+    },
+    {
+      "name": "DateRange",
+      "category": "input",
+      "description": "Two date fields as one answer, such as a stay from check-in to check-out. The end cannot be before the start.",
+      "import": {
+        "from": "@kit",
+        "name": "DateRange"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The group's name, drawn above the two fields."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "start",
+          "type": "string",
+          "description": "The first day, as YYYY-MM-DD."
+        },
+        {
+          "name": "end",
+          "type": "string",
+          "description": "The last day, as YYYY-MM-DD."
+        },
+        {
+          "name": "defaultStart",
+          "type": "string",
+          "description": "The first day when the parent does not hold it."
+        },
+        {
+          "name": "defaultEnd",
+          "type": "string",
+          "description": "The last day when the parent does not hold it."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with { start, end } as strings; a start after the end has already moved the end."
+        },
+        {
+          "name": "startLabel",
+          "type": "string",
+          "default": "From"
+        },
+        {
+          "name": "endLabel",
+          "type": "string",
+          "default": "To"
+        },
+        {
+          "name": "min",
+          "type": "string",
+          "description": "The earliest day, as YYYY-MM-DD."
+        },
+        {
+          "name": "max",
+          "type": "string",
+          "description": "The latest day, as YYYY-MM-DD."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "A note under the fields; marks the group invalid."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A hotel stay",
+          "code": "<DateRange label=\"Stay\" defaultStart=\"2026-12-20\" defaultEnd=\"2026-12-27\" min=\"2026-12-17\" />",
+          "imports": ["DateRange"]
+        },
+        {
+          "title": "Reports with their own words",
+          "code": "<DateRange label=\"Report period\" startLabel=\"Opened\" endLabel=\"Closed\" size=\"touch\" error=\"Pick a period within the year.\" />",
+          "imports": ["DateRange"]
+        }
+      ],
+      "a11y": [
+        "The two fields sit in a fieldset named by the label; each date field has its own word.",
+        "An error is announced and joined to the group."
+      ]
+    },
+    {
+      "name": "RangeSlider",
+      "category": "input",
+      "description": "A least and a most on one track, such as a price range. Two native range inputs that never pass each other.",
+      "import": {
+        "from": "@kit",
+        "name": "RangeSlider"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "value",
+          "type": "object",
+          "description": "The pair [least, most], as numbers."
+        },
+        {
+          "name": "defaultValue",
+          "type": "object",
+          "description": "The pair [least, most] when the parent does not hold it; defaults to [min, max]."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 100
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": 1
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "Takes a number and returns the text shown for it and its aria-valuetext, such as a price."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new pair [least, most]."
+        },
+        {
+          "name": "startLabel",
+          "type": "string",
+          "default": "Least",
+          "description": "The word added to the label for the lower thumb."
+        },
+        {
+          "name": "endLabel",
+          "type": "string",
+          "default": "Most",
+          "description": "The word added to the label for the upper thumb."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Price per night",
+          "code": "<RangeSlider label=\"Price per night\" min={0} max={1000} step={10} defaultValue={[50, 700]} format={(n) => `€${n}`} />",
+          "imports": ["RangeSlider"]
+        },
+        {
+          "title": "Distance with its own words",
+          "code": "<RangeSlider label=\"Distance from the beach\" min={0} max={20} defaultValue={[1, 8]} startLabel=\"Nearest\" endLabel=\"Farthest\" format={(n) => `${n} km`} />",
+          "imports": ["RangeSlider"]
+        }
+      ],
+      "a11y": [
+        "A group named by the label holds two range inputs, each named by the label and its own word.",
+        "Arrow keys move the focused thumb by step; the thumbs stop one step apart."
+      ]
+    },
+    {
+      "name": "Combobox",
+      "category": "input",
+      "description": "A field that filters a list of options while the person types, and takes one of them. Take it for a long list (a city, a doctor, a country) where a Select is too slow to scan.",
+      "import": {
+        "from": "@kit",
+        "name": "Combobox"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "The text shown while the field is empty."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "icon",
+          "type": "enum",
+          "values": [
+            "chevron-down",
+            "chevron-up",
+            "chevron-left",
+            "chevron-right",
+            "arrow-up",
+            "arrow-right",
+            "arrow-left",
+            "arrow-down",
+            "undo",
+            "redo",
+            "sliders",
+            "more",
+            "compare",
+            "keyboard",
+            "help",
+            "layers",
+            "insert",
+            "why",
+            "note",
+            "tab-properties",
+            "tab-changes",
+            "tab-checks",
+            "tab-claude",
+            "tab-sketches",
+            "panel",
+            "search",
+            "filter",
+            "clock",
+            "component",
+            "section",
+            "box",
+            "text",
+            "image",
+            "lock",
+            "unlock",
+            "eye",
+            "eye-off",
+            "copy",
+            "duplicate",
+            "trash",
+            "drag",
+            "pin",
+            "upload",
+            "external",
+            "refresh",
+            "plus",
+            "minus",
+            "close",
+            "check",
+            "check-circle",
+            "alert",
+            "info",
+            "fit",
+            "phone",
+            "tablet",
+            "laptop",
+            "align-start",
+            "align-center",
+            "align-end",
+            "align-stretch",
+            "align-between",
+            "pipette",
+            "home",
+            "menu",
+            "grid",
+            "list",
+            "settings",
+            "user",
+            "users",
+            "bell",
+            "inbox",
+            "log-out",
+            "cart",
+            "bag",
+            "tag",
+            "credit-card",
+            "wallet",
+            "truck",
+            "gift",
+            "mail",
+            "message",
+            "send",
+            "share",
+            "link",
+            "chart-bar",
+            "chart-line",
+            "chart-pie",
+            "trending-up",
+            "trending-down",
+            "calendar",
+            "map-pin",
+            "globe",
+            "building",
+            "file",
+            "folder",
+            "download",
+            "paperclip",
+            "cloud",
+            "briefcase",
+            "edit",
+            "star",
+            "heart",
+            "bookmark",
+            "flag",
+            "key",
+            "zap",
+            "play",
+            "pause",
+            "camera",
+            "mic",
+            "sun",
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
+          ],
+          "description": "An icon before the text, such as search."
+        },
+        {
+          "name": "options",
+          "type": "object",
+          "required": true,
+          "description": "An array of { value: string; label: string; detail?: string }. The match looks in label and detail."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The value of the chosen option."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "description": "The value chosen at the start, when the parent does not hold it."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the value of the option the person chose."
+        },
+        {
+          "name": "emptyText",
+          "type": "string",
+          "default": "No matches",
+          "description": "Shown in the list when no option matches."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false,
+          "description": "Makes the field unavailable."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A city field with a search icon",
+          "code": "<Combobox label=\"Destination\" icon=\"search\" placeholder=\"City or airport\" options={[{ value: 'lis', label: 'Lisbon', detail: 'Portugal' }, { value: 'por', label: 'Porto', detail: 'Portugal' }, { value: 'zrh', label: 'Zürich', detail: 'Switzerland' }]} defaultValue=\"lis\" />",
+          "imports": ["Combobox"]
+        },
+        {
+          "title": "A doctor field with a hint and a large size",
+          "code": "<Combobox label=\"Doctor\" size=\"lg\" hint=\"Type a name or a specialty.\" emptyText=\"No doctor found\" options={[{ value: 'k', label: 'Dr. Anna Kowal', detail: 'Cardiology' }, { value: 'n', label: 'Dr. Jan Nowak', detail: 'Neurology' }]} />",
+          "imports": ["Combobox"]
+        },
+        {
+          "title": "A field with an error and a hidden label",
+          "code": "<Combobox label=\"Country\" hideLabel placeholder=\"Country\" error=\"Choose a country from the list.\" options={[{ value: 'pt', label: 'Portugal' }, { value: 'ch', label: 'Switzerland' }]} />",
+          "imports": ["Combobox"]
+        }
+      ],
+      "a11y": [
+        "An ARIA combobox with a listbox: arrows move through the options, Home and End go to the first and last, Enter chooses, Escape closes.",
+        "The chosen option is marked by aria-selected and a check icon, not by colour alone.",
+        "Leaving the field without a choice puts the chosen label back."
       ]
     },
     {
@@ -1911,9 +2828,9 @@
         {
           "name": "variant",
           "type": "enum",
-          "values": ["rail", "list"],
+          "values": ["rail", "list", "bar"],
           "default": "list",
-          "description": "rail is 52 px wide and shows icons only; list shows icon, label and count."
+          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only."
         }
       ],
       "examples": [
@@ -1926,11 +2843,17 @@
           "title": "Icon rail",
           "code": "<Nav label=\"Tools\" variant=\"rail\" value=\"layers\" items={[{ id: 'layers', label: 'Layers', icon: 'layers' }, { id: 'search', label: 'Search', icon: 'search' }]} />",
           "imports": ["Nav"]
+        },
+        {
+          "title": "A phone's bottom bar",
+          "code": "<Nav variant=\"bar\" label=\"Main\" value=\"inbox\" items={[{ id: \"inbox\", label: \"Inbox\", icon: \"mail\", count: 3 }, { id: \"visits\", label: \"Visits\", icon: \"calendar\" }, { id: \"me\", label: \"Profile\", icon: \"user\" }]} />",
+          "imports": ["Nav"]
         }
       ],
       "a11y": [
         "Always pass label: it names the navigation for assistive technology.",
-        "The chosen item has aria-current; in the rail the item's label is its accessible name and its tooltip."
+        "The chosen item has aria-current; in the rail the item's label is its accessible name and its tooltip.",
+        "The bar variant keeps the visible label under every icon."
       ]
     },
     {
@@ -1947,7 +2870,7 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The text of the button that opens the menu."
+          "description": "The trigger's text; with trigger it is only the accessible name."
         },
         {
           "name": "icon",
@@ -2065,7 +2988,18 @@
             "camera",
             "mic",
             "sun",
-            "moon"
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
           ]
         },
         {
@@ -2078,6 +3012,25 @@
           "name": "onSelect",
           "type": "callback",
           "description": "Called with the id of the chosen item."
+        },
+        {
+          "name": "trigger",
+          "type": "node",
+          "description": "An Icon or an Avatar drawn in the button instead of the icon, the label and the chevron."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": ["outline", "soft", "plain"],
+          "default": "outline",
+          "description": "The look of the button."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The button height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
         }
       ],
       "examples": [
@@ -2095,11 +3048,23 @@
           "title": "Pages as links",
           "code": "<Menu label=\"Pages\" icon=\"menu\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'changelog', label: 'Changelog', href: '/changelog' }]} />",
           "imports": ["Menu"]
+        },
+        {
+          "title": "A row's actions behind an icon",
+          "code": "<Menu label=\"Actions for Maria Costa\" variant=\"plain\" trigger={<Icon name=\"more\" />} items={[{ id: 'open', label: 'Open record' }, { id: 'archive', label: 'Archive', danger: true }]} />",
+          "imports": ["Menu", "Icon"]
+        },
+        {
+          "title": "A soft menu button at touch size",
+          "code": "<Menu label=\"Sort\" variant=\"soft\" size=\"touch\" items={[{ id: 'price', label: 'Price' }, { id: 'rating', label: 'Rating' }]} />",
+          "imports": ["Menu"]
         }
       ],
       "a11y": [
         "Arrow keys, Home and End move between items; Escape closes the menu and returns the focus to the button.",
-        "A menu near the right edge of the page opens toward the left so it stays in view."
+        "A menu near the right edge of the page opens toward the left so it stays in view.",
+        "The list opens in the top layer and can open upward, so a table's scroll box never cuts it.",
+        "With trigger the label is the button's accessible name and no chevron is drawn."
       ]
     },
     {
@@ -2116,7 +3081,7 @@
           "name": "items",
           "type": "object",
           "required": true,
-          "description": "Array of { label: string, href?: string }. The last item is the current page; with an href it is a link marked as the current page."
+          "description": "An array of `{ label: string; href?: string; onClick?: () => void }`. With `onClick` and no `href` a crumb is a button with a link's look, for a view of the same page."
         },
         {
           "name": "label",
@@ -2134,6 +3099,11 @@
         {
           "title": "Two levels",
           "code": "<Breadcrumbs label=\"You are here\" items={[{ label: 'Settings', href: '/settings' }, { label: 'Billing' }]} />",
+          "imports": ["Breadcrumbs"]
+        },
+        {
+          "title": "A way back inside one page",
+          "code": "<Breadcrumbs items={[{ label: \"Patients\", onClick: () => {} }, { label: \"Maria Lindqvist\" }]} />",
           "imports": ["Breadcrumbs"]
         }
       ],
@@ -2195,6 +3165,56 @@
       ],
       "a11y": [
         "The current page has aria-current=\"page\"; previous and next are disabled at the ends."
+      ]
+    },
+    {
+      "name": "Steps",
+      "category": "navigation",
+      "description": "Where a person is in a process, such as a booking in four steps. A numbered mark, the label and a line between; on a phone only the current label shows.",
+      "import": {
+        "from": "@kit",
+        "name": "Steps"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "An array of `{ id: string; label: string }`."
+        },
+        {
+          "name": "current",
+          "type": "string",
+          "description": "The id of the step the person is on; the steps before it are done. Without it every step is done."
+        },
+        {
+          "name": "doneLabel",
+          "type": "string",
+          "default": "done",
+          "description": "The hidden word that tells a step is done."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A booking",
+          "code": "<Steps label=\"Booking\" current=\"guests\" items={[{ id: \"dates\", label: \"Dates\" }, { id: \"guests\", label: \"Guests\" }, { id: \"payment\", label: \"Payment\" }]} />",
+          "imports": ["Steps"]
+        },
+        {
+          "title": "Translated, the last step",
+          "code": "<Steps label=\"Zamowienie\" doneLabel=\"gotowe\" current=\"summary\" items={[{ id: \"cart\", label: \"Koszyk\" }, { id: \"summary\", label: \"Podsumowanie\" }]} />",
+          "imports": ["Steps"]
+        }
+      ],
+      "a11y": [
+        "An ordered list; the current step carries aria-current=\"step\" and a done step says \"done\" in a hidden word, not by colour alone."
       ]
     },
     {
@@ -2281,7 +3301,7 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The text of the button that opens the panel."
+          "description": "The trigger's text; with trigger it is only the accessible name."
         },
         {
           "name": "icon",
@@ -2399,7 +3419,18 @@
             "camera",
             "mic",
             "sun",
-            "moon"
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
           ]
         },
         {
@@ -2414,6 +3445,45 @@
           "type": "node",
           "required": true,
           "description": "The content of the panel."
+        },
+        {
+          "name": "trigger",
+          "type": "node",
+          "description": "An Icon or an Avatar drawn in the button instead of the icon and the label."
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "description": "With trigger: a count at the top right corner of the icon, hidden from assistive technology, so the label says the number. Nothing at 0."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": ["outline", "soft", "plain"],
+          "default": "outline",
+          "description": "The look of the button."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The button height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "fieldLabel",
+          "type": "string",
+          "description": "Draws this text above the button as a field's label; the button then looks like a field, as wide as its container, and is named by both texts."
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "description": "Holds the open state in the parent, so a choice inside can close the panel."
+        },
+        {
+          "name": "onOpenChange",
+          "type": "callback",
+          "description": "Called with the next open state when the person opens or closes the panel."
         }
       ],
       "examples": [
@@ -2426,9 +3496,28 @@
           "title": "At the end of a bar",
           "code": "<Popover label=\"Details\" placement=\"bottom-end\"><Text>Created on Monday by the team.</Text></Popover>",
           "imports": ["Popover", "Text"]
+        },
+        {
+          "title": "An avatar as the trigger",
+          "code": "<Popover label=\"Account\" variant=\"plain\" trigger={<Avatar name=\"Maria Costa\" />}><Text>Signed in as maria@example.com</Text></Popover>",
+          "imports": ["Popover", "Avatar", "Text"]
+        },
+        {
+          "title": "A filter that looks like a field",
+          "code": "<Popover label=\"Guests\" fieldLabel=\"Guests\" size=\"touch\"><Text>2 adults, 1 child</Text></Popover>",
+          "imports": ["Popover", "Text"]
+        },
+        {
+          "title": "A panel held open by the parent",
+          "code": "<Popover label=\"Sort by\" icon=\"filter\" variant=\"soft\" open onOpenChange={() => {}}><Text>Price, low to high</Text></Popover>",
+          "imports": ["Popover", "Text"]
         }
       ],
-      "a11y": ["Escape and a press outside close it; Escape returns the focus to the button."]
+      "a11y": [
+        "Escape and a press outside close it; Escape returns the focus to the button.",
+        "The panel opens in the top layer, so a table's scroll box never cuts it; it opens upward when there is more room above.",
+        "With fieldLabel the button is named by the label and its own text through aria-labelledby."
+      ]
     },
     {
       "name": "Tooltip",
@@ -2451,6 +3540,12 @@
           "type": "element",
           "required": true,
           "description": "The one element the hint describes."
+        },
+        {
+          "name": "tabStop",
+          "type": "boolean",
+          "default": false,
+          "description": "Gives a child that takes no focus, such as a Text, a tab stop, so the tooltip shows from the keyboard."
         }
       ],
       "examples": [
@@ -2463,11 +3558,17 @@
           "title": "On a button",
           "code": "<Tooltip text=\"Saved a minute ago\"><Button variant=\"outline\">Save</Button></Tooltip>",
           "imports": ["Tooltip", "Button"]
+        },
+        {
+          "title": "A tooltip on plain text",
+          "code": "<Tooltip text=\"Paid in full on 3 March\" tabStop><Text>Paid</Text></Tooltip>",
+          "imports": ["Tooltip", "Text"]
         }
       ],
       "a11y": [
         "Escape closes it. The element gets aria-describedby.",
-        "Never a control's only name: an icon button still needs its own label."
+        "Never a control's only name: an icon button still needs its own label.",
+        "The bubble stays in the page as the aria-describedby target and shows as a popover in the top layer."
       ]
     },
     {
@@ -2512,6 +3613,12 @@
           "type": "string",
           "default": "Dismiss",
           "description": "The close button's accessible name."
+        },
+        {
+          "name": "role",
+          "type": "string",
+          "default": "status",
+          "description": "The region role; give another one, or none, when a Toaster holds it."
         }
       ],
       "examples": [
@@ -2524,6 +3631,11 @@
           "title": "With undo",
           "code": "<Toast title=\"Item deleted\" action={<Button variant=\"plain\">Undo</Button>}>It was moved to the trash.</Toast>",
           "imports": ["Toast", "Button"]
+        },
+        {
+          "title": "A warning",
+          "code": "<Toast tone=\"review\" title=\"Check your dates\">The return is before the departure.</Toast>",
+          "imports": ["Toast"]
         }
       ],
       "a11y": [
@@ -2531,9 +3643,121 @@
       ]
     },
     {
+      "name": "Drawer",
+      "category": "overlay",
+      "description": "A dialog pinned to an edge of the screen: a side panel for filters, a form or a menu, or a sheet from the bottom on a phone. A press on the dimmed page closes it.",
+      "import": {
+        "from": "@kit",
+        "name": "Drawer"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called when the person closes the drawer (Esc, the close button or the dimmed page). Set `open` to false here."
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "Close",
+          "description": "The close button's accessible name."
+        },
+        {
+          "name": "side",
+          "type": "enum",
+          "values": ["start", "end", "bottom"],
+          "default": "end",
+          "description": "The edge it is pinned to. `bottom` is full width and at most 85% of the screen high."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        }
+      ],
+      "examples": [
+        {
+          "title": "Filters from the end",
+          "code": "<Drawer open title=\"Filter rooms\" onClose={() => {}}><Checkbox label=\"Sea view\" /><Checkbox label=\"Breakfast included\" /></Drawer>",
+          "imports": ["Drawer", "Checkbox"]
+        },
+        {
+          "title": "A sheet from the bottom",
+          "code": "<Drawer open side=\"bottom\" title=\"Sort by\" onClose={() => {}}><List items={[\"Lowest price\", \"Best rated\"]} /></Drawer>",
+          "imports": ["Drawer", "List"]
+        }
+      ],
+      "a11y": [
+        "It is a modal dialog: the focus moves into it, stays in it and returns to where it was on close; Esc closes it."
+      ]
+    },
+    {
+      "name": "Toaster",
+      "category": "overlay",
+      "description": "The one place messages come up: a live region at the bottom end of the page that stacks Toasts and closes each after a time. Keep it in the page always and change its list.",
+      "import": {
+        "from": "@kit",
+        "name": "Toaster"
+      },
+      "styling": [],
+      "props": [
+        {
+          "name": "toasts",
+          "type": "object",
+          "required": true,
+          "description": "An array of `{ id: string; title: string; text?: node; tone?: 'neutral' | 'good' | 'review' | 'fix'; action?: node }`."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called with the id of a message that is closed, by the person or by its time running out. Remove it from `toasts` here."
+        },
+        {
+          "name": "duration",
+          "type": "number",
+          "default": 6000,
+          "description": "How long a message stays, in ms; 0 keeps it until it is closed. It waits while the pointer or the focus is in it."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Messages",
+          "description": "The accessible name of the region."
+        }
+      ],
+      "examples": [
+        {
+          "title": "One saved message",
+          "code": "<Toaster onClose={() => {}} toasts={[{ id: \"saved\", tone: \"good\", title: \"Booking saved\", text: \"A confirmation went to your email.\" }]} />",
+          "imports": ["Toaster"]
+        },
+        {
+          "title": "Two messages kept on screen",
+          "code": "<Toaster duration={0} onClose={() => {}} toasts={[{ id: \"offline\", tone: \"review\", title: \"You are offline\" }, { id: \"deleted\", title: \"Visit deleted\", action: <Button variant=\"plain\">Undo</Button> }]} />",
+          "imports": ["Toaster", "Button"]
+        }
+      ],
+      "a11y": [
+        "The region is aria-live=\"polite\", so a message is read when it appears without moving the focus; the Toasts inside have no role of their own."
+      ]
+    },
+    {
       "name": "Alert",
       "category": "feedback",
-      "description": "A message that sits in the page, tinted by its tone, with an optional action.",
+      "description": "A short message about a state, with an icon. The review and fix tones draw the warning triangle.",
       "import": {
         "from": "@kit",
         "name": "Alert"
@@ -2588,6 +3812,264 @@
       ],
       "a11y": [
         "Tones review and fix use role=\"alert\" and are read at once; neutral and good use role=\"status\". With live={false} it has no role: use it for a note that is part of the page's text."
+      ]
+    },
+    {
+      "name": "Skeleton",
+      "category": "feedback",
+      "description": "The shape of what is loading: lines of text, a block or a circle. It is hidden from assistive technology, so mark the region that loads with aria-busy.",
+      "import": {
+        "from": "@kit",
+        "name": "Skeleton"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "shape",
+          "type": "enum",
+          "values": ["text", "block", "circle"],
+          "default": "text",
+          "description": "`block` fills its container's width and takes its height from a class or a style, at least the height of a large control."
+        },
+        {
+          "name": "lines",
+          "type": "number",
+          "default": 1,
+          "description": "Text only: how many lines; the last of several is shorter."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A paragraph",
+          "code": "<Skeleton lines={3} />",
+          "imports": ["Skeleton"]
+        },
+        {
+          "title": "A card while it loads",
+          "code": "<Card><Stack gap=\"12\"><Skeleton shape=\"circle\" /><Skeleton lines={2} /><Skeleton shape=\"block\" style={{ height: 120 }} /></Stack></Card>",
+          "imports": ["Card", "Stack", "Skeleton"]
+        }
+      ],
+      "a11y": ["aria-hidden: it says nothing; put aria-busy on the region that loads."]
+    },
+    {
+      "name": "Progress",
+      "category": "feedback",
+      "description": "A progress bar with a label; it moves along the track while the length is not known.",
+      "import": {
+        "from": "@kit",
+        "name": "Progress"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Shown above the bar, with the value as a percentage."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "description": "0 to 100. Leave it out while the length is not known."
+        },
+        {
+          "name": "valueText",
+          "type": "string",
+          "description": "Shown and announced in place of the percentage, such as \"3 of 5 steps\"."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Upload",
+          "code": "<Progress label=\"Uploading\" value={60} />",
+          "imports": ["Progress"]
+        },
+        {
+          "title": "Length not known",
+          "code": "<Progress label=\"Preparing\" />",
+          "imports": ["Progress"]
+        },
+        {
+          "title": "With words",
+          "code": "<Progress label=\"Check-in\" value={60} valueText=\"3 of 5 steps\" />",
+          "imports": ["Progress"]
+        }
+      ],
+      "a11y": [
+        "label names the bar; aria-valuenow is left out while value is absent.",
+        "valueText becomes aria-valuetext of the bar."
+      ]
+    },
+    {
+      "name": "EmptyState",
+      "category": "feedback",
+      "description": "A centred message that says nothing is here yet and what to do next.",
+      "import": {
+        "from": "@kit",
+        "name": "EmptyState"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "icon",
+          "type": "enum",
+          "values": [
+            "chevron-down",
+            "chevron-up",
+            "chevron-left",
+            "chevron-right",
+            "arrow-up",
+            "arrow-right",
+            "arrow-left",
+            "arrow-down",
+            "undo",
+            "redo",
+            "sliders",
+            "more",
+            "compare",
+            "keyboard",
+            "help",
+            "layers",
+            "insert",
+            "why",
+            "note",
+            "tab-properties",
+            "tab-changes",
+            "tab-checks",
+            "tab-claude",
+            "tab-sketches",
+            "panel",
+            "search",
+            "filter",
+            "clock",
+            "component",
+            "section",
+            "box",
+            "text",
+            "image",
+            "lock",
+            "unlock",
+            "eye",
+            "eye-off",
+            "copy",
+            "duplicate",
+            "trash",
+            "drag",
+            "pin",
+            "upload",
+            "external",
+            "refresh",
+            "plus",
+            "minus",
+            "close",
+            "check",
+            "check-circle",
+            "alert",
+            "info",
+            "fit",
+            "phone",
+            "tablet",
+            "laptop",
+            "align-start",
+            "align-center",
+            "align-end",
+            "align-stretch",
+            "align-between",
+            "pipette",
+            "home",
+            "menu",
+            "grid",
+            "list",
+            "settings",
+            "user",
+            "users",
+            "bell",
+            "inbox",
+            "log-out",
+            "cart",
+            "bag",
+            "tag",
+            "credit-card",
+            "wallet",
+            "truck",
+            "gift",
+            "mail",
+            "message",
+            "send",
+            "share",
+            "link",
+            "chart-bar",
+            "chart-line",
+            "chart-pie",
+            "trending-up",
+            "trending-down",
+            "calendar",
+            "map-pin",
+            "globe",
+            "building",
+            "file",
+            "folder",
+            "download",
+            "paperclip",
+            "cloud",
+            "briefcase",
+            "edit",
+            "star",
+            "heart",
+            "bookmark",
+            "flag",
+            "key",
+            "zap",
+            "play",
+            "pause",
+            "camera",
+            "mic",
+            "sun",
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
+          ]
+        },
+        {
+          "name": "action",
+          "type": "node",
+          "description": "What to do next, usually a Button."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "description": "A line of text under the title."
+        }
+      ],
+      "examples": [
+        {
+          "title": "No results",
+          "code": "<EmptyState icon=\"search\" title=\"No results\">Try another word.</EmptyState>",
+          "imports": ["EmptyState"]
+        },
+        {
+          "title": "With an action",
+          "code": "<EmptyState title=\"No projects yet\" action={<Button tone=\"accent\">New project</Button>} />",
+          "imports": ["EmptyState", "Button"]
+        }
+      ],
+      "a11y": [
+        "The title is plain text, not a heading; wrap the state in a section with its own heading when needed."
       ]
     },
     {
@@ -2715,7 +4197,18 @@
             "camera",
             "mic",
             "sun",
-            "moon"
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
           ],
           "required": true
         },
@@ -2729,6 +4222,11 @@
           "name": "label",
           "type": "string",
           "description": "Accessible name. Without it the icon is hidden from assistive technology."
+        },
+        {
+          "name": "filled",
+          "type": "boolean",
+          "description": "Fills the shapes with the same colour, for a saved heart or a full star."
         }
       ],
       "examples": [
@@ -2741,6 +4239,11 @@
           "title": "Large, with a name",
           "code": "<Icon name=\"alert\" size={24} label=\"Warning\" />",
           "imports": ["Icon"]
+        },
+        {
+          "title": "A saved heart",
+          "code": "<Icon name=\"heart\" size={20} filled label=\"Saved\" />",
+          "imports": ["Icon"]
         }
       ],
       "a11y": ["Pass label when the icon carries meaning that no nearby text gives."]
@@ -2748,7 +4251,7 @@
     {
       "name": "Badge",
       "category": "display",
-      "description": "A short status label on a soft fill.",
+      "description": "A short label: a status on a soft fill, a quiet outlined label, or a label with a dot of a swatch colour.",
       "import": {
         "from": "@kit",
         "name": "Badge"
@@ -2758,8 +4261,20 @@
         {
           "name": "tone",
           "type": "enum",
-          "values": ["neutral", "fix", "review", "good"],
-          "default": "neutral"
+          "values": [
+            "neutral",
+            "quiet",
+            "accent",
+            "fix",
+            "review",
+            "good",
+            "copper",
+            "coral",
+            "rose",
+            "teal"
+          ],
+          "default": "neutral",
+          "description": "fix, review and good are states. quiet has a line and no fill, accent has its soft fill. copper, coral, rose and teal are labels that are not a state: the quiet fill with a dot of the colour before the text."
         },
         {
           "name": "children",
@@ -2777,9 +4292,336 @@
           "title": "Quiet",
           "code": "<Badge>Draft</Badge>",
           "imports": ["Badge"]
+        },
+        {
+          "title": "Labels that are not a state",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Badge tone=\"teal\">Cardiology</Badge><Badge tone=\"coral\">Surgery</Badge><Badge tone=\"quiet\">Draft</Badge></Stack>",
+          "imports": ["Stack", "Badge"]
         }
       ],
-      "a11y": ["Do not rely on colour alone; the text must say the status."]
+      "a11y": [
+        "Do not rely on colour alone; the text must say the status.",
+        "The text carries the meaning; a tone is never the only sign."
+      ]
+    },
+    {
+      "name": "Price",
+      "category": "display",
+      "description": "An amount in large figures with its period beside it on the same baseline.",
+      "import": {
+        "from": "@kit",
+        "name": "Price"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "amount",
+          "type": "string",
+          "required": true,
+          "description": "The figure with its currency, e.g. 10 USD."
+        },
+        {
+          "name": "period",
+          "type": "string",
+          "description": "What the amount covers, e.g. a month."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg", "xl"],
+          "default": "md",
+          "description": "The amount's size: 3xl, 4xl or 5xl."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A monthly price",
+          "code": "<Price amount=\"10 USD\" period=\"a month\" />",
+          "imports": ["Price"]
+        },
+        {
+          "title": "Large, without a period",
+          "code": "<Price amount=\"Free\" size=\"xl\" />",
+          "imports": ["Price"]
+        }
+      ]
+    },
+    {
+      "name": "List",
+      "category": "display",
+      "description": "A list of short points, each with a neutral marker, a number or none, and its text wrapping beside it. It can also be a list of choices.",
+      "import": {
+        "from": "@kit",
+        "name": "List"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Array of nodes, one list item each."
+        },
+        {
+          "name": "marker",
+          "type": "enum",
+          "values": ["dot", "check", "number"],
+          "default": "dot",
+          "description": "A small dot, the check icon, or numbers in an ordered list."
+        },
+        {
+          "name": "chosen",
+          "type": "number",
+          "description": "The index of the chosen item; it carries aria-current, a soft accent fill and a bar of the accent."
+        },
+        {
+          "name": "onChoose",
+          "type": "callback",
+          "description": "Called with an item's index. With it each item is a button over its whole width and no marker is drawn."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Plain points",
+          "code": "<List items={['Every kit', 'Local, no account']} />",
+          "imports": ["List"]
+        },
+        {
+          "title": "With checks",
+          "code": "<List marker=\"check\" items={['Ready kits', 'Updates', 'Templates']} />",
+          "imports": ["List"]
+        },
+        {
+          "title": "Steps",
+          "code": "<List marker=\"number\" items={['Pick a room', 'Add your details', 'Pay']} />",
+          "imports": ["List"]
+        },
+        {
+          "title": "Choose a thread",
+          "code": "<List chosen={1} onChoose={() => {}} items={['Ward 3 handover', 'Lab results', 'Rota changes']} />",
+          "imports": ["List"]
+        }
+      ],
+      "a11y": [
+        "With onChoose each item is a native button; the chosen one has aria-current=\"true\"."
+      ]
+    },
+    {
+      "name": "Gallery",
+      "category": "display",
+      "description": "A row of slides that snap into place, one wide with its neighbours peeking at the sides, with arrows, one dot per slide and a play button. It advances by itself, and stops under the pointer, on focus, once paused and when the person asks for reduced motion.",
+      "import": {
+        "from": "@kit",
+        "name": "Gallery"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "One child per slide."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the gallery shows, e.g. Screens. Names the region and the play button."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "default": 5,
+          "description": "Seconds each slide stays before the next one comes."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Three screens",
+          "code": "<Gallery label=\"Screens\"><Card>Start page</Card><Card>Editor</Card><Card>Kit page</Card></Gallery>",
+          "imports": ["Gallery", "Card"]
+        },
+        {
+          "title": "A slower change",
+          "code": "<Gallery label=\"Quotes\" seconds={9}><Text>Fast</Text><Text>Local</Text></Gallery>",
+          "imports": ["Gallery", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "Disclosure",
+      "category": "display",
+      "description": "One question row: a summary with a plus icon at the end that turns when the row is open, and the answer under it. Rows stacked in one surface are split by a line between them.",
+      "import": {
+        "from": "@kit",
+        "name": "Disclosure"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "summary",
+          "type": "node",
+          "required": true,
+          "description": "The question."
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "description": "Starts the row open."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "description": "The answer."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Questions in one surface",
+          "code": "<Card><Disclosure summary=\"Is it free?\">Yes, and local.</Disclosure><Disclosure summary=\"Does it need an account?\">No.</Disclosure></Card>",
+          "imports": ["Disclosure", "Card"]
+        },
+        {
+          "title": "Open at first",
+          "code": "<Disclosure summary=\"What is a kit?\" open><Text>A design system described for kitvas.</Text></Disclosure>",
+          "imports": ["Disclosure", "Text"]
+        }
+      ],
+      "a11y": ["The row is a native details element: the summary opens it from the keyboard."]
+    },
+    {
+      "name": "Reveal",
+      "category": "display",
+      "description": "Shows its content as it is, and plays an entrance when it scrolls into view. Nothing is hidden until a person scrolls, so a page shot without scrolling is whole; under reduced motion it never moves.",
+      "import": {
+        "from": "@kit",
+        "name": "Reveal"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        },
+        {
+          "name": "effect",
+          "type": "enum",
+          "values": ["rise", "fade", "scale"],
+          "default": "rise",
+          "description": "How the content comes in."
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "default": 0,
+          "description": "Milliseconds to wait before the entrance starts."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A card that rises in",
+          "code": "<Reveal><Card>Ready kits</Card></Reveal>",
+          "imports": ["Reveal", "Card"]
+        },
+        {
+          "title": "A later fade",
+          "code": "<Reveal effect=\"fade\" delay={200}><Text>Local, no account</Text></Reveal>",
+          "imports": ["Reveal", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "RevealText",
+      "category": "display",
+      "description": "Inline text that rises in piece by piece, each word or character after the one before, when it scrolls into view. A screen reader reads the text once; it is shown whole until a person scrolls.",
+      "import": {
+        "from": "@kit",
+        "name": "RevealText"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "text",
+          "type": "string",
+          "required": true,
+          "description": "The text to show."
+        },
+        {
+          "name": "by",
+          "type": "enum",
+          "values": ["char", "word"],
+          "default": "word",
+          "description": "The piece that rises in."
+        },
+        {
+          "name": "delay",
+          "type": "number",
+          "default": 0,
+          "description": "Milliseconds to wait before the first piece starts."
+        },
+        {
+          "name": "on",
+          "type": "enum",
+          "values": ["scroll", "load"],
+          "default": "scroll",
+          "description": "scroll plays when the text scrolls into view; load plays once when it mounts, for a heading in the first screen."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A heading by word",
+          "code": "<Heading level={1}><RevealText text=\"Prototypes in your own design system\" /></Heading>",
+          "imports": ["RevealText", "Heading"]
+        },
+        {
+          "title": "By character",
+          "code": "<Text><RevealText text=\"Local and free\" by=\"char\" /></Text>",
+          "imports": ["RevealText", "Text"]
+        }
+      ]
+    },
+    {
+      "name": "Marquee",
+      "category": "display",
+      "description": "A strip that loops its content sideways, with faded edges and a button to pause it. It pauses under the pointer and on focus, and stands still when the person asks for reduced motion.",
+      "import": {
+        "from": "@kit",
+        "name": "Marquee"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "One copy of the content; the kit draws it twice."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What moves, e.g. Design systems. Names the region and the pause button."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "default": 40,
+          "description": "Seconds for one loop."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A row of names",
+          "code": "<Marquee label=\"Design systems\"><Text>Material</Text><Text>Carbon</Text><Text>Polaris</Text></Marquee>",
+          "imports": ["Marquee", "Text"]
+        },
+        {
+          "title": "A slower loop",
+          "code": "<Marquee label=\"Kits\" seconds={80}><Pill>Light</Pill><Pill>Dark</Pill></Marquee>",
+          "imports": ["Marquee", "Pill"]
+        }
+      ]
     },
     {
       "name": "Chip",
@@ -2950,7 +4792,18 @@
             "camera",
             "mic",
             "sun",
-            "moon"
+            "moon",
+            "warning",
+            "thumbs-up",
+            "thumbs-down",
+            "wifi",
+            "pool",
+            "kitchen",
+            "car",
+            "snowflake",
+            "coffee",
+            "hot-tub",
+            "paw"
           ],
           "description": "An icon before the text."
         },
@@ -3122,7 +4975,7 @@
     {
       "name": "Avatar",
       "category": "display",
-      "description": "A round picture of a person, or their initials when there is none.",
+      "description": "A person's picture or initials in a circle with an edge that shows on every ground.",
       "import": {
         "from": "@kit",
         "name": "Avatar"
@@ -3165,7 +5018,7 @@
     {
       "name": "Table",
       "category": "display",
-      "description": "A data table with sortable columns that scrolls sideways inside its own box.",
+      "description": "A data table with sortable columns, a row selection and a sticky head; it scrolls sideways inside its own box.",
       "import": {
         "from": "@kit",
         "name": "Table"
@@ -3188,7 +5041,7 @@
           "name": "columns",
           "type": "object",
           "required": true,
-          "description": "Array of { id: string, label: string, align?: 'start' | 'end', sortable?: boolean }. Use align 'end' for numbers."
+          "description": "Array of { id: string, label: string, align?: 'start' | 'end', sortable?: boolean, hideLabel?: boolean, hideUpTo?: 'phone' | 'tablet' }. Use align 'end' for numbers. `hideLabel` keeps the header for assistive technology only (a column of actions); `hideUpTo` removes the column, head and cells, up to 768 px ('phone') or up to 1024 px ('tablet')."
         },
         {
           "name": "rows",
@@ -3205,6 +5058,21 @@
           "name": "onSort",
           "type": "callback",
           "description": "Called with a column id when its header is pressed. The table does not reorder rows itself."
+        },
+        {
+          "name": "selection",
+          "type": "object",
+          "description": "{ selected: string[], onChange: (ids: string[]) => void, rowLabel: (row) => string, allLabel?: string }. Adds a first column of checkboxes named by rowLabel, and one in the head for all rows (indeterminate when some are chosen, label default \"Select all\"). A row's id is its `id` field."
+        },
+        {
+          "name": "currentId",
+          "type": "string",
+          "description": "The `id` of the row that is open beside the table: a soft accent fill, a bar of the accent at its start and aria-current."
+        },
+        {
+          "name": "empty",
+          "type": "node",
+          "description": "What stands in place of the rows when there are none, as wide as the visible box."
         }
       ],
       "examples": [
@@ -3217,208 +5085,202 @@
           "title": "Sortable",
           "code": "<Table caption=\"Orders\" hideCaption columns={[{ id: 'name', label: 'Customer', sortable: true }, { id: 'total', label: 'Total', align: 'end', sortable: true }]} rows={[{ id: 1, name: 'Ada', total: '$40' }]} sort={{ column: 'total', direction: 'desc' }} onSort={() => {}} />",
           "imports": ["Table"]
+        },
+        {
+          "title": "Selectable rows with an open row",
+          "code": "<Table caption=\"Patients\" columns={[{ id: 'name', label: 'Patient' }, { id: 'ward', label: 'Ward', hideUpTo: 'phone' }, { id: 'actions', label: 'Actions', hideLabel: true, align: 'end' }]} rows={[{ id: 'p1', name: 'Ada Lovelace', ward: 'Cardiology', actions: <Button size=\"sm\" variant=\"outline\">Open</Button> }, { id: 'p2', name: 'Grace Hopper', ward: 'Neurology', actions: <Button size=\"sm\" variant=\"outline\">Open</Button> }]} selection={{ selected: ['p1'], onChange: () => {}, rowLabel: (row) => `Select ${String(row.name)}` }} currentId=\"p2\" />",
+          "imports": ["Table", "Button"]
+        },
+        {
+          "title": "No rows",
+          "code": "<Table caption=\"Bookings\" columns={[{ id: 'guest', label: 'Guest' }, { id: 'dates', label: 'Dates' }]} rows={[]} empty=\"No bookings match these filters.\" />",
+          "imports": ["Table"]
         }
       ],
       "a11y": [
         "caption is required; it names the table and the scrolling region.",
-        "A sortable header is a button and its cell carries aria-sort."
+        "A sortable header is a button and its cell carries aria-sort.",
+        "Row checkboxes are named by rowLabel; the head checkbox is named by allLabel.",
+        "The open row carries aria-current=\"true\"."
       ]
     },
     {
-      "name": "Progress",
+      "name": "Meter",
       "category": "display",
-      "description": "A progress bar with a label; it moves along the track while the length is not known.",
+      "description": "How full something is, in one compact line: a label, a track and the value at its end. Take it in a table cell or a tile; for a task's progress take Progress.",
       "import": {
         "from": "@kit",
-        "name": "Progress"
+        "name": "Meter"
       },
       "styling": ["className", "style"],
       "props": [
         {
           "name": "label",
           "type": "string",
-          "required": true,
-          "description": "Shown above the bar, with the value as a percentage."
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye; assistive technology still reads it."
         },
         {
           "name": "value",
           "type": "number",
-          "description": "0 to 100. Leave it out while the length is not known."
+          "required": true
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 100,
+          "description": "The value of a full track."
+        },
+        {
+          "name": "valueText",
+          "type": "string",
+          "description": "Shown and announced in place of the rounded percentage."
+        },
+        {
+          "name": "hideValue",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the value at the end of the track."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["neutral", "good", "review", "fix"],
+          "default": "neutral",
+          "description": "The colour of the bar."
         }
       ],
       "examples": [
         {
-          "title": "Upload",
-          "code": "<Progress label=\"Uploading\" value={60} />",
-          "imports": ["Progress"]
+          "title": "Beds taken",
+          "code": "<Meter label=\"Ward 4 beds\" value={18} max={24} valueText=\"18 of 24\" tone=\"review\" />",
+          "imports": ["Meter"]
         },
         {
-          "title": "Length not known",
-          "code": "<Progress label=\"Preparing\" />",
-          "imports": ["Progress"]
+          "title": "In a table cell",
+          "code": "<Meter label=\"Seats sold\" hideLabel value={92} tone=\"fix\" />",
+          "imports": ["Meter"]
         }
       ],
-      "a11y": ["label names the bar; aria-valuenow is left out while value is absent."]
+      "a11y": [
+        "The track is role=\"meter\" named by the label, with aria-valuetext; the visible value is hidden from assistive technology so it is read once."
+      ]
     },
     {
-      "name": "EmptyState",
+      "name": "Stat",
       "category": "display",
-      "description": "A centred message that says nothing is here yet and what to do next.",
+      "description": "One figure with its name, and how it moved. It has no ground of its own: put it in a Card.",
       "import": {
         "from": "@kit",
-        "name": "EmptyState"
+        "name": "Stat"
       },
       "styling": ["className", "style"],
       "props": [
         {
-          "name": "title",
+          "name": "label",
           "type": "string",
           "required": true
         },
         {
-          "name": "icon",
-          "type": "enum",
-          "values": [
-            "chevron-down",
-            "chevron-up",
-            "chevron-left",
-            "chevron-right",
-            "arrow-up",
-            "arrow-right",
-            "arrow-left",
-            "arrow-down",
-            "undo",
-            "redo",
-            "sliders",
-            "more",
-            "compare",
-            "keyboard",
-            "help",
-            "layers",
-            "insert",
-            "why",
-            "note",
-            "tab-properties",
-            "tab-changes",
-            "tab-checks",
-            "tab-claude",
-            "tab-sketches",
-            "panel",
-            "search",
-            "filter",
-            "clock",
-            "component",
-            "section",
-            "box",
-            "text",
-            "image",
-            "lock",
-            "unlock",
-            "eye",
-            "eye-off",
-            "copy",
-            "duplicate",
-            "trash",
-            "drag",
-            "pin",
-            "upload",
-            "external",
-            "refresh",
-            "plus",
-            "minus",
-            "close",
-            "check",
-            "check-circle",
-            "alert",
-            "info",
-            "fit",
-            "phone",
-            "tablet",
-            "laptop",
-            "align-start",
-            "align-center",
-            "align-end",
-            "align-stretch",
-            "align-between",
-            "pipette",
-            "home",
-            "menu",
-            "grid",
-            "list",
-            "settings",
-            "user",
-            "users",
-            "bell",
-            "inbox",
-            "log-out",
-            "cart",
-            "bag",
-            "tag",
-            "credit-card",
-            "wallet",
-            "truck",
-            "gift",
-            "mail",
-            "message",
-            "send",
-            "share",
-            "link",
-            "chart-bar",
-            "chart-line",
-            "chart-pie",
-            "trending-up",
-            "trending-down",
-            "calendar",
-            "map-pin",
-            "globe",
-            "building",
-            "file",
-            "folder",
-            "download",
-            "paperclip",
-            "cloud",
-            "briefcase",
-            "edit",
-            "star",
-            "heart",
-            "bookmark",
-            "flag",
-            "key",
-            "zap",
-            "play",
-            "pause",
-            "camera",
-            "mic",
-            "sun",
-            "moon"
-          ]
+          "name": "value",
+          "type": "string",
+          "required": true
         },
         {
-          "name": "action",
-          "type": "node",
-          "description": "What to do next, usually a Button."
+          "name": "unit",
+          "type": "string",
+          "description": "The unit, small beside the figure, such as \"mmHg\"."
+        },
+        {
+          "name": "change",
+          "type": "string",
+          "description": "How the figure moved, such as \"+12% on last month\"."
+        },
+        {
+          "name": "trend",
+          "type": "enum",
+          "values": ["up", "down"],
+          "description": "An arrow beside the change."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["neutral", "good", "review", "fix"],
+          "default": "neutral",
+          "description": "Colours the arrow, never the text."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A small line under the figure."
         },
         {
           "name": "children",
           "type": "node",
-          "description": "A line of text under the title."
+          "description": "Shown under the figure, such as a Meter."
         }
       ],
       "examples": [
         {
-          "title": "No results",
-          "code": "<EmptyState icon=\"search\" title=\"No results\">Try another word.</EmptyState>",
-          "imports": ["EmptyState"]
+          "title": "Bookings",
+          "code": "<Card><Stat label=\"Bookings this week\" value=\"1,284\" change=\"+12% on last week\" trend=\"up\" tone=\"good\" /></Card>",
+          "imports": ["Card", "Stat"]
         },
         {
-          "title": "With an action",
-          "code": "<EmptyState title=\"No projects yet\" action={<Button tone=\"accent\">New project</Button>} />",
-          "imports": ["EmptyState", "Button"]
+          "title": "With a meter",
+          "code": "<Card><Stat label=\"Occupancy\" value=\"75%\" note=\"18 of 24 beds\"><Meter label=\"Occupancy\" hideLabel hideValue value={75} /></Stat></Card>",
+          "imports": ["Card", "Stat", "Meter"]
         }
       ],
-      "a11y": [
-        "The title is plain text, not a heading; wrap the state in a section with its own heading when needed."
-      ]
+      "a11y": ["The trend is drawn by an arrow and the change text; colour never carries it alone."]
+    },
+    {
+      "name": "DescriptionList",
+      "category": "display",
+      "description": "Names and their values as a description list: a price summary, the facts of a record or a two-column detail.",
+      "import": {
+        "from": "@kit",
+        "name": "DescriptionList"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Array of { term: string, value: ReactNode, strong?: boolean }. `strong` marks the total of a summary."
+        },
+        {
+          "name": "layout",
+          "type": "enum",
+          "values": ["between", "beside", "above"],
+          "default": "beside",
+          "description": "`between` puts the value at the end of the line, `beside` sets terms and values in two columns, `above` puts each value under its term, the pairs side by side and wrapping."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Price summary",
+          "code": "<DescriptionList layout=\"between\" items={[{ term: '3 nights', value: '€420' }, { term: 'Cleaning', value: '€35' }, { term: 'Total', value: '€455', strong: true }]} />",
+          "imports": ["DescriptionList"]
+        },
+        {
+          "title": "Facts of a patient",
+          "code": "<DescriptionList layout=\"above\" items={[{ term: 'Ward', value: 'Cardiology' }, { term: 'Admitted', value: '12 March' }, { term: 'Doctor', value: 'Dr Okafor' }]} />",
+          "imports": ["DescriptionList"]
+        },
+        {
+          "title": "Beside",
+          "code": "<DescriptionList items={[{ term: 'Flight', value: 'LH 1234' }, { term: 'Seat', value: '14C' }]} />",
+          "imports": ["DescriptionList"]
+        }
+      ],
+      "a11y": ["A native dl with dt and dd, grouped in a div for each pair."]
     }
   ],
   "icons": {
@@ -3536,7 +5398,18 @@
       "camera",
       "mic",
       "sun",
-      "moon"
+      "moon",
+      "warning",
+      "thumbs-up",
+      "thumbs-down",
+      "wifi",
+      "pool",
+      "kitchen",
+      "car",
+      "snowflake",
+      "coffee",
+      "hot-tub",
+      "paw"
     ]
   },
   "gaps": []

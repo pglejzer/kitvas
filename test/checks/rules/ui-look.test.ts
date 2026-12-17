@@ -151,6 +151,18 @@ const GREY = { background: '#e5e7ebff', ground: '#e5e7ebff' };
 const slab = (ks: string | null = null, extra: Partial<FactNode> = {}): FactNode =>
   node({ ks, box: [10, 10, 150, 100], style: GREY, ...extra });
 
+test('placeholder-media and the wireframe media signal stay silent in a loading state', () => {
+  const nodes = [slab('a:div/0'), slab('a:div/1')];
+  for (const id of ['ui/placeholder-media', 'ui/wireframe']) {
+    const rule = VISIT_RULES.find((entry) => entry.id === id);
+    assert.ok(rule, id);
+    const loading = rule.run(visit(page(nodes), { stateKind: 'loading' }));
+    assert.deepEqual(loading, [], id);
+  }
+  const base = VISIT_RULES.find((entry) => entry.id === 'ui/placeholder-media');
+  assert.equal(base?.run(visit(page(nodes), { stateKind: 'baseline' })).length, 2);
+});
+
 test('placeholder-media fires on each of 2 or more empty neutral boxes', () => {
   const nodes = [slab('a:div/0'), slab('a:div/1')];
   assert.deepEqual(run('ui/placeholder-media', nodes).map(brief), [

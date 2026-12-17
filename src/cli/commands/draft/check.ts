@@ -22,6 +22,8 @@ import { openDrafts, slugAt } from './draft.ts';
 export type CheckCommandDeps = BuildDeps & {
   types(): TypeChecker;
   browser?(): Browser;
+  /** The most visits of the browser checks open at once. */
+  pages: number;
   fixLog?(cwd: string): FixLog;
 };
 
@@ -47,6 +49,7 @@ export function createCheckCommand(deps: CheckCommandDeps): Command {
           render,
           types: deps.types(),
           t: ctx.t,
+          pages: deps.pages,
           ...(browser ? { browser } : {}),
           fixLog: deps.fixLog?.(ctx.cwd),
         };

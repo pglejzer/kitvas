@@ -1,60 +1,107 @@
 import { type ComponentPropsWithoutRef, type ReactNode, useId, useRef, useState } from 'react';
 import { Button } from '../action/Button.tsx';
 import { cx } from '../core/cx.ts';
+import { Count } from '../display/Count.tsx';
 import { Icon } from '../display/Icon.tsx';
 import type { IconName } from '../display/icon-paths.ts';
-import { useDismiss, useKeepInView } from './dismiss.ts';
+import { useDismiss, useFloating } from './dismiss.ts';
 
 export type PopoverProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
-  /** The trigger's text. */
+  /** The trigger's text; with `trigger` it is only the accessible name. */
   label: string;
   icon?: IconName;
+  /** An Icon or an Avatar drawn in the button instead of the icon and the label. */
+  trigger?: ReactNode;
+  /** A count at the trigger's top right corner, hidden from assistive technology; nothing at 0. */
+  count?: number;
+  variant?: 'outline' | 'soft' | 'plain';
+  /** The button height: 28, 36 or 44 px; `touch` is 36 and 44 up to 768 px wide. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
+  /** Draws this text above the button as a field's label; the button then looks like a field. */
+  fieldLabel?: string;
   placement?: 'bottom-start' | 'bottom-end';
+  /** Holds the open state in the parent, so a choice inside can close the panel. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 };
 
 export function Popover({
   label,
   icon,
+  trigger,
+  count,
+  variant = 'outline',
+  size = 'sm',
+  fieldLabel,
   placement = 'bottom-start',
+  open,
+  onOpenChange,
   className,
   children,
   ...rest
 }: PopoverProps) {
-  const [open, setOpen] = useState(false);
+  const [inner, setInner] = useState(false);
+  const shown = open ?? inner;
+  const setOpen = (next: boolean) => {
+    setInner(next);
+    onOpenChange?.(next);
+  };
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
-  const anchor = placement === 'bottom-end' ? 'end' : 'start';
-  const flip = useKeepInView(open, panel, anchor);
-  const side = (anchor === 'start') !== flip ? 'start' : 'end';
+  const buttonId = useId();
+  const fieldLabelId = useId();
+  useFloating(shown, button, panel, placement === 'bottom-end' ? 'end' : 'start');
 
-  useDismiss(open, root, (reason) => {
+  useDismiss(shown, root, (reason) => {
     setOpen(false);
-    if (reason === 'escape') trigger.current?.focus();
+    if (reason === 'escape') button.current?.focus();
   });
 
   return (
-    <div {...rest} ref={root} className={cx('kit-popover', className)}>
+    <div
+      {...rest}
+      ref={root}
+      className={cx('kit-popover', fieldLabel !== undefined && 'kit-popover--field', className)}
+    >
+      {fieldLabel !== undefined ? (
+        <span id={fieldLabelId} className="kit-field__label kit-popover__field-label">
+          {fieldLabel}
+        </span>
+      ) : null}
       <Button
-        ref={trigger}
-        variant="outline"
+        ref={button}
+        id={buttonId}
+        variant={variant}
+        size={size}
         aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((value) => !value)}
+        aria-expanded={shown}
+        aria-controls={shown ? panelId : undefined}
+        aria-label={trigger !== undefined ? label : undefined}
+        aria-labelledby={fieldLabel !== undefined ? `${fieldLabelId} ${buttonId}` : undefined}
+        onClick={() => setOpen(!shown)}
       >
-        {icon ? <Icon name={icon} /> : null}
-        {label}
+        {trigger !== undefined ? (
+          trigger
+        ) : (
+          <>
+            {icon ? <Icon name={icon} /> : null}
+            {label}
+          </>
+        )}
+        {fieldLabel !== undefined ? <Icon name="chevron-down" /> : null}
+        {count ? <Count value={count} className="kit-popover__count" aria-hidden /> : null}
       </Button>
-      {open ? (
+      {shown ? (
         <div
           ref={panel}
           id={panelId}
+          popover="manual"
           role="dialog"
           aria-label={label}
-          className={`kit-popover__panel kit-popover__panel--${side}`}
+          className="kit-popover__panel"
         >
           {children}
         </div>

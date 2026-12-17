@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_SOURCE } from '../../../src/edit/domain/op-limits.ts';
+import { MAX_FILE, MAX_SOURCE } from '../../../src/edit/domain/op-limits.ts';
 import {
   EditOpSchema,
   fileOfId,
@@ -10,7 +10,7 @@ import {
   styleText,
   targetOf,
 } from '../../../src/edit/index.ts';
-import { MAX_EXPRESSION, MAX_READS } from '../../../src/shared/index.ts';
+import { MAX_EXPRESSION, MAX_READS, MAX_RECORDS } from '../../../src/shared/index.ts';
 
 const id = 'sections/Pricing:section/Stack/Card.2';
 
@@ -159,7 +159,7 @@ test("Put back's restore holds what a carry records: a spread's slot, a long exp
   for (const restore of [
     [{ ...spread, slot: '...abc' }],
     [{ ...recorded, expression: 'x'.repeat(MAX_EXPRESSION + 1) }],
-    Array.from({ length: MAX_EXPRESSION + 1 }, () => recorded),
+    Array.from({ length: MAX_RECORDS + 1 }, () => recorded),
   ]) {
     assert.equal(EditOpSchema.safeParse(back(restore)).success, false);
   }
@@ -174,9 +174,27 @@ test("Put back's restore holds what a carry records: a spread's slot, a long exp
   assert.equal(EditOpSchema.safeParse(move).success, false);
 });
 
-// One constant bounds a recorded expression and the source it is a part of.
-test('an expression is as long as the source an op carries', () => {
-  assert.equal(MAX_EXPRESSION, MAX_SOURCE);
+// A copy is read by the server from a file, of any length: a recorded expression is a part of it.
+test('an expression is as long as a file the editor writes', () => {
+  assert.equal(MAX_EXPRESSION, MAX_FILE);
+});
+
+// Failed while a copy carried its element's code, at most `MAX_SOURCE` long, and named no element.
+test('a copy and a Put back name the element whose code they take, with no source', () => {
+  const into = { anchor: 'board/Big1:div', place: 'first' } as const;
+  const of = 'sections/Rack:Shelf/ul';
+  const reads = [{ id: of, slot: 'title', value: 'Rows' }];
+  const copies = [
+    { op: 'insertElement', ...into, of },
+    { op: 'insertElement', ...into, of, detached: { reads }, path: [2] },
+    { op: 'replaceElement', id: of, of: 'board/Big1:div/ul', restore: [] },
+  ];
+  for (const op of copies) assert.deepEqual(EditOpSchema.parse(op), op);
+  // The original is the op's `of`, named once.
+  const twice = { op: 'insertElement', ...into, of, detached: { of, reads } };
+  assert.equal(EditOpSchema.safeParse(twice).success, false);
+  const long = { op: 'insertElement', ...into, source: `<p>${'x'.repeat(MAX_SOURCE)}</p>` };
+  assert.equal(EditOpSchema.safeParse(long).success, false);
 });
 
 test('files, targets and written values', () => {

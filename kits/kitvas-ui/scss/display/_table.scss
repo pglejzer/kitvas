@@ -3,6 +3,7 @@
 // The wrapper scrolls sideways inside its own box, so a wide table never widens the page. It is
 // focusable, so the keyboard can scroll it.
 .kit-table {
+  position: relative;
   max-width: 100%;
   overflow-x: auto;
 
@@ -23,7 +24,12 @@
     text-align: left;
   }
 
+  // The head stays at the top of a box that has a height, on the ground of the surface it is on.
   &__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--_ground, var(--kit-color-canvas));
     padding: 0 var(--kit-space-12);
     border-bottom: 1px solid var(--kit-color-line);
     color: var(--kit-color-ink-mid);
@@ -49,6 +55,73 @@
 
   &__row:hover {
     background: #{mixins.quiet()};
+  }
+
+  // The open row: the soft accent fill and a bar of the accent at its start.
+  &__row--current,
+  &__row--current:hover {
+    background: var(--kit-color-accent-soft);
+  }
+
+  &__row--current &__cell:first-child {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 3px;
+      background: var(--kit-color-accent);
+    }
+  }
+
+  // The checkbox column: as narrow as its box; `indeterminate` shows a dash instead of the check.
+  &__select {
+    width: var(--kit-size-target);
+    padding-inline: var(--kit-space-12) 0;
+
+    .kit-checkbox {
+      vertical-align: middle;
+    }
+
+    .kit-checkbox__box:indeterminate {
+      border-color: var(--kit-color-accent);
+      background: var(--kit-color-accent);
+
+      &::after {
+        top: 5px;
+        left: 3px;
+        width: 8px;
+        height: 0;
+        border-width: 0 0 2px;
+        rotate: none;
+        opacity: 1;
+      }
+    }
+  }
+
+  // Up to 1024 px (`tablet`) or 768 px (`phone`) the column leaves.
+  @media (max-width: 1024px) {
+    &__cell--hide-tablet {
+      display: none;
+    }
+  }
+
+  @media (max-width: 768px) {
+    &__cell--hide-phone {
+      display: none;
+    }
+  }
+
+  // No rows: the text stays in view while the box scrolls, as wide as the visible box.
+  &__empty {
+    position: sticky;
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    width: 100%;
+    padding: var(--kit-space-24) var(--kit-space-12);
+    color: var(--kit-color-ink-mid);
   }
 
   // The sort control: the label and, for the sorted column, an arrow in `ink`.

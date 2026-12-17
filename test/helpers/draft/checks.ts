@@ -26,7 +26,10 @@ export function checkShop(options: { browser?: Browser } = {}) {
   const types = createTscChecker({ roots: [PLUGIN_ROOT] });
   const kits = createFolderKitStore(FIXTURE_KITS);
   const check = (): Promise<ChecksReport> =>
-    runChecks({ render: { drafts: store, kits, ...tools }, types, t, ...options }, 'shop');
+    runChecks(
+      { render: { drafts: store, kits, ...tools }, types, pages: 1, t, ...options },
+      'shop',
+    );
   const close = async (): Promise<void> => {
     await tools.bundler.dispose();
     await tools.styles.dispose();

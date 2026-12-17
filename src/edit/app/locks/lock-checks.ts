@@ -17,7 +17,7 @@ import { type EditOp, fileOfId, type Place } from '../../domain/ops.ts';
 import { elementSpan, parentOf } from '../../domain/structure/subtree.ts';
 import { openingTags, readTag } from '../../domain/tsx/apply-tsx.ts';
 import type { Refusal, Span } from '../../domain/types.ts';
-import { locate, stateOf, type Work } from '../request-state.ts';
+import { locateSpan, stateOf, type Work } from '../request-state.ts';
 import { changesLock, type HeldLock, type Touch } from './lock-rules.ts';
 
 /** A lock as the request reads it: its id now and the source it keeps, whitespace collapsed. */
@@ -44,10 +44,8 @@ function keptOf(work: Work): readonly Kept[] {
 
 /** The element `id` (an id before the request) where the earlier ops left it; `null`: not there. */
 async function placed(work: Work, id: string): Promise<Placed | null> {
-  const found = await locate(work, id);
-  if (!('at' in found)) return null;
-  const span = elementSpan(found.text, found.at);
-  return span === null ? null : { ...found, span };
+  const found = await locateSpan(work, id);
+  return 'at' in found ? found : null;
 }
 
 const sourceOf = (place: Placed): string =>
@@ -152,7 +150,9 @@ async function touchesOf(work: Work, op: EditOp): Promise<FileTouch[]> {
       return one(await placed(work, op.id), (at) => ({ kind: 'subtree', span: at.span }));
     case 'replaceElement': {
       // The source as it is written: a Put back's literals have their expressions back.
-      const source = collapseSource(restoreReads(op.source, op.restore ?? []));
+      const of = op.of === undefined ? null : await placed(work, op.of);
+      const given = of === null ? (op.source ?? '') : of.text.slice(of.span.start, of.span.end);
+      const source = collapseSource(restoreReads(given, op.restore ?? []));
       return one(await placed(work, op.id), (at) => ({ kind: 'subtree', span: at.span, source }));
     }
     case 'unwrapElement':

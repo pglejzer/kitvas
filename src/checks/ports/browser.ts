@@ -217,7 +217,14 @@ export type CaptureReport = {
 };
 
 /** A built draft page walked for its layers at one width, for the hand-off to Figma (plan 21). */
-export type LayerVisit = { page: string; state: string; width: number; height: number };
+export type LayerVisit = {
+  page: string;
+  state: string;
+  width: number;
+  height: number;
+  /** The longest inline SVG markup handed back whole; a longer one is `null`. */
+  svgMax: number;
+};
 
 export type LayerReport =
   | { state: 'walked'; facts: LayerFacts }

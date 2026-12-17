@@ -41,7 +41,7 @@ import {
 import { noEffectFindings, unknownOptionFindings } from '../domain/options/options-rules.ts';
 import { FACTS_NODE_CAP, FORM_CAP, VIEW_CAP } from '../domain/page/facts.ts';
 import { VIEWPORTS } from '../domain/page/page.ts';
-import { acceptedByTypes } from '../domain/page/usage.ts';
+import { withoutAcceptedProps } from '../domain/page/usage.ts';
 import type { Before } from '../domain/rework/before.ts';
 import { beforeProblemFindings, protectedFindings, reworkScore } from '../domain/rework/rework.ts';
 import type { VisitInput } from '../domain/rules/index.ts';
@@ -59,6 +59,8 @@ export type CheckDeps = {
   types: TypeChecker;
   /** Without one, a11y, ui, ux and runtime are skipped. */
   browser?: Browser;
+  /** The most visits of the browser checks open at once; the answer is the same. */
+  pages: number;
   /** Where the problems a round fixed are kept (ADR 0110); without one, none are. */
   fixLog?: FixLog | undefined;
   t: Translate;
@@ -383,6 +385,7 @@ export async function runChecks(
     baseline: states.baseline,
     defaultState: states.defaultState,
     kind: draft.kind,
+    pages: deps.pages,
     t: deps.t,
   });
   raw.push(...page.findings);
@@ -391,9 +394,10 @@ export async function runChecks(
   if (rework !== null) raw.push(...rework.findings);
   const browserRan = page.browser === null ? 'skipped' : 'ran';
 
-  // A prop outside the catalog that the kit's types accept is a review, not a fix.
+  // A prop outside the catalog is no finding in a file the types check passed whole; tsc names one
+  // problem per element, so a file with a type message keeps its findings.
   const all = sortFindings(
-    mergeFindings(acceptedByTypes(raw).map((item) => translateFinding(item, deps.t))),
+    mergeFindings(withoutAcceptedProps(raw).map((item) => translateFinding(item, deps.t))),
   );
   // Accepted findings (spec 4c, goal 6) are listed apart and never counted as something to fix. A
   // waiver carries to this version only while its element is still one of the build's.

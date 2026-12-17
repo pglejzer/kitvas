@@ -15,8 +15,8 @@ export type AlertProps = Omit<ComponentPropsWithoutRef<'div'>, 'title'> & {
 const TONE_ICON: Record<NonNullable<AlertProps['tone']>, IconName> = {
   neutral: 'info',
   good: 'check-circle',
-  review: 'alert',
-  fix: 'alert',
+  review: 'warning',
+  fix: 'warning',
 };
 
 export function Alert({

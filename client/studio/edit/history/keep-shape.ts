@@ -92,8 +92,8 @@ const readValue: Check = (value) =>
   typeof value === 'boolean' ||
   (typeof value === 'number' && Number.isFinite(value));
 const slot: Check = (value) => typeof value === 'string' || index(value);
-/** A detached copy (a part of a list row carried out): the original and the values it read there. */
-const detached = shaped({ of: id, reads: listOf(shaped({ id, slot, value: readValue })) });
+/** A detached copy (a part of a list row carried out): the values its original read there. */
+const detached = shaped({ reads: listOf(shaped({ id, slot, value: readValue })) });
 /** The literals Put back gives their expressions back. */
 const restore = listOf(shaped({ element: index, slot, expression: text, value: readValue }));
 /** The row a one-row class is for (its key from the page). */
@@ -135,7 +135,8 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   insertElement: {
     anchor: id,
     place,
-    source: text,
+    source: optional(text),
+    of: optional(id),
     from: optional(text),
     path: optional(path),
     detached: optional(detached),
@@ -144,7 +145,13 @@ export const OP_FIELDS: Readonly<Record<string, Fields>> = {
   wrapElements: { first: id, last: id, open: text, ...seen },
   unwrapElement: { id, ...seen },
   replaceTag: { id, tag: text, ...seen },
-  replaceElement: { id, source: text, restore: optional(restore), ...seen },
+  replaceElement: {
+    id,
+    source: optional(text),
+    of: optional(id),
+    restore: optional(restore),
+    ...seen,
+  },
   resetElement: { id, ...seen },
   moveSection: { section: text, after: orNull(text) },
   insertSection: { from: shaped({ slug: text, section: text }), after: orNull(text) },

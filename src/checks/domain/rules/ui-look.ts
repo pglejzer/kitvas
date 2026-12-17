@@ -58,7 +58,10 @@ function isFlat(facts: PageFacts): boolean {
  * Boxes with a flat neutral fill and nothing in them: text, image, svg, video, picture or canvas.
  * A box that paints a background image is a picture too: a draft shows its images that way.
  */
-function placeholderBoxes(facts: PageFacts): number[] {
+function placeholderBoxes(input: VisitInput): number[] {
+  // A loading state shows skeletons on purpose: an empty box there is a stand-in, not a picture to come.
+  if (input.stateKind === 'loading') return [];
+  const { facts } = input;
   const t = UI_PLACEHOLDER_MEDIA.thresholds;
   const hasText = subtreeHas(facts, (node) => node.text !== null);
   const hasMedia = subtreeHas(
@@ -203,7 +206,7 @@ const imageDistorted: VisitRule = {
 const placeholderMedia: VisitRule = {
   id: UI_PLACEHOLDER_MEDIA.id,
   run(input) {
-    const boxes = placeholderBoxes(input.facts);
+    const boxes = placeholderBoxes(input);
     const { minBoxes, maxReported } = UI_PLACEHOLDER_MEDIA.thresholds;
     if (boxes.length < minBoxes) return [];
     return boxes.slice(0, maxReported).map((index) => report(input, UI_PLACEHOLDER_MEDIA, index));
@@ -218,7 +221,7 @@ const wireframe: VisitRule = {
   run(input) {
     const { facts } = input;
     const signals: Signal[] = [];
-    if (placeholderBoxes(facts).length >= UI_PLACEHOLDER_MEDIA.thresholds.minBoxes) {
+    if (placeholderBoxes(input).length >= UI_PLACEHOLDER_MEDIA.thresholds.minBoxes) {
       signals.push('media');
     }
     if (hasPlaceholderCopy(facts)) signals.push('copy');

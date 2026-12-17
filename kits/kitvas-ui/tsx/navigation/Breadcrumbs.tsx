@@ -2,7 +2,8 @@ import type { ComponentPropsWithoutRef } from 'react';
 import { cx } from '../core/cx.ts';
 import { Icon } from '../display/Icon.tsx';
 
-export type Crumb = { label: string; href?: string };
+/** With `onClick` and no `href` the crumb is a button with a link's look, for a view of the same page. */
+export type Crumb = { label: string; href?: string; onClick?: () => void };
 
 export type BreadcrumbsProps = ComponentPropsWithoutRef<'nav'> & {
   items: Crumb[];
@@ -26,6 +27,15 @@ export function Breadcrumbs({ items, label = 'Breadcrumb', className, ...rest }:
                 >
                   {item.label}
                 </a>
+              ) : item.onClick ? (
+                <button
+                  type="button"
+                  className={last ? 'kit-breadcrumbs__current' : 'kit-breadcrumbs__link'}
+                  aria-current={last ? 'page' : undefined}
+                  onClick={item.onClick}
+                >
+                  {item.label}
+                </button>
               ) : (
                 <span className="kit-breadcrumbs__current" aria-current={last ? 'page' : undefined}>
                   {item.label}

@@ -24,6 +24,7 @@ export function pageHtml({ title, scripts }: Page): string {
     '<meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
+    '<style>body { margin: 0; }</style>',
     '<link rel="stylesheet" href="../css/index.css">',
     '</head>',
     '<body>',

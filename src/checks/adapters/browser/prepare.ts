@@ -1,0 +1,68 @@
+// What every context of a check gets before its pages open. Playwright sends each function's source
+// into the page, so they use nothing from this module.
+
+type Context = import('playwright-core').BrowserContext;
+
+/**
+ * Runs in the page before its own code: counts the DOM changes and knows the timers still to run,
+ * so `settle(true)` can tell a page where only the look changes from one that is still working.
+ */
+export function watchWaits(): void {
+  const timers = new Map<number, number>();
+  const set = window.setTimeout.bind(window);
+  const clear = window.clearTimeout.bind(window);
+  const waits = {
+    changed: 0,
+    due: (ms: number): boolean => {
+      const by = performance.now() + ms;
+      for (const at of timers.values()) if (at <= by) return true;
+      return false;
+    },
+  };
+  window.setTimeout = ((work: TimerHandler, ms?: number, ...rest: unknown[]) => {
+    const id: number = set(() => {
+      timers.delete(id);
+      if (typeof work === 'function') work(...rest);
+    }, ms);
+    timers.set(id, performance.now() + (Number(ms) || 0));
+    return id;
+  }) as typeof window.setTimeout;
+  window.clearTimeout = (id) => {
+    if (id !== undefined) timers.delete(Number(id));
+    clear(id);
+  };
+  new MutationObserver(() => {
+    waits.changed += 1;
+  }).observe(document, { attributes: true, characterData: true, childList: true, subtree: true });
+  Object.defineProperty(window, '__KITVAS_WAITS__', { value: waits, enumerable: false });
+}
+
+/**
+ * Runs in the page before its own code: no error keeps a stack until the page is loaded. React's
+ * development build makes one for each of its first 10 000 elements, and a driven browser looks its
+ * place up at once, which took six seconds of eight on a page of one huge bundle.
+ */
+export function quietErrors(): void {
+  Object.defineProperty(Error, 'stackTraceLimit', {
+    configurable: true,
+    get: () => 0,
+    set: () => undefined,
+  });
+  addEventListener(
+    'load',
+    () => {
+      Object.defineProperty(Error, 'stackTraceLimit', {
+        configurable: true,
+        writable: true,
+        value: 10,
+      });
+    },
+    { once: true },
+  );
+}
+
+/** Before any page opens in the context. */
+export async function prepare(context: Context): Promise<void> {
+  await context.addInitScript(watchWaits);
+  await context.addInitScript(quietErrors);
+}

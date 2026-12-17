@@ -9,6 +9,7 @@ import { pageAddress } from '../../../shared/index.ts';
 import type { PreviewShot, ShotBatch, ShotReport } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
+import { STILL } from '../browser/still.ts';
 import { firstLine } from './playwright-images.ts';
 import { NO_REACH, pageSize, REACH_MAX, shadowReach, widened } from './playwright-reach.ts';
 
@@ -129,6 +130,7 @@ async function shootOne(
     fullPage: true,
     clip: { x, y, width, height },
     animations: 'disabled',
+    style: STILL,
   });
   return { state: 'written', width, height, backdrop: await page.evaluate(readBackdrop) };
 }

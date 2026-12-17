@@ -8,7 +8,15 @@
 <p align="center"><strong>Build with your design system. Validate automatically. Edit visually.</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.4.0-b4571a" alt="Version 1.4.0">
+  <a href="https://kitvas.com"><strong>kitvas.com</strong></a> ·
+  <a href="https://kitvas.com/showcase">Showcase</a> ·
+  <a href="https://kitvas.com/compare">Compare</a> ·
+  <a href="https://kitvas.com/design-systems">Design systems</a> ·
+  <a href="https://kitvas.com/docs">Docs</a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.5.0-b4571a" alt="Version 1.5.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.22.3%2B%20%7C%2026.13.1%2B-b4571a" alt="Node 24.22.3 or later, or 26.13.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -128,10 +136,10 @@ More in [How it works](docs/how-it-works.md).
 
 ![Version 1 and version 2 of the dashboard side by side, with the one change marked on the page and counted](docs/readme/versions.png)
 
-| The start page                                                                                      | A generated draft                                                                                                                                 | The Checks tab                                                                                                        |
-| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| ![The studio's start page with the drafts of the project](docs/readme/start.png)                    | ![The generated revenue dashboard as a page: a top bar, filters, four key numbers, a chart, plans and a table of accounts](docs/readme/draft.png) | ![The Checks tab of the dashboard: nothing to fix, two notes to review, marked on the canvas](docs/readme/checks.png) |
-| Every draft with a picture from the check, newest first, with a search, filters and a menu of kits. | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                               |
+| The start page                                                                                      | A generated draft                                                                                                                                 | The Checks tab                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| ![The studio's start page with the drafts of the project](docs/readme/start.png)                    | ![The generated revenue dashboard as a page: a top bar, filters, four key numbers, a chart, plans and a table of accounts](docs/readme/draft.png) | ![The Checks tab of the dashboard: nothing to fix, four notes to review, marked on the canvas](docs/readme/checks.png) |
+| Every draft with a picture from the check, newest first, with a search, filters and a menu of kits. | The prototype as a page, built from the kit.                                                                                                      | Findings with a place and a hint, marked on the canvas.                                                                |
 
 ## Use cases
 
@@ -199,7 +207,7 @@ There is no global `kitvas` command. In these docs `kitvas <command>` means `nod
 
 ## Status
 
-1.4.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
+1.5.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
 
 ## Develop
 

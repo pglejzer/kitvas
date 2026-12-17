@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { stackPngs } from './png-stack.ts';
+import { STILL } from './still.ts';
 
 type Page = import('playwright-core').Page;
 type ShotOptions = Pick<import('playwright-core').PageScreenshotOptions, 'animations'>;
@@ -24,7 +25,7 @@ async function partsOf(page: Page, height: number, options: ShotOptions): Promis
   const parts: Uint8Array[] = [];
   for (let y = 0; y < height; y += PART_HEIGHT) {
     const clip = { x: 0, y, width, height: Math.min(PART_HEIGHT, height - y) };
-    parts.push(await page.screenshot({ fullPage: true, clip, ...options }));
+    parts.push(await page.screenshot({ fullPage: true, clip, style: STILL, ...options }));
   }
   return parts;
 }
@@ -32,7 +33,7 @@ async function partsOf(page: Page, height: number, options: ShotOptions): Promis
 /** The whole page as PNG bytes, however tall. */
 export async function wholeShot(page: Page, options: ShotOptions = {}): Promise<Uint8Array> {
   const height = await page.evaluate(documentHeight);
-  if (height <= PART_HEIGHT) return page.screenshot({ fullPage: true, ...options });
+  if (height <= PART_HEIGHT) return page.screenshot({ fullPage: true, style: STILL, ...options });
   return stackPngs(await partsOf(page, height, options));
 }
 
@@ -40,7 +41,7 @@ export async function wholeShot(page: Page, options: ShotOptions = {}): Promise<
 export async function takeShot(page: Page, file: string): Promise<void> {
   const height = await page.evaluate(documentHeight);
   if (height <= PART_HEIGHT) {
-    await page.screenshot({ path: file, fullPage: true });
+    await page.screenshot({ path: file, fullPage: true, style: STILL });
     return;
   }
   const parts = await partsOf(page, height, {});

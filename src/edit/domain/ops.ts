@@ -19,6 +19,7 @@ import {
   MAX_PLACE,
   MAX_READ_SEGMENTS,
   MAX_READS,
+  MAX_RECORDS,
   OPTION_ID,
   OPTION_VALUE,
   READ_SEGMENT,
@@ -144,7 +145,7 @@ const ReadSchema = z.strictObject({
 const ReadsSchema = z.array(ReadSchema).max(MAX_READS);
 /** A literal a detached copy holds: at a slot of a read, or at a spread of its tag. */
 const RecordedSchema = z.strictObject({
-  element: z.number().int().min(0).max(MAX_SOURCE),
+  element: z.number().int().min(0).max(MAX_FILE),
   slot: z.union([SlotSchema, z.string().regex(SPREAD_SLOT)]),
   expression: z.string().min(1).max(MAX_EXPRESSION),
   value: ReadValueSchema,
@@ -264,11 +265,16 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     imported: ImportedSchema.optional(),
     around: ReadsSchema.optional(),
   }),
-  /** `source`: one element or one fragment, as JSX; it may name kit components and literals. */
+  /**
+   * Exactly one of `source`, one element or one fragment as JSX that may name kit components and
+   * literals (paste, the palette), and `of`, the element a copy is of, which the server reads as
+   * it stands, of any length, with its file as `from`.
+   */
   z.strictObject({
     op: z.literal('insertElement'),
     ...place,
-    source: SourceSchema,
+    source: SourceSchema.optional(),
+    of: ElementIdSchema.optional(),
     /**
      * The TSX file a copied or cut subtree came from: its class rules come along (task B4), and
      * what it reads there (plan 31); `path` names the copy of each `.map` around it there.
@@ -276,12 +282,12 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     from: z.string().regex(EDIT_FILE).optional(),
     path: PathSchema.optional(),
     /**
-     * A copy of one drawn copy of `of` (a part of a list row): each place that reads a name the
-     * target cannot bind is written as the value `reads` give for it, and the thing the copy goes
-     * into remembers them (`Thing.origin`).
+     * With `of`, a copy of one drawn copy of it (a part of a list row): each place that reads a
+     * name the target cannot bind is written as the value `reads` give for it, and the thing the
+     * copy goes into remembers them (`Thing.origin`).
      */
-    detached: z.strictObject({ of: ElementIdSchema, reads: ReadsSchema }).optional(),
-    /** As `moveElement`'s: the reads of the original's ancestors. */
+    detached: z.strictObject({ reads: ReadsSchema }).optional(),
+    /** As `moveElement`'s: the reads of the ancestors of `of`. */
     around: ReadsSchema.optional(),
   }),
   z.strictObject({ op: z.literal('removeElement'), ...target, ...seen }),
@@ -306,15 +312,18 @@ export const EditOpSchema = z.discriminatedUnion('op', [
     ...seen,
   }),
   /**
-   * The element's whole source swapped for `source` (paste over). `restore` (Put back of a
-   * detached copy): each literal still equal to its value gets its expression back first.
+   * The element's whole source swapped for exactly one of `source` (paste over, history, a lock's
+   * Restore) and the source of the element `of` as it stands (Put back of a detached copy, of any
+   * length). `restore` (Put back): each literal still equal to its value gets its expression back
+   * first.
    */
   z.strictObject({
     op: z.literal('replaceElement'),
     ...target,
-    source: SourceSchema,
+    source: SourceSchema.optional(),
+    of: ElementIdSchema.optional(),
     ...seen,
-    restore: z.array(RecordedSchema).max(MAX_EXPRESSION).optional(),
+    restore: z.array(RecordedSchema).max(MAX_RECORDS).optional(),
   }),
   /** The element as it was when the session started (the previous version), via the rename log. */
   z.strictObject({ op: z.literal('resetElement'), ...target, ...seen }),

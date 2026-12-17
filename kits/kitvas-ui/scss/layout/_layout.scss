@@ -56,16 +56,28 @@
   gap: var(--_gap, var(--kit-space-12));
 }
 
-// Three columns or more are two on a tablet (ADR 0074).
+.kit-grid--parts {
+  grid-template-columns: var(--_template);
+}
+
+// Three columns or more are two on a tablet (ADR 0074); columns of parts are one.
 @media (max-width: 1024px) {
   .kit-grid--wide {
     --_now: 2;
+  }
+
+  .kit-grid--collapse.kit-grid--parts {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
   .kit-grid--collapse {
     --_now: 1;
+  }
+
+  .kit-grid--collapse.kit-grid--phone-2 {
+    --_now: 2;
   }
 }
 

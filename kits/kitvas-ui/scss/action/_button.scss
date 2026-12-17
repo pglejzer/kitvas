@@ -40,13 +40,18 @@
     @include mixins.disabled;
   }
 
-  &--md {
+  &--md,
+  &--touch {
     padding: 0 var(--kit-space-12);
   }
 
   &--lg {
     padding: 0 var(--kit-space-16);
     font-size: var(--kit-font-size-lg);
+  }
+
+  &--pill {
+    border-radius: var(--kit-radius-full);
   }
 
   // Tones: `--_fill` and `--_on` for a solid button; `--_soft` is the fill of the others, `--_rest`

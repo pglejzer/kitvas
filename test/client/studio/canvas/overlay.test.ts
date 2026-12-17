@@ -10,7 +10,6 @@ import {
   provideOverlay,
   shareAt,
 } from '../../../../client/studio/canvas/overlay.ts';
-import type { View } from '../../../../client/studio/canvas/views.ts';
 import type { Box } from '../../../../client/studio/canvas/zoom.ts';
 import type { Frame } from '../../../../client/studio/frames.ts';
 
@@ -175,8 +174,33 @@ const pointer = (target: Part, type: string, clientX: number): void => {
   target.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, buttons: 1, clientX }));
 };
 
+/** The pane's left edge on the screen. */
+const PANE_LEFT = 52;
+
+/**
+ * The scroll pane: its scroll is held to the room there is, the widest of its own width, its
+ * content and the sizer's `min-width`, as a browser does.
+ */
+class Pane extends Part {
+  clientWidth = 0;
+  content = 0;
+  sizer = part();
+  at = 0;
+  get scrollLeft(): number {
+    return this.at;
+  }
+  set scrollLeft(value: number) {
+    const room = Number.parseFloat(this.sizer.style.minWidth ?? '') || 0;
+    const wide = Math.max(this.clientWidth, this.content, room);
+    this.at = Math.max(0, Math.min(value, wide - this.clientWidth));
+  }
+}
+
+/** A pane of `width` showing `content`, scrolled to `start`, and the current card's place in the content. */
+type Layout = { width: number; content: number; start: number; cardX: number; cardWidth: number };
+
 /** Compare: the older card at world x 200, the newer at 1200, both 780 wide. */
-function compare() {
+function compare(layout?: Layout) {
   const { world, host, buttons, slider } = page();
   const before = part();
   before.style.transform = 'translate(5px, 6px)';
@@ -184,34 +208,65 @@ function compare() {
   const older = part({ left: 100, top: 50, width: 390, height: 800 });
   const newer = part({ left: 600, top: 50, width: 390, height: 800 });
   before.inside.set('.card-frame', older);
+  const pane = Object.assign(new Pane(), {
+    rect: { left: PANE_LEFT, top: 0, width: 0, height: 0 },
+    clientWidth: layout?.width ?? 1000,
+    content: layout?.content ?? 1000,
+  });
+  if (layout) {
+    pane.at = layout.start;
+    // The card moves against the screen by what the pane is scrolled.
+    newer.getBoundingClientRect = () => ({
+      left: layout.cardX - pane.scrollLeft + PANE_LEFT,
+      top: 50,
+      width: layout.cardWidth,
+      height: 800,
+    });
+  }
   const main = part();
   main.inside.set('[data-canvas="world"]', world);
+  main.inside.set('[data-canvas="scroll"]', pane);
+  main.inside.set('[data-canvas="sizer"]', pane.sizer);
   main.inside.set('[data-overlay-controls]', host);
   main.inside.set('[data-card="before"]', before);
   main.inside.set('[data-card="current"] .card-frame', newer);
-  /** The view the person has (zoom 0.4), and every view the canvas was asked to show. */
-  const shown: View[] = [];
-  const canvas = { view: () => ({ x: 700, y: 300, zoom: 0.4 }), go: (to: View) => shown.push(to) };
-  mountCompare(main as unknown as HTMLElement, canvas as unknown as Canvas);
-  return { world, host, before, buttons, slider, older, newer, shown };
+  mountCompare(main as unknown as HTMLElement);
+  return { world, host, before, buttons, slider, older, newer, pane };
 }
 
-test('overlay and swipe centre the current card at the zoom the person has; leaving gives the view back', () => {
-  const { buttons, shown } = compare();
-  assert.deepEqual(shown, []);
-  // The newer card in the world: x 1200 to 1980, y 100 to 1700.
-  const centred = { x: 1590, y: 900, zoom: 0.4 };
-  const before = { x: 700, y: 300, zoom: 0.4 };
-  click(buttons[1] as Part);
-  assert.deepEqual(shown, [centred]);
-  // A change of mode while laid asks for nothing more.
-  click(buttons[2] as Part);
-  assert.equal(shown.length, 1);
-  click(buttons[0] as Part);
-  assert.deepEqual(shown, [centred, before]);
-  click(buttons[2] as Part);
-  press('Escape');
-  assert.deepEqual(shown.slice(2), [centred, before]);
+/** How far the current card's centre is from the pane's middle, on the screen. */
+const off = (pane: Pane, newer: Part): number => {
+  const rect = newer.getBoundingClientRect();
+  return Math.abs(rect.left + rect.width / 2 - (PANE_LEFT + pane.clientWidth / 2));
+};
+
+test("overlay and swipe put the current card's centre in the pane's middle", () => {
+  // The card is the right-hand one with no room to its right, or a wide one in a wider content.
+  const layouts: Layout[] = [
+    { width: 1538, content: 1538, start: 0, cardX: 846, cardWidth: 390 },
+    { width: 1538, content: 2020, start: 0, cardX: 1068, cardWidth: 960 },
+  ];
+  for (const layout of layouts) {
+    const { buttons, pane, newer } = compare(layout);
+    assert.ok(off(pane, newer) > 1);
+    click(buttons[1] as Part);
+    assert.ok(off(pane, newer) <= 1);
+    click(buttons[2] as Part);
+    assert.ok(off(pane, newer) <= 1);
+  }
+});
+
+test('side by side and Esc give the scroll back and remove the room', () => {
+  const layout = { width: 1538, content: 2020, start: 40, cardX: 1068, cardWidth: 960 };
+  const { buttons, pane, newer } = compare(layout);
+  for (const leave of [() => click(buttons[0] as Part), () => press('Escape')]) {
+    click(buttons[1] as Part);
+    assert.ok(off(pane, newer) <= 1);
+    assert.notEqual(pane.sizer.style.minWidth, '');
+    leave();
+    assert.equal(pane.scrollLeft, 40);
+    assert.equal(pane.sizer.style.minWidth, '');
+  }
 });
 
 test('overlay lays the compared card over the current one by a transform, at the slider opacity', () => {

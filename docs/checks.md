@@ -56,7 +56,7 @@ A craft board is visited at 390 and 1280 px only. Besides the build, types, `ds`
 - Under the pointer and with focus: at both widths every control is put under the real pointer and given keyboard focus, and its text is read in each state. At most 60 controls are tried. `a11y/state-contrast` reports a text under 4.5:1 (large text 3:1) when the pointer is over the control or it has focus.
 - Closed things opened: at both widths, at most 20 buttons that open something (a menu, a panel, a closed "details") are opened, read, and closed again. Text they show counts as on the page.
 - Each control used once: at 1280 px, after everything that only reads the page, each button, group of toggles, select and search field is used once. At most 40 controls are used. `ux/dead-control` reports one that changes nothing a person can see. `ui/covered-popup` reports a menu, a list or a panel a press opened that is painted under other content. `ux/press-stopped` reports a button that left the page, and says how many controls after it were not used. Links and form submit buttons are never pressed.
-- Forms filled: then at most 5 forms of the page (30 fields in all) are filled the way their fields ask: a field whose placeholder shows a format (`yyyy-mm-dd`, `12345`) gets a value in that format. `ux/form-refused` reports a field the browser refuses once filled that way, so a form that cannot be sent is found without sending it. The values are put back and nothing is typed or sent. A field whose placeholder shows no format is left alone. A note says how many forms were left out.
+- Forms filled: then at most 5 forms of the page (30 fields in all) are filled the way their fields ask: a field whose placeholder shows a format (`yyyy-mm-dd`, `12345`) gets a value in that format. `ux/form-refused` reports a field the browser refuses once filled that way, so a form that cannot be sent is found without sending it. The values are put back and nothing is typed or sent. A field whose placeholder shows no format, or one with a name in it (`d mmm yyyy`), is left alone. A note says how many forms were left out.
 - Links followed, with `--deep`: last, at most 12 links the page handles itself (a tab, a route, a row that opens a detail) are followed, and the rules that measure the page run again on each view (axe does not). A finding seen only there starts with `After "<view>" is opened:`. A link to another site or to a new tab is never followed. A note says how many links were left out.
 - The uses of a page (used once, forms, links) run once a state at 1280 px and never in an option's other values.
 
@@ -97,7 +97,7 @@ In the tables, "Severity" is what a finding of the rule gets.
 | `ds/raw-size` | fix when the value equals a token, review when it is off the scale | A spacing, radius or font size is written by hand. A kit with no tokens of that kind gets no size findings. |
 | `ds/tailwind-arbitrary` | fix for an arbitrary colour, else review | A Tailwind class holds an arbitrary value; use a class from the theme. |
 | `ds/tailwind-unknown` | review | A Tailwind class produced no CSS; check the spelling. |
-| `ds/unknown-prop` | fix; review when the kit's types accept it | A component gets a prop its catalog does not list. |
+| `ds/unknown-prop` | fix; no finding in a file the types check passed whole | A component gets a prop its catalog does not list. |
 | `ds/bad-value` | fix | A prop gets a value it does not take; the message lists the allowed ones. |
 | `ds/missing-prop` | fix | A required prop is missing. |
 
@@ -184,7 +184,7 @@ All `review` unless noted.
 | `ui/transition-all` | review | A transition names its properties, never `all`. |
 | `ui/image-size` | review | Images carry their size (width and height, or an aspect ratio). |
 
-`ui/transition-all` and `ui/image-size` read the sources. The nine manual entries are read by the skill in its look step and no tool runs them: `ui/squint`, `ui/few-sizes`, `ui/one-boundary`, `ui/real-media`, `ui/ground-colour`, `ui/mobile-text` (body text at least 16 px on a phone), `ui/real-copy`, `ui/brand-visible` and `ui/thumb-reach`.
+`ui/transition-all` and `ui/image-size` read the sources. The ten manual entries are read by the skill in its look step and no tool runs them: `ui/squint`, `ui/few-sizes`, `ui/one-boundary`, `ui/real-media`, `ui/ground-colour`, `ui/mobile-text` (body text at least 16 px on a phone), `ui/real-copy`, `ui/brand-visible`, `ui/thumb-reach` and `ui/row-same-anatomy` (cards side by side in one row share one build).
 
 A page captured for a rework gets `ui/no-viewport` (`fix`): the page sets a viewport meta tag.
 
@@ -237,7 +237,7 @@ A page captured for a rework gets `ui/no-viewport` (`fix`): the page sets a view
 | `ux/autofocus` | review | Nothing grabs focus by itself when the page opens. |
 | `ux/shared-unused` | fix | A shared value is set by a control and read by a section. |
 
-`ux/paste-blocked` and `ux/autofocus` read the sources. The nine manual entries are `ux/error-says-fix`, `ux/confirm-destructive`, `ux/validate-late`, `ux/one-question`, `ux/toggle-immediate`, `ux/success-feedback`, `ux/headings-specific`, `ux/front-load` and `ux/guest-checkout` (checkout screens only).
+`ux/paste-blocked` and `ux/autofocus` read the sources. The twelve manual entries are `ux/error-says-fix`, `ux/confirm-destructive`, `ux/validate-late`, `ux/one-question`, `ux/toggle-immediate`, `ux/success-feedback`, `ux/headings-specific`, `ux/front-load`, `ux/guest-checkout` (checkout screens only), `ux/listing-card-minimum` (list screens only), `ux/available-first` (list screens only) and `ux/late-content-room`.
 
 A rework draft adds two rules:
 

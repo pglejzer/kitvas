@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Openers: a popup that stays in the page for a moment after it closes</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Top:main">
+        <p id="host" data-ks="sections/Top:main/host">Drawn from the start</p>
+        <button id="first" type="button" aria-haspopup="menu" aria-expanded="false" data-ks="sections/Top:main/first">First</button>
+        <button id="second" type="button" aria-expanded="false" data-ks="sections/Top:main/second">Second</button>
+        <div id="after" data-ks="sections/Top:main/after"></div>
+      </main>
+    </div>
+    <script>
+      // The first opener's popup sits inside the paragraph that holds the line of text and is still
+      // there when the second one is pressed, as in a slow exit animation. The second draws one line.
+      const byId = (id) => document.getElementById(id);
+      const first = byId('first');
+      first.addEventListener('click', () => {
+        const popup = document.createElement('span');
+        popup.id = 'popup';
+        popup.textContent = ' Popup text';
+        byId('host').append(popup);
+        first.setAttribute('aria-expanded', 'true');
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || first.getAttribute('aria-expanded') !== 'true') return;
+        first.setAttribute('aria-expanded', 'false');
+      });
+      byId('second').addEventListener('click', () => {
+        byId('popup')?.remove();
+        byId('after').textContent = 'Second line';
+      });
+    </script>
+  </body>
+</html>

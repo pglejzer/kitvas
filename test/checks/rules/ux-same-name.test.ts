@@ -19,7 +19,6 @@ function action(name: string, part: Partial<ActionFacts> = {}): ActionFacts {
     submit: false,
     disabled: false,
     menu: true,
-    current: null,
     lines: 1,
     ...part,
   };

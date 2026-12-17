@@ -172,6 +172,35 @@ test("a compiled kit's installed style file of its own package is no issue on di
   assert.deepEqual(projectIssues(createProjectFiles(project), loadedOf(compiled)), []);
 });
 
+const withPackages = (...names: string[]): Json => {
+  const raw = npmKitJson();
+  const runtime = raw.runtime as { packages: { name: string; version: string }[] };
+  runtime.packages.push(...names.map((name) => ({ name, version: '7.8.0' })));
+  return raw;
+};
+
+test('a declared runtime package that is not installed is reported at its place in the list', () => {
+  assert.deepEqual(projectIssues(fakeFiles(NPM_DISK), loadedOf(withPackages('acme-stream'))), [
+    { path: 'runtime.packages.2', key: 'kitIssue.packageMissing', params: { name: 'acme-stream' } },
+  ]);
+  const installed = { ...NPM_DISK, packages: { ...NPM_DISK.packages, 'acme-stream': '7.8.0' } };
+  assert.deepEqual(projectIssues(fakeFiles(installed), loadedOf(withPackages('acme-stream'))), []);
+});
+
+test('react and react-dom are declared without being installed: the build supplies them', () => {
+  const disk = { ...NPM_DISK, packages: { '@acme/ui': '1.2.0' } };
+  assert.deepEqual(projectIssues(fakeFiles(disk), loadedOf(withPackages('react-dom'))), []);
+});
+
+test('a package declared and also imported is reported once, at its import', () => {
+  const raw = withPackages('acme-stream');
+  (raw.runtime as { styles: { imports: string[] } }).styles.imports.push('acme-stream/x.css');
+  const issues = projectIssues(fakeFiles(NPM_DISK), loadedOf(raw));
+  const missing = issues.filter((issue) => issue.key === 'kitIssue.packageMissing');
+  assert.equal(missing.length, 1);
+  assert.match(missing[0]?.path ?? '', /^runtime\.styles\.imports\./);
+});
+
 test('imports that fit no shape are left to the source rules', () => {
   const raw = npmKitJson();
   (raw.runtime as { styles: { imports: string[] } }).styles.imports = ['../x.css'];

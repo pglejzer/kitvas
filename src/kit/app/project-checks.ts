@@ -8,6 +8,7 @@ import {
   isProjectKit,
   majorVersion,
   packageOf,
+  REACT_PACKAGES,
 } from '../domain/sources.ts';
 import type { ProjectFiles } from '../ports/project-files.ts';
 import { type LoadedKit, ownKit } from './load-kit.ts';
@@ -63,6 +64,11 @@ export function projectIssues(files: ProjectFiles, loaded: LoadedKit): KitIssue[
       checkPath(target.from, target.at);
     }
   }
+  // A package the kit declares for its own code (a compiled kit's carried files import them), at
+  // its own place only when no import above named it.
+  kit.runtime.packages.forEach(({ name }, index) => {
+    if (!REACT_PACKAGES.includes(name)) checkPackage(name, `runtime.packages.${index}`);
+  });
 
   const react = files.packageVersion('react');
   const major = react === undefined ? undefined : majorVersion(react);

@@ -11,7 +11,7 @@ import { closeBrowser, openBrowser, type Page, withFixture } from './fixture-pag
 const TEST_MS = 120_000;
 
 /** What using each control did, when only the reads matter. */
-const readsOf = async (page: Page) => (await pressPass(page)).press;
+const readsOf = async (page: Page, facts: PageFacts) => (await pressPass(page, facts)).press;
 
 /** The walk's index of the node with this id attribute. */
 function indexOf(facts: PageFacts, id: string): number {
@@ -35,7 +35,7 @@ test('the effect is page for anything outside the scope, a dialog, an address, a
 });
 
 test('the press pass tells what each kind of control did', { timeout: TEST_MS }, async (t) => {
-  const used = await withFixture('press.html', (page) => pressPass(page));
+  const used = await withFixture('press.html', pressPass);
   if (used === undefined) return t.skip(NO_BROWSER);
   const reads = used.press;
   // The pass ran to its end: no use left the page.
@@ -87,8 +87,8 @@ test('a modal dialog a control opened is closed before the next control is used'
 test('a control is used with a real pointer, and a menu it opened is closed before the next', {
   timeout: TEST_MS,
 }, async (t) => {
-  const seen = await withFixture('press-pointer.html', async (page) => {
-    const reads = await readsOf(page);
+  const seen = await withFixture('press-pointer.html', async (page, facts) => {
+    const reads = await readsOf(page, facts);
     const menuHidden = await page.evaluate(() => document.getElementById('menu')?.hidden);
     return { reads, menuHidden };
   });
@@ -105,7 +105,7 @@ test('a control is used with a real pointer, and a menu it opened is closed befo
 });
 
 test('the press pass gives nothing on a page with no control', { timeout: TEST_MS }, async (t) => {
-  const used = await withFixture('text.html', (page) => pressPass(page));
+  const used = await withFixture('text.html', pressPass);
   if (used === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(used, { press: [], pressLeft: null });
 });
@@ -130,6 +130,16 @@ test('a control of the current page is not used; its neighbours are', {
   );
 });
 
+test('a button that scrolls to a section is not dead when the one before it scrolled to the same place', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const reads = await withFixture('press-scroll.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  const effect = (name: string) => reads.find((read) => read.name === name)?.effect;
+  assert.equal(effect('See pricing'), 'page');
+  assert.equal(effect('Compare plans'), 'page');
+});
+
 test('a summary is used: opening its own details is own, a toggle that changes the page is page', {
   timeout: TEST_MS,
 }, async (t) => {
@@ -147,7 +157,7 @@ test('a use that leaves the page ends the pass and tells how many controls it le
   timeout: TEST_MS,
 }, async (t) => {
   const seen = await withFixture('press-leave.html', async (page, facts) => ({
-    used: await pressPass(page),
+    used: await pressPass(page, facts),
     install: indexOf(facts, 'install'),
   }));
   if (seen === undefined) return t.skip(NO_BROWSER);
@@ -171,12 +181,39 @@ test('a panel a use opened is covered when the next field paints over its middle
   assert.equal(coveredOf('Country'), false);
 });
 
+test('a use that pulls text over text of another parent tells the new pair, and only that one', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const seen = await withFixture('press-overlap.html', async (page, facts) => ({
+    reads: await readsOf(page, facts),
+    chip: indexOf(facts, 'chip-one'),
+    other: indexOf(facts, 'chip-two'),
+    line: indexOf(facts, 'line-one'),
+  }));
+  if (seen === undefined) return t.skip(NO_BROWSER);
+  const overlapOf = (name: string) => seen.reads.find((read) => read.name === name)?.overlapping;
+  const pairs = overlapOf('Pull up')?.map(([a, b]) => [a, b]);
+  // Both floating chips are covered by the line; the pair that overlapped from the start is no news.
+  assert.deepEqual(pairs, [
+    [seen.chip, seen.line],
+    [seen.other, seen.line],
+  ]);
+  // A colour change makes no new pair, and a pair already present is not told again.
+  assert.deepEqual(overlapOf('Recolour'), []);
+});
+
+test('text a use moved out of a clipping box overlaps nothing', { timeout: TEST_MS }, async (t) => {
+  const reads = await withFixture('press-overlap.html', readsOf);
+  if (reads === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(reads.find((read) => read.name === 'Move slide')?.overlapping, []);
+});
+
 test('a dialog marked by its role is closed before the next use, so a later menu is not covered', {
   timeout: TEST_MS,
 }, async (t) => {
   // Before the fix: the dialog was never counted, stayed open, and its wrapper covered the menu.
-  const seen = await withFixture('press-dialog.html', async (page) => {
-    const reads = await readsOf(page);
+  const seen = await withFixture('press-dialog.html', async (page, facts) => {
+    const reads = await readsOf(page, facts);
     const wrapHidden = await page.evaluate(() => document.getElementById('wrap')?.hidden);
     return { reads, wrapHidden };
   });
@@ -189,8 +226,8 @@ test('an alert dialog marked by its role is closed before the next use, so a lat
   timeout: TEST_MS,
 }, async (t) => {
   // Before the fix: the alert dialog was never counted, stayed open, and its wrapper covered the menu.
-  const seen = await withFixture('press-alertdialog.html', async (page) => {
-    const reads = await readsOf(page);
+  const seen = await withFixture('press-alertdialog.html', async (page, facts) => {
+    const reads = await readsOf(page, facts);
     const wrapHidden = await page.evaluate(() => document.getElementById('wrap')?.hidden);
     return { reads, wrapHidden };
   });

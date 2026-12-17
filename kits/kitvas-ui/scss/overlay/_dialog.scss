@@ -5,6 +5,8 @@
 .kit-dialog {
   @include mixins.on-raised;
 
+  --_ground: var(--kit-color-pop);
+
   box-sizing: border-box;
   width: min(var(--kit-size-dialog), calc(100vw - 2 * var(--kit-space-16)));
   max-height: calc(100dvh - 2 * var(--kit-space-16));

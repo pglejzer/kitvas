@@ -24,17 +24,19 @@ Notes on the evidence. Most sources are practitioner blogs, not studies. Tell-li
 ## 1. Colour
 
 ### 1.1 Default indigo / violet accent
-- Avoid: a purple, indigo or violet primary button or link, especially the Tailwind `indigo-500/600` look.
-- Instead: the kit's single accent token for primary action; nothing else gets the accent.
-- Why: indigo became the "modern button" in training data after years of Tailwind demos, so it reads as untouched defaults.
-- Sources: [Why every AI built website looks the same (DEV)](https://dev.to/alanwest/why-every-ai-built-website-looks-the-same-blame-tailwinds-indigo-500-3h2p); [Krebs via GIGAZINE](https://www.gigazine.net/gsc_news/en/20260423-design-slop); [Anthropic cookbook: frontend aesthetics](https://platform.claude.com/cookbook/coding-prompting-for-frontend-aesthetics).
+- Avoid: the untouched default: a purple, indigo or violet primary button or link nobody chose, especially the Tailwind `indigo-500/600` look.
+- Instead: the kit's single accent token for the main action, the selected item and links. Violet, purple or indigo is fine as that accent when it is chosen on purpose (the kit's, the brand's or the person's). Nothing else gets the accent.
+- Why: indigo became the "modern button" in training data after years of Tailwind demos, so the default reads as untouched. A violet chosen for a reason does not: fintech brands use it as a deliberate accent reserved for primary actions, and the brand's own reasoning matters, not "purple means wealth".
+- Changed 2026-12-14 at the owner's word: violet, purple and indigo are no longer banned as a primary look; only the untouched default is.
+- Sources: [Why every AI built website looks the same (DEV)](https://dev.to/alanwest/why-every-ai-built-website-looks-the-same-blame-tailwinds-indigo-500-3h2p); [Krebs via GIGAZINE](https://www.gigazine.net/gsc_news/en/20260423-design-slop); [Anthropic cookbook: frontend aesthetics](https://platform.claude.com/cookbook/coding-prompting-for-frontend-aesthetics); [Spot the slop (Hey World)](https://world.hey.com/kostac/spot-the-slop-a-ui-designer-s-guide-to-fixing-ai-defaults-4c448c9c), read 2026-12-14; [Anti-AI-slop ban list (wiki)](https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list.md), read 2026-12-14; [Kraken](https://open-design.ai/systems/kraken/), [Plum](https://mobbin.com/colors/brand/plum-fintech) and [Stripe](https://open-design.ai/systems/stripe/) as deliberate violet accents, read 2026-12-14; [Purple money (UX Collective)](https://uxdesign.cc/purple-money-2e7ba5fd215b), read 2026-12-14.
 
 ### 1.2 Gradients and gradient text
-- Avoid: gradient fills on buttons, headings, borders or backgrounds; purple-to-blue gradients; gradient text.
-- Instead: flat kit surface and text tokens. Hierarchy comes from size, weight and the neutral ramp.
-- Why: "gradients on everything" is the most common single tell (28% of 500 Show HN sites).
-- Sources: [Krebs via GIGAZINE](https://www.gigazine.net/gsc_news/en/20260423-design-slop); [Adrian Krebs, design slop](https://adriankrebs.ch/blog/design-slop/); [Fix the AI-generated look (DEV)](https://dev.to/alanwest/how-to-fix-the-ai-generated-look-in-your-frontend-1ahh).
-- Disagreement: Anthropic's prompt advises "layered gradients" for atmosphere, and IBM Carbon uses glow and gradient to mark AI content. Both target marketing pages or a closed design system with its own AI tokens. kitvas has no such tokens, so the ban stands. See 7.2.
+- Avoid: gradient text and gradient headings; the stock purple-to-blue gradient; gradients on every card or button; stacked gradients; a gradient in a table, a chart or a form; a gradient under text that fails 4.5 to 1 in either theme.
+- Instead: one deliberate gradient with one job, between two kit tokens, low contrast, on one large surface (a head band, a hero, a feature tile or the main button), with everything else flat. Hierarchy comes from size, weight and the neutral ramp.
+- Why: "gradients on everything" is the most common single tell (28% of 500 Show HN sites), and "slop is design with no author". A restrained gradient tied to the brand is not slop. Keep it out of data areas, and check text contrast and dark mode.
+- Changed 2026-12-14 at the owner's word: a gradient is no longer banned outright; one restrained gradient as above is allowed, and gradient text stays banned.
+- Sources: [Krebs via GIGAZINE](https://www.gigazine.net/gsc_news/en/20260423-design-slop); [Adrian Krebs, design slop](https://adriankrebs.ch/blog/design-slop/); [Fix the AI-generated look (DEV)](https://dev.to/alanwest/how-to-fix-the-ai-generated-look-in-your-frontend-1ahh); [Spot the slop (Hey World)](https://world.hey.com/kostac/spot-the-slop-a-ui-designer-s-guide-to-fixing-ai-defaults-4c448c9c), read 2026-12-14; [Anti-AI-slop ban list (wiki)](https://github.com/Laith0003/ux-skill/wiki/Anti-AI-slop-ban-list.md), read 2026-12-14; [Gradient UI in 2026 (Eggradients)](https://www.eggradients.com/blog/gradient-ui-in-2026), [CSS gradient trends in 2026 (DEV)](https://dev.to/will_indie/css-gradient-trends-in-2026-and-how-developers-actually-use-them-3hec) and [Gradients in design (HubSpot)](https://blog.hubspot.com/website/gradients-in-design), read 2026-12-14.
+- Disagreement: Anthropic's prompt advises "layered gradients" for atmosphere, and IBM Carbon uses glow and gradient to mark AI content. Both target marketing pages or a closed design system with its own AI tokens. kitvas takes neither: layers stay out (one gradient, one job), and AI marks stay plain (7.2).
 
 ### 1.3 Neon glow and coloured shadows
 - Avoid: glowing borders, large coloured glows, coloured box-shadows, "aurora" backdrops.
@@ -60,7 +62,7 @@ Notes on the evidence. Most sources are practitioner blogs, not studies. Tell-li
 - Why: the coloured card stripe is a listed tell (13%); Linear removed coloured team-icon backgrounds.
 - Sources: [Krebs via GIGAZINE](https://www.gigazine.net/gsc_news/en/20260423-design-slop); [Linear: behind the latest design refresh](https://linear.app/now/behind-the-latest-design-refresh); [Robots on Payroll: avoid that vibe coded look](https://robotsonpayroll.substack.com/p/how-to-avoid-that-vibe-coded-look).
 
-**How to check:** Count distinct hues on screen outside the canvas content. More than one accent plus status colours fails. Search styles for `gradient`, `glow`, hex values and `indigo/violet/purple`: any hit fails. Squint test: if body text blurs into its background, it fails.
+**How to check:** Count distinct hues on screen outside the canvas content. More than one accent plus status colours fails. Search styles for `gradient`, `glow` and hex values: any hit fails, except the one gradient allowed by 1.2 and an accent violet, purple or indigo that the kit, the brand or the person chose. Squint test: if body text blurs into its background, it fails.
 
 ---
 
@@ -162,7 +164,7 @@ Notes on the evidence. Most sources are practitioner blogs, not studies. Tell-li
 
 ### 4.3 Meaningless stat and KPI cards
 - Avoid: rows of big numbers with small captions that nobody acts on.
-- Instead: show a number only if the user can act on it, in the place where they act, in body-sized text.
+- Instead: show a number only if the user can act on it, in the place where they act. The figure a person came for (a balance, a total, a trend) may be one of the screen's large things; other numbers are body-sized.
 - Why: stat banners are a tell (12%), and they invite invented numbers.
 - Sources: [Krebs via GIGAZINE](https://www.gigazine.net/gsc_news/en/20260423-design-slop); [Landing Doctor](https://landingdoctors.com/guides/why-ai-landing-pages-convert-worse).
 
@@ -462,7 +464,7 @@ These patterns show up most in generated screens and components. Makers and sket
 - Why: variants must be real alternatives; "use AI to generate variations, not to choose the direction".
 - Sources: [Why AI standardises start-up identity](https://www.startupbusiness.it/en/why-ai-standardises-the-visual-identity-of-start-ups-and-how-to-avoid-it/177662/); [Genesys Spark: AI iconography](https://spark.genesys.com/latest/foundations/ai-foundations/ai-iconography-eHo6ir4h-eHo6ir4h).
 
-**How to check:** The competitor test: swap in another company's name. If the draft still works, fail. Search the draft for `lorem`, "10,000", "trusted by", emoji, `gradient`, `blur`. Run the reverse squint test on the screenshot.
+**How to check:** The competitor test: swap in another company's name. If the draft still works, fail. Search the draft for `lorem`, "10,000", "trusted by", emoji, `gradient` (a hit fails unless it is the one gradient 1.2 allows), `blur`. Run the reverse squint test on the screenshot.
 
 ---
 
@@ -471,7 +473,7 @@ These patterns show up most in generated screens and components. Makers and sket
 Mark: [S] studio and editor, [D] generated drafts, [B] both. Answer yes or no on every screen. Any "no" must be fixed or explained.
 
 1. [B] Is there exactly one accent colour, taken from kit tokens, used only for action and selection?
-2. [B] Are all gradients, glows, blurs and coloured shadows absent?
+2. [B] Are glows, blurs, coloured shadows and gradient text absent, and is any gradient the one allowed by 1.2?
 3. [B] Does every colour, radius, space and shadow resolve to a kit token?
 4. [B] Is body text readable on its surface in both themes?
 5. [B] Does each box use one of border, fill or shadow, with at most two nesting levels?

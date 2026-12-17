@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { elementPlace, type IdEntry } from '../../../src/checks/domain/code/ids.ts';
 import {
-  acceptedByTypes,
   type CatalogComponent,
   usageFindings,
+  withoutAcceptedProps,
 } from '../../../src/checks/domain/page/usage.ts';
 import type { RawFinding } from '../../../src/checks/index.ts';
 
@@ -292,52 +292,57 @@ test("a prop the component's root element takes (its rest props) is no unknown p
   assert.deepEqual(unknown(), ['tabIndex', 'draggable', 'sizes']);
 });
 
-test('a prop the catalog lacks and the kit types accept is a review; one the types refuse stays a fix', () => {
-  const unknown = (prop: string, file = 'src/tsx/sections/Form.tsx'): RawFinding => ({
-    check: 'ds',
-    rule: 'ds/unknown-prop',
-    severity: 'fix',
-    file,
-    line: 12,
-    column: 5,
-    element: 'sections/Form:form/Textarea',
-    message: { key: 'checkRule.unknownProp', params: { component: 'Textarea', prop } },
-    hint: { key: 'checkHint.unknownProp', params: { component: 'Textarea' } },
-    states: ['filled'],
-    widths: [1280],
-  });
-  const refused: RawFinding = {
-    check: 'types',
-    rule: 'types/TS2322',
-    severity: 'fix',
-    file: 'src/tsx/sections/Form.tsx',
-    line: 14,
-    column: 7,
-    element: null,
-    message: {
-      key: 'checkRule.tool',
-      params: {
-        text: "Property 'sizes' does not exist on type 'IntrinsicAttributes & TextareaProps'.",
-      },
-    },
-    hint: { key: 'checkHint.tool', params: {} },
-    states: [],
-    widths: [],
-  };
-  const [native, wrong, elsewhere, types] = acceptedByTypes([
-    unknown('maxLength'),
-    unknown('sizes'),
-    unknown('sizes', 'src/tsx/sections/Other.tsx'),
-    refused,
-  ]);
-  assert.equal(native?.severity, 'review');
-  assert.deepEqual(native?.hint, {
-    key: 'checkHint.unknownPropTyped',
-    params: { component: 'Textarea' },
-  });
-  assert.equal(wrong?.severity, 'fix');
-  assert.equal(elsewhere?.severity, 'review');
-  assert.deepEqual(types, refused);
+const unknownProp = (prop: string, file = 'src/tsx/sections/Form.tsx'): RawFinding => ({
+  check: 'ds',
+  rule: 'ds/unknown-prop',
+  severity: 'fix',
+  file,
+  line: 12,
+  column: 5,
+  element: 'sections/Form:form/Textarea',
+  message: { key: 'checkRule.unknownProp', params: { component: 'Textarea', prop } },
+  hint: { key: 'checkHint.unknownProp', params: { component: 'Textarea' } },
+  states: ['filled'],
+  widths: [1280],
+});
+
+const typeMessage = (text: string): RawFinding => ({
+  check: 'types',
+  rule: 'types/TS2322',
+  severity: 'fix',
+  file: 'src/tsx/sections/Form.tsx',
+  line: 14,
+  column: 7,
+  element: null,
+  message: { key: 'checkRule.tool', params: { text } },
+  hint: { key: 'checkHint.tool', params: {} },
+  states: [],
+  widths: [],
+});
+
+test('a file the types pass whole drops its unknown props; a file with a type message keeps every one', () => {
+  const refused = typeMessage(
+    "Property 'sizes' does not exist on type 'IntrinsicAttributes & TextareaProps'.",
+  );
+  const wrong = unknownProp('sizes');
+  const accepted = unknownProp('maxLength');
+  // Form.tsx has a type message: both its findings stay. Other.tsx has none: its finding is dropped.
+  assert.deepEqual(
+    withoutAcceptedProps([
+      accepted,
+      wrong,
+      unknownProp('sizes', 'src/tsx/sections/Other.tsx'),
+      refused,
+    ]),
+    [accepted, wrong, refused],
+  );
+});
+
+test('a type message that names another prop of the file does not drop the finding', () => {
+  // tsc names one problem per element: it names `variant`, never `sizes` of the same element.
+  const wrong = unknownProp('sizes');
+  const variant = typeMessage(`Type '"ghost"' is not assignable to type '"solid" | "plain"'.`);
+  assert.deepEqual(withoutAcceptedProps([wrong, variant]), [wrong, variant]);
 });
 
 test('a role is as open as an aria attribute: no component lists it, every element takes it', () => {

@@ -153,9 +153,10 @@ The files of a draft and their shapes are in [files.md](files.md).
 | Command | What it does |
 | --- | --- |
 | `craft new <slug>` | Starts a craft draft with the sketches A, B and C. |
+| `craft rough <slug>` | Draws the rough shapes of the latest version (`v<N>/rough/1.svg`, `2.svg`, …) on one picture, each at 128, 32 and 16 px. Needs a browser. |
 | `craft pick <slug> <A\|B\|C>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). |
 | `craft add <slug>` | Adds the picked final to `.kitvas/additions/<kit>/`. `SKETCH_NOT_PICKED` (46) before a pick. |
-| `craft export <slug> --to <folder>` | Writes the picked final and a README into a folder, relative to where you run it. `EXPORT_EXISTS` (45) when a file is already there. |
+| `craft export <slug> --to <folder>` | Writes the picked final and a README into a folder, relative to where you run it; for an icon also `<Name>.svg`, for a logo `<Name>.svg` and `<Name>-mono.svg`, when there is a browser to draw them. `EXPORT_EXISTS` (45) when a file is already there. |
 
 | Flag | Used by | Value | Default | What it does |
 | --- | --- | --- | --- | --- |
@@ -164,7 +165,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | `--description` | `new` | text | none, required | What it is for. |
 | `--image` | `new` | an image file, repeat it | none | Reference images. PNG, JPEG or WebP, each at most 10 MB, at most 200. |
 | `--url` | `new` | one http(s) page | none | A page read like `kit scan`. A private address is `SCAN_BLOCKED` unless `--allow-private`. |
-| `--kit` | `new` | a kit id | the project's kit | The kit the result is for. |
+| `--kit` | `new`, `add` | a kit id | the project's kit; for `add` the draft's kit | The kit the result is for, or is added to. |
 | `--title` | `new` | text | the name | The draft's title. |
 | `--allow-private` | `new` | none | off | Lets a private or local address through. |
 | `--replace` | `add` | none | off | Replaces an earlier addition of the same name. Without it that is `ADDITION_EXISTS` (41). |

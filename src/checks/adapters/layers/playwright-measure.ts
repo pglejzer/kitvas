@@ -16,7 +16,10 @@ import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
 import type { Measure, MeasuredFrame, MeasureReport, MeasureState } from '../../ports/browser.ts';
 import { answerFromDisk, openPage } from '../browser/disk-pages.ts';
+import type { KeptPages } from '../browser/kept-pages.ts';
+import { prepare } from '../browser/prepare.ts';
 import { settle } from '../browser/settle.ts';
+import { STILL } from '../browser/still.ts';
 import { walkNodes } from '../facts/playwright-facts-walk.ts';
 import {
   aim,
@@ -28,7 +31,7 @@ import {
   MOTION_OFF,
   prepareStates,
 } from '../facts/playwright-states.ts';
-import { decodeIn, firstLine, inBlankPage } from '../images/playwright-images.ts';
+import { decodeIn, firstLine } from '../images/playwright-images.ts';
 import { pageSize, REACH_MAX, shadowReach, widened } from '../images/playwright-reach.ts';
 import { installLayerTools } from './playwright-layers-text.ts';
 import { readLayers } from './playwright-layers-walk.ts';
@@ -51,7 +54,6 @@ import {
 } from './playwright-measure-page.ts';
 
 type PlaywrightBrowser = import('playwright-core').Browser;
-type PlaywrightContext = import('playwright-core').BrowserContext;
 type Page = import('playwright-core').Page;
 
 /** As a visit waits for one page. */
@@ -122,6 +124,7 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
       fullPage: true,
       clip: { x, y, width, height },
       animations: 'disabled',
+      style: STILL,
     });
   } finally {
     await page.evaluate(() => {
@@ -134,52 +137,59 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
 
 export async function measurePage(
   browser: PlaywrightBrowser,
+  kept: KeptPages,
   input: Measure,
 ): Promise<MeasureReport> {
-  let context: PlaywrightContext;
-  try {
-    context = await browser.newContext({
+  // Offline, so the page may be answered from the whole disk: an original's sheets name the
+  // project's files and its packages' wherever they are.
+  const root = parse(input.page).root;
+  const open = async (): Promise<Page> => {
+    const context = await browser.newContext({
       viewport: { width: input.width, height: input.height },
       deviceScaleFactor: 1,
       reducedMotion: 'reduce',
       // Nothing of an original may reach the network; a catalog page needs none.
       offline: true,
     });
-  } catch (cause) {
-    return { state: 'failed', error: firstLine(cause) };
-  }
+    await prepare(context);
+    await answerFromDisk(context, root);
+    return context.newPage();
+  };
   // A page whose script never yields answers nothing: without a limit the run would wait for good.
+  // Its report is a failed one, so its context is closed and never cleaned.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<MeasureReport>((resolve) => {
     timer = setTimeout(() => resolve({ state: 'failed', error: SAY.late }), MEASURE_TIMEOUT_MS);
   });
-  const work = measureIn(browser, context, input).catch(
-    (cause: unknown): MeasureReport => ({ state: 'failed', error: firstLine(cause) }),
-  );
   try {
-    return await Promise.race([work, late]);
+    return await kept.use(
+      root,
+      open,
+      (page) =>
+        Promise.race([
+          measureIn(page, input).catch(
+            (cause: unknown): MeasureReport => ({ state: 'failed', error: firstLine(cause) }),
+          ),
+          late,
+        ]),
+      (report) => report.state !== 'failed',
+    );
+  } catch (cause) {
+    return { state: 'failed', error: firstLine(cause) };
   } finally {
     clearTimeout(timer);
-    await context.close().catch(() => undefined);
   }
 }
 
-async function measureIn(
-  browser: PlaywrightBrowser,
-  context: PlaywrightContext,
-  input: Measure,
-): Promise<MeasureReport> {
+async function measureIn(page: Page, input: Measure): Promise<MeasureReport> {
   const errors: string[] = [];
   const frames: MeasuredFrame[] = [];
-  // Offline, so the page may be answered from the whole disk: an original's sheets name the
-  // project's files and its packages' wherever they are.
-  await answerFromDisk(context, parse(input.page).root);
-  const page = await context.newPage();
+  await page.setViewportSize({ width: input.width, height: input.height });
   page.setDefaultTimeout(PAGE_TIMEOUT_MS);
   page.on('pageerror', (error) => errors.push(error.message));
   await openPage(page, `${pageAddress(input.page)}${input.search}`);
   await page.addStyleTag({ content: FRAME });
-  await page.evaluate(settle);
+  await page.evaluate(settle, true);
   await page.evaluate(fontsReady);
   // Before the root is counted: what the page's code moved out of it stands back in it.
   await page.evaluate(standMoved);
@@ -211,7 +221,7 @@ async function measureIn(
   // one read on the markup a run kept, and one where focus left the control it was given to (`set`).
   let atRest = '';
   const read = async (state: MeasureState, control: number, set = false): Promise<void> => {
-    await page.evaluate(settle);
+    await page.evaluate(settle, true);
     // What the example's code moved out to the page since (an overlay's mask on its animation's
     // start, on a timer or on focus) is read where the example stands, as at rest.
     await page.evaluate(standMoved);
@@ -241,7 +251,7 @@ async function measureIn(
   await page.evaluate(blurAll);
   // The shot comes before the markup at rest is kept: it hides the caret through each field's
   // inline style and takes that back, which leaves an empty style attribute in the markup.
-  await page.evaluate(settle);
+  await page.evaluate(settle, true);
   const png = await shoot(page, input.shot);
   await read('rest', -1);
 
@@ -249,7 +259,7 @@ async function measureIn(
     const point = await page.evaluate(aim, { at, middle: true });
     if (point !== null) {
       await page.mouse.move(point[0], point[1]);
-      await page.evaluate(settle);
+      await page.evaluate(settle, true);
       if (await page.evaluate(hovered, at)) {
         const over = await swap('hover', at);
         if (over) {
@@ -270,7 +280,7 @@ async function measureIn(
       await page.mouse.up();
       await page.evaluate(blurAll);
       // What the blur closes finishes a frame later: focus is given on what it ended in.
-      await page.evaluate(settle);
+      await page.evaluate(settle, true);
       if (pressed) await page.evaluate(swapOut);
     }
     await page.keyboard.press('Shift');
@@ -289,9 +299,8 @@ async function measureIn(
     if (!(await page.evaluate(hasExtent))) return { state: 'empty' };
     return { state: 'measured', frames, pixels: NO_PICTURE, unread };
   }
-  const pixels = await inBlankPage(browser, (blank) =>
-    decodeIn(blank, png, 'the screenshot', errors),
-  );
+  // In the page just measured, after everything else was read from it.
+  const pixels = await decodeIn(page, png, 'the screenshot', errors);
   if (pixels === undefined) return { state: 'failed', error: errors[0] ?? SAY.shot };
   return { state: 'measured', frames, pixels, unread };
 }

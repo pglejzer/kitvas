@@ -23,7 +23,7 @@ import { BADGE_ID, ROSTER, ROSTER_FILE, ROW, ROW_BADGE, ROW_FILE } from '../carr
 const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
 after(() => compiler.dispose());
 
-const BASE = { id: 'kitvas-ui', version: '1.4.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.5.0', hash: 'b'.repeat(64) };
 const LATER = new Date('2026-11-28T09:00:00.000Z');
 const BOARD = 'board/things.json';
 const THING = 'Badge1';
@@ -124,9 +124,8 @@ const detached = (reads: { slot: string | number; value: string | number }[]): E
   op: 'insertElement',
   anchor: `board/${THING}:div`,
   place: 'first',
-  source: ROW_BADGE,
-  from: ROW_FILE,
-  detached: { of: BADGE_ID, reads: reads.map((read) => ({ id: BADGE_ID, ...read })) },
+  of: BADGE_ID,
+  detached: { reads: reads.map((read) => ({ id: BADGE_ID, ...read })) },
 });
 
 const READS = [
@@ -140,8 +139,8 @@ const RECORDED: Recorded[] = [
 ];
 
 /** Put back as the page sends it: the thing's element over the original, and the thing goes. */
-const putBack = (source: string): EditOp[] => [
-  { op: 'replaceElement', id: BADGE_ID, source, restore: RECORDED },
+const putBack = (): EditOp[] => [
+  { op: 'replaceElement', id: BADGE_ID, of: THING_BADGE, restore: RECORDED },
   { op: 'removeThing', name: THING },
 ];
 
@@ -192,7 +191,6 @@ test('a place with no value is written as null, never refused, and Put back give
 });
 
 const LEAF_BADGE_ID = 'sections/roster/Leaf:li/Badge';
-const LEAF_BADGE = '<Badge label={p.name} icon={p.icon ?? <SparkIcon />} onPick={p.pick} />';
 const LEAF_LITERAL = '<Badge label="Inbox" icon={<SparkIcon size={16} />} onPick={null} />';
 const LEAF_RECORDED: Recorded[] = [
   { element: 0, slot: 'label', expression: '{p.name}', value: 'Inbox' },
@@ -215,10 +213,8 @@ test('a copy whose places hold an icon element and a function: the icon comes wi
       op: 'insertElement',
       anchor: `board/${THING}:div`,
       place: 'first',
-      source: LEAF_BADGE,
-      from: LEAF_FILE,
+      of: LEAF_BADGE_ID,
       detached: {
-        of: LEAF_BADGE_ID,
         reads: [
           { id: LEAF_BADGE_ID, slot: 'label', value: 'Inbox' },
           {
@@ -253,12 +249,47 @@ test('a copy whose places hold an icon element and a function: the icon comes wi
   assert.deepEqual(read(), start);
 });
 
+// Failed while an element whose name the thing cannot bind was written `null`, though the page
+// drew it.
+test('an icon whose name the thing cannot bind is written as what the page drew, and Put back gives every file back', async () => {
+  const { send, read, tsx } = setup();
+  const start = read();
+  const drawing = {
+    element: 'svg',
+    props: { viewBox: '0 0 8 8' },
+    children: [{ element: 'path', props: { d: 'M1 1h6' }, children: [] }],
+  };
+  const icon = { element: 'GlyphMark', props: {}, children: [], drawn: drawing };
+  const copy: EditOp = {
+    op: 'insertElement',
+    anchor: `board/${THING}:div`,
+    place: 'first',
+    of: LEAF_BADGE_ID,
+    detached: { reads: [{ id: LEAF_BADGE_ID, slot: 'icon', value: icon }] },
+  };
+  const out = await send([ADD, copy]);
+  const outside = read();
+  const written = 'icon={<svg viewBox="0 0 8 8">{<path d="M1 1h6" />}</svg>}';
+  assert.ok(outside[tsx]?.includes(written), JSON.stringify(outside[tsx]));
+  assert.ok(!outside[tsx]?.includes('GlyphMark'), JSON.stringify(outside[tsx]));
+  const origin = parseBoard(outside[BOARD]).things[0]?.origin;
+  assert.deepEqual(origin?.reads.find((one) => one.slot === 'icon')?.value, drawing);
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+  await send([ADD, copy]);
+  await send([
+    { op: 'replaceElement', id: LEAF_BADGE_ID, of: THING_BADGE, restore: origin?.reads ?? [] },
+    { op: 'removeThing', name: THING },
+  ]);
+  assert.deepEqual(read(), start);
+});
+
 test('Put back gives the original its expressions back with no second element, and undo is byte for byte', async () => {
   const { send, read } = setup();
   const start = read();
   await send([ADD, detached(READS)]);
   const outside = read();
-  const back = await send(putBack(LITERAL_BADGE));
+  const back = await send(putBack());
   assert.deepEqual(read(), start);
   assert.equal(read()[ROW_FILE]?.split('<Badge').length, 2);
   await send(back.inverse);
@@ -278,8 +309,7 @@ test('Put back keeps a literal the person changed, in every row, and restores th
       after: null,
     },
   ]);
-  const changed = LITERAL_BADGE.replace('"Nadia Petrova"', () => '"Mira Chen"');
-  await send(putBack(changed));
+  await send(putBack());
   const restored = '<Badge label="Mira Chen" size={p.dense ? 24 : 32} tone={TONE} />';
   assert.equal(
     read()[ROW_FILE],
@@ -288,15 +318,14 @@ test('Put back keeps a literal the person changed, in every row, and restores th
 });
 
 /** The badge of part `file` copied into the thing with the values `reads` of its pressed copy. */
-const copyOf = (file: string, source: string, reads: { slot: string; value: string }[]) => {
+const copyOf = (file: string, reads: { slot: string; value: string }[]) => {
   const of = `sections/roster/${file.slice(file.lastIndexOf('/') + 1, -4)}:li/Badge`;
   const op: EditOp = {
     op: 'insertElement',
     anchor: `board/${THING}:div`,
     place: 'first',
-    source,
-    from: file,
-    detached: { of, reads: reads.map((read) => ({ id: of, ...read })) },
+    of,
+    detached: { reads: reads.map((read) => ({ id: of, ...read })) },
   };
   return { of, op };
 };
@@ -311,7 +340,7 @@ async function outAndBack(copy: { of: string; op: EditOp }, literal: string) {
   const origin = parseBoard(outside[BOARD]).things[0]?.origin;
   assert.equal(origin?.id, copy.of);
   await send([
-    { op: 'replaceElement', id: copy.of, source: literal, restore: origin?.reads ?? [] },
+    { op: 'replaceElement', id: copy.of, of: THING_BADGE, restore: origin?.reads ?? [] },
     { op: 'removeThing', name: THING },
   ]);
   assert.deepEqual(read(), start);
@@ -320,14 +349,14 @@ async function outAndBack(copy: { of: string; op: EditOp }, literal: string) {
 
 // Failed while an expression longer than 2000 characters refused the carry as scope.
 test('a part whose place reads a prop in an expression of 3000 characters carries out and comes back', async () => {
-  const copy = copyOf(WIDE_FILE, WIDE_BADGE, [{ slot: 'label', value: 'Nadia Petrova' }]);
+  const copy = copyOf(WIDE_FILE, [{ slot: 'label', value: 'Nadia Petrova' }]);
   const reads = await outAndBack(copy, '<Badge label="Nadia Petrova" />');
   assert.ok((reads[0]?.expression.length ?? 0) > 3000);
 });
 
 // Failed while a spread that read a prop refused the carry as scope.
 test('a part whose badge spreads its props carries out as the props drawn and comes back', async () => {
-  const copy = copyOf(CHIP_FILE, CHIP_BADGE, [
+  const copy = copyOf(CHIP_FILE, [
     { slot: 'label', value: 'Nadia Petrova' },
     { slot: 'tone', value: 'calm' },
   ]);

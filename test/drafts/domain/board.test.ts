@@ -21,6 +21,7 @@ import {
   MAX_EXPRESSION,
   MAX_READ_TEXT,
   MAX_READS,
+  MAX_RECORDS,
   MAX_THINGS,
   type Thing,
 } from '../../../src/shared/index.ts';
@@ -158,7 +159,7 @@ test('an origin reads back with its literals, and a bad one is unreadable', () =
     { ...origin, reads: [{ ...read, value: 'x'.repeat(MAX_READ_TEXT + 1) }] },
     { ...origin, reads: [{ ...read, value: Number.POSITIVE_INFINITY }] },
     { ...origin, reads: [{ ...read, value: {} }] },
-    { ...origin, reads: Array.from({ length: MAX_EXPRESSION + 1 }, () => read) },
+    { ...origin, reads: Array.from({ length: MAX_RECORDS + 1 }, () => read) },
   ]) {
     const where = JSON.stringify(bad).slice(0, 80);
     const things = [{ ...QUOTE, origin: bad }];
@@ -172,9 +173,11 @@ test('an origin holds what a carry writes: a long expression, a spread, more lit
   const read = { element: 0, slot: 'size', expression: 'dense ? 24 : 32', value: 24 };
   const id = 'sections/Roster:section/ul/li';
   const long = { ...read, expression: `{${'x'.repeat(3000)}}` };
+  // A copy is read from its file, of any length: a place of it may outgrow an op's source.
+  const longer = { ...read, element: 30_000, expression: `{${'x'.repeat(30_000)}}` };
   const spread = { ...read, slot: '...0', expression: '{...p}', value: { fields: { size: 24 } } };
   const many = Array.from({ length: MAX_READS + 1 }, () => read);
-  for (const reads of [[long], [spread], many]) {
+  for (const reads of [[long], [longer], [spread], many]) {
     const copied: Thing = { ...QUOTE, origin: { id, reads } };
     const where = JSON.stringify(reads).slice(0, 80);
     assert.deepEqual(readBoard({ schemaVersion: 1, things: [copied] }).things, [copied], where);

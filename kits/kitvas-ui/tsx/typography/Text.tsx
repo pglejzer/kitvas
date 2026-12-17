@@ -4,7 +4,21 @@ import { cx } from '../core/cx.ts';
 export type TextProps = HTMLAttributes<HTMLElement> & {
   as?: 'p' | 'span' | 'div';
   /** Any step of the font size scale. */
-  size?: 'xs' | 'sm' | 'label' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl';
+  size?:
+    | 'xs'
+    | 'sm'
+    | 'label'
+    | 'md'
+    | 'lg'
+    | 'xl'
+    | '2xl'
+    | '3xl'
+    | '4xl'
+    | '5xl'
+    | '6xl'
+    | '7xl'
+    | '8xl'
+    | '9xl';
   /** `muted` and `danger` are for text on a ground, not on a soft fill. */
   tone?: 'default' | 'muted' | 'danger';
   weight?: 'regular' | 'medium' | 'bold';

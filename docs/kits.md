@@ -8,10 +8,19 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
 
 `kitvas-ui` is the only built-in kit. It carries the studio's own look, is MIT-licensed, and uses the typeface Figtree (SIL OFL). It is the kit of a project that sets none, and the one used when no learned kit exists. `kitvas kit use <id>` changes it.
 
-- Components: in the groups action, input, layout, typography, display, navigation, overlay and feedback. They include Button, IconButton, Link, Input, Select, Checkbox, Radio, Switch, Slider, Stepper, DateField, Search, SegmentedControl, Textarea, Card, Grid, Stack, Row, Group, Bar, Island, Inverse, Separator, Heading, Text, Kbd, Table, Badge, Chip, Pill, Count, Dot, Avatar, Progress, Swatch, EmptyState, Icon, Nav, Tabs, Breadcrumbs, Pagination, Menu, Popover, Tooltip, Toast, Dialog and Alert.
+- Components: 69, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
+  - action: Button, IconButton, Link.
+  - typography: Text, Heading, Kbd, CodeBlock.
+  - layout: Stack, Grid, Card, Island, Group, Row, Separator, Bar, Inverse, Container, PageHeader, AppShell.
+  - input: Input, Textarea, Search, Select, DateField, Stepper, Checkbox, Radio, Switch, Slider, SegmentedControl, FieldGroup, DateRange, RangeSlider, Combobox.
+  - navigation: Tabs, Nav, Menu, Breadcrumbs, Pagination, Steps.
+  - overlay: Dialog, Popover, Tooltip, Toast, Drawer, Toaster.
+  - feedback: Alert, Skeleton, Progress, EmptyState.
+  - display: Icon, Badge, Price, List, Gallery, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Table, Meter, Stat, DescriptionList.
 - Sizes and states: controls come in `sm` (28 px, the default), `md` (36 px) and `lg` (44 px). Every control has rest, hover, focus, pressed and disabled looks; a field also has an invalid look.
-- Display pages: for landing pages and hero sections the tokens go further, with text of 64 and 80 px (`--kit-font-size-6xl`, `-7xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
-- Icons: the studio's own 62 icons and 50 more made for product screens.
+- Display pages: for landing pages and hero sections the tokens go further, with text of 64, 80, 96 and 128 px (`--kit-font-size-6xl` to `-9xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
+- Motion: durations of 720 and 1400 ms (`--kit-motion-reveal`, `--kit-motion-drift`) beside the 140, 240 and 560 ms ones, three easings (`--kit-ease-out`, `--kit-ease-emphasis`, `--kit-ease-in-out`), the keyframes `kit-fade-in`, `kit-rise-far`, `kit-scale-in`, `kit-marquee`, `kit-spin` and `kit-draw` (no timing in them), and `Marquee`, a looping strip with a pause button. A person who asks for reduced motion gets none of it.
+- Icons: the studio's own 62 icons and 61 more made for product screens, 123 in all.
 - Themes: eight, listed below.
 
 ### The eight themes

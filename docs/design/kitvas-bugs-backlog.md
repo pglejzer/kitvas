@@ -1,6 +1,6 @@
 # kitvas bugs: the backlog in 13 groups
 
-Date: 2026-12-02, rows added up to 2026-12-10. Covers the 98 findings of `kitvas-bugs.md` that are not yet fixed and confirmed: 15 open, and 83 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-317`, `KB-320` to `KB-325`, `KB-328` to `KB-333` have no row yet. `KB-308` and `KB-318` are fixed in code, not committed, and count in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
+Date: 2026-12-02, rows added up to 2026-12-17. Covers the 87 findings of `kitvas-bugs.md` that are not yet fixed and confirmed (count of 2026-12-17): 11 open, and 76 fixed in code, to confirm in the lab (a row says so in its kind cell: `bug · to confirm`). 42 of them are in the groups below; `KB-152` and `KB-153` wait under "Reassess after the compiler"; `KB-294` to `KB-317`, `KB-320` to `KB-325`, `KB-328` to `KB-334` and `KB-336` have no row yet. `KB-308`, `KB-318`, `KB-335`, `KB-342`, `KB-343`, `KB-344` and `KB-345` are fixed in code, not committed, and count in neither column. `KB-098` is fixed, in its group. Group 00 holds the 3 known from before.
 
 Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: what was seen, where, the cause, the code and the wanted fix. A finding that is fixed, committed and confirmed is removed from both files (git keeps it; the 200 removed on 2026-12-06 are in `602158b:docs/design/kitvas-bugs.md`, the 12 removed after `0f83428` in `0f83428:docs/design/kitvas-bugs.md`, the 43 removed after `20647ef` in `20647ef:docs/design/kitvas-bugs.md`). This file adds what that list lacks: the groups, which findings share a cause, what kind each one is, what depends on what, and what must be true before a group is called done.
 
@@ -31,16 +31,16 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 03 Cross-framework compiler and learning engine | 6 | 3 | 4 | 3 | 1 | 1 |
 | 04 Themes, styles and rendering | 0 | 1 | 1 | | | |
 | 05 Component fidelity and verification | 2 | 1 | | 2 | | 1 |
-| 06 Validation accuracy | 0 | 7 | 7 | | | |
+| 06 Validation accuracy | 1 | 7 | 8 | | | |
 | 07 Validation coverage | 2 | 4 | 0 | 5 | | |
 | 08 Visual editor and studio | 0 | 4 | 4 | | | |
 | 09 Agent orchestration and workflow | 0 | 3 | | 3 | | |
 | 10 Built-in kitvas UI | 0 | 0 | | | | |
 | 11 Assets, embedding and sandbox | 0 | 1 | | 1 | | |
 | 12 Full regression and release | 1 | 0 | | | 1 | |
-| **All** | **14** | **28** | **19** | **19** | **2** | **2** |
+| **All** | **15** | **28** | **20** | **19** | **2** | **2** |
 
-The kind columns count every finding of the group, open and to confirm together (43). `KB-152`, `KB-153`, `KB-312`, `KB-313` and `KB-314`, the 5 open ones outside the groups, make part of the 14 open of `kitvas-bugs.md`. `KB-098` is fixed and counts in neither column.
+The kind columns count every finding of the group, open and to confirm together (44). `KB-152` and `KB-153`, the 2 open ones outside the groups, make part of the 11 open of `kitvas-bugs.md`. `KB-312`, `KB-313` and `KB-314` are fixed in code, to confirm, with no row. `KB-098` is fixed and counts in neither column.
 
 Findings that share a cause are counted once in the table above. C1 and C9 are fixed with their findings, and of C6 the part `KB-069b` stays in its open finding.
 
@@ -240,7 +240,10 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-083 | `ds/unknown-token` reads an interpolated name as a token | bug · to confirm | | part b: the same in `kit verify` `tokens`; both parts fixed in code, no lab case |
 | KB-112 | `ui/covered-popup` on menus that are on top in a fresh page | bug · to confirm | | fixed in code; gone on `enterprise-crm-antd`, `email-client-fluent` not checked |
 | KB-250 | `ux/broken-anchor` reports a link whose target the page draws once the hash changes | bug · to confirm | | fixed in code, not seen in the lab |
-| KB-327 | A loading state's skeleton is reported as a placeholder picture | bug | | `ui/placeholder-media`, maybe `ui/frame-on-edge`; seen in three lab drafts; not investigated |
+| KB-327 | A loading state's skeleton is reported as a placeholder picture | bug · to confirm | | fixed in code (2026-12-14): both rules stay silent in a `loading` state; not seen in the lab |
+| KB-339 | `ux/current-page` looks only at links, one navigation landmark at a time | bug · to confirm | | fixed in code (2026-12-14): any item marked current counts, and a marked nav silences the page; not seen in the lab |
+| KB-340 | `ds/unknown-prop` flags real props of an npm kit that its catalog does not list | bug · to confirm | | fixed in code (2026-12-14): a prop the types check accepted is dropped; not seen in the lab |
+| KB-341 | `a11y/graphic-contrast` on a picture that fills its box clears only with a hidden background colour | bug · to confirm | | fixed in code (2026-12-14): a picture that fills its box is out of the rule's scope; not seen in the lab |
 
 **Acceptance.**
 - Each rule change has a fixture built from the case it was seen in, and the paired test of "Narrowing a rule" above.
@@ -302,6 +305,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-032 | Compose: one maker per section, with no rule for a big section | limitation · to confirm | fixed in code (2026-12-08, rule text); needs an eval case |
 | KB-045 | R-SLOP-20 against a kit whose own component is uppercase | limitation · to confirm | a rule's wording; fixed in code (2026-12-08, rule text); needs an eval case |
 | KB-080 | The skills stop after two fix rounds and never ask | limitation · to confirm | the owner's word of 2026-11-30; fixed in code (2026-12-08, rule text); needs an eval case |
+| KB-337 | A component the layout's shared part names is missing from every section's context | bug · to confirm | | fixed in code (2026-12-14): a component named in backticks in the shared part reaches every section; not seen in the lab |
+| KB-338 | R-COMPOSE-45 leaves a kit control with no way to carry its name outside kitvas UI | limitation · to confirm | | fixed in the rule text (2026-12-14): `id`, `aria-*` and `title` allowed on a kit component; not seen in the lab |
 
 **Acceptance.**
 - `KB-080`: after every capped loop (compose 8, rework 6.5, craft, learn 7b, 8 and 10), the skill says what is left and asks whether to go on.

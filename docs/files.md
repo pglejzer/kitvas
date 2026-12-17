@@ -160,13 +160,14 @@ A new draft starts with `draft.json` and `v1/`. `kitvas draft version` starts th
 | `src/json/options.json` | The options of the page. |
 | `src/json/shared.json` | Values a person chooses while using the page. |
 | `why/<Section>.json` | The reasons Claude wrote for a section. |
+| `rough/` | A craft draft of an icon or a logo: `ideas.md` and the rough shapes `1.svg`, `2.svg`, … |
 | `board/things.json` | Where each thing lies on the board; see [The board](board.md). |
 | `build/` | What a build made: `html/index.html`, `js/index.js`, `js/vendor.js`, `css/index.css`, `json/checks.json`, `json/ids.json`, `shots/` and `context/`. |
 | `handoff/` | `figma/` for a Figma send; `code/` with `brief.json`, `target.json`, `before.json` and `fit.json` for a send to code. |
 
 #### layout.md
 
-`md/layout.md` starts with `# Layout: <title>`. An optional line `Screen: <kind>` above the first section names the kind of screen: landing, form, sign-in, sign-up, checkout, dashboard, list, detail, article, settings or other. Then one `## <section-id>` heading per section, with `Purpose:` and `Components:` (a comma list). A section id is lower-case words joined by `-`, starting with a letter. `## shared` is reserved. Lines in `<!-- -->` are skipped. `kitvas layout <slug>` checks the file against the kit and lists what is wrong, one line per problem.
+`md/layout.md` starts with `# Layout: <title>`. An optional line `Screen: <kind>` above the first section names the kind of screen: landing, form, sign-in, sign-up, checkout, dashboard, list, detail, article, settings or other. Then one `## <section-id>` heading per section, with `Purpose:` and `Components:` (a comma list); the other lines of a section go to its maker as written. A section id is lower-case words joined by `-`, starting with a letter. `## shared` is reserved. Lines in `<!-- -->` are skipped. `kitvas layout <slug>` checks the file against the kit and lists what is wrong, one line per problem.
 
 #### states.json
 

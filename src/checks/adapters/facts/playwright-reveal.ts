@@ -71,12 +71,14 @@ export async function revealPass(page: Page): Promise<string[]> {
   const found = new Set<string>();
   try {
     const count = await page.evaluate(listOpeners, REVEAL_CAP);
+    // A line the page drew from the start was not behind an opener, whatever closes over it since.
+    const atRest = await page.evaluate(shownLines);
     for (let at = 0; at < count; at += 1) {
       const handle = await page.evaluateHandle(openerAt, at);
       const opener = handle.asElement();
       try {
         if (opener === null) continue;
-        const before = new Set(await page.evaluate(shownLines));
+        const before = new Set([...atRest, ...(await page.evaluate(shownLines))]);
         await opener.evaluate(pressAsMouse);
         await page.evaluate(settle);
         for (const line of await page.evaluate(shownLines)) if (!before.has(line)) found.add(line);

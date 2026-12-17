@@ -115,6 +115,10 @@ function moveWords(op: Extract<EditOp, { op: 'moveItem' }>): string {
   return `move ${from} to place ${toPath.map((place) => place + 1).join(' > ')}`;
 }
 
+/** What an insert or a replace writes: its source, or a copy of the element it names. */
+const given = (op: Extract<EditOp, { op: 'insertElement' | 'replaceElement' }>): string =>
+  op.of === undefined ? (op.source ?? '').slice(0, 200) : `a copy of the element ${op.of}`;
+
 /** Text refusals the hint above Ask Claude words itself; every other one has the general hint. */
 const TEXT_REASONS: ReadonlySet<AskSubject['reason']> = new Set<AskSubject['reason']>([
   'computed',
@@ -167,7 +171,7 @@ export function opWords(op: EditOp): string {
     case 'moveElement':
       return `move the element ${op.place} ${op.anchor}`;
     case 'insertElement':
-      return `insert ${op.source.slice(0, 200)} ${op.place} ${op.anchor}`;
+      return `insert ${given(op)} ${op.place} ${op.anchor}`;
     case 'removeElement':
       return 'delete the element';
     case 'wrapElements':
@@ -177,7 +181,7 @@ export function opWords(op: EditOp): string {
     case 'replaceTag':
       return `replace the element with a ${op.tag}`;
     case 'replaceElement':
-      return `replace the element with ${op.source.slice(0, 200)}`;
+      return `replace the element with ${given(op)}`;
     case 'resetElement':
       return 'put the element back as it was when the session started';
     case 'moveSection':

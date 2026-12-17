@@ -17,6 +17,7 @@ import {
   TEXT_MAX,
 } from '../../domain/scan/scan-facts.ts';
 import type { Scan, ScanReport } from '../../ports/browser.ts';
+import { STILL } from '../browser/still.ts';
 import { type CutBox, cutIn, firstLine, inBlankPage } from '../images/playwright-images.ts';
 import {
   NO_REACH,
@@ -170,6 +171,7 @@ async function scanIn(
     fullPage: true,
     clip: { x: 0, y: 0, ...shotSize },
     animations: 'disabled',
+    style: STILL,
   });
   const boxes = chosen.map(({ rect }): CutBox => [...rect, 1]);
   const cuts =

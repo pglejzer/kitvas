@@ -274,6 +274,62 @@ test('an element is written only when its name resolves: an import, the kit, a d
   assert.equal(restoreReads(made.source, made.replaced), LEAF);
 });
 
+/** What the page drew for an icon: a drawing with one shape. */
+const GLYPH: ReadValue = {
+  element: 'svg',
+  props: { viewBox: '0 0 8 8' },
+  children: [{ element: 'path', props: { d: 'M1 1h6' }, children: [] }],
+};
+const GLYPH_CODE = '<svg viewBox="0 0 8 8">{<path d="M1 1h6" />}</svg>';
+
+// Failed while an element whose name the place cannot bind was always written as `null`, though
+// the page drew it.
+test('an element whose name cannot come is written as what the page drew for it, and recorded without it', () => {
+  const icon = (name: string): ReadValue => ({
+    element: name,
+    props: {},
+    children: [],
+    drawn: GLYPH,
+  });
+  const made = (value: ReadValue) => literal(TREE, LEAF, [{ at: CARD_AT, slot: 'icon', value }]);
+  const written = (code: string): string =>
+    `<Card icon=${code} aside={null} look={null} onPick={null}><Text>{null}</Text></Card>`;
+  const ghost = made(icon('Ghost'));
+  assert.equal(ghost.source, written(`{${GLYPH_CODE}}`));
+  // The record holds what was written, never `drawn`, so Put back finds it as written.
+  assert.deepEqual(ghost.replaced.find((one) => one.slot === 'icon')?.value, GLYPH);
+  assert.equal(restoreReads(ghost.source, ghost.replaced), LEAF);
+  // A name the file binds is written by its name, and what was drawn is dropped.
+  const dot = made(icon('Dot'));
+  assert.equal(dot.source, written('{<Dot />}'));
+  assert.deepEqual(dot.replaced.find((one) => one.slot === 'icon')?.value, {
+    element: 'Dot',
+    props: {},
+    children: [],
+  });
+  // Inside an element that comes, as anywhere.
+  const nested = made({ element: 'b', props: {}, children: [icon('Ghost'), 'kept'] });
+  assert.equal(nested.source, written(`{<b>{${GLYPH_CODE}}{"kept"}</b>}`));
+  assert.equal(restoreReads(nested.source, nested.replaced), LEAF);
+});
+
+test('what was drawn is a value of its own, with no `drawn` in it', () => {
+  const named = { element: 'Ghost', props: {}, children: [] };
+  assert.equal(isReadValue({ ...named, drawn: GLYPH }), true);
+  assert.equal(isReadValue({ ...named, drawn: { ...named, drawn: GLYPH } }), false);
+  assert.equal(isReadValue({ ...named, drawn: () => null }), false);
+  assert.equal(isReadValue({ ...named, drawn: undefined }), false);
+  assert.equal(isReadValue({ ...named, extra: GLYPH }), false);
+  // Its parts are its own: an element at the bound of parts still reads with what it drew.
+  const full = {
+    element: 'Row',
+    props: {},
+    children: Array.from({ length: 59 }, () => 'x'),
+    drawn: GLYPH,
+  };
+  assert.equal(isReadValue(full), true);
+});
+
 /** `element` put in the row in place of its badge, with the reads at its `<`. */
 function inRow(element: string, values: { slot: string | number; value: ReadValue }[]) {
   const text = ROW.replace(ROW_BADGE, () => element);

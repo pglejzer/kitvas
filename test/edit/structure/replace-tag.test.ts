@@ -45,10 +45,15 @@ test('an enum value the new component lacks is dropped, and an empty tag stays s
 });
 
 test('an enum expression stays only when every value the old prop has fits the new one', () => {
-  // Button's size is sm, md or lg, all Text sizes; its tone may be neutral, which Text lacks.
-  assert.deepEqual(replace('<Button size={size} tone={tone}>Go</Button>', 'Button', 'Text'), {
+  // Textarea's size is sm, md or lg, all Text sizes.
+  assert.deepEqual(replace('<Textarea size={size}></Textarea>', 'Textarea', 'Text'), {
     open: '<Text size={size}>',
-    dropped: ['tone'],
+    dropped: [],
+  });
+  // Button's size may be touch and its tone neutral, which Text lacks.
+  assert.deepEqual(replace('<Button size={size} tone={tone}>Go</Button>', 'Button', 'Text'), {
+    open: '<Text>',
+    dropped: ['size', 'tone'],
   });
 });
 

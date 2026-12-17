@@ -9,7 +9,6 @@ import {
   outOps,
   putBackOps,
   readsUnder,
-  sourcesOf,
   thingsOut,
 } from '../../../../../client/studio/edit/board/across.ts';
 import type { EditorState } from '../../../../../client/studio/edit/store.ts';
@@ -140,7 +139,7 @@ test('a part of a table goes out as a thing like any other', () => {
   });
   assert.deepEqual(cell?.home, { anchor: `${CELL}.2`, place: 'before' });
   const cut: Thing = { ...thing, name: 'Td1' };
-  assert.deepEqual(outOps([CELL], [cut], false, new Map(), undefined), [
+  assert.deepEqual(outOps([CELL], [cut], false, undefined), [
     { op: 'addThing', name: 'Td1', x: 10, y: 20, box: 320, card: 1280 },
     { op: 'moveElement', id: CELL, anchor: 'board/Td1:div', place: 'first' },
   ]);
@@ -213,71 +212,50 @@ test('carriedAs: an element in no list, or with no copy named, moves', () => {
 
 test('outOps: a move adds the thing with its home and moves the element in, a copy inserts it', () => {
   const home = { anchor: `${ROOT}/h1`, place: 'after' } as const;
-  const moved = outOps([`${ROOT}/p`], [{ ...thing, home }], false, new Map(), undefined);
+  const moved = outOps([`${ROOT}/p`], [{ ...thing, home }], false, undefined);
   assert.deepEqual(moved, [
     { op: 'addThing', name: 'Button1', x: 10, y: 20, box: 320, card: 1280, home },
     { op: 'moveElement', id: `${ROOT}/p`, anchor: 'board/Button1:div', place: 'first' },
   ]);
-  const sources = new Map([
-    [`${ROOT}/p`, { source: '<p>Hi</p>', file: 'src/tsx/sections/Hero.tsx' }],
-  ]);
-  assert.deepEqual(outOps([`${ROOT}/p`], [thing], true, sources, undefined), [
+  // Failed while a copy carried its element's code, which the page read first: the server reads
+  // the element it names, of any length.
+  assert.deepEqual(outOps([`${ROOT}/p`], [thing], true, undefined), [
     { op: 'addThing', name: 'Button1', x: 10, y: 20, box: 320, card: 1280 },
-    {
-      op: 'insertElement',
-      anchor: 'board/Button1:div',
-      place: 'first',
-      source: '<p>Hi</p>',
-      from: 'src/tsx/sections/Hero.tsx',
-    },
+    { op: 'insertElement', anchor: 'board/Button1:div', place: 'first', of: `${ROOT}/p` },
   ]);
-  // A copy with no source is left out.
-  assert.deepEqual(outOps([`${ROOT}/p`], [thing], true, new Map(), undefined), []);
 });
 
 test('outOps: one copy of a list goes with its path, moved or copied', () => {
   const home = { anchor: LINK, place: 'after' as const, path: [2] };
   const link: Thing = { ...thing, name: 'Link1', home };
   const anchor = 'board/Link1:div';
-  assert.deepEqual(outOps([LINK], [link], false, new Map(), [2]), [
+  assert.deepEqual(outOps([LINK], [link], false, [2]), [
     { op: 'addThing', name: 'Link1', x: 10, y: 20, box: 320, card: 1280, home },
     { op: 'moveElement', id: LINK, anchor, place: 'first', path: [2] },
   ]);
-  const file = 'src/tsx/sections/Nav.tsx';
-  const sources = new Map([[LINK, { source: '<Link href={item.href} />', file }]]);
-  const [, insert] = outOps([LINK], [{ ...thing, name: 'Link1' }], true, sources, [2]);
-  assert.deepEqual(insert, {
-    op: 'insertElement',
-    anchor,
-    place: 'first',
-    source: '<Link href={item.href} />',
-    from: file,
-    path: [2],
-  });
+  const [, insert] = outOps([LINK], [{ ...thing, name: 'Link1' }], true, [2]);
+  assert.deepEqual(insert, { op: 'insertElement', anchor, place: 'first', of: LINK, path: [2] });
 });
 
 test('outOps: a copy with values of its own goes detached from its original; without, as before', () => {
-  const file = 'src/tsx/sections/roster/RosterRow.tsx';
   const badge = 'sections/roster/RosterRow:li/Badge';
-  const sources = new Map([[badge, { source: '<Badge text={label} />', file }]]);
   const reads = [{ id: badge, slot: 'text', value: 'Ada' }];
   const things = [{ ...thing, name: 'Badge1' }];
   const kept = new Map([[badge, { detached: reads, around: [] }]]);
-  const [, insert] = outOps([badge], things, true, sources, undefined, kept);
+  const [, insert] = outOps([badge], things, true, undefined, kept);
   assert.deepEqual(insert, {
     op: 'insertElement',
     anchor: 'board/Badge1:div',
     place: 'first',
-    source: '<Badge text={label} />',
-    from: file,
-    detached: { of: badge, reads },
+    of: badge,
+    detached: { reads },
   });
-  const plain = outOps([badge], things, true, sources, undefined);
-  assert.deepEqual(outOps([badge], things, true, sources, undefined, new Map()), plain);
+  const plain = outOps([badge], things, true, undefined);
+  assert.deepEqual(outOps([badge], things, true, undefined, new Map()), plain);
   assert.ok(plain.every((op) => !('detached' in op) && !('around' in op)));
   // A move is a move, whatever its own values were.
-  const moved = outOps([badge], things, false, new Map(), undefined, kept);
-  assert.deepEqual(moved, outOps([badge], things, false, new Map(), undefined));
+  const moved = outOps([badge], things, false, undefined, kept);
+  assert.deepEqual(moved, outOps([badge], things, false, undefined));
 });
 
 test('a fixed element is sent as a copy that keeps its origin', () => {
@@ -286,28 +264,25 @@ test('a fixed element is sent as a copy that keeps its origin', () => {
     ...structure,
     elements: [...structure.elements, entry(b, ROOT, { movable: 'in-expression' })],
   } as unknown as Structure;
-  const sources = new Map([[b, { source: '<b>Hi</b>', file: 'src/tsx/sections/Hero.tsx' }]]);
   const reads = readsUnder([b], [], stuck);
   assert.deepEqual([...reads], [[b, { detached: [], around: [] }]]);
-  const [, insert] = outOps([b], [thing], true, sources, undefined, reads);
+  const [, insert] = outOps([b], [thing], true, undefined, reads);
   assert.deepEqual(insert, {
     op: 'insertElement',
     anchor: 'board/Button1:div',
     place: 'first',
-    source: '<b>Hi</b>',
-    from: 'src/tsx/sections/Hero.tsx',
-    detached: { of: b, reads: [] },
+    of: b,
+    detached: { reads: [] },
   });
 });
 
 test('an element that can move, with no reads, stays a plain copy', () => {
   const p = `${ROOT}/p`;
-  const sources = new Map([[p, { source: '<p>Hi</p>', file: 'src/tsx/sections/Hero.tsx' }]]);
   const reads = readsUnder([p], [], structure);
   assert.deepEqual([...reads], [[p, { around: [] }]]);
   assert.deepEqual(
-    outOps([p], [thing], true, sources, undefined, reads),
-    outOps([p], [thing], true, sources, undefined),
+    outOps([p], [thing], true, undefined, reads),
+    outOps([p], [thing], true, undefined),
   );
 });
 
@@ -329,18 +304,15 @@ test("reads of ancestors go to around, the subtree's to detached", () => {
   const own = [{ id: a, slot: 'href', value: '/a' }];
   assert.deepEqual([...under], [[a, { detached: own, around }]]);
   const anchor = 'board/Button1:div';
-  const [, moved] = outOps([a], [thing], false, new Map(), undefined, under);
+  const [, moved] = outOps([a], [thing], false, undefined, under);
   assert.deepEqual(moved, { op: 'moveElement', id: a, anchor, place: 'first', around });
-  const file = 'src/tsx/sections/Hero.tsx';
-  const sources = new Map([[a, { source: '<a href={href} />', file }]]);
-  const [, copied] = outOps([a], [thing], true, sources, undefined, under);
+  const [, copied] = outOps([a], [thing], true, undefined, under);
   assert.deepEqual(copied, {
     op: 'insertElement',
     anchor,
     place: 'first',
-    source: '<a href={href} />',
-    from: file,
-    detached: { of: a, reads: own },
+    of: a,
+    detached: { reads: own },
     around,
   });
 });
@@ -397,16 +369,6 @@ test('inOps: a move takes the thing away when its elements were every child of i
     { op: 'moveElement', id: 'board/Pair:div/a', anchor: 'board/Pair:div/p', place: 'after' },
     { op: 'removeThing', name: 'Pair' },
   ]);
-});
-
-test('sourcesOf keeps the code and the file of each element the server answered', () => {
-  const file = 'src/tsx/sections/Hero.tsx';
-  const body = { id: `${ROOT}/p`, file, hash: 'a'.repeat(16), source: '<p/>' };
-  const sources = sourcesOf([
-    { ok: true, status: 200, body },
-    { ok: false, status: 404, code: 'EDIT_NOT_FOUND' },
-  ]);
-  assert.deepEqual([...sources], [[`${ROOT}/p`, { source: '<p/>', file }]]);
 });
 
 test('putBackOps is null with no home and when the anchor is gone', () => {

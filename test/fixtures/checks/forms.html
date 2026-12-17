@@ -22,6 +22,9 @@
           <!-- The format it shows is the one its pattern takes. -->
           <label for="start">Start date</label>
           <input id="start" name="start" type="text" placeholder="mm/dd/yyyy" pattern="\d{1,2}/\d{1,2}/\d{4}" data-ks="sections/Register:main/register/start" />
+          <!-- It shows a month by its name, which no digits can stand for. -->
+          <label for="arrival">Arrival</label>
+          <input id="arrival" name="arrival" type="text" placeholder="d mmm yyyy" pattern="\d{1,2} [A-Z][a-z]{2} \d{4}" data-ks="sections/Register:main/register/arrival" />
           <!-- A pattern with no format shown: nothing says what a person would type. -->
           <label for="currency">Currency code</label>
           <input id="currency" name="currency" type="text" pattern="[A-Z]{3}" data-ks="sections/Register:main/register/currency" />

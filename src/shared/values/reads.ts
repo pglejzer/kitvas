@@ -7,7 +7,9 @@ import { isRecord } from './guards.ts';
 
 /**
  * A value a drawn copy had, as it can be written back as code: a plain value, a list, a plain
- * object (`fields`), or an element by the name of its type with its props and its children.
+ * object (`fields`), or an element by the name of its type with its props and its children, and
+ * what the page drew for it (`drawn`: its tags and texts, with no `drawn` of their own), which is
+ * written where that name cannot come.
  */
 export type ReadValue =
   | string
@@ -16,7 +18,12 @@ export type ReadValue =
   | null
   | ReadValue[]
   | { fields: { [name: string]: ReadValue } }
-  | { element: string; props: { [name: string]: ReadValue }; children: ReadValue[] };
+  | {
+      element: string;
+      props: { [name: string]: ReadValue };
+      children: ReadValue[];
+      drawn?: ReadValue;
+    };
 
 /** One value of one drawn copy: `slot` names a prop, or is a child's index among its children. */
 export type CopyRead = { id: string; slot: string | number; value: ReadValue };
@@ -42,23 +49,29 @@ export type RowEvidence = { key: string; read: string[]; caller: string };
 export const MAX_READS = 400;
 
 /**
- * The longest expression a detached copy remembers: as long as the source an op carries
- * (`MAX_SOURCE`), since a recorded expression is a part of one, and the records of one copy are
- * disjoint parts of it, so this bounds their count too.
+ * The longest expression a detached copy remembers: as long as a file the editor writes
+ * (`MAX_FILE`), since a recorded expression is a part of the copied element, which the server
+ * reads from such a file, of any length.
  */
-export const MAX_EXPRESSION = 20_000;
+export const MAX_EXPRESSION = 200_000;
+
+/** At most this many literals one detached copy records. */
+export const MAX_RECORDS = 20_000;
 
 /**
  * The characters of all the strings one carry reads, together: a read becomes code in the thing's
- * source, so as much as that source may hold. A string longer than what is left is not read: it
- * is left out, so a place that needs it is written as `null`.
+ * source. A string longer than what is left is not read: it is left out, so a place that needs it
+ * is written as `null`.
  */
-export const MAX_READ_TEXT = MAX_EXPRESSION;
+export const MAX_READ_TEXT = 20_000;
 
 /** A list, an object or an element may stand at most this deep inside one value. */
 export const MAX_READ_DEPTH = 4;
 
-/** At most this many parts in one value: itself and every value inside it. */
+/**
+ * At most this many parts in one value: itself and every value inside it. What was drawn for an
+ * element (`drawn`) is a value of its own, with bounds of its own, and no part of its element's.
+ */
 export const MAX_READ_PARTS = 60;
 
 /** The highest index of a child a read may name. */
@@ -80,8 +93,9 @@ export const READ_SEGMENT = /^[A-Za-z_$][\w$]{0,63}$/;
 export const MAX_READ_SEGMENTS = 4;
 
 /**
- * The characters of the strings the values of `reads` hold, at any depth: what counts against
- * `MAX_READ_TEXT`. It uses nothing outside itself, so the carry sweep hands it to a browser.
+ * The characters of the strings the values of `reads` hold, at any depth, but for what was drawn
+ * for an element (`drawn`, a value with bounds of its own): what counts against `MAX_READ_TEXT`.
+ * It uses nothing outside itself, so the carry sweep hands it to a browser.
  */
 export function readText(reads: readonly { value: ReadValue }[]): number {
   const of = (value: ReadValue): number => {
@@ -98,6 +112,11 @@ export function readText(reads: readonly { value: ReadValue }[]): number {
 
 /** Whether `value` is a read value within every bound, with nothing else in it. */
 export function isReadValue(value: unknown): value is ReadValue {
+  return fitsBounds(value, true);
+}
+
+/** `isReadValue`; `drawable`: an element in it may carry a `drawn` that carries none. */
+function fitsBounds(value: unknown, drawable: boolean): boolean {
   let parts = 0;
   /** `one`, which stands `depth` deep. */
   function fits(one: unknown, depth: number): boolean {
@@ -115,9 +134,10 @@ export function isReadValue(value: unknown): value is ReadValue {
     if (!isRecord(one)) return listed(one);
     const keys = Object.keys(one).length;
     if ('fields' in one) return keys === 1 && named(one.fields);
-    const { element, props, children } = one;
+    const { element, props, children, drawn } = one;
+    const drew = keys === 4 && drawable && 'drawn' in one && fitsBounds(drawn, false);
     return (
-      keys === 3 &&
+      (keys === 3 || drew) &&
       typeof element === 'string' &&
       READ_SEGMENT.test(element) &&
       named(props) &&

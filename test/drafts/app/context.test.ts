@@ -26,6 +26,7 @@ test('gives one section everything it needs and nothing else', () => {
     component: 'OrderSummary',
     purpose: 'List what the user pays for.',
     components: ['Button', 'Icon'],
+    details: '',
   });
   assert.deepEqual(context.outline, [
     { id: 'hero', purpose: 'Say what the shop sells.' },
@@ -51,6 +52,28 @@ test('gives one section everything it needs and nothing else', () => {
     tsx: join(src, 'tsx', 'sections', 'OrderSummary.tsx'),
     scss: join(src, 'scss', 'sections', 'order-summary.scss'),
   });
+});
+
+test('the text under a purpose is in its section context and not in the outline', () => {
+  const { store } = shopDraft();
+  store.writeText(
+    'shop',
+    'v1/md/layout.md',
+    [
+      '# Layout: Shop',
+      '## hero',
+      'Purpose: Say what the shop sells.',
+      '- the headline is the largest text',
+      'Components: Button',
+      '## order-summary',
+      'Purpose: List what the user pays for.',
+      'Components: Button',
+    ].join('\n'),
+  );
+  const hero = sectionContext(store, kits, 'shop', 'hero', NO_FILES);
+  assert.equal(hero.section.details, '- the headline is the largest text');
+  assert.equal(JSON.stringify(hero.outline).includes('largest'), false);
+  assert.equal(sectionContext(store, kits, 'shop', 'order-summary', NO_FILES).section.details, '');
 });
 
 test('the options of the version are in the context', () => {
@@ -239,6 +262,21 @@ test('a section lists only its own kit components', () => {
     context.kit.components.map((component) => component.name),
     ['Button'],
   );
+});
+
+test('a kit component the shared part names in backticks joins the entries, not the section line', () => {
+  const { store } = shopDraft();
+  store.writeText(
+    'shop',
+    'v1/md/layout.md',
+    `${GOOD_LAYOUT}\n## shared\nShow each section on an \`Icon\`-led row.\n`,
+  );
+  const context = sectionContext(store, kits, 'shop', 'hero', NO_FILES);
+  assert.deepEqual(
+    context.kit.components.map((component) => component.name),
+    ['Button', 'Icon'],
+  );
+  assert.deepEqual(context.section.components, ['Button']);
 });
 
 test('a Tailwind kit says so and names the theme variables its tokens map onto', () => {

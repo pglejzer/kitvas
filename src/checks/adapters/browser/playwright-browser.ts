@@ -3,30 +3,20 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import {
-  CLASS_PROBE,
   KitvasError,
   loadDep,
   OPTION_PARAM,
   pageAddress,
   resolveDep,
-  THEME_OPTION,
 } from '../../../shared/index.ts';
 import {
   AXE_TAGS,
   type AxeViolation,
   CARD_PICTURE,
-  consoleText,
-  formatConsole,
   type PageReport,
 } from '../../domain/page/page.ts';
 import type { UsageRecord } from '../../domain/page/usage.ts';
-import type {
-  Browser,
-  BrowserSession,
-  Inspect,
-  InspectReport,
-  Visit,
-} from '../../ports/browser.ts';
+import type { Browser, BrowserSession, Visit } from '../../ports/browser.ts';
 import { boardSubject, craftPass } from '../craft/playwright-craft.ts';
 import { followAnchors } from '../facts/playwright-anchors.ts';
 import { measureFacts } from '../facts/playwright-facts.ts';
@@ -40,17 +30,17 @@ import { measurePage } from '../layers/playwright-measure.ts';
 import { runScript } from '../reference/playwright-run.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
+import { consoleLine } from './console-line.ts';
 import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
-import { drawnFonts } from './font-draws.ts';
+import { keepPages } from './kept-pages.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
-import { watchBase } from './playwright-base.ts';
-import { readVars } from './playwright-vars.ts';
+import { inspectPage } from './playwright-inspect.ts';
+import { prepare } from './prepare.ts';
 import { finishEntrances, loadLazy, settle } from './settle.ts';
 import { takeShot } from './tall-shot.ts';
 
 type Playwright = typeof import('playwright-core');
 type PlaywrightBrowser = import('playwright-core').Browser;
-type ConsoleMessage = import('playwright-core').ConsoleMessage;
 
 export type PlaywrightOptions = {
   roots: string[];
@@ -175,53 +165,6 @@ function hasContent(): boolean {
   return (document.getElementById('root')?.childElementCount ?? 0) > 0;
 }
 
-/** Runs in the page: the element ids on it, each once. */
-function readMarks(): string[] {
-  const marks = Array.from(document.querySelectorAll('[data-ks]'), (element) =>
-    element.getAttribute('data-ks'),
-  );
-  return [...new Set(marks.filter((mark) => mark !== null))];
-}
-
-/** Runs in the page: the asked classes some element of the page has. */
-function readClasses(names: string[]): string[] {
-  return names.filter((name) => document.getElementsByClassName(name).length > 0);
-}
-
-/** Runs in the page: the mark `client/frame/page/example.ts` leaves after rendering an example. */
-function readExampleMark(): 'shown' | 'failed' | null {
-  const mark = document.documentElement.dataset.example;
-  return mark === 'shown' || mark === 'failed' ? mark : null;
-}
-
-/** Runs in the page: one console argument as text. */
-function argumentText(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (value instanceof Error) return String(value);
-  try {
-    return JSON.stringify(value) ?? String(value);
-  } catch {
-    return String(value);
-  }
-}
-
-/**
- * A console message as a person reads it. One written as a format string (`%s`, `%d`, `%i`, `%f`,
- * `%o`, `%O`, `%c`) is filled in from its arguments, because the browser's text keeps the format
- * string whole.
- */
-async function consoleLine(message: ConsoleMessage): Promise<string> {
-  const text = message.text();
-  if (!/%[sdifoOc]/.test(text)) return consoleText(text);
-  try {
-    const values = await Promise.all(message.args().map((arg) => arg.evaluate(argumentText)));
-    const [first, ...rest] = values;
-    return first === undefined ? consoleText(text) : consoleText(formatConsole(first, rest));
-  } catch {
-    return consoleText(text);
-  }
-}
-
 /**
  * The start page's picture: the top of the page at half size as WebP, through the protocol because
  * `page.screenshot` writes only PNG or JPEG at full size. A failure writes nothing.
@@ -257,6 +200,9 @@ function createSession(
   browser: PlaywrightBrowser,
   axeSource: string,
 ): BrowserSession {
+  // Kept for `inspect` and `measure`; a visit keeps none, so a late request of one draft is never
+  // reported in the next one's report.
+  const kept = keepPages();
   return {
     name,
     async visit({
@@ -292,6 +238,7 @@ function createSession(
       // Messages are written one after another, in the order they came, once their text is read.
       let written: Promise<void> = Promise.resolve();
       try {
+        await prepare(context);
         await answerFromDisk(context, buildOf(file));
         const page = await context.newPage();
         page.setDefaultTimeout(PAGE_TIMEOUT_MS);
@@ -372,78 +319,13 @@ function createSession(
         await context.close();
       }
     },
-    async inspect(input: Inspect): Promise<InspectReport> {
-      const { page: file, search, theme, width, height, vars, fonts, classes } = input;
-      const context = await browser.newContext({
-        viewport: { width, height },
-        deviceScaleFactor: 1,
-      });
-      const report: InspectReport = {
-        example: null,
-        errors: [],
-        failed: [],
-        marks: [],
-        classes: [],
-        vars: Object.fromEntries(vars.map((name) => [name, ''])),
-        colors: Object.fromEntries(vars.map((name) => [name, null])),
-        lengths: Object.fromEntries(vars.map((name) => [name, null])),
-        shadows: Object.fromEntries(vars.map((name) => [name, null])),
-        easings: Object.fromEntries(vars.map((name) => [name, null])),
-        base: { margin: true, font: true },
-        fonts: {},
-      };
-      let written: Promise<void> = Promise.resolve();
-      try {
-        await answerFromDisk(context, buildOf(file));
-        const page = await context.newPage();
-        page.setDefaultTimeout(PAGE_TIMEOUT_MS);
-        page.on('console', (message) => {
-          if (message.type() === 'error') {
-            written = written.then(async () => {
-              report.errors.push(await consoleLine(message));
-            });
-          }
-        });
-        page.on('pageerror', (error) => report.errors.push(error.message));
-        page.on('requestfailed', (request) => {
-          report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
-        });
-        onMissing(page, (url, reason) => report.failed.push(`${url} (${reason})`));
-        const readBase = await watchBase(page);
-
-        // A theme of the kit, as a draft's address names it (ADR 0114).
-        const themed =
-          theme === undefined
-            ? ''
-            : `${search === '' ? '?' : '&'}${OPTION_PARAM}${THEME_OPTION}=${encodeURIComponent(theme)}`;
-        // The class probe, when classes are asked about.
-        const probed =
-          classes === undefined ? '' : `${search + themed === '' ? '?' : '&'}${CLASS_PROBE}`;
-        try {
-          await openPage(page, `${pageAddress(file)}${search}${themed}${probed}`);
-        } catch (cause) {
-          report.errors.push(cause instanceof Error ? cause.message : String(cause));
-          return report;
-        }
-        await page.evaluate(settle);
-        report.example = await page.evaluate(readExampleMark);
-        report.marks = await page.evaluate(readMarks);
-        if (classes !== undefined) report.classes = await page.evaluate(readClasses, classes);
-        if (vars.length > 0) Object.assign(report, await page.evaluate(readVars, vars));
-        report.base = await readBase();
-        if (fonts.length > 0) report.fonts = await drawnFonts(page, fonts);
-        return report;
-      } finally {
-        await written;
-        await context.close();
-      }
-    },
+    inspect: (input) => inspectPage(browser, kept, input),
     scan: (input) => scanPage(browser, input),
     survey: (input) => surveyPage(browser, input),
     crop: (inputs) => cropImages(browser, inputs),
     capture: (input) => captureExample(browser, input),
     layers: (visit) => walkLayers(browser, visit),
-    measure: (input) => measurePage(browser, input),
+    measure: (input) => measurePage(browser, kept, input),
     match: (input) => matchRendered(browser, input),
     shoot: (input) => shootExamples(browser, input),
     run: (input) => runScript(browser, input),

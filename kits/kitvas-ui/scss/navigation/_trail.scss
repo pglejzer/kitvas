@@ -24,6 +24,16 @@
     min-width: 0;
   }
 
+  button#{&}__link,
+  button#{&}__current {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    cursor: pointer;
+  }
+
   &__link {
     color: var(--kit-color-ink);
     text-decoration: underline;

@@ -32,10 +32,12 @@ const structureOf = (...ids: string[]): Structure =>
     sections: [],
   }) as unknown as Structure;
 
-test('Put back writes the source over the original with its literals restored, and removes the thing', () => {
-  const source = '<Badge size={24}>Lead</Badge>';
-  assert.deepEqual(putBackOrigin(copied, source), [
-    { op: 'replaceElement', id: ORIGINAL, source, restore: reads },
+// Failed while Put back sent the thing's element's code, read first and at most 20 000 characters:
+// the server reads the element it names, of any length.
+test("Put back writes the thing's element over the original with its literals restored, and removes the thing", () => {
+  const element = 'board/Badge1:div/Badge';
+  assert.deepEqual(putBackOrigin(copied, element), [
+    { op: 'replaceElement', id: ORIGINAL, of: element, restore: reads },
     { op: 'removeThing', name: 'Badge1' },
   ]);
 });

@@ -15,7 +15,6 @@ import type { Canvas } from './canvas.ts';
 import type { CardSource } from './card-list.ts';
 import { FIRST_AMOUNT, mountOverlayControls, type OverlayMode } from './overlay-controls.ts';
 import { widthCards } from './together.ts';
-import type { View } from './views.ts';
 import type { Box } from './zoom.ts';
 
 /** The figure, where it lies now (`from`) and the box it is laid over (`to`), in world pixels. */
@@ -38,6 +37,20 @@ function boxIn(world: HTMLElement, element: Element): Box {
     y: (rect.top - origin.top) / scale,
     width: rect.width / scale,
     height: rect.height / scale,
+  };
+}
+
+/** Scrolls the pane so the card's centre is in its middle, giving the sizer the room it needs; returns the way back. */
+function centreCard(scroll: HTMLElement, sizer: HTMLElement, card: Element): () => void {
+  const left = scroll.scrollLeft;
+  const pane = scroll.getBoundingClientRect();
+  const rect = card.getBoundingClientRect();
+  const to = Math.max(0, left + rect.left + rect.width / 2 - pane.left - scroll.clientWidth / 2);
+  sizer.style.minWidth = `${to + scroll.clientWidth}px`;
+  scroll.scrollLeft = to;
+  return () => {
+    sizer.style.minWidth = '';
+    scroll.scrollLeft = left;
   };
 }
 
@@ -210,18 +223,20 @@ function run(
 }
 
 /**
- * A compare page: the compared card over the current one, which the canvas centres at the zoom the
- * person has while it is laid, and shows the view from before once it is not. Nothing without
- * compare's controls.
+ * A compare page: the compared card over the current one. While it is laid, the pane is scrolled
+ * sideways so the current card's centre is in its middle, and the sizer gets the room that needs;
+ * once it is not, the room goes and the scroll is what it was. Nothing without compare's controls.
  */
-export function mountCompare(main: HTMLElement, canvas?: Canvas): void {
+export function mountCompare(main: HTMLElement): void {
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
+  const scroll = main.querySelector<HTMLElement>('[data-canvas="scroll"]');
+  const sizer = main.querySelector<HTMLElement>('[data-canvas="sizer"]');
   const host = main.querySelector<HTMLElement>('[data-overlay-controls]');
   const before = main.querySelector<HTMLElement>('[data-card="before"]');
   const older = before?.querySelector('.card-frame');
   const newer = main.querySelector('[data-card="current"] .card-frame');
-  if (!world || !host || !before || !older || !newer) return;
-  let rest: View | undefined;
+  if (!world || !scroll || !sizer || !host || !before || !older || !newer) return;
+  let back: (() => void) | undefined;
   const overlay = run(
     host,
     world,
@@ -229,14 +244,11 @@ export function mountCompare(main: HTMLElement, canvas?: Canvas): void {
     () => ({ from: boxIn(world, older), to: boxIn(world, newer) }),
     undefined,
     (on) => {
-      if (!canvas) return;
-      if (!on) {
-        if (rest) canvas.go(rest);
-        return;
+      if (on) back = centreCard(scroll, sizer, newer);
+      else {
+        back?.();
+        back = undefined;
       }
-      rest = canvas.view();
-      const card = boxIn(world, newer);
-      canvas.go({ x: card.x + card.width / 2, y: card.y + card.height / 2, zoom: rest.zoom });
     },
   );
   // Another width resizes both cards: the older one is laid on the newer one again.

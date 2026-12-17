@@ -2,8 +2,8 @@
 type: tool_used
 tool: Agent
 input_match: 'sketcher'
-min: 1
-max: 2
+min: 2
+max: 4
 ---
 
-One `kitvas:sketcher` writes all three sketches; a second start is allowed for a missing sketch.
+One `kitvas:sketcher` draws the rough shapes and one writes the three sketches; each may be started once more.

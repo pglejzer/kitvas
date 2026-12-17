@@ -34,6 +34,49 @@
   &--good {
     --_fill: var(--kit-color-good-soft);
   }
+
+  &--accent {
+    --_fill: var(--kit-color-accent-soft);
+  }
+
+  &--quiet {
+    --_fill: transparent;
+
+    border: 1px solid var(--kit-color-line);
+  }
+
+  // A label that is not a state: the quiet fill and a dot of a swatch colour before the text.
+  &--copper,
+  &--coral,
+  &--rose,
+  &--teal {
+    gap: var(--kit-space-4);
+
+    &::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      flex: none;
+      border-radius: var(--kit-radius-full);
+      background: var(--_tone);
+    }
+  }
+
+  &--copper {
+    --_tone: var(--kit-color-swatch-copper);
+  }
+
+  &--coral {
+    --_tone: var(--kit-color-swatch-coral);
+  }
+
+  &--rose {
+    --_tone: var(--kit-color-swatch-rose);
+  }
+
+  &--teal {
+    --_tone: var(--kit-color-swatch-teal);
+  }
 }
 
 .kit-chip {

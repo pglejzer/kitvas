@@ -23,7 +23,7 @@ import { thingWith } from '../carry/sections.ts';
 const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
 after(() => compiler.dispose());
 
-const BASE = { id: 'kitvas-ui', version: '1.4.0', hash: 'b'.repeat(64) };
+const BASE = { id: 'kitvas-ui', version: '1.5.0', hash: 'b'.repeat(64) };
 const LATER = new Date('2026-11-28T09:00:00.000Z');
 const BOARD = 'board/things.json';
 
@@ -179,6 +179,25 @@ const ROLL = [
   '',
 ].join('\n');
 
+const STOCK_FILE = 'src/tsx/sections/Stock.tsx';
+/** A list of 800 rows: its code is longer than the source an op may carry. */
+const STOCK_ROWS = Array.from(
+  { length: 800 },
+  (_, at) => `        <li className="stock__row">Row ${at + 1}</li>`,
+).join('\n');
+const STOCK = [
+  'export function Stock() {',
+  '  return (',
+  '    <section className="stock">',
+  '      <ul className="stock__rows">',
+  STOCK_ROWS,
+  '      </ul>',
+  '    </section>',
+  '  );',
+  '}',
+  '',
+].join('\n');
+
 const FILES: Record<string, string> = {
   'md/layout.md': [
     '# Layout: Store',
@@ -203,7 +222,13 @@ const FILES: Record<string, string> = {
     'Purpose: Name who is on call.',
     'Components: Text',
     '',
+    '## stock',
+    'Purpose: List what is in stock.',
+    'Components: none',
+    '',
   ].join('\n'),
+  [STOCK_FILE]: STOCK,
+  'src/scss/sections/stock.scss': '.stock {\n  display: grid;\n}\n',
   [RACK_FILE]: RACK,
   'src/scss/sections/rack.scss': '.rack {\n  display: grid;\n}\n',
   [LEDGER_FILE]: LEDGER,
@@ -371,6 +396,63 @@ for (const one of BOUND) {
   });
 }
 
+/** A plain copy of `id` into the thing `name`, named by its id as the page sends it. */
+const copyInto = (id: string, name: string): EditOp => ({
+  op: 'insertElement',
+  anchor: `board/${name}:div`,
+  place: 'first',
+  of: id,
+});
+
+// Failed while a plain copy named no original: it went alone, a row with no table, a shape with
+// no drawing.
+for (const one of BOUND) {
+  test(`a plain copy of ${one.id} stands in its table or drawing as a move does, and the page keeps its files`, async () => {
+    const { send, read, tsx, scss } = setup(one.name);
+    const start = read();
+    const out = await send([add(one.name), copyInto(one.id, one.name)]);
+    const outside = read();
+    assert.equal(outside[tsx], thingWith(one.name, one.stood));
+    assert.equal(outside[scss], `.${one.name.toLowerCase()} {\n  ${one.rule}\n}\n`);
+    assert.equal(outside[LEDGER_FILE], LEDGER);
+    assert.equal(outside[LEDGER_SCSS], FILES[LEDGER_SCSS]);
+    const thing = thingOn(outside);
+    assert.equal(thing?.held, one.held);
+    assert.equal(thing?.origin, undefined);
+    await send(out.inverse);
+    assert.deepEqual(read(), start);
+  });
+}
+
+test('a plain copy of the root of its function goes alone', async () => {
+  const { send, read, tsx } = setup('Table1');
+  await send([add('Table1'), copyInto('sections/Ledger:table', 'Table1')]);
+  const outside = read();
+  const text = (outside[tsx] ?? '').replace(/\n\s*/g, () => '');
+  assert.ok(text.includes('<div className="table1"><table className="ledger__table">'), text);
+  assert.ok(!text.includes('<section'), text);
+  assert.equal(thingOn(outside)?.held, undefined);
+  assert.equal(outside[LEDGER_FILE], LEDGER);
+});
+
+// Failed while a copy carried its element's code, at most 20 000 characters: a longer element
+// could not be copied at all.
+test('a copy of an element longer than an op may carry is read by the server, whole, and undo gives every file back', async () => {
+  assert.ok(STOCK_ROWS.length > 20_000);
+  const { send, read, tsx } = setup('Ul2');
+  const start = read();
+  const out = await send([add('Ul2'), copyInto('sections/Stock:section/ul', 'Ul2')]);
+  const outside = read();
+  const text = outside[tsx] ?? '';
+  assert.ok(text.includes('<section className="stock"><ul className="stock__rows">'), text);
+  assert.ok(text.includes('<li className="stock__row">Row 1</li>'), text.slice(0, 400));
+  assert.ok(text.includes('<li className="stock__row">Row 800</li>'), text.slice(-400));
+  assert.equal(thingOn(outside)?.held, 'board/Ul2:div/section/ul');
+  assert.equal(outside[STOCK_FILE], STOCK);
+  await send(out.inverse);
+  assert.deepEqual(read(), start);
+});
+
 // Failed while a detached copy with no literal kept no origin, so Put back could not find it.
 test('a copy of an element that cannot move keeps its origin with no literal, stands in its parent, and Put back by origin gives the files back', async () => {
   const { send, read, tsx } = setup('Badge2');
@@ -380,9 +462,8 @@ test('a copy of an element that cannot move keeps its origin with no literal, st
     op: 'insertElement',
     anchor: 'board/Badge2:div',
     place: 'first',
-    source: FRESH,
-    from: NOTICE_FILE,
-    detached: { of, reads: [] },
+    of,
+    detached: { reads: [] },
   };
   const out = await send([add('Badge2'), copy]);
   const outside = read();
@@ -409,27 +490,24 @@ test('a copy of an element that cannot move keeps its origin with no literal, st
 // Failed while Put back gave a record back before the copy moved to the original's depth: the
 // lines of a record over several lines stood two columns deeper.
 test("a helper's root copied out, whose list of its prop spans lines, comes back by origin byte for byte", async () => {
-  const { send, read, tsx } = setup('Ul1');
+  const { send, read } = setup('Ul1');
   const start = read();
   const of = 'sections/Roll:ul';
   const copy: EditOp = {
     op: 'insertElement',
     anchor: 'board/Ul1:div',
     place: 'first',
-    source: NAMES_ROOT,
-    from: ROLL_FILE,
-    detached: { of, reads: [] },
+    of,
+    detached: { reads: [] },
   };
   await send([add('Ul1'), copy]);
   const outside = read();
   const thing = thingOn(outside);
   const record = thing?.origin?.reads.find((one) => one.expression.includes('\n'));
   assert.ok(record !== undefined, JSON.stringify(thing?.origin));
-  // Put back as the page sends it: the copy as the thing holds it, over its origin.
-  const text = outside[tsx] ?? '';
-  const source = text.slice(text.indexOf('<ul'), text.lastIndexOf('</ul>') + 5);
+  // Put back as the page sends it: the copy as the thing holds it, by its id, over its origin.
   await send([
-    { op: 'replaceElement', id: of, source, restore: thing?.origin?.reads ?? [] },
+    { op: 'replaceElement', id: of, of: 'board/Ul1:div/ul', restore: thing?.origin?.reads ?? [] },
     { op: 'removeThing', name: 'Ul1' },
   ]);
   assert.deepEqual(read(), start);
@@ -448,9 +526,8 @@ test('a fixed root holding a list in a list goes out as a copy with every list w
     op: 'insertElement',
     anchor: 'board/Section1:div',
     place: 'first',
-    source: CREW_ROOT,
-    from: CREW_FILE,
-    detached: { of, reads: [] },
+    of,
+    detached: { reads: [] },
   };
   const out = await send([add('Section1'), copy]);
   const outside = read();

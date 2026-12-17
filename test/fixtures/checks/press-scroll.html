@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Two buttons that scroll smoothly to one section far below</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; }
+      main { padding: 600px 16px 16px; }
+      button { font: inherit; margin: 4px; padding: 4px 8px; }
+      .spacer { height: 3000px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main data-ks="sections/Top:main">
+        <button id="pricing" type="button" data-ks="sections/Top:main/pricing">See pricing</button>
+        <button id="plans" type="button" data-ks="sections/Top:main/plans">Compare plans</button>
+        <div class="spacer" data-ks="sections/Top:main/spacer"></div>
+        <section id="target" data-ks="sections/Top:main/target"><h2>Plans</h2></section>
+      </main>
+    </div>
+    <script>
+      for (const id of ['pricing', 'plans']) {
+        document.getElementById(id).addEventListener('click', () => {
+          document.getElementById('target').scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -10,26 +10,13 @@
 import type { EditOp } from '../../../../src/edit/index.ts';
 import { MAX_BOX, type Thing } from '../../../../src/shared/values/board.ts';
 import type { CopyRead } from '../../../../src/shared/values/reads.ts';
-import type { Subtree } from '../../../../src/studio/api/edit/structure-schemas.ts';
 import { type Box, type Point, unionBox } from '../../canvas/zoom.ts';
-import type { Answer } from '../api.ts';
 import { isWithin } from '../layers/tree-drag.ts';
 import type { EditorState } from '../store.ts';
 import { addThingOp, freshRoot, newThing, thingChildren } from './board-ops.ts';
 
 export type Home = NonNullable<Thing['home']>;
 type Structure = NonNullable<EditorState['structure']>;
-/** An element's code and the TSX file it is in, so a copy brings its class rules along. */
-export type Source = { source: string; file: string };
-
-/** The sources `getSubtree` answered, by element id; an answer that failed is left out. */
-export function sourcesOf(answers: readonly Answer<Subtree>[]): Map<string, Source> {
-  return new Map(
-    answers.flatMap((answer): [string, Source][] =>
-      answer.ok ? [[answer.body.id, { source: answer.body.source, file: answer.body.file }]] : [],
-    ),
-  );
-}
 
 /**
  * Where `id` stands among its siblings: after the one before it, else before the one after it,
@@ -92,9 +79,9 @@ function homeAt(
 
 /**
  * Elements out of the page, `things[i]` taking `ids[i]`. A move adds the thing (it carries its
- * `home`) and moves the element into its root; a copy adds the thing and inserts the element's
- * source with the file it came from, so its class rules come along. A copy with no source is left
- * out. `path`: the copy of the one element carried (FX4), which the move or the insert names.
+ * `home`) and moves the element into its root; a copy adds the thing and inserts a copy of the
+ * element by its id (`of`), which the server reads, with its class rules and what it reads.
+ * `path`: the copy of the one element carried (FX4), which the move or the insert names.
  * `reads`: by element, the values of the copy pressed (`readsUnder`); a copy with `detached` ones
  * keeps its original (Put back writes it over it), the server writing them in as literals; those
  * of its ancestors go `around`, for the ancestors the thing stands it in.
@@ -103,7 +90,6 @@ export function outOps(
   ids: readonly string[],
   things: readonly Thing[],
   copy: boolean,
-  sources: ReadonlyMap<string, Source>,
   path: readonly number[] | undefined,
   reads?: ReadonlyMap<string, KeptReads>,
 ): EditOp[] {
@@ -120,11 +106,8 @@ export function outOps(
         { op: 'moveElement', id, anchor, place: 'first', ...named, ...around },
       ];
     }
-    const from = sources.get(id);
-    if (from === undefined) return [];
-    const { source, file } = from;
-    const detached = kept?.detached ? { detached: { of: id, reads: [...kept.detached] } } : {};
-    const put = { source, from: file, ...named, ...detached, ...around };
+    const detached = kept?.detached ? { detached: { reads: [...kept.detached] } } : {};
+    const put = { of: id, ...named, ...detached, ...around };
     return [addThingOp(thing), { op: 'insertElement', anchor, place: 'first', ...put }];
   });
 }

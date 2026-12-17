@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
+import { keepPages } from '../../../../src/checks/adapters/browser/kept-pages.ts';
 import {
   MEASURE_TIMEOUT_MS,
   measurePage,
@@ -14,17 +15,20 @@ test('a page that never answers fails its measure at the limit, and its context 
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
     let closed = 0;
-    const browser = {
-      newContext: async () => ({
-        route: async () => undefined,
-        newPage: () => new Promise(() => undefined),
-        close: async () => {
-          closed += 1;
-        },
+    const context = {
+      addInitScript: async () => undefined,
+      route: async () => undefined,
+      newPage: async () => ({
+        context: () => context,
+        setViewportSize: () => new Promise(() => undefined),
       }),
-    } as unknown as PlaywrightBrowser;
+      close: async () => {
+        closed += 1;
+      },
+    };
+    const browser = { newContext: async () => context } as unknown as PlaywrightBrowser;
     let report: unknown;
-    const measured = measurePage(browser, {
+    const measured = measurePage(browser, keepPages(), {
       page: 'C:/nowhere/index.html',
       search: '?example=Tiny.1',
       width: 1280,
@@ -34,7 +38,7 @@ test('a page that never answers fails its measure at the limit, and its context 
     }).then((answer) => {
       report = answer;
     });
-    // The context is made before the limit starts.
+    // The page opens before its measure waits for it.
     await new Promise((done) => setImmediate(done));
     mock.timers.tick(MEASURE_TIMEOUT_MS - 1);
     await new Promise((done) => setImmediate(done));

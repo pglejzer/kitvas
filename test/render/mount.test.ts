@@ -275,6 +275,13 @@ test('the page links the sheet and its scripts in their order, and escapes the t
   assert.ok(!one.includes('vendor.js'));
 });
 
+test("the page has no browser margin, and the kit's own sheet comes after that and wins", () => {
+  const html = pageHtml({ title: 'Bikes', scripts: DRAFT_SCRIPTS });
+  const reset = html.indexOf('<style>body { margin: 0; }</style>');
+  assert.ok(reset > 0);
+  assert.ok(reset < html.indexOf('<link rel="stylesheet"'));
+});
+
 test('output paths sit in folders by file type', () => {
   assert.deepEqual(buildFiles('v2'), {
     html: 'v2/build/html/index.html',

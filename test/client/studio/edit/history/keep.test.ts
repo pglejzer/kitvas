@@ -297,21 +297,32 @@ test('a kept detached copy, its Put back and a one-row class keep their fields; 
     op: 'insertElement',
     anchor: 'board/Badge1:div',
     place: 'first',
-    source: '<Badge size={24} />',
-    detached: { of: ID, reads },
+    of: ID,
+    detached: { reads },
   };
   assert.deepEqual(readGesture({ ops: [out], label: 'Take 1 out' })?.ops, [out]);
   for (const detached of [
-    { of: '', reads },
-    { of: ID },
-    { of: ID, reads: [{ id: ID, slot: true, value: 1 }] },
-    { of: ID, reads: [{ id: ID, slot: 'size', value: {} }] },
+    {},
+    { reads: [{ id: ID, slot: true, value: 1 }] },
+    { reads: [{ id: ID, slot: 'size', value: {} }] },
   ]) {
     assert.equal(isOp({ ...out, detached }), false, JSON.stringify(detached));
   }
+  // A copy names its element by id, with no source; a bad id drops the step.
+  assert.equal(isOp({ ...out, of: '' }), false);
+  const pasted = {
+    op: 'insertElement',
+    anchor: 'board/Badge1:div',
+    place: 'first',
+    source: '<b />',
+  };
+  assert.equal(isOp(pasted), true);
   const restore = [{ element: 0, slot: 'size', expression: 'dense ? 24 : 32', value: 24 }];
-  const back = { op: 'replaceElement', id: ID, source: '<Badge size={24} />', restore };
+  const back = { op: 'replaceElement', id: ID, of: 'board/Badge1:div/Badge', restore };
   assert.deepEqual(readGesture({ ops: [back], label: 'Put back' })?.ops, [back]);
+  const over = { op: 'replaceElement', id: ID, source: '<Badge size={24} />' };
+  assert.equal(isOp(over), true);
+  assert.equal(isOp({ ...back, of: 3 }), false);
   for (const bad of [
     [{ ...restore[0], element: -1 }],
     [{ ...restore[0], expression: 3 }],

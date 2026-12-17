@@ -1,0 +1,99 @@
+@use "../core/mixins";
+
+// A row of slides that snap into place, one wide with its neighbours peeking at the sides. The
+// current dot is a wider pill whose accent fill grows over the slide's time while the gallery runs.
+.kit-gallery {
+  display: grid;
+  gap: var(--kit-space-16);
+  min-width: 0;
+  overflow: clip;
+
+  &__track {
+    position: relative;
+    display: flex;
+    gap: var(--kit-space-16);
+    margin: 0;
+    padding-block: 0;
+    padding-inline: 10%;
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__slide {
+    flex: 0 0 80%;
+    min-width: 0;
+    scroll-snap-align: center;
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--kit-space-8);
+  }
+
+  &__dots {
+    display: flex;
+    align-items: center;
+  }
+
+  &__dot {
+    @include mixins.hit;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__pip {
+    box-sizing: border-box;
+    width: var(--kit-space-8);
+    height: var(--kit-space-8);
+    overflow: hidden;
+    border: 1px solid var(--kit-color-ink-mid);
+    border-radius: var(--kit-radius-full);
+    background: #{mixins.quiet-strong()};
+  }
+
+  &__dot[aria-current="true"] &__pip {
+    width: var(--kit-space-24);
+    background: #{mixins.quiet()};
+  }
+
+  &__fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--kit-color-accent);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  &__dot[aria-current="true"] &__fill {
+    transform: scaleX(1);
+  }
+
+  &--running &__dot[aria-current="true"] &__fill {
+    animation: kit-gallery-fill var(--_seconds) linear both;
+  }
+}
+
+@keyframes kit-gallery-fill {
+  from {
+    transform: scaleX(0);
+  }
+}

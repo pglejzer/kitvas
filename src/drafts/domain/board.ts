@@ -15,6 +15,7 @@ import {
   MAX_LIST_DEPTH,
   MAX_LIST_PLACE,
   MAX_PLACE,
+  MAX_RECORDS,
   MAX_THINGS,
   type ReadValue,
   SLOT_NAME,
@@ -71,7 +72,7 @@ export const ThingSchema = z.strictObject({
             value: z.custom<ReadValue>(isReadValue),
           }),
         )
-        .max(MAX_EXPRESSION),
+        .max(MAX_RECORDS),
     })
     .optional(),
   // The element it holds when it stands in that element's ancestors (plan 47).
