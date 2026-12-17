@@ -51,8 +51,8 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted (owner decision, plan 10) |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
-| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted |
-| [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0083 |
+| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0155 |
+| [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0155 |
 | [0047](0047-facts-on-live-pages.md) | Facts on live pages | 2026-11-23 | accepted |
 | [0048](0048-edit-operations.md) | Edit operations | 2026-11-23 | accepted |
 | [0049](0049-editing-session-version.md) | Editing session and version | 2026-11-23 | accepted, changed in part by ADR 0058 |
@@ -159,3 +159,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
+| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted |

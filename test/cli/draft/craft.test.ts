@@ -2,8 +2,15 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { roughSheet } from '../../../src/checks/app/craft-rough.ts';
 import { startCraft } from '../../../src/checks/app/start-craft.ts';
-import type { Browser, BrowserSession, Survey, SurveyReport } from '../../../src/checks/index.ts';
+import type {
+  Browser,
+  BrowserSession,
+  ShotBatch,
+  Survey,
+  SurveyReport,
+} from '../../../src/checks/index.ts';
 import { createCraftCommand, createDraftCommand, runCli } from '../../../src/cli/index.ts';
 import { createFsDraftStore } from '../../../src/drafts/adapters/fs-draft-store.ts';
 import { createDraft } from '../../../src/drafts/index.ts';
@@ -47,7 +54,9 @@ type Addition = {
   replace: boolean;
 };
 
-function harness(options: { survey?: (input: Survey) => SurveyReport } = {}) {
+function harness(
+  options: { survey?: (input: Survey) => SurveyReport; noBrowserForSvg?: boolean } = {},
+) {
   const out: string[] = [];
   const err: string[] = [];
   const io = {
@@ -78,9 +87,15 @@ function harness(options: { survey?: (input: Survey) => SurveyReport } = {}) {
     },
   };
   const surveys: Survey[] = [];
+  const shots: ShotBatch[] = [];
+  let opened = 0;
   const session: BrowserSession = {
     name: 'fake',
     visit: () => Promise.reject(new Error('unused')),
+    shoot: (batch) => {
+      shots.push(batch);
+      return Promise.resolve([{ state: 'written', width: 900, height: 600, backdrop: '#ffffff' }]);
+    },
     survey: (input) => {
       surveys.push(input);
       const report = options.survey?.(input) ?? {
@@ -97,12 +112,26 @@ function harness(options: { survey?: (input: Survey) => SurveyReport } = {}) {
     },
     close: () => Promise.resolve(),
   };
-  const browser: Browser = { open: () => Promise.resolve(session) };
+  const browser: Browser = {
+    open: () => {
+      opened += 1;
+      return Promise.resolve(session);
+    },
+  };
+  const svgCalls: { slug: string; subject: string; name: string }[] = [];
   const commands = [
     createDraftCommand(deps),
     createCraftCommand({
       ...deps,
       kitWriter,
+      rough: (project, slug, t) => roughSheet({ drafts: deps.draftsAt(project), browser, t }, slug),
+      svgs: (_project, final) => {
+        svgCalls.push(final);
+        if (options.noBrowserForSvg) return Promise.reject(new KitvasError('BROWSER_MISSING'));
+        if (final.subject === 'component') return Promise.resolve([]);
+        const names = final.subject === 'logo' ? [final.name, `${final.name}-mono`] : [final.name];
+        return Promise.resolve(names.map((name) => ({ path: `${name}.svg`, text: '<svg/>\n' })));
+      },
       start: (project, input, t) =>
         startCraft(
           {
@@ -154,6 +183,9 @@ function harness(options: { survey?: (input: Survey) => SurveyReport } = {}) {
     additions,
     exported,
     surveys,
+    shots,
+    svgCalls,
+    opened: () => opened,
   };
 }
 
@@ -338,7 +370,12 @@ test('export writes the component and a README to the folder', async () => {
   await h.run('craft', 'pick', 'badge', 'C', '--json');
   assert.equal(await h.run('craft', 'export', 'badge', '--json'), 2);
   assert.equal(await h.run('craft', 'export', 'badge', '--to', 'out', '--json'), 0);
-  assert.deepEqual(h.data<{ files: string[] }>().files, ['Badge.tsx', 'README.md']);
+  assert.deepEqual(h.data<{ files: string[]; svg: string }>(), {
+    view: 'export',
+    to: join(h.io.cwd, 'out'),
+    files: ['Badge.tsx', 'README.md'],
+    svg: 'none',
+  });
   const [written] = h.exported;
   assert.equal(written?.dir, join(h.io.cwd, 'out'));
   assert.deepEqual(
@@ -349,6 +386,105 @@ test('export writes the component and a README to the folder', async () => {
   assert.match(written?.files[0]?.text ?? '', /export function Badge/);
   await h.run('craft', 'export', 'badge', '--to', 'out');
   assert.equal(h.out.at(-1), `Wrote Badge.tsx, README.md to ${join(h.io.cwd, 'out')}.`);
+});
+
+/** A craft draft of `subject` with sketch A picked, ready to export. */
+async function pickedAs(h: ReturnType<typeof harness>, subject: 'icon' | 'logo') {
+  const code = await h.run(
+    'craft',
+    ...['new', 'badge', '--subject', subject, '--name', 'Badge'],
+    ...['--description', 'A small mark', '--json'],
+  );
+  assert.equal(code, 0, h.err.join('\n'));
+  assert.equal(await h.run('craft', 'pick', 'badge', 'A', '--json'), 0);
+}
+
+test('export of an icon writes its SVG file beside the component and the README', async () => {
+  const h = harness();
+  await pickedAs(h, 'icon');
+  assert.equal(await h.run('craft', 'export', 'badge', '--to', 'out', '--json'), 0);
+  assert.deepEqual(h.data<{ files: string[]; svg: string }>().files, [
+    'Badge.tsx',
+    'README.md',
+    'Badge.svg',
+  ]);
+  assert.equal(h.data<{ svg: string }>().svg, 'written');
+  assert.deepEqual(h.svgCalls, [{ slug: 'badge', subject: 'icon', name: 'Badge' }]);
+  const [written] = h.exported;
+  assert.deepEqual(
+    written?.files.map((file) => file.path),
+    ['Badge.tsx', 'README.md', 'Badge.svg'],
+  );
+  assert.equal(written?.files[2]?.text, '<svg/>\n');
+  assert.match(written?.files[1]?.text ?? '', /Badge\.svg hold the same shape/);
+});
+
+test('export of a logo writes the colour and the mono SVG files', async () => {
+  const h = harness();
+  await pickedAs(h, 'logo');
+  assert.equal(await h.run('craft', 'export', 'badge', '--to', 'out', '--json'), 0);
+  assert.deepEqual(h.data<{ files: string[] }>().files, [
+    'Badge.tsx',
+    'README.md',
+    'Badge.svg',
+    'Badge-mono.svg',
+  ]);
+});
+
+test('export without a browser writes the component and the README and says so', async () => {
+  const h = harness({ noBrowserForSvg: true });
+  await pickedAs(h, 'icon');
+  assert.equal(await h.run('craft', 'export', 'badge', '--to', 'out', '--json'), 0);
+  assert.deepEqual(h.data<{ files: string[]; svg: string }>().files, ['Badge.tsx', 'README.md']);
+  assert.equal(h.data<{ svg: string }>().svg, 'no-browser');
+  assert.doesNotMatch(h.exported[0]?.files[1]?.text ?? '', /SVG/);
+  await h.run('craft', 'export', 'badge', '--to', 'out');
+  assert.equal(
+    h.out.at(-1),
+    `Wrote Badge.tsx, README.md to ${join(h.io.cwd, 'out')}. No SVG file was written: kitvas found no browser to draw it.`,
+  );
+});
+
+test('rough draws the shapes on one sheet and answers the count', async () => {
+  const h = harness();
+  await started(h);
+  const rough = join(h.draftDir('badge'), 'v1', 'rough');
+  mkdirSync(rough, { recursive: true });
+  writeFileSync(join(rough, '1.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  writeFileSync(join(rough, '2.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  assert.equal(await h.run('craft', 'rough', 'badge', '--json'), 0);
+  const sheet = join(h.draftDir('badge'), 'v1', 'build', 'rough', 'sheet.png');
+  assert.deepEqual(h.data(), { view: 'rough', slug: 'badge', version: 1, shapes: 2, sheet });
+  assert.equal(h.shots.length, 1);
+  await h.run('craft', 'rough', 'badge');
+  assert.equal(h.out.at(-1), `Drew 2 rough shapes of "badge" on one sheet: ${sheet}`);
+});
+
+test('rough with no shape is a usage error and opens no browser', async () => {
+  const h = harness();
+  await started(h);
+  const before = h.opened();
+  assert.equal(await h.run('craft', 'rough', 'badge', '--json'), 2);
+  assert.equal(h.error().code, 'USAGE');
+  assert.match(h.error().message, /no rough shapes in .*the first one is 1\.svg/);
+  assert.equal(h.opened(), before);
+});
+
+test('rough refuses a screen draft', async () => {
+  const h = harness();
+  await h.run('draft', 'new', 'plain');
+  assert.equal(await h.run('craft', 'rough', 'plain', '--json'), 43);
+  assert.equal(h.error().code, 'DRAFT_KIND');
+});
+
+test('add --kit writes into that kit and answers it', async () => {
+  const h = harness();
+  await started(h);
+  writeFileSync(h.sketch('badge', 1, 'B'), SKETCH_B);
+  await h.run('craft', 'pick', 'badge', 'B', '--json');
+  assert.equal(await h.run('craft', 'add', 'badge', '--kit', 'other', '--json'), 0);
+  assert.equal(h.additions.at(-1)?.id, 'other');
+  assert.equal(h.data<{ kit: string }>().kit, 'other');
 });
 
 test('the catalog entry of an icon', () => {

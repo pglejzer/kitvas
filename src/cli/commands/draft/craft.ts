@@ -1,8 +1,8 @@
-// `kitvas craft …`: start a craft draft (a component, icon or logo in three sketches), pick a sketch,
-// add the final to the project's kit, or export its files.
+// `kitvas craft …`: start a craft draft (a component, icon or logo in three sketches), draw its rough
+// shapes on one sheet, pick a sketch, add the final to a kit, or export its files.
 
 import { resolve } from 'node:path';
-import type { StartCraftInput, StartCraftResult } from '../../../checks/index.ts';
+import type { RoughSheet, StartCraftInput, StartCraftResult } from '../../../checks/index.ts';
 import {
   CRAFT_SUBJECTS,
   type CraftSubject,
@@ -29,13 +29,27 @@ export type CraftCommandDeps = {
   kitWriter: KitWriter;
   /** `craft new`: the checks module's startCraft, with its browser and address lookup. */
   start(project: string, input: StartCraftInput, t: Translate): Promise<StartCraftResult>;
+  /** `craft rough`: the checks module's roughSheet, with its browser. */
+  rough(project: string, slug: string, t: Translate): Promise<RoughSheet>;
+  /** `craft export`: the checks module's craftSvgs, over the render tools and the browser. */
+  svgs(
+    project: string,
+    final: { slug: string; subject: CraftSubject; name: string },
+  ): Promise<{ path: string; text: string }[]>;
 };
 
 export type CraftView =
   | ({ view: 'new' } & StartCraftResult)
+  | ({ view: 'rough' } & RoughSheet)
   | { view: 'pick'; slug: string; picked: string; version: number }
   | ({ view: 'add' } & CraftAdded)
-  | { view: 'export'; to: string; files: string[] };
+  | {
+      view: 'export';
+      to: string;
+      files: string[];
+      /** `none` for a component; `no-browser` when kitvas found no browser to draw the files. */
+      svg: 'written' | 'no-browser' | 'none';
+    };
 
 const isSubject = (text: string): text is CraftSubject =>
   (CRAFT_SUBJECTS as readonly string[]).includes(text);
@@ -44,12 +58,16 @@ function renderView(data: CraftView, t: Translate): string {
   switch (data.view) {
     case 'new':
       return t('craft.new.created', { slug: data.draft.slug, path: data.path });
+    case 'rough':
+      return t('craft.rough.ok', { shapes: data.shapes, slug: data.slug, sheet: data.sheet });
     case 'pick':
       return t('craft.pick.ok', { slug: data.slug, sketch: data.picked, version: data.version });
     case 'add':
       return t('craft.add.ok', { name: data.name, kit: data.kit, files: data.files.join(', ') });
-    case 'export':
-      return t('craft.export.ok', { files: data.files.join(', '), to: data.to });
+    case 'export': {
+      const done = t('craft.export.ok', { files: data.files.join(', '), to: data.to });
+      return data.svg === 'no-browser' ? `${done} ${t('craft.export.noBrowser')}` : done;
+    }
   }
 }
 
@@ -89,6 +107,10 @@ export function createCraftCommand(deps: CraftCommandDeps): Command {
           markWriting(drafts, slug, 1);
           return { view: 'new', ...result };
         }
+        case 'rough': {
+          const slug = slugAt(ctx, 1);
+          return { view: 'rough', ...(await deps.rough(ctx.cwd, slug, ctx.t)) };
+        }
         case 'pick': {
           const slug = slugAt(ctx, 1);
           const sketch = ctx.positionals[2];
@@ -100,7 +122,7 @@ export function createCraftCommand(deps: CraftCommandDeps): Command {
           const added = addCraft(
             { writer: deps.kitWriter, picked: picked(drafts), t: ctx.t },
             slug,
-            { replace: ctx.flags.replace, category: ctx.flags.category },
+            { replace: ctx.flags.replace, category: ctx.flags.category, kit: ctx.flags.kit },
           );
           return { view: 'add', ...added };
         }
@@ -108,12 +130,22 @@ export function createCraftCommand(deps: CraftCommandDeps): Command {
           const slug = slugAt(ctx, 1);
           if (ctx.flags.to === undefined) throw usage(ctx, 'craft.usage.to');
           const to = resolve(ctx.cwd, ctx.flags.to);
+          const { subject, name } = pickedFinal(drafts, slug);
+          let svgs: { path: string; text: string }[] = [];
+          let svg: 'written' | 'no-browser' | 'none' = subject === 'component' ? 'none' : 'written';
+          try {
+            svgs = await deps.svgs(ctx.cwd, { slug, subject, name });
+          } catch (error) {
+            if (!(error instanceof KitvasError && error.code === 'BROWSER_MISSING')) throw error;
+            svg = 'no-browser';
+          }
           const result = exportCraft(
             { writer: deps.kitWriter, picked: picked(drafts), t: ctx.t },
             slug,
             to,
+            svgs,
           );
-          return { view: 'export', to, ...result };
+          return { view: 'export', to, svg, ...result };
         }
         default:
           throw new KitvasError('USAGE', {

@@ -36,6 +36,7 @@ test('a logo draft gets a brief of a logo, not of a screen', () => {
   assert.match(brief, /^# Brief: Spark\n/);
   assert.match(brief, /^## Goal$/m);
   assert.match(brief, /^## Name$/m);
+  assert.match(brief, /^## Look$/m);
   assert.match(brief, /^## Uses$/m);
   assert.match(brief, /^## Example$/m);
   assert.doesNotMatch(brief, /^## (Audience|Content|States)$/m);
@@ -47,7 +48,7 @@ test('each subject has its own headings', () => {
     [...craftBriefTemplate('Spark', subject).matchAll(/^## (.+)$/gm)].map(
       (match) => match[1] ?? '',
     );
-  assert.deepEqual(heads('logo'), ['Goal', 'Name', 'Uses', 'Example']);
+  assert.deepEqual(heads('logo'), ['Goal', 'Name', 'Look', 'Uses', 'Example']);
   assert.deepEqual(heads('icon'), ['Goal', 'Uses', 'Example']);
   assert.deepEqual(heads('component'), ['Goal', 'Content', 'States', 'Example']);
 });

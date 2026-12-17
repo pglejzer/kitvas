@@ -18,9 +18,24 @@ export type CraftEntryInput = {
 
 const KIT_ICON_LIMIT = 6;
 const ICON_SIZES = [16, 24, 32] as const;
-const LOGO_SIZES = [16, 32] as const;
+const LOGO_SIZES = [16, 32, 128] as const;
 const GROUNDS = ['light', 'dark'] as const;
 const TONES = ['colour', 'mono'] as const;
+
+/**
+ * Where the board's largest svg on the light ground stands among all its svgs, in document order:
+ * the last size, for a logo in each tone (a tone shows each ground in turn). Counted on the picked
+ * sketch alone, the kit's icons come after the sketch's own in a ground.
+ */
+export function craftSvgPlaces(
+  subject: 'icon' | 'logo',
+): { tone: (typeof TONES)[number] | null; place: number }[] {
+  if (subject === 'icon') return [{ tone: null, place: ICON_SIZES.length - 1 }];
+  return TONES.map((tone, at) => ({
+    tone,
+    place: (at * GROUNDS.length + 1) * LOGO_SIZES.length - 1,
+  }));
+}
 
 const sketchesOf = (picked: Sketch | null): readonly Sketch[] =>
   picked === null ? SKETCHES : [picked];
@@ -59,10 +74,7 @@ function iconBody(input: CraftEntryInput, sketch: Sketch, icon: string, depth: n
 
 function logoBody(input: CraftEntryInput, sketch: Sketch, tone: string, depth: number): string[] {
   const component = `${input.name}${sketch}`;
-  return [
-    ...LOGO_SIZES.map((size) => `${pad(depth)}<${component} tone="${tone}" size={${size}} />`),
-    `${pad(depth)}<${component} tone="${tone}" />`,
-  ];
+  return LOGO_SIZES.map((size) => `${pad(depth)}<${component} tone="${tone}" size={${size}} />`);
 }
 
 function sketchBlock(input: CraftEntryInput, sketch: Sketch, icon: string): string[] {
@@ -109,35 +121,40 @@ export function craftEntryTsx(input: CraftEntryInput): string {
   ].join('\n');
 }
 
-/** The board's layout. Spacing and text colour come from kit tokens; the grounds are plain white and near black. */
+/** The board's layout. Spacing is the board's own, since a kit may name its steps another way; the grounds are plain white and near black. */
 export function craftEntryScss(): string {
   return [
     BANNER,
     '.craft-board {',
     '  display: flex;',
     '  flex-wrap: wrap;',
-    '  gap: var(--kit-space-8);',
-    '  padding: var(--kit-space-8);',
-    '  font-family: var(--kit-font-body);',
-    '  color: var(--kit-color-ink);',
+    '  gap: 32px;',
+    '  padding: 32px;',
+    '  font-family: system-ui, sans-serif;',
     '}',
     '',
     '.craft-sketch {',
     '  display: flex;',
     '  flex-direction: column;',
-    '  gap: var(--kit-space-8);',
+    '  gap: 16px;',
     '}',
     '',
     '.craft-caption {',
     '  margin: 0;',
+    '  font-size: 16px;',
     '}',
     '',
     '.craft-ground {',
     '  display: flex;',
     '  flex-wrap: wrap;',
     '  align-items: center;',
-    '  gap: var(--kit-space-8);',
-    '  padding: var(--kit-space-8);',
+    '  gap: 24px;',
+    '  padding: 24px;',
+    '}',
+    '',
+    '.craft-ground > svg {',
+    '  max-width: 100%;',
+    '  height: auto;',
     '}',
     '',
     '.craft-ground--light {',

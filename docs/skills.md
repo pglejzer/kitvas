@@ -217,7 +217,7 @@ Craft makes one component, icon or logo as three sketches, A, B and C.
 
 ### What it asks
 
-Craft works out what you want: a component, an icon or a logo. It asks only when it is unclear, in one question with its best guess. For a logo or icon, a look word that reads two ways (a material, a craft or a mood) is unclear, and then it is the only question. Everything else it decides and says. The name (PascalCase) and a one-line description are proposed, not asked.
+Craft works out what you want: a component, an icon or a logo. It asks only when it is unclear, in one question with its best guess. For a logo or icon, a look word that reads two ways (a material, a craft or a mood) is unclear, and it asks about that. For a logo it also asks whether it follows your kit or has a style and colours of its own, unless you said so. Everything else it decides and says. The icon of an app, for a browser tab or a phone, counts as a logo without the name. The name (PascalCase) and a one-line description are proposed, not asked.
 
 If your design system is not learned yet, the offer to learn it is the whole reply until you answer.
 
@@ -233,6 +233,10 @@ For a component, craft looks in the kit for what is close, names only the varian
 
 For a logo or icon whose subject is unknown, one research helper on Sonnet looks up facts. It is never used to collect other marks to copy.
 
+### Rough shapes first
+
+For a logo or an icon, the helper first writes a list of ideas in words and then draws the best of them as rough black shapes: 12 for a logo, 6 for an icon. `craft rough <slug>` puts them on one picture at 128, 32 and 16 px. Claude looks at all of them, keeps the three strongest and tells you which, with the path of the picture, so you can name another. Without a browser nobody sees the rough shapes drawn, and craft says so.
+
 ### The three sketches
 
 One helper on Sonnet draws A, B and C, each with one clear idea, so they stay distinct. A logo or icon that is a stock pictogram or a common trope, or differs from its nearest mark only in a detail, goes back once.
@@ -240,7 +244,7 @@ One helper on Sonnet draws A, B and C, each with one clear idea, so they stay di
 The board page shows the three side by side:
 
 - an icon at 16, 24 and 32 px beside six of the kit's icons;
-- a logo at 16 and 32 px and natural size, in colour and mono, on light and dark;
+- a logo at 16, 32 and 128 px, in colour and mono, on light and dark;
 - a component with its states at 390 and 1280.
 
 The checks for a craft draft are the ones that fit: icon grid, stroke, colour and small size; logo mono, small size and contrast. Component states and deep checks do not run. See [checks](checks.md).
@@ -253,8 +257,8 @@ The report names the idea of each sketch, which have check problems, and for a l
 | --- | --- |
 | Pick | Tell craft which one: `craft pick <slug> A` (or B, C). The next version holds only that sketch. |
 | Refine | Give feedback; each new version is a round. To ask for new variants before a pick, craft writes what A, B and C drew and your words under "Earlier rounds". A round you call generic gets new ideas. The deep check runs before a version is final. Fix rounds are two, then it asks. |
-| Add to the kit | `craft add <slug>` puts the result into `.kitvas/additions/<kit>/`, never into your source or a package. An icon goes under icons, a logo under `display`; a component under `--category` (default `display`). If the name exists, it asks whether to replace it or use another name. Then the kit is verified. |
-| Export | Offered, and run only on yes: `craft export <slug> --to <folder>` writes the component as a TSX file and a short README. No SVG file, no styles file. For your own project it offers `/kitvas:handoff code`. |
+| Add to the kit | `craft add <slug>` puts the result into `.kitvas/additions/<kit>/`, never into your source or a package. For a logo it asks first whether to add it and to which kit (`--kit <id>`). An icon goes under icons, a logo under `display`; a component under `--category` (default `display`). If the name exists, it asks whether to replace it or use another name. Then the kit is verified. |
+| Export | Offered, and run only on yes: `craft export <slug> --to <folder>` writes the component as a TSX file and a short README. An icon also comes as an SVG file with fixed colours, a logo as two: in colour and in one colour. The SVG files need a browser. No styles file. For your own project it offers `/kitvas:handoff code`. |
 
 For a logo the report adds one sentence: kitvas searched no trademark register, so you check the mark and the name (an image search, the register of your market).
 

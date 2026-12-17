@@ -155,38 +155,48 @@ const componentFile = (final: CraftPicked): { path: string; text: string } => ({
 });
 
 /**
- * Adds the final to the project's additions of the draft's kit. A name the kit already has is
- * `ADDITION_EXISTS`; `replace` overwrites an earlier addition only (the writer decides).
+ * Adds the final to the project's additions of the draft's kit, or of `kit` when it is given. A name
+ * the kit already has is `ADDITION_EXISTS`, a kit it does not know `KIT_NOT_FOUND`; `replace`
+ * overwrites an earlier addition only (the writer decides).
  */
 export function addCraft(
   deps: CraftDeps,
   slug: string,
-  options: { replace: boolean; category?: string | undefined },
+  options: { replace: boolean; category?: string | undefined; kit?: string | undefined },
 ): CraftAdded {
   const final = deps.picked(slug);
   const file = componentFile(final);
   const category = categoryOf(options.category);
-  deps.writer.writeAddition(final.kit, craftEntry(final, category), [file], options.replace);
-  return { kit: final.kit, name: final.name, files: [file.path] };
+  const kit = options.kit ?? final.kit;
+  deps.writer.writeAddition(kit, craftEntry(final, category), [file], options.replace);
+  return { kit, name: final.name, files: [file.path] };
 }
 
 /**
- * Writes the final's component file and a short README into `dir`. A sketch is one TSX file and
- * nothing else, so there are no styles to carry; no SVG is written, because nothing in the code
- * renders a component to markup without a browser.
+ * Writes the final's component file, a short README and the SVG files `svgs` (drawn by the caller:
+ * nothing here renders markup without a browser; none for a component) into `dir`, in one call. A
+ * sketch is one TSX file and nothing else, so there are no styles to carry.
  */
-export function exportCraft(deps: CraftDeps, slug: string, dir: string): { files: string[] } {
+export function exportCraft(
+  deps: CraftDeps,
+  slug: string,
+  dir: string,
+  svgs: { path: string; text: string }[],
+): { files: string[] } {
   const final = deps.picked(slug);
   const component = componentFile(final);
   const file = { path: `${final.name}.tsx`, text: component.text };
+  const readmeText = deps.t('craft.export.readme', {
+    name: final.name,
+    description: final.description,
+    file: file.path,
+  });
+  const names = svgs.map((svg) => svg.path);
+  const svgLine = deps.t('craft.export.readmeSvg', { files: names.join(', ') });
   const readme = {
     path: 'README.md',
-    text: deps.t('craft.export.readme', {
-      name: final.name,
-      description: final.description,
-      file: file.path,
-    }),
+    text: svgs.length === 0 ? readmeText : `${readmeText}\n${svgLine}`,
   };
-  deps.writer.exportFiles(dir, [file, readme]);
-  return { files: [file.path, readme.path] };
+  deps.writer.exportFiles(dir, [file, readme, ...svgs]);
+  return { files: [file.path, readme.path, ...names] };
 }
