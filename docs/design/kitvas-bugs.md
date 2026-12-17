@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-14):** 11 open · 76 fixed in code, to confirm in the lab · 4 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-17):** 11 open · 77 fixed in code, to confirm in the lab · 8 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-341); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-346); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -814,9 +814,49 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Closed:** "a part given its size by its parent goes out inside that parent alone; the page keeps the rest, and Put back and undo give every file back" (`test/edit/structure/stand.test.ts`); "a thing with a held element tells the held element's box and hides the rest of its root" (`test/client/frame/page/thing.test.ts`).
 - **Confirm:** on a copy of the lab's draft, the tab carried onto the board shows its whole text at the size it had in the page.
 
+### KB-346 · The layout's lines under a section's purpose never reached its maker
+
+- **Seen:** 2026-12-17, kitvas-lab. In 129 of 582 sections the layout held text that the saved context left out, about 108 000 characters. Example: `banking-kitvas-ui` v1, section `accounts`: the layout says the balance is the largest text of the page and the three cards share one height; the saved context holds only `"purpose": "what the person has."`.
+- **Cause:** `parseLayout` kept the `Purpose:` and `Components:` lines and dropped every other line of a section without a word, and `kitvas layout` called the file valid. Composers write the composition as bullets under `Purpose:`.
+- **Fix:** `LayoutSection.details` holds the other lines of a section as written (`src/drafts/domain/layout.ts`), and `section.details` carries them into the section's context (`src/drafts/app/context.ts`); the outline keeps the one-line purpose. The layout scaffold and `skills/compose/SKILL.md` tell the composer to write the composition under the two lines.
+- **Closed:** by `test/drafts/domain/layout.test.ts` ("the lines of a section besides its two reach details in order, without comments") and `test/drafts/app/context.test.ts` ("the text under a purpose is in its section context and not in the outline"), red first.
+- Confirm: the next compose of a page whose layout has bullets under `Purpose:`; the saved context's `section.details` holds them.
+
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-345 · `ux/form-refused` filled a field with a day no calendar holds
+
+- **Seen:** `travel-booking-carbon` in kitvas-lab (2026-12-17), a date field with the placeholder `d mmm yyyy` and a `pattern` for a day such as `12 Dec 2026`.
+- **Cause:** `askForms` (`src/checks/adapters/facts/playwright-forms.ts`) put a digit in place of every letter of a placeholder, so it typed `1 111 1111`. Three letters of a month or a day stand for a name.
+- **Fix:** a field whose placeholder holds `mmm` or `ddd` is left alone, like one that shows no format.
+- **Closed:** by `test/checks/adapters/facts/playwright-forms.test.ts` ("a field whose pattern refuses the format its placeholder shows is refused; a matching one is not", red first with the field `Arrival`).
+- To confirm in kitvas-lab: the field of `travel-booking-carbon` takes no typed day now, so the next draft with such a placeholder shows it.
+
+### KB-344 · `a11y/state-contrast` read 1.0:1 for a text only a screen reader gets
+
+- **Seen:** `revenue-overview-antd` in kitvas-lab (2026-12-17), four `fix` findings on its tabs.
+- **Cause:** with keyboard focus Ant Design puts "Tab 1 of 4" into the tab, in a box of no size with `opacity: 0`. `readTexts` (`src/checks/adapters/facts/playwright-states.ts`) left out a hidden text by `visibility` and by its boxes, not by opacity, so the text's colour came out as its ground's.
+- **Fix:** a text whose own or any ancestor's opacity is 0 is not read. One that fades to a low opacity still is.
+- **Closed:** by `test/checks/adapters/facts/playwright-states.test.ts` ("a text drawn with no opacity is not read, and one that fades with focus is", red first).
+- Confirmed in kitvas-lab (2026-12-17): the check of `revenue-overview-antd` went from four `fix` findings to none.
+
+### KB-343 · `a11y/graphic-contrast` asked for a fix on an area chart with a pale ground under a clear line
+
+- **Seen:** kitvas-lab (2026-12-17), in 6 of 9 dashboards of one brief (`revenue-overview-antd`, `-mantine`, `-chakra`, `-fluent`, `-primer`, `-carbon`): an SVG line at 3:1 or more with an opaque pale area under it is a `fix`.
+- **Cause:** `graphicShare` (`src/checks/domain/page/graphics.ts`) weighs every opaque pixel the same. The area has many more pixels than the line, so most of the graphic counts as faint, though the line alone carries what the chart says. The same area drawn with a low `fill-opacity` is not opaque and is not counted, so the same picture passes or fails by how its colour is written.
+- **Fix:** when the pixels that stand out span `reach` (0.75) of the graphic's width and height by themselves, they carry it and its faint part does not count. On the nine dashboards the line spans 98% or more of the width and 81% to 100% of the height.
+- **Closed:** by `test/checks/page/graphics.test.ts` ("a clear line that runs over a whole chart carries the pale area under it", red first, and "a pale graphic with one dark spot still reads under the ratio").
+- Confirmed in kitvas-lab (2026-12-17): the pass on the charts of `revenue-overview-primer`, `-mantine` and `-carbon`, with their area drawn opaque and pale again, gives no share to flag; without the rule it called 98% or more of their pixels faint.
+
+### KB-342 · A draft in a kit with no page reset has the browser's 8 px white frame
+
+- **Seen:** `product-page-fluent` in kitvas-lab (2026-12-17): the top bar and the grey band stop 8 px from the window's edges. `@fluentui/react-components` ships no style for `body`; a Fluent app sets it itself.
+- **Cause:** `pageHtml` (`src/render/domain/page.ts`) wrote a page with no style of its own, so `body` kept the browser's margin wherever the kit's sheet does not reset it.
+- **Fix:** the page carries `body { margin: 0; }` before the kit's sheet, so a kit that styles `body` still wins.
+- **Closed:** by `test/render/mount.test.ts` ("the page has no browser margin, and the kit's own sheet comes after that and wins"), red first.
+- Confirmed in kitvas-lab (2026-12-17): in `product-page-fluent` and `revenue-overview-fluent` the top bar reaches both edges.
 
 ### KB-324 · Overlay and Swipe left the one card off to the side of the canvas (fixed 2026-12-13)
 

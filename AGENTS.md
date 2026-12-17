@@ -47,7 +47,7 @@ The detail of a folder is in the AGENTS.md of that folder.
 - The component compiler and the package's own render as a compiled kit's originals: `src/compile/`.
 - The project's decisions file (`.kitvas/decisions.md`: front matter `kit`, `copy`, `check`, then dated decisions; `kitvas decisions [add | set | replace]`; `loadSettings` reads it): `src/shared/settings/{decisions,project-file,config}.ts`, `src/cli/commands/project/decisions.ts`, the doctor's `decisions` check. ADR 0076.
 - How a project's own code finds its files and types (its tsconfig.json with what it extends and references, and `resolve` of kit.json; one record for esbuild, Sass and tsc): `src/shared/project/`, the learner's rules L35b to L35d in `reference/learn-project.md` and L36a in `reference/learn-fixes.md`. ADR 0092. Its public env variables in every bundle (`readPublicEnv`): ADR 0095.
-- Rework and craft (`/kitvas:rework`, `/kitvas:craft`, `agents/sketcher.md`, `reference/craft.md`): draft kinds, `before/`, additions layer, `kit detect`. ADRs 0045 to 0047.
+- Rework and craft (`/kitvas:rework`, `/kitvas:craft`, `agents/sketcher.md`, `reference/craft.md`, `reference/craft-marks.md`): draft kinds, `before/`, additions layer, `kit detect`, rough shapes of a logo. ADRs 0045 to 0047, 0155.
 - Drafts (versions, layout, section context), shared values and options of a version, deleting a draft: `src/drafts/`.
 - Links between drafts, flows and the player (`kitvas link`, `kitvas flow`, `/play/<slug>`, `skills/compose/flow.md`): `src/drafts/app/links/`, `src/shared/settings/flows-file.ts`, `src/studio/pages/play/`. ADR 0151.
 - Building a draft (bundle, styles, element ids): `src/render/`. Code bundled into prototypes lives in the top-level `client/` folder.
