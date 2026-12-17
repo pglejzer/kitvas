@@ -1,8 +1,8 @@
 @use "../core/mixins";
 @use "../overlay/pop";
 
-// A button that opens a list of actions. The list floats like a popover; an item under the pointer
-// or active takes the quiet fill, its text stays `ink`. A danger item has `fix` text at rest, on
+// A button that opens a list of actions. The list floats like a popover (in the top layer); an item
+// under the pointer or active takes the quiet fill, its text stays `ink`. A danger item has `fix` text at rest, on
 // the list's own ground, and turns `ink` when the fill comes under it.
 .kit-menu {
   position: relative;
@@ -11,7 +11,7 @@
 
   &__list {
     @include mixins.pop;
-    @include pop.anchored;
+    @include pop.floating;
 
     min-width: 184px;
     padding: var(--kit-space-4);

@@ -125,6 +125,13 @@
   letter-spacing: -0.02em;
 }
 
+// `phoneSize` of a Heading: another step of the scale, up to 768px wide.
+@media (max-width: 768px) {
+  .kit-heading--phone {
+    font-size: var(--_phone-size);
+  }
+}
+
 // A key of a shortcut: a quiet box, `inkMid` text, which reads on every step of fill.
 .kit-kbd {
   padding: 0 var(--kit-space-4);

@@ -1,0 +1,78 @@
+@use "../core/mixins";
+
+// Where a person is in a process: a numbered mark, the label and a line between. A done step is the
+// accent's fill with a check, the current one the soft fill with an accent edge, the rest an outline.
+.kit-steps {
+  display: flex;
+  gap: var(--kit-space-8);
+  margin: 0;
+  padding: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+  list-style: none;
+
+  &__item {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: var(--kit-space-8);
+    min-width: 0;
+
+    &:not(:last-child)::after {
+      content: "";
+      flex: 1;
+      min-width: var(--kit-space-16);
+      height: 0;
+      border-top: 1px solid var(--kit-color-line);
+    }
+
+    &:last-child {
+      flex: none;
+    }
+
+    &--current {
+      font-weight: var(--kit-font-weight-medium);
+    }
+  }
+
+  &__mark {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--kit-size-control);
+    height: var(--kit-size-control);
+    border: 1px solid var(--kit-color-ink-mid);
+    border-radius: 50%;
+    background: transparent;
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__item--done &__mark {
+    border-color: var(--kit-color-accent);
+    background: var(--kit-color-accent);
+    color: var(--kit-color-on-accent);
+  }
+
+  &__item--current &__mark {
+    border: 2px solid var(--kit-color-accent);
+    background: var(--kit-color-accent-soft);
+  }
+
+  &__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// On a phone the marks stay in one row and only the current label shows; the others stay for
+// assistive technology.
+@media (max-width: 768px) {
+  .kit-steps__item:not(.kit-steps__item--current) .kit-steps__label {
+    @include mixins.visually-hidden;
+  }
+}

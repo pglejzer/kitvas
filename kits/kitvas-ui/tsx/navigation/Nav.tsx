@@ -11,7 +11,8 @@ export type NavProps = Omit<ComponentPropsWithoutRef<'nav'>, 'onChange'> & {
   items: NavItem[];
   value?: string;
   onChange?: (id: string) => void;
-  variant?: 'rail' | 'list';
+  /** `bar` is a phone's bottom bar of up to five items, shown up to 768 px only. */
+  variant?: 'rail' | 'list' | 'bar';
 };
 
 export function Nav({
@@ -24,12 +25,23 @@ export function Nav({
   ...rest
 }: NavProps) {
   const rail = variant === 'rail';
+  const bar = variant === 'bar';
   return (
     <nav {...rest} aria-label={label} className={cx('kit-nav', `kit-nav--${variant}`, className)}>
       <ul className="kit-nav__list">
         {items.map((item) => {
           const chosen = item.id === value;
-          const content = (
+          const content = bar ? (
+            <>
+              <span className="kit-nav__mark">
+                {item.icon ? <Icon name={item.icon} /> : null}
+                {item.count !== undefined ? (
+                  <span className="kit-nav__count">{item.count}</span>
+                ) : null}
+              </span>
+              <span className="kit-nav__label">{item.label}</span>
+            </>
+          ) : (
             <>
               {item.icon ? <Icon name={item.icon} /> : null}
               <span className={rail ? 'kit-visually-hidden' : 'kit-nav__label'}>{item.label}</span>

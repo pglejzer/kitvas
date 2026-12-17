@@ -13,6 +13,8 @@ export type SliderProps = Omit<
   max?: number;
   step?: number;
   onChange?: ((value: number) => void) | undefined;
+  /** The text of the shown value and its `aria-valuetext`, such as a price. */
+  format?: ((value: number) => string) | undefined;
 };
 
 /** A native range input; the value is shown beside the label and the track fills up to it. */
@@ -24,6 +26,7 @@ export function Slider({
   max = 100,
   step = 1,
   onChange,
+  format,
   id,
   className,
   style,
@@ -36,6 +39,7 @@ export function Slider({
   const current = value ?? inner;
   const span = max - min;
   const percent = span > 0 ? ((current - min) / span) * 100 : 0;
+  const text = format ? format(current) : String(current);
   return (
     <div className={cx('kit-slider', disabled && 'kit-slider--disabled', className)}>
       <div className="kit-slider__head">
@@ -43,7 +47,7 @@ export function Slider({
           {label}
         </label>
         <output className="kit-slider__value" htmlFor={inputId}>
-          {current}
+          {text}
         </output>
       </div>
       <input
@@ -55,6 +59,7 @@ export function Slider({
         max={max}
         step={step}
         value={current}
+        aria-valuetext={format ? text : undefined}
         disabled={disabled}
         style={withVars(style, { '--_fill': `${percent}%` })}
         onChange={(event) => {

@@ -2,38 +2,57 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { cx } from '../core/cx.ts';
 import { Icon } from '../display/Icon.tsx';
 
-type Base = Omit<ComponentPropsWithRef<'a'>, 'href' | 'children'> & {
-  href: string;
+type Shared = {
   children: ReactNode;
+  /** The link's area covers the Card it stands in, so the whole card opens it. */
+  cover?: boolean;
 };
 
-export type LinkProps = Base &
-  (
-    | {
-        /** Opens in a new tab, with an icon and a hidden note for assistive technology. */
-        external?: boolean;
-        trailing?: undefined;
-      }
-    | {
-        external?: false;
-        /** An icon after the text that slides a few px right on hover and focus. */
-        trailing: 'arrow' | 'chevron';
-      }
-  );
+type Extra =
+  | {
+      /** Opens in a new tab, with an icon and a hidden note for assistive technology. */
+      external?: boolean;
+      trailing?: undefined;
+    }
+  | {
+      external?: false;
+      /** An icon after the text that slides a few px right on hover and focus. */
+      trailing: 'arrow' | 'chevron';
+    };
 
-export function Link({
-  href,
-  external = false,
-  trailing,
-  className,
-  children,
-  ...rest
-}: LinkProps) {
+/** Without `href` and with `onClick` it is a button with a link's look, for a view of the same page. */
+export type LinkProps =
+  | (Shared & Extra & Omit<ComponentPropsWithRef<'a'>, 'href' | 'children'> & { href: string })
+  | (Shared &
+      Omit<ComponentPropsWithRef<'button'>, 'children'> & {
+        href?: undefined;
+        onClick: NonNullable<ComponentPropsWithRef<'button'>['onClick']>;
+      });
+
+export function Link(props: LinkProps) {
+  if (props.href === undefined) {
+    const { cover, className, children, type = 'button', ...rest } = props;
+    return (
+      <button
+        {...rest}
+        type={type}
+        className={cx('kit-link', 'kit-link--button', cover && 'kit-link--cover', className)}
+      >
+        {children}
+      </button>
+    );
+  }
+  const { href, external = false, trailing, cover, className, children, ...rest } = props;
   return (
     <a
       {...rest}
       href={href}
-      className={cx('kit-link', trailing && 'kit-link--trailing', className)}
+      className={cx(
+        'kit-link',
+        trailing && 'kit-link--trailing',
+        cover && 'kit-link--cover',
+        className,
+      )}
       target={external ? '_blank' : rest.target}
       rel={external ? 'noreferrer' : rest.rel}
     >

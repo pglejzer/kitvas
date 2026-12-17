@@ -416,6 +416,52 @@ export const ICON_SHAPES = {
   'moon': [
     { tag: 'path', d: 'M13.2 9.4a5.6 5.6 0 01-6.6-6.6 5.6 5.6 0 106.6 6.6z' },
   ],
+  'warning': [
+    { tag: 'path', d: 'M8 2.5L14 13H2z' },
+    { tag: 'path', d: 'M8 6.5v3M8 11.3h.2' },
+  ],
+  'thumbs-up': [
+    { tag: 'rect', x: 2.5, y: 7.5, width: 2.5, height: 6, rx: 0.5 },
+    { tag: 'path', d: 'M5 7.5l2.6-5a1.5 1.5 0 011.9 1.8L9.1 6.5h3.5a1.2 1.2 0 011.2 1.4l-.8 4.5a1.4 1.4 0 01-1.4 1.1H5z' },
+  ],
+  'thumbs-down': [
+    { tag: 'rect', x: 2.5, y: 2.5, width: 2.5, height: 6, rx: 0.5 },
+    { tag: 'path', d: 'M5 8.5l2.6 5a1.5 1.5 0 001.9-1.8L9.1 9.5h3.5a1.2 1.2 0 001.2-1.4l-.8-4.5a1.4 1.4 0 00-1.4-1.1H5z' },
+  ],
+  'wifi': [
+    { tag: 'path', d: 'M2 6.2a8.5 8.5 0 0112 0M4.3 8.8a5.3 5.3 0 017.4 0M6.6 11.2a2 2 0 012.8 0M8 13.4h.2' },
+  ],
+  'pool': [
+    { tag: 'path', d: 'M6 9.5v-6M10 9.5v-6M6 5.5h4M6 7.8h4' },
+    { tag: 'path', d: 'M2 12.5c1-1.2 3-1.2 4 0s3 1.2 4 0 3-1.2 4 0' },
+  ],
+  'kitchen': [
+    { tag: 'path', d: 'M3.5 8v4a1.5 1.5 0 001.5 1.5h6a1.5 1.5 0 001.5-1.5V8M3 8h10M6.5 5.5h3M3.5 10H2M12.5 10H14' },
+  ],
+  'car': [
+    { tag: 'path', d: 'M2 11V8l1.5-3.1a1 1 0 01.9-.6h7.2a1 1 0 01.9.6L14 8v3zM2 8h12' },
+    { tag: 'circle', cx: 4.8, cy: 12, r: 1.3 },
+    { tag: 'circle', cx: 11.2, cy: 12, r: 1.3 },
+  ],
+  'snowflake': [
+    { tag: 'path', d: 'M8 2v12M2.8 5l10.4 6M2.8 11l10.4-6M6.3 3.3L8 5l1.7-1.7M6.3 12.7L8 11l1.7 1.7' },
+  ],
+  'coffee': [
+    { tag: 'path', d: 'M3 6.5h8v4a3 3 0 01-3 3H6a3 3 0 01-3-3zM11 7.5h1a1.5 1.5 0 010 3h-1M5.5 2.5v1.8M8 2.5v1.8' },
+  ],
+  'hot-tub': [
+    { tag: 'path', d: 'M2 8h12l-1 4.2a1.5 1.5 0 01-1.5 1.3h-7A1.5 1.5 0 013 12.2z' },
+    { tag: 'circle', cx: 5, cy: 5.5, r: 1 },
+    { tag: 'circle', cx: 8.5, cy: 3.8, r: 1 },
+    { tag: 'circle', cx: 11, cy: 5.8, r: 0.8 },
+  ],
+  'paw': [
+    { tag: 'path', d: 'M8 8.2c-2.2 0-3.8 1.9-3.8 3.4 0 1.2 1 1.9 2.2 1.9.6 0 1.1-.2 1.6-.2s1 .2 1.6.2c1.2 0 2.2-.7 2.2-1.9 0-1.5-1.6-3.4-3.8-3.4z' },
+    { tag: 'circle', cx: 3.8, cy: 6.6, r: 1 },
+    { tag: 'circle', cx: 6.2, cy: 3.9, r: 1 },
+    { tag: 'circle', cx: 9.8, cy: 3.9, r: 1 },
+    { tag: 'circle', cx: 12.2, cy: 6.6, r: 1 },
+  ],
 } as const satisfies Record<string, readonly IconShape[]>;
 
 export type IconName = keyof typeof ICON_SHAPES;

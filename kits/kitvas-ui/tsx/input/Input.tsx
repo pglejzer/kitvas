@@ -7,8 +7,8 @@ export type InputProps = Omit<ComponentPropsWithRef<'input'>, 'size'> & {
   /** Replaces the hint and marks the field invalid. */
   error?: string | undefined;
   hideLabel?: boolean;
-  /** The control height: 28, 36 or 44 px. */
-  size?: 'sm' | 'md' | 'lg';
+  /** The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
 };
 
 export function Input({

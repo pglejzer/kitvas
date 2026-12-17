@@ -1,3 +1,5 @@
+@use "../core/mixins";
+
 // A list of short points: a neutral marker and the text beside it, wrapping under itself.
 .kit-list {
   display: flex;
@@ -9,12 +11,14 @@
   font-family: var(--kit-font-body);
   font-size: var(--kit-font-size-lg);
   list-style: none;
+  counter-reset: kit-list;
 
   &__item {
     display: flex;
     gap: var(--kit-space-8);
     align-items: baseline;
     min-width: 0;
+    counter-increment: kit-list;
   }
 
   &__text {
@@ -34,5 +38,49 @@
 
   &--check &__mark {
     align-self: center;
+  }
+
+  // The number: the item's place, in figures of one width.
+  &--number &__mark::before {
+    content: counter(kit-list) ".";
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Each item is a button over its whole width; the chosen one has the accent's bar.
+  &--pick {
+    gap: var(--kit-space-2);
+  }
+
+  &__button {
+    display: flex;
+    flex: 1;
+    gap: var(--kit-space-8);
+    align-items: baseline;
+    min-width: 0;
+    min-height: var(--kit-size-target);
+    box-sizing: border-box;
+    padding: var(--kit-space-4) var(--kit-space-12);
+    border: 1px solid transparent;
+    border-inline-start: 3px solid transparent;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: #{mixins.quiet()};
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &[aria-current="true"],
+    &[aria-current="true"]:hover {
+      border-inline-start-color: var(--kit-color-accent);
+      background: var(--kit-color-accent-soft);
+    }
   }
 }

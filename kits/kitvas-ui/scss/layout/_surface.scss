@@ -46,6 +46,35 @@
       text-decoration: none;
     }
   }
+
+  // A card with a `Link cover`: the link's `::after` fills the card, so the whole card opens it.
+  // Its other controls stand above that area (the rule under this one).
+  &:has(.kit-link--cover) {
+    position: relative;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+
+    &:hover {
+      border-color: var(--kit-color-line-strong);
+    }
+
+    &:has(.kit-link--cover:focus-visible) {
+      @include mixins.focus-ring;
+    }
+
+    .kit-link--cover:focus-visible {
+      outline: none;
+    }
+  }
+}
+
+// No weight of its own, so a class that places one of these controls (a heart over a photo) wins.
+:where(
+  .kit-card:has(.kit-link--cover)
+    :is(button, a, label, input, select, textarea):not(.kit-link--cover)
+) {
+  position: relative;
+  z-index: 1;
 }
 
 // A panel on the page: ground `panel`, a large radius and the island's shadow.
@@ -179,6 +208,7 @@
   --kit-color-on-accent: var(--kit-inverse-on-accent);
   --kit-color-accent-soft: var(--kit-inverse-accent-soft);
   --kit-color-focus: var(--kit-inverse-accent);
+  --_ground: var(--kit-color-canvas);
   --_quiet: var(--kit-color-raised);
   --_quiet-strong: var(--kit-color-pressed);
 }

@@ -5,12 +5,26 @@
   outline-offset: 2px;
 }
 
+// For a text only assistive technology reads.
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 @mixin disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
 // The height of a control: 28 px, and 36 and 44 px through `--md` and `--lg` on the same element.
+// `--touch` is 36 px, and 44 px up to 768 px wide.
 // `--_control` is set on the element itself, so a control inside a taller one does not inherit it.
 @mixin control {
   --_control: var(--kit-size-control);
@@ -25,6 +39,14 @@
   &--lg {
     --_control: var(--kit-size-control-lg);
   }
+
+  &--touch {
+    --_control: var(--kit-size-control-md);
+
+    @media (max-width: 768px) {
+      --_control: var(--kit-size-control-lg);
+    }
+  }
 }
 
 // A pointer target of at least the least size a pointer has to hit.
@@ -36,7 +58,8 @@
 // The quiet fill of a control (a field, a chip, a soft button, a track) and the next step (a
 // neutral solid button, what is chosen in a track). Both sit above the ground the control is on,
 // as in the studio, where a field is `raised` on a panel and `raised-strong` in a card. The
-// fallbacks are the steps on the page's ground; a surface sets the two locals for what it holds.
+// fallbacks are the steps on the page's ground; a surface sets the two locals for what it holds, and
+// `--_ground`, its own ground, for what has to cover what scrolls under it (a table's head).
 @function quiet() {
   @return var(--_quiet, var(--kit-color-raised));
 }
@@ -47,12 +70,14 @@
 
 // For a surface whose ground is `panel`.
 @mixin on-panel {
+  --_ground: var(--kit-color-panel);
   --_quiet: var(--kit-color-raised);
   --_quiet-strong: var(--kit-color-raised-strong);
 }
 
 // For a surface whose ground is `raised` or `pop`.
 @mixin on-raised {
+  --_ground: var(--kit-color-raised);
   --_quiet: var(--kit-color-raised-strong);
   --_quiet-strong: var(--kit-color-pressed);
 }
@@ -64,9 +89,18 @@
   border: 1px solid var(--kit-color-ink-mid);
 }
 
+// A count over an icon that stands in the middle of its box: it covers only the icon's top right corner.
+@mixin corner-count {
+  position: absolute;
+  inset-block-end: 50%;
+  inset-inline-start: calc(50% + var(--kit-space-2));
+}
+
 // What floats over the page: a popover, a menu, a toast. It enters when it is shown.
 @mixin pop {
   @include on-raised;
+
+  --_ground: var(--kit-color-pop);
 
   border-radius: var(--kit-radius-md);
   background: var(--kit-color-pop);

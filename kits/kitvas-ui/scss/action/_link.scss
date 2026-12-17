@@ -19,6 +19,23 @@
     @include mixins.focus-ring;
   }
 
+  // The button form takes a link's look.
+  &--button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: inherit;
+    cursor: pointer;
+  }
+
+  // The link's area covers the card it stands in; the card's other controls stand above it.
+  &--cover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
   &__icon {
     margin-left: var(--kit-space-4);
     vertical-align: -1px;

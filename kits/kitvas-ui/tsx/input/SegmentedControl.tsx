@@ -1,4 +1,4 @@
-import { type ComponentPropsWithRef, useId } from 'react';
+import { type ComponentPropsWithRef, useId, useLayoutEffect, useRef } from 'react';
 import { cx } from '../core/cx.ts';
 import { Icon } from '../display/Icon.tsx';
 import type { IconName } from '../display/icon-paths.ts';
@@ -17,8 +17,8 @@ export type SegmentedControlProps = Omit<
   value?: string | undefined;
   defaultValue?: string | undefined;
   onChange?: ((value: string) => void) | undefined;
-  /** The control height: 28, 36 or 44 px. */
-  size?: 'sm' | 'md' | 'lg';
+  /** The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
 };
 
 /**
@@ -38,6 +38,15 @@ export function SegmentedControl({
   ...rest
 }: SegmentedControlProps) {
   const name = useId();
+  const chosen = useRef<HTMLLabelElement>(null);
+  const shown = value ?? defaultValue;
+  // A track wider than its room scrolls: the chosen segment is brought into it.
+  useLayoutEffect(() => {
+    const item = chosen.current;
+    const box = item?.parentElement;
+    if (!item || !box || shown === undefined) return;
+    box.scrollLeft = item.offsetLeft - (box.clientWidth - item.offsetWidth) / 2;
+  }, [shown]);
   const track = (
     <fieldset
       {...rest}
@@ -45,7 +54,11 @@ export function SegmentedControl({
     >
       <legend className="kit-visually-hidden">{label}</legend>
       {options.map((option) => (
-        <label key={option.value} className="kit-segmented__item">
+        <label
+          key={option.value}
+          className="kit-segmented__item"
+          ref={option.value === shown ? chosen : undefined}
+        >
           <input
             type="radio"
             name={name}

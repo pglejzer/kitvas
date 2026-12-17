@@ -82,6 +82,16 @@
       }
     },
     {
+      "includes": ["kits/kitvas-ui/tsx/input/Combobox.tsx"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useKeyWithClickEvents": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["kits/kitvas-ui/tsx/overlay/Tooltip.tsx"],
       "linter": {
         "rules": {

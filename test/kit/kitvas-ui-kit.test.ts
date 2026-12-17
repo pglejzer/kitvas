@@ -71,6 +71,20 @@ const COMPONENTS = [
   'Gallery',
   'Disclosure',
   'CodeBlock',
+  'DescriptionList',
+  'Meter',
+  'Stat',
+  'Skeleton',
+  'Combobox',
+  'DateRange',
+  'FieldGroup',
+  'RangeSlider',
+  'AppShell',
+  'Container',
+  'PageHeader',
+  'Steps',
+  'Drawer',
+  'Toaster',
 ];
 
 const THEMES = [
@@ -84,9 +98,9 @@ const THEMES = [
   'dark-rose',
 ];
 
-test('the kitvas UI kit is valid and has its 55 components', () => {
+test('the kitvas UI kit is valid and has its 69 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 55);
+  assert.equal(COMPONENTS.length, 69);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -447,14 +461,14 @@ test('Disclosure is a native details with a plus that turns only without reduced
   assert.match(sheet, /& \+ & \{\s*border-top: 1px solid var\(--kit-color-line\)/);
   assert.match(sheet, /mixins\.focus-ring/);
   assert.match(sheet, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*rotate: 45deg/);
-  const code = read('tsx', 'display', 'CodeBlock.tsx');
+  const code = read('tsx', 'typography', 'CodeBlock.tsx');
   assert.match(code, /navigator\.clipboard\.writeText\(code\)/);
   assert.match(code, /copyLabel \? \(/);
   assert.match(code, /'check' : 'copy'/);
   assert.match(code, /role="status"/);
   assert.match(code, /'Copied'/);
   assert.match(
-    read('scss', 'display', '_code-block.scss'),
+    read('scss', 'typography', '_code-block.scss'),
     /border-left: 2px solid var\(--kit-color-line-strong\)/,
   );
 });

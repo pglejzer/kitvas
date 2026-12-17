@@ -48,7 +48,8 @@
       opacity: 1;
     }
 
-    &--md {
+    &--md,
+    &--touch {
       padding: 0 var(--kit-space-10);
     }
 

@@ -7,6 +7,7 @@
   @include mixins.control;
   @include mixins.hit;
 
+  position: relative;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -28,6 +29,12 @@
 
   &:disabled {
     @include mixins.disabled;
+  }
+
+  &__count {
+    @include mixins.corner-count;
+
+    pointer-events: none;
   }
 
   &--soft {
@@ -56,5 +63,13 @@
 
     background: var(--kit-color-accent-soft);
     color: var(--kit-color-ink);
+  }
+
+  // Its ground stays solid when chosen, so it reads on a picture too.
+  &--soft[aria-pressed="true"],
+  &--soft[aria-pressed="true"]:hover:not(:disabled) {
+    background:
+      linear-gradient(var(--kit-color-accent-soft), var(--kit-color-accent-soft)),
+      var(--kit-color-panel);
   }
 }

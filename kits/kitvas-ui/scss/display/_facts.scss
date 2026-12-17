@@ -1,0 +1,184 @@
+@use "../core/mixins";
+
+// Facts about one thing: a description list, a compact meter and a figure with its name. None has a
+// ground of its own; they go into a card or a table.
+
+.kit-facts {
+  --_gap: var(--kit-space-8);
+
+  margin: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+
+  &__term {
+    margin: 0;
+    color: var(--kit-color-ink-mid);
+  }
+
+  &__value {
+    min-width: 0;
+    margin: 0;
+  }
+
+  // A summary: the value at the end of the line; the total has a line above it.
+  &--between {
+    display: grid;
+    gap: var(--_gap);
+  }
+
+  &--between &__item {
+    display: flex;
+    gap: var(--kit-space-16);
+    align-items: baseline;
+    justify-content: space-between;
+  }
+
+  &--between &__item--strong {
+    padding-top: var(--_gap);
+    border-top: 1px solid var(--kit-color-line);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &--between &__item--strong &__term {
+    color: var(--kit-color-ink);
+  }
+
+  // Terms in one column, values in the next.
+  &--beside {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--_gap) var(--kit-space-24);
+  }
+
+  &--beside &__item {
+    display: contents;
+  }
+
+  // The pairs side by side, wrapping; each value under its term.
+  &--above {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--kit-space-16) var(--kit-space-32);
+  }
+
+  &--above &__item {
+    display: grid;
+    gap: var(--kit-space-2);
+    min-width: 0;
+  }
+}
+
+// One compact line: the label, a track as wide as the room allows, the value at the end.
+.kit-meter {
+  --_bar: var(--kit-color-accent);
+
+  position: relative;
+  display: flex;
+  gap: var(--kit-space-8);
+  align-items: center;
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+
+  &--good {
+    --_bar: var(--kit-color-good);
+  }
+
+  &--review {
+    --_bar: var(--kit-color-review);
+  }
+
+  &--fix {
+    --_bar: var(--kit-color-fix);
+  }
+
+  &__label {
+    flex: none;
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__track {
+    flex: 1;
+    box-sizing: border-box;
+    min-width: 48px;
+    height: var(--kit-space-8);
+    overflow: hidden;
+    border: 1px solid var(--kit-color-ink-mid);
+    border-radius: var(--kit-radius-full);
+    background: #{mixins.quiet()};
+  }
+
+  &__bar {
+    display: block;
+    width: var(--_value, 0);
+    height: 100%;
+    border-radius: var(--kit-radius-full);
+    background: var(--_bar);
+  }
+
+  &__value {
+    flex: none;
+    color: var(--kit-color-ink-mid);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+// One figure with its name. The tone colours the arrow, never the text.
+.kit-stat {
+  --_tone: var(--kit-color-ink-mid);
+
+  display: grid;
+  gap: var(--kit-space-4);
+  justify-items: start;
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  &--good {
+    --_tone: var(--kit-color-good);
+  }
+
+  &--review {
+    --_tone: var(--kit-color-review);
+  }
+
+  &--fix {
+    --_tone: var(--kit-color-fix);
+  }
+
+  &__label {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__value {
+    font-size: var(--kit-font-size-3xl);
+    font-weight: var(--kit-font-weight-medium);
+    line-height: var(--kit-line-height-tight);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__unit {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__change {
+    display: inline-flex;
+    gap: var(--kit-space-4);
+    align-items: center;
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__trend {
+    color: var(--_tone);
+  }
+
+  &__note {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+}

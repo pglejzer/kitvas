@@ -12,7 +12,10 @@
   gap: var(--kit-space-2);
   box-sizing: border-box;
   min-width: 0;
+  max-width: 100%;
   margin: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: var(--kit-space-2);
   border-radius: calc(var(--kit-radius-sm) + var(--kit-space-2));
   background: mixins.quiet();
@@ -35,9 +38,18 @@
     --_control: var(--kit-size-control-lg);
   }
 
+  &--touch {
+    --_control: var(--kit-size-control-md);
+
+    @media (max-width: 768px) {
+      --_control: var(--kit-size-control-lg);
+    }
+  }
+
   &__item {
     position: relative;
     display: inline-flex;
+    flex: none;
     cursor: pointer;
   }
 
@@ -51,6 +63,8 @@
 
     &:focus-visible {
       @include mixins.focus-ring;
+
+      outline-offset: -2px;
     }
   }
 

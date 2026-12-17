@@ -6,6 +6,8 @@ export type SwitchProps = Omit<
   'type' | 'role' | 'children' | 'onChange' | 'checked' | 'defaultChecked'
 > & {
   label: string;
+  /** Keeps the label for assistive technology only. */
+  hideLabel?: boolean;
   checked?: boolean | undefined;
   defaultChecked?: boolean | undefined;
   onChange?: ((checked: boolean) => void) | undefined;
@@ -14,6 +16,7 @@ export type SwitchProps = Omit<
 /** A native checkbox with role switch: Space toggles it, forms read it as a checkbox. */
 export function Switch({
   label,
+  hideLabel = false,
   checked,
   defaultChecked = false,
   onChange,
@@ -36,7 +39,7 @@ export function Switch({
           onChange?.(event.currentTarget.checked);
         }}
       />
-      <span className="kit-switch__label">{label}</span>
+      <span className={cx('kit-switch__label', hideLabel && 'kit-visually-hidden')}>{label}</span>
     </label>
   );
 }

@@ -2,7 +2,18 @@ import type { HTMLAttributes } from 'react';
 import { cx } from '../core/cx.ts';
 
 export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
-  tone?: 'neutral' | 'fix' | 'review' | 'good';
+  /** `quiet` has a line and no fill; `copper`, `coral`, `rose` and `teal` label what is not a state. */
+  tone?:
+    | 'neutral'
+    | 'quiet'
+    | 'accent'
+    | 'fix'
+    | 'review'
+    | 'good'
+    | 'copper'
+    | 'coral'
+    | 'rose'
+    | 'teal';
 };
 
 export function Badge({ tone = 'neutral', className, ...rest }: BadgeProps) {

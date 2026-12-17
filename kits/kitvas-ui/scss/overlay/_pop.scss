@@ -1,23 +1,17 @@
 @use "../core/mixins";
 
-// Something that floats under its trigger: `position: absolute` in a `position: relative` wrapper,
-// anchored to the wrapper's start or end edge. Its width stays inside the page, so a trigger at
-// the edge of a 390 px page never pushes it out; the component flips the anchor when needed.
-@mixin anchored {
-  position: absolute;
-  top: calc(100% + var(--kit-space-4));
-  z-index: 20;
+// Something that floats by its trigger: a `popover="manual"` panel in the top layer, so no scroll
+// box cuts it. The component places it with `left`, `top` and `max-height` (`useFloating`).
+@mixin floating {
+  position: fixed;
+  inset: auto;
   box-sizing: border-box;
   width: max-content;
   max-width: calc(100vw - 2 * var(--kit-space-16));
-
-  &--start {
-    left: 0;
-  }
-
-  &--end {
-    right: 0;
-  }
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
 }
 
 .kit-popover {
@@ -25,13 +19,48 @@
   display: inline-block;
   font-family: var(--kit-font-body);
 
+  > .kit-button {
+    position: relative;
+  }
+
+  &__count {
+    @include mixins.corner-count;
+  }
+
   &__panel {
     @include mixins.pop;
-    @include anchored;
+    @include floating;
 
     min-width: 200px;
     padding: var(--kit-space-12);
     font-size: var(--kit-font-size-md);
+  }
+
+  // A trigger that looks like a field (`input/_field.scss`), under its label, as wide as its container.
+  &--field {
+    display: block;
+
+    > .kit-button {
+      @include mixins.boundary;
+
+      width: 100%;
+      justify-content: flex-start;
+      background: mixins.quiet();
+      font-weight: var(--kit-font-weight-regular);
+
+      &:hover {
+        border-color: var(--kit-color-ink);
+      }
+
+      > svg:last-of-type {
+        margin-inline-start: auto;
+      }
+    }
+  }
+
+  &__field-label {
+    display: block;
+    margin-bottom: var(--kit-space-4);
   }
 }
 
@@ -42,18 +71,12 @@
 
   &__bubble {
     @include mixins.pop;
-    @include anchored;
+    @include floating;
 
-    top: calc(100% + var(--kit-space-6));
-    width: max-content;
     max-width: min(240px, calc(100vw - 2 * var(--kit-space-16)));
     padding: var(--kit-space-4) var(--kit-space-8);
     font-size: var(--kit-font-size-sm);
     line-height: var(--kit-line-height-tight);
     pointer-events: none;
-
-    &[hidden] {
-      display: none;
-    }
   }
 }

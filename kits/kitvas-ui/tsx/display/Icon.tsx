@@ -8,6 +8,8 @@ export type IconProps = Omit<SVGAttributes<SVGSVGElement>, 'name'> & {
   size?: number;
   /** Accessible name. Without it the icon is hidden from assistive technology. */
   label?: string | undefined;
+  /** Fills the shapes with the same colour (a saved heart, a full star). */
+  filled?: boolean;
 };
 
 /** A stable key for a shape: no two shapes of one icon share their numbers. */
@@ -23,7 +25,7 @@ function Shape({ shape }: { shape: IconShape }) {
   return <rect x={shape.x} y={shape.y} width={shape.width} height={shape.height} rx={shape.rx} />;
 }
 
-export function Icon({ name, size = 16, label, className, ...rest }: IconProps) {
+export function Icon({ name, size = 16, label, filled, className, ...rest }: IconProps) {
   const shapes: readonly IconShape[] = ICON_SHAPES[name];
   return (
     <svg
@@ -32,7 +34,7 @@ export function Icon({ name, size = 16, label, className, ...rest }: IconProps) 
       width={size}
       height={size}
       viewBox="0 0 16 16"
-      fill="none"
+      fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={1.4}
       strokeLinecap="round"

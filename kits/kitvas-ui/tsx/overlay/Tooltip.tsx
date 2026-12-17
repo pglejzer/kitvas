@@ -1,19 +1,22 @@
 import { cloneElement, type ReactElement, useEffect, useId, useRef, useState } from 'react';
 import { cx } from '../core/cx.ts';
-import { useKeepInView } from './dismiss.ts';
+import { useFloating } from './dismiss.ts';
 
 export type TooltipProps = {
   text: string;
   /** The one element the text describes. */
-  children: ReactElement<{ 'aria-describedby'?: string }>;
+  children: ReactElement<{ 'aria-describedby'?: string; tabIndex?: number }>;
+  /** Gives a child that takes no focus, such as a Text, a tab stop. */
+  tabStop?: boolean;
   className?: string;
 };
 
-export function Tooltip({ text, children, className }: TooltipProps) {
+export function Tooltip({ text, children, tabStop = false, className }: TooltipProps) {
   const [shown, setShown] = useState(false);
+  const wrapper = useRef<HTMLSpanElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
   const id = useId();
-  const flip = useKeepInView(shown, bubble, 'start');
+  useFloating(shown, wrapper, bubble, 'start');
 
   useEffect(() => {
     if (!shown) return;
@@ -29,20 +32,18 @@ export function Tooltip({ text, children, className }: TooltipProps) {
   return (
     // The wrapper only listens: the described element keeps the focus and the role.
     <span
+      ref={wrapper}
       className={cx('kit-tooltip', className)}
       onMouseEnter={() => setShown(true)}
       onMouseLeave={() => setShown(false)}
       onFocus={() => setShown(true)}
       onBlur={() => setShown(false)}
     >
-      {cloneElement(children, { 'aria-describedby': described })}
-      <span
-        ref={bubble}
-        id={id}
-        role="tooltip"
-        hidden={!shown}
-        className={`kit-tooltip__bubble kit-tooltip__bubble--${flip ? 'end' : 'start'}`}
-      >
+      {cloneElement(children, {
+        'aria-describedby': described,
+        ...(tabStop ? { tabIndex: 0 } : {}),
+      })}
+      <span ref={bubble} id={id} role="tooltip" popover="manual" className="kit-tooltip__bubble">
         {text}
       </span>
     </span>

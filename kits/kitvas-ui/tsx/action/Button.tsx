@@ -3,8 +3,8 @@ import { cx } from '../core/cx.ts';
 
 type Look = {
   variant?: 'solid' | 'soft' | 'outline' | 'plain';
-  /** The control height: 28, 36 or 44 px. */
-  size?: 'sm' | 'md' | 'lg';
+  /** The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px up to 768 px wide. */
+  size?: 'sm' | 'md' | 'lg' | 'touch';
   tone?: 'neutral' | 'accent' | 'danger';
   /** `pill` makes the radius full. */
   shape?: 'pill';
