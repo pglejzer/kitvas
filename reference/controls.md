@@ -26,7 +26,7 @@ A control is judged in use, not at rest: under the pointer, with keyboard focus,
 - R-CONTROL-28: When the brief wants a control of your section to change another section and the context has no shared value for it, do not fake it and do not leave it dead: answer `STATUS: NEEDS_CONTEXT` and name the control and both sections, so the value can be added to `shared.json`.
 - R-CONTROL-13: A control whose result lies outside the screen (another page, a download, a sign-out) is named in the brief as leading out. Write it as its real element: a link with an `href`, or a button. A button answers the press with a short line in a `role="status"` element that names what started ("Export started"). Invent no other result. A control that leads to another screen of a flow names that screen and its state in the brief, and is written as this says.
 - R-CONTROL-14: Each choice shows its own content from the brief. When the brief gives the content of one choice only, keep the others consistent with it (the same totals, split another way) and say in the report which numbers you derived.
-- R-CONTROL-15: A choice that leaves nothing to show gets a line that says what was chosen and one action that clears it. The controls stay in place and usable in the empty, loading and error states (R-COMPOSE-17).
+- R-CONTROL-15: A choice that leaves nothing to show gets a line that says what was chosen and one action that clears it. The controls stay in place and usable in the empty, loading and error states.
 
 ## Patterns
 

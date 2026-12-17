@@ -15,15 +15,15 @@ const GOOD = [
   '## hero',
   'Purpose: Say what the screen is for.',
   'Components: Heading, Text,Button',
-  'Free notes are ignored.',
+  'Free notes are the details.',
   '',
   '## order-summary',
   '- purpose: List what the user pays for.',
   '- Components: Card',
-  '### a sub heading is not a section',
+  '### a sub heading is text of the section',
 ].join('\r\n');
 
-test('reads the title, the sections, their purpose and components', () => {
+test('reads the title, the sections, their purpose, components and details', () => {
   const layout = parseLayout(GOOD);
   assert.equal(layout.title, 'Rent a bike');
   assert.deepEqual(layout.sections, [
@@ -31,16 +31,43 @@ test('reads the title, the sections, their purpose and components', () => {
       id: 'hero',
       purpose: 'Say what the screen is for.',
       components: ['Heading', 'Text', 'Button'],
+      details: 'Free notes are the details.',
       line: 7,
     },
     {
       id: 'order-summary',
       purpose: 'List what the user pays for.',
       components: ['Card'],
+      details: '### a sub heading is text of the section',
       line: 12,
     },
   ]);
   assert.deepEqual(layoutIssues(layout, KNOWN), []);
+});
+
+test('the lines of a section besides its two reach details in order, without comments', () => {
+  const layout = parseLayout(
+    [
+      '# Layout: Bank',
+      '## accounts',
+      'Purpose: what the person has.',
+      '- the balance is the largest text',
+      '<!-- a comment -->',
+      '- three cards of one height',
+      'Components: Card',
+      'At 390 px the cards stack.',
+      '## footer',
+      'Purpose: y',
+      'Components: Button',
+    ].join('\n'),
+  );
+  assert.deepEqual(
+    layout.sections.map((section) => section.details),
+    [
+      '- the balance is the largest text\n- three cards of one height\nAt 390 px the cards stack.',
+      '',
+    ],
+  );
 });
 
 test('the shared block is kept as text and is not a section', () => {
@@ -83,7 +110,7 @@ test('shared is not a valid section id', () => {
     title: '',
     shared: '',
     screen: null,
-    sections: [{ id: 'shared', purpose: 'x', components: ['Button'], line: 1 }],
+    sections: [{ id: 'shared', purpose: 'x', components: ['Button'], details: '', line: 1 }],
   };
   assert.deepEqual(
     layoutIssues(layout, KNOWN).map((issue) => [issue.path, issue.key]),

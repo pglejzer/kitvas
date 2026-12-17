@@ -8,6 +8,8 @@ export type LayoutSection = {
   purpose: string;
   /** Kit components the section will use. */
   components: string[];
+  /** The other lines of the section as written, trimmed: its composition; `''` for none. */
+  details: string;
   /** Line of the section heading, 1-based. */
   line: number;
 };
@@ -51,7 +53,8 @@ const SCREEN = /^(?:[-*]\s+)?screen\s*:\s*(.*)$/i;
 
 /**
  * Reads `# title`, the `Screen:` line before the first `##` heading, `## section-id`, and the
- * `Purpose:` and `Components:` lines of each section. The `## shared` block is kept as text.
+ * `Purpose:` and `Components:` lines of each section; its other lines are its details. The
+ * `## shared` block is kept as text.
  */
 export function parseLayout(text: string): Layout {
   let title = '';
@@ -63,6 +66,8 @@ export function parseLayout(text: string): Layout {
   let screenLine: string | undefined;
   const sections: LayoutSection[] = [];
   const shared: string[] = [];
+  /** The lines of the current section besides its two fields. */
+  let details: string[] = [];
 
   for (const [index, raw] of text.split(/\r?\n/).entries()) {
     const line = raw.trim();
@@ -81,10 +86,11 @@ export function parseLayout(text: string): Layout {
       inShared = heading[1] === '##' && name === SHARED_ID;
       if (heading[1] === '##') top = false;
       current = undefined;
+      details = [];
       if (heading[1] === '#') {
         if (!title) title = name.replace(/^layout:\s*/i, '');
       } else if (!inShared) {
-        current = { id: name, purpose: '', components: [], line: index + 1 };
+        current = { id: name, purpose: '', components: [], details: '', line: index + 1 };
         sections.push(current);
       }
       continue;
@@ -100,8 +106,13 @@ export function parseLayout(text: string): Layout {
       shared.push(raw.trimEnd());
       continue;
     }
+    if (!current) continue;
     const field = FIELD.exec(line);
-    if (!field || !current) continue;
+    if (!field) {
+      details.push(raw.trimEnd());
+      current.details = details.join('\n').trim();
+      continue;
+    }
     const value = (field[2] ?? '').trim();
     if ((field[1] ?? '').toLowerCase() === 'purpose') {
       current.purpose = value;

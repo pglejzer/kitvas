@@ -34,7 +34,14 @@ export type ContextToken = {
 
 export type SectionContext = {
   draft: { slug: string; title: string; version: number };
-  section: { id: string; component: string; purpose: string; components: string[] };
+  section: {
+    id: string;
+    component: string;
+    purpose: string;
+    components: string[];
+    /** What the layout says of the section besides those two lines, as written; `''` for none. */
+    details: string;
+  };
   /** Every section of the screen in order, so the agent knows what is around its own. */
   outline: { id: string; purpose: string }[];
   /** The text of md/brief.md. */
@@ -154,6 +161,7 @@ export function sectionContext(
       component: pascalCase(section.id),
       purpose: section.purpose,
       components: section.components,
+      details: section.details,
     },
     outline: layout.sections.map(({ id, purpose }) => ({ id, purpose })),
     brief: store.readText(slug, `${base}/md/brief.md`) ?? '',
