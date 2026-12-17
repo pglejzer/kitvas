@@ -203,6 +203,74 @@ test('a package that imports one the project did not install fails only where th
   }
 });
 
+test('a package that has the missing one in its own node_modules gets it, the other gets the stand-in', async () => {
+  const lib = (name: string): Record<string, string> => ({
+    [`node_modules/${name}/package.json`]: `{ "name": "${name}", "type": "module", "main": "index.js" }\n`,
+    [`node_modules/${name}/index.js`]: [
+      "import dep from 'not-there';",
+      `export const read = () => ['${name}', dep];`,
+      '',
+    ].join('\n'),
+  });
+  const project = tempProject([], {
+    ...lib('lib-a'),
+    ...lib('lib-b'),
+    'node_modules/lib-b/node_modules/not-there/package.json':
+      '{ "name": "not-there", "type": "module", "main": "index.js" }\n',
+    'node_modules/lib-b/node_modules/not-there/index.js': "export default 'real';\n",
+  });
+  const { bundler, close } = tools();
+  try {
+    const source = [
+      "import { read as a } from 'lib-a';",
+      "import { read as b } from 'lib-b';",
+      'let thrown = null;',
+      'try { String(a()[1]); } catch (error) { thrown = error.message; }',
+      'globalThis.out = [b(), thrown];',
+      '',
+    ].join('\n');
+    const built = await bundler.bundle(input(project, source));
+    assert.deepEqual(built.errors, []);
+    const context: { out?: unknown } = {};
+    runInNewContext(built.js, context);
+    assert.equal(
+      JSON.stringify(context.out),
+      JSON.stringify([['lib-b', 'real'], 'not-there is not installed in the project']),
+    );
+  } finally {
+    await close();
+  }
+});
+
+test('a package of type module that imports a CommonJS one gets its whole exports object, as Node gives it', async () => {
+  const project = tempProject([], {
+    'node_modules/cjs-lib/package.json': '{ "name": "cjs-lib", "main": "index.js" }\n',
+    'node_modules/cjs-lib/index.js': "exports.__esModule = true;\nexports.default = 'inner';\n",
+    'node_modules/lib-outer/package.json': '{ "name": "lib-outer", "main": "index.js" }\n',
+    'node_modules/lib-outer/index.js': "export { read } from 'lib-a';\n",
+    'node_modules/lib-a/package.json':
+      '{ "name": "lib-a", "type": "module", "main": "index.js" }\n',
+    'node_modules/lib-a/index.js': [
+      "import whole from 'cjs-lib';",
+      "import Chart from 'not-there';",
+      'export const read = () => whole.default;',
+      'export const needs = () => new Chart();',
+      '',
+    ].join('\n'),
+  });
+  const { bundler, close } = tools();
+  try {
+    const source = ["import { read } from 'lib-outer';", 'globalThis.out = read();', ''].join('\n');
+    const built = await bundler.bundle(input(project, source));
+    assert.deepEqual(built.errors, []);
+    const context: { out?: unknown } = {};
+    runInNewContext(built.js, context);
+    assert.equal(context.out, 'inner');
+  } finally {
+    await close();
+  }
+});
+
 test('React hoisted into a parent workspace is the project copy', async () => {
   const parent = tempProject([], PROJECT_REACT);
   writeFile(parent, 'package.json', '{ "name": "root", "private": true, "workspaces": ["app"] }\n');

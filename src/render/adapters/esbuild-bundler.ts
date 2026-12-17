@@ -18,7 +18,7 @@ import {
 import type { BuildError } from '../domain/report.ts';
 import type { BundleInput, BundleOutput, Bundler } from '../ports/bundler.ts';
 import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
-import { missingPackagePlugin } from './missing-package.ts';
+import { missingPackagePlugin, missingPackages } from './missing-package.ts';
 import { realPath } from './real-path.ts';
 import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
@@ -172,8 +172,8 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
       found,
       join(workingDir, 'build', 'json', 'tsconfig.esbuild.json'),
     );
-    try {
-      const result = await build({
+    const bundle = (missing: readonly string[]) =>
+      build({
         ...(tsconfig === undefined ? {} : { tsconfig }),
         absWorkingDir: workingDir,
         stdin: {
@@ -200,11 +200,18 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
         plugins: [
           ...plugins,
           ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
-          missingPackagePlugin(),
+          ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),
         ],
         define: defineFor(project),
         ...(script === undefined ? {} : { globalName: script.globalName, minify: true }),
         logLevel: 'silent',
+      });
+    try {
+      // The plugin is asked about the packages the first build did not find, and only those.
+      const result = await bundle([]).catch((cause: unknown) => {
+        const missing = missingPackages((cause as { errors?: Message[] }).errors ?? []);
+        if (missing.length === 0) throw cause;
+        return bundle(missing);
       });
       const output = (extension: string): string =>
         result.outputFiles.find((file) => file.path.endsWith(extension))?.text ?? '';
