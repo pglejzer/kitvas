@@ -81,6 +81,29 @@ test('an npm kit re-exports from its packages, after its global styles', () => {
   });
 });
 
+test('a static member is one import of its parent and one constant of its own', () => {
+  const raw = npmKitJson();
+  const [button] = raw.components as Json[];
+  assert.ok(button);
+  const part = (name: string, imported: Json): Json => ({ ...button, name, import: imported });
+  raw.components = [
+    part('List', { from: 'fixture-ui', name: 'List' }),
+    part('ListItem', { from: 'fixture-ui', name: 'List', member: 'Item' }),
+    part('ListFooter', { from: 'fixture-ui', name: 'List', member: 'Footer' }),
+  ];
+  const { text, lines } = generatedEntry(kitOf(raw));
+  const out = text.split('\n');
+  assert.deepEqual(out.slice(3, 7), [
+    'export { List } from "fixture-ui";',
+    'import { List as List$ } from "fixture-ui";',
+    'export const ListItem = List$.Item;',
+    'export const ListFooter = List$.Footer;',
+  ]);
+  assert.equal(lines.List, 4);
+  assert.equal(lines.ListItem, 6);
+  assert.equal(lines.ListFooter, 7);
+});
+
 test('a repo kit re-exports from project paths relative to generated/', () => {
   assert.deepEqual(generatedEntry(kitOf(repoKitJson())), {
     text: [

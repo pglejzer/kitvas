@@ -239,6 +239,7 @@ export async function newCompiledKit(
       drawn === undefined
         ? Promise.resolve(compiled)
         : deps.compiler.compile(project, pkg, values, drawn),
+    describe: (project, source, resolve) => deps.compiler.describe(project, source, resolve),
   };
   const { kits, kitWriter, reference, files } = deps;
   const report = await compileKit(

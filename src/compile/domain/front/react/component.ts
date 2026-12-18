@@ -1,0 +1,153 @@
+// One component's description from its export's facts: props, inherited props, host, state pairs,
+// polymorphism and styling. The example and the parts are added by the caller.
+
+import type { DescribedComponent, DescribedProp } from '../../described.ts';
+import type { ExportFacts, PropFacts } from '../../type-facts.ts';
+import { describeProp, propType } from './props.ts';
+import { firstSentence, inWords } from './words.ts';
+
+export type Entry = {
+  /** The kit name. */
+  name: string;
+  facts: ExportFacts;
+  import: DescribedComponent['import'];
+  parts: string[];
+};
+
+/** TypeScript infers from the last signature, so does the description. */
+export const lastProps = (facts: ExportFacts): PropFacts[] => facts.signatures.at(-1) ?? [];
+
+const TAGS: [string, string][] = [
+  ['ButtonHTMLAttributes', 'button'],
+  ['AnchorHTMLAttributes', 'a'],
+  ['ProgressHTMLAttributes', 'progress'],
+];
+const CONTROLS: [string, string][] = [
+  ['InputHTMLAttributes', 'input'],
+  ['SelectHTMLAttributes', 'select'],
+  ['TextareaHTMLAttributes', 'textarea'],
+];
+const BUTTON_KEEP = ['onClick', 'disabled', 'type'];
+const FIELD_KEEP = ['name', 'autoComplete', 'inputMode', 'required', 'placeholder', 'disabled'];
+
+const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
+
+/** A prop `x` with its change handler (and `defaultX` when there is one) is a state pair. */
+function pairsOf(props: PropFacts[]): DescribedComponent['pairs'] {
+  const names = new Set(props.map((p) => p.name));
+  const pairs: DescribedComponent['pairs'] = [];
+  for (const { name } of props) {
+    const handlers = [
+      `on${cap(name)}Change`,
+      ...(name === 'value' || name === 'checked' ? ['onChange'] : []),
+    ];
+    const onChange = handlers.find((handler) => names.has(handler));
+    if (onChange === undefined) continue;
+    const initial = `default${cap(name)}`;
+    pairs.push(
+      names.has(initial) ? { value: name, default: initial, onChange } : { value: name, onChange },
+    );
+  }
+  return pairs;
+}
+
+const isPolymorphic = (p: PropFacts): boolean => p.type.elementType && p.type.generic;
+
+/** Props a component always keeps: they are its content, its handle or its own styling. */
+const NEVER_SHARED = ['children', 'ref', 'key', 'className', 'style'];
+
+/**
+ * The own props more than half of the components take, each with one declaration and one type
+ * wherever it is taken, never the props of NEVER_SHARED or a polymorphic prop: their names, sorted.
+ */
+export function sharedStyleProps(all: PropFacts[][]): string[] {
+  if (all.length < 2) return [];
+  const seen = new Map<string, { same: string; count: number; equal: boolean }>();
+  for (const props of all) {
+    for (const p of props) {
+      if (p.fromReact || NEVER_SHARED.includes(p.name) || isPolymorphic(p)) continue;
+      const same = JSON.stringify([p.declaration, p.type]);
+      const before = seen.get(p.name);
+      seen.set(p.name, {
+        same: before?.same ?? same,
+        count: (before?.count ?? 0) + 1,
+        equal: (before?.equal ?? true) && (before === undefined || before.same === same),
+      });
+    }
+  }
+  const names = [...seen].filter(([, s]) => s.equal && s.count * 2 > all.length).map(([n]) => n);
+  return names.sort();
+}
+
+/** The first prop of any signature that takes an element type and is generic. */
+function polymorphicProp(facts: ExportFacts): PropFacts | undefined {
+  return facts.signatures.flat().find(isPolymorphic);
+}
+
+function polymorphicOf(facts: ExportFacts, props: PropFacts[]): DescribedComponent['polymorphic'] {
+  const as = polymorphicProp(facts)?.name;
+  const slot = props.find((p) => p.name === 'children')?.type;
+  const flags = props
+    .filter((p) => propType(p.type).type === 'boolean')
+    .map((p) => p.name)
+    .sort();
+  const child = slot?.element && !slot.node ? flags[0] : undefined;
+  if (as === undefined && child === undefined) return undefined;
+  return { ...(as === undefined ? {} : { prop: as }), ...(child === undefined ? {} : { child }) };
+}
+
+export function describeComponent(entry: Entry, styleProps: string[]): DescribedComponent {
+  const { facts } = entry;
+  const props = lastProps(facts);
+  const declared = new Set(props.filter((p) => p.fromReact).flatMap((p) => p.declaredBy));
+  const pairs = pairsOf(props);
+  const paired = new Set(
+    pairs.flatMap((p) => [p.value, p.onChange, ...(p.default ? [p.default] : [])]),
+  );
+  const tags = TAGS.filter(([type]) => declared.has(type)).map(([, tag]) => tag);
+  const controls = CONTROLS.filter(([type]) => declared.has(type)).map(([, tag]) => tag);
+  const keeps = (name: string): boolean =>
+    (declared.has('ButtonHTMLAttributes') && BUTTON_KEEP.includes(name)) ||
+    (controls.length > 0 && FIELD_KEEP.includes(name));
+  const isShared = (p: PropFacts): boolean => !p.fromReact && styleProps.includes(p.name);
+  const takesShared = props.some(isShared);
+  const shown = props.filter((p) => {
+    if (p.name === 'className' || p.name === 'style') return false;
+    if (isShared(p)) return false;
+    // A prop a use must give is a kit prop whoever declares it.
+    return (
+      !p.fromReact || !p.optional || p.name === 'children' || paired.has(p.name) || keeps(p.name)
+    );
+  });
+  // A prop nothing declares a type for is named open, never guessed; a required one stays, as a union.
+  const kept = shown.filter((p) => !p.type.unknown || !p.optional);
+  const joined = facts.signatures
+    .slice(0, -1)
+    .flat()
+    .filter((p) => p === polymorphicProp(facts) && !props.some((q) => q.name === p.name))
+    .map((p): DescribedProp => describeProp({ ...p, optional: true }));
+  const description = firstSentence(facts.doc);
+  const polymorphic = polymorphicOf(facts, props);
+  const open: string[] = [];
+  if (description === '') open.push('description');
+  if (tags.length === 0 && controls.length === 0) open.push('category');
+  open.push(...shown.filter((p) => p.type.unknown).map((p) => `props.${p.name}`));
+  return {
+    name: entry.name,
+    import: entry.import,
+    description: description === '' ? inWords(entry.name) : description,
+    deprecated: facts.tags.some((tag) => tag.name === 'deprecated'),
+    host: { tags, role: null },
+    controls,
+    props: [...kept.map(describeProp), ...joined],
+    pairs,
+    ...(polymorphic === undefined ? {} : { polymorphic }),
+    parts: entry.parts,
+    styling: [
+      ...['className', 'style'].filter((name) => props.some((p) => p.name === name)),
+      ...(takesShared ? ['styleProps'] : []),
+    ],
+    example: null,
+    open,
+  };
+}

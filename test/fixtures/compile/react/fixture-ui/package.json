@@ -1,0 +1,12 @@
+{
+  "name": "fixture-ui",
+  "version": "1.2.3",
+  "types": "index.d.ts",
+  "peerDependencies": { "react": "*" },
+  "exports": {
+    ".": { "types": "./index.d.ts" },
+    "./extra": { "types": "./extra.d.ts" },
+    "./styles.css": "./styles.css",
+    "./*": { "types": "./*.d.ts" }
+  }
+}

@@ -1,6 +1,7 @@
 // Public API of the kit module. Adapters are wired in src/main.ts, not exported here.
 
 export { type BriefKitDeps, type BriefReport, briefKit } from './app/brief-kit.ts';
+export { compileDescribedKit, type DescribedReport } from './app/compile-described.ts';
 export {
   type CompileKitDeps,
   type CompileReport,

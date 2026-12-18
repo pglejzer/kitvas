@@ -4,9 +4,16 @@
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIX_BASE_FILE } from '../../../checks/index.ts';
-import { type CompileReport, compileKit, type ReferenceReport } from '../../../kit/index.ts';
+import {
+  type CompileReport,
+  compileDescribedKit,
+  compileKit,
+  type DescribedReport,
+  type ReferenceReport,
+} from '../../../kit/index.ts';
 import { catalogDir, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
+import { disposeRenderTools } from '../draft/build.ts';
 import type { KitDeps } from './kit.ts';
 import { namesOf } from './kit-verify.ts';
 
@@ -18,20 +25,62 @@ export function chosenNames(ctx: CommandContext): string[] | undefined {
   return names.length > 0 ? names : undefined;
 }
 
+export type KitCompileDescribedView = { view: 'compile-described'; id: string } & DescribedReport;
+
 export async function compileView(
   deps: KitDeps,
   ctx: CommandContext,
   id: string,
-): Promise<KitCompileView> {
+): Promise<KitCompileView | KitCompileDescribedView> {
   const { kits, kitWriter, compiler, reference, projectFiles } = deps;
-  const report = await compileKit(
-    { kits, kitWriter, compiler, reference, projectFiles },
-    id,
-    chosenNames(ctx),
-  );
+  const names = chosenNames(ctx);
+  // The bundler reads what a package exports at run time, as `kit exports` does.
+  const tools = deps.render();
+  let described: DescribedReport | undefined;
+  try {
+    described = await compileDescribedKit(
+      { kits, kitWriter, compiler, bundler: tools.bundler },
+      id,
+      names,
+    );
+  } finally {
+    await disposeRenderTools(tools);
+  }
+  const view: KitCompileView | KitCompileDescribedView =
+    described === undefined
+      ? {
+          view: 'compile',
+          id,
+          ...(await compileKit({ kits, kitWriter, compiler, reference, projectFiles }, id, names)),
+        }
+      : { view: 'compile-described', id, ...described };
   // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
   rmSync(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE), { force: true });
-  return { view: 'compile', id, ...report };
+  return view;
+}
+
+/** What was read from the types, what was removed, what did not resolve and what was left out. */
+export function renderDescribed(id: string, report: DescribedReport, t: Translate): string {
+  const { source } = report;
+  return [
+    t('kits.compile.described', {
+      id,
+      components: report.components,
+      from: source.type === 'npm' ? `${source.package} ${source.version}` : source.path,
+      open: report.open.length,
+      helpers: report.helpers,
+      styleProps: report.styleProps,
+    }),
+    ...(report.removed.length === 0
+      ? []
+      : [t('kits.compile.describedRemoved', { names: report.removed.join(', ') })]),
+    ...(report.missing.length === 0
+      ? []
+      : [t('kits.compile.describedMissing', { modules: report.missing.join(', ') })]),
+    ...(report.skipped.length === 0
+      ? []
+      : [t('kits.compile.describedSkipped', { count: report.skipped.length })]),
+  ].join('\n');
 }
 
 /** What the package's own render gave: how many it drew and each it refused, or why it did not run. */

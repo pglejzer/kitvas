@@ -84,7 +84,7 @@ A bad value is `DECISION_INVALID` (65). `replace` with no match, or with several
 | `scan <id> --url <address>` | Reads pages of a running site in the browser for a kit from a website. |
 | `crop <id>` | Cuts the reference images for a kit from images. |
 | `images <id> --from <folder>` | Copies screenshots into a written kit's `source/images/` and lists skipped files with the reason. |
-| `compile <id>` | Writes a package kit again from its installed package, with no agent. Prints counts, removed files, how many examples the package drew itself, and components not compiled or left out, with reasons. |
+| `compile <id>` | Writes a package kit again from its installed package, with no agent. Prints counts, removed files, how many examples the package drew itself, and components not compiled or left out, with reasons. For an `npm` or `repo` kit it rewrites kit.json from the types of the package or folder instead, and prints what it read, removed, could not resolve and left out; `--names` does not apply. |
 | `brief <id>` | Writes the briefs for the agents that fill in what the compiler left open. Says so when nothing is left to brief. |
 | `verify [id]` | Verifies the kit. See below. |
 | `use <id>` | Makes the kit the project's kit: writes `kit:` into `.kitvas/decisions.md`. The kit must load. |

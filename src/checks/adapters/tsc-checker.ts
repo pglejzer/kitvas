@@ -4,19 +4,18 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import {
+  ASSETS,
   KitvasError,
-  PLUGIN_ROOT,
-  packageDirFrom,
+  reactTypesDir,
   readProjectResolve,
   resolveDep,
+  typesConfig,
 } from '../../shared/index.ts';
-import { parseTscOutput, typesConfig } from '../domain/code/tsc.ts';
+import { parseTscOutput } from '../domain/code/tsc.ts';
 import type { TypeChecker } from '../ports/type-checker.ts';
 
-const TIMEOUT_MS = 60_000;
-
-/** Style and asset imports as modules, for every check: drafts and kits, built-in or not. */
-const ASSETS = join(PLUGIN_ROOT, 'client', 'types', 'assets.d.ts');
+/** A guard against a tsc that hangs, never against a big kit: a large probe takes over a minute. */
+const TIMEOUT_MS = 10 * 60_000;
 
 const slashes = (path: string): string => path.split(sep).join('/');
 
@@ -25,15 +24,6 @@ const slashes = (path: string): string => path.split(sep).join('/');
  * keeps its path, so tsc reports it in the draft instead of the check failing here.
  */
 const real = (path: string): string => (existsSync(path) ? realpathSync.native(path) : path);
-
-/** React's types: the project's own when it has them, so its components and the draft agree. */
-function reactTypesDir(roots: string[], project: string | undefined): string {
-  if (project !== undefined) {
-    const own = packageDirFrom(project, '@types/react');
-    if (own !== undefined) return own;
-  }
-  return dirname(resolveDep('@types/react/package.json', roots));
-}
 
 function run(args: string[], cwd: string): Promise<{ code: number | null; output: string }> {
   return new Promise((done, fail) => {
@@ -80,7 +70,12 @@ export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {
       const { code, output } = await run([tsc, '-p', config, '--pretty', 'false'], cwd);
       const messages = parseTscOutput(output);
       if (code !== 0 && messages.length === 0) {
-        throw new KitvasError('INTERNAL', { detail: output.trim() || `tsc exited with ${code}` });
+        // No code: the timer stopped it.
+        const detail =
+          code === null
+            ? `tsc ran past ${TIMEOUT_MS / 60_000} minutes and was stopped`
+            : output.trim() || `tsc exited with ${code}`;
+        throw new KitvasError('INTERNAL', { detail });
       }
       return messages;
     },

@@ -4,11 +4,12 @@
 // carried class leads to a script that does not, is left out with all that draw it.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { posix, resolve, sep } from 'node:path';
+import { join, posix, resolve, sep } from 'node:path';
 import {
   type AngularParser,
   type Compiled,
   compilePackage,
+  describeSource,
   type PackageSource,
   type Parsers,
 } from '../../compile/index.ts';
@@ -23,6 +24,7 @@ import { dropFailed } from '../domain/compiled-entry.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import { createProjectFiles } from './project-files.ts';
+import { createTypeReader } from './type-reader.ts';
 
 type Esbuild = typeof import('esbuild');
 
@@ -165,6 +167,17 @@ export function createKitCompiler(): KitCompiler {
       });
       if (compiled === undefined) return undefined;
       return { ...dropFailed(compiled, await brokenViews(compiled)), dir: main.dir };
+    },
+    async describe(project, source, resolve) {
+      const read = createTypeReader({ roots: defaultDepRoots() })(project, resolve);
+      if (source.type === 'repo') {
+        const folder = folderSource(join(project, source.path), source.path, '0.0.0');
+        return describeSource({ source: folder, kind: 'repo', read });
+      }
+      const main = installed(project, createProjectFiles(project), source.package);
+      if (main === undefined)
+        throw new KitvasError('KIT_PACKAGE_MISSING', { name: source.package });
+      return describeSource({ source: main.source, kind: 'npm', read });
     },
   };
 }

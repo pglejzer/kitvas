@@ -139,8 +139,10 @@ function projectModule(loaded: LoadedKit, name: string): string | null {
   }
   if (source.type !== 'npm' && source.type !== 'repo') return null;
   if (component === undefined) return null;
-  const { from, name: exported } = component.import;
-  return exported === undefined ? from : `${from}#${exported}`;
+  const imported = component.import;
+  const { from, name: exported } = imported;
+  if (exported === undefined) return from;
+  return 'member' in imported ? `${from}#${exported}.${imported.member}` : `${from}#${exported}`;
 }
 
 /**

@@ -82,7 +82,7 @@ export function valueCounts(text: string): { members: number; open: number } | u
   return { members: values.length, open: values.filter(isFillMarker).length };
 }
 
-export function categoryOf(one: CompiledComponent): Category {
+export function categoryOf(one: Pick<CompiledComponent, 'host' | 'controls'>): Category {
   const { tags, role } = one.host;
   const rule = CATEGORY_RULES.find(
     (each) =>

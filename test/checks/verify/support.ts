@@ -129,7 +129,7 @@ export const ACME_CATALOG = catalogDir(PROJECT, 'acme');
 export const componentsOf = (json: Record<string, unknown>) =>
   json.components as {
     name: string;
-    import: { from: string; name?: string; default?: boolean };
+    import: { from: string; name?: string; default?: boolean; member?: string };
     props: Record<string, unknown>[];
     examples: { title: string; code: string; imports: string[] }[];
   }[];

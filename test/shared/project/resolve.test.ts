@@ -172,6 +172,24 @@ test('the record of a folder on disk has forward slashes', () => {
   assert.equal(readProjectResolve(join(project, 'src'), undefined).config, undefined);
 });
 
+test('a script of the include that declares a module is a type file, one that does not is not', () => {
+  const project = tempDir('kitvas-resolve-');
+  mkdirSync(join(project, 'src'));
+  writeFileSync(join(project, 'tsconfig.json'), '{ "include": ["src"] }\n');
+  writeFileSync(
+    join(project, 'src', 'theme.ts'),
+    "export {};\n\ndeclare module 'some-ui' {\n  interface ButtonOverrides {\n    soft: true;\n  }\n}\n",
+  );
+  writeFileSync(join(project, 'src', 'page.ts'), "export const title = 'Home';\n");
+  writeFileSync(join(project, 'src', 'extra.d.ts'), 'export {};\n');
+  const home = project.split('\\').join('/');
+  const { files } = readProjectResolve(project, undefined).types;
+  assert.ok(files.includes(`${home}/src/theme.ts`));
+  assert.ok(!files.some((file) => file.endsWith('/page.ts')));
+  // A `.d.ts` is still taken in as before: by the `include` pattern, not by `files`.
+  assert.ok(readProjectResolve(project, undefined).types.include.includes(`${home}/src/**/*.d.ts`));
+});
+
 test('a specifier leads where the pattern that fits it best says', () => {
   const patterns = {
     '*': ['/p/src/*', '/p/app/*'],

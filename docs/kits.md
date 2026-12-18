@@ -44,8 +44,8 @@ kitvas can learn from:
 
 | Source | Meaning |
 | --- | --- |
-| `npm:<package>` | A React design-system package already installed in your project, public or private. |
-| `repo:<folder>` | A folder of your own React components that kitvas can build. |
+| `npm:<package>` | A React design-system package already installed in your project, public or private, with or without types. |
+| `repo:<folder>` | A folder of your own React components that kitvas can build, in TypeScript or JavaScript. |
 | `code:<folder>` | The code of your components, templates or styles, in any technology or none. |
 | `code:npm:<package>` | An installed component package of another technology. kitvas compiles it with no agent. |
 | `figma:<url>` | A Figma design link, read through your own Figma MCP. |
@@ -95,6 +95,7 @@ kitvas kit compile acme
 - kitvas compiles the package's components with no agent. A full compile needs Angular 21 or 22; older versions mostly compile and agents fill the rest.
 - Before it writes any file, `kit new` refuses a package in no technology kitvas compiles so far. The message names what works. A `code:` folder inside `node_modules` is refused too.
 - `kitvas kit compile <id>` writes the kit again from the installed package and keeps what agents filled in. It reports what is done, what still needs behaviour, what still needs its look, and what was not compiled, with the reasons. `--names A,B` compiles only those components.
+- `kitvas kit compile <id>` on an `npm` or `repo` kit of a React source reads the types of the package or folder and writes the kit's components, hooks as helpers and shared style props into kit.json. A package without types or a folder of `.js` and `.jsx` modules is read from its code: each prop's `propTypes` entry, its `defaultProps`, a destructured default or a JSDoc type. A prop nothing declares a type for is listed as open. A file under the project's `src/` that holds `declare module` for the package adds to its types, as in the project's build. A component the package's types declare and its code does not export is left out. It keeps the rest of the file, and removes a component the source no longer holds. It refuses a package without `react`, a folder without a module, and a source with no component (or whose modules did not resolve), and leaves kit.json as it was.
 - `kitvas kit brief <id>` writes a brief for each member the compiler left open, so agents fill only those. With none left it says so. `--names A,B` limits it.
 - When the installed package changes, tell `/kitvas:learn`, or let it see that the package's version differs from the one recorded. It compiles again, keeps what agents filled, and reports what `changed` and what was `removed`.
 - The final report says how many components finished with no agent, how many agents completed, how many the first pass wrote, and how many could not be written.
@@ -233,8 +234,9 @@ Questions in the chat, such as "which components does the kit have", go to `/kit
 ## What a kit holds besides components
 
 - `helpers`: what the system's components need in use and is not a component, such as a function, a hook, an imperative API or a date library. A draft imports a helper from `@kit` by its name, as it imports a component (ADR 0111). A helper named like a component or an earlier helper is refused.
-- `styleProps`: the props every component takes for styling, written once. A component that takes them lists `styleProps` in its `styling`.
-- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
+- A component's `import` may name a static member of an export. A part the package exports only as `List.Item` gets `"import": { "from": "fixture-ui", "name": "List", "member": "Item" }` and the kit name `ListItem`. The entry imports `List` once and writes `export const ListItem = List$.Item;`; `member` takes no `default`, and a helper has no `member`.
+- `styleProps`: the props every component takes for styling, written once. A component that takes any of them drops those props and lists `styleProps` in its `styling`.
+- A prop may be an `enum` with `open: true` (the values the system names, and any other value of its kind; its default may lie outside its values), an `array`, or `responsive` (a value per breakpoint). `polymorphic` names the prop that sets the element (`prop`), the prop that hands drawing to the only child (`child`), or both.
 - Tokens may also be shadows (`shadow`) and easing curves (`cubicBezier`); the editor offers neither, and Figma gets neither as a variable. A kit keeps up to six breakpoints.
 - A component that only its parent uses is a gap with the reason `part`.
 

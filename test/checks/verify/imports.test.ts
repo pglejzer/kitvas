@@ -80,6 +80,42 @@ test('a built-in kit imports its components from its entry', () => {
   ]);
 });
 
+const MEMBER = (json: Record<string, unknown>) => {
+  const [button, field] = componentsOf(json);
+  if (button) {
+    button.name = 'ListItem';
+    button.import = { from: 'fixture-ui', name: 'List', member: 'Item' };
+  }
+  json.components = [button, field];
+};
+
+test('a member component imports its parent and reads the member', () => {
+  const { kit } = acmeLoaded(MEMBER);
+  assert.deepEqual(importProbe(kit, PROJECT).source.split('\n'), [
+    'import "@kit";',
+    'import { List as K0 } from "fixture-ui";',
+    'import { TextField as K1 } from "@acme/ui";',
+    'export const kitvasImports = [K0.Item, K1];',
+    '',
+  ]);
+});
+
+test('a missing parent of a member is reported by its own name', async () => {
+  const loaded = acmeLoaded(MEMBER);
+  const bundler = fakeBundler([bundleError(IMPORT_PROBE, 2, `${NO_BUTTON} "List"`)]);
+  assert.deepEqual(await importsStep({ loaded, dir: ACME_CATALOG, bundler }), {
+    state: 'failed',
+    issues: [
+      {
+        step: 'imports',
+        path: 'components.0.import',
+        key: 'kitIssue.exportMissing',
+        params: { name: 'List', from: 'fixture-ui' },
+      },
+    ],
+  });
+});
+
 test('the kit entry is recognised however the tool spells its folder', () => {
   const loaded = acmeLoaded();
   assert.equal(isEntryFile(loaded, ACME_CATALOG, '../../../kits/acme/generated/kit.ts'), true);

@@ -6,7 +6,7 @@ import { tinyKitJson } from '../helpers/kit/kits.ts';
 
 type RawComponent = {
   name: string;
-  props: { name: string; type: string; values?: string[]; default?: string }[];
+  props: { name: string; type: string; values?: string[]; default?: string; open?: boolean }[];
   examples?: { title: string; code: string; imports: string[] }[];
 };
 
@@ -50,6 +50,23 @@ test('enum props need values, and a default that is one of them', () => {
       ['components.Button.props.size', 'kitIssue.enumWithoutValues'],
       ['components.Button.props.tone', 'kitIssue.defaultNotInValues'],
     ],
+  );
+});
+
+test('an open enum may have a default outside its values; a closed one may not', () => {
+  assert.deepEqual(
+    issuesAfter((components) => {
+      const button = componentAt(components, 0);
+      button.props.push({
+        name: 'gap',
+        type: 'enum',
+        values: ['a', 'b'],
+        default: 'c',
+        open: true,
+      });
+      button.props.push({ name: 'tone', type: 'enum', values: ['a', 'b'], default: 'c' });
+    }),
+    [['components.Button.props.tone', 'kitIssue.defaultNotInValues']],
   );
 });
 

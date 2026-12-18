@@ -29,7 +29,10 @@ function harness(cwd: string) {
     scan: () => Promise.reject(new Error('scan is not used here')),
     crop: () => Promise.reject(new Error('crop is not used here')),
     previews: () => Promise.reject(new Error('previews is not used here')),
-    compiler: { compile: () => Promise.reject(new Error('compile is not used here')) },
+    compiler: {
+      compile: () => Promise.reject(new Error('compile is not used here')),
+      describe: () => Promise.resolve(undefined),
+    },
   });
   const run = (...argv: string[]) => runCli(['kit', 'exports', ...argv], [command], io);
   const last = (lines: string[]): unknown => JSON.parse(lines.at(-1) ?? '');

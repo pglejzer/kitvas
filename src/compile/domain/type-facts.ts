@@ -1,0 +1,74 @@
+// What a package's or a project's TypeScript types say about its exports, as plain facts. The
+// domain keeps these shapes; `ports/types.ts` offers them to the type reader, which answers them
+// from the type checker. The React front end reads only these facts.
+
+export type TypeKind = 'boolean' | 'number' | 'string' | 'array' | 'object' | 'callable' | 'other';
+
+/** What one type takes, as React's and TypeScript's rules need it. */
+export type TypeFacts = {
+  /** Its string literals, in the order TypeScript lists the union's members. */
+  literals: string[];
+  /** The kind of every other branch, each once, sorted. `false` beside string literals with no `true` is the off state, as leaving the prop out, and is no branch. An intersection whose parts are all objects is `object`. */
+  kinds: TypeKind[];
+  /** What the first call signature of a callable returns, as `kinds` says it; `[]` for `void`, `any`, `unknown` and a type that is no callable. */
+  returns: TypeKind[];
+  /** It is assignable to React's node type, and a string and React's element type are assignable to it. */
+  node: boolean;
+  /** It is assignable to React's element type. */
+  element: boolean;
+  /** It is assignable to React's element type type, and React's component type is assignable to it. */
+  elementType: boolean;
+  /** It is, or its union holds, a type parameter. */
+  generic: boolean;
+  /** `any`, `unknown`, or a TypeScript enum member (JSX takes no string for it), or a JavaScript prop nothing declares: nothing the kit can say. */
+  unknown: boolean;
+};
+
+export type DocTag = { name: string; text: string };
+
+export type PropFacts = {
+  name: string;
+  optional: boolean;
+  /** Of the type without `null` and `undefined`. */
+  type: TypeFacts;
+  /** Every declaration sits in React's own type files. */
+  fromReact: boolean;
+  /** The interfaces or type aliases whose bodies declare it, each once, sorted. */
+  declaredBy: string[];
+  /** One key per place it is declared: equal for every component that takes it from that place. */
+  declaration: string;
+  doc: string;
+  tags: DocTag[];
+};
+
+export type ExportFacts = {
+  name: string;
+  /** The module of the request it is read from: the first that exports it. */
+  module: string;
+  /** One key per value: equal for two exports, or an export and a static member, that hold one value. */
+  key: string;
+  /** It is assignable to React's component type (a function or class component, or an exotic one). */
+  component: boolean;
+  callable: boolean;
+  /** React's context shape: it has members `Provider` and `Consumer`. */
+  context: boolean;
+  /** The props of the first parameter of each call or construct signature, in declaration order; [] for an export that is no component. */
+  signatures: PropFacts[][];
+  /** Its static members whose name starts with a capital letter and that are components; one level, in declaration order. */
+  members: ExportFacts[];
+  doc: string;
+  tags: DocTag[];
+};
+
+export type TypeRequest = {
+  kind: 'npm' | 'repo';
+  /** Package specifiers (`npm`), or project paths with their extension (`repo`), main first. */
+  modules: string[];
+};
+
+export type ReadTypes = {
+  /** Each value once, in module order, then in the order TypeScript lists a module's exports. */
+  exports: ExportFacts[];
+  /** Modules of the request that did not resolve. */
+  missing: string[];
+};
