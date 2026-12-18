@@ -10,6 +10,8 @@ A draft is a React prototype built only from kit components and `--kit-*` tokens
 
 `KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop.
 
+Outside Claude Code, read `${CLAUDE_PLUGIN_ROOT}/reference/hosts.md` first.
+
 Talk to the user in the user's language. Files you and the agents write are English.
 
 The kit may be built in (the kitvas UI kit) or a project kit learned from the user's own design system. Both work the same way here: imports only from `@kit`. `KITVAS context` says `styling: 'tailwind'` for a Tailwind kit; makers then use the theme's utility classes. If the user has no kit of their own and wants one, use the learn skill first.

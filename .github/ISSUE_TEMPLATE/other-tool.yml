@@ -1,0 +1,72 @@
+name: kitvas in another tool or on another model
+description: kitvas in Codex CLI, Cursor, Gemini CLI, OpenCode, or Claude Code on a local model. Experimental.
+title: "[other tool] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These ports are experimental, and your report is how they improve. See
+        docs/other-tools.md. A problem in Claude Code with a Claude model has its own form, "Bug".
+
+        Before you write: run `kitvas doctor`. It says what to do for each check that is not ok.
+
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options:
+        - Codex CLI
+        - Cursor
+        - Gemini CLI
+        - OpenCode
+        - Claude Code on a local model
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: tool_version
+    attributes:
+      label: Tool version
+      description: The output of the tool's version command.
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The model's name, and the server that runs it if it is local.
+      placeholder: "a local model through Ollama 0.14, or the tool's own model"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened
+      description: >-
+        What you asked for, what the tool did and where it stopped or went wrong. Paste an error exactly as it
+        was printed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: kitvas doctor report
+      description: >-
+        The output of `kitvas doctor --report`. It writes your home folder as `~` and the project folder as
+        `<project>`, and leaves out names and addresses. Read it before you paste it.
+      render: text
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you send
+      options:
+        - label: What I pasted holds no names, addresses, tokens or code that is not public.
+          required: true

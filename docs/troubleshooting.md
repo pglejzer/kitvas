@@ -2,7 +2,7 @@
 
 For the rest of kitvas, see the [README](../README.md).
 
-Run `kitvas doctor` first. It checks ten things, says what it found and what to do for each one that is not fine, and changes nothing that lasts.
+Run `kitvas doctor` first. It checks eleven things, says what it found and what to do for each one that is not fine, and changes nothing that lasts.
 
 ## The doctor
 
@@ -26,6 +26,7 @@ They run in this order.
 | `node` | Node is in the supported range (24.24.0 or later in the 24 line, 26.15.1 or later, or any newer major). | `FAIL`: install a Node version in that range. |
 | `deps` | Every package kitvas needs loads. | `FAIL`, naming the packages: run kitvas again so it installs them, or run `npm ci --ignore-scripts` in the plugin folder. |
 | `plugin` | The plugin's manifest reads, and your project folder is not inside the plugin folder. | `FAIL`: reinstall the plugin, or run kitvas from your own project folder. |
+| `agent` | kitvas runs in Claude Code (`CLAUDECODE` is `1`) on Anthropic's models (`ANTHROPIC_BASE_URL` is unset). It names the tool and whether the endpoint is another one, never its address, and the model behind `sonnet` when `ANTHROPIC_DEFAULT_SONNET_MODEL` is set. | `warn` in another tool or on another endpoint: the setup is experimental, so report problems with `kitvas doctor --report` and the GitHub form "kitvas in another tool or on another model". Never `FAIL`. |
 | `workspace` | `.kitvas/` is found, with its kit and language. | `warn`: run `kitvas init`. `FAIL` when the settings file does not read, with its error code. |
 | `kit` | The project's kit loads with no problem. | `FAIL`: run `kitvas kit verify <id>` for a kit with problems, or `kitvas kit check <id>` or `kitvas kit use` for one that cannot load. `warn` when the last verify is out of date. Skipped when the settings do not read. |
 | `decisions` | `.kitvas/decisions.md` reads. No file is fine: the defaults apply. | `warn` for each problem, with its line. For a kit that does not exist: run `kitvas kit list`, then `kitvas decisions set kit <id>`. Skipped with no workspace. |

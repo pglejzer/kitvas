@@ -4,7 +4,7 @@
 
 - **Version**: 1.6.0, released 2026-12-18 (tag `kitvas--v1.6.0`). The `[Unreleased]` section of `CHANGELOG.md` holds the next fixes.
 - **Key Features**: learn a kit, compose, rework and craft drafts, checks in a real browser, the local studio with its visual editor and the board, hand-off into code or Figma.
-- **Recent Updates**: 1.6.0 brought pages that tell their story as you scroll, with each scene played and checked on a phone and a wide screen, a week and a month calendar in the kitvas UI kit, and a newer Node requirement. 1.5.0 brought a kitvas UI kit of 69 components for shop pages, landing pages that move and whole applications, logos that start as rough shapes, and checks about twice as fast. 1.4.0 brought the critic, flows with Play from here, several directions in one draft, the Drafts pane and docs of every option. 1.3.1 brought the board: any element carries out onto it with what its parent gave it.
+- **Recent Updates**: 1.6.0 brought pages that tell their story as you scroll, with each scene played and checked on a phone and a wide screen, a week and a month calendar in the kitvas UI kit, a newer Node requirement, and experimental installs for other tools and local models. 1.5.0 brought a kitvas UI kit of 69 components for shop pages, landing pages that move and whole applications, logos that start as rough shapes, and checks about twice as fast. 1.4.0 brought the critic, flows with Play from here, several directions in one draft, the Drafts pane and docs of every option. 1.3.1 brought the board: any element carries out onto it with what its parent gave it.
 
 ## Planned Enhancements
 

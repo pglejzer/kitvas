@@ -15,7 +15,7 @@ Take both from his words. When his date is not today, say so in one line. When o
 ## 2. Bump the files
 
 - Find every place the old version lives, in both spellings, because tests pin it as a regex: `git grep -n -E 'X\.Y\.Z|X\\\.Y\\\.Z'` with the old number. Change the hits that name the current version. Leave historical mentions, such as an ADR or a changelog section about an older release.
-- The usual homes: `package.json`, `.claude-plugin/plugin.json`, `kits/kitvas-ui/kit.json`, `SKILL.md`, `README.md`, `.maister/docs/project/roadmap.md`, `scripts/sweep/carry.ts`, and the tests and fakes that print the version. In `package-lock.json`, only the root package's two `version` fields (top level and `packages[""]`).
+- The usual homes: `package.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.cursor-plugin/plugin.json`, `gemini-extension.json`, `kits/kitvas-ui/kit.json`, `SKILL.md`, `README.md`, `.maister/docs/project/roadmap.md`, `scripts/sweep/carry.ts`, and the tests and fakes that print the version. In `package-lock.json`, only the root package's two `version` fields (top level and `packages[""]`).
 - `CHANGELOG.md`: rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and put a new empty `## [Unreleased]` above it.
 
 ## 3. Gate

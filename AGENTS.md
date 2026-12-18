@@ -56,6 +56,7 @@ The detail of a folder is in the AGENTS.md of that folder.
 - Doctor (`kitvas doctor`, the report with nothing private): `src/doctor/`, `src/cli/commands/project/doctor.ts`. ADR 0063.
 - Web research (`kitvas:scout`, `agents/scout.md`, rules in `reference/scout.md`): one agent with `WebSearch` and `WebFetch` that writes `<draft>/v<N>/md/research.md`; called by the compose and craft skills. ADR 0062.
 - Critic (`kitvas:critic`, `agents/critic.md`, rules in `reference/critic.md`, the flow in `skills/compose/critic.md`, read by compose and rework): one agent with `Read` and `Write` that judges a version from its shots and brief, by `reference/anti-slop.md`, the guideline book's manual entries and the project's decisions, and writes `<draft>/v<N>/md/critic.md`.
+- Other tools (experimental: Codex CLI, Cursor, Gemini CLI, OpenCode, a local model in Claude Code): the tool map `reference/hosts.md`, the manifests `.codex-plugin/`, `.cursor-plugin/`, `gemini-extension.json` and `GEMINI.md`, the guide `docs/other-tools.md`.
 - Hand-off to Figma and into the person's project (`/kitvas:handoff figma | code`): `src/handoff/`.
 - The editor's write-back, its structure and the board around the page: `src/edit/`.
 - The local studio (servers, API routes, security checks, pages), the editor with Claude, tools on the canvas, the Insert pane's kit previews, the start page, the logo, the info pages and the studio's look: `src/studio/`.

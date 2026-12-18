@@ -4,6 +4,7 @@ export const CHECK_IDS = [
   'node',
   'deps',
   'plugin',
+  'agent',
   'workspace',
   'kit',
   'decisions',

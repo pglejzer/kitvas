@@ -8,6 +8,8 @@ export type DepsFacts = {
 };
 
 export type Machine = {
+  /** An environment variable; `undefined` when it is not set. */
+  env(name: string): string | undefined;
   /** The text of a file; `undefined` when it cannot be read. */
   readText(file: string): string | undefined;
   /** True when the path names a folder. */

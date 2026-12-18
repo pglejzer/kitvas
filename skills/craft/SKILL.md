@@ -10,6 +10,8 @@ Craft makes one small thing in three sketches. The person picks one, it is refin
 
 `KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
 
+Outside Claude Code, read `${CLAUDE_PLUGIN_ROOT}/reference/hosts.md` first.
+
 Talk to the user in the user's language. Files you and the agents write are English.
 
 Rules are in `reference/craft.md` (sketcher), `reference/craft-marks.md` (sketcher, an icon or a logo), `reference/compose.md` (a component is built like a section) and `reference/findings.md` (fixes). Pass their absolute paths, `${CLAUDE_PLUGIN_ROOT}/reference/...`, to every agent you start; the agents cannot expand the variable.

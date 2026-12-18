@@ -9,7 +9,7 @@ import {
   checkWorkspace,
   type WorkspaceCheck,
 } from './checks/project.ts';
-import { checkDeps, checkNode, checkPlugin } from './checks/runtime.ts';
+import { checkAgent, checkDeps, checkNode, checkPlugin } from './checks/runtime.ts';
 import { checkPorts, checkStudio } from './checks/studio.ts';
 import type { DoctorInput } from './input.ts';
 
@@ -44,6 +44,7 @@ export async function runDoctor(input: DoctorInput): Promise<CheckResult[]> {
     await guarded(input, 'node', () => checkNode(input)),
     await guarded(input, 'deps', () => checkDeps(input)),
     await guarded(input, 'plugin', () => checkPlugin(input)),
+    await guarded(input, 'agent', () => checkAgent(input)),
     workspace.result,
     await guarded(input, 'kit', () => checkKit(input, settings)),
     await guarded(input, 'decisions', () => checkDecisions(input, hasWorkspace)),

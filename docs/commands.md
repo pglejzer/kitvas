@@ -308,7 +308,7 @@ No flags.
 
 ## doctor
 
-`kitvas doctor` checks the setup and says what is wrong. It runs ten checks in this order: node, deps, plugin, workspace, kit, decisions, browser, data, ports and studio. Each line has a state (`ok`, `warn`, `FAIL` or `skip`), the name, what was found and a "Fix:" line. The last line counts them: "N ok, N warnings, N failed, N skipped." A check that throws is a FAIL with its code. It only reads and probes. It exits 60 (`DOCTOR_FAILED`) when any check fails and 0 with only warnings; the answer is printed in both cases. A broken settings file does not stop it: it reports it. What each check means and how to fix it is in [troubleshooting.md](troubleshooting.md).
+`kitvas doctor` checks the setup and says what is wrong. It runs eleven checks in this order: node, deps, plugin, agent (the tool and model endpoint kitvas runs on), workspace, kit, decisions, browser, data, ports and studio. Each line has a state (`ok`, `warn`, `FAIL` or `skip`), the name, what was found and a "Fix:" line. The last line counts them: "N ok, N warnings, N failed, N skipped." A check that throws is a FAIL with its code. It only reads and probes. It exits 60 (`DOCTOR_FAILED`) when any check fails and 0 with only warnings; the answer is printed in both cases. A broken settings file does not stop it: it reports it. What each check means and how to fix it is in [troubleshooting.md](troubleshooting.md).
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |

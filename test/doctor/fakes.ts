@@ -18,6 +18,8 @@ export type FakeMachine = Machine & {
   portError: string | undefined;
   hosts: string[] | { throws: string };
   missing: string[];
+  /** The environment variables the machine answers. */
+  vars: Map<string, string>;
 };
 
 const error = (code: string): Error => Object.assign(new Error(code), { code });
@@ -33,6 +35,8 @@ export function fakeMachine(): FakeMachine {
     portError: undefined,
     hosts: ['127.0.0.1'],
     missing: [],
+    vars: new Map<string, string>(),
+    env: (name) => machine.vars.get(name),
     readText: (file) => files.get(file),
     isFolder: (path) => folders.has(path),
     packages: () => ({ total: 7, missing: machine.missing }),

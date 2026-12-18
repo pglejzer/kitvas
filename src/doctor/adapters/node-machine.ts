@@ -43,6 +43,7 @@ function sleepSync(ms: number): void {
 /** `roots` are the folders packages are looked for in, the data folder first. */
 export function createNodeMachine(input: { roots: string[] }): Machine {
   return {
+    env: (name) => process.env[name],
     readText(file) {
       try {
         return readFileSync(file, 'utf8');
