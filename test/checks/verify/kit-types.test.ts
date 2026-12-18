@@ -55,7 +55,7 @@ test('the file is in the catalog folder, where tsc runs', () => {
   assert.equal(KIT_TYPES_FILE, 'build/json/kit-types.tsx');
 });
 
-test('every enum value is one typed line, the required props and every example get lines too', () => {
+test('every enum value is a use with its attribute alone, the required props and every example get lines too', () => {
   assert.equal(
     FILE.text,
     [
@@ -65,12 +65,22 @@ test('every enum value is one typed line, the required props and every example g
       'import { Table } from "@kit";',
       '',
       'type KitvasPropOf<P, K extends PropertyKey> = P extends unknown ? (K extends keyof P ? P[K] : never) : never;',
+      'type KitvasHyphenOf<P, K extends PropertyKey> = [KitvasPropOf<P, K>] extends [never] ? unknown : KitvasPropOf<P, K>;',
       'const v0: KitvasPropOf<ComponentProps<typeof Button>, "variant"> = "solid";',
+      'void (<Button',
+      '  variant={"solid"}',
+      '/>);',
       'const v1: KitvasPropOf<ComponentProps<typeof Button>, "variant"> = "ghost";',
+      'void (<Button',
+      '  variant={"ghost"}',
+      '/>);',
       'void (<Button',
       '  children={"x"}',
       '/>);',
       'const v2: KitvasPropOf<ComponentProps<typeof Table>, "density"> = "compact";',
+      'void (<Table',
+      '  density={"compact"}',
+      '/>);',
       '',
       'function KitvasExample0() {',
       '  return (<>',
@@ -108,9 +118,13 @@ test('each line that makes a claim leads back to its place in kit.json', () => {
       exported: 'default',
       from: '@acme/ui/Table',
     },
-    [at('= "solid";')]: { kind: 'value', ...variant, value: 'solid' },
-    [at('= "ghost";')]: { kind: 'value', ...variant, value: 'ghost' },
-    [at('void (<Button')]: {
+    // A value is read by its type and by a use; the issue needs both to have a message.
+    [at('= "solid";')]: { kind: 'value', ...variant, value: 'solid', reading: 'type' },
+    [at('variant={"solid"}')]: { kind: 'value', ...variant, value: 'solid', reading: 'use' },
+    [at('= "ghost";')]: { kind: 'value', ...variant, value: 'ghost', reading: 'type' },
+    [at('variant={"ghost"}')]: { kind: 'value', ...variant, value: 'ghost', reading: 'use' },
+    // The tag of a value's use has no entry: an error there is a required prop not given.
+    [at('children={"x"}') - 1]: {
       kind: 'baseline',
       path: 'components.0.props',
       component: 'Button',
@@ -124,7 +138,8 @@ test('each line that makes a claim leads back to its place in kit.json', () => {
       prop: 'children',
       value: '"x"',
     },
-    [at('= "compact";')]: { kind: 'value', ...density },
+    [at('= "compact";')]: { kind: 'value', ...density, reading: 'type' },
+    [at('density={"compact"}')]: { kind: 'value', ...density, reading: 'use' },
     [fn]: example,
     [fn + 1]: example,
     [fn + 2]: example,
@@ -170,9 +185,9 @@ test('required props are filled by their type', () => {
       '',
     ].join('\n'),
   );
-  // The enum's own values are typed lines, one each; no use of the component holds them.
-  assert.equal(text.split('= "md";').length, 2);
-  assert.equal(text.split('size={"md"}').length, 1);
+  // The enum's own values are one use each, with the attribute alone; the baseline holds the first.
+  assert.equal(text.split('  size={"md"}\n').length, 2);
+  assert.equal(text.split('  size={"sm"}\n').length, 3);
 });
 
 test('a render-prop callback passes with its placeholder', () => {
@@ -200,10 +215,9 @@ test("an enum value is judged by the prop's type, so a required prop of one bran
   };
   const { text } = kitTypesSource([link], []);
   assert.ok(text.includes('import type { ComponentProps } from "react";\n'));
-  assert.ok(text.includes('KitvasPropOf<ComponentProps<typeof Action>, "kind"> = "link";\n'));
-  assert.ok(text.includes('KitvasPropOf<ComponentProps<typeof Action>, "kind"> = "plain";\n'));
-  // No JSX use carries the enum value, so no other required prop can make it fail.
-  assert.equal(text.includes('kind={'), false);
+  assert.ok(text.includes('void (<Action\n  kind={"link"}\n/>);\n'));
+  assert.ok(text.includes('void (<Action\n  kind={"plain"}\n/>);\n'));
+  // The use of a value carries only that attribute, and only an error on its line refuses it.
   assert.equal(text.split('href={"x"}').length, 2);
 });
 
@@ -215,8 +229,8 @@ test('a component without required props is used bare; values are written as JSO
     props: [{ name: 'label', type: 'enum', values: ['a"b', '</x>{'] }],
   };
   const { text, targets } = kitTypesSource([plain], []);
-  assert.ok(text.includes(', "label"> = "a\\"b";\n'));
-  assert.ok(text.includes(', "label"> = "</x>{";\n'));
+  assert.ok(text.includes('  label={"a\\"b"}\n'));
+  assert.ok(text.includes('  label={"</x>{"}\n'));
   assert.ok(text.endsWith('void (<Divider\n/>);\n'));
   const baseline = Object.values(targets).find((target) => target.kind === 'baseline');
   assert.deepEqual(baseline, {
@@ -251,14 +265,18 @@ test('names that are no component or attribute names never reach the file', () =
       'import { Safe } from "@kit";',
       '',
       'type KitvasPropOf<P, K extends PropertyKey> = P extends unknown ? (K extends keyof P ? P[K] : never) : never;',
+      'type KitvasHyphenOf<P, K extends PropertyKey> = [KitvasPropOf<P, K>] extends [never] ? unknown : KitvasPropOf<P, K>;',
       'const v0: KitvasPropOf<ComponentProps<typeof Safe>, "tone"> = "info";',
+      'void (<Safe',
+      '  tone={"info"}',
+      '/>);',
       '',
     ].join('\n'),
   );
   // The component keeps its index in kit.json, and has no use with only the required props.
   assert.deepEqual(
     Object.values(targets).map((target) => `${target.kind} ${target.path}`),
-    ['import components.1.import', 'value components.1.props.2'],
+    ['import components.1.import', 'value components.1.props.2', 'value components.1.props.2'],
   );
 });
 
@@ -267,8 +285,13 @@ test('messages become one issue per claim, with the tsc text as the detail', () 
   const fn = at('function KitvasExample0');
   const issues = kitTypeIssues(FILE.targets, [
     { line: at('import { Table }'), text: 'Module has no exported member Table.' },
-    { line: at('= "solid";'), text: 'Type "solid" is not assignable.' },
-    { line: at('= "ghost";'), text: 'Type "ghost" is not assignable.' },
+    // "solid" has a message on its type line and on its use: refused, with the use's message.
+    { line: at('= "solid";'), text: 'The type does not take "solid".' },
+    { line: at('variant={"solid"}'), text: 'Type "solid" is not assignable.' },
+    // "ghost" has one on its use only: the type reading takes it.
+    { line: at('variant={"ghost"}'), text: 'Type "ghost" is not assignable.' },
+    // The tag of a value's use: a required prop not given, nothing about the value.
+    { line: at('variant={"solid"}') - 1, text: 'Property children is missing.' },
     { line: at('children={"x"}'), text: 'Type string is not assignable to type number.' },
     { line: fn + 1, text: 'Property size does not exist.' },
     { line: fn, text: 'A second message about the same example.' },
@@ -296,17 +319,6 @@ test('messages become one issue per claim, with the tsc text as the detail', () 
     },
     {
       step: 'types',
-      path: 'components.0.props.0',
-      key: 'kitIssue.propRejected',
-      params: {
-        component: 'Button',
-        prop: 'variant',
-        value: 'ghost',
-        detail: 'Type "ghost" is not assignable.',
-      },
-    },
-    {
-      step: 'types',
       path: 'components.0.props.1',
       key: 'kitIssue.propRejected',
       params: {
@@ -325,11 +337,14 @@ test('messages become one issue per claim, with the tsc text as the detail', () 
   ]);
 });
 
-test('a value the type lacks is still reported on its line', () => {
-  const line = lineOf(FILE.text, '= "ghost";');
+test('a value neither reading takes is reported with the use message', () => {
   assert.deepEqual(
     kitTypeIssues(FILE.targets, [
-      { line, text: 'Type "ghost" is not assignable to type "solid".' },
+      { line: lineOf(FILE.text, '= "ghost";'), text: 'The type lacks "ghost".' },
+      {
+        line: lineOf(FILE.text, 'variant={"ghost"}'),
+        text: 'Type "ghost" is not assignable to type "solid".',
+      },
     ]),
     [
       {
@@ -348,7 +363,7 @@ test('a value the type lacks is still reported on its line', () => {
 });
 
 test('a message on the tag of the use with only the required props is one baseline issue', () => {
-  const tag = lineOf(FILE.text, 'void (<Button');
+  const tag = lineOf(FILE.text, 'children={"x"}') - 1;
   const issues = kitTypeIssues(FILE.targets, [
     { line: tag, text: 'Property label is missing.' },
     { line: tag, text: 'A second message at the same tag.' },
@@ -393,4 +408,117 @@ test('a prop only one branch of a union has takes the values of that branch, as 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/** The issues real tsc gives for the enum values of `components`, over a kit entry of `entry` lines. */
+async function valueIssues(entry: string[], components: TypesComponent[]) {
+  const dir = mkdtempSync(join(tmpdir(), 'kitvas-kit-types-'));
+  try {
+    const kitEntry = join(dir, 'kit.ts');
+    writeFileSync(kitEntry, [...entry, ''].join('\n'));
+    const file = kitTypesSource(components, []);
+    const generated = join(dir, KIT_TYPES_FILE);
+    mkdirSync(dirname(generated), { recursive: true });
+    writeFileSync(generated, file.text);
+    const types = createTscChecker({ roots: [PLUGIN_ROOT] });
+    const messages = await types.check({ workingDir: dir, entry: generated, kitEntry });
+    const own = messages.filter((message) => message.file === KIT_TYPES_FILE);
+    return kitTypeIssues(file.targets, own).map((issue) => [issue.path, issue.params.value]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const component = (name: string, props: TypesComponent['props']): TypesComponent => ({
+  name,
+  exported: name,
+  from: 'x',
+  props,
+});
+
+test('a value of a prop of a generic component with conditional props is judged by its use', async () => {
+  const issues = await valueIssues(
+    [
+      "import type { ElementType, ReactElement } from 'react';",
+      'type Own = { label: string; tone?: "warm" | "cool" };',
+      "export declare const Chip: <C = 'span'>(props: C extends ElementType ? Own & { component?: C } : Own & { component: ElementType }) => ReactElement;",
+    ],
+    [
+      component('Chip', [
+        { name: 'label', type: 'string', required: true },
+        { name: 'tone', type: 'enum', values: ['warm', 'loud'] },
+      ]),
+    ],
+  );
+  assert.deepEqual(issues, [['components.0.props.1', 'loud']]);
+});
+
+test('a value of a plain component with a required prop is judged by its use', async () => {
+  const issues = await valueIssues(
+    [
+      "import type { ReactElement } from 'react';",
+      'export declare function Tag(props: { name: string; size?: "s" | "l" }): ReactElement;',
+    ],
+    [
+      component('Tag', [
+        { name: 'name', type: 'string', required: true },
+        { name: 'size', type: 'enum', values: ['s', 'xl'] },
+      ]),
+    ],
+  );
+  assert.deepEqual(issues, [['components.0.props.1', 'xl']]);
+});
+
+test('an undeclared hyphenated attribute takes any value, as JSX takes it', async () => {
+  const issues = await valueIssues(
+    [
+      "import type { ComponentProps, ReactElement } from 'react';",
+      "export declare function Cell(props: ComponentProps<'td'>): ReactElement;",
+    ],
+    [component('Cell', [{ name: 'data-mode', type: 'enum', values: ['dense'] }])],
+  );
+  assert.deepEqual(issues, []);
+});
+
+test('a declared hyphenated attribute refuses a value its type lacks', async () => {
+  const issues = await valueIssues(
+    [
+      "import type { ReactElement } from 'react';",
+      "export declare function Box(props: { 'data-size'?: 'a' | 'b' }): ReactElement;",
+    ],
+    [component('Box', [{ name: 'data-size', type: 'enum', values: ['a', 'z'] }])],
+  );
+  assert.deepEqual(issues, [['components.0.props.0', 'z']]);
+});
+
+test('a value the type reading takes passes though no branch is picked by the use', async () => {
+  const issues = await valueIssues(
+    [
+      "import type { ReactElement } from 'react';",
+      "type Link = { to: string } & ({ icon?: undefined } | { icon: 'up' | 'down' });",
+      'type Press = { onPress: () => void };',
+      'export declare function Nav(props: Link | Press): ReactElement;',
+    ],
+    // `to` is required, as a link's address is, so the use with only the required props passes.
+    [
+      component('Nav', [
+        { name: 'icon', type: 'enum', values: ['up', 'sideways'] },
+        { name: 'to', type: 'string', required: true },
+      ]),
+    ],
+  );
+  assert.deepEqual(issues, [['components.0.props.0', 'sideways']]);
+});
+
+test('a prop no branch of the props has is still refused', async () => {
+  const issues = await valueIssues(
+    [
+      "import type { ReactElement } from 'react';",
+      "type Inline = { type: 'inline' };",
+      "type Overlay = { type?: 'overlay' };",
+      'export declare function Panel(props: Inline | Overlay): ReactElement;',
+    ],
+    [component('Panel', [{ name: 'ghost', type: 'enum', values: ['x'] }])],
+  );
+  assert.deepEqual(issues, [['components.0.props.0', 'x']]);
 });

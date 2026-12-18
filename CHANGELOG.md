@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Kits, React:** A kit learned from an npm package of React components, or from a folder of your own React components, can now be written by `kit compile`, with no agent and no tokens spent. It writes every component with its props, their values and defaults, the parts a component holds, such as a card's footer, the props all components share, the helpers and an example of each component. A kit takes about 15 to 25 seconds to write, and the largest one tested, about 800 components, took about 1.5 minutes. Before, the learner agent wrote such kits and spent tokens on every one.
+- **Kits, JavaScript:** The same works for React components written in plain JavaScript, in a package with no type files or in a folder of `.js` and `.jsx` files. kitvas reads the props and defaults the components declare, also when a component is wrapped or the package is built for older tools. A prop that nothing declares is left for the learner to fill.
+- **Kits, open places:** When a prop can take anything or has no declaration, kitvas names it, so the learner fills only those places. A component the package lists but does not actually offer is skipped. Extras that your project adds to a package, such as more button variants in your theme file, are read too.
+
+### Changed
+
+- **Kits, project extensions:** A file of your project that adds to a package, such as extra theme variants, now counts in every check kitvas runs, in a draft's check and in `kit verify`. Before, `kit verify` refused the values such a file adds.
+
+### Fixed
+
+- **Kits, verify:** A value a component allows is no longer refused for a component that takes one of several shapes of props. On one large kit, 410 values were refused this way.
+- **Kits, verify:** A component that draws nothing at rest, such as a closed dialog or a popover, is no longer reported for not taking a class name.
+- **Kits, verify:** A translucent colour that matches a token is no longer reported as different when it is written in oklch or lab.
+- **Kits, verify:** The type check of a large kit now has ten minutes, where it was stopped after one with an unclear error. A check that runs past them says so.
+
 ## [1.6.0] - 2026-12-18
 
 ### Added

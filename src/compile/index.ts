@@ -3,9 +3,12 @@
 
 // The compile use case and its ports.
 export * from './app/compile.ts';
+export { describeSource } from './app/describe-source.ts';
 // The IR and the back end.
 export * from './domain/back/describe.ts';
 export { keptInPlace } from './domain/back/in-place.ts';
 export * from './domain/back/measured.ts';
+export type * from './domain/described.ts';
 export * from './domain/ir.ts';
 export type * from './ports/source.ts';
+export type * from './ports/types.ts';

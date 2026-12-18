@@ -413,6 +413,7 @@ export function fakeCompiler(
       const dir = join(project, 'node_modules', ...pkg.split('/'));
       return Promise.resolve(answer === undefined ? undefined : { failed: [], dir, ...answer });
     },
+    describe: () => Promise.resolve(undefined),
   };
 }
 

@@ -185,6 +185,7 @@ const irCompiler = (ir: Ir): KitCompiler => ({
       failed: [],
       dir: join(project, 'node_modules', ...pkg.split('/')),
     }),
+  describe: () => Promise.resolve(undefined),
 });
 
 /** Every file a compile writes into the kit `ng`, by its kit path. */

@@ -35,7 +35,11 @@ export function kitIssues(kit: Kit): KitIssue[] {
       if (prop.type !== 'enum') continue;
       if (!prop.values?.length) {
         issues.push({ path, key: 'kitIssue.enumWithoutValues', params });
-      } else if (prop.default !== undefined && !prop.values.includes(String(prop.default))) {
+      } else if (
+        prop.open !== true &&
+        prop.default !== undefined &&
+        !prop.values.includes(String(prop.default))
+      ) {
         issues.push({
           path,
           key: 'kitIssue.defaultNotInValues',

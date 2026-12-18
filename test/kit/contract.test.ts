@@ -218,6 +218,42 @@ test('a style path with a colon or a space is still refused', () => {
   }
 });
 
+const withImport = (imported: Record<string, unknown>) => (raw: Record<string, unknown>) => {
+  const [first] = raw.components as { import: unknown }[];
+  if (first) first.import = imported;
+};
+
+test('a component may be a static member of an export', () => {
+  const raw = tinyKitJson();
+  withImport({ from: 'fixture-ui', name: 'List', member: 'Item' })(raw);
+  const kit = parseKit(raw, 'tiny');
+  assert.deepEqual(kit.components[0]?.import, { from: 'fixture-ui', name: 'List', member: 'Item' });
+});
+
+test('a member import needs a name and no default, and both are identifiers', () => {
+  const refused = (imported: Record<string, unknown>) =>
+    assert.match(invalid(withImport(imported)), /import/);
+  refused({ from: 'fixture-ui', name: 'List', member: 'Item', default: true });
+  refused({ from: 'fixture-ui', name: 'List', member: 'Item-2' });
+  refused({ from: 'fixture-ui', member: 'Item' });
+});
+
+test('a helper has no member import', () => {
+  assert.match(
+    invalid((raw) => {
+      raw.helpers = [
+        {
+          name: 'Footer',
+          kind: 'component',
+          description: 'A footer.',
+          import: { from: 'fixture-ui', name: 'List', member: 'Footer' },
+        },
+      ];
+    }),
+    /helpers|member/,
+  );
+});
+
 test('accepts the package shape of icons and a provider', () => {
   const raw = tinyKitJson();
   raw.icons = {

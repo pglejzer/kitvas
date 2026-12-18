@@ -27,8 +27,15 @@ export type ImportProbe = {
 };
 
 /** The name a component or a helper has in its module: `default`, `import.name`, or its own. */
-export const importedName = (component: Pick<KitComponent, 'name' | 'import'>): string =>
-  component.import.default === true ? 'default' : (component.import.name ?? component.name);
+export const importedName = ({
+  name,
+  import: imported,
+}: Pick<KitComponent, 'name' | 'import'>): string =>
+  'member' in imported
+    ? imported.name
+    : imported.default === true
+      ? 'default'
+      : (imported.name ?? name);
 
 /** The project's additions of a kit: their names, and the folder their imports start from. */
 export type ProbeAdditions = { names: readonly string[]; dir: string };
@@ -66,10 +73,11 @@ export function importProbe(
     source.push(`import ${binding} from ${JSON.stringify(from)};`);
     lines[source.length] = index;
   }
-  // Used, so that the imports are not dropped as types.
-  source.push(
-    `export const kitvasImports = [${kit.components.map((_, i) => `K${i}`).join(', ')}];`,
+  // Used, so that the imports are not dropped as types; a static member is read off its parent.
+  const used = kit.components.map(({ import: imported }, i) =>
+    'member' in imported ? `K${i}.${imported.member}` : `K${i}`,
   );
+  source.push(`export const kitvasImports = [${used.join(', ')}];`);
   source.push('');
   return { source: source.join('\n'), lines };
 }

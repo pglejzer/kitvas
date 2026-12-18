@@ -15,6 +15,14 @@ const LIBRARIES = [
   'primeuix',
   'primevue',
   'vuetify',
+  '@mui/',
+  '@mantine/',
+  '@chakra-ui/',
+  'antd',
+  '@carbon/',
+  '@fluentui/',
+  '@primer/',
+  '@radix-ui/',
 ];
 
 /** The compiler, the starters that run a package, and the run that reads its originals. */

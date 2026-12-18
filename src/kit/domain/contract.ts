@@ -88,6 +88,15 @@ const importSchema = z.strictObject({
   default: z.boolean().optional(),
 });
 
+/**
+ * A component's import: as any import, or a part the package exports only as a static member
+ * (`List.Item`): `name` is the export, `member` the part. Helpers and providers keep `importSchema`.
+ */
+const ComponentImportSchema = z.union([
+  importSchema,
+  z.strictObject({ from: text, name: jsName, member: jsName }),
+]);
+
 // The parts below are exported by name: `scripts/kit-schema.ts` names them under `$defs` of
 // `reference/kit.schema.json`, and `kit merge` checks a fragment's components and gaps with them.
 
@@ -171,7 +180,7 @@ export const ComponentSchema = z.strictObject({
   name: componentName,
   category: z.enum(CATEGORIES),
   description: text,
-  import: importSchema,
+  import: ComponentImportSchema,
   parts: z.array(componentName).default([]),
   /**
    * The prop that sets the element's type, the boolean prop that hands drawing to the only child,

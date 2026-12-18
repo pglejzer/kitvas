@@ -54,7 +54,13 @@ import {
 } from '../../registry.ts';
 import type { RenderTools } from '../draft/build.ts';
 import { briefView, type KitBriefView, renderBrief } from './kit-brief.ts';
-import { compileView, type KitCompileView, renderCompile } from './kit-compile.ts';
+import {
+  compileView,
+  type KitCompileDescribedView,
+  type KitCompileView,
+  renderCompile,
+  renderDescribed,
+} from './kit-compile.ts';
 import { detectView, type KitDetectView, renderDetect } from './kit-detect.ts';
 import { exportsView, type KitExportsView, renderExports } from './kit-exports.ts';
 import { imagesView, type KitImagesView, renderImages } from './kit-images.ts';
@@ -100,6 +106,7 @@ export type KitView =
   | KitExportsView
   | KitMergeView
   | KitCompileView
+  | KitCompileDescribedView
   | KitBriefView;
 
 const problems = (title: string, issues: IssueLine[]): string[] => [
@@ -239,6 +246,8 @@ function renderView(data: KitView, t: Translate): string {
       ].join('\n');
     case 'compile':
       return renderCompile(data.id, data, t);
+    case 'compile-described':
+      return renderDescribed(data.id, data, t);
     case 'brief':
       return renderBrief(data, t);
     case 'scan':

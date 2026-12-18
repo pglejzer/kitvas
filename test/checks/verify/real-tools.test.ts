@@ -180,10 +180,10 @@ test('a written component that keeps its element id off the page fails render (W
     const heading = join(kitDir, 'components', 'Heading.tsx');
     writeFileSync(heading, readFileSync(heading, 'utf8').replace(' {...rest}', ''));
     const dropping = await verify(projectKits(dir), kitId, dir);
-    // The class it is given went with the rest of its props.
+    // The element id went with the rest of its props. One cause, one issue: the component left no
+    // element id, so its class is not judged.
     assert.deepEqual(renderIssues(dropping), [
       ['components.3', 'kitIssue.restNotForwarded', 'Heading'],
-      ['components.3', 'kitIssue.classNotTaken', 'Heading'],
     ]);
     assert.equal(dropping.steps.render, 'failed');
   } finally {

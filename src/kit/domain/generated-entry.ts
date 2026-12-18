@@ -5,7 +5,7 @@
 // when they match a strict pattern.
 
 import { isAdditionImport } from './additions.ts';
-import { IDENTIFIER, type Kit, type KitComponent } from './contract.ts';
+import { IDENTIFIER, type Kit } from './contract.ts';
 import { componentKind, styleKind, type TargetKind } from './sources.ts';
 
 export const GENERATED_ENTRY = 'generated/kit.ts';
@@ -25,7 +25,7 @@ function quoted(from: string, kind: TargetKind): string {
 }
 
 /** The inside of `export { … }` that gives a component or a helper its catalog name. */
-function exportClause({ name, import: imported }: Pick<KitComponent, 'name' | 'import'>): string {
+function exportClause(name: string, imported: Kit['helpers'][number]['import']): string {
   if (imported.default === true) return `default as ${name}`;
   const own = imported.name ?? name;
   if (own === name) return name;
@@ -57,7 +57,9 @@ export type EntryAdditions = {
  * component names are left out (the source rules report them). Each helper follows the same way,
  * unless a component or an earlier helper has its name (`kitIssue.helperName`). The additions come
  * last, each from its own file under `additions.dir`, so a package is never touched.
- * `lines[componentName]` is that component's 1-based line; a helper has none.
+ * A static member (`import.member`) follows the flat exports as `export const <Name> =
+ * <Parent>$.<member>;`, after one import of its parent. `lines[componentName]` is that component's
+ * 1-based line; a helper has none.
  */
 export function generatedEntry(
   kit: Kit,
@@ -74,26 +76,50 @@ export function generatedEntry(
     }
   }
   const lines: Record<string, number> = {};
+  type Member = { name: string; parent: string; member: string; from: string; kind: TargetKind };
+  const members: Member[] = [];
   for (const component of kit.components) {
     if (added.has(component.name)) continue;
-    const kind = componentKind(kit, component.import.from);
+    const imported = component.import;
+    const kind = componentKind(kit, imported.from);
     if (kind === undefined || Object.hasOwn(lines, component.name)) continue;
-    out.push(`export { ${exportClause(component)} } from ${quoted(component.import.from, kind)};`);
+    if ('member' in imported) {
+      // Written after the flat exports, where its line is set.
+      members.push({ ...imported, name: component.name, parent: imported.name, kind });
+      continue;
+    }
+    out.push(
+      `export { ${exportClause(component.name, imported)} } from ${quoted(imported.from, kind)};`,
+    );
     lines[component.name] = out.length;
+  }
+  const parents = new Set<string>();
+  for (const { name, parent, member, from, kind } of members) {
+    if (Object.hasOwn(lines, name)) continue;
+    const key = `${from}\0${parent}`;
+    if (!parents.has(key)) {
+      parents.add(key);
+      out.push(`import { ${parent} as ${parent}$ } from ${quoted(from, kind)};`);
+    }
+    out.push(`export const ${name} = ${parent}$.${member};`);
+    lines[name] = out.length;
   }
   const taken = new Set(kit.components.map((component) => component.name));
   for (const helper of kit.helpers) {
     const kind = componentKind(kit, helper.import.from);
     if (kind === undefined || taken.has(helper.name)) continue;
     taken.add(helper.name);
-    out.push(`export { ${exportClause(helper)} } from ${quoted(helper.import.from, kind)};`);
+    out.push(
+      `export { ${exportClause(helper.name, helper.import)} } from ${quoted(helper.import.from, kind)};`,
+    );
   }
   for (const component of kit.components) {
-    const { from } = component.import;
+    const imported = component.import;
     if (!added.has(component.name) || Object.hasOwn(lines, component.name)) continue;
-    if (additions === undefined || !isAdditionImport(from)) continue;
+    if (additions === undefined || 'member' in imported || !isAdditionImport(imported.from))
+      continue;
     out.push(
-      `export { ${exportClause(component)} } from ${JSON.stringify(`${additions.dir}${from}`)};`,
+      `export { ${exportClause(component.name, imported)} } from ${JSON.stringify(`${additions.dir}${imported.from}`)};`,
     );
     lines[component.name] = out.length;
   }
