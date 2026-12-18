@@ -31,7 +31,8 @@ const COMMENT =
 export function kitSchemaText(): string {
   // The names live in a registry of this script only, so the contract carries no metadata.
   const names = z.registry<{ id: string }>();
-  names.add(ComponentSchema, { id: 'component' });  names.add(PropSchema, { id: 'prop' });
+  names.add(ComponentSchema, { id: 'component' });
+  names.add(PropSchema, { id: 'prop' });
   names.add(StateEntrySchema, { id: 'stateEntry' });
   names.add(ExampleSchema, { id: 'example' });
   names.add(GapSchema, { id: 'gap' });

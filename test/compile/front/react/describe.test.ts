@@ -349,11 +349,17 @@ test('example: no children, self-closing; no required props, no attributes', () 
 });
 
 test('example: a required prop of another kind gives null and open example', () => {
-  for (const type of [OBJECT, typeFacts({ kinds: ['number', 'string'] })]) {
+  for (const type of [OBJECT, typeFacts({ kinds: ['object', 'other'] })]) {
     const component = byName([widget('Form', [prop('data', { optional: false, type })])], 'Form');
     assert.equal(component.example, null);
     assert.deepEqual(component.open, ['category', 'example']);
   }
+});
+
+test('example: a required prop of several kinds takes the value of the first kind that has one', () => {
+  const type = typeFacts({ kinds: ['number', 'string'] });
+  const component = byName([widget('Form', [prop('data', { optional: false, type })])], 'Form');
+  assert.equal(component.example?.code, '<Form data={0} />');
 });
 
 test('example: a parent with parts takes each part example as children, in parts order, and leaves out a null one', () => {
@@ -428,19 +434,19 @@ test('example: a required prop React declares and the description does not keep 
   assert.ok(unfilled.open.includes('example'));
 });
 
-test('example: children are written only when their type is a node', () => {
+test('example: children are words for a node; required ones an element for an element, none for a render function', () => {
   const needs = (type: typeof NODE, optional: boolean) =>
     byName([widget('Wrapper', [prop('children', { optional, type })])], 'Wrapper');
   const one = typeFacts({ element: true, kinds: ['object'] });
   const render = typeFacts({ kinds: ['callable'] });
 
   assert.equal(needs(NODE, false).example?.code, '<Wrapper>Wrapper</Wrapper>');
+  assert.equal(needs(one, false).example?.code, '<Wrapper><span /></Wrapper>');
+  const required = needs(render, false);
+  assert.equal(required.example, null);
+  assert.ok(required.open.includes('example'));
   for (const type of [one, render]) {
-    const required = needs(type, false);
-    assert.equal(required.example, null);
-    assert.ok(required.open.includes('example'));
-    const optional = needs(type, true);
-    assert.equal(optional.example?.code, '<Wrapper />');
+    assert.equal(needs(type, true).example?.code, '<Wrapper />');
   }
 });
 

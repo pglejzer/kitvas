@@ -112,12 +112,10 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
   const isShared = (p: PropFacts): boolean => !p.fromReact && styleProps.includes(p.name);
   const takesShared = props.some(isShared);
   const shown = props.filter((p) => {
-    if (p.name === 'className' || p.name === 'style') return false;
-    if (isShared(p)) return false;
-    // A prop a use must give is a kit prop whoever declares it.
-    return (
-      !p.fromReact || !p.optional || p.name === 'children' || paired.has(p.name) || keeps(p.name)
-    );
+    // A prop a use must give is a kit prop whoever declares it, whatever its name.
+    if (!p.optional) return true;
+    if (p.name === 'className' || p.name === 'style' || isShared(p)) return false;
+    return !p.fromReact || p.name === 'children' || paired.has(p.name) || keeps(p.name);
   });
   // A prop nothing declares a type for is named open, never guessed; a required one stays, as a union.
   const kept = shown.filter((p) => !p.type.unknown || !p.optional);

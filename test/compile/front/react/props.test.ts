@@ -247,7 +247,7 @@ test('inherited, a shape with no button or field attributes keeps only children'
   );
 });
 
-test('an own className or style is styling too, never a prop', () => {
+test('an optional own className or style is styling too, never a prop', () => {
   const component = describeOne([
     prop('className', { type: TEXT }),
     prop('style', { type: typeFacts({ kinds: ['object'] }) }),

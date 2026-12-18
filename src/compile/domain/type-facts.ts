@@ -8,10 +8,12 @@ export type TypeKind = 'boolean' | 'number' | 'string' | 'array' | 'object' | 'c
 export type TypeFacts = {
   /** Its string literals, in the order TypeScript lists the union's members. */
   literals: string[];
-  /** The kind of every other branch, each once, sorted. `false` beside string literals with no `true` is the off state, as leaving the prop out, and is no branch. An intersection whose parts are all objects is `object`. */
+  /** The kind of every other branch, each once, sorted. `false` beside string literals with no `true` is the off state, as leaving the prop out, and is no branch. An intersection whose parts are all objects is `object`. A template literal is no plain string: `other`. */
   kinds: TypeKind[];
-  /** What the first call signature of a callable returns, as `kinds` says it; `[]` for `void`, `any`, `unknown` and a type that is no callable. */
-  returns: TypeKind[];
+  /** What a callable returns: `node` or `element` when its first call signature's return passes that test, else the kinds every call signature returns, as `kinds` says them; `[]` for `void`, `any`, `unknown` and a type that is no callable. */
+  returns: TypeKind[] | 'node' | 'element';
+  /** A string a template literal member of it takes, of the first such member: each `${number}` hole `0`, any other hole a short word. */
+  sample?: string;
   /** It is assignable to React's node type, and a string and React's element type are assignable to it. */
   node: boolean;
   /** It is assignable to React's element type. */

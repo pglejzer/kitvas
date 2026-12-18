@@ -299,6 +299,76 @@ test('a callable prop says what its first call signature returns, one kind each'
   });
 });
 
+test("a union whose branches all declare a pair, each requiring one, keeps the first branch's required one", async () => {
+  const read = await readShapes();
+  // Behind an intersection, behind React's props-with-children, behind a forwarded ref.
+  const pairs: [string, string, string][] = [
+    ['Strip', 'caption', 'captionedBy'],
+    ['Tabset', 'value', 'defaultValue'],
+    ['Passcode', 'render', 'children'],
+  ];
+  for (const [name, one, other] of pairs) {
+    const entry = exported(read, name);
+    // A use with the first branch's required props is a valid use: exactly one of the two is.
+    assert.notEqual(prop(entry, one).optional, prop(entry, other).optional, name);
+  }
+  // A prop every branch has optional stays optional.
+  assert.equal(prop(exported(read, 'Strip'), 'dense').optional, true);
+});
+
+test('a prop the first branch requires has the facts of that branch, not of the union', async () => {
+  const lock = exported(await readShapes(), 'Lock');
+  const children = prop(lock, 'children');
+  assert.equal(children.optional, false);
+  // The union's children take a string and an element, a node; each branch's takes one of them.
+  assert.equal(children.type.node, false);
+  assert.notEqual(children.type.element, children.type.kinds.includes('string'));
+  assert.equal(prop(lock, 'forward').optional, false);
+});
+
+test('an element joined with a string or a number holds no value and is no branch', async () => {
+  const read = await readShapes();
+  for (const name of ['Roster', 'RosterHandle']) {
+    const children = prop(exported(read, name), 'children');
+    assert.equal(children.optional, false, name);
+    assert.deepEqual(children.type.kinds, ['object'], name);
+  }
+  // A string joined with the empty object is still a string.
+  assert.deepEqual(prop(exported(await readNpm(), 'Button'), 'size').type.kinds, ['string']);
+});
+
+test("an intersection's prop one member types loosely takes its facts from the member that types it", async () => {
+  const stack = exported(await readShapes(), 'Stack');
+  const children = prop(stack, 'children');
+  assert.equal(children.type.unknown, false);
+  assert.equal(children.type.node, false);
+  assert.deepEqual(children.type.kinds, ['array', 'object']);
+  assert.equal(children.optional, false);
+  // Typed loosely by every member that has it, it stays unknown.
+  assert.equal(prop(stack, 'extra').type.unknown, true);
+});
+
+test('a callable prop returns a node or an element by the tests of a prop, read from any signature', async () => {
+  const finder = exported(await readShapes(), 'Finder');
+  const returns = (name: string) => prop(finder, name).type.returns;
+  assert.equal(returns('renderField'), 'node');
+  // A generic signature is read as it is declared.
+  assert.equal(returns('renderHandle'), 'element');
+  // An intersection of signatures returns what every one of them takes.
+  assert.deepEqual(returns('getKey'), ['number']);
+  assert.deepEqual(returns('label'), []);
+});
+
+test('a template literal is no plain string and has a sample it takes', async () => {
+  const id = prop(exported(await readShapes(), 'Splitter'), 'id');
+  assert.equal(id.optional, false);
+  assert.equal(id.type.kinds.includes('string'), false);
+  // Each `${string}` hole a short word, each `${number}` hole `0`, of the first member.
+  assert.match(id.type.sample ?? '', /^[a-z]+:([a-z]+|0)$/);
+  // A plain string has none.
+  assert.equal(prop(exported(await readShapes(), 'Splitter'), 'label').type.sample, undefined);
+});
+
 test("an Omit whose properties are only an index signature has its first argument's props", async () => {
   const shelf = exported(await readShapes(), 'Shelf');
   assert.equal(shelf.component, true);

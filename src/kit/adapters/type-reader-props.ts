@@ -27,6 +27,8 @@ export type TsType = {
   readonly id: number;
   readonly flags: number;
   readonly value?: unknown;
+  /** A template literal's texts, one more than its holes (`getTypes`). */
+  readonly texts?: readonly string[];
   getSymbol(): TsSymbol | undefined;
   getAliasSymbol(): TsSymbol | undefined;
   getAliasTypeArguments(): readonly TsType[];
@@ -80,6 +82,7 @@ export type SyncModule = {
     BooleanLiteral: number;
     NumberLike: number;
     EnumLiteral: number;
+    TemplateLiteral: number;
   };
 };
 
@@ -113,6 +116,8 @@ function kindOf(reading: Reading, part: TsType): TypeKind {
   const { checker, ts } = reading;
   if ((part.flags & ts.TypeFlags.BooleanLiteral) !== 0) return 'boolean';
   if ((part.flags & ts.TypeFlags.NumberLike) !== 0) return 'number';
+  // A template literal takes only the strings it spells: no plain string.
+  if ((part.flags & ts.TypeFlags.TemplateLiteral) !== 0) return 'other';
   if (checker.isTypeAssignableTo(part, reading.string)) return 'string';
   if (checker.getSignaturesOfType(part, ts.SignatureKind.Call).length > 0) return 'callable';
   if (checker.isArrayType(part) || checker.isTupleType(part)) return 'array';
@@ -124,25 +129,70 @@ function kindOf(reading: Reading, part: TsType): TypeKind {
 }
 
 /**
- * The kinds the first call signature of a callable branch returns; `void`, `any`, `unknown` and
- * `never` are no kind. Read branch by branch, never through `typeFacts`, so a type that returns
- * itself ends.
+ * An intersection with a part that is no object and that the intersection does not take holds no
+ * value (an element joined with a string, as joining with React's node spreads it): it is no
+ * branch. A string joined with the empty object is still every string.
  */
-function returnsOf(reading: Reading, parts: readonly TsType[]): TypeKind[] {
+const holdsNone = ({ checker }: Reading, part: TsType): boolean =>
+  part.isIntersectionType() &&
+  (part.getTypes() ?? []).some(
+    (one) =>
+      !one.isObjectType() && !one.isTypeParameter() && !checker.isTypeAssignableTo(one, part),
+  );
+
+/** It is assignable to React's node type, and a string and React's element type are assignable to it. */
+const isNode = ({ checker, react, string }: Reading, type: TsType): boolean =>
+  checker.isTypeAssignableTo(type, react.node) &&
+  checker.isTypeAssignableTo(string, type) &&
+  checker.isTypeAssignableTo(react.element, type);
+
+const isElement = ({ checker, react }: Reading, type: TsType): boolean =>
+  checker.isTypeAssignableTo(type, react.element);
+
+/**
+ * What the call signatures of the first callable branch return: `node` or `element` by the first
+ * one's return, else the kinds every one returns (a value of an intersection of signatures is
+ * called as each). `void`, `any`, `unknown` and `never` are no kind. Read branch by branch, never
+ * through `typeFacts`, so a type that returns itself ends.
+ */
+function returnsOf(reading: Reading, parts: readonly TsType[]): TypeFacts['returns'] {
   const { checker, ts } = reading;
+  const none = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void | ts.TypeFlags.Never;
+  // Tested before `NonNullable`, which makes `unknown` the empty object type.
+  const said = (type: TsType | undefined): type is TsType =>
+    type !== undefined && (type.flags & none) === 0;
   for (const part of parts) {
-    const [signature] = checker.getSignaturesOfType(part, ts.SignatureKind.Call);
-    if (signature === undefined) continue;
-    const returned = checker.getReturnTypeOfSignature(signature);
-    const none = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Void | ts.TypeFlags.Never;
-    // Before `NonNullable`, which makes `unknown` the empty object type.
-    if (returned === undefined || (returned.flags & none) !== 0) return [];
-    const kinds = branches(checker.getNonNullableType(returned) ?? returned)
-      .filter((one) => (one.flags & none) === 0)
-      .map((one) => kindOf(reading, one));
+    const signatures = checker.getSignaturesOfType(part, ts.SignatureKind.Call);
+    if (signatures.length === 0) continue;
+    const returned = signatures.map((signature) => checker.getReturnTypeOfSignature(signature));
+    const [first] = returned;
+    if (!said(first)) return [];
+    const held = checker.getNonNullableType(first) ?? first;
+    if (isNode(reading, held)) return 'node';
+    if (isElement(reading, held)) return 'element';
+    const each = returned.map((type) =>
+      said(type)
+        ? branches(checker.getNonNullableType(type) ?? type)
+            .filter((one) => (one.flags & none) === 0)
+            .map((one) => kindOf(reading, one))
+        : [],
+    );
+    const kinds = each.reduce((all, one) => all.filter((kind) => one.includes(kind)));
     return [...new Set(kinds)].sort();
   }
   return [];
+}
+
+/** A string a template literal takes: each `${number}` hole `0`, any other hole a short word. */
+function sampleOf(reading: Reading, template: TsType): string {
+  const holes = template.getTypes() ?? [];
+  return (template.texts ?? [])
+    .map((text, index) => {
+      const hole = holes[index];
+      if (hole === undefined) return text;
+      return `${text}${(hole.flags & reading.ts.TypeFlags.NumberLike) !== 0 ? '0' : 'one'}`;
+    })
+    .join('');
 }
 
 export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
@@ -164,18 +214,16 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
       : (): boolean => false;
   const kinds = new Set(
     parts
-      .filter((part) => !isLiteral(part) && !offState(part))
+      .filter((part) => !isLiteral(part) && !offState(part) && !holdsNone(reading, part))
       .map((part) => kindOf(reading, part)),
   );
+  const template = parts.find((part) => (part.flags & ts.TypeFlags.TemplateLiteral) !== 0);
   const facts: TypeFacts = {
     literals,
     kinds: [...kinds].sort(),
     returns: kinds.has('callable') ? returnsOf(reading, parts) : [],
-    node:
-      checker.isTypeAssignableTo(type, react.node) &&
-      checker.isTypeAssignableTo(reading.string, type) &&
-      checker.isTypeAssignableTo(react.element, type),
-    element: checker.isTypeAssignableTo(type, react.element),
+    node: isNode(reading, type),
+    element: isElement(reading, type),
     elementType:
       checker.isTypeAssignableTo(held, react.elementType) &&
       checker.isTypeAssignableTo(react.plainComponent, held),
@@ -185,6 +233,7 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     unknown:
       ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
       parts.some((part) => (part.flags & ts.TypeFlags.EnumLiteral) !== 0),
+    ...(template === undefined ? {} : { sample: sampleOf(reading, template) }),
   };
   reading.types.set(raw.id, facts);
   return facts;
@@ -280,26 +329,53 @@ function propertiesOf(reading: Reading, type: TsType): readonly TsSymbol[] {
 }
 
 /**
+ * A prop of `owner`. Of an intersection whose joined property is `any` or `unknown` (`any` takes
+ * the place of every member's type), the facts of the first member that types it otherwise, with
+ * the joined property's optional flag: a use is held to each member's type.
+ */
+function typedBy(reading: Reading, owner: TsType, symbol: TsSymbol, type: TsType): PropFacts {
+  const facts = propFacts(reading, symbol, type);
+  if (!facts.type.unknown || !owner.isIntersectionType()) return facts;
+  for (const member of owner.getTypes() ?? []) {
+    const named = propertiesOf(reading, member).filter((one) => one.name === symbol.name);
+    for (const [own, ownType] of typed(reading.checker, named)) {
+      const found = propFacts(reading, own, ownType);
+      if (!found.type.unknown) return { ...found, optional: facts.optional };
+    }
+  }
+  return facts;
+}
+
+/**
  * The props of a signature's first parameter. Of a union, every branch's: the ones every branch
- * has with the union of their types, then each other one: the first branch's as it declares them,
- * the other branches' optional.
+ * has with the union of their types, then each other one, the other branches' optional. A prop
+ * the first branch requires is that branch's, required and of its type there: a use with the
+ * first branch's required props is a valid use of that branch.
  */
 export function propsOf(reading: Reading, signature: TsSignature): PropFacts[] {
   const { checker } = reading;
   const props = checker.getParameterType(signature, 0);
   if (props === undefined) return [];
-  const read = (symbols: readonly TsSymbol[]): PropFacts[] =>
-    typed(checker, symbols).map(([symbol, type]) => propFacts(reading, symbol, type));
-  const all = read(propertiesOf(reading, props));
+  const read = (owner: TsType, symbols: readonly TsSymbol[]): PropFacts[] =>
+    typed(checker, symbols).map(([symbol, type]) => typedBy(reading, owner, symbol, type));
+  const all = read(props, propertiesOf(reading, props));
   if (!props.isUnionType()) return all;
+  const [first, ...others] = branches(props);
+  const own = first === undefined ? [] : read(first, propertiesOf(reading, first));
+  // The union's own prop is optional where a branch has it optional, of every branch's type.
+  const required = new Map(own.filter((prop) => !prop.optional).map((prop) => [prop.name, prop]));
   const names = new Set(all.map((prop) => prop.name));
-  branches(props).forEach((branch, index) => {
+  const merged = [
+    ...all.map((prop) => required.get(prop.name) ?? prop),
+    ...own.filter((prop) => !names.has(prop.name)),
+  ];
+  for (const prop of own) names.add(prop.name);
+  for (const branch of others) {
     const more = propertiesOf(reading, branch).filter((property) => !names.has(property.name));
-    for (const prop of read(more)) {
+    for (const prop of read(branch, more)) {
       names.add(prop.name);
-      // A use with the first branch's required props is a valid use of that branch.
-      all.push(index === 0 ? prop : { ...prop, optional: true });
+      merged.push({ ...prop, optional: true });
     }
-  });
-  return all;
+  }
+  return merged;
 }
