@@ -21,10 +21,9 @@
 From `IDEAS.md`, none of them dated:
 
 - [ ] **Ready kits for popular design systems**: Ant Design, Mantine, Chakra UI, MUI and shadcn/ui, learned and checked once.
-- [ ] **Other coding agents**: kitvas in OpenAI's Codex, Google's Gemini CLI, Cursor and GitHub Copilot, not only Claude Code.
 - [ ] **A kit from a Storybook**: components, props and stories read from it.
 - [ ] **Share a draft and talk it over**: a version published as a claude.ai page that others comment on.
-- [ ] **One studio together over a private network**: spec v2 in `docs/specs/2026-11-29-kitvas-review-together-v2-design.md`, not planned yet.
+- [ ] **Review a draft together with a link**: spec v2 in `docs/specs/2026-11-29-kitvas-review-together-v2-design.md`, not planned yet.
 
 ### Technical Debt
 

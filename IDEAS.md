@@ -10,11 +10,11 @@ Today a draft lives on your machine, in your studio. You would publish a finishe
 
 Nothing leaves your machine until you say yes, as with `/kitvas:handoff figma`. It works only where Claude Code can publish pages to claude.ai, so, like a Figma MCP, it is an optional extra.
 
-## Work on one studio together over a private network
+## Review a draft together with a link
 
-Today the studio opens only on your own machine. You would let it be reached over a private network your team already shares, such as Tailscale or WireGuard: no server, no account, nothing in the cloud. The others open your studio in their browser, see every change as it happens and leave notes for Claude. Later they could edit too, and see who is working where.
+Today the studio opens only on your own machine. You would share one draft with a few people, each with a link of their own. They open it in a browser, on a computer or a phone, with nothing to install and no account, and see every change as it happens, yours and your Claude's. They select an element, comment on it, reply and give a thumbs up, and later everyone sees everyone's pointer.
 
-You turn it on yourself, and each person you invite gets their own link. Your files and your Claude session do the work, so the studio is there for the others only while it runs on your machine.
+Guests do not edit and never reach Claude: only you and your Claude session change the files. You see who is in, and you can end one guest's access or the whole sharing at once. The link runs through a free tunnel from your machine, with no kitvas server, so the draft is there for the others only while your studio runs.
 
 ## Ready kits for popular design systems
 
@@ -25,28 +25,3 @@ The package still comes from your project: the ready kit works only when the sys
 ## Learn a kit from a Storybook
 
 Many design systems publish a Storybook. kitvas could read the components, their props and their stories from it, the way it reads a package, a folder or a website today.
-
-## Use an Angular design system as it is, then Vue and Svelte
-
-Today, when kitvas learns a design system written in another technology, it rewrites the system in React. For Angular Material, that means about a hundred components, several helper agents writing for hours, many tokens, and a copy that can still differ from the real thing in small ways.
-
-kitvas would draw the system's real components inside the React draft instead. Each component of the kit would be a thin React wrapper that mounts the real Angular component:
-
-- a value you change in the editor goes to the component's input;
-- the component's outputs become the draft's callbacks;
-- content you put inside reaches the component's `ng-content`.
-
-Learning would read the inputs and outputs from the installed package, so it would take minutes, and the look and the behaviour would be the system's own. Handing a draft over to an Angular project would use the same components.
-
-Angular comes first. Vue (`createApp`) and Svelte (`mount`) would work the same way later. Drafts, the studio and the checks would stay in React.
-
-Two things are unknown:
-
-- the build has to link Angular's compiled package, with Angular's linker or its JIT compiler;
-- the editor and the checks have to reach the elements inside a mounted component.
-
-## Use kitvas from other coding agents
-
-Today kitvas is a Claude Code plugin: you install it with `claude plugin`, its skills and helper agents are written for Claude Code, and the studio's Claude tab sends your requests to a Claude session. kitvas would also work in the other popular agents, such as OpenAI's Codex, Google's Gemini CLI, Cursor and GitHub Copilot, so you can keep the one you already use.
-
-Much of kitvas already runs without an agent: the `kitvas` command builds and checks drafts, and the studio runs on your machine. Each agent would need its own way to install kitvas, the skills and helper agents in the form that agent reads, and a session that listens to the studio's requests.
