@@ -63,6 +63,8 @@ export type TypesTarget =
       component: string;
       prop: string;
       value: string;
+      /** Of a value read two ways (not hyphenated): by its type, or by a use of the component. */
+      reading?: 'type' | 'use';
     }
   | { kind: 'example'; path: string; key: string };
 
@@ -150,6 +152,9 @@ export function kitTypesSource(
   add(
     'type KitvasPropOf<P, K extends PropertyKey> = P extends unknown ? (K extends keyof P ? P[K] : never) : never;',
   );
+  add(
+    'type KitvasHyphenOf<P, K extends PropertyKey> = [KitvasPropOf<P, K>] extends [never] ? unknown : KitvasPropOf<P, K>;',
+  );
 
   for (const { component, index } of usable) {
     const { name } = component;
@@ -158,19 +163,35 @@ export function kitTypesSource(
       .filter(({ prop }) => ATTRIBUTE.test(prop.name));
     const required = props.filter(({ prop }) => prop.required === true);
 
-    // One line per enum value, judged by the prop's type alone: no other prop of the component
-    // (a required one of another branch of a union) can make it fail, and a prop of one branch
-    // takes that branch's values.
+    // An enum value is read two ways, and refused only when neither takes it. By its type: the
+    // prop's type in each branch of the props (empty for a generic shape that TypeScript cannot
+    // read). By a use with the attribute alone on its line: an error on that line refuses it, one
+    // on the tag's line is a required prop not given (and with no branch picked, a prop that
+    // picks the branch fails on the attribute line, which the type reading sees right). A
+    // hyphenated name is checked by TypeScript as one object, so it is judged by its type alone,
+    // and one no branch declares takes any value, as JSX takes it.
     for (const { prop, path } of props) {
       if (prop.type !== 'enum') continue;
       for (const value of prop.values ?? []) {
-        const about = { path, component: name, prop: prop.name, value };
-        const type = `KitvasPropOf<ComponentProps<typeof ${name}>, ${JSON.stringify(prop.name)}>`;
-        add(`const v${valueCount}: ${type} = ${JSON.stringify(value)};`, {
+        const target: TypesTarget = {
           kind: 'value',
-          ...about,
-        });
+          path,
+          component: name,
+          prop: prop.name,
+          value,
+        };
+        const hyphenated = prop.name.includes('-');
+        const read = hyphenated ? 'KitvasHyphenOf' : 'KitvasPropOf';
+        const type = `${read}<ComponentProps<typeof ${name}>, ${JSON.stringify(prop.name)}>`;
+        add(
+          `const v${valueCount}: ${type} = ${JSON.stringify(value)};`,
+          hyphenated ? target : { ...target, reading: 'type' },
+        );
         valueCount += 1;
+        if (hyphenated) continue;
+        add(`void (<${name}`);
+        add(`  ${prop.name}={${JSON.stringify(value)}}`, { ...target, reading: 'use' });
+        add('/>);');
       }
     }
 
@@ -231,9 +252,19 @@ export function kitTypeIssues(
 ): VerifyIssue[] {
   const issues: VerifyIssue[] = [];
   const seen = new Set<string>();
+  // A value read two ways is refused only when its type line has a message too.
+  const typeFailed = new Set<string>();
+  for (const message of messages) {
+    const target = targets[message.line];
+    if (target?.kind === 'value' && target.reading === 'type') typeFailed.add(claim(target));
+  }
   for (const message of messages) {
     const target = targets[message.line];
     if (!target) continue;
+    if (target.kind === 'value' && target.reading === 'type') continue;
+    if (target.kind === 'value' && target.reading === 'use' && !typeFailed.has(claim(target))) {
+      continue;
+    }
     const id = claim(target);
     if (seen.has(id)) continue;
     seen.add(id);

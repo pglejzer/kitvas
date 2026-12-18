@@ -5,18 +5,14 @@ import type { InspectReport } from '../../ports/browser.ts';
 /**
  * Runs in the page: each variable's computed value inside the kit's providers (the first element
  * in `#root`, else `:root`), that value as the browser paints it and as the width it lays out. A
- * canvas pixel is sRGB whatever the notation was, so oklch, hsl and named colours all come back as
- * hex; a hidden probe's width turns a `calc()` into px.
+ * colour comes back as sRGB hex whatever the notation was (the alpha kept, not premultiplied); a
+ * hidden probe's width turns a `calc()` into px.
  */
 export function readVars(
   names: string[],
 ): Pick<InspectReport, 'vars' | 'colors' | 'lengths' | 'shadows' | 'easings'> {
   const holder = document.querySelector('#root > *') ?? document.documentElement;
   const style = getComputedStyle(holder);
-  const canvas = document.createElement('canvas');
-  canvas.width = 1;
-  canvas.height = 1;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
   const pair = (channel: number): string => channel.toString(16).padStart(2, '0');
   const probe = document.createElement('div');
   probe.style.cssText =
@@ -25,26 +21,29 @@ export function readVars(
   const paint = (value: string): string | null => {
     // A value that is no colour would leave the fill style as it was and paint that instead.
     if (value === '' || !CSS.supports('color', value)) return null;
-    // The browser's own computed colour keeps the alpha it was given: a canvas pixel premultiplies
-    // it and moves the channels of a translucent colour. Only a colour space it does not write as
-    // `rgb()` is painted.
-    probe.style.color = '';
-    probe.style.color = value;
-    const computed = /^rgba?\(([^)]*)\)$/.exec(getComputedStyle(probe).color);
-    const parts = computed?.[1]?.split(/[\s,/]+/).filter((part) => part !== '') ?? [];
-    if (parts.length >= 3) {
-      const [red = 0, green = 0, blue = 0, alpha = 1] = parts.map(Number);
-      const opaque = `#${pair(red)}${pair(green)}${pair(blue)}`;
-      const level = Math.round(alpha * 255);
-      return level < 255 ? `${opaque}${pair(level)}` : opaque;
+    // The browser's own computed colour keeps the alpha it was given. One it does not write as
+    // `rgb()` (oklch, lab) is mixed in sRGB with nothing, which computes to `color(srgb r g b / a)`
+    // with float channels and the alpha kept.
+    const computedOf = (css: string): string => {
+      probe.style.color = '';
+      probe.style.color = css;
+      return getComputedStyle(probe).color;
+    };
+    let computed = computedOf(value);
+    let scale = 1;
+    if (!/^rgba?\(/.test(computed)) {
+      computed = computedOf(`color-mix(in srgb, ${value} 100%, transparent 0%)`);
+      scale = 255;
     }
-    if (!context) return null;
-    context.clearRect(0, 0, 1, 1);
-    context.fillStyle = value;
-    context.fillRect(0, 0, 1, 1);
-    const [red = 0, green = 0, blue = 0, alpha = 255] = context.getImageData(0, 0, 1, 1).data;
-    const opaque = `#${pair(red)}${pair(green)}${pair(blue)}`;
-    return alpha < 255 ? `${opaque}${pair(alpha)}` : opaque;
+    const parts = /^(?:rgba?|color\(srgb)[\s(]*([^)]*)\)$/.exec(computed)?.[1]?.split(/[\s,/]+/);
+    const numbers = (parts ?? []).filter((part) => part !== '').map(Number);
+    if (numbers.length < 3 || numbers.some(Number.isNaN)) return null;
+    const [red = 0, green = 0, blue = 0, alpha = 1] = numbers;
+    const hold = (channel: number): number =>
+      Math.min(255, Math.max(0, Math.round(channel * scale)));
+    const opaque = `#${pair(hold(red))}${pair(hold(green))}${pair(hold(blue))}`;
+    const level = Math.round(alpha * 255);
+    return level < 255 ? `${opaque}${pair(level)}` : opaque;
   };
   /** The value as the browser computes `property`; null when the property does not take it. */
   const normalise = (property: 'boxShadow' | 'transitionTimingFunction', value: string) => {

@@ -218,12 +218,14 @@ test('failed steps make the kit invalid; the later steps still run', async () =>
   const browser = fakeBrowser({ '?example=Button.1': { example: 'failed' } });
   const types = fakeChecker((input) => {
     const text = readFileSync(input.entry, 'utf8');
+    // A value is refused when both its type line and its use have a message.
     return [
       tscMessage(
         'build/json/kit-types.tsx',
         lineOf(text, ', "variant"> = "plain";'),
         'Not a variant.',
       ),
+      tscMessage('build/json/kit-types.tsx', lineOf(text, 'variant={"plain"}'), 'Not a variant.'),
     ];
   });
   const shop = workshop({ browser, types });

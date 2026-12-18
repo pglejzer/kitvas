@@ -172,7 +172,11 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
   const owed = new Set(forwards.map(({ name }) => name));
   const takesClass: string[] = [];
   for (const { name, path, listed } of components) {
-    const takes = reached(name, classes);
+    // A class on the page proves the component drew it. Only "shows the class nowhere" needs the
+    // element id: a component that drew none (a closed popup, a part shown on hover) has no class
+    // to judge.
+    const shown = reached(name, classes);
+    const takes = shown === true || reached(name, marks) === true ? shown : undefined;
     if (takes === true && !listed) takesClass.push(name);
     if (takes === false && (listed || owed.has(name))) {
       issues.push({ step: 'render', path, key: 'kitIssue.classNotTaken', params: { name } });

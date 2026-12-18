@@ -131,7 +131,17 @@ test('a use that leaves the page keeps the usage read before it', {
   );
 });
 
-const VARS = ['--c-hex', '--c-rgb', '--c-short', '--c-lch', '--shadow-two', '--ease-out'];
+const VARS = [
+  '--c-hex',
+  '--c-rgb',
+  '--c-short',
+  '--c-lch',
+  '--c-lch-a',
+  '--c-lab-a',
+  '--c-lch-b',
+  '--shadow-two',
+  '--ease-out',
+];
 
 /** One look at a fixture page as a kit's catalog page; undefined without a browser. */
 async function inspect(file: string, vars: string[] = []) {
@@ -156,6 +166,16 @@ test('a translucent colour is read back exactly, in hex and in rgb(); oklch stil
   assert.equal(report.colors['--c-short'], '#1f232826');
   assert.match(report.colors['--c-lch'] ?? '', /^#[0-9a-f]{6}$/);
   assert.equal(report.colors['--shadow-two'], null);
+});
+
+test('a translucent colour the browser keeps in oklch or lab is read with its alpha, unpremultiplied', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-base.html', VARS);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.equal(report.colors['--c-lch-a'], '#ffffff1a');
+  assert.equal(report.colors['--c-lab-a'], '#a1694540');
+  assert.equal(report.colors['--c-lch-b'], '#00747a80');
 });
 
 test('a shadow and an easing curve are read as the browser normalises them', {
