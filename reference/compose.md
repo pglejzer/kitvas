@@ -5,6 +5,7 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 ## Before the code
 
 - R-COMPOSE-54: Before you write, settle in at most six short lines: what a person sees first and second; the columns and their order at 390 and at 1280 px; the one or two large things, everything else in the small and middle steps (`ui/many-large`); where the main action stands. What the layout says (`section.details`, `shared`) is decided: plan only what it leaves open. The first and second go into the reasons file (R-COMPOSE-46).
+- R-COMPOSE-57: Take the layout from the job: a list beside its open item, a main area with a supporting pane (about two thirds and one third), or a feed. A wider screen shows more of the same tools (a pane in place of a menu), never other tools. After the first and second comes a third; quiet the rest with weight and the `ink-mid` tone before size.
 
 ## Structure
 
@@ -36,12 +37,14 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 - R-COMPOSE-12: Lay out with the kit's `layout` components when the context lists them (a `Container`, a `Grid` or a `Row` of `Col`, a `Stack`): the page's width, side padding, columns and gaps come from them, never from a `max-width` or a padding of your own. Use SCSS only for what they cannot do (alignment, a change they do not make).
 - R-COMPOSE-13: Never address elements by tag or class from another section. Each section styles only its own class.
 - R-COMPOSE-14: Make the layout work at 390, 768 and 1280 px wide. Prefer the kit's own responsive props (such as a `Grid` that collapses); a width inside `@media` is written in px, because `var()` does not work there.
+- R-COMPOSE-58: Numbers that change or are compared (times, lengths, amounts, a column of counts) use `font-variant-numeric: tabular-nums`. Text of mixed sizes on one row shares a baseline (`align-items: baseline`); an icon is centred on its label's line. A shape inside a shape has a smaller radius than its parent, never a larger one.
 
 ## States
 
 - R-COMPOSE-15: Show something for every state in `states` of the context. A state that shows nothing is a `runtime/blank` finding.
-- R-COMPOSE-16: Choose by the `state` prop, for example `state === 'empty'`. Do not read the address, storage or a timer.
+- R-COMPOSE-16: Choose by the `state` prop, for example `state === 'empty'`. Do not read the address, storage or a timer (a showpiece's stage runs its own loop, `showpiece.md`).
 - R-COMPOSE-18: The default state shows real content from the brief: real names, numbers and sentences (R-SLOP-4).
+- R-COMPOSE-59: Give content its real range: a short, an average and a long item side by side, a full day beside a sparse one. Rows grow to fit their text; cut only a one-line label, with its whole text in `title`.
 
 ## Tailwind
 

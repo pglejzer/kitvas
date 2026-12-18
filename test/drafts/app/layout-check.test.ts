@@ -194,6 +194,26 @@ test('a shared values file that does not read is reported and nothing is written
   assert.equal(store.exists('shop', 'v1/src/tsx/index.tsx'), false);
 });
 
+test('a scenes file that names no section of the layout is reported', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  store.writeText(
+    'shop',
+    'v1/src/json/scenes.json',
+    JSON.stringify({
+      schemaVersion: 1,
+      section: 'stage',
+      scenes: [{ id: 'oven', label: 'The oven', at: 0, wait: 3 }],
+    }),
+  );
+  const report = checkLayout(store, kits, 'shop');
+  assert.equal(report.valid, false);
+  assert.deepEqual(
+    report.issues.map((issue) => issue.key),
+    ['draftIssue.scenesSection'],
+  );
+});
+
 test('the option theme is a problem while a kit has no themes', () => {
   const { store } = shopDraft();
   store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);

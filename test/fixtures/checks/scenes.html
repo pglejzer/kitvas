@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scenes</title>
+    <style>
+      body { margin: 0; background: #ffffff; }
+      /* A track taller than the window with a stage the size of the window pinned inside it. */
+      .stage { height: 3000px; }
+      .pin { position: sticky; top: 0; height: 100vh; background: #eeeeee; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section class="stage" data-ks="sections/Stage:section">
+        <div class="pin"><canvas id="board" width="300" height="100"></canvas></div>
+      </section>
+    </div>
+    <script>
+      // A square that slides while the page is near its top, stands still lower down, and stands
+      // still everywhere when the person asks for reduced motion.
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const context = document.getElementById('board').getContext('2d');
+      const draw = () => {
+        const x = !calm && window.scrollY < 1000 ? (performance.now() / 4) % 250 : 50;
+        context.clearRect(0, 0, 300, 100);
+        context.fillStyle = '#1a1a1a';
+        context.fillRect(x, 20, 40, 40);
+        requestAnimationFrame(draw);
+      };
+      draw();
+    </script>
+  </body>
+</html>

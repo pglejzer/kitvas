@@ -23,7 +23,7 @@ They run in this order.
 
 | Check | What it looks at | When it is not fine |
 | --- | --- | --- |
-| `node` | Node is in the supported range (24.22.3 or later in the 24 line, 26.13.1 or later, or any newer major). | `FAIL`: install a Node version in that range. |
+| `node` | Node is in the supported range (24.24.0 or later in the 24 line, 26.15.1 or later, or any newer major). | `FAIL`: install a Node version in that range. |
 | `deps` | Every package kitvas needs loads. | `FAIL`, naming the packages: run kitvas again so it installs them, or run `npm ci --ignore-scripts` in the plugin folder. |
 | `plugin` | The plugin's manifest reads, and your project folder is not inside the plugin folder. | `FAIL`: reinstall the plugin, or run kitvas from your own project folder. |
 | `workspace` | `.kitvas/` is found, with its kit and language. | `warn`: run `kitvas init`. `FAIL` when the settings file does not read, with its error code. |

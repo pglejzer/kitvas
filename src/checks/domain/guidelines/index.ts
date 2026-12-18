@@ -2,6 +2,7 @@
 
 import { LOCK_GUIDELINES } from '../locks/guideline.ts';
 import { OPTION_GUIDELINES } from '../options/guideline.ts';
+import { SCENE_GUIDELINES } from '../scenes/guideline.ts';
 import { SHARED_GUIDELINES } from '../shared-values/guideline.ts';
 import { A11Y_GUIDELINES } from './a11y.ts';
 import { CRAFT_GUIDELINES } from './craft.ts';
@@ -50,6 +51,7 @@ export const GUIDELINES: readonly Guideline[] = [
   ...LOCK_GUIDELINES,
   ...OPTION_GUIDELINES,
   ...SHARED_GUIDELINES,
+  ...SCENE_GUIDELINES,
   ...MANUAL_GUIDELINES,
 ];
 

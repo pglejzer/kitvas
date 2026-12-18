@@ -85,6 +85,8 @@ const COMPONENTS = [
   'Steps',
   'Drawer',
   'Toaster',
+  'TimeGrid',
+  'Calendar',
 ];
 
 const THEMES = [
@@ -98,9 +100,9 @@ const THEMES = [
   'dark-rose',
 ];
 
-test('the kitvas UI kit is valid and has its 69 components', () => {
+test('the kitvas UI kit is valid and has its 71 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 69);
+  assert.equal(COMPONENTS.length, 71);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),

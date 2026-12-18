@@ -44,6 +44,17 @@ export type WaivedFinding = Finding & { reason: string };
 /** A full-page screenshot, relative to the draft version: `build/shots/filled-390.png`. */
 export type Shot = { state: string; width: number; file: string };
 
+/** A scene of a showpiece at one width, its pictures relative to the draft version. */
+export type SceneShot = {
+  scene: string;
+  width: number;
+  start: string;
+  end: string;
+  calm: string;
+  fps: number;
+  options?: FindingOption[] | undefined;
+};
+
 export type ChecksFile = {
   schemaVersion: 1;
   slug: string;
@@ -64,6 +75,8 @@ export type ChecksFile = {
   /** Why checks did not run, in words. */
   notes: string[];
   shots: Shot[];
+  /** The scenes of a showpiece played; absent when the version has none or no browser ran. */
+  scenes?: SceneShot[] | undefined;
   findings: Finding[];
   /** Findings a waiver accepts (spec 4c): not in `findings` and not in `summary`'s fix or review. */
   waived?: WaivedFinding[] | undefined;

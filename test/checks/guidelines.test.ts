@@ -9,6 +9,7 @@ import {
   LOCK_RULE_IDS,
   OPTION_RULE_IDS,
   REWORK_RULE_IDS,
+  SCENE_RULE_IDS,
   SHARED_RULE_IDS,
   SOURCE_RULE_IDS,
   STATE_RULES,
@@ -38,6 +39,7 @@ const ruleIds = [
   ...LOCK_RULE_IDS,
   ...OPTION_RULE_IDS,
   ...SHARED_RULE_IDS,
+  ...SCENE_RULE_IDS,
 ];
 
 test('ids are unique and start with their check', () => {

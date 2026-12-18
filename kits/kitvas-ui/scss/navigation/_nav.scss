@@ -150,6 +150,26 @@
     line-height: var(--kit-space-16);
     text-align: center;
   }
+
+  // An app's top bar: the links in one row, the chosen one with the accent's bar under it.
+  &--row &__list {
+    grid-auto-flow: column;
+    gap: var(--kit-space-4);
+  }
+
+  &--row &__item {
+    width: auto;
+    border-inline-start: 0;
+    border-block-end: 2px solid transparent;
+    border-radius: 0;
+  }
+
+  &--row &__item--chosen,
+  &--row &__item--chosen:hover,
+  &--row &__item--chosen:active {
+    border-block-end-color: var(--kit-color-accent);
+    background: transparent;
+  }
 }
 
 @media (max-width: 768px) {

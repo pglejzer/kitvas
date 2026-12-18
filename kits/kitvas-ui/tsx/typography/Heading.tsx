@@ -27,12 +27,15 @@ export type HeadingProps = HTMLAttributes<HTMLHeadingElement> & {
   size?: Step;
   /** The size up to 768px wide, a step of the same scale. */
   phoneSize?: Step;
+  /** The font weight; bold is the default. */
+  weight?: 'regular' | 'medium' | 'bold';
 };
 
 export function Heading({
   level,
   size = SIZES[level],
   phoneSize,
+  weight = 'bold',
   className,
   style,
   ...rest
@@ -44,6 +47,7 @@ export function Heading({
       className={cx(
         'kit-heading',
         `kit-heading--${size}`,
+        weight !== 'bold' && `kit-heading--${weight}`,
         phoneSize && 'kit-heading--phone',
         className,
       )}

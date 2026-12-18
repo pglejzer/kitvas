@@ -23,6 +23,7 @@ Anything `kitvas check` measures: contrast, kit tokens, sizes against the kit, c
 - Everything stays inside the kit: say the change, never how in values.
 - At most 10 notes, most important first. Prefer a change inside one part of the page when one answers the point.
 - A shot too small to read: say so, do not guess. A tall page comes whole, then in parts: composition on the whole, text and figures on the parts.
+- Shots `<scene>-<width>.start.png` and `.end.png` are one scene of a showpiece, some seconds apart: judge whether work goes on and who does it. R-SLOP-22 and 23 do not bind it.
 - A note is a problem seen on a shot, never a guess about the code.
 
 ## A flow

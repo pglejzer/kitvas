@@ -14,10 +14,12 @@ import {
 import { type DraftOption, KitvasError, type SharedValue } from '../../shared/index.ts';
 import { sharedComponents } from '../domain/layout.ts';
 import { pascalCase, versionFolder } from '../domain/names.ts';
+import type { Scene } from '../domain/scenes.ts';
 import { DEFAULT_STATES, type States, StatesSchema } from '../domain/states.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
 import { inspectLayout, sectionPaths } from './layout.ts';
 import { readOptions } from './options.ts';
+import { readScenes } from './scenes/scenes.ts';
 import { readSharedValues } from './shared-values.ts';
 import { type TailwindFiles, tailwindClasses, tailwindFacts } from './tailwind-facts.ts';
 import { lockedIdsNow } from './view.ts';
@@ -51,6 +53,8 @@ export type SectionContext = {
   options: DraftOption[];
   /** The version's shared values (`src/json/shared.json`); empty for none. */
   sharedValues: SharedValue[];
+  /** The scenes of the stage when this section is the one `scenes.json` names, else `[]`. */
+  scenes: Scene[];
   kit: {
     id: string;
     /** Catalog entries of the components this section may use. */
@@ -132,6 +136,7 @@ export function sectionContext(
   const section = layout.sections.find((candidate) => candidate.id === sectionId);
   if (!section) throw new KitvasError('SECTION_NOT_FOUND', { slug, section: sectionId });
 
+  const stage = readScenes(store, slug, base);
   const states = StatesSchema.safeParse(store.readJson(slug, `${base}/src/json/states.json`));
   const paths = sectionPaths(base, section.id);
   const icons = kit.kit.icons?.source === 'component' ? kit.kit.icons.names : [];
@@ -168,6 +173,7 @@ export function sectionContext(
     states: states.success ? states.data : DEFAULT_STATES,
     options: readOptions(store, slug, base),
     sharedValues: readSharedValues(store, slug, base),
+    scenes: stage?.section === section.id ? stage.scenes : [],
     kit: {
       id: kit.kit.id,
       components,

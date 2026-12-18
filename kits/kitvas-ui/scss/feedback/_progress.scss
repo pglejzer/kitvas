@@ -8,6 +8,7 @@
 
   &__head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     gap: var(--kit-space-8);
     color: var(--kit-color-ink);

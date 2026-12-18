@@ -387,6 +387,25 @@ export type PageRunReport =
   /** No answer within `timeoutMs`. */
   | { state: 'late' };
 
+/** The scenes of a showpiece at one width, played in one state and option combination. */
+export type ScenePlay = {
+  page: string;
+  state: string;
+  width: number;
+  height: number;
+  options: OptionChoice;
+  /** The class of the section's root, which is its id. */
+  section: string;
+  /** Absolute paths. */
+  scenes: { at: number; wait: number; start: string; end: string; calm: string }[];
+};
+
+export type ScenePlayed = {
+  /** In the order asked. `moved`: `start` and `end` differ. `calmMoved`: with reduced motion on, two pictures a second apart differ. */
+  scenes: { moved: boolean; calmMoved: boolean; fps: number }[];
+  pageErrors: string[];
+};
+
 export interface BrowserSession {
   /** `chrome`, `msedge` or `chromium`. */
   readonly name: string;
@@ -412,6 +431,8 @@ export interface BrowserSession {
   match?(input: Match): Promise<MatchReport>;
   /** One script in a blank page of a fresh context, network off, closed before it returns. */
   run?(input: PageRun): Promise<PageRunReport>;
+  /** Plays the scenes of a showpiece in two fresh contexts, usual and reduced motion. */
+  play?(input: ScenePlay): Promise<ScenePlayed>;
   close(): Promise<void>;
 }
 

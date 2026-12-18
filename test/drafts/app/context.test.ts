@@ -112,6 +112,20 @@ test('the shared values of the version are in the context, and none read as an e
   ]);
 });
 
+test('the scenes are in the context of the section the file names, and of no other', () => {
+  const { store } = shopDraft();
+  store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);
+  assert.deepEqual(sectionContext(store, kits, 'shop', 'hero', NO_FILES).scenes, []);
+  const scenes = [{ id: 'oven', label: 'The oven', at: 0, wait: 3 }];
+  store.writeText(
+    'shop',
+    'v1/src/json/scenes.json',
+    JSON.stringify({ schemaVersion: 1, section: 'hero', scenes }),
+  );
+  assert.deepEqual(sectionContext(store, kits, 'shop', 'hero', NO_FILES).scenes, scenes);
+  assert.deepEqual(sectionContext(store, kits, 'shop', 'order-summary', NO_FILES).scenes, []);
+});
+
 test('tokens come with the value CSS reads and the group of their path', () => {
   const { store } = shopDraft();
   store.writeText('shop', 'v1/md/layout.md', GOOD_LAYOUT);

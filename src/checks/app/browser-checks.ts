@@ -398,7 +398,7 @@ export function otherPairs(options: readonly DraftOption[]): OtherValue[][] {
   );
 }
 
-const tagged = (found: RawFinding[], others: OtherValue[]): RawFinding[] =>
+export const tagged = (found: RawFinding[], others: OtherValue[]): RawFinding[] =>
   found.map((finding) => ({
     ...finding,
     options: others.map((other) => ({ id: other.id, value: other.value })),

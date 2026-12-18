@@ -18,7 +18,7 @@ For anything larger than a small fix, open an issue before you write the code, s
 
 ## Set up
 
-You need Node `^24.22.3` or `>=26.13.1`. TypeScript runs directly in Node, so there is no build step.
+You need Node `^24.24.0` or `>=26.15.1`. TypeScript runs directly in Node, so there is no build step.
 
 ```bash
 npm ci --ignore-scripts                   # install

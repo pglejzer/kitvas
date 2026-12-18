@@ -20,8 +20,8 @@ Example output:
 {
   "ok": true,
   "data": {
-    "version": "1.5.0",
-    "node": "v26.13.1",
+    "version": "1.6.0",
+    "node": "v26.15.1",
     "language": "en",
     "kit": "kitvas-ui",
     "workspace": { "path": "/work/shop/.kitvas", "exists": false }

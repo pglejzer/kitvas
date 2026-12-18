@@ -38,6 +38,14 @@
 .kit-heading {
   font-weight: var(--kit-font-weight-bold);
   line-height: var(--kit-line-height-tight);
+
+  &--regular {
+    font-weight: var(--kit-font-weight-regular);
+  }
+
+  &--medium {
+    font-weight: var(--kit-font-weight-medium);
+  }
 }
 
 .kit-text--xs,

@@ -12,7 +12,8 @@ export type NavProps = Omit<ComponentPropsWithoutRef<'nav'>, 'onChange'> & {
   value?: string;
   onChange?: (id: string) => void;
   /** `bar` is a phone's bottom bar of up to five items, shown up to 768 px only. */
-  variant?: 'rail' | 'list' | 'bar';
+  /** `row` is the links of an app's top bar in one row; the current one is marked. */
+  variant?: 'rail' | 'list' | 'bar' | 'row';
 };
 
 export function Nav({

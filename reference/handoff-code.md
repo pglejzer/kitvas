@@ -37,6 +37,7 @@ Also read `reference/anti-slop.md`, in this folder, for a `craft` logo or icon: 
 - R-FIT-25: In a fresh project the generator's demo page and demo styles are replaced, not kept beside the result. The result is the home page or route. Do the wiring (route, entry import, layout, global styles) inside the scope and mark it `done: true`. Unused demo files go under `remove`.
 - R-FIT-24: When the brief has `tailwind`, write the project's classes in that version and with that prefix (v3 `hover:tw-p-4`, v4 `tw:hover:p-4`); the draft's own classes already follow it. Never mix the two syntaxes.
 - R-FIT-26: A file in the scope the result makes unneeded (a replaced part, a demo file) goes under `remove`; the skill deletes it on a yes. Never one still imported.
+- R-FIT-27: A section that runs its own loop (`requestAnimationFrame`) is a stage the person chose by its motion. Its plain functions come over with their formulas, constants, timings and drawing order unchanged, in the project's file form; only the part that mounts them and the HTML over it are written in the project's way.
 
 ## Draft kinds
 

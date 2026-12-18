@@ -1,6 +1,6 @@
 # kits/kitvas-ui
 
-The built-in kit that carries the studio's own look: its tokens in eight themes, its components, its icons (the studio's 62 and 61 of its own for product screens) and its typeface. It is the only built-in kit and the default of a project (ADR 0090). Add no colour, shadow, gradient or icon package the studio does not have.
+The built-in kit that carries the studio's own look: its tokens in eight themes, its components, its icons (the studio's 62 and 62 of its own for product screens) and its typeface. It is the only built-in kit and the default of a project (ADR 0090). Add no colour, shadow, gradient or icon package the studio does not have.
 
 - `kit.json` is the catalog agents read. A component, prop, value or icon exists for agents only when it is listed there. Change the source and the catalog together.
 - One component per file in `tsx/<category>/`, where the folder is the `category` of its catalog entry (`action`, `input`, `layout`, `typography`, `display`, `navigation`, `overlay`, `feedback`). Shared helpers live in `tsx/core/`. Only `index.ts`, which exports every component, sits directly in `tsx/`.

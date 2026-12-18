@@ -5,6 +5,8 @@ import {
   type ChecksReport,
   type PageReport,
   runChecks,
+  type ScenePlay,
+  type ScenePlayed,
   type Survey,
   type SurveyReport,
   type Visit,
@@ -41,16 +43,24 @@ export function checkShop(options: { browser?: Browser } = {}) {
 
 /**
  * A browser that answers every visit with a clean report changed by `answer`, and with `survey`
- * also every survey (without it the session has no `survey`). It keeps the visits and surveys and
- * counts the sessions closed.
+ * also every survey and with `play` every play of scenes (without them the session has neither). It
+ * keeps the visits, surveys and plays and counts the sessions closed.
  */
 export function fakeBrowser(
   answer: (visit: Visit) => Partial<PageReport> = () => ({}),
   survey?: (input: Survey) => SurveyReport,
+  play?: (input: ScenePlay) => ScenePlayed,
 ) {
   const visits: Visit[] = [];
   const surveys: Survey[] = [];
+  const plays: ScenePlay[] = [];
   let closed = 0;
+  const playing = (reply: (input: ScenePlay) => ScenePlayed) => ({
+    async play(input: ScenePlay): Promise<ScenePlayed> {
+      plays.push(input);
+      return reply(input);
+    },
+  });
   const surveying = (reply: (input: Survey) => SurveyReport) => ({
     async survey(input: Survey): Promise<SurveyReport> {
       surveys.push(input);
@@ -81,11 +91,12 @@ export function fakeBrowser(
           };
         },
         ...(survey === undefined ? {} : surveying(survey)),
+        ...(play === undefined ? {} : playing(play)),
         async close() {
           closed += 1;
         },
       };
     },
   };
-  return { browser, visits, surveys, closed: () => closed };
+  return { browser, visits, surveys, plays, closed: () => closed };
 }

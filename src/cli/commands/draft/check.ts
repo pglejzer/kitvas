@@ -107,6 +107,10 @@ export function createCheckCommand(deps: CheckCommandDeps): Command {
         const dir = join(dirname(dirname(data.path)), 'shots');
         lines.push(t('check.report.shots', { count: data.shots.length, dir }));
       }
+      if (data.scenes !== undefined) {
+        const dir = join(dirname(dirname(data.path)), 'shots', 'scenes');
+        lines.push(t('check.report.scenes', { count: data.scenes.length, dir }));
+      }
       lines.push(t('check.report.saved', { path: data.path }));
       return lines.join('\n');
     },

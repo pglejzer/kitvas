@@ -36,6 +36,8 @@ export async function readFixed(): Promise<FixedBar[]> {
     if (pinned.some((outer) => outer.element.contains(element))) return;
     const rect = element.getBoundingClientRect();
     if (rect.width <= 1 || rect.height <= 1) return;
+    // A box as tall as the window (a showpiece's stage) is pinned over the page, no bar.
+    if (rect.height >= window.innerHeight - 1) return;
     pinned.push({ element, node, top: rect.top, sticky: position === 'sticky' });
   });
   if (pinned.length === 0) return [];

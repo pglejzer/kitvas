@@ -7,7 +7,7 @@ import type { IconName } from '../display/icon-paths.ts';
 import { useDismiss, useFloating } from './dismiss.ts';
 
 export type PopoverProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
-  /** The trigger's text; with `trigger` it is only the accessible name. */
+  /** The trigger's text; with `trigger` it is only the accessible name, and with `fill` it only names the dialog. */
   label: string;
   icon?: IconName;
   /** An Icon or an Avatar drawn in the button instead of the icon and the label. */
@@ -20,6 +20,8 @@ export type PopoverProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
   /** Draws this text above the button as a field's label; the button then looks like a field. */
   fieldLabel?: string;
   placement?: 'bottom-start' | 'bottom-end';
+  /** The trigger fills the box the popover sits in and starts its content at the top start, lines wrapping: an item of a TimeGrid or a row that opens its details. */
+  fill?: boolean;
   /** Holds the open state in the parent, so a choice inside can close the panel. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -35,6 +37,7 @@ export function Popover({
   size = 'sm',
   fieldLabel,
   placement = 'bottom-start',
+  fill,
   open,
   onOpenChange,
   className,
@@ -64,7 +67,12 @@ export function Popover({
     <div
       {...rest}
       ref={root}
-      className={cx('kit-popover', fieldLabel !== undefined && 'kit-popover--field', className)}
+      className={cx(
+        'kit-popover',
+        fieldLabel !== undefined && 'kit-popover--field',
+        fill && 'kit-popover--fill',
+        className,
+      )}
     >
       {fieldLabel !== undefined ? (
         <span id={fieldLabelId} className="kit-field__label kit-popover__field-label">
@@ -73,13 +81,14 @@ export function Popover({
       ) : null}
       <Button
         ref={button}
+        className="kit-popover__trigger"
         id={buttonId}
         variant={variant}
         size={size}
         aria-haspopup="dialog"
         aria-expanded={shown}
         aria-controls={shown ? panelId : undefined}
-        aria-label={trigger !== undefined ? label : undefined}
+        aria-label={trigger !== undefined && !fill ? label : undefined}
         aria-labelledby={fieldLabel !== undefined ? `${fieldLabelId} ${buttonId}` : undefined}
         onClick={() => setOpen(!shown)}
       >

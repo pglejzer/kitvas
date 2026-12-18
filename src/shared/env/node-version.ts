@@ -1,6 +1,6 @@
 // Which Node versions kitvas runs on: patched releases of the 24 and 26 lines, and newer majors.
 
-const FLOORS: Record<number, readonly [number, number]> = { 24: [22, 3], 26: [13, 1] };
+const FLOORS: Record<number, readonly [number, number]> = { 24: [24, 0], 26: [15, 1] };
 const NEWEST_KNOWN_MAJOR = 26;
 
 export function isSupportedNode(version: string): boolean {

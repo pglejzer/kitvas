@@ -51,7 +51,7 @@ export async function studioOver(
       kits: builtinKits(),
       t,
       assets: fakeAssets,
-      version: '1.5.0',
+      version: '1.6.0',
       onError: (error) => errors.push(error),
       ...extra,
     },

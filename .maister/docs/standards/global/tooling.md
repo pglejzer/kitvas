@@ -6,4 +6,4 @@ Biome is the only formatter and linter: `npm run lint` checks, `npm run format` 
 
 ### One Gate: `npm run check`
 
-`npm run check` runs lint, types, tests with coverage and `npm audit --audit-level=high`, and a change is done only when it passes. CI runs it on every pull request on Linux with Node 24.22.3. The full matrix (Linux, Windows and macOS on Node 24.22.3 and 26.13.1) runs only when started by hand, before a release.
+`npm run check` runs lint, types, tests with coverage and `npm audit --audit-level=high`, and a change is done only when it passes. CI runs it on every pull request on Linux with Node 24.24.0. The full matrix (Linux, Windows and macOS on Node 24.24.0 and 26.15.1) runs only when started by hand, before a release.
