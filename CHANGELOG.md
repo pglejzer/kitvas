@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-18
+
+### Added
+
+- **Compose:** You can now ask for a page that stuns: one that shows your subject at work, drawn and moving, and tells its story as you scroll. kitvas counts the real numbers in what you give it, looks up pages that move well and brings you three ideas. It builds one scene with you until it is right, then the rest of the page. People who turn motion off get every scene finished and still.
+- **Checks:** kitvas now plays each scene of such a page on a phone and on a wide screen, and keeps pictures of it. It tells you when a scene stands still, draws too slowly or keeps moving for someone who turned motion off.
+- **Kits:** The built-in kitvas UI kit can now draw a week of meetings and tasks on an hour grid, and a month calendar to pick a day from. It also has a video call icon. A calendar item can open its details, and the item under way is marked. Headings take a weight, a menu marks the page you are on, and a colour swatch comes in a small size, a time grid can have taller hours, an icon button can open another page, and a top bar can show its row of links with the page you are on marked.
+- **Other tools:** kitvas can now be installed, as an experiment, in Codex CLI, Cursor, Gemini CLI and OpenCode, and Claude Code can run it on a local model. A guide says how to install each and what to expect, and an issue form takes reports.
+
+### Changed
+
+- **Node:** kitvas now needs Node 24.24.0 or later in the 24 line, or 26.15.1 or later. Node 26.15.1 fixes a critical memory corruption in `JSON.parse`, and kitvas reads JSON from other people's projects.
+
+### Fixed
+
+- **Checks:** A section that stays pinned over the whole window while you scroll is no longer called a bar that takes up too much of the screen.
+
 ## [1.5.0] - 2026-12-17
 
 ### Added

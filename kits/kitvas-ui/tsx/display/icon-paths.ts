@@ -409,6 +409,10 @@ export const ICON_SHAPES = {
     { tag: 'rect', x: 6, y: 2, width: 4, height: 7.5, rx: 2 },
     { tag: 'path', d: 'M3.8 8a4.2 4.2 0 008.4 0M8 12.2V14' },
   ],
+  'video': [
+    { tag: 'rect', x: 2, y: 4, width: 8.5, height: 8, rx: 1.5 },
+    { tag: 'path', d: 'M10.5 7l3.5-2v6l-3.5-2z' },
+  ],
   'sun': [
     { tag: 'circle', cx: 8, cy: 8, r: 2.8 },
     { tag: 'path', d: 'M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9' },

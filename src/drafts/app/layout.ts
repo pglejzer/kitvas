@@ -12,6 +12,7 @@ import type { DraftStore } from '../ports/draft-store.ts';
 import { boardIssues, drawnThings } from './board/board.ts';
 import { loadDraft } from './load-draft.ts';
 import { checkOptions, readOptions } from './options.ts';
+import { checkScenes } from './scenes/scenes.ts';
 import { checkSharedValues, readSharedValues } from './shared-values.ts';
 
 export type SectionFiles = {
@@ -83,6 +84,12 @@ export function inspectLayout(store: DraftStore, kits: KitStore, slug: string): 
     ...statesIssues(store.readJson(slug, `${base}/src/json/states.json`)),
     ...checkOptions(store, slug, base, themes),
     ...checkSharedValues(store, slug, base),
+    ...checkScenes(
+      store,
+      slug,
+      base,
+      layout.sections.map((section) => section.id),
+    ),
   ];
   return { draft, version, base, kit, layout, issues };
 }

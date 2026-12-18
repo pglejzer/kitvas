@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sticky stage</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 Arial, Helvetica, sans-serif; color: #1a1a1a; background: #ffffff; }
+      /* A track taller than the window with a stage the size of the window pinned inside it. */
+      .track { height: 3000px; }
+      .stage { position: sticky; top: 0; height: 100vh; background: #eeeeee; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <section class="track" data-ks="sections/Stage:section">
+        <div id="stage" class="stage" data-ks="sections/Stage:section/div"><p>The oven</p></div>
+      </section>
+    </div>
+  </body>
+</html>

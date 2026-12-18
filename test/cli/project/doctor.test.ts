@@ -31,6 +31,7 @@ const found: Browser['open'] = async () => ({
 function machine(): Machine {
   return {
     ...createNodeMachine({ roots: defaultDepRoots() }),
+    env: (name) => (name === 'CLAUDECODE' ? '1' : undefined),
     openLoopback: async () => undefined,
     resolveHost: async () => ['127.0.0.1'],
   };
@@ -69,6 +70,7 @@ const IDS = [
   'node',
   'deps',
   'plugin',
+  'agent',
   'workspace',
   'kit',
   'decisions',
@@ -95,6 +97,7 @@ test('doctor --json answers every check; with none failing the exit code is 0', 
     node: 'ok',
     deps: 'ok',
     plugin: 'ok',
+    agent: 'ok',
     workspace: 'ok',
     kit: 'ok',
     decisions: 'ok',

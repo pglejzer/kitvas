@@ -249,7 +249,7 @@ export type PageFacts = {
   /** Visible elements under #root (a draft) or body (a live page) in document order (w > 0, h > 0, visibility not hidden), at most FACTS_NODE_CAP. */
   nodes: FactNode[];
   truncated: boolean;
-  /** Fixed and sticky elements, measured one viewport down the page. */
+  /** Fixed and sticky elements, measured one viewport down the page. A box as tall as the window (a showpiece's stage) is pinned over the page, no bar, and is left out. */
   fixed: FixedBar[];
   /** Tab order; empty when the pass did not run or failed. */
   focus: FocusStop[];

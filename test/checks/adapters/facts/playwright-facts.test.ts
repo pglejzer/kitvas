@@ -254,6 +254,14 @@ test('a sticky header is a bar at the top one viewport down the page', {
   assert.equal(bar.node.box[1], 0);
 });
 
+test('a sticky box as tall as the window is no bar', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await visit('sticky-stage.html');
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(factsOf(report).fixed, []);
+});
+
 test('text over a gradient is a node axe could not decide; plain text is not', {
   timeout: TEST_MS,
 }, async (t) => {

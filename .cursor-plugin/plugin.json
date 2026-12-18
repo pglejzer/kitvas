@@ -1,0 +1,13 @@
+{
+  "name": "kitvas",
+  "displayName": "kitvas",
+  "description": "Build UI prototypes from any design system, in any project, and check them in a local studio.",
+  "version": "1.6.0",
+  "author": { "name": "Piotr Glejzer", "url": "https://github.com/pglejzer" },
+  "homepage": "https://kitvas.com",
+  "repository": "https://github.com/pglejzer/kitvas",
+  "license": "LicenseRef-PolyForm-Shield-1.0.0 AND MIT",
+  "keywords": ["design-system", "prototyping", "ui", "react", "design-tokens", "figma"],
+  "skills": "./skills/",
+  "agents": "./agents/"
+}

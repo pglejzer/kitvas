@@ -22,7 +22,7 @@ On the first run kitvas checks Node and installs its packages into the data fold
 | Unknown flag | A usage error, exit 2. The parser is strict: a flag that is not in the list for kitvas is refused, even by a command that does not use it. |
 | `--data <folder>` | Sets the data folder for one run and wins over the environment variable `KITVAS_DATA_DIR`. See [files.md](files.md). |
 | Language | Messages come in the `language` of `~/.kitvas/config.json` (default `en`; English is the only language). A settings file that does not read is `CONFIG_INVALID` for every command except `doctor`, which runs on and reports it. |
-| Node | 24.22.3 or later in the 24 line, 26.13.1 or later, or any newer major. Otherwise `NODE_UNSUPPORTED`, exit 5. |
+| Node | 24.24.0 or later in the 24 line, 26.15.1 or later, or any newer major. Otherwise `NODE_UNSUPPORTED`, exit 5. |
 | A workspace | Most commands need the project's `.kitvas` folder and stop with `WORKSPACE_MISSING` (exit 13) without it. These do not: `status`, `init`, `guidelines`, `browser`, `doctor`, `kit list`, `kit show`, `kit check`, `kit component`, `kit css`, `kit detect`, `kit exports`, `kit merge`, `handoff env` and `handoff target`. |
 
 A draft's slug and a kit's id are lower-case letters, digits and hyphens, starting with a letter or digit, at most 63 characters.
@@ -308,7 +308,7 @@ No flags.
 
 ## doctor
 
-`kitvas doctor` checks the setup and says what is wrong. It runs ten checks in this order: node, deps, plugin, workspace, kit, decisions, browser, data, ports and studio. Each line has a state (`ok`, `warn`, `FAIL` or `skip`), the name, what was found and a "Fix:" line. The last line counts them: "N ok, N warnings, N failed, N skipped." A check that throws is a FAIL with its code. It only reads and probes. It exits 60 (`DOCTOR_FAILED`) when any check fails and 0 with only warnings; the answer is printed in both cases. A broken settings file does not stop it: it reports it. What each check means and how to fix it is in [troubleshooting.md](troubleshooting.md).
+`kitvas doctor` checks the setup and says what is wrong. It runs eleven checks in this order: node, deps, plugin, agent (the tool and model endpoint kitvas runs on), workspace, kit, decisions, browser, data, ports and studio. Each line has a state (`ok`, `warn`, `FAIL` or `skip`), the name, what was found and a "Fix:" line. The last line counts them: "N ok, N warnings, N failed, N skipped." A check that throws is a FAIL with its code. It only reads and probes. It exits 60 (`DOCTOR_FAILED`) when any check fails and 0 with only warnings; the answer is printed in both cases. A broken settings file does not stop it: it reports it. What each check means and how to fix it is in [troubleshooting.md](troubleshooting.md).
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
@@ -380,7 +380,7 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `USAGE` | 2 | A wrong command, flag or value, or a missing required flag. | Read the usage in the message; see the flags above. |
 | `CONFIG_INVALID` | 3 | `~/.kitvas/config.json` has a wrong or unknown field. The message names the file and the field. | Fix or remove the field. `kitvas doctor` still runs. |
 | `DEPS_MISSING` | 4 | A package is not installed, or the install on the first run failed. | Run the command again so it installs the packages. |
-| `NODE_UNSUPPORTED` | 5 | Node is too old. | Use 24.22.3 or later in the 24 line, or 26.13.1 or later. |
+| `NODE_UNSUPPORTED` | 5 | Node is too old. | Use 24.24.0 or later in the 24 line, or 26.15.1 or later. |
 | `KIT_NOT_FOUND` | 6 | No kit has that id. | Run `kitvas kit list`. |
 | `KIT_INVALID` | 7 | The kit does not read or does not match the contract. | Run `kitvas kit check <id>`. |
 | `KIT_COMPONENT_NOT_FOUND` | 8 | The kit has no component of that name. | Check the name with `kitvas kit show <id>`. |

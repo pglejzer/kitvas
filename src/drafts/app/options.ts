@@ -11,25 +11,16 @@ import {
 import { versionFolder } from '../domain/names.ts';
 import { optionsIssues, parseOptions } from '../domain/options.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
+import { readRaw } from './json/read-raw.ts';
 
 const optionsPath = (base: string): string => `${base}/src/json/options.json`;
-
-/** The file's parsed text: `undefined` when it is missing, `null` when it is not JSON. */
-function readRaw(store: DraftStore, slug: string, base: string): unknown {
-  try {
-    return store.readJson(slug, optionsPath(base));
-  } catch (error) {
-    if (error instanceof KitvasError) return null;
-    throw error;
-  }
-}
 
 /**
  * The options of one version folder (`v<N>`). Empty for a missing file and for one that does not
  * read: the render, the checks, the studio and hand-off all read options here, and only here.
  */
 export function readOptions(store: DraftStore, slug: string, base: string): DraftOption[] {
-  return parseOptions(readRaw(store, slug, base));
+  return parseOptions(readRaw(store, slug, optionsPath(base)));
 }
 
 /** The problems of the version's options file; `themes` are the ids of the kit's themes. */
@@ -39,7 +30,7 @@ export function checkOptions(
   base: string,
   themes: readonly string[],
 ): Issue[] {
-  return optionsIssues(readRaw(store, slug, base), themes);
+  return optionsIssues(readRaw(store, slug, optionsPath(base)), themes);
 }
 
 const DEFAULT_KEY = /("default"\s*:\s*")([^"]*)(")/g;

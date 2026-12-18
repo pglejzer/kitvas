@@ -18,7 +18,7 @@ export async function infoPage(id: string, doctor?: DoctorFn): Promise<string> {
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.5.0',
+    version: '1.6.0',
     projectKit: () => 'kitvas-ui',
     ...(doctor === undefined ? {} : { doctor }),
   });

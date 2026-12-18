@@ -7,7 +7,9 @@ import {
   inspectLayout,
   locksNow,
   readOptions,
+  readScenes,
   readSharedValues,
+  type Scenes,
   StatesSchema,
   serializeJson,
   waiversFor,
@@ -26,6 +28,7 @@ import {
   type ChecksFile,
   mergeFindings,
   type RawFinding,
+  type SceneShot,
   type Shot,
   sortFindings,
   summarize,
@@ -53,6 +56,7 @@ import { readBefore, uncappedFindings } from './before.ts';
 import { type BrowserInput, browserChecks, type OptionShot } from './browser-checks.ts';
 import { shotMatches } from './option-effect.ts';
 import { recordDraftFixes } from './record-fixes.ts';
+import { sceneChecks } from './scenes/scene-checks.ts';
 
 export type CheckDeps = {
   render: RenderDeps;
@@ -83,6 +87,8 @@ type PageResult = {
   shots: Shot[];
   /** The shots of the options' other values; empty when the browser checks did not run. */
   optionShots: OptionShot[];
+  /** The scenes of a showpiece played; empty when the version has none or no browser ran. */
+  scenes: SceneShot[];
   browser: string | null;
   notes: string[];
   /** The visits that measured facts; empty when the browser checks did not run. */
@@ -266,11 +272,13 @@ async function pageChecks(
   deps: CheckDeps,
   built: boolean,
   input: BrowserInput,
+  showpiece: Scenes | null,
 ): Promise<PageResult> {
   const none: PageResult = {
     findings: [],
     shots: [],
     optionShots: [],
+    scenes: [],
     browser: null,
     notes: [],
     visits: [],
@@ -282,6 +290,15 @@ async function pageChecks(
   try {
     const { findings, shots, optionShots, browser, truncated, leftOut, visits } =
       await browserChecks(deps.browser, input);
+    const played =
+      showpiece === null
+        ? { findings: [], shots: [] }
+        : await sceneChecks(deps.browser, {
+            versionDir: input.versionDir,
+            scenes: showpiece,
+            baseline: input.baseline,
+            options: input.options ?? [],
+          });
     // The rules still ran on what was measured; each note says what was left out.
     const notes = [
       ...(truncated ? [deps.t('check.note.factsTruncated', { cap: FACTS_NODE_CAP })] : []),
@@ -292,7 +309,15 @@ async function pageChecks(
         ? [deps.t('check.note.viewsLeftOut', { cap: VIEW_CAP, count: leftOut.views })]
         : []),
     ];
-    return { findings, shots, optionShots, browser, notes, visits };
+    return {
+      findings: [...findings, ...played.findings],
+      shots,
+      optionShots,
+      scenes: played.shots,
+      browser,
+      notes,
+      visits,
+    };
   } catch (error) {
     if (!(error instanceof KitvasError && error.code === 'BROWSER_MISSING')) throw error;
     return { ...none, notes: [deps.t('check.note.noBrowser')] };
@@ -372,7 +397,7 @@ export async function runChecks(
 
   const deep = options.deep === true;
   const states = draftStates(drafts, slug, base);
-  const page = await pageChecks(deps, build.built, {
+  const browserInput: BrowserInput = {
     options: draftOptions,
     versionDir,
     states: states.ids,
@@ -387,7 +412,8 @@ export async function runChecks(
     kind: draft.kind,
     pages: deps.pages,
     t: deps.t,
-  });
+  };
+  const page = await pageChecks(deps, build.built, browserInput, readScenes(drafts, slug, base));
   raw.push(...page.findings);
   raw.push(...noEffectFindings(states.baseline, shotMatches(fs, versionDir, page.optionShots)));
   const rework = before === null ? null : reworkChecks(before, page);
@@ -425,6 +451,7 @@ export async function runChecks(
     browser: page.browser,
     notes: page.notes,
     shots: page.shots,
+    ...(page.scenes.length > 0 ? { scenes: page.scenes } : {}),
     findings,
     ...(waived.length > 0 ? { waived } : {}),
   };

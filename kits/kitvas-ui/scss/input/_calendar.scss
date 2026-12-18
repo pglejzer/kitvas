@@ -1,0 +1,92 @@
+@use "../core/mixins";
+
+// A month of days to choose from. The chosen day is a solid accent fill; today keeps an accent
+// edge (transparent on the others); a day that holds something has a dot under its number.
+.kit-calendar {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--kit-space-8);
+  box-sizing: border-box;
+  max-width: 100%;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kit-space-8);
+  }
+
+  &__title {
+    font-size: var(--kit-font-size-md);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__nav {
+    display: flex;
+    gap: var(--kit-space-2);
+  }
+
+  &__weekday {
+    padding: var(--kit-space-4) 0;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__day {
+    position: relative;
+    box-sizing: border-box;
+    min-width: var(--kit-size-control);
+    min-height: var(--kit-size-control);
+    margin: 0;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: var(--kit-color-ink);
+    font: inherit;
+    font-size: var(--kit-font-size-sm);
+    cursor: pointer;
+    transition: background var(--kit-motion-fast) var(--_ease-out);
+
+    &:hover {
+      background: mixins.quiet();
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &--outside {
+      color: var(--kit-color-ink-mid);
+    }
+
+    &--today {
+      border-color: var(--kit-color-accent);
+    }
+
+    &--marked::after {
+      content: "";
+      position: absolute;
+      inset-block-end: var(--kit-space-2);
+      inset-inline-start: 50%;
+      width: var(--kit-space-4);
+      height: var(--kit-space-4);
+      border-radius: var(--kit-radius-full);
+      background: var(--kit-color-ink-mid);
+      transform: translateX(-50%);
+    }
+
+    &--chosen,
+    &--chosen:hover {
+      background: var(--kit-color-accent);
+      color: var(--kit-color-on-accent);
+      font-weight: var(--kit-font-weight-medium);
+    }
+
+    &--chosen::after {
+      background: var(--kit-color-on-accent);
+    }
+  }
+}

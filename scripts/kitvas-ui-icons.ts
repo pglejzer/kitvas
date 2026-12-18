@@ -75,6 +75,7 @@ export const PRODUCT_ICONS = {
     '<rect x="4" y="3" width="2.6" height="10" rx=".6"/><rect x="9.4" y="3" width="2.6" height="10" rx=".6"/>',
   camera: '<path d="M2 5.5h2.6l1.2-2h4.4l1.2 2H14V13H2z"/><circle cx="8" cy="9" r="2.4"/>',
   mic: '<rect x="6" y="2" width="4" height="7.5" rx="2"/><path d="M3.8 8a4.2 4.2 0 008.4 0M8 12.2V14"/>',
+  video: '<rect x="2" y="4" width="8.5" height="8" rx="1.5"/><path d="M10.5 7l3.5-2v6l-3.5-2z"/>',
   sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/>',
   moon: '<path d="M13.2 9.4a5.6 5.6 0 01-6.6-6.6 5.6 5.6 0 106.6 6.6z"/>',
   // A caution, and a verdict.

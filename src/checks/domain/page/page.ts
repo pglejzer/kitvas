@@ -155,22 +155,34 @@ export function a11yFindings(violations: AxeViolation[], seen: Seen): RawFinding
   );
 }
 
+const runtimeFinding = (
+  rule: string,
+  severity: RawFinding['severity'],
+  message: Message,
+  help: Message,
+  seen: Pick<Seen, 'state' | 'width'>,
+): RawFinding => ({
+  check: 'runtime',
+  rule,
+  severity,
+  file: null,
+  line: 0,
+  column: 0,
+  element: null,
+  message,
+  hint: help,
+  states: [seen.state],
+  widths: [seen.width],
+});
+
+/** The finding of an error the page threw, from a visit or from a play of a showpiece's scenes. */
+export const pageErrorFinding = (text: string, seen: Pick<Seen, 'state' | 'width'>): RawFinding =>
+  runtimeFinding('runtime/page-error', 'fix', toolText(text), hint('checkHint.console'), seen);
+
 export function runtimeFindings(report: PageReport, seen: Seen): RawFinding[] {
   const findings: RawFinding[] = [];
   const add = (rule: string, severity: RawFinding['severity'], message: Message, help: Message) =>
-    findings.push({
-      check: 'runtime',
-      rule,
-      severity,
-      file: null,
-      line: 0,
-      column: 0,
-      element: null,
-      message,
-      hint: help,
-      states: [seen.state],
-      widths: [seen.width],
-    });
+    findings.push(runtimeFinding(rule, severity, message, help, seen));
 
   if (!report.rendered) {
     add(
@@ -180,9 +192,7 @@ export function runtimeFindings(report: PageReport, seen: Seen): RawFinding[] {
       hint('checkHint.blank'),
     );
   }
-  for (const text of report.pageErrors) {
-    add('runtime/page-error', 'fix', toolText(text), hint('checkHint.console'));
-  }
+  for (const text of report.pageErrors) findings.push(pageErrorFinding(text, seen));
   for (const message of report.console) {
     if (LOAD_FAILED.test(message.text)) continue;
     const error = message.type === 'error';

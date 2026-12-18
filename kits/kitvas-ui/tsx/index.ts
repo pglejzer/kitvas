@@ -30,6 +30,7 @@ export { Alert, type AlertProps } from './feedback/Alert.tsx';
 export { EmptyState, type EmptyStateProps } from './feedback/EmptyState.tsx';
 export { Progress, type ProgressProps } from './feedback/Progress.tsx';
 export { Skeleton, type SkeletonProps } from './feedback/Skeleton.tsx';
+export { Calendar, type CalendarProps } from './input/Calendar.tsx';
 export { Checkbox, type CheckboxProps } from './input/Checkbox.tsx';
 export { Combobox, type ComboboxProps } from './input/Combobox.tsx';
 export { DateField, type DateFieldProps } from './input/DateField.tsx';
@@ -61,6 +62,12 @@ export { PageHeader, type PageHeaderProps } from './layout/PageHeader.tsx';
 export { Row, type RowProps } from './layout/Row.tsx';
 export { Separator, type SeparatorProps } from './layout/Separator.tsx';
 export { Stack, type StackProps } from './layout/Stack.tsx';
+export {
+  TimeGrid,
+  type TimeGridDay,
+  type TimeGridItem,
+  type TimeGridProps,
+} from './layout/TimeGrid.tsx';
 export { Breadcrumbs, type BreadcrumbsProps, type Crumb } from './navigation/Breadcrumbs.tsx';
 export { Menu, type MenuItem, type MenuProps } from './navigation/Menu.tsx';
 export { Nav, type NavItem, type NavProps } from './navigation/Nav.tsx';

@@ -10,6 +10,8 @@ A project kit describes a design system. For React code kitvas can build (npm, r
 
 `KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
 
+Outside Claude Code, read `${CLAUDE_PLUGIN_ROOT}/reference/hosts.md` first.
+
 Talk to the user in the user's language. Files you and the agents write are English.
 
 The rules are in `reference/learn.md` (learner) and `reference/write-kit.md` and, for a `code` kit, `reference/write-kit-code.md` (tailor); the exact shapes of `kit.json` are in `reference/kit.schema.json`. Pass the agent absolute paths (`${CLAUDE_PLUGIN_ROOT}/reference/...`): it cannot expand the variable.

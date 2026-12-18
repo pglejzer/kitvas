@@ -16,9 +16,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.5.0-b4571a" alt="Version 1.5.0">
+  <img src="https://img.shields.io/badge/version-1.6.0-b4571a" alt="Version 1.6.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
-  <img src="https://img.shields.io/badge/node-24.22.3%2B%20%7C%2026.13.1%2B-b4571a" alt="Node 24.22.3 or later, or 26.13.1 or later">
+  <img src="https://img.shields.io/badge/node-24.24.0%2B%20%7C%2026.15.1%2B-b4571a" alt="Node 24.24.0 or later, or 26.15.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
 </p>
 
@@ -42,7 +42,7 @@ claude plugin marketplace add pglejzer/kitvas
 claude plugin install kitvas@kitvas
 ```
 
-Inside Claude Code the same works as `/plugin marketplace add pglejzer/kitvas` and `/plugin install kitvas@kitvas`.
+Inside Claude Code the same works as `/plugin marketplace add pglejzer/kitvas` and `/plugin install kitvas@kitvas`. For Codex CLI, Cursor, Gemini CLI, OpenCode or a local model (experimental), see [docs/other-tools.md](docs/other-tools.md).
 
 On the first session after an install or an update, a `SessionStart` hook runs `npm ci --ignore-scripts` for the plugin's own packages in the plugin's data folder. No install script of a dependency runs.
 
@@ -179,8 +179,8 @@ The rest is in [docs/security.md](docs/security.md).
 
 ## Requirements
 
-- Claude Code. kitvas is free and adds no cost of its own: it runs on the Claude plan you already use for Claude Code.
-- Node 24.22.3 or later in the 24 line, or 26.13.1 or later. These are Node's [security releases of 11 November 2026](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases), which fix flaws in HTTP/2, TLS and the HTTP parser. On an older 24 or 26, on Node 25 or on Node 22, kitvas stops with an error that names your version.
+- Claude Code. kitvas is free and adds no cost of its own: it runs on the Claude plan you already use for Claude Code. Other tools and local models are experimental: see [docs/other-tools.md](docs/other-tools.md).
+- Node 24.24.0 or later in the 24 line, or 26.15.1 or later. These are Node's [security releases of 9 December 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases), which fix flaws in TLS and HTTP/2, and of [17 December 2026](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability), which fixes memory corruption in `JSON.parse()`. On an older 24 or 26, on Node 25 or on Node 22, kitvas stops with an error that names your version.
 - Access to the npm registry during the first session.
 - To compile a kit from an Angular package with no agent (`kit new --from code:npm:<package>`): Angular 21 or 22, the versions Angular supports. On an older version most components still compile, and `/kitvas:learn` fills the rest with agents.
 - Chrome, Edge or Chromium for the browser checks. `kitvas browser` says which one is used; `kitvas browser install` downloads Chromium when none is found. Without a browser the browser checks are skipped with a note.
@@ -203,11 +203,12 @@ There is no global `kitvas` command. In these docs `kitvas <command>` means `nod
 - [Commands](docs/commands.md): every command and flag, how to run one by hand, and every error and exit code.
 - [Files](docs/files.md): the files kitvas keeps in your project and in your user folder, their shapes and limits, and the environment variables.
 - [Security](docs/security.md): what leaves your machine, the threat model and the controls. Report a vulnerability through [SECURITY.md](SECURITY.md).
+- [Other tools and local models](docs/other-tools.md): experimental installs for Codex CLI, Cursor, Gemini CLI and OpenCode, and Claude Code on a local model.
 - [When something does not work](docs/troubleshooting.md): `kitvas doctor`, how to open an issue, and the limits.
 
 ## Status
 
-1.5.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
+1.6.0. Prototypes are React, with SCSS or with Tailwind 3 or 4 when the kit uses it (built with your project's own Tailwind), whatever your application is written in. A hand-off puts a finished prototype into your project in the project's own technology. Ideas for later are in [IDEAS.md](IDEAS.md).
 
 ## Develop
 

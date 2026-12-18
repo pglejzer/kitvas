@@ -61,6 +61,11 @@
   background: var(--_color);
   vertical-align: middle;
 
+  &--sm {
+    width: var(--kit-space-12);
+    height: var(--kit-space-12);
+  }
+
   &--action {
     @include mixins.hit;
 

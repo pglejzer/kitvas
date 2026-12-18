@@ -11,6 +11,7 @@
 @use "layout/surface";
 @use "layout/page";
 @use "layout/app-shell";
+@use "layout/time-grid";
 @use "input/field";
 @use "input/select";
 @use "input/stepper";
@@ -19,6 +20,7 @@
 @use "input/segmented";
 @use "input/group";
 @use "input/combobox";
+@use "input/calendar";
 @use "navigation/tabs";
 @use "navigation/nav";
 @use "overlay/pop";

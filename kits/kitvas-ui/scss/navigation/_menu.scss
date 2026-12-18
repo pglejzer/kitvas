@@ -26,7 +26,7 @@
     width: 100%;
     min-height: var(--kit-size-control);
     padding: 0 var(--kit-space-8);
-    border: 0;
+    border: 1px solid transparent;
     text-decoration: none;
     border-radius: var(--kit-radius-sm);
     background: transparent;
@@ -56,6 +56,13 @@
     &:disabled,
     &[aria-disabled="true"] {
       @include mixins.disabled;
+    }
+
+    &[aria-current="page"],
+    &[aria-current="page"]:hover {
+      border-color: var(--kit-color-accent);
+      background: var(--kit-color-accent-soft);
+      color: var(--kit-color-ink);
     }
 
     &--danger {

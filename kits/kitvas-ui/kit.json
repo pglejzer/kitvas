@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "kitvas-ui",
   "name": "kitvas UI",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "source": {
     "type": "builtin"
   },
@@ -290,6 +290,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -329,6 +330,11 @@
           "name": "pressed",
           "type": "boolean",
           "description": "Marks a button that switches something on and off; sets aria-pressed."
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "description": "Makes it a link to another page: an anchor with the same look, named by label. It has no pressed."
         },
         {
           "name": "filled",
@@ -597,6 +603,13 @@
             "9xl"
           ],
           "description": "The font size up to 768 px wide, a step of the same scale as size."
+        },
+        {
+          "name": "weight",
+          "type": "enum",
+          "values": ["regular", "medium", "bold"],
+          "default": "bold",
+          "description": "The font weight."
         }
       ],
       "examples": [
@@ -2659,6 +2672,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -2828,9 +2842,9 @@
         {
           "name": "variant",
           "type": "enum",
-          "values": ["rail", "list", "bar"],
+          "values": ["rail", "list", "bar", "row"],
           "default": "list",
-          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only."
+          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it."
         }
       ],
       "examples": [
@@ -2987,6 +3001,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -3006,7 +3021,7 @@
           "name": "items",
           "type": "object",
           "required": true,
-          "description": "Array of { id: string, label: string, icon?: icon name, danger?: boolean, disabled?: boolean, href?: string } or { separator: true }."
+          "description": "Array of { id: string, label: string, icon?: icon name, danger?: boolean, disabled?: boolean, href?: string, current?: boolean } or { separator: true }. With href the item is a link; `current` marks the page the person is on."
         },
         {
           "name": "onSelect",
@@ -3064,7 +3079,8 @@
         "Arrow keys, Home and End move between items; Escape closes the menu and returns the focus to the button.",
         "A menu near the right edge of the page opens toward the left so it stays in view.",
         "The list opens in the top layer and can open upward, so a table's scroll box never cuts it.",
-        "With trigger the label is the button's accessible name and no chevron is drawn."
+        "With trigger the label is the button's accessible name and no chevron is drawn.",
+        "A link item with current carries aria-current=\"page\" and an accent border; it stays a link."
       ]
     },
     {
@@ -3301,7 +3317,7 @@
           "name": "label",
           "type": "string",
           "required": true,
-          "description": "The trigger's text; with trigger it is only the accessible name."
+          "description": "The trigger's text; with trigger it is only the accessible name. With fill the trigger is named by what it shows, and label only names the dialog."
         },
         {
           "name": "icon",
@@ -3418,6 +3434,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -3474,6 +3491,11 @@
           "name": "fieldLabel",
           "type": "string",
           "description": "Draws this text above the button as a field's label; the button then looks like a field, as wide as its container, and is named by both texts."
+        },
+        {
+          "name": "fill",
+          "type": "boolean",
+          "description": "The trigger fills the box the popover sits in and starts its content at the top start, lines wrapping: an item of a TimeGrid or a row that opens its details. The trigger is named by the content it shows, so put the title and time in `trigger` and keep `label` for the dialog."
         },
         {
           "name": "open",
@@ -4030,6 +4052,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -4196,6 +4219,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -4791,6 +4815,7 @@
             "pause",
             "camera",
             "mic",
+            "video",
             "sun",
             "moon",
             "warning",
@@ -4953,6 +4978,13 @@
           "default": false
         },
         {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md"],
+          "default": "md",
+          "description": "md is 20 px; sm is 12 px, for a colour beside a name. A button swatch keeps its larger touch target."
+        },
+        {
           "name": "onClick",
           "type": "callback",
           "description": "Makes the swatch a button with aria-pressed."
@@ -5102,6 +5134,151 @@
         "A sortable header is a button and its cell carries aria-sort.",
         "Row checkboxes are named by rowLabel; the head checkbox is named by allLabel.",
         "The open row carries aria-current=\"true\"."
+      ]
+    },
+    {
+      "name": "TimeGrid",
+      "category": "layout",
+      "description": "A week or a day as columns over hours, with each item standing at its times: meetings, appointments, shifts. Items that overlap share the column. It scrolls sideways in its own box when the days do not fit. For a plain list of events with no time scale take List; for choosing a day take Calendar.",
+      "import": {
+        "from": "@kit",
+        "name": "TimeGrid"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the region for assistive technology, such as \"Week of 14 December\"."
+        },
+        {
+          "name": "days",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, current?: boolean }, one column each. `current` marks today with an accent bar under its label."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, day: the id of a day, start: 'HH:MM', end: 'HH:MM', content: ReactNode, current?: boolean, bare?: boolean }. Put the time into the content as well; assistive technology reads the items of a day in time order but not their position. `current` marks the item under way now with an accent border; `bare` draws no ground and no padding, for content that draws its own box, such as a Popover with fill."
+        },
+        {
+          "name": "from",
+          "type": "number",
+          "default": 8,
+          "description": "The first hour shown."
+        },
+        {
+          "name": "to",
+          "type": "number",
+          "default": 18,
+          "description": "The hour where the grid ends."
+        },
+        {
+          "name": "now",
+          "type": "object",
+          "description": "{ day: the id of a day, time: 'HH:MM' }: a line across that day's column at that time."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "md",
+          "description": "One hour is 64 px (md) or 80 px (lg) tall; lg gives blocks in narrow day columns room for their titles."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A week of meetings",
+          "code": "<TimeGrid label=\"Week of 14 December\" days={[{ id: 'mon', label: 'Mon 14' }, { id: 'tue', label: 'Tue 15', current: true }, { id: 'wed', label: 'Wed 16' }]} now={{ day: 'tue', time: '10:30' }} items={[{ id: 'a', day: 'mon', start: '09:00', end: '10:00', content: <Text size=\"sm\">09:00 Standup</Text> }, { id: 'b', day: 'tue', start: '10:00', end: '12:00', content: <Text size=\"sm\">10:00 Design review</Text> }, { id: 'c', day: 'tue', start: '11:00', end: '11:30', content: <Text size=\"sm\">11:00 Call</Text> }]} />",
+          "imports": ["TimeGrid", "Text"]
+        },
+        {
+          "title": "One day, a long working day",
+          "code": "<TimeGrid label=\"Thursday\" from={7} to={20} days={[{ id: 'thu', label: 'Thursday', current: true }]} items={[{ id: 'a', day: 'thu', start: '07:30', end: '09:00', content: 'Ward round' }, { id: 'b', day: 'thu', start: '13:00', end: '14:30', content: 'Clinic' }]} />",
+          "imports": ["TimeGrid"]
+        }
+      ],
+      "a11y": [
+        "label names the region; it can take focus so a keyboard can scroll it sideways.",
+        "Each day is a list named by its label, its items in time order. The position is not read, so put the time into each item's content.",
+        "The current day carries aria-current=\"date\"; the now line has a visually hidden \"Now\" text.",
+        "The item under way carries aria-current=\"time\" on its list entry."
+      ]
+    },
+    {
+      "name": "Calendar",
+      "category": "input",
+      "description": "A month to choose one day from, always six weeks tall, with arrows to change the month and a dot under days that hold something. For typing or picking a date in a form take DateField; for a range take DateRange.",
+      "import": {
+        "from": "@kit",
+        "name": "Calendar"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the grid for assistive technology, such as \"Choose a day\"."
+        },
+        {
+          "name": "month",
+          "type": "string",
+          "required": true,
+          "description": "The month shown first, as YYYY-MM."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The chosen day, as YYYY-MM-DD."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string"
+        },
+        {
+          "name": "today",
+          "type": "string",
+          "description": "Today as YYYY-MM-DD: that day gets an accent edge."
+        },
+        {
+          "name": "marked",
+          "type": "object",
+          "description": "Array of YYYY-MM-DD days that hold something; each gets a dot and \", has items\" in its name."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the chosen day, as YYYY-MM-DD."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Choose a day",
+          "code": "<Calendar label=\"Choose a day\" month=\"2026-12\" today=\"2026-12-18\" defaultValue=\"2026-12-21\" />",
+          "imports": ["Calendar"]
+        },
+        {
+          "title": "With days that hold appointments",
+          "code": "<Calendar label=\"Appointments\" month=\"2026-12\" today=\"2026-12-18\" marked={['2026-12-16', '2026-12-18', '2026-12-29']} />",
+          "imports": ["Calendar"]
+        }
+      ],
+      "a11y": [
+        "label names the table of days; always pass it.",
+        "A table of day buttons: one day takes the Tab stop; arrows move a day or a week, Home and End go to the week's ends, Page Up and Page Down a month, Enter or Space chooses.",
+        "Each day is named by its full date, with \", has items\" when marked; the chosen day is pressed (aria-pressed) and today aria-current=\"date\".",
+        "The month and year are announced politely when they change."
       ]
     },
     {
@@ -5397,6 +5574,7 @@
       "pause",
       "camera",
       "mic",
+      "video",
       "sun",
       "moon",
       "warning",

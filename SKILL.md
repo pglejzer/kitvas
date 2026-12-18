@@ -10,6 +10,8 @@ Run every command from the user's project folder. `KITVAS` below means:
 
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`
 
+Outside Claude Code, read `${CLAUDE_PLUGIN_ROOT}/reference/hosts.md` first.
+
 ## 1. Status
 
 Run `KITVAS status --json`.
@@ -20,8 +22,8 @@ Example output:
 {
   "ok": true,
   "data": {
-    "version": "1.5.0",
-    "node": "v26.13.1",
+    "version": "1.6.0",
+    "node": "v26.15.1",
     "language": "en",
     "kit": "kitvas-ui",
     "workspace": { "path": "/work/shop/.kitvas", "exists": false }

@@ -72,7 +72,10 @@
       }
     },
     {
-      "includes": ["kits/kitvas-ui/tsx/display/Table.tsx"],
+      "includes": [
+        "kits/kitvas-ui/tsx/display/Table.tsx",
+        "kits/kitvas-ui/tsx/layout/TimeGrid.tsx"
+      ],
       "linter": {
         "rules": {
           "a11y": {

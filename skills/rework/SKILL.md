@@ -10,6 +10,8 @@ A rework is a draft built from an existing page, not from a brief. The same cont
 
 `KITVAS` means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`: `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`. On `"ok":false` show `error.message` to the user and stop, except where a step says otherwise.
 
+Outside Claude Code, read `${CLAUDE_PLUGIN_ROOT}/reference/hosts.md` first.
+
 Talk to the user in the user's language. Files you and the agents write are English.
 
 Rules for the files are in `reference/compose.md` (makers) and `reference/findings.md` (fixes). Pass their absolute paths, `${CLAUDE_PLUGIN_ROOT}/reference/compose.md` and `${CLAUDE_PLUGIN_ROOT}/reference/findings.md`, to every agent you start; the agents cannot expand the variable.

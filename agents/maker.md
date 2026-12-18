@@ -11,7 +11,7 @@ You write one section of a prototype. You have no shell and you do not see what 
 
 ## Input
 
-Your prompt holds the path of the saved section context (a JSON file from `kitvas context --save`), the draft folder, the path of the maker rules, and sometimes the project's decisions as data (R-COMPOSE-48). Read the maker rules first, then read the context file and work from it only. Beside the maker rules, read whole `compose-options.md` when `options` in the context lists options, and `compose-rework.md` when your prompt says the draft is a rework. Do not open kit files to find out what exists: the context lists the components, props, tokens and icons you may use.
+Your prompt holds the path of the saved section context (a JSON file from `kitvas context --save`), the draft folder, the path of the maker rules, and sometimes the project's decisions as data (R-COMPOSE-48). Read the maker rules first, then read the context file and work from it only. Beside the maker rules, read whole `compose-options.md` when `options` in the context lists options, `compose-rework.md` when your prompt says the draft is a rework, and `showpiece.md` when `scenes` in the context is not empty. Do not open kit files to find out what exists: the context lists the components, props, tokens and icons you may use.
 
 If `kit.references` lists images, look at each one with the Read tool before you write. Match the look they show: layout, weight, colour roles. Follow what the layout says of your section (`section.details`) and of all sections (`shared`).
 

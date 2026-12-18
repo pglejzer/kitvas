@@ -10,6 +10,8 @@ A kit describes one design system: components, tokens, icons. Read it through th
 
 `KITVAS` below means: `node "${CLAUDE_PLUGIN_ROOT}/scripts/kitvas.ts"`. Run it from the user's project folder. Every command takes `--json`; the answer is `{"ok":true,"data":…}` or `{"ok":false,"error":{"code","message"}}`.
 
+Outside Claude Code, read `${CLAUDE_PLUGIN_ROOT}/reference/hosts.md` first.
+
 ## Commands
 
 | Need                                                                   | Command                                                                                 |

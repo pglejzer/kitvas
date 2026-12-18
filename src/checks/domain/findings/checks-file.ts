@@ -42,6 +42,19 @@ export const ChecksFileSchema: Zod.ZodType<ChecksFile> = z.object({
   browser: z.string().nullable(),
   notes: z.array(z.string()),
   shots: z.array(z.object({ state: z.string(), width: z.number().int(), file: z.string() })),
+  scenes: z
+    .array(
+      z.object({
+        scene: z.string(),
+        width: z.number().int(),
+        start: z.string(),
+        end: z.string(),
+        calm: z.string(),
+        fps: count,
+        options: z.array(z.object({ id: z.string(), value: z.string() })).optional(),
+      }),
+    )
+    .optional(),
   findings: z.array(FindingSchema),
   waived: z.array(WaivedSchema).optional(),
   deep: z.boolean().optional(),

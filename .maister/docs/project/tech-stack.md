@@ -53,7 +53,7 @@ None.
 
 ### CI/CD
 
-GitHub Actions, `.github/workflows/check.yml`: `npm run check` on pull requests (ubuntu, Node 24.22.3); started by hand, ubuntu, Windows and macOS on Node 24.22.3 and 26.13.1. No deploy or release job.
+GitHub Actions, `.github/workflows/check.yml`: `npm run check` on pull requests (ubuntu, Node 24.24.0); started by hand, ubuntu, Windows and macOS on Node 24.24.0 and 26.15.1. No deploy or release job.
 
 ### Hosting
 
@@ -87,7 +87,7 @@ A new dependency takes an exact version, at least 14 days old unless it fixes a 
 
 ## Version Management
 
-Semantic versions with a Keep a Changelog `CHANGELOG.md` (ADR 0016). The version sits in `package.json` and `.claude-plugin/plugin.json`; releases are tagged by hand as `kitvas--vX.Y.Z`. Node: `^24.22.3 || >=26.13.1`.
+Semantic versions with a Keep a Changelog `CHANGELOG.md` (ADR 0016). The version sits in `package.json` and `.claude-plugin/plugin.json`; releases are tagged by hand as `kitvas--vX.Y.Z`. Node: `^24.24.0 || >=26.15.1`.
 
 ---
 

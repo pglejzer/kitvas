@@ -33,8 +33,8 @@ Everything stays inside the kit: its components and `--kit-*` tokens. No rule he
 - R-SLOP-19: Use the font the kit declares and no other. Never pair a trendy display font or a serif italic accent word.
 - R-SLOP-20: Use at most four sizes and two weights in one section, from the kit's scale. Never write uppercase or letter-spaced labels; write sentence case. A kit component's own type style stays as the kit draws it. Keep headings at the kit's small and medium steps inside tools, dialogs and empty states.
 - R-SLOP-21: Use the kit's spacing tokens only, the same gap for the same relation.
-- R-SLOP-22: Motion is the kit's. A kit component that moves stays as the kit made it, used where the brief or the layout asks for it. Of your own, animate only what the person just changed or opened: the kit's motion tokens, opacity and transform only, inside `prefers-reduced-motion`, no bounce, no scale from zero.
-- R-SLOP-23: Never switch a theme with a transition across the page, and never loop an animation of your own.
+- R-SLOP-22: Motion is the kit's. A kit component that moves stays as the kit made it, used where the brief or the layout asks for it. Of your own, animate only what the person just changed or opened: the kit's motion tokens, opacity and transform only, inside `prefers-reduced-motion`, no bounce, no scale from zero. Nothing moves on an action repeated many times a day (a box ticked in a list, a shortcut); a transition names its properties, never `all`. The stage of a showpiece has its own rules (`showpiece.md`).
+- R-SLOP-23: Never switch a theme with a transition across the page, and never loop an animation of your own outside a showpiece's stage.
 
 ## Copy and states
 

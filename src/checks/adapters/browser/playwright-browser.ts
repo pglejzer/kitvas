@@ -30,6 +30,7 @@ import { measurePage } from '../layers/playwright-measure.ts';
 import { runScript } from '../reference/playwright-run.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
+import { playScenes } from '../scenes/playwright-scenes.ts';
 import { consoleLine } from './console-line.ts';
 import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
 import { keepPages } from './kept-pages.ts';
@@ -329,6 +330,7 @@ function createSession(
     match: (input) => matchRendered(browser, input),
     shoot: (input) => shootExamples(browser, input),
     run: (input) => runScript(browser, input),
+    play: (input) => playScenes(browser, input),
     async close() {
       await browser.close();
     },

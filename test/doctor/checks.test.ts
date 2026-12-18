@@ -8,7 +8,12 @@ import {
   checkKit,
   checkWorkspace,
 } from '../../src/doctor/app/checks/project.ts';
-import { checkDeps, checkNode, checkPlugin } from '../../src/doctor/app/checks/runtime.ts';
+import {
+  checkAgent,
+  checkDeps,
+  checkNode,
+  checkPlugin,
+} from '../../src/doctor/app/checks/runtime.ts';
 import { checkPorts, checkStudio } from '../../src/doctor/app/checks/studio.ts';
 import { CHECK_IDS, runDoctor } from '../../src/doctor/index.ts';
 import { KitvasError } from '../../src/shared/index.ts';
@@ -50,6 +55,41 @@ test('plugin: manifest and folder', () => {
   assert.equal(inside.code, 'PLUGIN_FOLDER');
 });
 
+test('agent: Claude Code on the default endpoint is ok, anything else is a warning', () => {
+  const withEnv = (vars: Record<string, string>) => {
+    const made = healthy();
+    for (const [name, value] of Object.entries(vars)) made.machine.vars.set(name, value);
+    return checkAgent(made.input);
+  };
+
+  const plain = withEnv({ CLAUDECODE: '1' });
+  assert.equal(plain.status, 'ok');
+  assert.equal(
+    plain.detail,
+    'doctor.agent.found {"tool":"doctor.agent.claudeCode","endpoint":"doctor.agent.anthropic"}',
+  );
+
+  const emptyUrl = withEnv({ CLAUDECODE: '1', ANTHROPIC_BASE_URL: '' });
+  assert.equal(emptyUrl.status, 'ok');
+
+  const other = withEnv({
+    CLAUDECODE: '1',
+    ANTHROPIC_BASE_URL: 'https://llm.internal.example/v1',
+    ANTHROPIC_DEFAULT_SONNET_MODEL: 'big-model-2',
+  });
+  assert.equal(other.status, 'warn');
+  assert.match(other.detail, /doctor\.agent\.otherEndpoint/);
+  assert.match(other.detail, /doctor\.agent\.model \{"model":"big-model-2"\}/);
+  assert.doesNotMatch(other.detail, /internal|example/);
+  assert.match(other.fix ?? '', /doctor\.agent\.fix/);
+
+  const tool = withEnv({});
+  assert.equal(tool.status, 'warn');
+  assert.match(tool.detail, /doctor\.agent\.otherTool/);
+  assert.match(tool.detail, /doctor\.agent\.anthropic/);
+  assert.ok(tool.fix);
+});
+
 test('workspace: ok, missing is a warning, a broken config fails', () => {
   assert.equal(checkWorkspace(healthy().input).result.status, 'ok');
 
@@ -82,12 +122,12 @@ test('kit: ok, stale, issues, a load failure and no settings', () => {
   assert.equal(checkKit(input, undefined).status, 'skipped');
 
   const stale = healthy({
-    kit: () => ({ id: 'kitvas-ui', version: '1.5.0', source: 'npm', issues: 0, stale: true }),
+    kit: () => ({ id: 'kitvas-ui', version: '1.6.0', source: 'npm', issues: 0, stale: true }),
   }).input;
   assert.equal(checkKit(stale, SETTINGS).status, 'warn');
 
   const issues = healthy({
-    kit: () => ({ id: 'kitvas-ui', version: '1.5.0', source: 'npm', issues: 3, stale: false }),
+    kit: () => ({ id: 'kitvas-ui', version: '1.6.0', source: 'npm', issues: 3, stale: false }),
   }).input;
   const found = checkKit(issues, SETTINGS);
   assert.equal(found.status, 'fail');

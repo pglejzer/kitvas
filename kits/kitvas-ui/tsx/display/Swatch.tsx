@@ -8,6 +8,8 @@ export type SwatchProps = Omit<HTMLAttributes<HTMLElement>, 'onClick' | 'childre
   /** What the colour is called: its accessible name and tooltip. */
   label: string;
   selected?: boolean;
+  /** `md` is 20 px; `sm` is 12 px, for a colour beside a name. */
+  size?: 'sm' | 'md';
   onClick?: MouseEventHandler<HTMLButtonElement>;
 };
 
@@ -15,6 +17,7 @@ export function Swatch({
   color,
   label,
   selected,
+  size = 'md',
   onClick,
   className,
   style,
@@ -22,6 +25,7 @@ export function Swatch({
 }: SwatchProps) {
   const classes = cx(
     'kit-swatch',
+    size === 'sm' && 'kit-swatch--sm',
     onClick && 'kit-swatch--action',
     selected && 'kit-swatch--selected',
     className,
