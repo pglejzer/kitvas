@@ -1,4 +1,5 @@
-// Every component of index.d.ts but GhostRoot, which the types declare and the run never exports.
+// Every component and value of index.d.ts but GhostRoot, which the types declare and the run never
+// exports.
 import { createElement } from 'react';
 
 const part = (tag) => (props) => createElement(tag, props);
@@ -20,3 +21,12 @@ export const RosterHandle = part('button');
 export const Stack = part('div');
 export const Finder = part('div');
 export const Splitter = part('div');
+export const PaintProvider = part('div');
+export const basePalette = { ink: 'black', ground: 'white' };
+export const RulerProvider = part('div');
+export const Sheet = part('section');
+export const SheetGroup = part('div');
+export const FoldRoot = part('div');
+export const FoldItem = part('div');
+export const FoldItemTrigger = part('button');
+export const Deck = Object.assign(part('div'), { Card: part('article') });

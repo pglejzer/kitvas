@@ -44,8 +44,21 @@ export type DescribedComponent = {
   /** Of 'className', 'style', 'styleProps', in that order. */
   styling: string[];
   example: DescribedExample | null;
+  /** `<Name attrs>` with its required attributes: what wraps another example. Null when it holds no element (no `children`, `children` a render function or deprecated, a void element's attributes) or a required prop has no value. */
+  opening: string | null;
+  /** Its example holding no part; equal to `example` for a component with no parts. */
+  alone: DescribedExample | null;
+  /** `<Name attrs />`: null when its `children` is required, or `alone` writes no content. */
+  bare: DescribedExample | null;
   /** What was not read, of 'description', 'category', 'example', in that order. */
   open: string[];
+};
+
+/** A provider the catalog may wrap the page in: the shape of a `runtime.providers` entry. */
+export type DescribedProvider = {
+  import: { from: string; name: string };
+  props: Record<string, string>;
+  bindings: Record<string, { from: string; name: string }>;
 };
 
 export type Described = {
@@ -59,4 +72,6 @@ export type Described = {
   skipped: { name: string; why: string }[];
   /** Modules that did not resolve. */
   missing: string[];
+  /** Provider candidates, in kit order: a `<X>Provider` that is no context, each required prop but `children` filled. */
+  providers: DescribedProvider[];
 };

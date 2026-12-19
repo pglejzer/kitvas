@@ -20,6 +20,7 @@ const NONE: TypeFacts = {
   elementType: false,
   generic: false,
   unknown: false,
+  named: '',
 };
 
 const OBJECT: Partial<TypeFacts> = { kinds: ['object'] };
@@ -55,6 +56,7 @@ function joined(all: TypeFacts[]): TypeFacts {
     elementType: any('elementType'),
     generic: false,
     unknown: any('unknown'),
+    named: '',
   };
 }
 

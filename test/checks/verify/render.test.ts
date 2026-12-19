@@ -32,6 +32,7 @@ async function render(tokens: FlatToken[], fonts: InspectReport['fonts']) {
     inspect: inspector.inspect,
     bundler,
     forwards: [],
+    compiled: false,
     components: [],
     tokens,
     limit: 1,
@@ -111,6 +112,7 @@ async function classes(
   answers: Record<string, Partial<InspectReport>>,
   forwards: { name: string; path: string }[] = [],
   heldWhole: ReadonlySet<string> = new Set(),
+  compiled = false,
 ) {
   const { kit } = acmeLoaded();
   const bundler = fakeBundler();
@@ -124,6 +126,7 @@ async function classes(
     inspect: inspector.inspect,
     bundler,
     forwards,
+    compiled,
     components,
     tokens: [],
     limit: 1,
@@ -235,6 +238,55 @@ test('one example with no mark and one with the mark but no class is still repor
     '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
   });
   assert.equal(classNotTaken(result.issues).length, 1);
+});
+
+test('an element id the page holds but does not draw has no class to judge', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: ['Button.1:Button'], drawn: [], classes: [] },
+    '?example=Button.2': { marks: ['Button.2:Button'], drawn: [], classes: [] },
+  });
+  assert.deepEqual(classNotTaken(result.issues), []);
+});
+
+test('an element id the page draws and no class with it is reported, whatever the other examples hold', async () => {
+  const { result } = await classes(BUTTON, {
+    '?example=Button.1': { marks: ['Button.1:Button'], drawn: [], classes: [] },
+    '?example=Button.2': { marks: ['Button.2:Button'], drawn: ['Button.2:Button'], classes: [] },
+  });
+  assert.equal(classNotTaken(result.issues).length, 1);
+});
+
+const SHOWN_NO_CLASS = {
+  '?example=Button.1': { marks: ['Button.1:Button'], classes: [] },
+  '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
+};
+
+test('a compiled kit: a listed className that a drawn element never shows is named to be dropped, with no issue', async () => {
+  const { result } = await classes(BUTTON, SHOWN_NO_CLASS, [], new Set(), true);
+  assert.deepEqual(classNotTaken(result.issues), []);
+  assert.equal(result.state, 'passed');
+  assert.deepEqual(result.dropsClass, ['Button']);
+});
+
+test('a compiled kit: an element id the page does not draw names nothing to drop', async () => {
+  const { result } = await classes(
+    BUTTON,
+    {
+      '?example=Button.1': { marks: ['Button.1:Button'], drawn: [], classes: [] },
+      '?example=Button.2': { marks: ['Button.2:Button'], drawn: [], classes: [] },
+    },
+    [],
+    new Set(),
+    true,
+  );
+  assert.equal(result.dropsClass, undefined);
+});
+
+test("a written kit's listed className that a drawn element never shows stays an issue, and drops nothing", async () => {
+  const forwards = [{ name: 'Button', path: 'components.0' }];
+  const { result } = await classes(BUTTON, SHOWN_NO_CLASS, forwards);
+  assert.equal(classNotTaken(result.issues).length, 1);
+  assert.equal(result.dropsClass, undefined);
 });
 
 test('a class on the page counts as taken though the element id is not there', async () => {

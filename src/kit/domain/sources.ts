@@ -23,6 +23,14 @@ export function packageOf(specifier: string): string {
 /** The two packages a build supplies from kitvas's own copies when the project has none. */
 export const REACT_PACKAGES: readonly string[] = ['react', 'react-dom'];
 
+/** A project's own folder is styled with the project's Tailwind; a package only when it depends on Tailwind. */
+export function usesProjectTailwind(
+  source: { type: 'npm'; package: string } | { type: 'repo' },
+  dependenciesOf: (name: string) => readonly string[],
+): boolean {
+  return source.type === 'repo' || dependenciesOf(source.package).includes('tailwindcss');
+}
+
 /** A bare specifier a carried file imports from, as `kit compile` writes the line. */
 const CARRIED_IMPORT = /^import [^'"]*from '([^.'][^']*)';$/gm;
 

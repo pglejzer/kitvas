@@ -244,6 +244,9 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // A page that sets the body's margin and font, so only a test of the base says otherwise.
   base: { margin: true, font: true },
   marks: [],
+  // Every element id the page holds is drawn, unless a test says otherwise.
+  drawn: over.marks ?? [],
+  tags: {},
   classes: [],
   fonts: {},
   ...over,

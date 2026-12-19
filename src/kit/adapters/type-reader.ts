@@ -27,6 +27,7 @@ import {
   runtimeComponent,
 } from './js-props.ts';
 import {
+  namedKey,
   propsOf,
   REACT_VALUES,
   type Reading,
@@ -143,6 +144,8 @@ function scriptFacts(reading: Reading, held: Held, path: string): ExportFacts {
     members: [],
     doc: checker.getDocumentationCommentOfSymbol(symbol),
     tags: tagsOf(checker, symbol),
+    // The checker types a script's values loosely: none is known to hold a declared type.
+    valueType: '',
   };
 }
 
@@ -198,6 +201,7 @@ function exportFacts(
     members,
     doc: checker.getDocumentationCommentOfSymbol(symbol),
     tags: tagsOf(checker, symbol),
+    valueType: component ? '' : namedKey(type),
   };
   for (const [at, signature] of signatures.entries()) {
     if ((signature.typeParameters?.length ?? 0) > 0) pending.push({ expression, entry, at });

@@ -1,14 +1,18 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Described, DescribedComponent } from '../../../src/compile/index.ts';
+import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import {
   compileDescribedKit,
   type RuntimeExports,
 } from '../../../src/kit/app/compile-described.ts';
 import { describedEntry } from '../../../src/kit/domain/described/entry.ts';
 import type { KitCompiler } from '../../../src/kit/ports/kit-compiler.ts';
+import type { ReadProjectRoot, RootFacts } from '../../../src/kit/ports/project-root.ts';
 import type { ExportsInput } from '../../../src/render/ports/bundler.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
+import { type Json, writeText } from '../helpers/project-kit.ts';
 import {
   asJson,
   compileDeps,
@@ -34,6 +38,9 @@ const part = (name: string, extra: Partial<DescribedComponent> = {}): DescribedC
   parts: [],
   styling: [],
   example: null,
+  opening: null,
+  alone: null,
+  bare: null,
   open: [],
   ...extra,
 });
@@ -58,6 +65,7 @@ const described = (extra: Partial<Described> = {}): Described => ({
   styles: [`${PACKAGE_NAME}/styles.css`],
   skipped: [{ name: 'formatPrice', why: 'a function that is no hook' }],
   missing: [],
+  providers: [],
   ...extra,
 });
 
@@ -87,37 +95,74 @@ function exporting(names: string[]) {
   };
 }
 
-/** The use case's deps; by default the run exports every component of `described()`. */
+/** A project with no root file. */
+const noRoot: ReadProjectRoot = () => Promise.resolve(undefined);
+
+/**
+ * The use case's deps; by default the run exports every component of `described()` and the
+ * project has no root file.
+ */
 const deps = (
   project: string,
   compiler: KitCompiler,
   bundler: RuntimeExports = exporting(['Badge', 'Button', 'useTheme']),
-) => ({ ...compileDeps(project, compiler), bundler });
+  root: ReadProjectRoot = noRoot,
+) => ({ ...compileDeps(project, compiler), projectFiles: createProjectFiles, bundler, root });
+
+/** The report of a compile; undefined for a kit of another source. */
+const reportOf = async (...args: Parameters<typeof compileDescribedKit>) =>
+  (await compileDescribedKit(...args))?.report;
+
+/** A root reader that answers `facts` and records the projects it was asked about. */
+function rooted(facts: RootFacts | undefined) {
+  const asked: string[] = [];
+  const root: ReadProjectRoot = (project) => {
+    asked.push(project);
+    return Promise.resolve(facts);
+  };
+  return { asked, root };
+}
+
+/** What the report says of a compile that took nothing from a root. */
+const NO_ROOT = { file: null, providers: [], imports: [], tailwind: null, open: [] };
 
 const npmSource = { type: 'npm', package: PACKAGE_NAME, version: '1.0.0' };
 
 const LEARNER = part('Extra');
 
-/** A project with an npm kit holding `components` and `imports`. */
-const npmProject = (components: DescribedComponent[] = [], imports: string[] = []): string =>
+/** A project with an npm kit holding `components`, `imports` and `providers`. */
+const npmProject = (
+  components: DescribedComponent[] = [],
+  imports: string[] = [],
+  providers: Json[] = [],
+): string =>
   packageProject(
     packageKitJson({
       source: npmSource,
       components: components.map((one) => asJson(describedEntry(one))),
       runtime: {
-        packages: [{ name: 'react', version: '19.3.1' }],
+        packages: [
+          { name: PACKAGE_NAME, version: '1.0.0' },
+          { name: 'react', version: '19.3.1' },
+        ],
         entry: 'generated/kit.ts',
         styles: { files: [], generated: 'none', imports },
-        providers: [],
+        providers,
         clientOnly: false,
       },
     }),
   );
 
+type RawRuntime = { providers: unknown; styles: { imports: unknown; tailwind?: unknown } };
+
+/** The runtime of the kit's kit.json, as written. */
+const runtimeOf = (project: string): RawRuntime =>
+  (JSON.parse(kitText(project, 'kit.json')) as { runtime: RawRuntime }).runtime;
+
 test('an npm kit gets the described components, helpers, style props and version', async () => {
   const project = npmProject();
   const compiler = describing(described());
-  const report = await compileDescribedKit(deps(project, compiler), KIT_ID, undefined);
+  const report = await reportOf(deps(project, compiler), KIT_ID, undefined);
 
   assert.deepEqual(
     compiler.calls.map((call) => [call.project, call.source]),
@@ -132,6 +177,7 @@ test('an npm kit gets the described components, helpers, style props and version
     skipped: [{ name: 'formatPrice', why: 'a function that is no hook' }],
     removed: [],
     missing: [],
+    root: NO_ROOT,
   });
 
   const raw = JSON.parse(kitText(project, 'kit.json')) as Record<string, unknown>;
@@ -156,7 +202,7 @@ test('an npm kit gets the described components, helpers, style props and version
 test('a component the types export and the run does not is skipped before the kit is written', async () => {
   const project = npmProject();
   const bundler = exporting(['Badge', 'Button', 'useTheme']);
-  const report = await compileDescribedKit(
+  const compiled = await compileDescribedKit(
     deps(
       project,
       describing(described({ components: [BUTTON, BADGE, part('GhostRoot')] })),
@@ -164,6 +210,12 @@ test('a component the types export and the run does not is skipped before the ki
     ),
     KIT_ID,
     undefined,
+  );
+  const report = compiled?.report;
+  // The description the trial goes on with is the one written: without the skipped component.
+  assert.deepEqual(
+    compiled?.described.components.map((one) => one.name),
+    ['Button', 'Badge'],
   );
   assert.deepEqual(
     bundler.asked.map((input) => [input.workingDir, input.modules]),
@@ -186,11 +238,7 @@ test('a run that cannot be read skips nothing', async () => {
   const bundler: RuntimeExports = {
     exportNames: () => Promise.resolve({ names: [], errors: [{ text: 'no such module' }] }),
   };
-  const report = await compileDescribedKit(
-    deps(project, describing(described()), bundler),
-    KIT_ID,
-    undefined,
-  );
+  const report = await reportOf(deps(project, describing(described()), bundler), KIT_ID, undefined);
   assert.equal(report?.components, 2);
   assert.deepEqual(report?.skipped, [{ name: 'formatPrice', why: 'a function that is no hook' }]);
 });
@@ -206,11 +254,7 @@ test('compiling twice gives the same kit.json and the same generated entry', asy
 
 test('a component the source no longer holds is removed and listed in its old order', async () => {
   const project = npmProject([LEARNER, BUTTON, part('Gone')]);
-  const report = await compileDescribedKit(
-    deps(project, describing(described())),
-    KIT_ID,
-    undefined,
-  );
+  const report = await reportOf(deps(project, describing(described())), KIT_ID, undefined);
   assert.deepEqual(report?.removed, ['Extra', 'Gone']);
   assert.deepEqual(
     readKit(project).components.map((one) => one.name),
@@ -223,11 +267,130 @@ test("the package's style sheet is imported only when the kit's list is empty", 
   await compileDescribedKit(deps(empty, describing(described())), KIT_ID, undefined);
   const filled = npmProject([], ['src/own.css']);
   await compileDescribedKit(deps(filled, describing(described())), KIT_ID, undefined);
-  const importsOf = (project: string): unknown =>
-    (JSON.parse(kitText(project, 'kit.json')) as { runtime: { styles: { imports: unknown } } })
-      .runtime.styles.imports;
-  assert.deepEqual(importsOf(empty), [`${PACKAGE_NAME}/styles.css`]);
-  assert.deepEqual(importsOf(filled), ['src/own.css']);
+  assert.deepEqual(runtimeOf(empty).styles.imports, [`${PACKAGE_NAME}/styles.css`]);
+  assert.deepEqual(runtimeOf(filled).styles.imports, ['src/own.css']);
+});
+
+/** A root that wraps the application in the package's provider and imports its sheet. */
+const ROOT: RootFacts = {
+  file: 'src/main.tsx',
+  elements: [
+    {
+      name: 'PaintProvider',
+      from: PACKAGE_NAME,
+      props: [
+        { name: 'mode', value: { text: 'dark' } },
+        { name: 'palette', value: { from: 'src/theme', name: 'palette' } },
+        { name: 'onChange', value: { open: true } },
+      ],
+    },
+  ],
+  styles: [`${PACKAGE_NAME}/styles.css`, 'src/index.css'],
+};
+
+test("a kit with no providers or style imports takes the root's, named in the report", async () => {
+  const project = npmProject();
+  const { asked, root } = rooted(ROOT);
+  const report = await reportOf(
+    deps(project, describing(described()), undefined, root),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(asked, [project]);
+  assert.deepEqual(runtimeOf(project).providers, [
+    {
+      import: { from: PACKAGE_NAME, name: 'PaintProvider' },
+      props: { mode: 'dark' },
+      bindings: { palette: { from: 'src/theme', name: 'palette' } },
+    },
+  ]);
+  // The root's sheet and the package's are one; the project's own sheet is no import.
+  assert.deepEqual(runtimeOf(project).styles.imports, [`${PACKAGE_NAME}/styles.css`]);
+  assert.deepEqual(report?.root, {
+    file: 'src/main.tsx',
+    providers: ['PaintProvider'],
+    imports: [`${PACKAGE_NAME}/styles.css`],
+    tailwind: null,
+    open: ['PaintProvider.onChange'],
+  });
+});
+
+test("the kit's own providers and style imports stay, whatever the root holds", async () => {
+  const own = { import: { from: PACKAGE_NAME, name: 'ToneProvider' }, props: {}, bindings: {} };
+  const project = npmProject([], ['src/own.css'], [own]);
+  const report = await reportOf(
+    deps(project, describing(described()), undefined, rooted(ROOT).root),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).providers, [own]);
+  assert.deepEqual(runtimeOf(project).styles.imports, ['src/own.css']);
+  assert.deepEqual(report?.root, { ...NO_ROOT, file: 'src/main.tsx' });
+});
+
+/** A project with a repo kit, styled with the project's Tailwind, and these style files of its own. */
+function repoProject(files: Record<string, string>, styles: Json = {}): string {
+  const project = packageProject(
+    packageKitJson({
+      source: { type: 'repo', path: 'src/ds' },
+      components: [],
+      runtime: {
+        packages: [{ name: 'react', version: '19.3.1' }],
+        entry: 'generated/kit.ts',
+        styles: { files: [], generated: 'none', imports: [], ...styles },
+        providers: [],
+        clientOnly: false,
+      },
+    }),
+  );
+  for (const [path, text] of Object.entries(files)) {
+    writeText(join(project, ...path.split('/')), text);
+  }
+  return project;
+}
+
+const repoDescribed = () => described({ source: { type: 'repo', path: 'src/ds' } });
+
+test('no root: the one style file under src/ that Tailwind builds is the entry', async () => {
+  const project = repoProject({
+    'src/index.css': '@import "tailwindcss";\n',
+    'src/base.css': 'body { margin: 0; }\n',
+  });
+  const report = await reportOf(
+    deps(project, describing(repoDescribed()), exporting([])),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).styles.tailwind, { entry: 'src/index.css' });
+  assert.deepEqual(report?.root, { ...NO_ROOT, tailwind: 'src/index.css' });
+});
+
+test('no root and two style files Tailwind builds: no entry, named open', async () => {
+  const project = repoProject({
+    'src/index.css': '@import "tailwindcss";\n',
+    'src/admin/admin.css': '@tailwind base;\n@tailwind utilities;\n',
+  });
+  const report = await reportOf(
+    deps(project, describing(repoDescribed()), exporting([])),
+    KIT_ID,
+    undefined,
+  );
+  assert.equal(runtimeOf(project).styles.tailwind, undefined);
+  assert.deepEqual(report?.root, { ...NO_ROOT, open: ['styles.tailwind.entry'] });
+});
+
+test("the kit's own Tailwind entry stays", async () => {
+  const project = repoProject(
+    { 'src/index.css': '@import "tailwindcss";\n' },
+    { tailwind: { entry: 'src/own.css' } },
+  );
+  const report = await reportOf(
+    deps(project, describing(repoDescribed()), exporting([])),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).styles.tailwind, { entry: 'src/own.css' });
+  assert.deepEqual(report?.root, NO_ROOT);
 });
 
 test('a repo kit is described from its folder', async () => {
@@ -236,7 +399,7 @@ test('a repo kit is described from its folder', async () => {
   );
   const compiler = describing(described({ source: { type: 'repo', path: 'src/ds' } }));
   const bundler = exporting([]);
-  const report = await compileDescribedKit(deps(project, compiler, bundler), KIT_ID, undefined);
+  const report = await reportOf(deps(project, compiler, bundler), KIT_ID, undefined);
   assert.deepEqual(
     compiler.calls.map((call) => call.source),
     [{ type: 'repo', path: 'src/ds' }],
@@ -323,7 +486,7 @@ test('no components and nothing missing is refused: no module exports a componen
 
 test('missing modules beside components are reported and the compile goes on', async () => {
   const project = npmProject();
-  const report = await compileDescribedKit(
+  const report = await reportOf(
     deps(project, describing(described({ missing: [`${PACKAGE_NAME}/extra`] }))),
     KIT_ID,
     undefined,

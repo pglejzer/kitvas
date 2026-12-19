@@ -64,6 +64,8 @@ function harness(options: Options = {}) {
       compile: () => Promise.reject(new Error('compile is not used here')),
       describe: () => Promise.resolve(undefined),
     },
+    root: () => Promise.resolve(undefined),
+    draw: () => Promise.resolve(undefined),
   });
   const run = (...argv: string[]) => runCli(['kit', ...argv], [command], io);
   const last = (lines: string[]): unknown => JSON.parse(lines.at(-1) ?? '');

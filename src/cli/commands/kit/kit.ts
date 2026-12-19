@@ -13,6 +13,7 @@ import type {
 } from '../../../checks/index.ts';
 import {
   type CompileReport,
+  type DrawExamples,
   findComponent,
   type KitCompiler,
   type KitComponent,
@@ -33,6 +34,7 @@ import {
   type ProjectSetup,
   parseSourceFlag,
   projectIssues,
+  type ReadProjectRoot,
   summarizeKit,
   syncGeneratedEntry,
   tokenSheet,
@@ -305,6 +307,10 @@ export type KitDeps = {
   compiler: KitCompiler;
   /** `kit compile` and `kit new --from code:npm:`: the package's own render in the check's browser. */
   reference?: PackageReference | undefined;
+  /** `kit compile` of an `npm` or `repo` kit: the project's root file, for its providers and styles. */
+  root: ReadProjectRoot;
+  /** `kit compile` of an `npm` or `repo` kit: the checks module's drawExamples, with its browser. */
+  draw: DrawExamples;
 };
 
 export function createKitCommand(deps: KitDeps): Command {

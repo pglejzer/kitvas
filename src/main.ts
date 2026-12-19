@@ -13,6 +13,7 @@ import { createTscChecker } from './checks/adapters/tsc-checker.ts';
 import {
   craftSvgs,
   cropKit,
+  drawExamples,
   LAYER_SVG_MAX,
   makePreviews,
   measureLayers,
@@ -67,6 +68,7 @@ import { createFolderKitWriter } from './kit/adapters/folder-writer.ts';
 import { createKitCompiler } from './kit/adapters/kit-compiler.ts';
 import { createLayeredKitStore } from './kit/adapters/layered-store.ts';
 import { createProjectFiles } from './kit/adapters/project-files.ts';
+import { createRootReader } from './kit/adapters/root-reader.ts';
 import { type KitStore, outdatedComponents, type PackageReference } from './kit/index.ts';
 import { createEsbuildBundler } from './render/adapters/esbuild-bundler.ts';
 import { createNodeBuildFs } from './render/adapters/node-build-fs.ts';
@@ -185,6 +187,16 @@ export function main(argv: string[]): Promise<number> {
         id,
         project,
         only,
+      ),
+    );
+  // The trial of `kit compile`: the examples of a kit read from types, drawn in its catalog.
+  const draw = (project: string, id: string, keys: readonly string[] | undefined) =>
+    withTools((tools) =>
+      drawExamples(
+        { kits, kitWriter, render: tools, browser: browser(), pages },
+        project,
+        id,
+        keys,
       ),
     );
   // `kit scan` judges each host by every address it resolves to (private ones are refused).
@@ -366,6 +378,8 @@ export function main(argv: string[]): Promise<number> {
       previews,
       compiler: createKitCompiler(),
       reference,
+      root: createRootReader({ roots: defaultDepRoots() }),
+      draw,
     }),
     createDraftCommand({ ...drafts, studio: { lifecycle: studio.lifecycle } }),
     createCraftCommand({

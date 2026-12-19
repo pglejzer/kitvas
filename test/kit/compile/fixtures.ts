@@ -587,6 +587,9 @@ export function kitCli(cwd: string, compiler: KitCompiler, reference?: PackageRe
     previews: () => Promise.reject(new Error('previews is not used here')),
     compiler,
     reference,
+    root: () => Promise.resolve(undefined),
+    // No browser: `kit compile` skips the trial of a kit read from types.
+    draw: () => Promise.resolve(undefined),
   });
   return {
     out,

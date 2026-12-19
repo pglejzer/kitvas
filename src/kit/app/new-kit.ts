@@ -10,6 +10,7 @@ import {
   packageOf,
   REACT_PACKAGES,
   type SourceFlag,
+  usesProjectTailwind,
 } from '../domain/sources.ts';
 import type { KitCompiler } from '../ports/kit-compiler.ts';
 import type { KitStore } from '../ports/kit-store.ts';
@@ -113,9 +114,7 @@ function refuseOldTailwind(files: ProjectSetup, source: ProjectSource): void {
   // Only the project's own folder and npm packages are styled with the project's Tailwind; a
   // written kit has its own CSS Modules.
   if (source.type !== 'repo' && source.type !== 'npm') return;
-  const usesIt =
-    source.type === 'repo' || files.packageDependencies(source.package).includes('tailwindcss');
-  if (!usesIt) return;
+  if (!usesProjectTailwind(source, (name) => files.packageDependencies(name))) return;
   throw new KitvasError('KIT_SOURCE_INVALID', {
     detail: `the project has Tailwind CSS ${version}; kitvas builds with Tailwind 3 or 4`,
   });

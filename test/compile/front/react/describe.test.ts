@@ -275,6 +275,22 @@ test('styleProps: a name with one declaration but other facts in each component 
   assert.deepEqual(gamma?.props, [{ name: 'variant', type: 'string' }]);
 });
 
+test('styleProps: one declaration and the same facts are shared whatever key each reading gave the type', () => {
+  const tone = (named: string) =>
+    prop('tone', { declaration: 'shared:tone', type: typeFacts({ kinds: ['string'], named }) });
+  const kit = describeAll([
+    widget('Alpha', [tone('reading-one:Tone')]),
+    widget('Beta', [tone('reading-two:Tone')]),
+    widget('Gamma'),
+  ]);
+  assert.deepEqual(kit.styleProps, ['tone']);
+  const [alpha, beta] = kit.components;
+  assert.deepEqual(alpha?.props, []);
+  assert.deepEqual(alpha?.styling, ['styleProps']);
+  assert.deepEqual(beta?.props, []);
+  assert.deepEqual(beta?.styling, ['styleProps']);
+});
+
 test('names: a member the kit cannot name is skipped, and so is a flat name an earlier module took', () => {
   const kit = describeAll([
     widget('Result', [], {

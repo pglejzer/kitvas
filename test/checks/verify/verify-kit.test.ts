@@ -619,6 +619,46 @@ test('an entry whose component takes a class gets className in kit.json, and not
   }
 });
 
+test('a compiled kit whose component lists className and draws its id with no class loses className, and nothing else changes', async () => {
+  const { dir, kitId } = fixtureProject('acme-npm');
+  try {
+    const kitJson = join(projectKitsDir(dir), kitId, 'kit.json');
+    const json = JSON.parse(readFileSync(kitJson, 'utf8')) as {
+      components: Record<string, unknown>[];
+    };
+    const [button] = json.components;
+    assert.ok(button);
+    button.styling = ['style', 'className'];
+    writeFileSync(kitJson, JSON.stringify(json, null, 2));
+    // The package drops the class: Button's element is on the page and shows none. The other two
+    // components show the class they are asked about, as the fake page does by default.
+    const shop = workshop({
+      browser: fakeBrowser({
+        '?example=Button.1': { marks: ['Button.1:Button'], classes: [] },
+        '?example=Button.2': { marks: ['Button.2:Button'], classes: [] },
+      }),
+    });
+    shop.deps.kits = createLayeredKitStore(builtinKits(), {
+      dir,
+      store: createFolderKitStore(projectKitsDir(dir)),
+    });
+    shop.deps.kitWriter = createFolderKitWriter(projectKitsDir(dir));
+    shop.deps.projectFiles = (project) => createProjectFiles(project);
+    const file = await verifyKit(shop.deps, kitId, dir);
+    assert.deepEqual(
+      file.issues.filter((issue) => issue.key === 'kitIssue.classNotTaken'),
+      [],
+    );
+    assert.equal(file.steps.render, 'passed', JSON.stringify(file.issues));
+    button.styling = ['style'];
+    assert.equal(readFileSync(kitJson, 'utf8'), `${JSON.stringify(json, null, 2)}\n`);
+    // The answer is the kit's as it is now.
+    assert.equal(file.hash, loadKit(shop.deps.kits, kitId).hash);
+  } finally {
+    removeFixture(dir);
+  }
+});
+
 test("a built-in kit's kit.json is never written, though one of its components takes a class", async () => {
   // Icon lists no styling, and the fake page shows the class of its example.
   const written: string[] = [];

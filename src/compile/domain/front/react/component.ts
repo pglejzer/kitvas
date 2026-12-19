@@ -1,8 +1,8 @@
 // One component's description from its export's facts: props, inherited props, host, state pairs,
-// polymorphism and styling. The example and the parts are added by the caller.
+// polymorphism and styling. The example, its pieces and the parts are added by the caller.
 
 import type { DescribedComponent, DescribedProp } from '../../described.ts';
-import type { ExportFacts, PropFacts } from '../../type-facts.ts';
+import type { DocTag, ExportFacts, PropFacts } from '../../type-facts.ts';
 import { describeProp, propType } from './props.ts';
 import { firstSentence, inWords } from './words.ts';
 
@@ -14,8 +14,36 @@ export type Entry = {
   parts: string[];
 };
 
-/** TypeScript infers from the last signature, so does the description. */
-export const lastProps = (facts: ExportFacts): PropFacts[] => facts.signatures.at(-1) ?? [];
+/**
+ * TypeScript infers from the last signature, so does the description. JSX nests anything between
+ * the tags, so a `children` whose type nothing declares (`any`, `unknown`) is a node. Not covered:
+ * a `children` typed "a node or a render function" stays a union and does not nest.
+ */
+export const lastProps = (facts: ExportFacts): PropFacts[] =>
+  (facts.signatures.at(-1) ?? []).map((p) =>
+    p.name === 'children' && p.type.unknown
+      ? {
+          ...p,
+          type: {
+            ...p.type,
+            unknown: false,
+            node: true,
+            element: false,
+            elementType: false,
+            kinds: [],
+          },
+        }
+      : p,
+  );
+
+const HOOK_NAME = /^use[A-Z]/;
+
+/** A callable named as React names a hook. */
+export const isHook = (facts: ExportFacts): boolean => facts.callable && HOOK_NAME.test(facts.name);
+
+/** Its doc tags mark it deprecated. */
+export const isDeprecated = (tags: DocTag[]): boolean =>
+  tags.some((tag) => tag.name === 'deprecated');
 
 const TAGS: [string, string][] = [
   ['ButtonHTMLAttributes', 'button'],
@@ -59,6 +87,7 @@ const NEVER_SHARED = ['children', 'ref', 'key', 'className', 'style'];
 /**
  * The own props more than half of the components take, each with one declaration and one type
  * wherever it is taken, never the props of NEVER_SHARED or a polymorphic prop: their names, sorted.
+ * A type's `named` keys it within one reading only, so it is left out of the comparison.
  */
 export function sharedStyleProps(all: PropFacts[][]): string[] {
   if (all.length < 2) return [];
@@ -66,7 +95,7 @@ export function sharedStyleProps(all: PropFacts[][]): string[] {
   for (const props of all) {
     for (const p of props) {
       if (p.fromReact || NEVER_SHARED.includes(p.name) || isPolymorphic(p)) continue;
-      const same = JSON.stringify([p.declaration, p.type]);
+      const same = JSON.stringify([p.declaration, { ...p.type, named: '' }]);
       const before = seen.get(p.name);
       seen.set(p.name, {
         same: before?.same ?? same,
@@ -134,7 +163,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     name: entry.name,
     import: entry.import,
     description: description === '' ? inWords(entry.name) : description,
-    deprecated: facts.tags.some((tag) => tag.name === 'deprecated'),
+    deprecated: isDeprecated(facts.tags),
     host: { tags, role: null },
     controls,
     props: [...kept.map(describeProp), ...joined],
@@ -146,6 +175,9 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
       ...(takesShared ? ['styleProps'] : []),
     ],
     example: null,
+    opening: null,
+    alone: null,
+    bare: null,
     open,
   };
 }

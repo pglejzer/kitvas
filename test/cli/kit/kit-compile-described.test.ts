@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Described } from '../../../src/compile/index.ts';
 import type { KitCompiler } from '../../../src/kit/ports/kit-compiler.ts';
@@ -9,6 +10,7 @@ import {
   packageKitJson,
   packageProject,
 } from '../../kit/compile/fixtures.ts';
+import { writeText } from '../../kit/helpers/project-kit.ts';
 
 const PACKAGE_NAME = 'fixture-ui';
 
@@ -27,6 +29,9 @@ const described = (extra: Partial<Described> = {}): Described => ({
       parts: [],
       styling: [],
       example: null,
+      opening: null,
+      alone: null,
+      bare: null,
       open: ['example'],
     },
   ],
@@ -41,6 +46,7 @@ const described = (extra: Partial<Described> = {}): Described => ({
   styles: [],
   skipped: [{ name: 'formatPrice', why: 'a function that is no hook' }],
   missing: [],
+  providers: [],
   ...extra,
 });
 
@@ -60,11 +66,31 @@ const compilerOf = (answer: Described | undefined): KitCompiler => ({
 test('`kit compile <id> --json` on an npm kit answers the described view', async () => {
   const h = kitCli(npmProject(), compilerOf(described()));
   assert.equal(await h.run('compile', KIT_ID, '--json'), 0);
-  const data = h.data() as { view: string; id: string; components: number; removed: string[] };
+  const data = h.data() as {
+    view: string;
+    id: string;
+    components: number;
+    removed: string[];
+    trial: { browser: boolean };
+  };
   assert.equal(data.view, 'compile-described');
   assert.equal(data.id, KIT_ID);
   assert.equal(data.components, 1);
   assert.deepEqual(data.removed, []);
+  // The CLI's fake has no browser: the trial is in the answer, skipped.
+  assert.equal(data.trial.browser, false);
+});
+
+test('`kit compile` with no browser says the trial was skipped and exits 0', async () => {
+  const h = kitCli(npmProject(), compilerOf(described()));
+  assert.equal(await h.run('compile', KIT_ID), 0);
+  const lines = (h.out.at(-1) ?? '').split('\n');
+  assert.ok(
+    lines.includes(
+      'The examples were not tried in a browser: none was found. Run "kitvas browser install", then compile again.',
+    ),
+    lines.join('\n'),
+  );
 });
 
 test('`kit compile` on an npm kit says what it read, what is open and what it left out', async () => {
@@ -84,6 +110,30 @@ test('`kit compile` on an npm kit says what it read, what is open and what it le
   assert.ok(
     lines.includes('1 exports are not components and were left out (see --json).'),
     lines.join('\n'),
+  );
+});
+
+test('`kit compile` names the Tailwind entry it found, and says when it found none', async () => {
+  const repoProject = (sheets: string[]): string => {
+    const project = packageProject(
+      packageKitJson({ source: { type: 'repo', path: 'src/ds' }, components: [] }),
+    );
+    for (const path of sheets) writeText(join(project, 'src', path), '@import "tailwindcss";\n');
+    return project;
+  };
+  const repo = described({ source: { type: 'repo', path: 'src/ds' } });
+
+  const one = kitCli(repoProject(['index.css']), compilerOf(repo));
+  assert.equal(await one.run('compile', KIT_ID), 0);
+  const lines = (one.out.at(-1) ?? '').split('\n');
+  assert.ok(lines.includes('Tailwind entry: src/index.css.'), lines.join('\n'));
+
+  const two = kitCli(repoProject(['index.css', 'admin.css']), compilerOf(repo));
+  assert.equal(await two.run('compile', KIT_ID), 0);
+  const open = (two.out.at(-1) ?? '').split('\n');
+  assert.ok(
+    open.includes('No value found for styles.tailwind.entry: set them in kit.json by hand.'),
+    open.join('\n'),
   );
 });
 

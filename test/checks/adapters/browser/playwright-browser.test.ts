@@ -228,6 +228,66 @@ test('the classes asked about are read on a page opened with the class probe', {
   assert.deepEqual((await look(asked)).classes, []);
 });
 
+test('each element id on the page gives the lower-case tag of its first element', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'tags.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root"><table data-ks="Grid.1:GridTable"><tbody>',
+      '<tr data-ks="Grid.1:GridRow"><td>One</td></tr><tr data-ks="Grid.1:GridRow"><td>Two</td></tr>',
+      '</tbody></table><SECTION data-ks="Grid.1:GridFoot">Foot</SECTION></div></body></html>',
+    ].join('\n'),
+  );
+  const report = await look({
+    page,
+    search: '?example=Grid.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
+  assert.deepEqual(report.tags, {
+    'Grid.1:GridTable': 'table',
+    'Grid.1:GridRow': 'tr',
+    'Grid.1:GridFoot': 'section',
+  });
+});
+
+test('an element id on the page is drawn only on an element with a box: a hidden one is a mark and not drawn', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'drawn.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root">',
+      '<div data-ks="Fold.1:FoldGone" hidden></div><span data-ks="Fold.1:FoldShown">x</span>',
+      '<div data-ks="Fold.1:FoldNone" style="display: none"></div>',
+      '</div></body></html>',
+    ].join('\n'),
+  );
+  const report = await look({
+    page,
+    search: '?example=Fold.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
+  assert.deepEqual([...report.marks].sort(), [
+    'Fold.1:FoldGone',
+    'Fold.1:FoldNone',
+    'Fold.1:FoldShown',
+  ]);
+  assert.deepEqual(report.drawn, ['Fold.1:FoldShown']);
+});
+
 test("the catalog's own body rule is not the kit's margin; a page sheet that sets it is", {
   timeout: TEST_MS,
 }, async (t) => {

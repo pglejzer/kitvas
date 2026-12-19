@@ -77,6 +77,10 @@ export type InspectReport = {
   failed: string[];
   /** The element ids (`data-ks`) on the page after rendering, each once. */
   marks: string[];
+  /** Of `marks`, those some element of the page draws: one with a box, not `display: none`, not `hidden`. */
+  drawn: string[];
+  /** Each element id on the page to the lower-case tag of its first element. */
+  tags: Record<string, string>;
   /** Of `Inspect.classes`, those some element of the page has as a class. */
   classes: string[];
   /** Computed value of each asked variable, trimmed; `''` when it has none. */

@@ -48,6 +48,8 @@ function harness(workspace: boolean) {
       compile: () => Promise.reject(new Error('compile is not used here')),
       describe: () => Promise.resolve(undefined),
     },
+    root: () => Promise.resolve(undefined),
+    draw: () => Promise.resolve(undefined),
   });
   const run = (...argv: string[]) => runCli(['kit', 'previews', ...argv], [command], io);
   return { cwd, out, asked, run };

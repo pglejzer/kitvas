@@ -34,4 +34,5 @@ export * from './values/paths.ts';
 export * from './values/reads.ts';
 export * from './values/shared-values.ts';
 export * from './values/tailwind-file.ts';
+export * from './values/tailwind-sheet.ts';
 export * from './values/theme-path.ts';

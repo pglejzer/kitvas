@@ -17,6 +17,9 @@ const described = (name: string, extra: Partial<DescribedComponent> = {}): Descr
   parts: [],
   styling: [],
   example: null,
+  opening: null,
+  alone: null,
+  bare: null,
   open: [],
   ...extra,
 });

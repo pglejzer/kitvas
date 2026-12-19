@@ -58,6 +58,8 @@ function harness(parts: Record<string, unknown> = {}) {
       compile: () => Promise.reject(new Error('compile is not used here')),
       describe: () => Promise.resolve(undefined),
     },
+    root: () => Promise.resolve(undefined),
+    draw: () => Promise.resolve(undefined),
   });
   const run = (...argv: string[]) => runCli(['kit', 'merge', ...argv], [command], io);
   const last = (): unknown => JSON.parse(out.at(-1) ?? '');

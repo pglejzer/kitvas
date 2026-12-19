@@ -10,6 +10,8 @@ import {
   compileKit,
   type DescribedReport,
   type ReferenceReport,
+  type TrialReport,
+  trialKit,
 } from '../../../kit/index.ts';
 import { catalogDir, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
@@ -25,21 +27,24 @@ export function chosenNames(ctx: CommandContext): string[] | undefined {
   return names.length > 0 ? names : undefined;
 }
 
-export type KitCompileDescribedView = { view: 'compile-described'; id: string } & DescribedReport;
+/** A kit read from types, with what its trial in the catalog gave. */
+export type DescribedView = DescribedReport & { trial: TrialReport };
+
+export type KitCompileDescribedView = { view: 'compile-described'; id: string } & DescribedView;
 
 export async function compileView(
   deps: KitDeps,
   ctx: CommandContext,
   id: string,
 ): Promise<KitCompileView | KitCompileDescribedView> {
-  const { kits, kitWriter, compiler, reference, projectFiles } = deps;
+  const { kits, kitWriter, compiler, reference, projectFiles, root, draw } = deps;
   const names = chosenNames(ctx);
   // The bundler reads what a package exports at run time, as `kit exports` does.
   const tools = deps.render();
-  let described: DescribedReport | undefined;
+  let described: Awaited<ReturnType<typeof compileDescribedKit>>;
   try {
     described = await compileDescribedKit(
-      { kits, kitWriter, compiler, bundler: tools.bundler },
+      { kits, kitWriter, compiler, bundler: tools.bundler, root, projectFiles },
       id,
       names,
     );
@@ -53,15 +58,37 @@ export async function compileView(
           id,
           ...(await compileKit({ kits, kitWriter, compiler, reference, projectFiles }, id, names)),
         }
-      : { view: 'compile-described', id, ...described };
+      : {
+          view: 'compile-described',
+          id,
+          ...described.report,
+          // The examples read from the types, tried in the catalog.
+          trial: await trialKit({ kits, kitWriter, draw }, ctx.cwd, id, described.described),
+        };
   // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
   rmSync(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE), { force: true });
   return view;
 }
 
-/** What was read from the types, what was removed, what did not resolve and what was left out. */
-export function renderDescribed(id: string, report: DescribedReport, t: Translate): string {
-  const { source } = report;
+/** The trial's lines: skipped without a browser, else the provider kept, what drew and what is open. */
+function trialLines({ trial }: DescribedView, t: Translate): string[] {
+  if (!trial.browser) return [t('kits.compile.trialSkipped')];
+  return [
+    ...trial.providers.map((name) => t('kits.compile.trialProvider', { name })),
+    t('kits.compile.trialDrawn', { drawn: trial.drawn, rounds: trial.rounds }),
+    ...(trial.open.length === 0
+      ? []
+      : [t('kits.compile.trialOpen', { names: trial.open.join(', ') })]),
+  ];
+}
+
+/**
+ * What was read from the types, what was removed, what did not resolve and what was left out, then
+ * what the trial gave.
+ */
+export function renderDescribed(id: string, report: DescribedView, t: Translate): string {
+  const { source, root } = report;
+  const taken = root.providers.length + root.imports.length;
   return [
     t('kits.compile.described', {
       id,
@@ -80,6 +107,22 @@ export function renderDescribed(id: string, report: DescribedReport, t: Translat
     ...(report.skipped.length === 0
       ? []
       : [t('kits.compile.describedSkipped', { count: report.skipped.length })]),
+    ...(taken === 0
+      ? []
+      : [
+          t('kits.compile.describedRoot', {
+            file: root.file ?? '',
+            providers: root.providers.length,
+            imports: root.imports.length,
+          }),
+        ]),
+    ...(root.tailwind === null
+      ? []
+      : [t('kits.compile.describedTailwind', { entry: root.tailwind })]),
+    ...(root.open.length === 0
+      ? []
+      : [t('kits.compile.describedOpen', { names: root.open.join(', ') })]),
+    ...trialLines(report, t),
   ].join('\n');
 }
 

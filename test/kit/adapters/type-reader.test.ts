@@ -202,6 +202,7 @@ const NONE: TypeFacts = {
   elementType: false,
   generic: false,
   unknown: false,
+  named: '',
 };
 
 /** The facts with their literals sorted: TypeScript lists a union's members in its own order. */
@@ -396,4 +397,34 @@ test('a prop of `unknown` and a prop of an enum are unknown', async () => {
   // JSX takes no string for an enum's member: the kit can say nothing of it.
   assert.equal(prop(chip, 'kind').type.unknown, true);
   assert.equal(prop(chip, 'variant').type.unknown, false);
+});
+
+test('a prop and a value export of one declared type share its key', async () => {
+  const read = await readShapes();
+  const provider = exported(read, 'PaintProvider');
+  const palette = prop(provider, 'palette');
+  assert.notEqual(palette.type.named, '');
+  const value = exported(read, 'basePalette');
+  assert.equal(value.component, false);
+  assert.equal(value.valueType, palette.type.named);
+  // A component's own type keys nothing; a node, a primitive and another declaration differ.
+  assert.equal(provider.valueType, '');
+  assert.equal(prop(provider, 'children').type.named, '');
+  assert.equal(prop(exported(read, 'FoldItem'), 'value').type.named, '');
+  const unit = prop(exported(read, 'RulerProvider'), 'unit');
+  assert.notEqual(unit.type.named, '');
+  assert.notEqual(unit.type.named, palette.type.named);
+});
+
+test('a literal union and an anonymous function type have no key', async () => {
+  const read = await readShapes();
+  assert.equal(prop(exported(read, 'Tray'), 'side').type.named, '');
+  assert.equal(prop(exported(read, 'Desk'), 'onPick').type.named, '');
+});
+
+test('a deprecated children prop and a deprecated static member carry the tag', async () => {
+  const deck = exported(await readShapes(), 'Deck');
+  assert.ok(prop(deck, 'children').tags.some((tag) => tag.name === 'deprecated'));
+  const card = deck.members.find((member) => member.name === 'Card');
+  assert.ok(card?.tags.some((tag) => tag.name === 'deprecated'));
 });

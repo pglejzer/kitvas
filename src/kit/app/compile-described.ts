@@ -3,12 +3,31 @@
 // kit.json stays as it is.
 
 import type { Described } from '../../compile/index.ts';
-import { type DeclaredResolve, isRecord, KitvasError } from '../../shared/index.ts';
+import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../../shared/index.ts';
 import { parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry } from '../domain/described/entry.ts';
+import { rootBase } from '../domain/described/root-base.ts';
+import { usesProjectTailwind } from '../domain/sources.ts';
+import type { ProjectSetup } from '../ports/project-files.ts';
+import type { ReadProjectRoot, RootFacts } from '../ports/project-root.ts';
 import type { CompileKitDeps } from './compile-kit.ts';
+import { declaredPackages } from './detect.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
+
+/** What the compile took from the project's root file, and what it found no value for. */
+export type RootReport = {
+  /** The root file read; null when the project has none. */
+  file: string | null;
+  /** The providers written from the root, by name. */
+  providers: string[];
+  /** The style imports written from the root. */
+  imports: string[];
+  /** The Tailwind entry written. */
+  tailwind: string | null;
+  /** The props of those providers that hold no fixed value, and a Tailwind entry not found. */
+  open: string[];
+};
 
 export type DescribedReport = {
   source: Described['source'];
@@ -22,6 +41,7 @@ export type DescribedReport = {
   removed: string[];
   /** Modules of the request that did not resolve. */
   missing: string[];
+  root: RootReport;
 };
 
 const NOT_REACT =
@@ -73,7 +93,30 @@ async function exportedAtRunTime(
   };
 }
 
-const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
+/** A JSON value as a record; `{}` for anything else. */
+export const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ? value : {});
+
+const SOURCES = 'src';
+const FILES_MAX = 20_000;
+
+/**
+ * The project's style files Tailwind builds: the root's own imports, or, with no root, the `.css`
+ * files under `src/`. Project paths.
+ */
+function tailwindSheets(disk: ProjectSetup, facts: RootFacts | undefined): string[] {
+  const decoder = new TextDecoder();
+  const builds = (path: string): boolean => {
+    const bytes = disk.readBytes(path);
+    return bytes !== undefined && TAILWIND_SHEET.test(decoder.decode(bytes));
+  };
+  const candidates =
+    facts?.styles ??
+    disk
+      .walk(SOURCES, { skip: ['node_modules', '.*'], cap: FILES_MAX })
+      .filter((path) => path.endsWith('.css'))
+      .map((path) => `${SOURCES}/${path}`);
+  return candidates.filter(builds);
+}
 
 /**
  * Writes kit.json of the `npm` or `repo` kit `id` from the description of its source; undefined for
@@ -82,10 +125,14 @@ const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ?
  * component, before anything is written.
  */
 export async function compileDescribedKit(
-  deps: Pick<CompileKitDeps, 'kits' | 'kitWriter' | 'compiler'> & { bundler: RuntimeExports },
+  deps: Pick<CompileKitDeps, 'kits' | 'kitWriter' | 'compiler'> & {
+    bundler: RuntimeExports;
+    root: ReadProjectRoot;
+    projectFiles(project: string): ProjectSetup;
+  },
   id: string,
   names: string[] | undefined,
-): Promise<DescribedReport | undefined> {
+): Promise<{ report: DescribedReport; described: Described } | undefined> {
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
   const source = parseKitSource(files.kitJson, id);
@@ -120,6 +167,28 @@ export async function compileDescribedKit(
   const runtime = recordOf(raw.runtime);
   const styles = recordOf(runtime.styles);
   const kept = Array.isArray(styles.imports) ? styles.imports : [];
+  const own = Array.isArray(runtime.providers) ? runtime.providers : [];
+  const packages = Array.isArray(runtime.packages)
+    ? runtime.packages
+        .map((one) => recordOf(one).name)
+        .filter((name): name is string => typeof name === 'string')
+    : [];
+  // The root gives only what the kit does not hold yet.
+  const disk = deps.projectFiles(project);
+  const facts = await deps.root(project);
+  const tailwindStyled =
+    styles.tailwind === undefined &&
+    usesProjectTailwind(source, (name) => disk.packageDependencies(name));
+  const base = rootBase({
+    facts: facts && {
+      ...facts,
+      elements: own.length === 0 ? facts.elements : [],
+      styles: kept.length === 0 ? facts.styles : [],
+    },
+    source,
+    packages: [...packages, ...declaredPackages(disk)],
+    tailwind: tailwindStyled ? tailwindSheets(disk, facts) : undefined,
+  });
   const rawSource = recordOf(raw.source);
   const before = Array.isArray(raw.components)
     ? raw.components.map((one) => recordOf(one).name)
@@ -133,7 +202,12 @@ export async function compileDescribedKit(
         : rawSource,
     runtime: {
       ...runtime,
-      styles: { ...styles, imports: kept.length === 0 ? described.styles : kept },
+      ...(base.providers.length === 0 ? {} : { providers: base.providers }),
+      styles: {
+        ...styles,
+        imports: kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept,
+        ...(base.tailwind === undefined ? {} : { tailwind: base.tailwind }),
+      },
     },
     helpers: described.helpers.map((one) => ({ ...one, kind: 'hook' })),
     styleProps: described.styleProps,
@@ -147,7 +221,7 @@ export async function compileDescribedKit(
   syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
 
   const now = new Set(components.map((one) => one.name));
-  return {
+  const report: DescribedReport = {
     source: described.source,
     components: components.length,
     open: described.components
@@ -158,5 +232,14 @@ export async function compileDescribedKit(
     skipped: described.skipped,
     removed: before.filter((name): name is string => typeof name === 'string' && !now.has(name)),
     missing,
+    root: {
+      file: facts?.file ?? null,
+      providers: base.providers.map((one) => one.import.name),
+      imports: base.imports,
+      tailwind: base.tailwind?.entry ?? null,
+      open: base.open,
+    },
   };
+  // The trial goes on with the description as written.
+  return { report, described };
 }

@@ -1,5 +1,6 @@
-// `BrowserSession.inspect`: a catalog example's page opened for what `kit verify` asks of it (its
-// element ids, classes, variables, fonts and base). The pages are kept between examples of one build.
+// `BrowserSession.inspect`: a catalog example's page opened for what `kit verify` and the trial of
+// `kit compile` ask of it (its element ids and their tags, classes, variables, fonts and base). The
+// pages are kept between examples of one build.
 
 import { CLASS_PROBE, OPTION_PARAM, pageAddress, THEME_OPTION } from '../../../shared/index.ts';
 import type { Inspect, InspectReport } from '../../ports/browser.ts';
@@ -16,12 +17,24 @@ type PlaywrightBrowser = import('playwright-core').Browser;
 
 const PAGE_TIMEOUT_MS = 15_000;
 
-/** Runs in the page: the element ids on it, each once. */
-function readMarks(): string[] {
-  const marks = Array.from(document.querySelectorAll('[data-ks]'), (element) =>
-    element.getAttribute('data-ks'),
-  );
-  return [...new Set(marks.filter((mark) => mark !== null))];
+/** Runs in the page: each element id on it to the lower-case tag of its first element. */
+function readTags(): Record<string, string> {
+  const tags: Record<string, string> = {};
+  for (const element of document.querySelectorAll('[data-ks]')) {
+    const mark = element.getAttribute('data-ks');
+    if (mark !== null && !(mark in tags)) tags[mark] = element.tagName.toLowerCase();
+  }
+  return tags;
+}
+
+/** Runs in the page: each element id some element of the page draws, one with a box. */
+function readDrawn(): string[] {
+  const drawn = new Set<string>();
+  for (const element of document.querySelectorAll('[data-ks]')) {
+    const mark = element.getAttribute('data-ks');
+    if (mark !== null && element.getClientRects().length > 0) drawn.add(mark);
+  }
+  return [...drawn];
 }
 
 /** Runs in the page: the asked classes some element of the page has. */
@@ -56,6 +69,8 @@ export async function inspectPage(
     errors: [],
     failed: [],
     marks: [],
+    drawn: [],
+    tags: {},
     classes: [],
     vars: Object.fromEntries(vars.map((name) => [name, ''])),
     colors: Object.fromEntries(vars.map((name) => [name, null])),
@@ -103,7 +118,9 @@ export async function inspectPage(
         }
         await page.evaluate(settle, true);
         report.example = await page.evaluate(readExampleMark);
-        report.marks = await page.evaluate(readMarks);
+        report.tags = await page.evaluate(readTags);
+        report.marks = Object.keys(report.tags);
+        report.drawn = await page.evaluate(readDrawn);
         if (classes !== undefined) report.classes = await page.evaluate(readClasses, classes);
         if (vars.length > 0) Object.assign(report, await page.evaluate(readVars, vars));
         report.base = await readBase();

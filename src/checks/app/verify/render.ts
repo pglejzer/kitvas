@@ -45,6 +45,11 @@ export type RenderInput = Pages & {
    */
   forwards: { name: string; path: string }[];
   /**
+   * A kit compiled from the types of an npm or repo source: its `styling` is read from those types,
+   * so a listed `className` the package drops is a wrong claim to take back, not an issue.
+   */
+  compiled: boolean;
+  /**
    * The components measured for the class they take, by place; `listed`: their entry's `styling`
    * lists `className`.
    */
@@ -53,8 +58,11 @@ export type RenderInput = Pages & {
   tokens: readonly FlatToken[];
 };
 
-/** `takesClass`: the components that take a class their entry does not list; absent when none. */
-export type RenderResult = StepResult & { takesClass?: string[] };
+/**
+ * `takesClass`: the components that take a class their entry does not list; `dropsClass`: those of
+ * a compiled kit that list it and never show it; each absent when none.
+ */
+export type RenderResult = StepResult & { takesClass?: string[]; dropsClass?: string[] };
 
 /** True when the example's code writes the component as an element: `<Button`, not `<ButtonGroup`. */
 const writes = (code: string, name: string): boolean =>
@@ -70,8 +78,8 @@ function firstFamilies(tokens: readonly FlatToken[]): { token: string; family: s
 }
 
 export async function renderStep(input: RenderInput): Promise<RenderResult> {
-  const { build, dir, examples, reported, heldWhole, inspect, bundler, forwards, components } =
-    input;
+  const { build, dir, examples, reported, heldWhole, inspect, bundler } = input;
+  const { forwards, compiled, components } = input;
   if (!build.built) {
     const issues = build.errors.map((error) =>
       toolIssue('render', 'runtime.entry', buildErrorText(error)),
@@ -98,6 +106,8 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
 
   // The element ids on the page of each example that rendered, and the ids whose class reached it.
   const marks = new Map<string, Set<string>>();
+  // Of those, the ids an element with a box carries: only these have a class to judge.
+  const drawnIds = new Map<string, Set<string>>();
   const classes = new Map<string, Set<string>>();
   // The base is the page's, so one example that lacks it speaks for the kit.
   const lacks = { margin: false, font: false };
@@ -122,6 +132,7 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
     const path = pathOf(key);
     if (report.example === 'shown') {
       marks.set(key, new Set(report.marks));
+      drawnIds.set(key, new Set(report.drawn));
       classes.set(key, new Set(report.classes));
       lacks.margin ||= !report.base.margin;
       lacks.font ||= !report.base.font;
@@ -171,14 +182,16 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
   // A written kit's component is kitvas's to fix, so it owes the class whether its entry lists it.
   const owed = new Set(forwards.map(({ name }) => name));
   const takesClass: string[] = [];
+  const dropsClass: string[] = [];
   for (const { name, path, listed } of components) {
-    // A class on the page proves the component drew it. Only "shows the class nowhere" needs the
-    // element id: a component that drew none (a closed popup, a part shown on hover) has no class
-    // to judge.
+    // A class on the page proves the component drew it. Only "shows the class nowhere" needs an
+    // element id the page draws: a component that drew none (a closed popup, a part shown on
+    // hover, a hidden mount) has no class to judge.
     const shown = reached(name, classes);
-    const takes = shown === true || reached(name, marks) === true ? shown : undefined;
+    const takes = shown === true || reached(name, drawnIds) === true ? shown : undefined;
     if (takes === true && !listed) takesClass.push(name);
-    if (takes === false && (listed || owed.has(name))) {
+    if (takes === false && listed && compiled) dropsClass.push(name);
+    else if (takes === false && (listed || owed.has(name))) {
       issues.push({ step: 'render', path, key: 'kitIssue.classNotTaken', params: { name } });
     }
   }
@@ -186,5 +199,6 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
     state: issues.length > 0 ? 'failed' : 'passed',
     issues,
     ...(takesClass.length > 0 ? { takesClass } : {}),
+    ...(dropsClass.length > 0 ? { dropsClass } : {}),
   };
 }

@@ -8,6 +8,7 @@ export {
   compileKit,
   type ReferenceReport,
 } from './app/compile-kit.ts';
+export { type TrialReport, trialKit } from './app/compile-trial.ts';
 export * from './app/craft-add.ts';
 export * from './app/describe.ts';
 export * from './app/detect.ts';
@@ -35,8 +36,10 @@ export * from './domain/rules.ts';
 export * from './domain/sources.ts';
 export * from './domain/themes.ts';
 export * from './domain/tokens.ts';
+export type * from './ports/draw.ts';
 export type * from './ports/kit-compiler.ts';
 export type * from './ports/kit-store.ts';
 export type * from './ports/kit-writer.ts';
 export type * from './ports/package-reference.ts';
 export type * from './ports/project-files.ts';
+export type * from './ports/project-root.ts';

@@ -1,17 +1,17 @@
 // The React front end: the type reader's facts to one description per component. It reads types
 // only and writes no copy: which exports are components, their parts, the props every component
-// shares, and an example of each.
+// shares, an example of each with its pieces, and the providers a page may be wrapped in.
 
-import type { Described, DescribedComponent, DescribedExample } from '../../described.ts';
+import type { Described, DescribedComponent } from '../../described.ts';
 import type { ExportFacts, ReadTypes } from '../../type-facts.ts';
-import { describeComponent, type Entry, lastProps, sharedStyleProps } from './component.ts';
-import { exampleOf, nests } from './example.ts';
+import { describeComponent, type Entry, isHook, lastProps, sharedStyleProps } from './component.ts';
+import { exampleOf, nests, piecesOf } from './example.ts';
+import { providerCandidates } from './providers.ts';
 import { firstSentence, inWords } from './words.ts';
 
 /** A name the kit can hold; React reads a lower-case JSX tag as an HTML element, so one is no component. */
 const KIT_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const LOWER_NAME = /^[a-z]/;
-const HOOK_NAME = /^use[A-Z]/;
 
 /** A context, or a provider: a component whose `value` is React's own provider prop. */
 const isContext = (facts: ExportFacts): boolean =>
@@ -39,7 +39,7 @@ export function describeReact(
     const { name } = facts;
     const earlier = byKey.get(facts.key);
     if (isContext(facts)) skipped.push({ name, why: 'context' });
-    else if (facts.callable && HOOK_NAME.test(name)) {
+    else if (isHook(facts)) {
       const description = firstSentence(facts.doc) || inWords(name);
       helpers.push({ name, import: { from: from(facts.module), name }, description });
     } else if (!facts.component || LOWER_NAME.test(name)) {
@@ -92,34 +92,39 @@ export function describeReact(
   const styleProps = sharedStyleProps(entries.map((entry) => lastProps(entry.facts)));
   const described = entries.map((entry) => describeComponent(entry, styleProps));
   const propsOf = new Map(entries.map((entry) => [entry.name, lastProps(entry.facts)]));
-  const alone = (c: DescribedComponent, parts: DescribedExample[]) =>
-    exampleOf(c, propsOf.get(c.name) ?? [], parts);
-  const bases = new Map(described.map((c) => [c.name, alone(c, [])]));
-  // A parent whose children is no node (a render function, or none) nests no part.
+  const pieces = new Map(described.map((c) => [c.name, piecesOf(c, propsOf.get(c.name) ?? [])]));
+  // A deprecated part is left out of its parent's whole, and keeps its own example.
+  const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
+  const shown = (c: DescribedComponent): string[] => c.parts.filter((p) => !deprecated.has(p));
+  // A parent whose children is no node (a render function, deprecated, or none) nests no part.
   const nesting = described.filter((c) => c.parts.length > 0 && nests(propsOf.get(c.name) ?? []));
   const wholes = new Map(
     nesting.map((c) => [
       c.name,
-      alone(
+      exampleOf(
         c,
-        c.parts.flatMap((part) => bases.get(part) ?? []),
+        propsOf.get(c.name) ?? [],
+        shown(c).flatMap((part) => pieces.get(part)?.alone ?? []),
       ),
     ]),
   );
   // A part of a nesting parent is never shown alone: React's parts read their parent's context.
   const parentOf = new Map<string, string>();
   for (const c of nesting) {
-    for (const part of c.parts) if (!parentOf.has(part)) parentOf.set(part, c.name);
+    for (const part of shown(c)) if (!parentOf.has(part)) parentOf.set(part, c.name);
   }
   const components: DescribedComponent[] = described.map((component) => {
+    const own = pieces.get(component.name) ?? { alone: null, opening: null, bare: null };
     const holder = parentOf.get(component.name) ?? component.name;
-    const example = (wholes.has(holder) ? wholes : bases).get(holder) ?? null;
+    const example = wholes.has(holder) ? (wholes.get(holder) ?? null) : own.alone;
     return {
       ...component,
+      ...own,
       example,
       open: example === null ? [...component.open, 'example'] : component.open,
     };
   });
+  const providers = providerCandidates(entries, read.exports);
 
-  return { source, components, helpers, styleProps, skipped };
+  return { source, components, helpers, styleProps, skipped, providers };
 }

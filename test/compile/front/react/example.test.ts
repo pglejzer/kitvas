@@ -130,6 +130,50 @@ test('a shared style prop a component requires is listed by it, required', () =>
   assert.deepEqual(props('Beta'), []);
 });
 
+test('example: a required string src is a data URL of an image, any other string is its name in words', () => {
+  const required = (name: string) => prop(name, { optional: false, type: TEXT });
+  const picture = byName([widget('Picture', [required('src'), required('href')])], 'Picture');
+  const code = picture.example?.code ?? '';
+  const match = /^<Picture src="(data:image\/svg\+xml,[^"]+)" href="href" \/>$/.exec(code);
+  assert.ok(match, code);
+  assert.ok(decodeURIComponent(match[1] ?? '').includes('<svg'));
+});
+
+/** The shape of a type that says nothing and takes every other fact for itself. */
+const ANY = typeFacts({ unknown: true, node: true, element: true, elementType: true });
+const UNKNOWN = typeFacts({ unknown: true });
+const kept = (name: string, type: TypeFacts, optional = true) =>
+  byName([widget(name, [prop('children', { optional, type })])], name);
+
+test('example: a children whose type nothing declares is a node: it nests, in either shape', () => {
+  for (const [name, type] of [
+    ['Panel', ANY],
+    ['Fold', UNKNOWN],
+  ] as const) {
+    const component = kept(name, type);
+    assert.deepEqual(
+      component.props.filter((p) => p.name === 'children').map((p) => p.type),
+      ['node'],
+      name,
+    );
+    assert.ok(!component.open.includes('props.children'), name);
+    assert.equal(component.opening, `<${name}>`, name);
+    assert.equal(component.alone?.code, `<${name}>${name}</${name}>`, name);
+    assert.equal(component.bare?.code, `<${name} />`, name);
+  }
+});
+
+test('example: a required children whose type nothing declares is a node written as words', () => {
+  const wrap = kept('Wrap', ANY, false);
+  assert.equal(wrap.props.find((p) => p.name === 'children')?.type, 'node');
+  assert.equal(wrap.example?.code, '<Wrap>Wrap</Wrap>');
+});
+
+test('example: a children that is only an element still holds no element of its own', () => {
+  const chip = kept('Chip', typeFacts({ element: true }));
+  assert.equal(chip.opening, null);
+});
+
 test('example: each callback of a component takes its own return value, in props order', () => {
   const component = byName(
     [
@@ -193,4 +237,107 @@ test('example: a component of a void element nests none of its parts either', ()
   assert.equal(field?.example?.imports.join(), 'Field');
   const group = kit.components.find((c) => c.name === 'FieldGroup');
   assert.equal(group?.example?.code, '<FieldGroup>Field group</FieldGroup>');
+});
+
+test('the pieces: opening, alone and bare', () => {
+  const sheet = byName([widget('Sheet', [children])], 'Sheet');
+  assert.equal(sheet.opening, '<Sheet>');
+  assert.deepEqual(sheet.alone, sheet.example);
+  assert.equal(sheet.bare?.code, '<Sheet />');
+  assert.deepEqual(sheet.bare?.imports, ['Sheet']);
+
+  // The opening carries its required attributes.
+  const label = prop('label', { optional: false, type: TEXT });
+  const tag = byName([widget('Tag', [label, children])], 'Tag');
+  assert.equal(tag.opening, '<Tag label="label">');
+  assert.equal(tag.bare?.code, '<Tag label="label" />');
+});
+
+test('the pieces of a parent and its part: alone holds no part', () => {
+  const kit = describeAll([
+    widget('Card', [children], { members: [widget('Section', [children])] }),
+  ]);
+  const card = kit.components.find((c) => c.name === 'Card');
+  const section = kit.components.find((c) => c.name === 'CardSection');
+  assert.equal(card?.example?.code, '<Card><CardSection>Card section</CardSection></Card>');
+  assert.equal(card?.alone?.code, '<Card>Card</Card>');
+  assert.deepEqual(card?.alone?.imports, ['Card']);
+  assert.equal(card?.opening, '<Card>');
+  assert.deepEqual(section?.example, card?.example);
+  assert.equal(section?.alone?.code, '<CardSection>Card section</CardSection>');
+  assert.equal(section?.opening, '<CardSection>');
+  assert.equal(section?.bare?.code, '<CardSection />');
+});
+
+test('a required child leaves no bare form; a void element no opening', () => {
+  const wrapper = byName([widget('Wrapper', [own(NODE)])], 'Wrapper');
+  assert.equal(wrapper.example?.code, '<Wrapper>Wrapper</Wrapper>');
+  assert.equal(wrapper.opening, '<Wrapper>');
+  assert.equal(wrapper.bare, null);
+
+  const field = byName([widget('Field', [placeholder, children])], 'Field');
+  assert.equal(field.example?.code, '<Field />');
+  assert.equal(field.opening, null);
+  // Its example already writes no content: no bare form beside it.
+  assert.equal(field.bare, null);
+});
+
+test('no children, a render function or no example: no opening and no bare form', () => {
+  const badge = byName([widget('Badge')], 'Badge');
+  assert.equal(badge.opening, null);
+  assert.equal(badge.bare, null);
+  assert.deepEqual(badge.alone, badge.example);
+
+  const render = prop('children', { type: typeFacts({ kinds: ['callable'] }) });
+  const grid = byName([widget('Grid', [render])], 'Grid');
+  assert.equal(grid.example?.code, '<Grid />');
+  assert.equal(grid.opening, null);
+
+  const data = prop('data', { optional: false, type: typeFacts({ kinds: ['object'] }) });
+  const form = byName([widget('Form', [data, children])], 'Form');
+  assert.equal(form.example, null);
+  assert.equal(form.opening, null);
+  assert.equal(form.alone, null);
+  assert.equal(form.bare, null);
+});
+
+const deprecated = [{ name: 'deprecated', text: 'Use the other one.' }];
+
+test("a deprecated part is left out of its parent's whole and keeps its own example", () => {
+  const kit = describeAll([
+    widget('Card', [children], {
+      members: [widget('Section', [children]), widget('Old', [children], { tags: deprecated })],
+    }),
+  ]);
+  const card = kit.components.find((c) => c.name === 'Card');
+  assert.deepEqual(card?.parts, ['CardSection', 'CardOld']);
+  assert.equal(card?.example?.code, '<Card><CardSection>Card section</CardSection></Card>');
+  assert.deepEqual(card?.example?.imports, ['Card', 'CardSection']);
+  const old = kit.components.find((c) => c.name === 'CardOld');
+  assert.equal(old?.deprecated, true);
+  assert.equal(old?.example?.code, '<CardOld>Card old</CardOld>');
+  assert.ok(!old?.open.includes('example'));
+});
+
+test('a parent whose children is deprecated nests no part and writes no words', () => {
+  const stale = prop('children', { type: NODE, tags: deprecated });
+  const kit = describeAll([
+    widget('Deck', [stale], {
+      members: [widget('Card', [children], { tags: deprecated })],
+    }),
+  ]);
+  const deck = kit.components.find((c) => c.name === 'Deck');
+  assert.equal(deck?.example?.code, '<Deck />');
+  assert.deepEqual(deck?.example?.imports, ['Deck']);
+  assert.equal(deck?.opening, null);
+  assert.equal(deck?.bare, null);
+  // Its part is shown in no whole: a deprecated component keeps its own example.
+  const card = kit.components.find((c) => c.name === 'DeckCard');
+  assert.equal(card?.example?.code, '<DeckCard>Deck card</DeckCard>');
+});
+
+test('a deprecated component keeps its own example', () => {
+  const old = byName([widget('Old', [children], { tags: deprecated })], 'Old');
+  assert.equal(old.deprecated, true);
+  assert.equal(old.example?.code, '<Old>Old</Old>');
 });

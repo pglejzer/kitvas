@@ -147,3 +147,53 @@ export declare function Splitter(props: { id: HandleId; label?: string }): React
 
 /** A styled root the package declares in its types and never exports at run time. */
 export declare const GhostRoot: React.FunctionComponent<{ children?: React.ReactNode }>;
+
+/** The colours a paint provider hands down. */
+export interface PaintPalette {
+  ink: string;
+  ground: string;
+}
+
+/** A provider of the page whose required palette a value export of its type fills. */
+export declare function PaintProvider(props: {
+  palette: PaintPalette;
+  children?: React.ReactNode;
+}): React.ReactElement;
+
+/** The package's own palette. */
+export declare const basePalette: PaintPalette;
+
+/** A measure no export of the package holds. */
+export interface Unit {
+  step: number;
+}
+
+/** A provider whose required unit nothing fills. */
+export declare function RulerProvider(props: {
+  unit: Unit;
+  children?: React.ReactNode;
+}): React.ReactElement;
+
+/** A sheet and a group of sheets, both drawn alone. */
+export declare function Sheet(props: { children?: React.ReactNode }): React.ReactElement;
+export declare function SheetGroup(props: { children?: React.ReactNode }): React.ReactElement;
+
+/** A family of flat exports around a root. */
+export declare function FoldRoot(props: { children?: React.ReactNode }): React.ReactElement;
+export declare function FoldItem(props: {
+  value: string;
+  children?: React.ReactNode;
+}): React.ReactElement;
+export declare function FoldItemTrigger(props: { children?: React.ReactNode }): React.ReactElement;
+
+export interface DeckProps {
+  /** @deprecated Use `cards`. */
+  children?: React.ReactNode;
+  cards?: string[];
+}
+
+/** A deck whose children are deprecated, with a deprecated part. */
+export declare const Deck: React.FunctionComponent<DeckProps> & {
+  /** @deprecated Use `cards`. */
+  Card: React.FunctionComponent<{ children?: React.ReactNode }>;
+};

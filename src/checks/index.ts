@@ -5,6 +5,7 @@ export * from './app/browser-checks.ts';
 export * from './app/craft-rough.ts';
 export * from './app/craft-svg.ts';
 export * from './app/crop-kit.ts';
+export * from './app/draw/draw-examples.ts';
 export * from './app/kit-exports.ts';
 export * from './app/kit-previews.ts';
 export * from './app/match-page.ts';

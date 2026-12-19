@@ -4,7 +4,7 @@
 // the compiler cannot parse is kept as it is.
 
 import { dirname, extname, posix } from 'node:path';
-import { readProjectResolve } from '../../shared/index.ts';
+import { readProjectResolve, TAILWIND_SHEET } from '../../shared/index.ts';
 import { decoratorStyles, rebaseUrls, styleBlocks } from '../domain/style-blocks.ts';
 import type {
   ProjectStyleResult,
@@ -24,9 +24,6 @@ const SYNTAX_OF_LANG: Record<string, StyleSyntax> = {
   scss: 'scss',
   sass: 'indented',
 };
-
-/** A style file Tailwind builds: v3 `@tailwind base;`, v4 `@import "tailwindcss";`. */
-const TAILWIND_SHEET = /@tailwind\b|@import\s+(["'])tailwindcss\1/;
 
 /** The compiler's first message with its place. */
 function describe(cause: unknown, file: string): string {

@@ -24,6 +24,8 @@ export type TypeFacts = {
   generic: boolean;
   /** `any`, `unknown`, or a TypeScript enum member (JSX takes no string for it), or a JavaScript prop nothing declares: nothing the kit can say. */
   unknown: boolean;
+  /** The key of the type's own declaration (its alias's symbol, else its symbol), equal wherever that type is used; '' for a primitive, a literal, an anonymous type or a union. */
+  named: string;
 };
 
 export type DocTag = { name: string; text: string };
@@ -60,6 +62,8 @@ export type ExportFacts = {
   members: ExportFacts[];
   doc: string;
   tags: DocTag[];
+  /** The `named` key of the export's own type, for an export that is no component; '' for a component. */
+  valueType: string;
 };
 
 export type TypeRequest = {

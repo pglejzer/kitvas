@@ -195,6 +195,17 @@ function sampleOf(reading: Reading, template: TsType): string {
     .join('');
 }
 
+/**
+ * The key of a type its alias or a declaration of its own names: its id, so one generic declaration
+ * keyed with other arguments, or a class against its instances, differs. '' for a primitive, a
+ * literal, a union and an anonymous type (its symbol's name is the checker's own, `__type`).
+ */
+export function namedKey(type: TsType): string {
+  const name = (type.getAliasSymbol() ?? type.getSymbol())?.name;
+  if (name === undefined || name.startsWith('__') || type.isUnionType()) return '';
+  return String(type.id);
+}
+
 export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const known = reading.types.get(raw.id);
   if (known !== undefined) return known;
@@ -233,6 +244,7 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     unknown:
       ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
       parts.some((part) => (part.flags & ts.TypeFlags.EnumLiteral) !== 0),
+    named: namedKey(held),
     ...(template === undefined ? {} : { sample: sampleOf(reading, template) }),
   };
   reading.types.set(raw.id, facts);
