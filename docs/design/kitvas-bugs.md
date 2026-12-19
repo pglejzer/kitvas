@@ -1,18 +1,12 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-17):** 11 open · 77 fixed in code, to confirm in the lab · 8 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-19):** 15 open · 78 fixed in code, to confirm in the lab · 8 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-346); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-352); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
-
-### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
-
-- Seen while learning `github-primer` (`@primer/react` 38.47.0, 2026-11-30). Primer's parts exist only as properties of their parent: `ActionList.Item`, `ActionList.LeadingVisual`, `PageLayout.Pane`, `Dialog.Header`, `NavList.Item`, `UnderlineNav.Item`, `Timeline.Item`, `TreeView.Item` and about 100 more (the package's own `generated/components.json` lists them as `subcomponents`). Nothing exports them flat. kit.json names (`component.name`, `parts`, `example.imports`) must match `^[A-Z][A-Za-z0-9]*$` and be exports, so a part cannot be a component of the kit. The JSX runtime knows kit components by the export values on `__KITVAS_KIT__`, so a draft's `<ActionList.Item>` renders, but it is never recorded. The `ds` rules then never hold its props to anything, and the editor has no props panel and no Insert entry for it. Radix Themes (`Dialog.Root`) and Ark-style namespaces have the same shape; Chakra 3 escapes only because it also exports flat names.
-- Wanted: a component entry for a member, such as `{ "name": "ActionListItem", "import": { "from": "@primer/react", "name": "ActionList", "member": "Item" } }`, written into the generated entry as `export const ActionListItem = ActionList.Item`, so that drafts write `<ActionList.Item>` or the flat name and both are recorded; the schema's `parts` and `imports` then name it.
-- Code: `src/kit/domain/contract.ts` (`import`), the generated entry (`syncGeneratedEntry`), `client/jsx/jsx-dev-runtime.ts` (`kitName`), `reference/kit.schema.json`, `reference/learn.md` (L13).
 
 ### KB-068 · The rules for written kits disagree with the schema, and leave a family across files unclear
 
@@ -159,9 +153,53 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
 - **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
 
+### KB-347 · A required prop whose value a function of the same package makes is left empty in the compiled example (open)
+
+- **Seen:** 2026-12-19, plan 53, `kit compile` then `kit verify` of Chakra in the lab. About 90 examples stay open, in the Combobox, Select, Listbox, Command and Tree families and six Toast parts. A `collection` is what `createListCollection({ items })` returns, and a `toaster` is what `createToaster` returns.
+- **Cause:** the trial binds a required prop to a value the same module exports, for providers, but not to what a function of the package returns.
+- **Wanted:** a universal rule that calls such a function, for the kind of prop and never for one package's names.
+
+### KB-348 · A component the package deprecates only at run time is not marked in the kit (open)
+
+- **Seen:** 2026-12-19, plan 53, Ant Design in the lab: BackTop, ButtonGroup, DatePickerQuarterPicker, DropdownButton, List, StatisticCountdown, Menu (its `children` deprecated, and with it MenuItem, MenuSubMenu, MenuDivider, MenuItemGroup) and TreeTreeNode. The package warns when they draw, and its types say nothing.
+- **Cause:** the front end drops a deprecated part from its parent's example only when the types say so.
+- **Wanted:** the trial marks such a component `deprecated` in the kit when the run-time warning names it. An idea, not tried.
+
+### KB-349 · A holder named for its items is not found by the name family (open)
+
+- **Seen:** 2026-12-19, plan 53. The family by prefix makes shadcn/ui's `ResizablePanelGroup` a child of `ResizablePanel`, when it is the holder of `ResizablePanel` and `ResizableHandle`. MUI's Tabs hold Tab ("RovingTabIndexContext is missing").
+- **Cause:** the name family reads a longer name with the same prefix as a child. A holder named `<X>Group` or `<X>s` holds `<X>`.
+- **Wanted:** a universal rule for such a name, so the holder is the root and the items sit in it.
+
+### KB-350 · The step that keeps a provider for the page's font judges it on the first page only (open)
+
+- **Seen:** 2026-12-19, plan 53. MUI kept `CssVarsProvider` and GitHub Primer kept `ThemeProvider` for the font, and the system page sheet was written anyway.
+- **Cause:** the step in `src/kit/app/compile-trial.ts` (lines 140 to 150) judges the font on the first page alone.
+- **Wanted:** drop the step, since the page sheet already gives the font.
+
+### KB-351 · Single examples of eight React kits still do not draw, cause not read yet (open)
+
+- **Seen:** 2026-12-19, plan 53, the lab's eight React kits after `kit compile`.
+  - MUI: Accordion ("Cannot read properties of undefined (reading 'id')"), Autocomplete ("Unable to find the input element"), StepContent ("only designed for use with the vertical stepper").
+  - Mantine: TooltipFloating, ComboboxDropdownTarget, ComboboxPopoverTarget, ToolbarToggleItem, ColorSchemeScript (a script that draws nothing), TableDataRenderer ("text nodes cannot be a child of <table>").
+  - GitHub Primer: Tooltip, UnderlineNav, TableRowSelection ("<div> cannot be a child of <table>").
+  - IBM Carbon: DatePicker, Tooltip, CoachmarkContentHeader ("renderIcon … without … iconDescription").
+  - Microsoft Fluent: Carousel, MessageBarGroup ("Invalid child element").
+  - shadcn/ui: ChartTooltipContent, MenubarSubTrigger, MenubarSubContent, MessageScroller and its four parts, ScrollBar, ToggleGroupItem.
+- **Cause:** not read yet.
+- **Wanted:** read each cause; the ones that share one become their own entry.
+
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
+
+- Seen: while learning `github-primer` (`@primer/react` 38.47.0, 2026-11-30). Primer's parts exist only as properties of their parent: `ActionList.Item`, `ActionList.LeadingVisual`, `PageLayout.Pane`, `Dialog.Header`, `NavList.Item`, `UnderlineNav.Item`, `Timeline.Item`, `TreeView.Item` and about 100 more. Nothing exports them flat, and kit.json names must be exports, so a part could not be a component of the kit. The `ds` rules never held its props to anything, and the editor had no props panel and no Insert entry for it. Radix Themes (`Dialog.Root`) and Ark-style namespaces have the same shape.
+- **Cause:** a component's `import` named only an export, never a member of one.
+- **Fix:** a component's `import` takes `{ from, name, member }` (`src/kit/domain/contract.ts:92-97`; `reference/kit.schema.json` regenerated). The generated entry imports the parent once and writes the part after the flat exports as `export const <Name> = <Parent>$.<member>;` (`src/kit/domain/generated-entry.ts:60-104`). The `imports` step of `kit verify` reads the member off its parent (`importedName` and the probe's `K<i>.<member>` in `src/checks/app/verify/imports.ts`). The React compiler writes every static member of an exported component that is itself a component as a kit component named `<Parent><Member>` with that import (`src/compile/domain/front/react/describe.ts`). The JSX runtime names a kit component by its export first (`client/jsx/jsx-dev-runtime.ts:52-63`: the part found on an export gets `Parent.Member`, then line 63 renames any value that is also an export to the export's name), so a draft's `<ActionList.Item>` is recorded as `ActionListItem`.
+- **Closed:** by `test/kit/contract.test.ts` ("a component may be a static member of an export", "a member import needs a name and no default, and both are identifiers", "a helper has no member import"), `test/kit/generated-entry.test.ts` ("a static member is one import of its parent and one constant of its own"), `test/checks/verify/imports.test.ts` ("a member component imports its parent and reads the member", "a missing parent of a member is reported by its own name") and `test/compile/front/react/describe.test.ts` ("parts, by static members: a member pointing at a flat component is that component; another is Parent+Member", "parts: a member whose kit name another export holds is skipped with its reason, never a second name"). Measured in the lab on 2026-12-18: the compiled `github-primer` kit holds `ActionListItem` and the other member parts, and `kit verify` passes schema, imports and types on it.
+- Confirm: in kitvas-lab, compile `github-primer` (`kit compile`), then make a draft that writes `<ActionList.Item>`; it is recorded as `ActionListItem` and its props are checked by the `ds` rules.
 
 ### KB-312 · An element longer than 20 000 characters could not be carried
 

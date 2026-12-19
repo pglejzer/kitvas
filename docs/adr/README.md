@@ -161,3 +161,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
 | [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted |
 | [0156](0156-a-showpiece-is-a-mode-a-file-turns-on.md) | A showpiece is a mode a file turns on | 2026-12-17 | accepted |
+| [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted |

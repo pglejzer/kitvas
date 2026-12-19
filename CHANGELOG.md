@@ -9,8 +9,14 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kits, React:** A kit learned from an npm package of React components, or from a folder of your own React components, can now be written by `kit compile`, with no agent and no tokens spent. It writes every component with its props, their values and defaults, the parts a component holds, such as a card's footer, the props all components share, the helpers and an example of each component. A kit takes about 15 to 25 seconds to write, and the largest one tested, about 800 components, took about 1.5 minutes. Before, the learner agent wrote such kits and spent tokens on every one.
 - **Kits, JavaScript:** The same works for React components written in plain JavaScript, in a package with no type files or in a folder of `.js` and `.jsx` files. kitvas reads the props and defaults the components declare, also when a component is wrapped or the package is built for older tools. A prop that nothing declares is left for the learner to fill.
 - **Kits, open places:** When a prop can take anything or has no declaration, kitvas names it, so the learner fills only those places. A component the package lists but does not actually offer is skipped. Extras that your project adds to a package, such as more button variants in your theme file, are read too.
+- **Kits, examples:** `kit compile` now opens a browser and tries every example of a React kit, and keeps the version that draws. A component that needs its kit's provider, or that must sit inside its parent, such as a table cell in a table row, now draws as it does in the package. Across eight kits measured, examples with render errors went from 1190 to 141. Compiling takes longer: 61 to 499 seconds a kit.
+- **Kits, your app's root:** When your project starts its app in one file, kitvas reads it. The kit takes the providers around your app, the package styles it loads and, for a source styled with your Tailwind, the Tailwind file. A kit you learn from your own components then looks as it does in your app.
+- **Kits, page font:** A kit whose examples draw with no font and no page base now gets a page sheet with the system's fonts, so the examples no longer fall back to the browser's serif.
+- **Kits, no browser:** When there is no browser to open, `kit compile` still writes the kit and says it skipped the trial.
 
 ### Changed
+
+- **Kits, verify:** A class name that a package lists but its drawn components never show is now taken out of that component's styling, so `kit verify` no longer reports it as an error. A hidden part of a closed accordion is no longer reported either.
 
 - **Kits, project extensions:** A file of your project that adds to a package, such as extra theme variants, now counts in every check kitvas runs, in a draft's check and in `kit verify`. Before, `kit verify` refused the values such a file adds.
 
