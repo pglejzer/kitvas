@@ -106,6 +106,11 @@ export function consoleText(text: string): string {
     .trim();
 }
 
+/** A console line that says something is deprecated: a notice, never a failure of the page. */
+export function isDeprecation(text: string): boolean {
+  return /\bis deprecated\b/i.test(text);
+}
+
 /**
  * A console message the way the browser writes it from its first argument and the rest: `%s`, `%d`,
  * `%i`, `%f`, `%o` and `%O` take the next argument, `%c` takes one and writes nothing, and what no

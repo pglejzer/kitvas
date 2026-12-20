@@ -6,6 +6,7 @@ import {
   buildPath,
   consoleText,
   formatConsole,
+  isDeprecation,
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
@@ -225,4 +226,11 @@ test('a message with no arguments, or fewer than its placeholders, is left as wr
 test('the console text keeps no stack lines after the arguments are filled in', () => {
   const filled = formatConsole('%s\n    at Select (file:///w/build/js/index.js:1:1)', ['Boom']);
   assert.equal(consoleText(filled), 'Boom');
+});
+
+test('a console line that says something is deprecated is a deprecation, any other is not', () => {
+  assert.equal(isDeprecation('Warning: Old is deprecated.'), true);
+  assert.equal(isDeprecation('`<Group.Item />` IS DEPRECATED and will go'), true);
+  assert.equal(isDeprecation('ReferenceError: value is not defined'), false);
+  assert.equal(isDeprecation('Use of deprecatedThing is unsafe'), false);
 });

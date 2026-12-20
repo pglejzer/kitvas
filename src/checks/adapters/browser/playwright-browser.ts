@@ -32,9 +32,10 @@ import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
 import { playScenes } from '../scenes/playwright-scenes.ts';
 import { consoleLine } from './console-line.ts';
-import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
+import { answerFromDisk, buildOf, onMissing, openPage, serveFrom } from './disk-pages.ts';
 import { keepPages } from './kept-pages.ts';
 import { BROWSER_ARGS } from './launch-args.ts';
+import { PAGE_HOST, startPageServer } from './page-server.ts';
 import { inspectPage } from './playwright-inspect.ts';
 import { prepare } from './prepare.ts';
 import { finishEntrances, loadLazy, settle } from './settle.ts';
@@ -357,15 +358,22 @@ export function createPlaywrightBrowser({
           // The studio's browser is gone: start one of our own.
         }
       }
+      // A browser of our own reaches the page address at the page server, by a host rule.
+      const server = await startPageServer();
+      const pages = `--host-resolver-rules=MAP ${PAGE_HOST} 127.0.0.1:${server.port}`;
       for (const { name, channel } of CANDIDATES) {
         try {
-          const options = { headless: true, args: [...BROWSER_ARGS] };
+          const options = { headless: true, args: [...BROWSER_ARGS, pages] };
           const browser = await chromium.launch(channel ? { ...options, channel } : options);
+          serveFrom(browser, server);
+          // The server ends with the browser, however the browser ends.
+          browser.once('disconnected', () => server.close());
           return createSession(name, browser, axeSource);
         } catch {
           // Not installed here: try the next one.
         }
       }
+      await server.close();
       throw new KitvasError('BROWSER_MISSING', { dir: browsersDir });
     },
   };

@@ -66,6 +66,14 @@ export type Inspect = {
    * probe on (`CLASS_PROBE` in its address), which gives each kit component its id as a class.
    */
   classes?: string[];
+  /**
+   * The name of the build the page shows. Given, the example of `search` is drawn in a page of this
+   * build kept loaded, through the page's `__KITVAS_DRAW__`, not by opening the address afresh; a
+   * kept page that last loaded a build of another name loads again. The report is read the same way,
+   * and `base` is not read and keeps its default. Only `kit compile`'s trial asks for it, and takes
+   * only a `failed` answer as final: a page warned once may stay quiet on the next example.
+   */
+  warm?: string;
 };
 
 export type InspectReport = {
@@ -81,6 +89,15 @@ export type InspectReport = {
   drawn: string[];
   /** Each element id on the page to the lower-case tag of its first element. */
   tags: Record<string, string>;
+  /** Each element id on the page to the distinct lower-case tags inside its elements, sorted. */
+  inner: Record<string, string[]>;
+  /**
+   * React's contexts on a catalog page (`client/frame/page/react/contexts.ts`), each by its id: its
+   * creation order in the page, the same on every page of one catalog. `missing`: the contexts read
+   * with no provider above, in read order. `provides`: each kit name to the contexts whose
+   * provider stands nearest under that kit component in the drawn tree. Empty on any other page.
+   */
+  contexts: { missing: number[]; provides: Record<string, number[]> };
   /** Of `Inspect.classes`, those some element of the page has as a class. */
   classes: string[];
   /** Computed value of each asked variable, trimmed; `''` when it has none. */

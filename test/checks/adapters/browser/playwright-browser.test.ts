@@ -257,6 +257,41 @@ test('each element id on the page gives the lower-case tag of its first element'
   });
 });
 
+test('each element id on the page gives the distinct tags inside its elements, sorted; a page with no React reads no contexts', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const look = session?.inspect?.bind(session);
+  if (look === undefined) return t.skip(NO_BROWSER);
+  const page = join(tempDir('kitvas-inspect-'), 'inner.html');
+  writeFileSync(
+    page,
+    [
+      '<!doctype html><html><body><div id="root">',
+      '<div data-ks="Sheet.1:Sheet"><table><tbody><tr><td>One</td></tr></tbody></table></div>',
+      '<p data-ks="Sheet.1:SheetNote">Note</p>',
+      '<ul data-ks="Sheet.1:SheetList"><li><b>One</b></li></ul>',
+      '<ul data-ks="Sheet.1:SheetList"><li><i>Two</i></li></ul>',
+      '</div></body></html>',
+    ].join('\n'),
+  );
+  const report = await look({
+    page,
+    search: '?example=Sheet.1',
+    width: 1280,
+    height: 800,
+    vars: [],
+    fonts: [],
+  });
+  assert.deepEqual(report.inner, {
+    'Sheet.1:Sheet': ['table', 'tbody', 'td', 'tr'],
+    // Text alone holds no tag.
+    'Sheet.1:SheetNote': [],
+    // Two elements of one id: what is inside either.
+    'Sheet.1:SheetList': ['b', 'i', 'li'],
+  });
+  assert.deepEqual(report.contexts, { missing: [], provides: {} });
+});
+
 test('an element id on the page is drawn only on an element with a box: a hidden one is a mark and not drawn', {
   timeout: TEST_MS,
 }, async (t) => {
