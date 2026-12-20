@@ -2,7 +2,7 @@
 // the members of TypeScript's unstable sync API it calls, typed here, and the rules that turn a
 // checker's types into the plain facts of `src/compile`.
 
-import type { DocTag, PropFacts, TypeFacts } from '../../compile/index.ts';
+import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../compile/index.ts';
 import type { JsNode, JsReading } from './js-props.ts';
 
 type TypeKind = TypeFacts['kinds'][number];
@@ -39,7 +39,11 @@ export type TsType = {
   isTypeParameter(): boolean;
 };
 
-export type TsSignature = { readonly id: number; readonly typeParameters?: readonly number[] };
+export type TsSignature = {
+  readonly id: number;
+  readonly typeParameters?: readonly number[];
+  getParameters(): readonly TsSymbol[];
+};
 
 export type TsChecker = {
   getSymbolAtPosition(file: string, positions: readonly number[]): (TsSymbol | undefined)[];
@@ -95,15 +99,25 @@ export const REACT_VALUES = [
   'plainComponent',
 ] as const;
 
+type Declared = Pick<PropFacts, 'declaredBy' | 'doc' | 'tags'>;
+
 export type Reading = {
   checker: TsChecker;
   ts: SyncModule;
   react: Record<(typeof REACT_VALUES)[number], TsType>;
   string: TsType;
+  /** The type of an empty object literal. */
+  empty: TsType;
+  /** An array that holds nothing: `never[]`. */
+  none: TsType;
   /** React's types folder, lower case with a closing slash: the checker's paths are canonical. */
   reactDir: string;
+  /** The folder of TypeScript's own lib files, as `reactDir`. */
+  libDir: string;
   types: Map<number, TypeFacts>;
   props: Map<number, PropFacts>;
+  /** What a prop's declarations say, by `path:index` of each: one prop reaches us as many symbols. */
+  declared: Map<string, Declared>;
   js: JsReading;
 };
 
@@ -206,6 +220,28 @@ export function namedKey(type: TsType): string {
   return String(type.id);
 }
 
+/**
+ * The key of the declaration `namedKey` keys, whatever its type arguments: its alias's or its
+ * symbol's id. '' where `namedKey` is '', and for a declaration only TypeScript's lib or React's
+ * types hold, so a function returning a date binds to no date prop.
+ */
+export function familyKey(reading: Reading, type: TsType): string {
+  const symbol = type.getAliasSymbol() ?? type.getSymbol();
+  if (symbol === undefined || namedKey(type) === '') return '';
+  const outside = symbol.declarations.every((handle) => {
+    const path = handle.path.toLowerCase();
+    return path.startsWith(reading.libDir) || path.startsWith(reading.reactDir);
+  });
+  return outside ? '' : String(symbol.id);
+}
+
+/** An object with a required member that the empty array is assignable to (an iterable). */
+const takesArray = ({ checker, ts, none }: Reading, part: TsType): boolean =>
+  checker.isTypeAssignableTo(none, part) &&
+  checker
+    .getPropertiesOfType(part)
+    .some((member) => (member.flags & ts.SymbolFlags.Optional) === 0);
+
 export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const known = reading.types.get(raw.id);
   if (known !== undefined) return known;
@@ -226,7 +262,10 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const kinds = new Set(
     parts
       .filter((part) => !isLiteral(part) && !offState(part) && !holdsNone(reading, part))
-      .map((part) => kindOf(reading, part)),
+      .flatMap((part): TypeKind[] => {
+        const kind = kindOf(reading, part);
+        return kind === 'object' && takesArray(reading, part) ? ['array', kind] : [kind];
+      }),
   );
   const template = parts.find((part) => (part.flags & ts.TypeFlags.TemplateLiteral) !== 0);
   const facts: TypeFacts = {
@@ -245,6 +284,8 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
       ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 ||
       parts.some((part) => (part.flags & ts.TypeFlags.EnumLiteral) !== 0),
     named: namedKey(held),
+    family: familyKey(reading, held),
+    takesEmpty: checker.isTypeAssignableTo(reading.empty, held),
     ...(template === undefined ? {} : { sample: sampleOf(reading, template) }),
   };
   reading.types.set(raw.id, facts);
@@ -287,9 +328,19 @@ function declaredBy(reading: Reading, symbol: TsSymbol): string[] {
 function propFacts(reading: Reading, symbol: TsSymbol, type: TsType): PropFacts {
   const known = reading.props.get(symbol.id);
   if (known !== undefined) return known;
-  const { checker, ts } = reading;
+  const { ts } = reading;
   const declarations = symbol.declarations;
   const first = declarations[0];
+  const key = declarations.map((handle) => `${handle.path}:${handle.index}`).join(' ');
+  let declared = reading.declared.get(key);
+  if (declared === undefined) {
+    declared = {
+      declaredBy: declaredBy(reading, symbol),
+      doc: reading.checker.getDocumentationCommentOfSymbol(symbol),
+      tags: tagsOf(reading.checker, symbol),
+    };
+    if (declarations.length > 0) reading.declared.set(key, declared);
+  }
   const facts: PropFacts = {
     name: symbol.name,
     optional: (symbol.flags & ts.SymbolFlags.Optional) !== 0,
@@ -297,10 +348,10 @@ function propFacts(reading: Reading, symbol: TsSymbol, type: TsType): PropFacts 
     fromReact:
       declarations.length > 0 &&
       declarations.every((handle) => handle.path.toLowerCase().startsWith(reading.reactDir)),
-    declaredBy: declaredBy(reading, symbol),
+    declaredBy: declared.declaredBy,
     declaration: first === undefined ? '' : `${first.path}:${first.index}`,
-    doc: checker.getDocumentationCommentOfSymbol(symbol),
-    tags: tagsOf(checker, symbol),
+    doc: declared.doc,
+    tags: declared.tags,
   };
   reading.props.set(symbol.id, facts);
   return facts;
@@ -390,4 +441,29 @@ export function propsOf(reading: Reading, signature: TsSignature): PropFacts[] {
     }
   }
   return merged;
+}
+
+/**
+ * What a function that makes a family takes: the props of its first parameter where that is a
+ * required plain object (kinds `object` alone), else that parameter, passed whole. A parameter
+ * marked optional, given a default or a rest is optional: the call may leave it out.
+ */
+export function takenBy(
+  reading: Reading,
+  signature: TsSignature,
+): Pick<ExportFacts, 'params' | 'argument'> {
+  const [first] = signature.getParameters();
+  const type = reading.checker.getParameterType(signature, 0);
+  if (first === undefined || type === undefined) return { params: [], argument: null };
+  const node = first.declarations[0]?.resolve();
+  const optional =
+    node?.questionToken !== undefined ||
+    node?.initializer !== undefined ||
+    node?.dotDotDotToken !== undefined;
+  const facts = propFacts(reading, first, type);
+  const { kinds } = facts.type;
+  if (!optional && kinds.length === 1 && kinds[0] === 'object') {
+    return { params: propsOf(reading, signature), argument: null };
+  }
+  return { params: [], argument: { ...facts, optional } };
 }

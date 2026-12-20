@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Described, DescribedComponent, DescribedProp } from '../../../src/compile/index.ts';
 import { createKitCompiler } from '../../../src/kit/adapters/kit-compiler.ts';
+import { createTypeReader } from '../../../src/kit/adapters/type-reader.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
@@ -65,6 +66,15 @@ test('a folder of JavaScript modules: its components, its hook, a constant skipp
   assert.deepEqual(described.skipped, [{ name: 'SIZES', why: 'not a component' }]);
   assert.deepEqual(described.missing, []);
   assert.deepEqual(component(described, 'Tag').import, { from: 'src/jsx-ui/Tag', name: 'Tag' });
+});
+
+test("a script module's function makes nothing: the checker types its values loosely", async () => {
+  const read = await createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined)({
+    kind: 'repo',
+    modules: ['src/jsx-ui/helpers.js'],
+  });
+  const toggle = read.exports.find((one) => one.name === 'useToggle');
+  assert.deepEqual([toggle?.makes, toggle?.params, toggle?.argument], ['', [], null]);
 });
 
 test('propTypes first, in their order, then a name the function reads with its default', async () => {

@@ -64,11 +64,13 @@ test('export kinds: components, a context, hooks, others, and a value exported t
     {
       name: 'useThing',
       import: { from: 'fixture-ui', name: 'useThing' },
+      kind: 'hook',
       description: 'Reads the thing.',
     },
     {
       name: 'useOther',
       import: { from: 'fixture-ui', name: 'useOther' },
+      kind: 'hook',
       description: 'use other',
     },
   ]);
@@ -78,6 +80,58 @@ test('export kinds: components, a context, hooks, others, and a value exported t
     { name: 'lowerThing', why: 'not a component' },
     { name: 'Action', why: 'same as Button' },
   ]);
+});
+
+test('helpers: a maker an example uses is a function helper after the hooks; one no example uses is none', () => {
+  const bag = prop('bag', {
+    optional: false,
+    type: typeFacts({ kinds: ['object'], named: 'type:Bag', family: 'family:Bag' }),
+  });
+  const kit = describeAll([
+    exported('makeBag', { component: false, makes: 'family:Bag', doc: 'Makes a bag. Of items.' }),
+    exported('makeTray', { component: false, makes: 'family:Tray' }),
+    exported('useThing', { component: false }),
+    widget('Box', [bag]),
+  ]);
+  assert.deepEqual(kit.helpers, [
+    {
+      name: 'useThing',
+      import: { from: 'fixture-ui', name: 'useThing' },
+      kind: 'hook',
+      description: 'use thing',
+    },
+    {
+      name: 'makeBag',
+      import: { from: 'fixture-ui', name: 'makeBag' },
+      kind: 'function',
+      description: 'Makes a bag.',
+    },
+  ]);
+  // The maker it calls is no longer dropped; the one nothing calls still is.
+  assert.deepEqual(kit.skipped, [{ name: 'makeTray', why: 'not a component' }]);
+
+  // A repo maker is imported by its project path, as a component is.
+  const handle = prop('handle', {
+    optional: false,
+    type: typeFacts({ kinds: ['object'], named: 'type:Handle', family: 'family:Handle' }),
+  });
+  const module = 'src/ui/panel.tsx';
+  const repo = describeReact(
+    readOf([
+      widget('Panel', [handle], { module }),
+      exported('makeHandle', { component: false, makes: 'family:Handle', module }),
+    ]),
+    REPO_SOURCE,
+  );
+  assert.deepEqual(repo.helpers, [
+    {
+      name: 'makeHandle',
+      import: { from: 'src/ui/panel', name: 'makeHandle' },
+      kind: 'function',
+      description: 'make handle',
+    },
+  ]);
+  assert.deepEqual(repo.components[0]?.example?.imports, ['Panel', 'makeHandle']);
 });
 
 test('import: an npm export keeps its module; a repo export is its project path without the extension', () => {

@@ -64,7 +64,13 @@ export type DescribedProvider = {
 export type Described = {
   source: { type: 'npm'; package: string; version: string } | { type: 'repo'; path: string };
   components: DescribedComponent[];
-  helpers: { name: string; import: { from: string; name: string }; description: string }[];
+  /** The hooks, then the functions an example calls to make a prop's value. */
+  helpers: {
+    name: string;
+    import: { from: string; name: string };
+    kind: 'hook' | 'function';
+    description: string;
+  }[];
   styleProps: string[];
   /** The style sheets the package's manifest exports at its root: the first only, or none. */
   styles: string[];

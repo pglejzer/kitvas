@@ -8,7 +8,7 @@ export type TypeKind = 'boolean' | 'number' | 'string' | 'array' | 'object' | 'c
 export type TypeFacts = {
   /** Its string literals, in the order TypeScript lists the union's members. */
   literals: string[];
-  /** The kind of every other branch, each once, sorted. `false` beside string literals with no `true` is the off state, as leaving the prop out, and is no branch. An intersection whose parts are all objects is `object`. A template literal is no plain string: `other`. */
+  /** The kind of every other branch, each once, sorted. `false` beside string literals with no `true` is the off state, as leaving the prop out, and is no branch. An intersection whose parts are all objects is `object`. An object with a required member that the empty array is assignable to (an iterable) is `array` too. A template literal is no plain string: `other`. */
   kinds: TypeKind[];
   /** What a callable returns: `node` or `element` when its first call signature's return passes that test, else the kinds every call signature returns, as `kinds` says them; `[]` for `void`, `any`, `unknown` and a type that is no callable. */
   returns: TypeKind[] | 'node' | 'element';
@@ -26,6 +26,10 @@ export type TypeFacts = {
   unknown: boolean;
   /** The key of the type's own declaration (its alias's symbol, else its symbol), equal wherever that type is used; '' for a primitive, a literal, an anonymous type or a union. */
   named: string;
+  /** The key of that declaration whatever its type arguments: equal for `Bag<string>` and `Bag<T>`; '' where `named` is, and for a declaration only TypeScript's lib or React's types hold. */
+  family: string;
+  /** An empty object literal is assignable to it. */
+  takesEmpty: boolean;
 };
 
 export type DocTag = { name: string; text: string };
@@ -64,6 +68,12 @@ export type ExportFacts = {
   tags: DocTag[];
   /** The `named` key of the export's own type, for an export that is no component; '' for a component. */
   valueType: string;
+  /** The `family` of what its first call signature returns, for an export that is no component; '' otherwise and in a script module. */
+  makes: string;
+  /** Where it `makes` a family: the props of that signature's first parameter when that is a required plain object (kinds `object` alone); [] otherwise. */
+  params: PropFacts[];
+  /** Where it `makes` a family: that first parameter itself when it is no required plain object, passed whole; optional when marked so, given a default or a rest. null otherwise. */
+  argument: PropFacts | null;
 };
 
 export type TypeRequest = {

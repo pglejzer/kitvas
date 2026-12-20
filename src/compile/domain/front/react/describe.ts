@@ -30,6 +30,15 @@ export function describeReact(
     source.type === 'repo' && /\.[jt]sx?$/.test(module)
       ? module.slice(0, module.lastIndexOf('.'))
       : module;
+  const helperOf = (
+    facts: ExportFacts,
+    kind: Described['helpers'][number]['kind'],
+  ): Described['helpers'][number] => ({
+    name: facts.name,
+    import: { from: from(facts.module), name: facts.name },
+    kind,
+    description: firstSentence(facts.doc) || inWords(facts.name),
+  });
 
   const flat: Entry[] = [];
   const byKey = new Map<string, Entry>();
@@ -40,8 +49,7 @@ export function describeReact(
     const earlier = byKey.get(facts.key);
     if (isContext(facts)) skipped.push({ name, why: 'context' });
     else if (isHook(facts)) {
-      const description = firstSentence(facts.doc) || inWords(name);
-      helpers.push({ name, import: { from: from(facts.module), name }, description });
+      helpers.push(helperOf(facts, 'hook'));
     } else if (!facts.component || LOWER_NAME.test(name)) {
       skipped.push({ name, why: 'not a component' });
     } else if (!KIT_NAME.test(name)) skipped.push({ name, why: 'not a kit name' });
@@ -92,7 +100,20 @@ export function describeReact(
   const styleProps = sharedStyleProps(entries.map((entry) => lastProps(entry.facts)));
   const described = entries.map((entry) => describeComponent(entry, styleProps));
   const propsOf = new Map(entries.map((entry) => [entry.name, lastProps(entry.facts)]));
-  const pieces = new Map(described.map((c) => [c.name, piecesOf(c, propsOf.get(c.name) ?? [])]));
+  // A required prop no kind fills is made by a function of its component's module, no hook.
+  const makers = read.exports.filter((facts) => facts.makes !== '' && !isHook(facts));
+  const makersOf = new Map(
+    entries.map((entry) => [
+      entry.name,
+      makers.filter((maker) => maker.module === entry.facts.module),
+    ]),
+  );
+  const pieces = new Map(
+    described.map((c) => [
+      c.name,
+      piecesOf(c, propsOf.get(c.name) ?? [], makersOf.get(c.name) ?? []),
+    ]),
+  );
   // A deprecated part is left out of its parent's whole, and keeps its own example.
   const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
   const shown = (c: DescribedComponent): string[] => c.parts.filter((p) => !deprecated.has(p));
@@ -105,6 +126,7 @@ export function describeReact(
         c,
         propsOf.get(c.name) ?? [],
         shown(c).flatMap((part) => pieces.get(part)?.alone ?? []),
+        makersOf.get(c.name) ?? [],
       ),
     ]),
   );
@@ -125,6 +147,13 @@ export function describeReact(
     };
   });
   const providers = providerCandidates(entries, read.exports);
+  // A maker an example or its piece calls is a helper the kit's entry exports, and no skip.
+  const used = new Set(
+    components.flatMap((c) => [...(c.example?.imports ?? []), ...(c.alone?.imports ?? [])]),
+  );
+  const calls = makers.filter((maker) => used.has(maker.name));
+  helpers.push(...calls.map((maker) => helperOf(maker, 'function')));
+  const kept = skipped.filter((one) => !calls.some((maker) => maker.name === one.name));
 
-  return { source, components, helpers, styleProps, skipped, providers };
+  return { source, components, helpers, styleProps, skipped: kept, providers };
 }

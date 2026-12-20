@@ -26,6 +26,7 @@ export type JsNode = {
   readonly importClause?: JsNode | undefined;
   readonly namedBindings?: JsNode | undefined;
   readonly dotDotDotToken?: JsNode | undefined;
+  readonly questionToken?: JsNode | undefined;
   readonly declarationList?: JsNode | undefined;
   readonly arguments?: readonly JsNode[] | undefined;
   readonly parameters?: readonly JsNode[] | undefined;

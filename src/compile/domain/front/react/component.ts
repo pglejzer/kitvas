@@ -87,7 +87,8 @@ const NEVER_SHARED = ['children', 'ref', 'key', 'className', 'style'];
 /**
  * The own props more than half of the components take, each with one declaration and one type
  * wherever it is taken, never the props of NEVER_SHARED or a polymorphic prop: their names, sorted.
- * A type's `named` keys it within one reading only, so it is left out of the comparison.
+ * A type's `named` and `family` key it within one reading only, so they are left out of the
+ * comparison.
  */
 export function sharedStyleProps(all: PropFacts[][]): string[] {
   if (all.length < 2) return [];
@@ -95,7 +96,7 @@ export function sharedStyleProps(all: PropFacts[][]): string[] {
   for (const props of all) {
     for (const p of props) {
       if (p.fromReact || NEVER_SHARED.includes(p.name) || isPolymorphic(p)) continue;
-      const same = JSON.stringify([p.declaration, { ...p.type, named: '' }]);
+      const same = JSON.stringify([p.declaration, { ...p.type, named: '', family: '' }]);
       const before = seen.get(p.name);
       seen.set(p.name, {
         same: before?.same ?? same,

@@ -21,6 +21,8 @@ const NONE: TypeFacts = {
   generic: false,
   unknown: false,
   named: '',
+  family: '',
+  takesEmpty: false,
 };
 
 const OBJECT: Partial<TypeFacts> = { kinds: ['object'] };
@@ -57,6 +59,8 @@ function joined(all: TypeFacts[]): TypeFacts {
     generic: false,
     unknown: any('unknown'),
     named: '',
+    family: '',
+    takesEmpty: false,
   };
 }
 

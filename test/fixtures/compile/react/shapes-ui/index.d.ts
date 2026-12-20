@@ -192,6 +192,20 @@ export interface DeckProps {
   cards?: string[];
 }
 
+export interface BadgeBase {
+  /**
+   * The badge's text.
+   * @since 2
+   */
+  text?: string;
+  size?: 'sm' | 'lg';
+}
+
+export declare function BadgeDirect(props: BadgeBase): React.ReactElement;
+
+/** The same prop reached through a mapped type: a new symbol with the same declaration. */
+export declare function BadgeMapped(props: Partial<Omit<BadgeBase, 'size'>> & { dense?: boolean }): React.ReactElement;
+
 /** A deck whose children are deprecated, with a deprecated part. */
 export declare const Deck: React.FunctionComponent<DeckProps> & {
   /** @deprecated Use `cards`. */

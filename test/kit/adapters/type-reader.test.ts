@@ -203,6 +203,8 @@ const NONE: TypeFacts = {
   generic: false,
   unknown: false,
   named: '',
+  family: '',
+  takesEmpty: false,
 };
 
 /** The facts with their literals sorted: TypeScript lists a union's members in its own order. */
@@ -327,12 +329,15 @@ test('a prop the first branch requires has the facts of that branch, not of the 
   assert.equal(prop(lock, 'forward').optional, false);
 });
 
-test('an element joined with a string or a number holds no value and is no branch', async () => {
+test('an element joined with a string or a number is no branch; its array of elements takes the empty array', async () => {
   const read = await readShapes();
-  for (const name of ['Roster', 'RosterHandle']) {
+  for (const [name, kinds] of [
+    ['Roster', ['array', 'object']],
+    ['RosterHandle', ['object']],
+  ] as const) {
     const children = prop(exported(read, name), 'children');
     assert.equal(children.optional, false, name);
-    assert.deepEqual(children.type.kinds, ['object'], name);
+    assert.deepEqual(children.type.kinds, kinds, name);
   }
   // A string joined with the empty object is still a string.
   assert.deepEqual(prop(exported(await readNpm(), 'Button'), 'size').type.kinds, ['string']);
@@ -427,4 +432,135 @@ test('a deprecated children prop and a deprecated static member carry the tag', 
   assert.ok(prop(deck, 'children').tags.some((tag) => tag.name === 'deprecated'));
   const card = deck.members.find((member) => member.name === 'Card');
   assert.ok(card?.tags.some((tag) => tag.name === 'deprecated'));
+});
+
+test('one declared prop reached through different types has the same doc, tags and holder', async () => {
+  const read = await readShapes();
+  const direct = prop(exported(read, 'BadgeDirect'), 'text');
+  const mapped = prop(exported(read, 'BadgeMapped'), 'text');
+  assert.equal(direct.doc, "The badge's text.");
+  assert.ok(direct.tags.some((tag) => tag.name === 'since' && tag.text === '2'));
+  assert.deepEqual(direct.declaredBy, ['BadgeBase']);
+  assert.equal(mapped.doc, direct.doc);
+  assert.deepEqual(mapped.tags, direct.tags);
+  assert.deepEqual(mapped.declaredBy, direct.declaredBy);
+});
+
+/** A project with `maker-ui` installed: functions that make the values its components take. */
+const makerProject = tempDir('kitvas-types-');
+cpSync(join(FIXTURES, 'maker-ui'), join(makerProject, 'node_modules', 'maker-ui'), {
+  recursive: true,
+});
+
+let makerRead: Promise<ReadTypes> | undefined;
+const readMakers = (): Promise<ReadTypes> => {
+  makerRead ??= reader(makerProject, undefined)({ kind: 'npm', modules: ['maker-ui'] });
+  return makerRead;
+};
+
+test('a class and the function returning it share a family, whatever their type arguments', async () => {
+  const read = await readMakers();
+  const bag = prop(exported(read, 'Box'), 'bag');
+  const makeBag = exported(read, 'makeBag');
+  assert.notEqual(bag.type.family, '');
+  assert.equal(makeBag.makes, bag.type.family);
+  // Another argument is another `named` key, never another family.
+  const other = prop(exported(read, 'Plot'), 'bag');
+  assert.notEqual(other.type.named, bag.type.named);
+  assert.equal(other.type.family, bag.type.family);
+  // The maker's first parameter's props, read as a component's are.
+  assert.deepEqual(
+    makeBag.params.map((item) => [item.name, item.optional]),
+    [['items', false]],
+  );
+});
+
+test('an alias with a default type argument and the function returning it share a family', async () => {
+  const read = await readMakers();
+  const handle = prop(exported(read, 'Panel'), 'handle');
+  const makeHandle = exported(read, 'makeHandle');
+  assert.notEqual(handle.type.family, '');
+  assert.notEqual(handle.type.family, prop(exported(read, 'Box'), 'bag').type.family);
+  assert.equal(makeHandle.makes, handle.type.family);
+  const name = makeHandle.params.find((item) => item.name === 'name');
+  assert.deepEqual(name?.type.kinds, ['string']);
+});
+
+test("a type declared only in TypeScript's lib has no family, and its maker makes none", async () => {
+  const read = await readMakers();
+  const at = prop(exported(read, 'Plot'), 'at');
+  // `named` stays as it was: the date's own key.
+  assert.notEqual(at.type.named, '');
+  assert.equal(at.type.family, '');
+  assert.equal(exported(read, 'makeDate').makes, '');
+  assert.deepEqual(exported(read, 'makeDate').params, []);
+});
+
+test('a component makes nothing and has no params; a primitive and a node have no family', async () => {
+  const read = await readMakers();
+  const box = exported(read, 'Box');
+  assert.equal(box.makes, '');
+  assert.deepEqual(box.params, []);
+  assert.equal(prop(box, 'children').type.family, '');
+  assert.equal(prop(exported(read, 'Panel'), 'handle').type.takesEmpty, false);
+  const name = exported(read, 'makeHandle').params.find((item) => item.name === 'name');
+  assert.equal(name?.type.family, '');
+});
+
+test('an object every member of which is optional takes the empty object; a class instance does not', async () => {
+  const plot = exported(await readMakers(), 'Plot');
+  assert.equal(prop(plot, 'config').type.takesEmpty, true);
+  assert.equal(prop(plot, 'rows').type.takesEmpty, true);
+  assert.equal(prop(plot, 'bag').type.takesEmpty, false);
+  assert.equal(prop(plot, 'at').type.takesEmpty, false);
+});
+
+test('a type with a required member that the empty array is assignable to is an array too', async () => {
+  const read = await readMakers();
+  const items = exported(read, 'makeBag').params.find((item) => item.name === 'items');
+  assert.ok(items?.type.kinds.includes('array'), String(items?.type.kinds));
+  // With no required member every object takes it: no array. A class an array lacks: no array.
+  const plot = exported(read, 'Plot');
+  assert.deepEqual(prop(plot, 'config').type.kinds, ['object']);
+  assert.deepEqual(prop(plot, 'rows').type.kinds, ['object']);
+  assert.deepEqual(prop(plot, 'bag').type.kinds, ['object']);
+  assert.deepEqual(prop(exported(read, 'Panel'), 'handle').type.kinds, ['object']);
+});
+
+test("a maker whose first parameter is no plain object takes that parameter's value, never its members", async () => {
+  const read = await readMakers();
+  const makePaths = exported(read, 'makePaths');
+  assert.equal(makePaths.makes, prop(exported(read, 'Orchard'), 'grove').type.family);
+  assert.notEqual(makePaths.makes, '');
+  // An array's own members (`length`, its iterator) are no params.
+  assert.deepEqual(makePaths.params, []);
+  assert.equal(makePaths.argument?.name, 'paths');
+  assert.equal(makePaths.argument?.optional, false);
+  assert.deepEqual(makePaths.argument?.type.kinds, ['array']);
+
+  const makeLabel = exported(read, 'makeLabel');
+  assert.equal(makeLabel.makes, prop(exported(read, 'Tag'), 'label').type.family);
+  assert.deepEqual(makeLabel.params, []);
+  assert.deepEqual(makeLabel.argument?.type.kinds, ['string']);
+
+  // A rest parameter is optional: the call may leave it out.
+  const makeScheme = exported(read, 'makeScheme');
+  assert.equal(makeScheme.makes, prop(exported(read, 'Theme'), 'scheme').type.family);
+  assert.deepEqual(makeScheme.params, []);
+  assert.equal(makeScheme.argument?.optional, true);
+
+  // A plain object's members are the params, and no argument is passed whole.
+  assert.equal(exported(read, 'makeBag').argument, null);
+  assert.equal(exported(read, 'makeHandle').argument, null);
+  assert.equal(exported(read, 'Orchard').argument, null);
+});
+
+test('a function whose return has no family makes nothing and has no params', async () => {
+  const read = await readNpm();
+  // A string's apparent members are no params: a function that makes nothing has none.
+  for (const name of ['formatPrice', 'useTheme', 'Button']) {
+    assert.equal(exported(read, name).makes, '', name);
+    assert.deepEqual(exported(read, name).params, [], name);
+    assert.equal(exported(read, name).argument, null, name);
+  }
 });

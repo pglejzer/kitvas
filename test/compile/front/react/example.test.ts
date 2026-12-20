@@ -6,6 +6,7 @@ import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/re
 
 const NODE = typeFacts({ node: true, element: true, kinds: ['boolean', 'number', 'string'] });
 const TEXT = typeFacts({ kinds: ['string'] });
+const OBJECT = typeFacts({ kinds: ['object'] });
 const children = prop('children', { fromReact: true, declaredBy: ['DOMAttributes'], type: NODE });
 const placeholder = prop('placeholder', {
   fromReact: true,
@@ -340,4 +341,136 @@ test('a deprecated component keeps its own example', () => {
   const old = byName([widget('Old', [children], { tags: deprecated })], 'Old');
   assert.equal(old.deprecated, true);
   assert.equal(old.example?.code, '<Old>Old</Old>');
+});
+
+test('example: a required object that takes the empty object is written as one', () => {
+  const empty = typeFacts({ kinds: ['object'], takesEmpty: true });
+  const rows = byName([widget('Rows', [prop('data', { optional: false, type: empty })])], 'Rows');
+  assert.equal(rows.example?.code, '<Rows data={{}} />');
+  // A family a maker returns: the empty object still comes first, with no call.
+  const config = typeFacts({
+    kinds: ['object'],
+    takesEmpty: true,
+    named: 'type:9',
+    family: 'f:9',
+  });
+  const plot = byName(
+    [
+      widget('Plot', [prop('config', { optional: false, type: config })]),
+      maker('makeConfig', 'f:9', []),
+    ],
+    'Plot',
+  );
+  assert.equal(plot.example?.code, '<Plot config={{}} />');
+  assert.deepEqual(plot.example?.imports, ['Plot']);
+});
+
+/** A function export of the same module that makes values of `makes` from its first parameter. */
+function maker(
+  name: string,
+  makes: string,
+  params: PropFacts[],
+  partial: Partial<ExportFacts> = {},
+) {
+  return exported(name, { component: false, makes, params, ...partial });
+}
+
+const BAG = 'family:Bag';
+const HANDLE = 'family:Handle';
+/** A required prop of a named object type of this family, which takes no empty object. */
+const made = (name: string, family: string, optional = false) =>
+  prop(name, {
+    optional,
+    type: typeFacts({ kinds: ['object'], named: `type:${name}`, family }),
+  });
+const ITEMS = prop('items', { optional: false, type: typeFacts({ kinds: ['array', 'object'] }) });
+const SIZE = prop('size', { type: typeFacts({ kinds: ['number'] }) });
+/** Its optional `size` is left out of the call. */
+const makeBag = maker('makeBag', BAG, [ITEMS, SIZE]);
+
+test("example: a required prop no rule fills is made by its module's function that returns its family", () => {
+  const box = byName([widget('Box', [made('bag', BAG)]), makeBag], 'Box');
+  assert.equal(box.example?.code, '<Box bag={makeBag({ items: [] })} />');
+  assert.deepEqual(box.example?.imports, ['Box', 'makeBag']);
+  assert.ok(!box.open.includes('example'));
+
+  const makeHandle = maker('makeHandle', HANDLE, [prop('name', { optional: false, type: TEXT })]);
+  const panel = byName([makeHandle, widget('Panel', [made('handle', HANDLE)])], 'Panel');
+  assert.equal(panel.example?.code, '<Panel handle={makeHandle({ name: "name" })} />');
+  assert.deepEqual(panel.example?.imports, ['Panel', 'makeHandle']);
+});
+
+test('example: a maker with no required param is called with nothing', () => {
+  const makeStore = maker('makeStore', 'family:Store', [prop('size', { type: TEXT })]);
+  const shelf = byName([widget('Shelf', [made('store', 'family:Store')]), makeStore], 'Shelf');
+  assert.equal(shelf.example?.code, '<Shelf store={makeStore()} />');
+});
+
+test('example: a maker whose first parameter is no plain object is passed its value by its kind', () => {
+  const paths = prop('paths', { optional: false, type: typeFacts({ kinds: ['array'] }) });
+  const makePaths = maker('makePaths', 'family:Grove', [], { argument: paths });
+  const orchard = byName(
+    [widget('Orchard', [made('grove', 'family:Grove')]), makePaths],
+    'Orchard',
+  );
+  assert.equal(orchard.example?.code, '<Orchard grove={makePaths([])} />');
+  assert.deepEqual(orchard.example?.imports, ['Orchard', 'makePaths']);
+
+  const text = prop('text', { optional: false, type: TEXT });
+  const makeLabel = maker('makeLabel', 'family:Label', [], { argument: text });
+  const tag = byName([widget('Tag', [made('label', 'family:Label')]), makeLabel], 'Tag');
+  assert.equal(tag.example?.code, '<Tag label={makeLabel("text")} />');
+
+  // An optional argument, a rest among them, is left out.
+  const parts = prop('parts', { optional: true, type: typeFacts({ kinds: ['array'] }) });
+  const makeScheme = maker('makeScheme', 'family:Scheme', [], { argument: parts });
+  const theme = byName([widget('Theme', [made('scheme', 'family:Scheme')]), makeScheme], 'Theme');
+  assert.equal(theme.example?.code, '<Theme scheme={makeScheme()} />');
+
+  // An argument no kind gives a value: no call.
+  const odd = prop('shape', { optional: false, type: typeFacts({ kinds: ['other'] }) });
+  const makeOdd = maker('makeOdd', 'family:Label', [], { argument: odd });
+  assert.equal(
+    byName([widget('Tag', [made('label', 'family:Label')]), makeOdd], 'Tag').example,
+    null,
+  );
+});
+
+test("example: a part's maker goes into its parent's whole with the part", () => {
+  const kit = describeAll([
+    widget('Card', [children], { members: [widget('Section', [made('bag', BAG)])] }),
+    makeBag,
+  ]);
+  const card = kit.components.find((c) => c.name === 'Card');
+  assert.equal(card?.example?.code, '<Card><CardSection bag={makeBag({ items: [] })} /></Card>');
+  assert.deepEqual(card?.example?.imports, ['Card', 'CardSection', 'makeBag']);
+});
+
+test('pieces: the opening, alone and bare all call the maker; alone holds its import', () => {
+  const bin = byName([widget('Bin', [children, made('bag', BAG)]), makeBag], 'Bin');
+  assert.equal(bin.opening, '<Bin bag={makeBag({ items: [] })}>');
+  assert.equal(bin.alone?.code, '<Bin bag={makeBag({ items: [] })}>Bin</Bin>');
+  assert.deepEqual(bin.alone?.imports, ['Bin', 'makeBag']);
+  assert.equal(bin.bare?.code, '<Bin bag={makeBag({ items: [] })} />');
+  assert.deepEqual(bin.bare?.imports, ['Bin', 'makeBag']);
+});
+
+test('example: no maker is used for a hook, a param with no value, an optional prop or another module', () => {
+  const useBag = maker('useBag', BAG, []);
+  assert.equal(byName([widget('Box', [made('bag', BAG)]), useBag], 'Box').example, null);
+
+  const stuck = maker('makeBag', BAG, [prop('source', { optional: false, type: OBJECT })]);
+  const box = byName([widget('Box', [made('bag', BAG)]), stuck], 'Box');
+  assert.equal(box.example, null);
+  assert.ok(box.open.includes('example'));
+
+  const loose = byName([widget('Box', [made('bag', BAG, true)]), makeBag], 'Box');
+  assert.equal(loose.example?.code, '<Box />');
+  assert.deepEqual(loose.example?.imports, ['Box']);
+
+  const elsewhere = maker('makeBag', BAG, [ITEMS], { module: 'fixture-ui/extra' });
+  assert.equal(byName([widget('Box', [made('bag', BAG)]), elsewhere], 'Box').example, null);
+
+  // A family no maker returns: no call.
+  assert.equal(byName([widget('Box', [made('bag', HANDLE)]), makeBag], 'Box').example, null);
 });

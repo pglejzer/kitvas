@@ -21,6 +21,8 @@ export function typeFacts(partial: Partial<TypeFacts> = {}): TypeFacts {
     generic: false,
     unknown: false,
     named: '',
+    family: '',
+    takesEmpty: false,
     ...partial,
   };
 }
@@ -54,6 +56,9 @@ export function exported(name: string, partial: Partial<ExportFacts> = {}): Expo
     doc: '',
     tags: [],
     valueType: '',
+    makes: '',
+    params: [],
+    argument: null,
     ...partial,
   };
 }

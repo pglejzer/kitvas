@@ -1,7 +1,7 @@
 // The type reader over the project on disk: TypeScript's checker, through the package's unstable
 // sync API (a child process the API starts), reads what a package's or a project's modules export.
-// A probe file imports each module as a namespace and declares React's reference types as values,
-// so the checker can hold every type against them. JavaScript is read too (`allowJs`): an export
+// A probe file imports each module as a namespace and declares React's reference types, an empty
+// object and an empty array as values, so the checker can hold every type against them. JavaScript is read too (`allowJs`): an export
 // declared in a JavaScript module is read from its syntax by `js-props.ts`, merged with the checker.
 // A generic component is read again as `<X />` resolves it, from the probe drawing each one.
 
@@ -27,6 +27,7 @@ import {
   runtimeComponent,
 } from './js-props.ts';
 import {
+  familyKey,
   namedKey,
   propsOf,
   REACT_VALUES,
@@ -37,6 +38,7 @@ import {
   type TsSymbol,
   type TsType,
   tagsOf,
+  takenBy,
   typed,
 } from './type-reader-props.ts';
 
@@ -61,8 +63,12 @@ const slashes = (path: string): string => path.split(sep).join('/');
 
 const CAPITAL = /^[A-Z]/;
 
+/** The values the probe declares after React's, for types every type is held to. */
+const HELD_VALUES = ['empty', 'none'] as const;
+
 /**
- * The probe's text and the place of each name in its array: React's values, then `M<i>`. After
+ * The probe's text and the place of each name in its array: React's values, the held values, then
+ * `M<i>`. After
  * it, one statement draws each of `elements` (`<M0.Frame />`), in order.
  */
 function probeText(
@@ -81,10 +87,12 @@ function probeText(
     'declare const component: JSXElementConstructor<never>;',
     // It is assignable to every slot that takes components: its props ask for nothing.
     'declare const plainComponent: FunctionComponent<object>;',
+    'const empty = {};',
+    'declare const none: never[];',
     'export const probe = [',
   ].join('\n');
   const positions: number[] = [];
-  const names = [...REACT_VALUES, ...specifiers.map((_, index) => `M${index}`)];
+  const names = [...REACT_VALUES, ...HELD_VALUES, ...specifiers.map((_, index) => `M${index}`)];
   for (const [index, name] of names.entries()) {
     if (index > 0) text += ', ';
     positions.push(text.length);
@@ -146,6 +154,9 @@ function scriptFacts(reading: Reading, held: Held, path: string): ExportFacts {
     tags: tagsOf(checker, symbol),
     // The checker types a script's values loosely: none is known to hold a declared type.
     valueType: '',
+    makes: '',
+    params: [],
+    argument: null,
   };
 }
 
@@ -190,6 +201,10 @@ function exportFacts(
           )
           .filter((member) => member.component)
       : [];
+  // What a function that is no component makes, and what it takes to make it.
+  const maker = component ? undefined : calls[0];
+  const made = maker === undefined ? undefined : checker.getReturnTypeOfSignature(maker);
+  const makes = made === undefined ? '' : familyKey(reading, made);
   const entry: ExportFacts = {
     name,
     module,
@@ -202,6 +217,10 @@ function exportFacts(
     doc: checker.getDocumentationCommentOfSymbol(symbol),
     tags: tagsOf(checker, symbol),
     valueType: component ? '' : namedKey(type),
+    makes,
+    ...(maker === undefined || makes === ''
+      ? { params: [], argument: null }
+      : takenBy(reading, maker)),
   };
   for (const [at, signature] of signatures.entries()) {
     if ((signature.typeParameters?.length ?? 0) > 0) pending.push({ expression, entry, at });
@@ -316,12 +335,17 @@ export function createTypeReader({
       if (opened === undefined) throw internal(`no project opened from ${configFile}`);
       const checker = opened.checker;
       const symbols = checker.getSymbolAtPosition(probeFile, probe.positions);
-      const values = symbols.slice(0, REACT_VALUES.length);
-      const [node, element, elementType, component, plainComponent] = checker.getTypeOfSymbol(
-        values.flatMap((symbol) => (symbol === undefined ? [] : [symbol])),
-      );
+      const held = REACT_VALUES.length + HELD_VALUES.length;
+      const values = symbols.slice(0, held);
+      const [node, element, elementType, component, plainComponent, empty, none] =
+        checker.getTypeOfSymbol(values.flatMap((symbol) => (symbol === undefined ? [] : [symbol])));
       if (!node || !element || !elementType || !component || !plainComponent) {
         throw internal(`React's types did not resolve from ${reactTypes}`);
+      }
+      // The lib's array: its first declaration's folder holds TypeScript's own lib files.
+      const lib = none?.getSymbol()?.declarations[0]?.path;
+      if (!empty || !none || lib === undefined) {
+        throw internal("the probe's own values did not resolve");
       }
       const reading: Reading = {
         checker,
@@ -335,12 +359,16 @@ export function createTypeReader({
           plainComponent,
         },
         string: checker.getStringType(),
+        empty,
+        none,
         reactDir: `${reactTypes.toLowerCase()}/`,
+        libDir: lib.toLowerCase().slice(0, lib.lastIndexOf('/') + 1),
         types: new Map(),
         props: new Map(),
+        declared: new Map(),
         js: { kinds: SyntaxKind, load: (file) => opened.program.getSourceFile(file) },
       };
-      return { reading, namespaces: symbols.slice(REACT_VALUES.length), opened };
+      return { reading, namespaces: symbols.slice(held), opened };
     };
 
     let api: TsApi;
