@@ -1,6 +1,6 @@
 # 0157. A React kit's examples are tried in a browser by `kit compile`
 
-Date: 2026-12-19. Status: accepted. Plan 53. Decided by the owner on 2026-12-19.
+Date: 2026-12-19. Status: accepted, changed in part by ADR 0159. Plan 53. Decided by the owner on 2026-12-19.
 
 ## Context
 

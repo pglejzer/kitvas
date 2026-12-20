@@ -1,6 +1,6 @@
 # 0138. Checks open pages at a loopback address answered from disk
 
-Date: 2026-12-05. Status: accepted. Plan 45.
+Date: 2026-12-05. Status: accepted, changed in part by ADR 0158. Plan 45.
 
 ## Context
 

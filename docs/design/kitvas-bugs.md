@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-19):** 15 open · 78 fixed in code, to confirm in the lab · 8 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-20):** 10 open · 78 fixed in code, to confirm in the lab · 15 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-352); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-354); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -152,42 +152,6 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Seen:** 2026-12-03, plan 45, the bare compile (l13): the lab's tab link, 5 differences. The package's run stands it in a nav bar given its panel; the copy's example stands alone, so its class finds no parent and draws no active state or ink bar.
 - **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
 - **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
-
-### KB-347 · A required prop whose value a function of the same package makes is left empty in the compiled example (open)
-
-- **Seen:** 2026-12-19, plan 53, `kit compile` then `kit verify` of Chakra in the lab. About 90 examples stay open, in the Combobox, Select, Listbox, Command and Tree families and six Toast parts. A `collection` is what `createListCollection({ items })` returns, and a `toaster` is what `createToaster` returns.
-- **Cause:** the trial binds a required prop to a value the same module exports, for providers, but not to what a function of the package returns.
-- **Wanted:** a universal rule that calls such a function, for the kind of prop and never for one package's names.
-
-### KB-348 · A component the package deprecates only at run time is not marked in the kit (open)
-
-- **Seen:** 2026-12-19, plan 53, Ant Design in the lab: BackTop, ButtonGroup, DatePickerQuarterPicker, DropdownButton, List, StatisticCountdown, Menu (its `children` deprecated, and with it MenuItem, MenuSubMenu, MenuDivider, MenuItemGroup) and TreeTreeNode. The package warns when they draw, and its types say nothing.
-- **Cause:** the front end drops a deprecated part from its parent's example only when the types say so.
-- **Wanted:** the trial marks such a component `deprecated` in the kit when the run-time warning names it. An idea, not tried.
-
-### KB-349 · A holder named for its items is not found by the name family (open)
-
-- **Seen:** 2026-12-19, plan 53. The family by prefix makes shadcn/ui's `ResizablePanelGroup` a child of `ResizablePanel`, when it is the holder of `ResizablePanel` and `ResizableHandle`. MUI's Tabs hold Tab ("RovingTabIndexContext is missing").
-- **Cause:** the name family reads a longer name with the same prefix as a child. A holder named `<X>Group` or `<X>s` holds `<X>`.
-- **Wanted:** a universal rule for such a name, so the holder is the root and the items sit in it.
-
-### KB-350 · The step that keeps a provider for the page's font judges it on the first page only (open)
-
-- **Seen:** 2026-12-19, plan 53. MUI kept `CssVarsProvider` and GitHub Primer kept `ThemeProvider` for the font, and the system page sheet was written anyway.
-- **Cause:** the step in `src/kit/app/compile-trial.ts` (lines 140 to 150) judges the font on the first page alone.
-- **Wanted:** drop the step, since the page sheet already gives the font.
-
-### KB-351 · Single examples of eight React kits still do not draw, cause not read yet (open)
-
-- **Seen:** 2026-12-19, plan 53, the lab's eight React kits after `kit compile`.
-  - MUI: Accordion ("Cannot read properties of undefined (reading 'id')"), Autocomplete ("Unable to find the input element"), StepContent ("only designed for use with the vertical stepper").
-  - Mantine: TooltipFloating, ComboboxDropdownTarget, ComboboxPopoverTarget, ToolbarToggleItem, ColorSchemeScript (a script that draws nothing), TableDataRenderer ("text nodes cannot be a child of <table>").
-  - GitHub Primer: Tooltip, UnderlineNav, TableRowSelection ("<div> cannot be a child of <table>").
-  - IBM Carbon: DatePicker, Tooltip, CoachmarkContentHeader ("renderIcon … without … iconDescription").
-  - Microsoft Fluent: Carousel, MessageBarGroup ("Invalid child element").
-  - shadcn/ui: ChartTooltipContent, MenubarSubTrigger, MenubarSubContent, MessageScroller and its four parts, ScrollBar, ToggleGroupItem.
-- **Cause:** not read yet.
-- **Wanted:** read each cause; the ones that share one become their own entry.
 
 ## Fixed in code, to confirm in the lab
 
@@ -863,6 +827,73 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-353 · `kit compile` of a large React kit took longer than five minutes (fixed 2026-12-20)
+
+- **Seen:** plan 54, measure t16 in the lab: Chakra UI took 953 s. The owner's rule is at most 5 minutes a kit, with nothing drawn changed.
+- **Cause:** measured on Chakra, the pages took most of the time.
+  - A round opened up to 8 own variants of each failing component, and a page whose example did not show was closed, so each failing variant paid a new browser context and a cold load of a 4.6 MB bundle.
+  - The provider ids were worked out again for every failed variant, and a declared prop's doc and tags were read again for each use.
+  - Each page's files went through the browser's routing, which also turns off its HTTP cache.
+- **Rule:** a compile may reuse what it already drew and read, as long as what it draws does not change.
+- **Fix:**
+  - the trial tries one own variant of a component a round, in a fixed order;
+  - the provider ids are worked out once a round;
+  - inspect keeps every page whose example answered, shown or failed, and reads a page in one evaluate;
+  - the type reader caches a declared prop's doc, tags and holder by its declarations;
+  - the page server (ADR 0158);
+  - a warm page that keeps the package loaded and draws each example first, where only a `failed` answer is final, and one browser session for the whole trial (ADR 0160).
+- **Closed:** by `test/compile/front/react/trial.test.ts` and `test/kit/compile/compile-trial.test.ts` (one own variant a round, the providers once a round), `test/checks/adapters/browser/inspect-keep.test.ts`, `test/kit/adapters/type-reader.test.ts` and `test/checks/adapters/browser/page-server.test.ts` (with a kept-page session test for the `/favicon.ico` answer).
+- **Measured:** all 8 lab kits' kit.json are byte-identical to the pre-speed baseline. Compile seconds, before and after: MUI 234 and 46, Mantine 212 and 77, Chakra 953 and 221, Ant Design 65 and 51, Primer 115 and 74, Carbon 123 and 61, Fluent 83 and 57, shadcn/ui 349 and 127. With KB-352's fix, which judges the provider again each compile, Mantine takes 105 s and Chakra 271 s. `kit verify` takes 14 to 51 s a kit.
+  - With the warm page and one session per trial (ADR 0160), kit.json byte-identical again, compile seconds: MUI 40, Mantine 62, Chakra 141, Ant Design 45, Primer 62, Carbon 56, Fluent 47, shadcn/ui 83. Before it (warm page off): 45, 108, 269, 50, 75, 60, 53, 125. With the warm page and a session per round: 57, 99, 174, 67, 97, 77, 72, 118.
+
+### KB-352 · `kit compile` kept a provider the trial had once chosen and never judged it again (fixed 2026-12-20)
+
+- **Seen:** plan 54, in the lab: after a noisy run MUI kept `CssVarsProvider` and Fluent kept `FluentProvider`, and later compiles gave a different kit.json from a clean one.
+- **Cause:** `kit compile` kept `runtime.providers` from the last kit.json, so a provider the trial chose looked like the kit's own and the trial was skipped for good.
+- **Rule:** a value the compiler chose is not the person's, so the next compile decides it again.
+- **Fix:** in `src/kit/app/compile-described.ts`, a kit provider equal to one of the compiler's candidates, as the compiler offers it, is the trial's pick. The next compile drops it, so the root's providers come in, or the trial judges again. A provider a person changed (another prop, `themes`) stays.
+- **Closed:** by `test/kit/compile/compile-described.test.ts`, red first. In the lab, MUI and Fluent from a stuck kit.json are back to the baseline, byte for byte.
+
+### KB-351 · Single examples of eight React kits did not draw, cause not read (fixed in part 2026-12-20)
+
+- **Seen:** plan 53, the lab's eight React kits after `kit compile`: 141 examples with issues at t14.
+- **Cause:** several, read in plan 54: a part outside the holder whose context it reads, a part outside the tags its element needs (`<div>` in a table), a required prop with no value, a deprecation notice that failed the example, and a provider kept for the font.
+- **Rule:** the causes are covered by the rules of KB-347 to KB-350.
+- **Fix:** ADR 0159.
+- **Closed:** by the tests named in KB-347 to KB-350. Measure t16, examples still open per kit: MUI 2 (Autocomplete: `renderInput` needs the props bag; StepContent: needs `orientation="vertical"` on an ancestor), Mantine 2 (ColorSchemeScript draws only a script; ToolbarToggleItem), Chakra 51, Ant Design 6 (among them QuarterPicker, which says "legacy usage", and TreeTreeNode, with two real warnings), Primer 1 (TableRowSelection), Carbon 1 (Tooltip), Fluent 1 (MessageBarGroup), shadcn/ui 0: 64 in all, where t14 had 141. Chakra's open ones include Toaster and the Toast parts (a toast appears only after a call) and the Combobox parts that need an `item`.
+
+### KB-350 · The step that kept a provider for the page's font judged it on the first page only (fixed 2026-12-20)
+
+- **Seen:** plan 53. MUI kept `CssVarsProvider` and GitHub Primer kept `ThemeProvider` for the font, and the system page sheet was written anyway.
+- **Cause:** the step in `src/kit/app/compile-trial.ts` judged the font on the first page alone.
+- **Rule:** a provider is kept by what it draws, not by a font the page sheet already gives.
+- **Fix:** the step is deleted (ADR 0159).
+- **Closed:** by `test/kit/compile/compile-trial.test.ts` ("no provider is kept for the font alone", the old test replaced). Fresh compiles in the lab: MUI and Primer keep no provider.
+
+### KB-349 · A holder named for its items was not found by the name family (fixed 2026-12-20)
+
+- **Seen:** plan 53. The family by prefix made shadcn/ui's `ResizablePanelGroup` a child of `ResizablePanel`, when it is the holder of `ResizablePanel` and `ResizableHandle`. MUI's Tabs hold Tab ("RovingTabIndexContext is missing").
+- **Cause:** the name family reads a longer name with the same prefix as a child.
+- **Rule:** a part that reads a context nobody above it provides needs to stand inside a component whose drawn tree provides that context, whatever the names.
+- **Fix:** the catalog page numbers the contexts and notes the ones read with no provider and the ones each kit component provides (`client/frame/page/react/`), and the trial tries the part inside such a component (ADR 0159).
+- **Closed:** by `test/compile/front/react/trial.test.ts`, `test/render/catalog-mount.test.ts` and `test/checks/adapters/browser/playwright-browser.test.ts`, with invented components of two shapes. Measured: MUI Accordion and Tab, and shadcn/ui, now draw.
+
+### KB-348 · A component the package deprecates only at run time was not marked in the kit (fixed 2026-12-20)
+
+- **Seen:** plan 53, Ant Design: BackTop, ButtonGroup, DatePickerQuarterPicker, DropdownButton, List, StatisticCountdown, Menu and its parts, TreeTreeNode. The package warns when they draw, and its types say nothing.
+- **Cause:** the front end dropped a deprecated part from its parent's example only when the types say so, and a notice failed the example.
+- **Rule:** a notice names what it deprecates, as a dotted name equal to the component's import path. The package's owner tag and the names a notice offers as replacements name nothing deprecated.
+- **Fix:** a deprecation notice no longer fails an example, a component the notice names is marked `deprecated`, and a variant whose notices mark another component did not draw (ADR 0159). A draft's console finding stays.
+- **Closed:** by `test/checks/page/page.test.ts`, `test/checks/draw/draw-examples.test.ts`, `test/checks/verify/page-steps.test.ts` and `test/kit/compile/compile-trial.test.ts`. Confirmed in the lab at t17: Tabs, Mentions, Breadcrumb and Timeline are not marked, and their replacements are not marked.
+
+### KB-347 · A required prop whose value a function of the same package makes was left empty in the compiled example (fixed 2026-12-20)
+
+- **Seen:** plan 53, Chakra: about 90 examples open, in the Combobox, Select, Listbox, Command and Tree families and six Toast parts. A `collection` is what `createListCollection({ items })` returns.
+- **Cause:** the trial bound a required prop to a value the same module exports, for providers, but not to what a function of the package returns.
+- **Rule:** a prop's value can be made by the function of its package that returns exactly its type.
+- **Fix:** the type facts carry each function's return family and first parameter; an example writes `name={maker({ … })}`, with the maker's required params filled by the same rules, `{}` for an object that takes an empty one, and `[]` for an array a maker takes (`createFileTreeCollection([])`). Measured: `createListCollection`, `createSystem()` and `createFileTreeCollection([])` are written.
+- **Closed:** by `test/kit/adapters/type-reader.test.ts`, `test/compile/front/react/example.test.ts`, `test/compile/front/react/describe.test.ts` and `test/kit/compile/compile-described.test.ts`. Chakra went from 99 open at t14 to 51 at t16.
 
 ### KB-345 · `ux/form-refused` filled a field with a day no calendar holds
 

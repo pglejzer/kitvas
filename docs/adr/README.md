@@ -142,7 +142,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0135](0135-the-class-runtime-draws-at-once-when-the-class-asks-for-a-check.md) | The class runtime draws at once when the class asks for a check of its view | 2026-12-05 | accepted |
 | [0136](0136-each-window-of-the-runs-walk-mounts-the-examples-at-rest-anew.md) | Each window of the run's walk mounts the examples at rest anew | 2026-12-05 | accepted |
 | [0137](0137-a-look-the-package-writes-at-run-time-reaches-the-kit.md) | A look the package writes at run time reaches the kit | 2026-12-05 | accepted |
-| [0138](0138-checks-open-pages-at-a-loopback-address-answered-from-disk.md) | Checks open pages at a loopback address answered from disk | 2026-12-05 | accepted |
+| [0138](0138-checks-open-pages-at-a-loopback-address-answered-from-disk.md) | Checks open pages at a loopback address answered from disk | 2026-12-05 | accepted, changed in part by ADR 0158 |
 | [0139](0139-one-compiler-for-each-framework-never-one-for-each-library.md) | One compiler for each framework, never one for each library | 2026-12-06 | accepted |
 | [0140](0140-the-runs-walk-has-time-for-each-example-in-each-window.md) | The run's walk has time for each example in each window | 2026-12-07 | accepted |
 | [0141](0141-an-events-handler-is-carried-though-it-reads-a-field-nothing-fills.md) | An event's handler is carried though it reads a field nothing fills | 2026-12-07 | accepted |
@@ -161,4 +161,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
 | [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted |
 | [0156](0156-a-showpiece-is-a-mode-a-file-turns-on.md) | A showpiece is a mode a file turns on | 2026-12-17 | accepted |
-| [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted |
+| [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0159 |
+| [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
+| [0159](0159-the-trial-reads-what-react-and-html-do-never-a-name.md) | The trial reads what React and HTML do, never a name | 2026-12-20 | accepted |
+| [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted |
