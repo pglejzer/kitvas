@@ -14,7 +14,7 @@ import type {
 } from '../../../src/compile/index.ts';
 import { trialKit } from '../../../src/kit/app/compile-trial.ts';
 import { describedEntry } from '../../../src/kit/domain/described/entry.ts';
-import type { DrawExamples } from '../../../src/kit/ports/draw.ts';
+import type { DrawExamples, DrawnExample } from '../../../src/kit/ports/draw.ts';
 import type { Json } from '../helpers/project-kit.ts';
 import {
   asJson,
@@ -92,7 +92,11 @@ const npmProject = (components: DescribedComponent[], providers: Json[] = []): s
   );
 
 type RawKit = {
-  components: { name: string; examples: { code: string; imports: string[] }[] }[];
+  components: {
+    name: string;
+    deprecated?: boolean;
+    examples: { code: string; imports: string[] }[];
+  }[];
   runtime: { providers: { import: { name: string } }[]; styles: { files: string[] } };
 };
 
@@ -109,30 +113,42 @@ const THREW: Partial<Drawing> = { shown: false, clean: false };
 
 /**
  * A browser that draws each asked example of kit.json as it stands on disk: shown, clean and with a
- * font unless `answer` says otherwise. It records the keys and the providers of each call.
+ * font unless `answer` says otherwise. It records the keys and the providers of each draw, and how
+ * many drawing sessions were opened and closed.
  */
-function drawing(answer: (page: Page) => Partial<Drawing & { font: boolean }> = () => ({})) {
+function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({})) {
   const calls: { keys: string[] | undefined; providers: string[] }[] = [];
-  const draw: DrawExamples = (project, _id, keys) => {
-    const kit = kitOf(project);
-    const providers = kit.runtime.providers.map((one) => one.import.name);
-    calls.push({ keys: keys === undefined ? undefined : [...keys], providers });
-    const every = kit.components.flatMap((one) =>
-      one.examples.map((each, index) => ({ key: `${one.name}.${index + 1}`, code: each.code })),
-    );
-    const asked = keys === undefined ? every : every.filter((one) => keys.includes(one.key));
-    return Promise.resolve(
-      asked.map(({ key, code }) => ({
-        key,
-        shown: true,
-        clean: true,
-        tags: {},
-        font: true,
-        ...answer({ code, providers, files: kit.runtime.styles.files }),
-      })),
-    );
+  const sessions = { opened: 0, closed: 0 };
+  const draw: DrawExamples = (project) => {
+    sessions.opened += 1;
+    return Promise.resolve({
+      async draw(keys) {
+        const kit = kitOf(project);
+        const providers = kit.runtime.providers.map((one) => one.import.name);
+        calls.push({ keys: keys === undefined ? undefined : [...keys], providers });
+        const every = kit.components.flatMap((one) =>
+          one.examples.map((each, index) => ({ key: `${one.name}.${index + 1}`, code: each.code })),
+        );
+        const asked = keys === undefined ? every : every.filter((one) => keys.includes(one.key));
+        return asked.map(({ key, code }) => ({
+          key,
+          shown: true,
+          clean: true,
+          tags: {},
+          font: true,
+          missing: [],
+          provides: {},
+          inner: {},
+          deprecations: [],
+          ...answer({ code, providers, files: kit.runtime.styles.files }),
+        }));
+      },
+      async close() {
+        sessions.closed += 1;
+      },
+    });
   };
-  return { calls, draw };
+  return { calls, draw, sessions };
 }
 
 const trial = (project: string, described: Described, draw: DrawExamples) => {
@@ -233,10 +249,10 @@ test('a part that throws alone ends with its name-chain example, its imports wri
   const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
   const { calls, draw } = foldDraw();
   const report = await trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), draw);
-  // Round 0 draws every example; the next round only the variants it tries.
+  // Round 0 draws every example; each next round one own variant: the button, then the name chain.
   assert.deepEqual(
     calls.map((call) => call.keys),
-    [undefined, ['FoldItem.1']],
+    [undefined, ['FoldItem.1'], ['FoldItem.1']],
   );
   const [item, ...more] = examplesOf(project, 'FoldItem');
   assert.equal(more.length, 0);
@@ -248,6 +264,28 @@ test('a part that throws alone ends with its name-chain example, its imports wri
   );
   assert.deepEqual(report.open, []);
   assert.ok(kitText(project, 'generated/kit.ts').includes('FoldItem'));
+});
+
+test('one drawing session serves every round of a trial and is closed once, at its end', async () => {
+  const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
+  const { calls, draw, sessions } = foldDraw();
+  await trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), draw);
+  assert.equal(calls.length, 3);
+  assert.deepEqual(sessions, { opened: 1, closed: 1 });
+});
+
+test('the drawing session is closed also when a round fails to draw', async () => {
+  const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
+  // Round 0 draws; the next round's page breaks.
+  const fold = drawing(({ code }) => {
+    if (fold.calls.length > 1) throw new Error('The page broke');
+    return code.includes('<FoldItem') && !code.includes('<FoldRoot') ? THREW : {};
+  });
+  await assert.rejects(
+    trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), fold.draw),
+    /The page broke/,
+  );
+  assert.deepEqual(fold.sessions, { opened: 1, closed: 1 });
 });
 
 test('two compiles with the same drawings give the same kit.json, byte for byte', async () => {
@@ -283,6 +321,242 @@ test('no font and no base: the page sheet with the system fonts is written once 
   await trial(project, describedOf([CARD]), draw);
   assert.deepEqual(kitOf(project).runtime.styles.files, ['styles/page.css']);
   assert.equal(kitText(project, 'styles/page.css'), SYSTEM_PAGE);
+});
+
+test('a provider that gives the page its font alone is never kept: the page sheet is written instead', async () => {
+  const project = npmProject([CARD, BADGE]);
+  // Card never draws; the page keeps a font under the provider or with the page sheet.
+  const { calls, draw } = drawing(({ code, providers, files }) =>
+    code.includes('<Card')
+      ? { ...THREW, font: false }
+      : { font: providers.includes('PaintProvider') || files.includes('styles/page.css') },
+  );
+  const report = await trial(
+    project,
+    describedOf([CARD, BADGE], [providerOf('PaintProvider')]),
+    draw,
+  );
+  assert.deepEqual(kitOf(project).runtime.providers, []);
+  assert.deepEqual(report.providers, []);
+  assert.equal(report.base, 'system');
+  assert.deepEqual(kitOf(project).runtime.styles.files, ['styles/page.css']);
+  // The candidate is judged once on the failing sample, never again for the font.
+  assert.deepEqual(
+    calls.filter((call) => call.providers.length > 0).map((call) => call.keys),
+    [['Card.1']],
+  );
+});
+
+/** A component that imports as a member of a group, its example written the way a page writes it. */
+const GROUP_ITEM: DescribedComponent = {
+  ...piece('GroupItem', 'Item words'),
+  import: { from: PACKAGE_NAME, name: 'Group', member: 'Item' },
+  example: {
+    title: 'Default',
+    code: '<Group.Item>Item words</Group.Item>',
+    imports: ['Group'],
+  },
+};
+
+/** The deprecation line a page that draws `mark` reports. */
+const noticing = (mark: string, line: string) =>
+  drawing(({ code }) => ({ deprecations: code.includes(mark) ? [line] : [] }));
+
+const deprecatedOf = (project: string): string[] =>
+  kitOf(project)
+    .components.filter((one) => one.deprecated === true)
+    .map((one) => one.name);
+
+test('a deprecation line that names a component by its import marks it deprecated', async () => {
+  const old = piece('Old', 'Old words');
+  const project = npmProject([CARD, old]);
+  const { draw } = noticing('<Old', 'Warning: Old is deprecated.');
+  await trial(project, describedOf([CARD, old]), draw);
+  assert.deepEqual(deprecatedOf(project), ['Old']);
+});
+
+test('a member part is named as name.member, in any quoting', async () => {
+  const project = npmProject([CARD, GROUP_ITEM]);
+  const { draw } = noticing('Group.Item', '`<Group.Item />` is deprecated');
+  await trial(project, describedOf([CARD, GROUP_ITEM]), draw);
+  assert.deepEqual(deprecatedOf(project), ['GroupItem']);
+});
+
+test('a notice for a member part does not mark the component that holds it', async () => {
+  const group = piece('Group', 'Group words');
+  const project = npmProject([group, GROUP_ITEM]);
+  const { draw } = noticing('Group.Item', '`<Group.Item />` is deprecated');
+  await trial(project, describedOf([group, GROUP_ITEM]), draw);
+  assert.deepEqual(deprecatedOf(project), ['GroupItem']);
+});
+
+test('a notice that names one of its props is about that prop, and marks nothing', async () => {
+  const menu: DescribedComponent = {
+    ...piece('Menu', 'Menu words'),
+    props: [{ name: 'children', type: 'node' }],
+  };
+  const project = npmProject([CARD, menu]);
+  const { draw } = noticing('<Menu', '[fixture-ui: Menu] `children` is deprecated');
+  await trial(project, describedOf([CARD, menu]), draw);
+  assert.deepEqual(deprecatedOf(project), []);
+});
+
+/** Draws the notice `line` on the page whose code holds `mark`, and returns the marked names. */
+async function markedBy(
+  components: DescribedComponent[],
+  mark: string,
+  line: string,
+): Promise<string[]> {
+  const project = npmProject(components);
+  await trial(project, describedOf(components), noticing(mark, line).draw);
+  return deprecatedOf(project);
+}
+
+test('a notice marks its subject, never the replacements named after "is deprecated"', async () => {
+  const tabbyRow: DescribedComponent = {
+    ...piece('TabbyRow', 'Row words'),
+    import: { from: PACKAGE_NAME, name: 'Tabby', member: 'Row' },
+  };
+  const floatBacker: DescribedComponent = {
+    ...piece('FloatBacker', 'Float words'),
+    import: { from: PACKAGE_NAME, name: 'Float', member: 'Backer' },
+  };
+  // A member part, replaced by a sum of other components.
+  assert.deepEqual(
+    await markedBy(
+      [piece('Rack', 'a'), piece('Tabby', 'b'), tabbyRow],
+      '<TabbyRow>',
+      'Warning: [fixture-ui: Tabby.Row] `Tabby.Row` is deprecated. Please use `Rack.Compact + Tabby + Row` instead.',
+    ),
+    ['TabbyRow'],
+  );
+  // A name in the middle of a sentence, with the notice's own ellipsis.
+  assert.deepEqual(
+    await markedBy(
+      [piece('Lister', 'a'), piece('Listy', 'b')],
+      '<Lister>',
+      'The `Lister` component is deprecated … please use `Listy` instead.',
+    ),
+    ['Lister'],
+  );
+  // A replacement that is a member part.
+  assert.deepEqual(
+    await markedBy(
+      [piece('Backer', 'a'), floatBacker],
+      '<Backer>',
+      '`Backer` is deprecated. Please use `Float.Backer` instead.',
+    ),
+    ['Backer'],
+  );
+});
+
+test('a prop named after "is deprecated" is a replacement too, so it does not clear the subject', async () => {
+  const lister: DescribedComponent = {
+    ...piece('Lister', 'a'),
+    props: [{ name: 'size', type: 'string' }],
+  };
+  assert.deepEqual(
+    await markedBy([lister], '<Lister>', '`Lister` is deprecated, please use `size` instead.'),
+    ['Lister'],
+  );
+});
+
+const RACK_SLOT: DescribedComponent = {
+  ...piece('RackSlot', 'Slot words'),
+  import: { from: PACKAGE_NAME, name: 'Rack', member: 'Slot' },
+};
+const RACK_GAP: DescribedComponent = {
+  ...piece('RackGap', 'Gap words'),
+  import: { from: PACKAGE_NAME, name: 'Rack', member: 'Gap' },
+};
+
+test("a member in the subject is its owner's name too, and the owner is not marked", async () => {
+  assert.deepEqual(
+    await markedBy(
+      [piece('Rack', 'Rack words'), RACK_SLOT],
+      '<RackSlot>',
+      'Warning: [fixture-ui: Rack] `Rack.Slot` is deprecated. Please use `items` instead.',
+    ),
+    ['RackSlot'],
+  );
+  assert.deepEqual(
+    await markedBy(
+      [piece('Rack', 'Rack words'), RACK_SLOT, RACK_GAP],
+      '<RackSlot>',
+      '[fixture-ui: Rack] `Rack.Slot and Rack.Gap` is deprecated.',
+    ),
+    ['RackSlot', 'RackGap'],
+  );
+});
+
+test('a variant whose page warns of another component deprecated did not draw, whatever it imports', async () => {
+  const rack: DescribedComponent = {
+    ...piece('Rack', 'Rack words'),
+    parts: ['RackSlot'],
+    bare: { title: 'Default', code: '<Rack />', imports: ['Rack'] },
+  };
+  const project = npmProject([rack, RACK_SLOT]);
+  // Rack's children trigger the library's notice about its part; its bare form does not.
+  const { draw } = drawing(({ code }) => ({
+    deprecations:
+      code.includes('<Rack>') || code.includes('<RackSlot>')
+        ? ['Warning: [fixture-ui: Rack] `Rack.Slot` is deprecated.']
+        : [],
+  }));
+  await trial(project, describedOf([rack, RACK_SLOT]), draw);
+  assert.deepEqual(
+    examplesOf(project, 'Rack').map((each) => each.code),
+    ['<Rack />'],
+  );
+  // The part's own notice does not count against it.
+  assert.deepEqual(
+    examplesOf(project, 'RackSlot').map((each) => each.code),
+    ['<RackSlot>Slot words</RackSlot>'],
+  );
+  assert.deepEqual(deprecatedOf(project), ['RackSlot']);
+});
+
+/** A parent whose whole example holds a part, and the part, whose example is that whole. */
+const WHOLE = {
+  title: 'Default',
+  code: '<Shelf><ShelfItem>Item words</ShelfItem></Shelf>',
+  imports: ['Shelf', 'ShelfItem'],
+};
+const SHELF: DescribedComponent = {
+  ...piece('Shelf', 'Shelf words'),
+  parts: ['ShelfItem'],
+  example: WHOLE,
+};
+const SHELF_ITEM: DescribedComponent = { ...piece('ShelfItem', 'Item words'), example: WHOLE };
+
+test('a whole that draws only with a deprecated part is no drawing for its parent, and the part keeps it', async () => {
+  const project = npmProject([SHELF, SHELF_ITEM]);
+  const { calls, draw } = noticing(
+    '<ShelfItem',
+    '`ShelfItem` is deprecated. Please use `Other` instead.',
+  );
+  await trial(project, describedOf([SHELF, SHELF_ITEM]), draw);
+  // Round 0 draws both wholes; the next round tries Shelf's first own variant, never ShelfItem's.
+  assert.equal(calls[0]?.keys, undefined);
+  assert.deepEqual(calls[1]?.keys, ['Shelf.1']);
+  assert.deepEqual(
+    examplesOf(project, 'Shelf').map((each) => each.code),
+    ['<Shelf>Shelf words</Shelf>'],
+  );
+  // The part's own notice does not count against it.
+  assert.deepEqual(
+    examplesOf(project, 'ShelfItem').map((each) => each.code),
+    [WHOLE.code],
+  );
+  assert.deepEqual(deprecatedOf(project), ['ShelfItem']);
+});
+
+test('a name that only holds the import name inside a longer word is not named', async () => {
+  const old = piece('Old', 'Old words');
+  const project = npmProject([CARD, old]);
+  const { draw } = noticing('<Card', 'Warning: OldFashioned is deprecated.');
+  await trial(project, describedOf([CARD, old]), draw);
+  assert.deepEqual(deprecatedOf(project), []);
 });
 
 test('one shown example whose page has no font is enough for the page sheet, as verify reads it', async () => {

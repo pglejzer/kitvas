@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { Described, DescribedComponent } from '../../../src/compile/index.ts';
+import type {
+  Described,
+  DescribedComponent,
+  DescribedProvider,
+} from '../../../src/compile/index.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
 import {
   compileDescribedKit,
@@ -58,6 +62,7 @@ const described = (extra: Partial<Described> = {}): Described => ({
     {
       name: 'useTheme',
       import: { from: PACKAGE_NAME, name: 'useTheme' },
+      kind: 'hook',
       description: 'The theme.',
     },
   ],
@@ -199,6 +204,29 @@ test('an npm kit gets the described components, helpers, style props and version
   assert.ok(kitText(project, 'generated/kit.ts').includes('Button'));
 });
 
+test('each helper is written with its own kind, and the entry exports each', async () => {
+  const project = npmProject();
+  const helpers: Described['helpers'] = [
+    {
+      name: 'useTheme',
+      import: { from: PACKAGE_NAME, name: 'useTheme' },
+      kind: 'hook',
+      description: 'The theme.',
+    },
+    {
+      name: 'makeList',
+      import: { from: PACKAGE_NAME, name: 'makeList' },
+      kind: 'function',
+      description: 'Makes a list.',
+    },
+  ];
+  await reportOf(deps(project, describing(described({ helpers }))), KIT_ID, undefined);
+  const raw = JSON.parse(kitText(project, 'kit.json')) as Record<string, unknown>;
+  assert.deepEqual(raw.helpers, helpers);
+  const entry = kitText(project, 'generated/kit.ts');
+  for (const name of ['useTheme', 'makeList']) assert.ok(entry.includes(name), name);
+});
+
 test('a component the types export and the run does not is skipped before the kit is written', async () => {
   const project = npmProject();
   const bundler = exporting(['Badge', 'Button', 'useTheme']);
@@ -326,6 +354,53 @@ test("the kit's own providers and style imports stay, whatever the root holds", 
   assert.deepEqual(runtimeOf(project).providers, [own]);
   assert.deepEqual(runtimeOf(project).styles.imports, ['src/own.css']);
   assert.deepEqual(report?.root, { ...NO_ROOT, file: 'src/main.tsx' });
+});
+
+/** A provider the compiler offers as a candidate, and so the trial may have picked. */
+const CANDIDATE: DescribedProvider = {
+  import: { from: PACKAGE_NAME, name: 'CandidateProvider' },
+  props: { mode: 'light' },
+  bindings: { palette: { from: 'src/theme', name: 'palette' } },
+};
+
+test('a provider the compiler offers, as it offers it, is the trial pick and is judged again', async () => {
+  const project = npmProject([], [], [CANDIDATE]);
+  await compileDescribedKit(
+    deps(project, describing(described({ providers: [CANDIDATE] }))),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).providers, []);
+});
+
+test("a provider the trial picked gives way to the root's", async () => {
+  const project = npmProject([], [], [CANDIDATE]);
+  await compileDescribedKit(
+    deps(project, describing(described({ providers: [CANDIDATE] })), undefined, rooted(ROOT).root),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).providers, [
+    {
+      import: { from: PACKAGE_NAME, name: 'PaintProvider' },
+      props: { mode: 'dark' },
+      bindings: { palette: { from: 'src/theme', name: 'palette' } },
+    },
+  ]);
+});
+
+test('a candidate a person changed stays', async () => {
+  const changed = {
+    ...CANDIDATE,
+    themes: { dark: { props: { mode: 'dark' }, bindings: {} } },
+  };
+  const project = npmProject([], [], [changed]);
+  await compileDescribedKit(
+    deps(project, describing(described({ providers: [CANDIDATE] }))),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).providers, [changed]);
 });
 
 /** A project with a repo kit, styled with the project's Tailwind, and these style files of its own. */

@@ -6,13 +6,13 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type Browser, drawExamples } from '../../../src/checks/index.ts';
+import { type Browser, drawExamples, type InspectReport } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
-import { fakeBrowser, fakeBundler } from '../verify/support.ts';
+import { fakeBrowser, fakeBundler, report } from '../verify/support.ts';
 
 /** A copy of the tiny kit where Icon has an example too: Button.1 and Icon.1 with `iconCode`. */
 function twoExamples(iconCode = '<Icon name="check" />'): string {
@@ -49,6 +49,21 @@ const deps = (root: string, browser: Browser) => ({
   pages: 1,
 });
 
+/** One drawing session that draws `keys` of the tiny kit in `root` once, then closes. */
+async function drawOnce(
+  root: string,
+  browser: Browser,
+  project: string,
+  keys: readonly string[] | undefined,
+) {
+  const session = await drawExamples(deps(root, browser), project, 'tiny');
+  try {
+    return await session?.draw(keys);
+  } finally {
+    await session?.close();
+  }
+}
+
 test('each page is read as a drawing: errors, failed requests, shown, tags by name and font', async () => {
   const browser = fakeBrowser({
     '?example=Button.1': {
@@ -63,7 +78,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
     },
   });
   const project = tempDir('kitvas-draw-');
-  const drawn = await drawExamples(deps(twoExamples(), browser), project, 'tiny', undefined);
+  const drawn = await drawOnce(twoExamples(), browser, project, undefined);
   assert.deepEqual(drawn, [
     {
       key: 'Button.1',
@@ -71,23 +86,159 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       clean: false,
       tags: { Button: 'button', Icon: 'svg' },
       font: false,
+      missing: [],
+      provides: {},
+      inner: {},
+      deprecations: [],
     },
-    { key: 'Icon.1', shown: false, clean: false, tags: {}, font: true },
+    {
+      key: 'Icon.1',
+      shown: false,
+      clean: false,
+      tags: {},
+      font: true,
+      missing: [],
+      provides: {},
+      inner: {},
+      deprecations: [],
+    },
   ]);
   assert.deepEqual([browser.opened, browser.closed], [1, 1]);
+});
+
+test('a deprecation line does not spoil a page, goes to deprecations, and any other error still does', async () => {
+  const browser = fakeBrowser({
+    '?example=Button.1': { errors: ['Warning: Old is deprecated.'] },
+    '?example=Icon.1': { errors: ['Warning: Old is deprecated.', 'Invalid prop'] },
+  });
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, undefined);
+  assert.deepEqual(
+    drawn?.map(({ key, clean, deprecations }) => ({ key, clean, deprecations })),
+    [
+      { key: 'Button.1', clean: true, deprecations: ['Warning: Old is deprecated.'] },
+      { key: 'Icon.1', clean: false, deprecations: ['Warning: Old is deprecated.'] },
+    ],
+  );
+});
+
+test('the contexts and the inner tags of the report reach the drawing, the inner by kit name', async () => {
+  const browser = fakeBrowser({
+    '?example=Button.1': {
+      tags: { 'Button.1:Button': 'button' },
+      contexts: { missing: [3, 5], provides: { Button: [2], Icon: [] } },
+      inner: {
+        'Button.1:Button': ['span', 'svg'],
+        'Icon.1:Icon': ['path'],
+      },
+    },
+  });
+  const project = tempDir('kitvas-draw-');
+  const [one] = (await drawOnce(twoExamples(), browser, project, ['Button.1'])) ?? [];
+  assert.deepEqual(one?.missing, [3, 5]);
+  assert.deepEqual(one?.provides, { Button: [2], Icon: [] });
+  // Only the example's own marks, by kit name.
+  assert.deepEqual(one?.inner, { Button: ['span', 'svg'] });
 });
 
 test('a clean page is clean; only the keys asked for are opened', async () => {
   const browser = fakeBrowser({ '?example=Icon.1': { tags: { 'Icon.1:Icon': 'svg' } } });
   const project = tempDir('kitvas-draw-');
-  const drawn = await drawExamples(deps(twoExamples(), browser), project, 'tiny', ['Icon.1']);
+  const drawn = await drawOnce(twoExamples(), browser, project, ['Icon.1']);
   assert.deepEqual(drawn, [
-    { key: 'Icon.1', shown: true, clean: true, tags: { Icon: 'svg' }, font: true },
+    {
+      key: 'Icon.1',
+      shown: true,
+      clean: true,
+      tags: { Icon: 'svg' },
+      font: true,
+      missing: [],
+      provides: {},
+      inner: {},
+      deprecations: [],
+    },
   ]);
+  // Shown on the page kept loaded, so drawn again on a fresh one.
   assert.deepEqual(
-    browser.asked.map((asked) => asked.search),
-    ['?example=Icon.1'],
+    browser.asked.map((asked) => [asked.search, asked.warm !== undefined]),
+    [
+      ['?example=Icon.1', true],
+      ['?example=Icon.1', false],
+    ],
   );
+});
+
+/**
+ * A browser whose pages kept loaded (`warm`) and fresh pages answer apart, by the query; a query
+ * without an answer is a clean, shown page. `asked` holds every inspect in order.
+ */
+function warmBrowser(
+  warm: Record<string, Partial<InspectReport>>,
+  fresh: Record<string, Partial<InspectReport>>,
+): { browser: Browser; asked: [string, boolean][] } {
+  const asked: [string, boolean][] = [];
+  const browser: Browser = {
+    async open() {
+      return {
+        name: 'fake',
+        async visit() {
+          throw new Error('the trial never visits a draft');
+        },
+        async inspect(input) {
+          asked.push([input.search, input.warm !== undefined]);
+          return report((input.warm === undefined ? fresh : warm)[input.search]);
+        },
+        async close() {},
+      };
+    },
+  };
+  return { browser, asked };
+}
+
+test('a key that fails on the page kept loaded is drawn from that page alone', async () => {
+  const { browser, asked } = warmBrowser(
+    { '?example=Button.1': { example: 'failed', errors: ['Card needs a title'] } },
+    {},
+  );
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, ['Button.1']);
+  assert.deepEqual(
+    drawn?.map(({ key, shown, clean }) => ({ key, shown, clean })),
+    [{ key: 'Button.1', shown: false, clean: false }],
+  );
+  assert.deepEqual(asked, [['?example=Button.1', true]]);
+});
+
+test('a key shown on the page kept loaded, or left with no mark there, is drawn from a fresh page', async () => {
+  const { browser, asked } = warmBrowser(
+    {
+      // Clean where a warning was already given once on the page.
+      '?example=Button.1': { tags: { 'Button.1:Button': 'div' } },
+      '?example=Icon.1': { example: null },
+    },
+    {
+      '?example=Button.1': {
+        errors: ['Each child in a list needs a key'],
+        tags: { 'Button.1:Button': 'button' },
+      },
+      '?example=Icon.1': { tags: { 'Icon.1:Icon': 'svg' } },
+    },
+  );
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, ['Button.1', 'Icon.1']);
+  assert.deepEqual(
+    drawn?.map(({ key, shown, clean, tags }) => ({ key, shown, clean, tags })),
+    [
+      { key: 'Button.1', shown: true, clean: false, tags: { Button: 'button' } },
+      { key: 'Icon.1', shown: true, clean: true, tags: { Icon: 'svg' } },
+    ],
+  );
+  assert.deepEqual(asked, [
+    ['?example=Button.1', true],
+    ['?example=Button.1', false],
+    ['?example=Icon.1', true],
+    ['?example=Icon.1', false],
+  ]);
 });
 
 test('an example the catalog left out because it does not parse is not shown, its page never opened', async () => {
@@ -95,8 +246,20 @@ test('an example the catalog left out because it does not parse is not shown, it
   const project = tempDir('kitvas-draw-');
   // The fake bundler parses no code that holds BROKEN.
   const kits = twoExamples('<Icon name="BROKEN" />');
-  const drawn = await drawExamples(deps(kits, browser), project, 'tiny', ['Icon.1']);
-  assert.deepEqual(drawn, [{ key: 'Icon.1', shown: false, clean: false, tags: {}, font: false }]);
+  const drawn = await drawOnce(kits, browser, project, ['Icon.1']);
+  assert.deepEqual(drawn, [
+    {
+      key: 'Icon.1',
+      shown: false,
+      clean: false,
+      tags: {},
+      font: false,
+      missing: [],
+      provides: {},
+      inner: {},
+      deprecations: [],
+    },
+  ]);
   assert.deepEqual(browser.asked, []);
 });
 
@@ -105,8 +268,32 @@ test('no browser to open: undefined, as verify skips its pages', async () => {
     open: () => Promise.reject(new KitvasError('BROWSER_MISSING', { dir: 'browsers' })),
   };
   const project = tempDir('kitvas-draw-');
-  assert.equal(
-    await drawExamples(deps(twoExamples(), missing), project, 'tiny', undefined),
-    undefined,
+  assert.equal(await drawExamples(deps(twoExamples(), missing), project, 'tiny'), undefined);
+});
+
+test('one browser session serves every draw, each on its catalog built again and under its own warm name', async () => {
+  const browser = fakeBrowser();
+  const project = tempDir('kitvas-draw-');
+  const root = twoExamples();
+  const session = await drawExamples(deps(root, browser), project, 'tiny');
+  const first = await session?.draw(undefined);
+  // Icon loses its example: the next draw's catalog no longer holds it.
+  writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(tinyKitJson()));
+  const second = await session?.draw(undefined);
+  assert.deepEqual([browser.opened, browser.closed], [1, 0]);
+  await session?.close();
+  assert.deepEqual([browser.opened, browser.closed], [1, 1]);
+  assert.deepEqual(
+    first?.map((one) => one.key),
+    ['Button.1', 'Icon.1'],
   );
+  assert.deepEqual(
+    second?.map((one) => one.key),
+    ['Button.1'],
+  );
+  // The pages kept loaded of the two builds never mix.
+  const names = browser.asked.flatMap((asked) => (asked.warm === undefined ? [] : [asked.warm]));
+  assert.equal(names.length, 3);
+  assert.equal(names[0], names[1]);
+  assert.notEqual(names[1], names[2]);
 });

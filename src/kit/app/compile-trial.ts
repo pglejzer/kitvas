@@ -6,6 +6,7 @@
 import {
   chosenExamples,
   type Described,
+  type DescribedComponent,
   type DescribedExample,
   type DescribedProvider,
   type Drawing,
@@ -54,12 +55,42 @@ const NO_BROWSER: TrialReport = {
 };
 
 /** What an example the catalog did not draw (its code does not parse) counts as. */
-const MISSED: Drawing = { shown: false, clean: false, tags: {} };
+const MISSED: Drawing = {
+  shown: false,
+  clean: false,
+  tags: {},
+  missing: [],
+  provides: {},
+  inner: {},
+};
 
 const drew = (one: Drawing): boolean => one.shown && one.clean;
 
 /** Some shown example's page keeps no font of its own, which verify's render step fails. */
 const lacksFont = (drawn: DrawnExample[]): boolean => drawn.some((one) => one.shown && !one.font);
+
+/** A dotted name as a line of text writes it, whatever quotes or marks stand around it. */
+const NAME = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
+
+/**
+ * The names of the components a notice deprecates: a notice names what it deprecates before its
+ * first "is deprecated" (what stands after it is the replacement), so a line whose subject holds
+ * the component's import path (`name`, or `name.member`) as a whole name and none of its props is
+ * about the component; one that names a prop is about that prop.
+ */
+function deprecatedBy(components: DescribedComponent[], lines: string[]): Set<string> {
+  const marked = new Set<string>();
+  for (const line of lines) {
+    const subject = (line.split(/\bis deprecated\b/i)[0] ?? '').match(NAME) ?? [];
+    // A name that another one of the subject starts with, after a dot, is that one's owner.
+    const names = new Set(subject.filter((one) => !subject.some((to) => to.startsWith(`${one}.`))));
+    for (const { name, import: from, props } of components) {
+      const path = from.member === undefined ? from.name : `${from.name}.${from.member}`;
+      if (names.has(path) && !props.some((prop) => names.has(prop.name))) marked.add(name);
+    }
+  }
+  return marked;
+}
 
 /** The keys of a round's variants, `<Name>.1…` in order. */
 const keysOf = (round: Map<string, Variant[]>): string[] =>
@@ -67,7 +98,8 @@ const keysOf = (round: Map<string, Variant[]>): string[] =>
 
 /**
  * Tries the examples of kit `id`, which `compileDescribedKit` just wrote from `described`, and
- * writes kit.json with what drew. Without a browser kit.json stays as it is.
+ * writes kit.json with what drew, every round drawn in one drawing session closed at the end.
+ * Without a browser kit.json stays as it is.
  */
 export async function trialKit(
   deps: { kits: KitStore; kitWriter: KitWriter; draw: DrawExamples },
@@ -89,13 +121,16 @@ export async function trialKit(
     providers: unknown[],
     examples: Map<string, DescribedExample[]>,
     styleFiles: unknown[] = sheets,
+    marked: ReadonlySet<string> = new Set(),
   ): void => {
     const next = {
       ...raw,
       runtime: { ...runtime, providers, styles: { ...styles, files: styleFiles } },
       components: entries.map((one) => {
-        const set = examples.get(String(recordOf(one).name));
-        return set === undefined ? one : { ...recordOf(one), examples: set };
+        const name = String(recordOf(one).name);
+        const set = examples.get(name);
+        const next = set === undefined ? one : { ...recordOf(one), examples: set };
+        return marked.has(name) ? { ...recordOf(next), deprecated: true } : next;
       }),
     };
     parseKit(next, id);
@@ -106,104 +141,103 @@ export async function trialKit(
   };
   const none = new Map<string, DescribedExample[]>();
 
-  // Round 0: every compiled example.
-  const { components } = described;
-  const zero = firstRound(components);
-  const first = await deps.draw(project, id, undefined);
-  if (first === undefined) return NO_BROWSER;
-  let drawn = first;
+  // One drawing session for every round, so the pages it keeps serve them all.
+  const session = await deps.draw(project, id);
+  if (session === undefined) return NO_BROWSER;
+  try {
+    // Round 0: every compiled example.
+    const { components } = described;
+    const zero = firstRound(components);
+    let drawn = await session.draw(undefined);
 
-  // A page provider, only for a kit that has none, judged on failing components outside its family.
-  const found = new Map(drawn.map((one): [string, DrawnExample] => [one.key, one]));
-  const failing = [...zero.keys()].filter((name) => {
-    const one = found.get(exampleKey(name, 0));
-    return one === undefined || !drew(one);
-  });
-  let kept: DescribedProvider | undefined;
-  if (own.length === 0 && failing.length > 0) {
-    let best = 0;
-    for (const candidate of described.providers) {
-      const sample = providerSample(candidate, failing);
-      if (sample.length === 0) continue;
-      write([candidate], none);
-      const under = await deps.draw(
-        project,
-        id,
-        sample.map((name) => exampleKey(name, 0)),
-      );
-      const count = (under ?? []).filter(drew).length;
-      if (count > best) {
-        best = count;
-        kept = candidate;
-      }
-    }
-    // None drew more: one that gives the page its font still helps every example.
-    const [page] = drawn;
-    if (kept === undefined && page !== undefined && lacksFont(drawn)) {
+    // A page provider, only for a kit with none, judged on failing components outside its family.
+    const found = new Map(drawn.map((one): [string, DrawnExample] => [one.key, one]));
+    const failing = [...zero.keys()].filter((name) => {
+      const one = found.get(exampleKey(name, 0));
+      return one === undefined || !drew(one);
+    });
+    let kept: DescribedProvider | undefined;
+    if (own.length === 0 && failing.length > 0) {
+      let best = 0;
       for (const candidate of described.providers) {
+        const sample = providerSample(candidate, failing);
+        if (sample.length === 0) continue;
         write([candidate], none);
-        const [under] = (await deps.draw(project, id, [page.key])) ?? [];
-        if (under?.font === true) {
+        const under = await session.draw(sample.map((name) => exampleKey(name, 0)));
+        const count = under.filter(drew).length;
+        if (count > best) {
+          best = count;
           kept = candidate;
-          break;
         }
       }
+      if (kept !== undefined) {
+        write([kept], none);
+        drawn = await session.draw(undefined);
+      }
     }
-    if (kept !== undefined) {
-      write([kept], none);
-      drawn = (await deps.draw(project, id, undefined)) ?? drawn;
-    }
-  }
-  const providers = kept === undefined ? own : [kept];
+    const providers = kept === undefined ? own : [kept];
 
-  // The families: each round draws only the variants it tries.
-  const trial: Trial = new Map();
-  const record = (round: Map<string, Variant[]>, answer: DrawnExample[]): void => {
-    const byKey = new Map(answer.map((one): [string, Drawing] => [one.key, one]));
-    for (const [name, variants] of round) {
-      const tried = trial.get(name) ?? [];
-      variants.forEach((variant, index) => {
-        tried.push({ ...variant, drawing: byKey.get(exampleKey(name, index)) ?? MISSED });
-      });
-      trial.set(name, tried);
+    // The families: each round draws only the variants it tries.
+    const trial: Trial = new Map();
+    const notices: string[] = [];
+    const record = (round: Map<string, Variant[]>, answer: DrawnExample[]): void => {
+      for (const one of answer) notices.push(...one.deprecations);
+      const byKey = new Map(answer.map((one): [string, DrawnExample] => [one.key, one]));
+      for (const [name, variants] of round) {
+        const tried = trial.get(name) ?? [];
+        variants.forEach((variant, index) => {
+          const seen = byKey.get(exampleKey(name, index));
+          const one: Drawing = seen ?? MISSED;
+          // A page that warns of another component deprecated is no drawing for this one.
+          const marked = deprecatedBy(components, seen?.deprecations ?? []);
+          const spoiled = [...marked].some((other) => other !== name);
+          tried.push({ ...variant, drawing: spoiled ? { ...one, clean: false } : one });
+        });
+        trial.set(name, tried);
+      }
+    };
+    record(zero, drawn);
+    let rounds = 0;
+    let round = nextRound(components, trial);
+    while (round.size > 0) {
+      write(
+        providers,
+        new Map(
+          [...round].map(([name, variants]): [string, DescribedExample[]] => [
+            name,
+            variants.map((one) => one.example),
+          ]),
+        ),
+      );
+      record(round, await session.draw(keysOf(round)));
+      rounds += 1;
+      round = nextRound(components, trial);
     }
-  };
-  record(zero, drawn);
-  let rounds = 0;
-  let round = nextRound(components, trial);
-  while (round.size > 0) {
+
+    // The last write: what drew, else the compiled example; the page sheet when the page needs one.
+    const chosen = chosenExamples(components, trial);
+    const examples = new Map<string, DescribedExample[]>();
+    for (const [name, example] of chosen) if (example !== null) examples.set(name, [example]);
+    const open = [...zero.keys()].filter((name) => (chosen.get(name) ?? null) === null);
+    const based = recordOf(raw.tokens).cssVars !== undefined || sheets.includes(PAGE);
+    const system = !based && lacksFont(drawn);
+    if (system) deps.kitWriter.writeText(id, PAGE, pageSheet(undefined));
     write(
       providers,
-      new Map(
-        [...round].map(([name, variants]): [string, DescribedExample[]] => [
-          name,
-          variants.map((one) => one.example),
-        ]),
-      ),
+      examples,
+      system ? [...sheets, PAGE] : sheets,
+      deprecatedBy(components, notices),
     );
-    const answer = await deps.draw(project, id, keysOf(round));
-    if (answer === undefined) break;
-    record(round, answer);
-    rounds += 1;
-    round = nextRound(components, trial);
+    syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
+    return {
+      browser: true,
+      providers: kept === undefined ? [] : [kept.import.name],
+      rounds,
+      drawn: zero.size - open.length,
+      open,
+      base: system ? 'system' : 'kept',
+    };
+  } finally {
+    await session.close();
   }
-
-  // The last write: what drew, else the compiled example; the page sheet when the page needs one.
-  const chosen = chosenExamples(components, trial);
-  const examples = new Map<string, DescribedExample[]>();
-  for (const [name, example] of chosen) if (example !== null) examples.set(name, [example]);
-  const open = [...zero.keys()].filter((name) => (chosen.get(name) ?? null) === null);
-  const based = recordOf(raw.tokens).cssVars !== undefined || sheets.includes(PAGE);
-  const system = !based && lacksFont(drawn);
-  if (system) deps.kitWriter.writeText(id, PAGE, pageSheet(undefined));
-  write(providers, examples, system ? [...sheets, PAGE] : sheets);
-  syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
-  return {
-    browser: true,
-    providers: kept === undefined ? [] : [kept.import.name],
-    rounds,
-    drawn: zero.size - open.length,
-    open,
-    base: system ? 'system' : 'kept',
-  };
 }

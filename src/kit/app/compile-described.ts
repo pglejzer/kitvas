@@ -2,7 +2,7 @@
 // folder. The components, helpers and shared style props are the description's; everything else of
 // kit.json stays as it is.
 
-import type { Described } from '../../compile/index.ts';
+import { type Described, same } from '../../compile/index.ts';
 import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../../shared/index.ts';
 import { parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry } from '../domain/described/entry.ts';
@@ -167,7 +167,10 @@ export async function compileDescribedKit(
   const runtime = recordOf(raw.runtime);
   const styles = recordOf(runtime.styles);
   const kept = Array.isArray(styles.imports) ? styles.imports : [];
-  const own = Array.isArray(runtime.providers) ? runtime.providers : [];
+  // A provider equal to a candidate as the compiler offers it is the trial's pick, not the kit's own.
+  const own = (Array.isArray(runtime.providers) ? runtime.providers : []).filter(
+    (one) => !described.providers.some((candidate) => same(one, candidate)),
+  );
   const packages = Array.isArray(runtime.packages)
     ? runtime.packages
         .map((one) => recordOf(one).name)
@@ -202,14 +205,14 @@ export async function compileDescribedKit(
         : rawSource,
     runtime: {
       ...runtime,
-      ...(base.providers.length === 0 ? {} : { providers: base.providers }),
+      providers: base.providers.length === 0 ? own : base.providers,
       styles: {
         ...styles,
         imports: kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept,
         ...(base.tailwind === undefined ? {} : { tailwind: base.tailwind }),
       },
     },
-    helpers: described.helpers.map((one) => ({ ...one, kind: 'hook' })),
+    helpers: described.helpers,
     styleProps: described.styleProps,
     components,
   };

@@ -189,16 +189,33 @@ export function main(argv: string[]): Promise<number> {
         only,
       ),
     );
-  // The trial of `kit compile`: the examples of a kit read from types, drawn in its catalog.
-  const draw = (project: string, id: string, keys: readonly string[] | undefined) =>
-    withTools((tools) =>
-      drawExamples(
-        { kits, kitWriter, render: tools, browser: browser(), pages },
-        project,
-        id,
-        keys,
-      ),
-    );
+  // The trial of `kit compile`: the examples of a kit read from types, drawn in its catalog round
+  // after round in one session; its build tools live until the session closes.
+  const draw = async (project: string, id: string) => {
+    const tools = render();
+    const session = await drawExamples(
+      { kits, kitWriter, render: tools, browser: browser(), pages },
+      project,
+      id,
+    ).catch(async (error: unknown) => {
+      await disposeRenderTools(tools);
+      throw error;
+    });
+    if (session === undefined) {
+      await disposeRenderTools(tools);
+      return undefined;
+    }
+    return {
+      draw: (keys: readonly string[] | undefined) => session.draw(keys),
+      async close() {
+        try {
+          await session.close();
+        } finally {
+          await disposeRenderTools(tools);
+        }
+      },
+    };
+  };
   // `kit scan` judges each host by every address it resolves to (private ones are refused).
   const addresses = async (host: string): Promise<string[]> =>
     (await lookup(host, { all: true })).map((entry) => entry.address);

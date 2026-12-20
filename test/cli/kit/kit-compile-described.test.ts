@@ -39,6 +39,7 @@ const described = (extra: Partial<Described> = {}): Described => ({
     {
       name: 'useTheme',
       import: { from: PACKAGE_NAME, name: 'useTheme' },
+      kind: 'hook',
       description: 'The theme.',
     },
   ],

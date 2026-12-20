@@ -9,11 +9,16 @@ export type DrawnExample = Drawing & {
   key: string;
   /** The page keeps a font of its own: `InspectReport.base.font`. */
   font: boolean;
+  /** The console lines that say something is deprecated: notices, which leave `clean` alone. */
+  deprecations: string[];
 };
 
-/** Builds the kit's catalog and opens the pages of `keys` (every example when undefined); undefined when no browser can be opened. */
-export type DrawExamples = (
-  project: string,
-  id: string,
-  keys: readonly string[] | undefined,
-) => Promise<DrawnExample[] | undefined>;
+/** One browser kept for a whole trial, so the pages it keeps serve every round. */
+export type DrawSession = {
+  /** Builds the kit's catalog and opens the pages of `keys` (every shown example when undefined). */
+  draw(keys: readonly string[] | undefined): Promise<DrawnExample[]>;
+  close(): Promise<void>;
+};
+
+/** Opens a drawing session for kit `id` of `project`; undefined when no browser can be opened. */
+export type DrawExamples = (project: string, id: string) => Promise<DrawSession | undefined>;
