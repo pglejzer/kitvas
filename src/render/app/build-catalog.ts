@@ -90,12 +90,16 @@ export type CatalogReport = {
  * the examples; 7: Tailwind 4 classes read whole and the fonts of its sheet inlined; 8: a mapped
  * token keeps its own value where the system has no variable, and a provider's theme modules are
  * imported; 9: element ids are read from an entry with an element on line 1000, 2000 and so on;
- * 10: the page shows the theme its address names).
+ * 10: the page shows the theme its address names; 11: the page reads React's contexts; 12: each
+ * render makes its own root, so a page kept loaded draws one example after another).
  */
-const CATALOG_FORMAT = 10;
+const CATALOG_FORMAT = 12;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');
+
+/** What the entry imports as `kitvas-contexts`, before the kit: the reader of React's contexts. */
+const CONTEXTS_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'react', 'contexts.ts');
 
 /** Inside the catalog folder: the examples alone, where a utility build reads their class names. */
 const EXAMPLES_SOURCE = join('build', 'json', 'examples.tsx');
@@ -248,6 +252,7 @@ export async function buildCatalog(
       // The kit's entry, or the one kitvas writes for a built-in kit with additions.
       '@kit': loaded.entry,
       'kitvas-example': EXAMPLE_RUNTIME,
+      'kitvas-contexts': CONTEXTS_RUNTIME,
     },
     project: loaded.project,
     resolve: kit.resolve,

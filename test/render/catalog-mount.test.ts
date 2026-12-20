@@ -13,7 +13,7 @@ const EXAMPLES = [
   { key: 'Icon.1', code: '<Icon name="check" />' },
 ];
 
-test('the entry imports the runtime and the kit, then every example, then starts', () => {
+test('the entry imports the runtime, the context reader before the kit, the kit, then every example, then starts', () => {
   const source = catalogMountSource({
     providers: [],
     components: ['Button', 'Icon'],
@@ -23,7 +23,9 @@ test('the entry imports the runtime and the kit, then every example, then starts
     "import { flushSync } from 'react-dom';",
     "import { createRoot } from 'react-dom/client';",
     "import { startExample } from 'kitvas-example';",
+    "import 'kitvas-contexts';",
     "import * as Kit from '@kit';",
+    '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;',
     'const { Button, Icon } = Kit as Record<string, unknown>;',
     'function KitvasExample0() {',
     'function KitvasExample1() {',
@@ -75,7 +77,25 @@ test('a failure inside an example is caught and reported as not shown', () => {
     ),
   );
   assert.ok(source.includes('  return !failed;'));
-  assert.ok(source.includes('if (!root || !entry) return false;'));
+  // A key the bundle does not hold renders nothing.
+  assert.match(source, /if \([^)]*!entry[^)]*\) return false;/);
+});
+
+test('each render makes its own root, after the root of the render before is unmounted', () => {
+  const source = catalogMountSource({ providers: [], components: [], examples: EXAMPLES });
+  // No root made once at load: a page kept loaded draws one example after another.
+  assert.ok(!source.includes('const root = element ? createRoot(element) : undefined;'));
+  const render = source.slice(source.indexOf('const render ='), source.indexOf('startExample('));
+  assert.ok(render.includes("document.getElementById('root')"), render);
+  const order = ['.unmount()', 'createRoot(', 'flushSync('].map((part) => render.indexOf(part));
+  assert.ok(
+    order.every((at) => at >= 0),
+    String(order),
+  );
+  assert.deepEqual(
+    order,
+    [...order].sort((a, b) => a - b),
+  );
 });
 
 test('no components and no examples still gives a valid entry without a destructuring', () => {

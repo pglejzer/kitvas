@@ -3,6 +3,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { extname, join, sep } from 'node:path';
 import { PREVIEWS_DIR } from '../../checks/index.ts';
+import { CONTENT_TYPES } from '../../shared/index.ts';
 
 /**
  * Folders of `build/` that a prototype page loads from, and `shots`, which holds the full check's
@@ -10,22 +11,6 @@ import { PREVIEWS_DIR } from '../../checks/index.ts';
  * page's WebP picture, below the same key.
  */
 export const FRAME_DIRS = ['html', 'js', 'css', 'img', 'shots'] as const;
-
-/** The only files served, by extension, with their Content-Type. */
-export const CONTENT_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.svg': 'image/svg+xml',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-};
 
 /** What one kind of address may serve: folders below its root, and the file types. */
 export type Served = { dirs: readonly string[]; types: Record<string, string> };

@@ -6,6 +6,7 @@
 // with the class probe, a component also gets its id as a class.
 
 import { Fragment, jsxDEV as reactJsxDEV } from 'react/jsx-dev-runtime';
+import { kitName } from './kit-name.ts';
 
 type Source = { fileName?: string; lineNumber?: number; columnNumber?: number };
 type Props = Record<string, unknown>;
@@ -26,7 +27,6 @@ type Usage = { id: string; component: string; props: Record<string, Primitive> }
 type Scope = {
   /** "<file>:<line>:<column>" of a JSX element in the draft, to its id (`idsLine`, src/render). */
   __KITVAS_IDS__?: Record<string, string>;
-  __KITVAS_KIT__?: Record<string, unknown>;
   __KITVAS_USAGE__?: Map<string, Usage>;
   /** Set by a catalog page `kit verify` opens with the class probe (`client/frame/page/example.ts`). */
   __KITVAS_CLASS_PROBE__?: boolean;
@@ -39,31 +39,6 @@ const NOT_PROPS = new Set(['key', 'ref', ATTRIBUTE]);
 /** Enough for any screen; a loop that runs away does not fill the page's memory. */
 const USAGE_LIMIT = 5000;
 const scope = globalThis as Scope;
-let kitNames: Map<unknown, string> | undefined;
-
-/** The export name of a kit component, once the entry has put the kit on `globalThis`. */
-function kitName(type: unknown): string | undefined {
-  if (!kitNames) {
-    const kit = scope.__KITVAS_KIT__;
-    if (!kit) return undefined;
-    const exports = Object.entries(kit);
-    kitNames = new Map();
-    // A part of an export (`Menu.Item`) is named after it; a value that is an export keeps its name.
-    for (const [name, value] of exports) {
-      if (typeof value !== 'function' && (typeof value !== 'object' || value === null)) continue;
-      // Data properties only: a design system may define an accessor (a warning) on a component.
-      for (const [part, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
-        if (!descriptor.enumerable || !('value' in descriptor)) continue;
-        const inner: unknown = descriptor.value;
-        const isComponent =
-          typeof inner === 'function' || (typeof inner === 'object' && inner !== null);
-        if (/^[A-Z]/.test(part) && isComponent) kitNames.set(inner, `${name}.${part}`);
-      }
-    }
-    for (const [name, value] of exports) kitNames.set(value, name);
-  }
-  return kitNames.get(type);
-}
 
 /** Notes which kit component the draft rendered where, with which props, for the ds check. */
 function recordUsage(id: string, type: unknown, props: Props): void {

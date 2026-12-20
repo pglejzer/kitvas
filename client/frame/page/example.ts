@@ -1,8 +1,11 @@
 // The example frame's side of the studio channel, bundled into a kit's catalog as `kitvas-example`.
 // The generated entry hands it the keys of the examples it holds and a `render` that commits
 // synchronously. It renders the example `?example=<key>` names and marks the page with the result
-// (`<html data-example="shown|failed">`); inside the studio's kit page it then tells the page
-// whether the example was shown and how tall the page is, so the page can size the frame. The
+// (`<html data-example="shown|failed">`). `__KITVAS_DRAW__(key)` draws any other example on the
+// same page, for `kit compile`'s trial: it first puts the page back as start left it (the root's
+// and the body's attributes, the body's children, storage, focus, scroll) and empties the noted
+// context reads, then renders and marks the page the same way. Inside the studio's kit page it
+// tells the page whether the example was shown and how tall the page is, so it can size the frame. The
 // studio never sends an example frame anything, so nothing here listens. A kit with themes shows
 // the one `?opt-theme=<id>` names, else its default (ADR 0114): its choice on the root, its
 // attributes on the root and the body, before the example renders in it. An address with
@@ -98,6 +101,41 @@ function showTheme(themes: ExampleThemes): string | undefined {
   return choices.get()[THEME_OPTION];
 }
 
+/**
+ * Records the page as it is now: the attributes of the root and the body, and the body's children.
+ * Gives what puts it back, and empties storage, focus and scroll, which an example may have changed.
+ */
+function recordPage(): () => void {
+  const { documentElement: html, body } = document;
+  const attributes = [html, body].map(
+    (element) =>
+      [
+        element,
+        new Map(
+          element.getAttributeNames().map((name) => [name, element.getAttribute(name) ?? '']),
+        ),
+      ] as const,
+  );
+  const children = [...body.children];
+  return () => {
+    for (const [element, recorded] of attributes) {
+      for (const name of element.getAttributeNames()) {
+        if (!recorded.has(name)) element.removeAttribute(name);
+      }
+      for (const [name, value] of recorded) {
+        if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+      }
+    }
+    for (const child of [...body.children]) {
+      if (!children.includes(child)) child.remove();
+    }
+    localStorage.clear();
+    sessionStorage.clear();
+    (document.activeElement as HTMLElement | null)?.blur();
+    scrollTo(0, 0);
+  };
+}
+
 /** Every element of the body, portals and the top layer included. */
 function* bodyBoxes(): Generator<Box> {
   for (const element of document.body.querySelectorAll('*')) yield element.getBoundingClientRect();
@@ -141,8 +179,19 @@ export function startExample({ keys, render, themes }: ExampleInput): void {
     (globalThis as { __KITVAS_CLASS_PROBE__?: boolean }).__KITVAS_CLASS_PROBE__ = true;
   }
   const theme = themes === undefined ? undefined : showTheme(themes);
+  const restore = recordPage();
   const shown = key !== undefined && renderSafely(render, key, theme);
   document.documentElement.dataset.example = exampleMark(shown);
+  // The mark was not on the page when it was recorded, so putting the page back takes it off.
+  (globalThis as { __KITVAS_DRAW__?: (next: string) => 'shown' | 'failed' }).__KITVAS_DRAW__ = (
+    next,
+  ) => {
+    restore();
+    (globalThis as { __KITVAS_CONTEXTS_CLEAR__?: () => void }).__KITVAS_CONTEXTS_CLEAR__?.();
+    const mark = exampleMark(keys.includes(next) && renderSafely(render, next, theme));
+    document.documentElement.dataset.example = mark;
+    return mark;
+  };
   const link = readHash(location.hash);
   // Not framed, or no channel asked for: the example is on the page, nothing more to do.
   if (!link || window.parent === window) return;

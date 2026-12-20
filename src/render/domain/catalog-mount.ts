@@ -1,6 +1,10 @@
 // Source of the catalog bundle's entry: every example of a kit as a function, rendered one at a
-// time into #root when the studio's frame asks for it (`?example=<key>`). `kitvas-example`
-// (client/frame/page/example.ts) reads the key and reports the page's height to the studio.
+// time into #root when the studio's frame asks for it (`?example=<key>`), or one after another on a
+// page kept loaded: each render unmounts the root of the render before and makes a new one on
+// #root, so nothing of the last example's tree stays. `kitvas-example`
+// (client/frame/page/example.ts) reads the key and reports the page's height to the studio;
+// `kitvas-contexts` (client/frame/page/react/contexts.ts) reads React's contexts for `kit verify`
+// and the trial of `kit compile`, and the kit goes on `globalThis` so it knows the kit's names.
 // Example code comes from kit.json and is inserted as JSX text, so only code that already passed
 // `exampleFunction` through the bundler's transform may be given to `catalogMountSource`. The
 // examples take the kit's components and helpers from `@kit`, and the icons of the kit's icon
@@ -144,10 +148,14 @@ export function catalogMountSource({
     "import { flushSync } from 'react-dom';",
     "import { createRoot } from 'react-dom/client';",
     "import { startExample } from 'kitvas-example';",
+    // Before the kit: it numbers the contexts the kit creates and watches their reads.
+    "import 'kitvas-contexts';",
     "import * as Kit from '@kit';",
     "import { Component as ReactComponent } from 'react';",
     ...imports,
     ...iconImport,
+    '',
+    '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;',
     '',
   ];
   // The entry is only bundled, never type-checked: the types below just keep the text valid TSX.
@@ -175,11 +183,14 @@ export function catalogMountSource({
     '',
     `const EXAMPLES: [string, () => unknown][] = [${entries.join(', ')}];`,
     ...(themes ? [`const THEMES = ${JSON.stringify(themes)};`] : []),
-    "const element = document.getElementById('root');",
-    'const root = element ? createRoot(element) : undefined;',
+    'let last: ReturnType<typeof createRoot> | undefined;',
     'const render = (key: string, theme?: string): boolean => {',
     '  const entry = EXAMPLES.find((candidate) => candidate[0] === key);',
-    '  if (!root || !entry) return false;',
+    "  const element = document.getElementById('root');",
+    '  if (!element || !entry) return false;',
+    '  last?.unmount();',
+    '  const root = createRoot(element);',
+    '  last = root;',
     '  const KitvasShown = entry[1];',
     '  failed = false;',
     '  try {',
