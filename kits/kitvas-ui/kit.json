@@ -2998,7 +2998,7 @@
         },
         {
           "title": "A named button beside a top bar's links",
-          "code": "<Bar><NavDrawer label=\"Sections\"><Nav label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} /></NavDrawer><Nav variant=\"row\" label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} /></Bar>",
+          "code": "<Bar start={<NavDrawer label=\"Sections\"><Nav label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} /></NavDrawer>} middle={<Nav variant=\"row\" label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} />} />",
           "imports": ["NavDrawer", "Nav", "Bar"]
         }
       ],
@@ -5791,8 +5791,8 @@
         },
         {
           "title": "A trend in a row",
-          "code": "<Row><Text>Resting pulse</Text><LineChart label=\"Resting pulse, last 7 days\" size=\"sm\" tone=\"good\" points={[{ label: 'Mon', value: 64 }, { label: 'Tue', value: 62 }, { label: 'Wed', value: 63 }, { label: 'Thu', value: 60 }, { label: 'Fri', value: 59 }, { label: 'Sat', value: 58 }, { label: 'Sun', value: 58 }]} /></Row>",
-          "imports": ["Row", "Text", "LineChart"]
+          "code": "<Row label=\"Resting pulse\"><LineChart label=\"Resting pulse, last 7 days\" size=\"sm\" tone=\"good\" points={[{ label: 'Mon', value: 64 }, { label: 'Tue', value: 62 }, { label: 'Wed', value: 63 }, { label: 'Thu', value: 60 }, { label: 'Fri', value: 59 }, { label: 'Sat', value: 58 }, { label: 'Sun', value: 58 }]} /></Row>",
+          "imports": ["Row", "LineChart"]
         }
       ],
       "a11y": [
