@@ -15,6 +15,7 @@
 
 import type { DraftOption } from '../../shared/index.ts';
 import { ICON_SHEET_KEY, type IconSheet, iconSheetSource } from './icon-sheet.ts';
+import { unmarkedLine } from './mount.ts';
 import { type MountProvider, providerSource } from './provider-source.ts';
 import { readSites } from './sites.ts';
 
@@ -82,6 +83,8 @@ export type CatalogMountInput = {
   sheet?: IconSheet | undefined;
   /** The kit's themes; absent for a kit without any. */
   themes?: CatalogThemes | undefined;
+  /** The kit components that fail when given the mark (`unmarked` of kit.json); see `MountInput`. */
+  unmarked: string[];
 };
 
 /**
@@ -128,6 +131,7 @@ export function catalogMountSource({
   examples,
   sheet,
   themes,
+  unmarked,
 }: CatalogMountInput): string {
   // The render is handed the theme that shows, so a provider takes that theme's props.
   const { imports, open, close } = providerSource(providers, themes ? 'theme' : undefined);
@@ -156,6 +160,7 @@ export function catalogMountSource({
     ...iconImport,
     '',
     '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;',
+    ...unmarkedLine(unmarked),
     '',
   ];
   // The entry is only bundled, never type-checked: the types below just keep the text valid TSX.

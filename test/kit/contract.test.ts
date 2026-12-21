@@ -31,6 +31,16 @@ test('parses the fixture and fills defaults', () => {
   assert.equal(kit.runtime.styles.generated, 'none');
 });
 
+test('a component may carry unmarked: true; without it the parsed component has no such key', () => {
+  const raw = tinyKitJson();
+  const components = raw.components as Record<string, unknown>[];
+  assert.equal('unmarked' in (parseKit(raw, 'tiny').components[0] ?? {}), false);
+  const first = components[0];
+  assert.ok(first);
+  first.unmarked = true;
+  assert.equal(parseKit(raw, 'tiny').components[0]?.unmarked, true);
+});
+
 test('rejects unknown fields and names the place', () => {
   assert.match(
     invalid((raw) => {

@@ -45,9 +45,22 @@ export type MountInput = {
    * page. With none the entry has no trace of them.
    */
   things: boolean;
+  /**
+   * The kit components that fail when given the mark (`unmarked` of kit.json): the JSX runtime gives
+   * them none. With none the entry has no trace of them.
+   */
+  unmarked: string[];
   /** Changes whenever a file of the frame runtime does. */
   runtime: string;
 };
+
+/** The entry's line that lists the unmarked kit components for the JSX runtime; none for an empty list. */
+export const unmarkedLine = (unmarked: string[]): string[] =>
+  unmarked.length === 0
+    ? []
+    : [
+        `(globalThis as { __KITVAS_UNMARKED__?: unknown }).__KITVAS_UNMARKED__ = ${JSON.stringify(unmarked)};`,
+      ];
 
 export function mountSource({
   providers,
@@ -57,6 +70,7 @@ export function mountSource({
   shared,
   themes,
   things,
+  unmarked,
   runtime,
 }: MountInput): string {
   const withThemes = options.some((option) => option.id === THEME_OPTION);
@@ -92,6 +106,7 @@ export function mountSource({
     ...imports,
     '',
     '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;',
+    ...unmarkedLine(unmarked),
     `const STATES: string[] = ${JSON.stringify(states)};`,
     `const OPTIONS = ${JSON.stringify(options)};`,
     ...(withShared

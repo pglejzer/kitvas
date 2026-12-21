@@ -15,6 +15,7 @@ test('the entry hands the frame runtime the states, its stamp and a way to mount
       themes: [],
       things: false,
       runtime: 'abc123',
+      unmarked: [],
     }),
     [
       "import { flushSync } from 'react-dom';",
@@ -71,6 +72,7 @@ test('options go to the runtime as data and to the draft as the choice it is ren
     themes: [{ id: 'dark', attributes: { 'data-scheme': 'dark' } }],
     things: false,
     runtime: 'r',
+    unmarked: [],
   });
   assert.ok(source.includes('const OPTIONS = [{"id":"columns","label":"Columns \\"x\\"",'));
   assert.ok(!source.includes('THEMES'));
@@ -105,6 +107,7 @@ test('with the option theme, the attributes of the themes that have some go to t
     ],
     things: false,
     runtime: 'r',
+    unmarked: [],
   });
   assert.ok(source.includes('const THEMES = {"dark":{"data-mui-color-scheme":"dark"}};'));
   assert.ok(
@@ -142,6 +145,7 @@ test('with the option theme, a provider gets the props of the theme that shows',
     ],
     things: false,
     runtime: 'r',
+    unmarked: [],
   };
   const source = mountSource({
     ...input,
@@ -182,6 +186,7 @@ test('the entry makes no root itself: only `mount` does, when the runtime calls 
     themes: [],
     things: false,
     runtime: 'r',
+    unmarked: [],
   });
   const body = source.slice(source.indexOf('if (element) {'));
   assert.equal(body.match(/createRoot\(/g)?.length, 1);
@@ -199,6 +204,7 @@ test('the stamp of the runtime is written as a string, whatever it holds', () =>
     themes: [],
     things: false,
     runtime: '"x',
+    unmarked: [],
   });
   assert.ok(source.includes('const RUNTIME = "\\"x";'));
 });
@@ -216,6 +222,7 @@ test('the providers of the kit wrap the draft, the first outermost', () => {
     themes: [],
     things: false,
     runtime: 'abc123',
+    unmarked: [],
   });
   assert.match(source, /^import \{ Theme as Provider0 \} from "@kit";$/m);
   assert.match(source, /^import Provider1 from "some-lib";$/m);
@@ -244,6 +251,7 @@ test('a provider bound to a theme export gets it as a prop, its import after the
     themes: [],
     things: false,
     runtime: 'abc123',
+    unmarked: [],
   });
   assert.ok(
     source.includes(
@@ -312,6 +320,7 @@ test('shared values are held by the entry and the draft is drawn through Held', 
     themes: [],
     things: false,
     runtime: 'r',
+    unmarked: [],
   });
   assert.ok(source.includes("import { useState } from 'react';"));
   assert.ok(source.includes("import { holdShared, startFrame } from 'kitvas-frame';"));
@@ -338,6 +347,7 @@ test('with options and shared values Held takes the choice too', () => {
     themes: [],
     things: false,
     runtime: 'r',
+    unmarked: [],
   });
   assert.ok(source.includes('props: { state: string; options: Record<string, string> }'));
   assert.ok(source.includes('root.render(<Held state={shown} options={choice} />)'));
@@ -353,10 +363,32 @@ test('a draft with no shared values has no trace of them in the entry', () => {
     themes: [],
     things: false,
     runtime: 'r',
+    unmarked: [],
   });
   for (const word of ['holdShared', 'useState', 'Held', 'SHARED']) {
     assert.ok(!source.includes(word), word);
   }
+});
+
+const UNMARKED_BASE = {
+  providers: [],
+  states: ['filled'],
+  defaultState: 'filled',
+  options: [],
+  shared: [],
+  themes: [],
+  things: false,
+  runtime: 'r',
+};
+
+test('the entry lists the unmarked kit components after the kit; with none it has no trace', () => {
+  const source = mountSource({ ...UNMARKED_BASE, unmarked: ['Group', 'Layer'] });
+  const kit = '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;';
+  const list = '__KITVAS_UNMARKED__ = ["Group","Layer"]';
+  assert.ok(source.includes(list));
+  assert.ok(source.indexOf(kit) >= 0 && source.indexOf(kit) < source.indexOf(list));
+  assert.ok(source.includes(`${kit}\n(globalThis as`));
+  assert.ok(!mountSource({ ...UNMARKED_BASE, unmarked: [] }).includes('__KITVAS_UNMARKED__'));
 });
 
 const THINGS = {
@@ -366,6 +398,7 @@ const THINGS = {
   options: [],
   shared: [],
   themes: [],
+  unmarked: [],
   runtime: 'r',
 };
 

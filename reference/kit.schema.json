@@ -852,6 +852,9 @@
           "default": false,
           "type": "boolean"
         },
+        "unmarked": {
+          "type": "boolean"
+        },
         "project": {
           "type": "object",
           "properties": {

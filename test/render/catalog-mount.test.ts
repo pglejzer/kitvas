@@ -18,6 +18,7 @@ test('the entry imports the runtime, the context reader before the kit, the kit,
     providers: [],
     components: ['Button', 'Icon'],
     examples: EXAMPLES,
+    unmarked: [],
   });
   const order = [
     "import { flushSync } from 'react-dom';",
@@ -47,11 +48,33 @@ test('the entry imports the runtime, the context reader before the kit, the kit,
   );
 });
 
+test('the entry lists the unmarked kit components after the kit; with none it has no trace', () => {
+  const kit = '(globalThis as { __KITVAS_KIT__?: unknown }).__KITVAS_KIT__ = Kit;';
+  const list = '__KITVAS_UNMARKED__ = ["Group","Layer"]';
+  const source = catalogMountSource({
+    providers: [],
+    components: ['Button'],
+    examples: EXAMPLES,
+    unmarked: ['Group', 'Layer'],
+  });
+  assert.ok(source.includes(list));
+  assert.ok(source.indexOf(kit) >= 0 && source.indexOf(kit) < source.indexOf(list));
+  assert.ok(source.includes(`${kit}\n(globalThis as`));
+  const none = catalogMountSource({
+    providers: [],
+    components: ['Button'],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
+  assert.ok(!none.includes('__KITVAS_UNMARKED__'));
+});
+
 test('example code is inserted as JSX text inside a fragment', () => {
   const source = catalogMountSource({
     providers: [],
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    unmarked: [],
   });
   assert.ok(
     source.includes('function KitvasExample0() {\n  return (<>\n<Button>Save</Button>\n</>);\n}'),
@@ -69,7 +92,12 @@ test('the examples alone are the functions the entry holds, for class names', ()
 });
 
 test('a failure inside an example is caught and reported as not shown', () => {
-  const source = catalogMountSource({ providers: [], components: [], examples: EXAMPLES });
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
   assert.ok(source.includes('componentDidCatch() {\n    failed = true;'));
   assert.ok(
     source.includes(
@@ -82,7 +110,12 @@ test('a failure inside an example is caught and reported as not shown', () => {
 });
 
 test('each render makes its own root, after the root of the render before is unmounted', () => {
-  const source = catalogMountSource({ providers: [], components: [], examples: EXAMPLES });
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: EXAMPLES,
+    unmarked: [],
+  });
   // No root made once at load: a page kept loaded draws one example after another.
   assert.ok(!source.includes('const root = element ? createRoot(element) : undefined;'));
   const render = source.slice(source.indexOf('const render ='), source.indexOf('startExample('));
@@ -99,7 +132,12 @@ test('each render makes its own root, after the root of the render before is unm
 });
 
 test('no components and no examples still gives a valid entry without a destructuring', () => {
-  const source = catalogMountSource({ providers: [], components: [], examples: [] });
+  const source = catalogMountSource({
+    providers: [],
+    components: [],
+    examples: [],
+    unmarked: [],
+  });
   assert.ok(!source.includes('Kit as Record'));
   assert.ok(source.includes('const EXAMPLES: [string, () => unknown][] = [];'));
   assert.ok(source.includes('startExample({ keys: [], render });'));
@@ -113,6 +151,7 @@ test('the providers wrap the boundary, the first outermost', () => {
     ],
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    unmarked: [],
   });
   assert.match(source, /^import \{ Theme as Provider0 \} from "@kit";$/m);
   assert.match(source, /^import Provider1 from "some-lib";$/m);
@@ -149,6 +188,7 @@ test("the entry hands on the kit's themes, and its providers take the shown them
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
     themes,
+    unmarked: [],
   });
   assert.ok(source.includes(`const THEMES = ${JSON.stringify(themes)};`));
   assert.ok(source.includes('startExample({ keys: ["Button.1"], render, themes: THEMES });'));
@@ -159,6 +199,7 @@ test("the entry hands on the kit's themes, and its providers take the shown them
     providers: [{ from: '@kit', name: 'Theme', isDefault: false, props: { mode: 'light' } }],
     components: ['Button'],
     examples: [EXAMPLES[0] ?? { key: '', code: '' }],
+    unmarked: [],
   });
   assert.ok(!plain.includes('THEMES'));
   assert.ok(plain.includes('<Provider0 mode={"light"}>'));

@@ -193,6 +193,11 @@ export const ComponentSchema = z.strictObject({
   examples: z.array(ExampleSchema).default([]),
   a11y: z.array(text).default([]),
   deprecated: z.boolean().default(false),
+  /**
+   * Draws no element of its own and fails when given a prop it passes on: the JSX runtime gives it
+   * no element id, and the editor picks its children. Written by the trial of `kit compile`.
+   */
+  unmarked: z.boolean().optional(),
   /** `code` kits: where the project has this component. */
   project: projectOriginSchema.optional(),
 });

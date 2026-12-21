@@ -21,10 +21,11 @@ import {
   type CatalogReport,
   readCatalogStamp,
 } from '../../src/render/index.ts';
-import { KitvasError, loadDep, PLUGIN_ROOT } from '../../src/shared/index.ts';
+import { catalogDir, KitvasError, loadDep, PLUGIN_ROOT } from '../../src/shared/index.ts';
 import { NO_BROWSER } from '../checks/adapters/site.ts';
-import { closeRenderTools, renderTools } from '../helpers/draft/render.ts';
+import { closeRenderTools, projectKitStore, renderTools } from '../helpers/draft/render.ts';
 import { builtinKits, copyKit, themedTiny, tinyKitJson } from '../helpers/kit/kits.ts';
+import { fixtureProject, removeFixture } from '../helpers/kit/projects.ts';
 import { tempDir } from '../helpers/tmp.ts';
 
 type Example = { title: string; code: string; imports: string[]; reference?: string };
@@ -563,4 +564,47 @@ test("a theme's provider props reach the example", { timeout: BROWSER_MS }, asyn
   });
   const dark = await look(browser, report.path, '?example=Button.1&opt-theme=dark');
   assert.equal(dark.mode, 'dark');
+});
+
+test('the bundle and the utility build run together, not one after the other', async () => {
+  const project = fixtureProject('acme-tailwind');
+  try {
+    // Each stand-in answers only once the other has been called; the real tools do the work after.
+    let bundleStarted = (): void => {};
+    let utilityStarted = (): void => {};
+    const bundleCalled = new Promise<void>((resolve) => (bundleStarted = resolve));
+    const utilityCalled = new Promise<void>((resolve) => (utilityStarted = resolve));
+    const bundler = {
+      ...tools.bundler,
+      bundle: async (...args: Parameters<typeof tools.bundler.bundle>) => {
+        bundleStarted();
+        await utilityCalled;
+        return tools.bundler.bundle(...args);
+      },
+    };
+    const utility = {
+      ...tools.utility,
+      build: async (...args: Parameters<typeof tools.utility.build>) => {
+        utilityStarted();
+        await bundleCalled;
+        return tools.utility.build(...args);
+      },
+    };
+    const build = buildCatalog(
+      { kits: projectKitStore(project.dir), ...tools, bundler, utility },
+      project.kitId,
+      catalogDir(project.dir, project.kitId),
+    );
+    // A build that runs them one after the other waits for ever: the guard fails it instead.
+    const guard = new Promise<never>((_, reject) => {
+      setTimeout(
+        () => reject(new Error('the bundle and the utility build did not overlap')),
+        2000,
+      ).unref();
+    });
+    const report = await Promise.race([build, guard]);
+    assert.equal(report.built, true);
+  } finally {
+    removeFixture(project.dir);
+  }
 });

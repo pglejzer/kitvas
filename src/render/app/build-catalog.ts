@@ -196,24 +196,27 @@ export async function buildCatalog(
   }
 
   // Each example is compiled alone, in the same wrapper the entry uses, so one that does not
-  // parse is left out instead of failing the whole bundle.
+  // parse is left out instead of failing the whole bundle. They are transformed at once.
   const examples: CatalogExample[] = [];
   const named: string[] = [];
   const references = new Map<string, string>();
   const skipped: string[] = [];
-  for (const component of kit.components) {
-    for (const [index, example] of component.examples.entries()) {
+  const pending = kit.components.flatMap((component) =>
+    component.examples.map(async (example, index) => {
       const exampleId = exampleKey(component.name, index);
       const parsed = await bundler.transform(
         exampleFunction('KitvasCheck', example.code),
         `${exampleId}.tsx`,
       );
-      if (parsed === undefined) skipped.push(exampleId);
-      else {
-        examples.push({ key: exampleId, code: example.code });
-        named.push(...example.imports);
-        if (example.reference !== undefined) references.set(exampleId, example.reference);
-      }
+      return { exampleId, example, parsed };
+    }),
+  );
+  for (const { exampleId, example, parsed } of await Promise.all(pending)) {
+    if (parsed === undefined) skipped.push(exampleId);
+    else {
+      examples.push({ key: exampleId, code: example.code });
+      named.push(...example.imports);
+      if (example.reference !== undefined) references.set(exampleId, example.reference);
     }
   }
   const shown = examples.map((example) => example.key);
@@ -233,9 +236,36 @@ export async function buildCatalog(
     examples,
     sheet,
     themes: catalogThemes(loaded),
+    unmarked: kit.components.filter((c) => c.unmarked === true).map((c) => c.name),
   });
+  const own: string[] = [];
+  if (runtime.styles.tailwind) {
+    const file = join(dir, EXAMPLES_SOURCE);
+    fs.writeText(file, examplesSource(examples));
+    own.push(file);
+  }
+  // None of the four reads another's result, so they run together.
+  const [compiled, bundle, utility, sheets] = await Promise.all([
+    bundler.transform(source, CATALOG_ENTRY),
+    bundler.bundle({
+      workingDir: dir,
+      entry: { name: CATALOG_ENTRY, source },
+      alias: {
+        // The kit's entry, or the one kitvas writes for a built-in kit with additions.
+        '@kit': loaded.entry,
+        'kitvas-example': EXAMPLE_RUNTIME,
+        'kitvas-contexts': CONTEXTS_RUNTIME,
+      },
+      project: loaded.project,
+      resolve: kit.resolve,
+    }),
+    utilityBuild(deps.utility, fs, loaded, own, probe),
+    styles.compile(
+      runtime.styles.files.map((file) => join(loaded.dir, file)),
+      dir,
+    ),
+  ]);
   // Every kit component written in an example gets an element id, as in a draft (W10).
-  const compiled = await bundler.transform(source, CATALOG_ENTRY);
   const readable = compiled !== undefined && readSites(compiled) !== undefined;
   const ids = readable ? catalogMarks(source, compiled, examples, components) : {};
   if (!readable) {
@@ -245,29 +275,6 @@ export async function buildCatalog(
       params: { file: CATALOG_ENTRY },
     });
   }
-  const bundle = await bundler.bundle({
-    workingDir: dir,
-    entry: { name: CATALOG_ENTRY, source },
-    alias: {
-      // The kit's entry, or the one kitvas writes for a built-in kit with additions.
-      '@kit': loaded.entry,
-      'kitvas-example': EXAMPLE_RUNTIME,
-      'kitvas-contexts': CONTEXTS_RUNTIME,
-    },
-    project: loaded.project,
-    resolve: kit.resolve,
-  });
-  const own: string[] = [];
-  if (runtime.styles.tailwind) {
-    const file = join(dir, EXAMPLES_SOURCE);
-    fs.writeText(file, examplesSource(examples));
-    own.push(file);
-  }
-  const utility = await utilityBuild(deps.utility, fs, loaded, own, probe);
-  const sheets = await styles.compile(
-    runtime.styles.files.map((file) => join(loaded.dir, file)),
-    dir,
-  );
 
   const errors = [...bundle.errors, ...(utility?.errors ?? []), ...sheets.errors];
   if (errors.length > 0) {

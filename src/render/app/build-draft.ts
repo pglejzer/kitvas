@@ -207,6 +207,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
       shared: readSharedValues(drafts, slug, base),
       things: drawnThings(drafts, slug, base).length > 0,
       themes: kit.themes.list,
+      unmarked: kit.kit.components.filter((c) => c.unmarked === true).map((c) => c.name),
       // A page takes a later build in place only from the runtime that runs it (ADR 0058).
       runtime: sourceHash(fs, {
         format: OUTPUT_FORMAT,
