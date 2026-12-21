@@ -1,0 +1,437 @@
+// Charts: how one measure moved, a count for each of a few things, one whole cut into shares. None
+// has a ground of its own. Text is ink or ink-mid; the data colour shows only as a line, a fill or a dot.
+// Places come as `--_x` and `--_y` (fractions as percentages), so nothing is measured in a script.
+
+// What a chart shows under the pointer: the place's label and value, kept inside the plot.
+@mixin readout {
+  position: absolute;
+  top: 0;
+  left: var(--_x);
+  z-index: 1;
+  display: flex;
+  gap: var(--kit-space-6);
+  padding: var(--kit-space-2) var(--kit-space-8);
+  border: 1px solid var(--kit-color-line-strong);
+  border-radius: var(--kit-radius-sm);
+  background: var(--kit-color-pop);
+  color: var(--kit-color-ink);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+
+  &--start {
+    transform: none;
+  }
+
+  &--end {
+    transform: translateX(-100%);
+  }
+
+  &-label {
+    color: var(--kit-color-ink-mid);
+  }
+}
+
+// In a chart narrower than about 24rem only the first and the last label show.
+@mixin narrow-labels {
+  @container (max-width: 24rem) {
+    visibility: hidden;
+  }
+}
+
+// A text over or under a bar: its box is at least as wide as the bar's room, the text centred, so a
+// long one grows sideways. At the first bar it is held at the left edge and grows right; at the
+// last it is held at the right edge and grows left: it never leaves the chart.
+@mixin held {
+  position: absolute;
+  left: 50%;
+  width: max-content;
+  min-width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateX(-50%);
+
+  &--start {
+    left: 0;
+    transform: none;
+  }
+
+  &--end {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+}
+
+@mixin chart-tones {
+  --_tone: var(--kit-color-accent);
+
+  &--neutral {
+    --_tone: var(--kit-color-ink-mid);
+  }
+
+  &--good {
+    --_tone: var(--kit-color-good);
+  }
+
+  &--review {
+    --_tone: var(--kit-color-review);
+  }
+
+  &--fix {
+    --_tone: var(--kit-color-fix);
+  }
+}
+
+@mixin chart-sizes {
+  &--sm {
+    --_height: var(--kit-space-32);
+  }
+
+  &--md {
+    --_height: var(--kit-space-160);
+  }
+
+  &--lg {
+    --_height: calc(var(--kit-space-160) + var(--kit-space-96) + var(--kit-space-24));
+  }
+}
+
+// Three columns: the scale, the plot, the last value; the labels under the plot in the middle one.
+.kit-line-chart {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--kit-space-8);
+  min-width: 0;
+  height: var(--_height);
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+
+  @include chart-tones;
+  @include chart-sizes;
+
+  &--md,
+  &--lg {
+    container-type: inline-size;
+  }
+
+  &--sm {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--kit-space-8);
+  }
+
+  &__scale,
+  &__plot,
+  &__end {
+    margin-block: var(--kit-space-16) var(--kit-space-8);
+  }
+
+  &__plot {
+    position: relative;
+    touch-action: pan-y;
+  }
+
+  &--sm &__plot {
+    margin-block: var(--kit-space-8);
+  }
+
+  // Lowest at the base: three labels spread along the plot, each centred on its line.
+  &__scale {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+
+  &__scale-label {
+    display: flex;
+    align-items: center;
+    height: 0;
+  }
+
+  &__rule {
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--_at);
+    border-top: 1px solid color-mix(in srgb, var(--kit-color-ink-mid) 25%, transparent);
+  }
+
+  // The line reaches up over the plot to its words.
+  &__mark {
+    position: absolute;
+    top: calc(-1 * var(--kit-space-16));
+    bottom: 0;
+    left: var(--_x);
+    border-left: 1px solid var(--kit-color-line-strong);
+  }
+
+  &__mark-label {
+    position: absolute;
+    top: 0;
+    left: var(--kit-space-4);
+    font-size: var(--kit-font-size-xs);
+    line-height: var(--kit-space-16);
+    white-space: nowrap;
+  }
+
+  &__mark--end &__mark-label {
+    right: var(--kit-space-4);
+    left: auto;
+  }
+
+  &__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  &__line {
+    fill: none;
+    stroke: var(--_tone);
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__area {
+    fill: var(--_tone);
+    fill-opacity: 0.1;
+    stroke: none;
+  }
+
+  &__dot {
+    position: absolute;
+    bottom: var(--_y);
+    left: var(--_x);
+    box-sizing: content-box;
+    width: var(--kit-space-8);
+    height: var(--kit-space-8);
+    border: var(--kit-space-2) solid var(--_ground, var(--kit-color-canvas));
+    border-radius: var(--kit-radius-full);
+    background: var(--_tone);
+    pointer-events: none;
+    transform: translate(-50%, 50%);
+  }
+
+  &__end {
+    position: relative;
+  }
+
+  // Centred on the height of the last point.
+  &__end-value {
+    position: relative;
+    top: calc(100% - var(--_y));
+    display: block;
+    color: var(--kit-color-ink);
+    font-weight: var(--kit-font-weight-medium);
+    white-space: nowrap;
+    transform: translateY(-50%);
+  }
+
+  &__readout {
+    @include readout;
+  }
+
+  &__axis {
+    position: relative;
+    grid-column: 2;
+    height: var(--kit-space-16);
+  }
+
+  // The first label starts at its point, the last ends at it; the others are centred.
+  &__tick {
+    position: absolute;
+    left: var(--_x);
+    white-space: nowrap;
+    transform: translateX(-50%);
+
+    &--start {
+      transform: none;
+    }
+
+    &--end {
+      transform: translateX(-100%);
+    }
+
+    &--inner {
+      @include narrow-labels;
+    }
+  }
+}
+
+.kit-bar-chart {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: var(--_height);
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+
+  @include chart-tones;
+  @include chart-sizes;
+
+  &--md,
+  &--lg {
+    container-type: inline-size;
+  }
+
+  &__plot {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: var(--kit-space-2);
+    min-height: 0;
+    padding-top: var(--kit-space-24);
+    border-bottom: 1px solid var(--kit-color-line-strong);
+    touch-action: pan-y;
+  }
+
+  &--sm &__plot {
+    padding-top: 0;
+    border-bottom: 0;
+  }
+
+  &__item {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__bar {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    width: min(100%, var(--kit-space-24));
+    height: var(--_height);
+    margin-inline: auto;
+    border-radius: var(--kit-space-4) var(--kit-space-4) 0 0;
+    background: var(--_tone);
+  }
+
+  &__item--quiet &__bar {
+    background: color-mix(in srgb, var(--kit-color-ink-mid) 50%, transparent);
+  }
+
+  &__value {
+    bottom: var(--_height);
+    margin-bottom: var(--kit-space-4);
+    color: var(--kit-color-ink);
+
+    @include held;
+  }
+
+  &__readout {
+    @include readout;
+  }
+
+  &__axis {
+    display: flex;
+    gap: var(--kit-space-2);
+    margin-top: var(--kit-space-4);
+  }
+
+  &__tick {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: var(--kit-space-16);
+
+    &--inner {
+      @include narrow-labels;
+    }
+  }
+
+  &__text {
+    top: 0;
+
+    @include held;
+  }
+}
+
+.kit-split-bar {
+  display: grid;
+  gap: var(--kit-space-16);
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+
+  &__bar {
+    display: flex;
+    gap: var(--kit-space-2);
+    height: var(--kit-space-12);
+    overflow: hidden;
+    border-radius: var(--kit-radius-full);
+  }
+
+  &__part {
+    flex-grow: var(--_value);
+    flex-basis: 0;
+    min-width: 0;
+    background: var(--_part);
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kit-space-160)), 1fr));
+    gap: var(--kit-space-16) var(--kit-space-24);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--kit-space-2) var(--kit-space-8);
+    align-items: center;
+  }
+
+  &__key {
+    width: var(--kit-space-8);
+    height: var(--kit-space-8);
+    border-radius: var(--kit-radius-full);
+    background: var(--_part);
+  }
+
+  &__label {
+    min-width: 0;
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__figures,
+  &__note {
+    grid-column: 2;
+  }
+
+  &__figures {
+    display: flex;
+    gap: var(--kit-space-8);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__share,
+  &__note {
+    color: var(--kit-color-ink-mid);
+  }
+
+  &__note {
+    font-size: var(--kit-font-size-sm);
+  }
+}

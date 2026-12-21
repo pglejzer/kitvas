@@ -5137,6 +5137,116 @@
       ]
     },
     {
+      "name": "Timeline",
+      "category": "display",
+      "description": "What happened, in time order: each entry has a mark, a time and words, joined by a line. `down` is a column; `across` is a way from one stop to the next and turns to `down` up to 768 px wide.",
+      "import": {
+        "from": "@kit",
+        "name": "Timeline"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "An array of `{ id: string; title: ReactNode; time?: string; content?: ReactNode; icon?: IconName; tone?: 'neutral' | 'accent' | 'good' | 'review' | 'fix'; current?: boolean }`. The mark is a dot, or the icon in a round ground; a tone fills it; `current` gives it a ring."
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "values": ["down", "across"],
+          "default": "down",
+          "description": "`down`: marks in one column, the time over the title, the content under it. `across`: equal columns, the words under the line."
+        }
+      ],
+      "examples": [
+        {
+          "title": "An order",
+          "code": "<Timeline label=\"Order history\" items={[{ id: 'placed', time: 'Mon, 9:12', title: 'Order placed', icon: 'check', tone: 'good' }, { id: 'packed', time: 'Mon, 14:40', title: 'Packed', content: 'Two boxes, one fragile.' }, { id: 'sent', time: 'Tue, 8:05', title: 'On the way to Gdansk', current: true, tone: 'accent' }]} />",
+          "imports": ["Timeline"]
+        },
+        {
+          "title": "A route across",
+          "code": "<Timeline label=\"Route\" direction=\"across\" items={[{ id: 'a', title: 'Warsaw', time: '08:00' }, { id: 'b', title: 'Lodz', time: '09:30', current: true, tone: 'accent' }, { id: 'c', title: 'Poznan', time: '11:10' }]} />",
+          "imports": ["Timeline"]
+        }
+      ],
+      "a11y": [
+        "An ordered list; the current entry carries aria-current. A tone is never the only sign: say the state in the title or the content, the marks are hidden from assistive technology."
+      ]
+    },
+    {
+      "name": "Message",
+      "category": "display",
+      "description": "One message of a conversation: the picture, who wrote it, when, and what. A thread is a `Stack` of them.",
+      "import": {
+        "from": "@kit",
+        "name": "Message"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "author",
+          "type": "string",
+          "required": true,
+          "description": "Who wrote it: the name in the head line and the source of the initials."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture, as Avatar takes it; without it the initials show."
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "description": "When it was sent, as it should read."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A role or what the message did, in the quiet colour."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "The words."
+        },
+        {
+          "name": "attachment",
+          "type": "node",
+          "description": "A drawing, a file or a quote, in its own quiet frame under the words."
+        },
+        {
+          "name": "actions",
+          "type": "node",
+          "description": "At the end of the head line."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A reply",
+          "code": "<Message author=\"Ada Lovelace\" note=\"Reviewer\" time=\"10:42\">The second column reads better. Can the total sit nearer the label?</Message>",
+          "imports": ["Message"]
+        },
+        {
+          "title": "A thread with a quote",
+          "code": "<Stack gap=\"16\"><Message author=\"Grace Hopper\" time=\"Yesterday\" attachment={<Text>Ship it on Friday.</Text>}>Quoting the plan, as agreed.</Message><Message author=\"Ada Lovelace\" time=\"Today\" actions={<Button size=\"sm\" variant=\"outline\">Reply</Button>}>Friday works.</Message></Stack>",
+          "imports": ["Message", "Stack", "Text", "Button"]
+        }
+      ],
+      "a11y": [
+        "The author is read out by the picture and the head line; the words are plain text in reading order."
+      ]
+    },
+    {
       "name": "TimeGrid",
       "category": "layout",
       "description": "A week or a day as columns over hours, with each item standing at its times: meetings, appointments, shifts. Items that overlap share the column. It scrolls sideways in its own box when the days do not fit. For a plain list of events with no time scale take List; for choosing a day take Calendar.",
@@ -5415,6 +5525,184 @@
         }
       ],
       "a11y": ["The trend is drawn by an arrow and the change text; colour never carries it alone."]
+    },
+    {
+      "name": "LineChart",
+      "category": "display",
+      "description": "How one measure moved over time, as a line or a filled area. Size sm is a small trend line for a row, a tile or a sentence; md and lg add a scale, labels, the last value and a readout under the pointer. It has no ground of its own: put it in a Card. For counts of separate things take BarChart.",
+      "import": {
+        "from": "@kit",
+        "name": "LineChart"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart."
+        },
+        {
+          "name": "points",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, value: number }, in time order."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "About 32, 160 and 280 px tall; a className that sets the height wins. sm has no scale, no labels and no readout, and ends in a dot."
+        },
+        {
+          "name": "area",
+          "type": "boolean",
+          "default": false,
+          "description": "Fills under the line."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["accent", "neutral", "good", "review", "fix"],
+          "default": "accent",
+          "description": "The colour of the line, never of the text."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written on the scale, at the end and under the pointer; default the plain number."
+        },
+        {
+          "name": "from",
+          "type": "number",
+          "description": "The lowest value of the scale; default the lowest value of the points. Give 0 for a measure that should read from nothing."
+        },
+        {
+          "name": "marks",
+          "type": "object",
+          "description": "Array of { at: string, label: string }: an upright line at the point whose label is `at`, with its words at the top."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Weekly bookings",
+          "code": "<Card><LineChart label=\"Bookings per week\" area points={[{ label: 'Mar 3', value: 212 }, { label: 'Mar 10', value: 248 }, { label: 'Mar 17', value: 231 }, { label: 'Mar 24', value: 297 }, { label: 'Mar 31', value: 340 }]} marks={[{ at: 'Mar 17', label: 'New menu' }]} /></Card>",
+          "imports": ["Card", "LineChart"]
+        },
+        {
+          "title": "A trend in a row",
+          "code": "<Row><Text>Resting pulse</Text><LineChart label=\"Resting pulse, last 7 days\" size=\"sm\" tone=\"good\" points={[{ label: 'Mon', value: 64 }, { label: 'Tue', value: 62 }, { label: 'Wed', value: 63 }, { label: 'Thu', value: 60 }, { label: 'Fri', value: 59 }, { label: 'Sat', value: 58 }, { label: 'Sun', value: 58 }]} /></Row>",
+          "imports": ["Row", "Text", "LineChart"]
+        }
+      ],
+      "a11y": [
+        "The drawing is hidden from assistive technology; the label and every value are there as a table with the label as its caption.",
+        "The readout under the pointer repeats a value the table already holds, so nothing is only on hover."
+      ]
+    },
+    {
+      "name": "BarChart",
+      "category": "display",
+      "description": "A count or an amount for each of a few things or days, as upright bars from a base line of 0. Mark one bar current to quiet the others. It has no ground of its own: put it in a Card. For one measure over time take LineChart.",
+      "import": {
+        "from": "@kit",
+        "name": "BarChart"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart."
+        },
+        {
+          "name": "bars",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, value: number, current?: boolean }."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "About 32, 160 and 280 px tall; a className that sets the height wins. sm draws only the bars."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["accent", "neutral", "good", "review", "fix"],
+          "default": "accent",
+          "description": "The colour of the bars, never of the text."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written over a bar and under the pointer; default the plain number."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Visits this week",
+          "code": "<Card><BarChart label=\"Visits per day\" bars={[{ label: 'Mon', value: 42 }, { label: 'Tue', value: 38 }, { label: 'Wed', value: 55 }, { label: 'Thu', value: 61 }, { label: 'Fri', value: 47, current: true }]} /></Card>",
+          "imports": ["Card", "BarChart"]
+        },
+        {
+          "title": "Money, small",
+          "code": "<BarChart label=\"Sales by month\" size=\"lg\" tone=\"neutral\" format={(value) => `$${value}k`} bars={[{ label: 'Jan', value: 12 }, { label: 'Feb', value: 18 }, { label: 'Mar', value: 15 }]} />",
+          "imports": ["BarChart"]
+        }
+      ],
+      "a11y": [
+        "The drawing is hidden from assistive technology; the label and every value are there as a table with the label as its caption.",
+        "The current bar is also the bar that keeps the tone, and the value over it says its number; colour never carries it alone."
+      ]
+    },
+    {
+      "name": "SplitBar",
+      "category": "display",
+      "description": "One whole cut into shares, each part named under the bar with its value and share: revenue by plan, seats by team. Colours follow the order of the parts: three data colours, then a quiet one. It has no ground of its own: put it in a Card.",
+      "import": {
+        "from": "@kit",
+        "name": "SplitBar"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list under the bar."
+        },
+        {
+          "name": "parts",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, value: number, note?: string }. A part at 0 draws nothing in the bar and stays in the list."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written in the list; default the plain number."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Revenue by plan",
+          "code": "<Card><SplitBar label=\"Revenue by plan\" format={(value) => `$${value}k`} parts={[{ label: 'Team', value: 48, note: '312 seats' }, { label: 'Solo', value: 21, note: '540 seats' }, { label: 'Enterprise', value: 9, note: '3 contracts' }]} /></Card>",
+          "imports": ["Card", "SplitBar"]
+        },
+        {
+          "title": "Seats by team",
+          "code": "<SplitBar label=\"Seats by team\" parts={[{ label: 'Design', value: 14 }, { label: 'Support', value: 22 }, { label: 'Sales', value: 9 }, { label: 'Ops', value: 5 }]} />",
+          "imports": ["SplitBar"]
+        }
+      ],
+      "a11y": [
+        "The bar is hidden from assistive technology; the list under it is named by the label and gives each part's name, value and share, so colour never carries a part alone."
+      ]
     },
     {
       "name": "DescriptionList",

@@ -39,6 +39,7 @@
 @use "display/status";
 @use "display/avatar";
 @use "display/table";
+@use "display/events";
 @use "display/facts";
 @use "display/price";
 @use "display/list";
@@ -46,3 +47,4 @@
 @use "display/gallery";
 @use "display/reveal";
 @use "display/disclosure";
+@use "display/charts";

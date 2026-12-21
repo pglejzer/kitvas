@@ -87,6 +87,11 @@ const COMPONENTS = [
   'Toaster',
   'TimeGrid',
   'Calendar',
+  'LineChart',
+  'BarChart',
+  'SplitBar',
+  'Timeline',
+  'Message',
 ];
 
 const THEMES = [
@@ -100,9 +105,9 @@ const THEMES = [
   'dark-rose',
 ];
 
-test('the kitvas UI kit is valid and has its 71 components', () => {
+test('the kitvas UI kit is valid and has its 76 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 71);
+  assert.equal(COMPONENTS.length, 76);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -119,9 +124,18 @@ test('every catalog component has a source file, an export and an example that u
   const problems: string[] = [];
   for (const component of ui.kit.components) {
     const { name, category } = component;
+    // A category that outgrows its folder keeps a group in a subfolder: `tsx/display/charts/`.
     const file = `tsx/${category}/${name}.tsx`;
-    if (!existsSync(join(dir, file))) problems.push(`${name}: no ${file}`);
-    if (!new RegExp(`\\b${name}\\b[^;]*from './${category}/${name}\\.tsx'`).test(index)) {
+    const grouped = readdirSync(join(dir, 'tsx', category), { withFileTypes: true })
+      .filter((item) => item.isDirectory())
+      .map((item) => `tsx/${category}/${item.name}/${name}.tsx`);
+    if (![file, ...grouped].some((path) => existsSync(join(dir, path)))) {
+      problems.push(`${name}: no ${file}, nor in a group folder of it`);
+    }
+    const exported = new RegExp(
+      `\\b${name}\\b[^;]*from './${category}/(?:[a-z-]+/)?${name}\\.tsx'`,
+    );
+    if (!exported.test(index)) {
       problems.push(`${name}: not exported from tsx/index.ts`);
     }
     if (component.examples.length < 2) problems.push(`${name}: fewer than two examples`);

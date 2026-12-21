@@ -5,7 +5,7 @@ export type AvatarProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   /** Who it is: the alt text, and the source of the initials. */
   name: string;
   /** A picture; without it the initials show. */
-  src?: string;
+  src?: string | undefined;
   /** 28, 36 or 44 px. */
   size?: 'sm' | 'md' | 'lg';
 };

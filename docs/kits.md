@@ -8,7 +8,7 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
 
 `kitvas-ui` is the only built-in kit. It carries the studio's own look, is MIT-licensed, and uses the typeface Figtree (SIL OFL). It is the kit of a project that sets none, and the one used when no learned kit exists. `kitvas kit use <id>` changes it.
 
-- Components: 71, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
+- Components: 76, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
   - action: Button, IconButton, Link.
   - typography: Text, Heading, Kbd, CodeBlock.
   - layout: Stack, Grid, Card, Island, Group, Row, Separator, Bar, Inverse, Container, PageHeader, AppShell, TimeGrid.
@@ -16,7 +16,7 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
   - navigation: Tabs, Nav, Menu, Breadcrumbs, Pagination, Steps.
   - overlay: Dialog, Popover, Tooltip, Toast, Drawer, Toaster.
   - feedback: Alert, Skeleton, Progress, EmptyState.
-  - display: Icon, Badge, Price, List, Gallery, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Table, Meter, Stat, DescriptionList.
+  - display: Icon, Badge, Price, List, Gallery, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Table, Meter, Stat, DescriptionList, LineChart, BarChart, SplitBar, Timeline, Message.
 - Sizes and states: controls come in `sm` (28 px, the default), `md` (36 px) and `lg` (44 px). Every control has rest, hover, focus, pressed and disabled looks; a field also has an invalid look.
 - Display pages: for landing pages and hero sections the tokens go further, with text of 64, 80, 96 and 128 px (`--kit-font-size-6xl` to `-9xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
 - Motion: durations of 720 and 1400 ms (`--kit-motion-reveal`, `--kit-motion-drift`) beside the 140, 240 and 560 ms ones, three easings (`--kit-ease-out`, `--kit-ease-emphasis`, `--kit-ease-in-out`), the keyframes `kit-fade-in`, `kit-rise-far`, `kit-scale-in`, `kit-marquee`, `kit-spin` and `kit-draw` (no timing in them), and `Marquee`, a looping strip with a pause button. A person who asks for reduced motion gets none of it.
@@ -67,13 +67,13 @@ You do not need to open Claude Code in each project. Make an empty folder, open 
 
 ### What you are asked
 
-With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `npm`, `repo` or `code` it also asks the scope: the core (about 30 components, a few minutes), which is the default, or everything the source exports. Naming components skips the scope question. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
+With no source named, `/kitvas:learn` asks at most two things in one message: the source and the kit id. For `code` it also asks the scope: the core (about 30 components), which is the default, or everything. An `npm` or `repo` source has no scope: kitvas reads every component, up to five minutes for a large system. If the kit id exists, you are asked for another id, or offered the existing kit for adding components. What you type and what it asks are in [skills.md](skills.md).
 
 ### An npm package or a folder of your components
 
 Tailwind 3 and 4 are supported; the major version of `tailwindcss` decides the build. Tailwind 2 or older is refused. The package needs React 18 or newer. If `imports` fails for a reason kitvas cannot fix in the kit, `/kitvas:learn` offers a `code` kit instead.
 
-To add components to a learned kit, `kitvas kit show <id>` lists its components and gaps, and `kitvas kit exports <id>` says how many the package offers (`total`), how many the kit covers and how many are still `open`. Names that the kit's icons entry covers are listed apart as `icons`, and a component that only stories or tests use, left in `gaps` as a `part`, is not `open`. Up to 20 names go to one agent. More are split into groups of about 20 names (a family stays together), at most 6 groups at once, and `kitvas kit merge <id>` joins the parts. A fragment is at most 2 MiB, there are at most 20, and a name that is in two fragments is refused. For a website kit, run `kitvas kit scan <id> --url <address>` first.
+`kitvas kit compile <id>` writes every component of the package or folder with its props, parts, state, one example opened in a browser, the helpers and the shared style props, with no agent. Run it again after the package or folder changed; it replaces the examples. `kitvas kit show <id>` lists the components and gaps, and `kitvas kit exports <id>` says how many the package offers and how many the kit lacks. One agent then writes what compile cannot read: tokens, themes, icons and fonts. A second kind of agent, only when you ask, fills the descriptions and props the types leave open. For a website kit, run `kitvas kit scan <id> --url <address>` first.
 
 ### A kit from code in any technology
 
@@ -88,6 +88,36 @@ kitvas kit new acme --from code:src/components
 - A copy may not match the original in every detail. Before it starts, `/kitvas:learn` tells you so. To have each copy checked against the real thing, give the address of your running app (a local one counts), a page that shows the components, screenshots or a Figma file. You may give them later: `/kitvas:learn` compares and fixes the kit you have, without a new conversion (`kitvas kit scan`, `kitvas kit images`, `kitvas kit crop`). Learning is never refused for lack of them; the report says what was not compared.
 
 The kit records the files of each component. When they change, `kitvas kit detect` and `kitvas kit show` name the component as out of date ("Out of date, its project files changed"), and `/kitvas:learn` converts only those again.
+
+### What the compiler was measured on
+
+To check each copy of an Angular component, kitvas starts the installed package in an offline browser page and compares what it draws with what the copy draws, at rest and on hover, press and focus.
+
+| Library          | Framework  | Components that match the package | Agent |
+| ---------------- | ---------- | --------------------------------- | ----- |
+| Angular Material | Angular 22 | 181 of 181                        | none  |
+| Angular Material | Angular 21 | 180 of 180                        | none  |
+| PrimeNG 22.1.6   | Angular 22 | 302 of 302                        | none  |
+
+On both versions of Angular Material, all 103 components measured one by one match. The running PrimeNG package draws all 445 of its examples to compare with, and none is refused. Every one of its 302 components matches it.
+
+A compile takes two to three minutes on a laptop and uses no agent, so the compile itself takes nothing from your Claude plan. Building drafts with the kit does run Claude.
+
+A React package needs no copies, because a draft uses the package itself. There `kitvas kit compile <id>` writes the component part of the kit with no agent: every component, its props with their values, and an example. It opens each example in a browser and keeps one that draws.
+
+| Library                             | Components with an example that draws |
+| ----------------------------------- | ------------------------------------- |
+| Material UI 9.6.0                   | 141 of 141                            |
+| Carbon 1.121.0                      | 309 of 309                            |
+| Radix Themes 3.3.0                  | 44 of 44                              |
+| Fluent UI 9.75.3                    | 220 of 221                            |
+| Ant Design 6.7.2                    | 147 of 148                            |
+| Mantine 9.8.1                       | 291 of 295                            |
+| shadcn/ui, from a project's folder  | 350 of 356                            |
+| Primer 38.47.0                      | 236 of 241                            |
+| Chakra UI 3.38.0                    | 694 of 730                            |
+
+These are nine of the 18 React systems measured. The lowest of the 18 is React Spectrum, with 91 of 101. The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
 
 ### An installed package of another technology
 
@@ -225,6 +255,7 @@ A whole `kit verify` compares its issues with the last whole run. kitvas keeps t
 | `kit component <Name> [id]` | Props, defaults, examples and accessibility notes. |
 | `kit css [id]` | The token sheet: the base, then each theme. |
 | `kit build [id]`, `kit previews [id]` | The kit page's catalog, and the pictures the editor's Insert pane shows. |
+| `kit scale <id> [--draft <slug>]` | Measures the spacing, radii and shadows the kit's examples use (and those of a rework's original) and proposes the steps the kit lacks, as tokens to add to the project's additions. A Tailwind kit proposes none. |
 | `kit new <id> --from <source>` | Writes a skeleton. It does not validate. |
 | `kit compile`, `kit brief` | Compiled kits, above. |
 | `kit scan`, `kit images`, `kit crop` | Website and screenshot sources, above. |
@@ -269,9 +300,14 @@ Your project can add what the kit lacks without changing the kit, in `.kitvas/ad
 
 - `tokens.json` holds new tokens, in the same shape as the kit's token file. A path the kit already has is refused.
 - `tokens.<theme>.json` holds the values of one theme. A theme id the kit lacks is a new theme, labelled with its id. A value the kit's own theme file sets is refused, and so is a file for the default theme. A kit with no themes gets the theme `default` once your project adds one.
+- `colors.<theme>.json` gives the colours of the design system's own styles new values in a theme you design: `{"schemaVersion":1,"swaps":[{"color":"#ffffff","role":"ground","value":"#101820"}]}`. `role` is `ground`, `text`, `line`, `shadow` or a custom property; `at` names one class when a swap is only for it. The theme needs a `tokens.<theme>.json` too (`{}` will do). A file for the default theme or a theme the kit has itself is refused. `kitvas kit colors <id>` lists the colours of a kit and, with `--theme`, judges the theme on every example.
 - `additions.json` holds the components that craft adds. A name the kit already has is refused unless you replace it.
 
-Added tokens and themes are marked "Added by this project" in the studio. A file with a problem is left out, and `kitvas kit check <id>` names it; the rest of the kit still works.
+Added tokens and themes are marked "Added by this project" in the studio; a theme with colour swaps is marked "Designed in this project", because the design system needs those changes. A file with a problem is left out, and `kitvas kit check <id>` names it; the rest of the kit still works.
+
+## Patterns
+
+A pattern is a module of a page you reworked that you chose to keep, such as a card or a row that repeats. `rework pattern <slug> <module> --name <name>` saves its picture and its measures (size, padding, gap, ground, radius, parts) in `.kitvas/additions/<kit>/patterns/`. When a page is built in that kit, its makers see the patterns as the build of a card, never as the faults of the page it came from. A pattern is not part of the kit, and it is not checked.
 
 ## The kit page in the studio
 
