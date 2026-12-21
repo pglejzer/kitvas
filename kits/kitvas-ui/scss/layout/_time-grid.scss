@@ -93,19 +93,20 @@
     height: 100%;
     overflow: hidden;
     padding: var(--kit-space-4) var(--kit-space-8);
-    border: 1px solid transparent;
+    border: 1px solid var(--_hairline, transparent);
     border-radius: var(--kit-radius-sm);
-    background: mixins.quiet();
+    background: mixins.rest(mixins.quiet());
     color: var(--kit-color-ink);
     font-size: var(--kit-font-size-sm);
 
-    &--current {
-      border-color: var(--kit-color-accent);
-    }
-
     &--bare {
       padding: 0;
+      border-color: transparent;
       background: transparent;
+    }
+
+    &--current {
+      border-color: var(--kit-color-accent);
     }
   }
 

@@ -1,9 +1,16 @@
 // The page's width: centred, the side padding outside the width.
+// `wide` is for a screen a person works in; `Band` reads the same two widths.
 .kit-container {
+  --_width: var(--kit-size-page);
+
   box-sizing: content-box;
-  max-width: var(--kit-size-page);
+  max-width: var(--_width);
   margin-inline: auto;
   padding-inline: var(--kit-space-32);
+
+  &--wide {
+    --_width: var(--kit-size-page-wide);
+  }
 
   @media (max-width: 768px) {
     padding-inline: var(--kit-space-16);

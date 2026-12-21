@@ -32,10 +32,6 @@
     color: var(--kit-color-ink);
   }
 
-  &__bar &__menu {
-    display: none;
-  }
-
   &__side {
     @include mixins.on-panel;
 
@@ -69,8 +65,8 @@
       display: none;
     }
 
-    &__bar &__menu {
-      display: inline-flex;
+    &__bar .kit-icon-button.kit-nav-drawer {
+      display: inline-grid;
     }
   }
 }

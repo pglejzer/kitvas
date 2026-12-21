@@ -7,7 +7,7 @@
   &__box {
     @include mixins.control;
 
-    --_edge: var(--kit-color-ink-mid);
+    --_edge: #{mixins.rim()};
 
     display: flex;
     align-items: stretch;
@@ -38,7 +38,7 @@
     margin: 0;
     padding: 0;
     border: 1px solid var(--_edge);
-    background: mixins.quiet();
+    background: mixins.rest(mixins.quiet());
     color: var(--kit-color-ink-mid);
     cursor: pointer;
     transition:
@@ -82,7 +82,7 @@
     padding: 0 var(--kit-space-4);
     border: 1px solid var(--_edge);
     border-radius: 0;
-    background: mixins.quiet();
+    background: mixins.rest(mixins.quiet());
     color: var(--kit-color-ink);
     font-family: inherit;
     font-size: var(--kit-font-size-md);

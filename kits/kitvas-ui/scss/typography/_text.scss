@@ -46,6 +46,15 @@
   &--medium {
     font-weight: var(--kit-font-weight-medium);
   }
+
+  &--lead {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  &__lead {
+    color: var(--kit-color-ink-mid);
+  }
 }
 
 .kit-text--xs,
@@ -140,11 +149,13 @@
   }
 }
 
-// A key of a shortcut: a quiet box, `inkMid` text, which reads on every step of fill.
+// A key of a shortcut: a white box with a thin line in a light theme, a quiet one in a dark theme,
+// `inkMid` text, which reads on every step of fill.
 .kit-kbd {
   padding: 0 var(--kit-space-4);
+  border: 1px solid var(--_hairline, transparent);
   border-radius: var(--kit-radius-sm);
-  background: mixins.quiet();
+  background: mixins.rest(mixins.quiet());
   color: var(--kit-color-ink-mid);
   font-family: var(--kit-font-body);
   font-size: var(--kit-font-size-sm);

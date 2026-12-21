@@ -64,14 +64,14 @@
     width: var(--kit-space-8);
     height: var(--kit-space-8);
     overflow: hidden;
-    border: 1px solid var(--kit-color-ink-mid);
+    border: 1px solid #{mixins.rim()};
     border-radius: var(--kit-radius-full);
-    background: #{mixins.quiet-strong()};
+    background: #{mixins.rest(mixins.quiet-strong())};
   }
 
   &__dot[aria-current="true"] &__pip {
     width: var(--kit-space-24);
-    background: #{mixins.quiet()};
+    background: #{mixins.rest(mixins.quiet())};
   }
 
   &__fill {

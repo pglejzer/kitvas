@@ -1,7 +1,6 @@
-import { type ComponentPropsWithoutRef, type ReactNode, useState } from 'react';
-import { IconButton } from '../action/IconButton.tsx';
+import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { cx } from '../core/cx.ts';
-import { Drawer } from '../overlay/Drawer.tsx';
+import { NavDrawer } from '../navigation/NavDrawer.tsx';
 
 export type AppShellProps = Omit<ComponentPropsWithoutRef<'div'>, 'children'> & {
   /** What stands in the top bar. */
@@ -22,33 +21,16 @@ export function AppShell({
   className,
   ...rest
 }: AppShellProps) {
-  const [open, setOpen] = useState(false);
   return (
     <div {...rest} className={cx('kit-app-shell', className)}>
       <header className="kit-app-shell__bar">
-        <IconButton
-          icon="menu"
-          label={navLabel}
-          className="kit-app-shell__menu"
-          onClick={() => setOpen(true)}
-        />
+        <NavDrawer label={navLabel}>{nav}</NavDrawer>
         {header}
       </header>
       <aside className="kit-app-shell__side">
         <div className="kit-app-shell__nav">{nav}</div>
       </aside>
       <main className="kit-app-shell__main">{children}</main>
-      <Drawer
-        side="start"
-        open={open}
-        title={navLabel}
-        onClose={() => setOpen(false)}
-        onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest('a, button')) setOpen(false);
-        }}
-      >
-        {nav}
-      </Drawer>
     </div>
   );
 }

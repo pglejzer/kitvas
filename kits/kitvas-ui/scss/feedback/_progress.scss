@@ -24,9 +24,9 @@
     box-sizing: border-box;
     height: var(--kit-space-8);
     overflow: hidden;
-    border: 1px solid var(--kit-color-ink-mid);
+    border: 1px solid #{mixins.rim()};
     border-radius: var(--kit-radius-full);
-    background: #{mixins.quiet()};
+    background: #{mixins.rest(mixins.quiet())};
   }
 
   &__bar {

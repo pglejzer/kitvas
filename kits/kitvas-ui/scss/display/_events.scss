@@ -14,9 +14,9 @@
   list-style: none;
 
   &__item {
-    --_fill: #{mixins.quiet-strong()};
+    --_fill: #{mixins.rest(mixins.quiet-strong())};
     --_sign: var(--kit-color-ink);
-    --_edge: var(--kit-color-ink-mid);
+    --_edge: #{mixins.rim()};
 
     position: relative;
     display: grid;
@@ -199,6 +199,6 @@
     overflow: hidden;
     border: 1px solid var(--kit-color-line);
     border-radius: var(--kit-radius-md);
-    background: #{mixins.quiet()};
+    background: #{mixins.rest(mixins.quiet())};
   }
 }

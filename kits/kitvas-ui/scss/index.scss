@@ -9,6 +9,7 @@
 @use "typography/code-block";
 @use "layout/layout";
 @use "layout/surface";
+@use "layout/band";
 @use "layout/page";
 @use "layout/app-shell";
 @use "layout/time-grid";
@@ -48,3 +49,4 @@
 @use "display/reveal";
 @use "display/disclosure";
 @use "display/charts";
+@use "display/line-chart";

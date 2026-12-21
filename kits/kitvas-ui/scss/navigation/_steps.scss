@@ -45,7 +45,7 @@
     box-sizing: border-box;
     width: var(--kit-size-control);
     height: var(--kit-size-control);
-    border: 1px solid var(--kit-color-ink-mid);
+    border: 1px solid #{mixins.rim()};
     border-radius: 50%;
     background: transparent;
     font-size: var(--kit-font-size-sm);

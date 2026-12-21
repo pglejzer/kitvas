@@ -111,7 +111,11 @@ export function Menu({
   };
 
   return (
-    <div {...rest} ref={root} className={cx('kit-menu', className)}>
+    <div
+      {...rest}
+      ref={root}
+      className={cx('kit-menu', size === 'touch' && 'kit-menu--touch', className)}
+    >
       <Button
         ref={trigger}
         variant={variant}

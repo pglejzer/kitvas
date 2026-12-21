@@ -14,7 +14,9 @@
   justify-content: center;
   gap: var(--kit-space-6);
   padding: 0 var(--kit-space-10);
-  border: 1px solid var(--_edge, transparent);
+  --_edge: transparent;
+
+  border: 1px solid var(--_edge);
   border-radius: var(--kit-radius-sm);
   background: transparent;
   font-family: var(--kit-font-body);
@@ -58,12 +60,12 @@
   // the text of an outline button on the ground and `--_plain` that of a plain one. `--_ring` is
   // the tone's edge, `--_ring-solid` the edge of a solid button, which lies on its fill.
   &--neutral {
-    --_fill: #{mixins.quiet-strong()};
+    --_fill: #{mixins.rest(mixins.quiet-strong())};
     --_on: var(--kit-color-ink);
     --_soft: #{mixins.quiet()};
     --_rest: var(--kit-color-ink);
     --_plain: var(--kit-color-ink-mid);
-    --_ring: var(--kit-color-ink-mid);
+    --_ring: #{mixins.rim()};
     --_ring-solid: var(--kit-color-ink-mid);
   }
 
@@ -106,7 +108,20 @@
     --_edge: var(--_ring);
     --_hover: var(--_ring);
 
+    background: var(--_field, transparent);
     color: var(--_rest);
+  }
+
+  // In a light theme a neutral solid button shows the rim edge at rest, and a neutral soft one is
+  // white with a thin line.
+  &--neutral#{&}--solid {
+    --_edge: var(--_rim, transparent);
+  }
+
+  &--neutral#{&}--soft {
+    --_edge: var(--_hairline, transparent);
+
+    background: var(--_field, var(--_soft));
   }
 
   &--plain {

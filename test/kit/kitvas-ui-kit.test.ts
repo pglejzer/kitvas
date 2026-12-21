@@ -31,6 +31,7 @@ const COMPONENTS = [
   'Separator',
   'Bar',
   'Inverse',
+  'Band',
   'Input',
   'Textarea',
   'Search',
@@ -44,6 +45,7 @@ const COMPONENTS = [
   'SegmentedControl',
   'Tabs',
   'Nav',
+  'NavDrawer',
   'Menu',
   'Breadcrumbs',
   'Pagination',
@@ -74,6 +76,7 @@ const COMPONENTS = [
   'DescriptionList',
   'Meter',
   'Stat',
+  'Figures',
   'Skeleton',
   'Combobox',
   'DateRange',
@@ -105,9 +108,9 @@ const THEMES = [
   'dark-rose',
 ];
 
-test('the kitvas UI kit is valid and has its 76 components', () => {
+test('the kitvas UI kit is valid and has its 79 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 76);
+  assert.equal(COMPONENTS.length, 79);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -252,6 +255,7 @@ function paintOf(token: FlatToken | undefined): Paint | undefined {
 const GROUNDS = ['canvas', 'panel', 'raised', 'pop'];
 const FILLS = ['raised', 'raisedStrong', 'pressed'];
 const TONES = ['fix', 'review', 'good'];
+const SWATCHES = ['swatchCopper', 'swatchTeal', 'swatchCoral', 'swatchRose'];
 const TEXT = 4.5;
 const MARK = 3;
 
@@ -297,6 +301,13 @@ test("the kit's colour pairs read in every theme: text 4.5 to 1, a mark 3 to 1",
         check(MARK, `${tone} as a mark on ${tone}Soft over ${ground}`, hex(tone), toneSoft);
       }
     }
+    if (theme.startsWith('light')) {
+      // The edge of a control at rest in a light theme: `inkMid` at 0.76 over `panel`.
+      const rim = laidOver(hex('inkMid'), 0.76, hex('panel'));
+      assert.ok(rim, `${theme}: the rim lies on panel`);
+      for (const ground of ['canvas', 'panel', 'raised'])
+        check(MARK, `the rim of a control on ${ground}`, rim, hex(ground));
+    }
     for (const ground of GROUNDS) {
       check(TEXT, `fix as text on ${ground}`, hex('fix'), hex(ground));
       check(TEXT, `good as text on ${ground}`, hex('good'), hex(ground));
@@ -307,6 +318,11 @@ test("the kit's colour pairs read in every theme: text 4.5 to 1, a mark 3 to 1",
     check(TEXT, 'inverse inkMid on its canvas', hex('inverse.inkMid'), hex('inverse.canvas'));
     check(TEXT, 'inverse ink on its pressed', hex('inverse.ink'), hex('inverse.pressed'));
     check(TEXT, 'inverse ink on its panel', hex('inverse.ink'), hex('inverse.panel'));
+    // The tones and the swatches of the other theme are marks on the inverse ground.
+    for (const name of [...TONES, ...SWATCHES]) {
+      const mark = hex(`inverse.${name}`);
+      check(MARK, `inverse ${name} as a mark on its canvas`, mark, hex('inverse.canvas'));
+    }
   }
   assert.deepEqual(problems, []);
 });
@@ -497,8 +513,19 @@ test('the grid collapses at the widths kitvas checks, 768 and 1024 px', () => {
 });
 
 test('the light line reads on canvas and on panel at least as well as the dark line reads on its weaker ground', () => {
+  const light = new Map(
+    ui.tokens.map((token): [string, FlatToken] => [token.path.join('.'), token]),
+  );
+  const kitLight = (name: string): string => {
+    const paint = paintOf(light.get(`color.${name}`));
+    assert.ok(paint, `the kit's light ${name} is a colour`);
+    return paint.hex;
+  };
   const weakest = (theme: 'light' | 'dark'): number => {
-    const { line, canvas, panel } = THEME_COLORS[theme];
+    const { line, canvas, panel } =
+      theme === 'light'
+        ? { line: kitLight('line'), canvas: kitLight('canvas'), panel: kitLight('panel') }
+        : THEME_COLORS.dark;
     const onCanvas = contrastRatio(line, canvas);
     const onPanel = contrastRatio(line, panel);
     assert.ok(onCanvas !== null && onPanel !== null, `${theme}: line and its grounds are colours`);
@@ -517,17 +544,45 @@ test('an external Link keeps its icon with the last word: a word joiner comes be
   assert.ok(joiner.index < source.indexOf('<Icon'), 'the joiner comes before the Icon');
 });
 
-// Why the accent and `review` never colour text: on a ground other than the panel they fall under
-// 4.5 to 1 in some theme. The day this stops being true, the rule in AGENTS.md may be loosened.
+// Why the accent and `review` never colour text: on `raised` they fall under 4.5 to 1 in some
+// theme. The day this stops being true, the rule in AGENTS.md may be loosened.
 test('the accent as text would fail on a ground in some theme, so the kit never uses it', () => {
   const light = new Map(
     ui.tokens.map((token): [string, FlatToken] => [token.path.join('.'), token]),
   );
   const accent = paintOf(light.get('color.accent'));
-  const canvas = paintOf(light.get('color.canvas'));
-  assert.ok(accent && canvas);
-  const value = contrastRatio(accent.hex, canvas.hex);
-  assert.ok(value !== null && value < TEXT, `the accent on the canvas is ${value?.toFixed(2)}`);
+  const raised = paintOf(light.get('color.raised'));
+  assert.ok(accent && raised);
+  const value = contrastRatio(accent.hex, raised.hex);
+  assert.ok(value !== null && value < TEXT, `the accent on raised is ${value?.toFixed(2)}`);
+});
+
+test('in a light theme every Card is a panel with a thin line, also inside another surface', () => {
+  const sheet = read('scss', 'layout', '_surface.scss');
+  const panel = /&:where\(\s*:not\(([^{]*?)\)\s*\)\s*\{([^}]*)\}/.exec(sheet);
+  assert.ok(panel, 'a rule makes a Card in a light theme a panel');
+  assert.match(panel[1] ?? '', /\[data-opt-theme\^="dark"\] \*/);
+  assert.match(panel[1] ?? '', /\.kit-inverse \*/);
+  assert.doesNotMatch(panel[1] ?? '', /\.kit-card \*|\.kit-island \*/);
+  assert.match(panel[2] ?? '', /--_edge:\s*var\(--kit-color-line\)/);
+  assert.match(panel[2] ?? '', /background:\s*var\(--kit-color-panel\)/);
+  assert.match(sheet, /&--low \{\s*--_edge: transparent/);
+});
+
+test('a field, a track and an avatar rest on the light theme white, never on a step of fill alone', () => {
+  for (const [folder, file] of [
+    ['input', '_field.scss'],
+    ['input', '_segmented.scss'],
+    ['display', '_avatar.scss'],
+  ] as const) {
+    const sheet = read('scss', folder, file);
+    assert.match(sheet, /mixins\.rest\(/, `${file} fills through rest()`);
+    assert.doesNotMatch(
+      sheet,
+      /background:\s*(#\{)?mixins\.quiet/,
+      `${file} has no bare rest fill`,
+    );
+  }
 });
 
 test('the measure holds about 66 characters of running text, and a Dialog keeps its own width', () => {

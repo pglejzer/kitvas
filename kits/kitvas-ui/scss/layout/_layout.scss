@@ -60,6 +60,13 @@
   grid-template-columns: var(--_template);
 }
 
+// In a Band the grid reaches the lines of the column.
+.kit-grid--lines {
+  margin-inline: calc(var(--_inset, 0px) * -1);
+
+  @include mixins.lines;
+}
+
 // Three columns or more are two on a tablet (ADR 0074); columns of parts are one.
 @media (max-width: 1024px) {
   .kit-grid--wide {

@@ -1,12 +1,13 @@
 @use "../core/mixins";
 
-// One of several as a joined track of radio inputs. The track is a quiet field with a real edge.
+// One of several as a joined track of radio inputs. The track is a field at rest (white in a light theme) with a real edge.
 // The chosen segment is the studio's `.k-opts` chip: `accentSoft` fill, `ink` text and a 1 px
 // `accent` border (kept `transparent` on the others), because a step of fill alone is too weak.
 .kit-segmented {
   @include mixins.boundary;
 
   --_control: var(--kit-size-control);
+  --_pad: 1px;
 
   display: inline-flex;
   gap: var(--kit-space-2);
@@ -16,9 +17,9 @@
   margin: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: var(--kit-space-2);
+  padding: var(--_pad);
   border-radius: calc(var(--kit-radius-sm) + var(--kit-space-2));
-  background: mixins.quiet();
+  background: mixins.rest(mixins.quiet());
   font-family: var(--kit-font-body);
 
   &:disabled {
@@ -28,6 +29,13 @@
   // Under a drawn label, in a field column: the track keeps its own width.
   .kit-field > & {
     align-self: flex-start;
+  }
+
+  // The small track gives 2 px back, so it is as high as every small control (the face keeps its target).
+  &--md,
+  &--lg,
+  &--touch {
+    --_pad: var(--kit-space-2);
   }
 
   &--md {
@@ -77,7 +85,7 @@
     justify-content: center;
     gap: var(--kit-space-4);
     box-sizing: border-box;
-    min-height: max(var(--kit-size-target), calc(var(--_control) - 8px));
+    min-height: max(var(--kit-size-target), calc(var(--_control) - 2 * (var(--_pad) + 1px)));
     padding: 0 var(--kit-space-8);
     border: 1px solid transparent;
     border-radius: var(--kit-radius-sm);

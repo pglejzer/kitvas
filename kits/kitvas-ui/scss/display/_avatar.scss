@@ -11,8 +11,8 @@
   height: var(--_size);
   overflow: hidden;
   border-radius: var(--kit-radius-full);
-  background: #{mixins.quiet-strong()};
-  border: 1px solid var(--kit-color-ink-mid);
+  background: #{mixins.rest(mixins.quiet-strong())};
+  border: 1px solid var(--_hairline, var(--kit-color-ink-mid));
   color: var(--kit-color-ink);
   font-size: var(--kit-font-size-sm);
   font-weight: var(--kit-font-weight-medium);

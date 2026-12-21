@@ -74,6 +74,13 @@
     }
   }
 
+  // Under a `touch` trigger the items are as high as the kit's other `touch` controls.
+  &--touch &__item {
+    @media (max-width: 768px) {
+      min-height: var(--kit-size-control-lg);
+    }
+  }
+
   &__label {
     min-width: 0;
     overflow: hidden;

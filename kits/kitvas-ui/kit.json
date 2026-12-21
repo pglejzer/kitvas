@@ -544,7 +544,7 @@
     {
       "name": "Heading",
       "category": "typography",
-      "description": "A heading of level 1 to 4, in any step of the font size scale.",
+      "description": "A heading of level 1 to 4, in any step of the font size scale; with `lead`, a second, quiet sentence on the same line and in the same size, as the headline of a page or the head of a section.",
       "import": {
         "from": "@kit",
         "name": "Heading"
@@ -610,6 +610,11 @@
           "values": ["regular", "medium", "bold"],
           "default": "bold",
           "description": "The font weight."
+        },
+        {
+          "name": "lead",
+          "type": "string",
+          "description": "A second, quiet sentence in the same heading, on the same line and size, in the quiet ink, after the title: one heading that says what the screen is and what it does. The heading is balanced and tracked tight. Use it for the first screen's Lead and for a part's head, with a large size and weight medium."
         }
       ],
       "examples": [
@@ -735,6 +740,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -779,7 +785,7 @@
     {
       "name": "Grid",
       "category": "layout",
-      "description": "Equal columns: three or more become two up to 1024px wide, and one column up to 768px.",
+      "description": "Equal columns, or columns of given parts: three or more become two up to 1024px wide, and one column up to 768px. With `lines`, the cells are split by thin lines instead of a gap.",
       "import": {
         "from": "@kit",
         "name": "Grid"
@@ -806,6 +812,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -829,6 +836,12 @@
           "type": "number",
           "default": 1,
           "description": "How many columns stay up to 768 px wide: 1 or 2."
+        },
+        {
+          "name": "lines",
+          "type": "boolean",
+          "default": false,
+          "description": "Columns and rows split by 1 px lines instead of a gap, at every column count and where the grid collapses; gap is then the room inside each cell. In a Band the grid reaches the lines of the column. Lines before boxes: parts of one subject stand on one ground split by lines, not in a Card each."
         }
       ],
       "examples": [
@@ -857,7 +870,7 @@
     {
       "name": "Card",
       "category": "layout",
-      "description": "A raised surface that groups related content.",
+      "description": "A surface that groups related content. On the page, in a light theme, it is the panel with a thin line around it, also inside another Card or an Island; in a dark theme it is a raised block without one. A page never paints a panel by hand.",
       "import": {
         "from": "@kit",
         "name": "Card"
@@ -890,7 +903,7 @@
           "type": "enum",
           "values": ["none", "low", "island"],
           "default": "none",
-          "description": "The shadow under the card: none, a low one, or the island's."
+          "description": "The shadow under the card: none, a low one, or the island's. On the light page the shadow is the card's edge, so a card with one has no line."
         },
         {
           "name": "children",
@@ -924,7 +937,7 @@
     {
       "name": "Island",
       "category": "layout",
-      "description": "A panel on the page with a title line, a large radius and the island shadow.",
+      "description": "A panel on the page with a title line and a large radius. In a light theme it has a thin line and no shadow; in a dark theme it has the island shadow and no line. Put Cards inside it for raised blocks.",
       "import": {
         "from": "@kit",
         "name": "Island"
@@ -956,6 +969,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -1165,6 +1179,7 @@
             "16",
             "24",
             "32",
+            "40",
             "48",
             "64",
             "96"
@@ -1205,9 +1220,84 @@
       "a11y": ["Inverse paints only the colours; add padding with a Stack or a className."]
     },
     {
+      "name": "Band",
+      "category": "layout",
+      "description": "A section of a page from edge to edge on one ground, its content in the page's column between two thin lines, a thin line between bands that follow each other. Build a page from Bands, not from Cards: lines before boxes. Use one `dark` Band per page, the loud section, which stays dark in both themes (a dark Band on a dark page stands on the canvas while the others stand on the panel). Charts, badges and trends read inside it. Up to 768 px wide the room above and below is at most 24 px (a smaller padding stays).",
+      "import": {
+        "from": "@kit",
+        "name": "Band"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "as",
+          "type": "enum",
+          "values": ["section", "div", "header", "footer"],
+          "default": "section"
+        },
+        {
+          "name": "ground",
+          "type": "enum",
+          "values": ["panel", "canvas", "dark"],
+          "default": "panel",
+          "description": "The ground of the band. panel and canvas follow the theme; dark stays dark in every theme."
+        },
+        {
+          "name": "padding",
+          "type": "enum",
+          "values": [
+            "none",
+            "2",
+            "4",
+            "6",
+            "8",
+            "10",
+            "12",
+            "14",
+            "16",
+            "24",
+            "32",
+            "40",
+            "48",
+            "64",
+            "96"
+          ],
+          "default": "48",
+          "description": "The room above and below the content, a step of the space scale, in px. none for a band whose content brings its own room, such as Figures."
+        },
+        {
+          "name": "width",
+          "type": "enum",
+          "values": ["page", "wide"],
+          "default": "page",
+          "description": "The width of the column. wide (the window less 32 px at each side, at most 1920 px) for a screen a person works in: a dashboard, a list, charts. page (1440 px) for a page that is read or filled in. Every Band and Container of one page has the same width."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true
+        }
+      ],
+      "examples": [
+        {
+          "title": "The first part of a page: a lead, the one loud chart, its figures and two columns split by lines",
+          "code": "<><Band ground=\"dark\" padding=\"64\"><Stack gap=\"24\"><Heading level={1} size=\"6xl\" phoneSize=\"4xl\" weight=\"medium\" lead=\"Takings rose for the fifth week in a row.\">Revenue</Heading><LineChart label=\"Takings per week\" size=\"hero\" tone=\"ribbon\" area points={[{ label: 'Mar 3', value: 212 }, { label: 'Mar 10', value: 248 }, { label: 'Mar 17', value: 231 }, { label: 'Mar 24', value: 297 }, { label: 'Mar 31', value: 340 }]} /></Stack></Band><Band padding=\"none\"><Figures label=\"Last month in numbers\" items={[{ label: 'Takings', value: '12,480', unit: 'USD' }, { label: 'Orders', value: '1,284', change: '+12%', trend: 'up', tone: 'good' }, { label: 'Refunds', value: '23' }]} /></Band><Band><Grid columns={[7, 5]} lines gap=\"24\"><Stack gap=\"8\"><Heading level={2} size=\"2xl\" weight=\"medium\">Best sellers</Heading><Text>Rye loaf and the seeded roll.</Text></Stack><Stack gap=\"8\"><Heading level={2} size=\"2xl\" weight=\"medium\">Needs a look</Heading><Text>Two orders wait for a reply.</Text></Stack></Grid></Band></>",
+          "imports": ["Band", "Stack", "Heading", "LineChart", "Figures", "Grid", "Text"]
+        },
+        {
+          "title": "A part on the panel with a head",
+          "code": "<Band><Heading level={2} size=\"3xl\" weight=\"medium\" lead=\"Pick a time and we hold the table.\">Book a table</Heading></Band>",
+          "imports": ["Band", "Heading"]
+        }
+      ],
+      "a11y": [
+        "A Band is a section element by default; give it an aria-label or a heading when the page has more than one."
+      ]
+    },
+    {
       "name": "Container",
       "category": "layout",
-      "description": "The page's width: centred, at most the page width, with side padding of 16 px on a phone and 32 px above, outside the width. Take it around the content of a page or of a section.",
+      "description": "The page's width: centred, at most 1440 px (width page) or 1920 px (width wide), with side padding of 16 px on a phone and 32 px above, outside the width. Take it around the content of a page or of a section.",
       "import": {
         "from": "@kit",
         "name": "Container"
@@ -1220,6 +1310,13 @@
           "values": ["div", "section", "main", "header", "footer"],
           "default": "div",
           "description": "The element the width is drawn on."
+        },
+        {
+          "name": "width",
+          "type": "enum",
+          "values": ["page", "wide"],
+          "default": "page",
+          "description": "wide (the window less 32 px at each side, at most 1920 px) for a screen a person works in: a dashboard, a list, charts. page (1440 px) for a page that is read or filled in. Every Band and Container of one page has the same width."
         },
         {
           "name": "children",
@@ -1292,7 +1389,7 @@
     {
       "name": "AppShell",
       "category": "layout",
-      "description": "The frame of a product: a sticky bar on top, a column of navigation at the side and the page beside it. Up to 1024 px the column becomes a Drawer opened by a menu button in the bar.",
+      "description": "The frame of a product: a sticky bar on top, a column of navigation at the side and the page beside it. Up to 1024 px the column opens in a NavDrawer, whose button stands in the bar.",
       "import": {
         "from": "@kit",
         "name": "AppShell"
@@ -2844,7 +2941,7 @@
           "type": "enum",
           "values": ["rail", "list", "bar", "row"],
           "default": "list",
-          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it."
+          "description": "`rail` shows icons only, `list` icon and label, `bar` is a phone's bottom bar of up to five items: the icon above the label, the count at the icon's corner, shown up to 768 px only. `row` is the links of an app's top bar in one row; the current one is marked with a bar of the accent under it, and it is hidden up to 768 px on a page that has a NavDrawer."
         }
       ],
       "examples": [
@@ -2871,9 +2968,49 @@
       ]
     },
     {
+      "name": "NavDrawer",
+      "category": "navigation",
+      "description": "The phone's way to the places of an app: a menu button, shown up to 768 px, that opens a Drawer from the start edge holding a Nav. A press on a link or a button in it closes it. A page that has one hides its `Nav variant=\"row\"` up to 768 px, so it needs no CSS of its own for the fold.",
+      "import": {
+        "from": "@kit",
+        "name": "NavDrawer"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Menu",
+          "description": "The name of the button and of the drawer."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "What the drawer holds, usually a Nav. A press on a link or a button in it closes it."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Places in a drawer",
+          "code": "<NavDrawer><Nav label=\"Main\" value=\"incidents\" items={[{ id: 'incidents', label: 'Incidents', icon: 'note' }, { id: 'teams', label: 'Teams', icon: 'user' }]} /></NavDrawer>",
+          "imports": ["NavDrawer", "Nav"]
+        },
+        {
+          "title": "A named button beside a top bar's links",
+          "code": "<Bar><NavDrawer label=\"Sections\"><Nav label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} /></NavDrawer><Nav variant=\"row\" label=\"Sections\" value=\"docs\" items={[{ id: 'docs', label: 'Docs', href: '/docs' }, { id: 'blog', label: 'Blog', href: '/blog' }]} /></Bar>",
+          "imports": ["NavDrawer", "Nav", "Bar"]
+        }
+      ],
+      "a11y": [
+        "It opens a modal dialog: the focus moves into it and returns to the button on close; Esc closes it.",
+        "The button has aria-haspopup and aria-expanded."
+      ]
+    },
+    {
       "name": "Menu",
       "category": "navigation",
-      "description": "A button that opens a list of actions; it closes after a choice, on Escape and on a press outside.",
+      "description": "A button that opens a list of actions or choices; it closes after a choice, on Escape and on a press outside. The places of an app go into a NavDrawer on a phone, not into a Menu.",
       "import": {
         "from": "@kit",
         "name": "Menu"
@@ -3857,7 +3994,7 @@
           "name": "lines",
           "type": "number",
           "default": 1,
-          "description": "Text only: how many lines; the last of several is shorter."
+          "description": "Text only: how many lines, each as high as a line of the text around it; the last of several is shorter."
         }
       ],
       "examples": [
@@ -4298,7 +4435,7 @@
             "teal"
           ],
           "default": "neutral",
-          "description": "fix, review and good are states. quiet has a line and no fill, accent has its soft fill. copper, coral, rose and teal are labels that are not a state: the quiet fill with a dot of the colour before the text."
+          "description": "fix, review and good are states. quiet has a line and no fill, accent has its soft fill. copper, coral, rose and teal are labels that are not a state: a neutral label (white with a thin line in a light theme) with a dot of the colour before the text."
         },
         {
           "name": "children",
@@ -5510,6 +5647,12 @@
           "name": "children",
           "type": "node",
           "description": "Shown under the figure, such as a Meter."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "A skeleton stands in the place of the figure, and of the change and the note when there are some, so the row keeps its height; the unit is not shown."
         }
       ],
       "examples": [
@@ -5527,9 +5670,54 @@
       "a11y": ["The trend is drawn by an arrow and the change text; colour never carries it alone."]
     },
     {
+      "name": "Figures",
+      "category": "display",
+      "description": "A row of two to four large numbers a person weighs, split by thin lines, with a short accent segment at the start of its top line: the page's key figures, in a Band with padding none. The value stands above its label; the first is ink, the others quiet. Two by two on a phone. For one figure in a card take Stat.",
+      "import": {
+        "from": "@kit",
+        "name": "Figures"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the list, such as \"Last month in numbers\"."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Two to four of { label, value, unit?, change?, trend?, tone?, note? }, as the props of Stat."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "Draws a skeleton in place of each value while the numbers load, so nothing moves when they come; the labels stay, a change and a note that an item has are held by a skeleton line each, and the unit is not shown."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Key figures of a month",
+          "code": "<Band padding=\"none\"><Figures label=\"Last month in numbers\" items={[{ label: 'Takings', value: '12,480', unit: 'USD' }, { label: 'Orders', value: '1,284', change: '+12% on February', trend: 'up', tone: 'good' }, { label: 'Refunds', value: '23', note: '1.8% of orders' }]} /></Band>",
+          "imports": ["Band", "Figures"]
+        },
+        {
+          "title": "Two figures",
+          "code": "<Figures label=\"Bookings\" items={[{ label: 'Booked', value: '240' }, { label: 'Free', value: '18' }]} />",
+          "imports": ["Figures"]
+        }
+      ],
+      "a11y": [
+        "The figures are a list named by label; each item reads its label first, then its value, though the value is drawn above."
+      ]
+    },
+    {
       "name": "LineChart",
       "category": "display",
-      "description": "How one measure moved over time, as a line or a filled area. Size sm is a small trend line for a row, a tile or a sentence; md and lg add a scale, labels, the last value and a readout under the pointer. It has no ground of its own: put it in a Card. For counts of separate things take BarChart.",
+      "description": "How one measure moved over time, as a line or a filled area. Size sm is a small trend line for a row, a tile or a sentence; md and lg add a scale, labels, the last value and a readout under the pointer; hero is the one large chart of a page, woven and from edge to edge of its Band, each label with its value. It has no ground of its own: put it in a Band or a Card. For counts of separate things take BarChart.",
       "import": {
         "from": "@kit",
         "name": "LineChart"
@@ -5551,9 +5739,9 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["sm", "md", "lg"],
+          "values": ["sm", "md", "lg", "hero"],
           "default": "md",
-          "description": "About 32, 160 and 280 px tall; a className that sets the height wins. sm has no scale, no labels and no readout, and ends in a dot."
+          "description": "About 32, 160 and 280 px tall; a className that sets the height wins. sm has no scale, no labels and no readout, and ends in a dot. hero is the page's one large chart: no scale, no end dot at rest (only the one under the pointer), the plot runs from edge to edge (in a Band to its lines), about 300 px tall, with a woven area under the line; use one per page, with tone ribbon, at the top of a Band."
         },
         {
           "name": "area",
@@ -5564,9 +5752,9 @@
         {
           "name": "tone",
           "type": "enum",
-          "values": ["accent", "neutral", "good", "review", "fix"],
+          "values": ["accent", "neutral", "good", "review", "fix", "ribbon"],
           "default": "accent",
-          "description": "The colour of the line, never of the text."
+          "description": "The colour of the line, never of the text. ribbon runs the four swatch colours (teal, rose, coral, copper) from start to end in the line and the area, at any size: the one loud chart of a page, where the colours mean nothing."
         },
         {
           "name": "format",
@@ -5581,13 +5769,24 @@
         {
           "name": "marks",
           "type": "object",
-          "description": "Array of { at: string, label: string }: an upright line at the point whose label is `at`, with its words at the top."
+          "description": "Array of { at: string, label: string }: an upright line at the point whose label is `at`, with its words over the plot, each mark on a row of its own, the first the highest."
+        },
+        {
+          "name": "level",
+          "type": "object",
+          "description": "Object { value: number, label: string }: a value to compare the line with (the usual value, a target, a limit), drawn as a dashed line across the plot with its words at the start, and counted in the scale."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "A skeleton fills the plot and no value is written, not even in the table, so the chart keeps its frame and its height until the numbers come; the labels of the axis stay."
         }
       ],
       "examples": [
         {
           "title": "Weekly bookings",
-          "code": "<Card><LineChart label=\"Bookings per week\" area points={[{ label: 'Mar 3', value: 212 }, { label: 'Mar 10', value: 248 }, { label: 'Mar 17', value: 231 }, { label: 'Mar 24', value: 297 }, { label: 'Mar 31', value: 340 }]} marks={[{ at: 'Mar 17', label: 'New menu' }]} /></Card>",
+          "code": "<Card><LineChart label=\"Bookings per week\" area points={[{ label: 'Mar 3', value: 212 }, { label: 'Mar 10', value: 248 }, { label: 'Mar 17', value: 231 }, { label: 'Mar 24', value: 297 }, { label: 'Mar 31', value: 340 }]} marks={[{ at: 'Mar 17', label: 'New menu' }]} level={{ value: 250, label: 'Target' }} /></Card>",
           "imports": ["Card", "LineChart"]
         },
         {
@@ -5686,9 +5885,27 @@
           "name": "format",
           "type": "callback",
           "description": "(value: number) => string. How a value is written in the list; default the plain number."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "md",
+          "description": "lg is for a cell of its own on a page: at every width a part is one row, its name with the share and note under it and its value large at the end, the rows equal and sharing the height of the cell."
+        },
+        {
+          "name": "loading",
+          "type": "boolean",
+          "default": false,
+          "description": "A skeleton stands in the bar and in the place of each value, share and note, and nothing is written, so it keeps its height until the numbers come; the names stay."
         }
       ],
       "examples": [
+        {
+          "title": "In a cell of a Band",
+          "code": "<Band><Grid columns={[7, 5]} lines><Heading level={2}>Open accounts</Heading><SplitBar size=\"lg\" label=\"Revenue by plan\" format={(value) => `$${value}`} parts={[{ label: 'Business', value: 41380, note: '+$3,310' }, { label: 'Team', value: 29470, note: '+$1,420' }, { label: 'Starter', value: 13360 }]} /></Grid></Band>",
+          "imports": ["Band", "Grid", "Heading", "SplitBar"]
+        },
         {
           "title": "Revenue by plan",
           "code": "<Card><SplitBar label=\"Revenue by plan\" format={(value) => `$${value}k`} parts={[{ label: 'Team', value: 48, note: '312 seats' }, { label: 'Solo', value: 21, note: '540 seats' }, { label: 'Enterprise', value: 9, note: '3 contracts' }]} /></Card>",

@@ -2,13 +2,30 @@
 
 // A surface sets the steps of fill for what it holds (`on-raised`, `on-panel`), so a field inside
 // is one step above the surface, as in the studio. Only a surface carries a shadow.
+// A card is a white panel with a thin edge in a light theme, also inside another surface, and a
+// raised block with no edge in a dark one. `--_edge` is set on each card, so a card inside a card
+// does not take the outer one's.
 .kit-card {
   @include mixins.on-raised;
 
+  --_edge: transparent;
+
+  box-sizing: border-box;
   min-width: 0;
+  border: 1px solid var(--_edge);
   border-radius: var(--kit-radius-md);
   background: var(--kit-color-raised);
   color: var(--kit-color-ink);
+
+  // In a light theme every card is a panel with a thin edge. Only in a dark theme, and inside a
+  // dark Inverse, it stays raised. No weight of its own, so a page's class wins.
+  &:where(:not([data-opt-theme^="dark"] *, .kit-inverse *)) {
+    @include mixins.on-panel;
+
+    --_edge: var(--kit-color-line);
+
+    background: var(--kit-color-panel);
+  }
 
   &--md {
     padding: var(--kit-space-16);
@@ -18,19 +35,22 @@
     padding: var(--kit-space-24);
   }
 
+  // A shadow is the edge, so these have no line.
   &--low {
+    --_edge: transparent;
+
     box-shadow: var(--_shadow-low);
   }
 
   &--island {
+    --_edge: transparent;
+
     box-shadow: var(--_shadow-island);
   }
 
   // The whole card is one link: ink text, no underline, an edge that comes on hover.
   &--link {
     display: block;
-    box-sizing: border-box;
-    border: 1px solid transparent;
     text-decoration: none;
 
     &:hover,
@@ -51,8 +71,6 @@
   // Its other controls stand above that area (the rule under this one).
   &:has(.kit-link--cover) {
     position: relative;
-    box-sizing: border-box;
-    border: 1px solid transparent;
 
     &:hover {
       border-color: var(--kit-color-line-strong);
@@ -77,7 +95,8 @@
   z-index: 1;
 }
 
-// A panel on the page: ground `panel`, a large radius and the island's shadow.
+// A panel on the page: ground `panel`, a large radius, and the island's shadow in a dark theme or
+// a thin edge in a light one.
 .kit-island {
   @include mixins.on-panel;
 
@@ -87,10 +106,16 @@
   box-sizing: border-box;
   min-width: 0;
   padding: var(--_pad, var(--kit-space-16));
+  border: 1px solid transparent;
   border-radius: var(--kit-radius-lg);
   background: var(--kit-color-panel);
   box-shadow: var(--_shadow-island);
   color: var(--kit-color-ink);
+
+  &:where(:not([data-opt-theme^="dark"] *)) {
+    border-color: var(--kit-color-line);
+    box-shadow: none;
+  }
 
   &__head {
     display: flex;
@@ -208,9 +233,31 @@
   --kit-color-on-accent: var(--kit-inverse-on-accent);
   --kit-color-accent-soft: var(--kit-inverse-accent-soft);
   --kit-color-focus: var(--kit-inverse-accent);
+  --kit-color-fix: var(--kit-inverse-fix);
+  --kit-color-review: var(--kit-inverse-review);
+  --kit-color-good: var(--kit-inverse-good);
+  --kit-color-fix-soft: var(--kit-inverse-fix-soft);
+  --kit-color-review-soft: var(--kit-inverse-review-soft);
+  --kit-color-good-soft: var(--kit-inverse-good-soft);
+  --kit-color-on-tone: var(--kit-inverse-on-tone);
+  --kit-color-swatch-copper: var(--kit-inverse-swatch-copper);
+  --kit-color-swatch-teal: var(--kit-inverse-swatch-teal);
+  --kit-color-swatch-coral: var(--kit-inverse-swatch-coral);
+  --kit-color-swatch-rose: var(--kit-inverse-swatch-rose);
   --_ground: var(--kit-color-canvas);
   --_quiet: var(--kit-color-raised);
   --_quiet-strong: var(--kit-color-pressed);
+}
+
+// How a control rests is set again too, after the colours it is made of: a dark block on a light
+// page rests as in a dark theme, a light block on a dark page as in a light one.
+.kit-inverse:not(.kit-inverse--dark, [data-opt-theme^="dark"] *),
+.kit-inverse--dark:not([data-opt-theme^="dark"] *) {
+  @include mixins.dark-rest;
+}
+
+.kit-inverse:not(.kit-inverse--dark):where([data-opt-theme^="dark"] *) {
+  @include mixins.light-rest;
 }
 
 .kit-inverse {

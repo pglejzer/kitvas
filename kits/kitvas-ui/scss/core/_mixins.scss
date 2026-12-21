@@ -57,15 +57,17 @@
 
 // The quiet fill of a control (a field, a chip, a soft button, a track) and the next step (a
 // neutral solid button, what is chosen in a track). Both sit above the ground the control is on,
-// as in the studio, where a field is `raised` on a panel and `raised-strong` in a card. The
-// fallbacks are the steps on the page's ground; a surface sets the two locals for what it holds, and
-// `--_ground`, its own ground, for what has to cover what scrolls under it (a table's head).
+// as in the studio, where a field is `raised` on a panel and `raised-strong` in a card. On the
+// page's ground the fill is `raised`, and the strong step is set by the theme (`_studio.scss`):
+// `raised-strong` in a light theme, `pressed` in a dark one. A surface sets the two locals for what
+// it holds, and `--_ground`, its own ground, for what has to cover what scrolls under it (a
+// table's head).
 @function quiet() {
   @return var(--_quiet, var(--kit-color-raised));
 }
 
 @function quiet-strong() {
-  @return var(--_quiet-strong, var(--kit-color-pressed));
+  @return var(--_quiet-strong);
 }
 
 // For a surface whose ground is `panel`.
@@ -82,11 +84,57 @@
   --_quiet-strong: var(--kit-color-pressed);
 }
 
+// How a control stands at rest in a light theme: on white, with an edge that reads 3 to 1 on every
+// ground, and a thin line for what is only a label. In a dark theme the three are unset, and each
+// place falls back to its step of fill.
+@mixin light-rest {
+  --_field: var(--kit-color-panel);
+  --_rim: color-mix(in srgb, var(--kit-color-ink-mid) 76%, var(--kit-color-panel));
+  --_hairline: var(--kit-color-line);
+}
+
+@mixin dark-rest {
+  --_field: initial;
+  --_rim: initial;
+  --_hairline: initial;
+}
+
+// The fill of a control at rest: white in a light theme, `$step` (`quiet()` or `quiet-strong()`) in a dark one.
+@function rest($step) {
+  @return var(--_field, #{$step});
+}
+
+// The edge of a control.
+@function rim() {
+  @return var(--_rim, var(--kit-color-ink-mid));
+}
+
 // The edge of a field or of a toggle (a checkbox, a radio, a switch): a real border, 3 to 1 on
 // every ground in every theme. A ring drawn as a shadow is not read as an edge by the checks, and
 // each one counts as a shadow of the page, so the kit draws no ring with `box-shadow`.
 @mixin boundary {
-  border: 1px solid var(--kit-color-ink-mid);
+  border: 1px solid #{rim()};
+}
+
+// The cells of a grid split by 1 px lines, at every column count and where the grid collapses: no
+// gap, each cell draws its start and top edge over its neighbour's, and the grid clips what falls
+// outside it. The grid publishes its `--_gap` as `--_cell`, which a cell's own component (a Stack
+// sets `--_gap` itself) never sets. A cell keeps the side room `--_inset` (set by a Band) or,
+// outside one, `--_cell`.
+@mixin lines {
+  --_cell: var(--_gap, var(--kit-space-12));
+
+  gap: 0;
+  overflow: clip;
+
+  > * {
+    box-sizing: border-box;
+    min-width: 0;
+    margin: -1px 0 0 -1px;
+    padding: var(--_cell) var(--_inset, var(--_cell));
+    border: solid var(--kit-color-line);
+    border-width: 1px 0 0 1px;
+  }
 }
 
 // A count over an icon that stands in the middle of its box: it covers only the icon's top right corner.

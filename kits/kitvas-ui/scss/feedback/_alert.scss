@@ -62,4 +62,13 @@
   &__action {
     flex: none;
   }
+
+  // The tone's fill is the toast's too. In a light theme a neutral alert is white with a thin line
+  // on the three sides; the bar at the start stays.
+  &--neutral {
+    --_fill: #{mixins.rest(mixins.quiet())};
+
+    border-block-color: var(--_hairline, transparent);
+    border-inline-end-color: var(--_hairline, transparent);
+  }
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { PRODUCT_ICONS } from '../../scripts/kitvas-ui-icons.ts';
-import { DARK_THEMES, kitvasUiFiles } from '../../scripts/kitvas-ui-tokens.ts';
+import { DARK_THEMES, kitvasUiFiles, LIGHT_CANVAS } from '../../scripts/kitvas-ui-tokens.ts';
 import { PLUGIN_ROOT } from '../../src/shared/env/paths.ts';
 import { isRecord } from '../../src/shared/index.ts';
 import { ICONS } from '../../src/studio/pages/icons/paths.ts';
@@ -101,7 +101,8 @@ test('every solid colour of the studio is a kit token with the same value in lig
     const tokens = themeTokens(theme);
     for (const [name, hex] of Object.entries(THEME_COLORS[theme])) {
       const key = name.replace(/-([a-z])/g, (_, char: string) => char.toUpperCase());
-      assertColor(tokens.get(`color.${key}`), hex, `${theme} color.${key}`);
+      const own = theme === 'light' && key === 'canvas' ? LIGHT_CANVAS : hex;
+      assertColor(tokens.get(`color.${key}`), own, `${theme} color.${key}`);
     }
     assertColor(tokens.get('color.accent'), ACCENT_COLORS.copper[theme].accent, `${theme} accent`);
     assertColor(tokens.get('color.onAccent'), ACCENT_COLORS.copper[theme].on, `${theme} onAccent`);
@@ -202,7 +203,8 @@ test('the added steps add no colour', () => {
     .split(' ');
   const inverse = [
     'canvas ink inkMid inkSoft panel raised raisedStrong pressed line',
-    'accent onAccent accentSoft',
+    'accent onAccent accentSoft fix review good fixSoft reviewSoft goodSoft onTone',
+    'swatchCopper swatchTeal swatchCoral swatchRose',
   ]
     .join(' ')
     .split(' ');

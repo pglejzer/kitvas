@@ -12,7 +12,6 @@
   margin: 0;
   padding: 0;
   border-radius: 0;
-  animation: none;
 
   &[open] {
     display: flex;
@@ -52,14 +51,32 @@
   }
 }
 
-@keyframes kit-drawer-in {
-  from {
-    translate: var(--_from-x) var(--_from-y);
-  }
-}
-
+// It slides in and out as one transition: closed it sits off its edge, open it sits at rest.
 @media (prefers-reduced-motion: no-preference) {
-  .kit-dialog.kit-drawer[open] {
-    animation: kit-drawer-in var(--kit-motion-fast) var(--_ease-out);
+  .kit-dialog.kit-drawer {
+    opacity: 1;
+    transform: none;
+    translate: var(--_from-x) var(--_from-y);
+    transition:
+      translate var(--kit-motion-slow) var(--_ease-out),
+      display var(--kit-motion-slow) allow-discrete,
+      overlay var(--kit-motion-slow) allow-discrete;
+
+    &[open] {
+      translate: 0 0;
+
+      @starting-style {
+        opacity: 1;
+        transform: none;
+        translate: var(--_from-x) var(--_from-y);
+      }
+    }
+
+    &::backdrop {
+      transition:
+        background-color var(--kit-motion-slow) var(--_ease-out),
+        display var(--kit-motion-slow) allow-discrete,
+        overlay var(--kit-motion-slow) allow-discrete;
+    }
   }
 }

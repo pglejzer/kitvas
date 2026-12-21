@@ -1,16 +1,20 @@
 @use "../core/mixins";
 
 // Short labels. Text is `ink` on every fill (the kit's colour pairs); a tone shows as its soft fill
-// and, on a chip, as a dot of its colour. The accent and the tones are never text.
+// and, on a chip, as a dot of its colour. The accent and the tones are never text. A label that is
+// no tone is white with a thin line in a light theme (`--_line`), and every label keeps the 1 px
+// border, so they are all of one size.
 .kit-badge,
 .kit-chip,
 .kit-count {
-  --_fill: #{mixins.quiet()};
+  --_fill: #{mixins.rest(mixins.quiet())};
+  --_line: var(--_hairline, transparent);
 
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
   min-height: var(--kit-size-chip);
+  border: 1px solid var(--_line);
   background: var(--_fill);
   color: var(--kit-color-ink);
   font-size: var(--kit-font-size-sm);
@@ -22,6 +26,13 @@
   padding: 0 var(--kit-space-6);
   border-radius: var(--kit-radius-sm);
   font-weight: var(--kit-font-weight-medium);
+
+  &--fix,
+  &--review,
+  &--good,
+  &--accent {
+    --_line: transparent;
+  }
 
   &--fix {
     --_fill: var(--kit-color-fix-soft);
@@ -41,11 +52,10 @@
 
   &--quiet {
     --_fill: transparent;
-
-    border: 1px solid var(--kit-color-line);
+    --_line: var(--kit-color-line);
   }
 
-  // A label that is not a state: the quiet fill and a dot of a swatch colour before the text.
+  // A label that is not a state: the fill of a neutral label and a dot of a swatch colour before the text.
   &--copper,
   &--coral,
   &--rose,
@@ -99,6 +109,13 @@
       border-radius: var(--kit-radius-full);
       background: var(--_tone);
     }
+  }
+
+  &--accent,
+  &--good,
+  &--review,
+  &--fix {
+    --_line: transparent;
   }
 
   &--accent {
@@ -176,9 +193,9 @@
   align-items: center;
   gap: var(--kit-space-6);
   padding: 0 var(--kit-space-10);
-  border: 1px solid transparent;
+  border: 1px solid var(--_hairline, transparent);
   border-radius: var(--kit-radius-full);
-  background: #{mixins.quiet()};
+  background: #{mixins.rest(mixins.quiet())};
   color: var(--kit-color-ink);
   font-family: var(--kit-font-body);
   font-size: var(--kit-font-size-sm);
@@ -215,13 +232,18 @@
 }
 
 .kit-count {
-  --_fill: #{mixins.quiet-strong()};
+  --_fill: #{mixins.rest(mixins.quiet-strong())};
 
   justify-content: center;
   min-width: var(--kit-size-chip);
   padding: 0 var(--kit-space-4);
   border-radius: var(--kit-radius-full);
   font-weight: var(--kit-font-weight-medium);
+
+  &--review,
+  &--fix {
+    --_line: transparent;
+  }
 
   &--review {
     --_fill: var(--kit-color-review-soft);

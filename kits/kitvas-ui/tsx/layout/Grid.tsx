@@ -11,6 +11,8 @@ export type GridProps = HTMLAttributes<HTMLDivElement> & {
   collapse?: boolean;
   /** How many columns stay up to 768px when `collapse` is on. */
   phoneColumns?: 1 | 2;
+  /** Columns and rows split by 1px lines instead of a gap; `gap` is the room inside each cell. */
+  lines?: boolean;
 };
 
 export function Grid({
@@ -18,6 +20,7 @@ export function Grid({
   gap = '12',
   collapse = true,
   phoneColumns = 1,
+  lines = false,
   className,
   style,
   ...rest
@@ -33,6 +36,7 @@ export function Grid({
         collapse && count >= 3 && 'kit-grid--wide',
         parts && 'kit-grid--parts',
         collapse && phoneColumns === 2 && 'kit-grid--phone-2',
+        lines && 'kit-grid--lines',
         className,
       )}
       style={withVars(style, {

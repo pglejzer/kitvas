@@ -48,7 +48,13 @@ export function Dialog({
         <h2 id={titleId} className="kit-dialog__title">
           {title}
         </h2>
-        <IconButton icon="close" label={closeLabel} onClick={onClose} />
+        <IconButton
+          icon="close"
+          label={closeLabel}
+          size="touch"
+          className="kit-dialog__close"
+          onClick={onClose}
+        />
       </header>
       <div className="kit-dialog__body">{children}</div>
     </dialog>

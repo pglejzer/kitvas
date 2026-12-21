@@ -5,16 +5,19 @@
   display: block;
   min-width: 0;
 
-  &--text {
-    display: grid;
-    gap: var(--kit-space-8);
-  }
-
+  // A line is as high as a line of the text around it, so n lines are as high as n lines of that
+  // text at any size; its bar is lower than the line and stands in its middle, so two never touch.
   &__line {
-    display: block;
-    height: 1em;
-    border-radius: var(--kit-radius-sm);
-    background: #{mixins.quiet-strong()};
+    display: grid;
+    align-content: center;
+    height: 1lh;
+
+    &::before {
+      content: "";
+      height: 0.7em;
+      border-radius: var(--kit-radius-sm);
+      background: #{mixins.quiet-strong()};
+    }
   }
 
   &--text &__line:last-child:not(:first-child) {

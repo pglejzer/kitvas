@@ -15,6 +15,16 @@ export const across = (index: number, count: number): number =>
 export const height = (value: number, min: number, max: number): number =>
   max === min ? 0.5 : (value - min) / (max - min);
 
+/** The ends of a scale over the values and a level; `from` wins for the lowest. */
+export const rangeOf = (
+  values: number[],
+  from?: number,
+  level?: number,
+): { min: number; max: number } => {
+  const all = level === undefined ? values : [...values, level];
+  return { min: from ?? Math.min(...all), max: Math.max(...all) };
+};
+
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
 /** How high a bar stands over the base at 0; a chart of nothing but zeros has bars of no height. */
@@ -54,6 +64,20 @@ export function areaPath(values: number[], min: number, max: number): string {
   const last = round(across(values.length - 1, values.length) * 100);
   return `${linePath(values, min, max)} L${last} 100 L${first} 100 Z`;
 }
+
+/** The area under the line as the points of a `clip-path: polygon(…)`, in percent of the plot. */
+export function areaClip(values: number[], min: number, max: number): string {
+  const edge = (x: number, y: number) => `${round(x * 100)}% ${round(y * 100)}%`;
+  const top = values.map((value, index) =>
+    edge(across(index, values.length), 1 - height(value, min, max)),
+  );
+  const first = edge(across(0, values.length), 1);
+  const last = edge(across(values.length - 1, values.length), 1);
+  return `polygon(${[...top, last, first].join(', ')})`;
+}
+
+/** An element id made safe for `url(#…)`: only letters, digits, `_` and `-` stay. */
+export const safeId = (id: string): string => id.replaceAll(/[^\w-]/g, () => '');
 
 /** The labels that stay: every n-th counted from the last, n the smallest step that keeps at most `most`. */
 export function spread(count: number, most: number): number[] {

@@ -105,9 +105,9 @@
     min-width: 48px;
     height: var(--kit-space-8);
     overflow: hidden;
-    border: 1px solid var(--kit-color-ink-mid);
+    border: 1px solid #{mixins.rim()};
     border-radius: var(--kit-radius-full);
-    background: #{mixins.quiet()};
+    background: #{mixins.rest(mixins.quiet())};
   }
 
   &__bar {
@@ -180,5 +180,73 @@
   &__note {
     color: var(--kit-color-ink-mid);
     font-size: var(--kit-font-size-sm);
+  }
+
+  // A skeleton in the place of a text, as wide as a short one.
+  &__hold {
+    width: 8ch;
+  }
+
+  &__value &__hold {
+    width: 6ch;
+  }
+}
+
+// Two to four large figures a person weighs, split by lines as in `Grid lines`. The value stands
+// above the label (the source keeps the label first). A short accent segment lies at the start.
+.kit-figures {
+  --_gap: var(--kit-space-32);
+  --_now: var(--_columns);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--_now), minmax(0, 1fr));
+  margin: 0 calc(var(--_inset, 0px) * -1);
+  padding: 0;
+  list-style: none;
+
+  @include mixins.lines;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: var(--kit-space-96);
+    height: 2px;
+    background: var(--kit-color-accent);
+  }
+
+  .kit-stat {
+    gap: var(--kit-space-8);
+  }
+
+  .kit-stat__label {
+    color: var(--kit-color-ink);
+    font-size: var(--kit-font-size-lg);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  .kit-stat__unit {
+    font-size: var(--kit-font-size-xl);
+  }
+
+  .kit-stat__value {
+    order: -1;
+    font-size: var(--kit-font-size-5xl);
+    font-weight: var(--kit-font-weight-regular);
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  > :nth-child(n + 2) .kit-stat__value {
+    color: var(--kit-color-ink-mid);
+  }
+
+  @media (max-width: 768px) {
+    --_now: 2;
+
+    .kit-stat__value {
+      font-size: var(--kit-font-size-4xl);
+    }
   }
 }

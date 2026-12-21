@@ -45,7 +45,7 @@
 
       width: 100%;
       justify-content: flex-start;
-      background: mixins.quiet();
+      background: mixins.rest(mixins.quiet());
       font-weight: var(--kit-font-weight-regular);
 
       &:hover {

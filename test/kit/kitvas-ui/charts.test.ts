@@ -3,12 +3,15 @@ import { test } from 'node:test';
 import {
   across,
   anchorOf,
+  areaClip,
   areaPath,
   barAt,
   barHeight,
   height,
   linePath,
   nearestPoint,
+  rangeOf,
+  safeId,
   scaleLines,
   shares,
   showsValue,
@@ -42,6 +45,13 @@ test('the scale has three lines: lowest, middle, highest', () => {
   ]);
 });
 
+test('a level counts in the scale, and from still wins for the lowest', () => {
+  assert.deepEqual(rangeOf([300, 500], undefined, undefined), { min: 300, max: 500 });
+  assert.deepEqual(rangeOf([300, 500], undefined, 600), { min: 300, max: 600 });
+  assert.deepEqual(rangeOf([300, 500], undefined, 100), { min: 100, max: 500 });
+  assert.deepEqual(rangeOf([300, 500], 0, 600), { min: 0, max: 600 });
+});
+
 test('the line runs from the lowest at the base to the highest at the top', () => {
   assert.equal(linePath([0, 5, 10], 0, 10), 'M0 100 L50 50 L100 0');
 });
@@ -53,6 +63,20 @@ test('one point has no segment, equal values run flat through the middle', () =>
 
 test('the area closes the line down to the base', () => {
   assert.equal(areaPath([0, 10], 0, 10), 'M0 100 L100 0 L100 100 L0 100 Z');
+});
+
+test('the woven area is clipped to the points in percent, closed down to the base', () => {
+  assert.equal(
+    areaClip([0, 5, 10], 0, 10),
+    'polygon(0% 100%, 50% 50%, 100% 0%, 100% 100%, 0% 100%)',
+  );
+  assert.equal(areaClip([3, 3], 3, 3), 'polygon(0% 50%, 100% 50%, 100% 100%, 0% 100%)');
+});
+
+test('an id from the renderer keeps only what url(#…) can hold', () => {
+  assert.equal(safeId(':r1a:'), 'r1a');
+  assert.equal(safeId('«r2»-x_y'), 'r2-x_y');
+  assert.notEqual(safeId(':r1:'), safeId(':r2:'));
 });
 
 test('the pointer finds the nearest point and stays inside the plot', () => {

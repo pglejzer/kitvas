@@ -13,7 +13,9 @@
   flex: none;
   width: var(--_control);
   padding: 0;
-  border: 1px solid var(--_edge, transparent);
+  --_edge: transparent;
+
+  border: 1px solid var(--_edge);
   border-radius: var(--kit-radius-sm);
   background: transparent;
   color: var(--kit-color-ink-mid);
@@ -37,12 +39,18 @@
     pointer-events: none;
   }
 
+  // At rest a soft one is white with a thin line in a light theme, and an outline one has the rim
+  // edge on white.
   &--soft {
-    background: mixins.quiet();
+    --_edge: var(--_hairline, transparent);
+
+    background: #{mixins.rest(mixins.quiet())};
   }
 
   &--outline {
-    --_edge: var(--kit-color-ink-mid);
+    --_edge: #{mixins.rim()};
+
+    background: var(--_field, transparent);
   }
 
   &:hover:not(:disabled) {
