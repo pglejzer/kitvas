@@ -36,7 +36,7 @@ Take both from his words. When his date is not today, say so in one line. When o
 
 ## 5. Release notes
 
-The notes are the body of the `[X.Y.Z]` section of `CHANGELOG.md`, its `###` subheadings included. Print them with the `awk` part of hand-off step 6 (the part before the `|`) and read them before the hand-off.
+The notes are the body of the `[X.Y.Z]` section of `CHANGELOG.md`, its `###` subheadings included. A release with more than about ten bullets opens with `### Highlights`: the three things a person would install it for, one or two sentences each, before `### Added`. Print them with the `awk` part of hand-off step 6 (the part before the `|`) and read them before the hand-off.
 
 ## 6. Check every command before handing it over
 

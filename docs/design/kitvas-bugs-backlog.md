@@ -255,6 +255,11 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-339 | `ux/current-page` looks only at links, one navigation landmark at a time | bug · to confirm | | fixed in code (2026-12-14): any item marked current counts, and a marked nav silences the page; not seen in the lab |
 | KB-340 | `ds/unknown-prop` flags real props of an npm kit that its catalog does not list | bug · to confirm | | fixed in code (2026-12-14): a prop the types check accepted is dropped; not seen in the lab |
 | KB-341 | `a11y/graphic-contrast` on a picture that fills its box clears only with a hidden background colour | bug · to confirm | | fixed in code (2026-12-14): a picture that fills its box is out of the rule's scope; not seen in the lab |
+| KB-358 | An element with `display: contents` hid everything in it | bug | | fixed in code (2026-12-21, plan 55); not committed |
+| KB-359 | A logo drawn as an inline svg never matched the brand on the protected list | bug | | protected; fixed in code (2026-12-21, plan 55); not committed |
+| KB-360 | A page that shows different things on a phone and on a laptop failed its own protected list | bug | | protected; fixed in code (2026-12-21, plan 55); not committed |
+| KB-361 | A grey box with a small icon in it was no placeholder | bug | | fixed in code (2026-12-21, plan 58); not committed |
+| KB-362 | The original's screenshot of a tall page was only its first screen | bug | | fixed in code (2026-12-21, plan 58); not committed |
 
 **Acceptance.**
 - Each rule change has a fixture built from the case it was seen in, and the paired test of "Narrowing a rule" above.

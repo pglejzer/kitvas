@@ -4,8 +4,15 @@ How kitvas turns an idea into a checked prototype. For what kitvas is and how to
 
 One screen takes this path:
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="readme/workflow-dark.svg">
+    <img src="readme/workflow.svg" alt="How a screen moves through kitvas: your request and your kit go into Compose, which shows quick sketches to pick from and then makes the page, Check and Studio run on your machine with no model and send fix rounds and next versions back to Compose, and a finished draft is handed off to your code or to Figma" width="900">
+  </picture>
+</p>
+
 1. A kit supplies the components, tokens and icons: one learned from your project, or the built-in kitvas UI kit.
-2. The skill writes a brief, then plans the sections in `layout.md`. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
+2. The skill writes a brief that opens with the page's idea: what leads, how the content is shown, what a person remembers and which page made by people it learns from. For a new screen compose first draws two or three directions as a quick sketch in the studio, with nothing checked, and you pick. Then the skill plans the sections in `layout.md`, each with how it is built. One agent writes the TSX and SCSS of each section; a large section may be split among two or three.
 3. `kitvas build` bundles the version into a page with two scripts: `build/js/vendor.js` holds React, the kit and kitvas's runtime, and `build/js/index.js` holds the draft's own code.
 4. `kitvas check` runs the build, types, the kit's rules and the browser checks, and a fix round follows when there are findings. After two rounds Claude says what is left and asks whether to run one more ([Checks](checks.md)).
 5. The studio shows the version at every width, state and version, with the findings marked on the page. In Edit, a board around the page holds what you try or keep aside ([The board](board.md)).
@@ -93,17 +100,17 @@ The editor needs no model. When you ask Claude from it (the ask bar, Improve, a 
 
 ## Agents
 
-Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when it is offered ([The critic](skills.md#the-critic)):
+Claude Code runs the skills and the commands. The plugin's agents only write files. Each runs on Sonnet; a skill sends an agent that is blocked once more on Opus and tells you, and you choose the critic's model when compose offers it ([The critic](skills.md#the-critic)):
 
 | Agent             | Writes                                                      |
 | ----------------- | ----------------------------------------------------------- |
 | `kitvas:maker`    | The TSX and SCSS of one section of a draft                  |
 | `kitvas:patcher`  | Fixes for check findings in a draft's files                 |
-| `kitvas:learner`  | A kit's files from an npm package or a folder of components (several at once for a whole package) |
+| `kitvas:learner`  | The base of a kit from an npm package or a folder of components (tokens, themes, icons, fonts), and the descriptions kitvas's compile leaves open |
 | `kitvas:tailor`   | A kit from a Figma file, a website scan, screenshots or a project's code in any technology |
 | `kitvas:sketcher` | Three sketches of a component, icon or logo for craft       |
 | `kitvas:scout`    | A research note from the public web                         |
-| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules |
+| `kitvas:critic`   | Notes on a finished version, from its screenshots and brief, by kitvas's design rules; for a rework, a verdict against the original |
 | `kitvas:fitter`   | A finished draft in your project's own technology, and a report |
 
 Commands appear in these docs as `kitvas <command>`. That is shorthand, explained in [Commands](commands.md).

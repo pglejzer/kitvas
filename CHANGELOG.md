@@ -4,35 +4,46 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Highlights
+
+- **React components with no agent:** kitvas now writes the components of a React design system by itself, and tries each one in a browser. An agent is needed only for the colours, sizes, themes and icons.
+- **Sketches before the whole page:** For a new screen you first see two or three quick directions in your own design system. The page is made only after you pick one.
+- **Themes your design system does not have:** Design a dark, high contrast or brand theme as a proposal of your project.
+
 ### Added
 
-- **Kits, React:** A kit learned from an npm package of React components, or from a folder of your own React components, can now be written by `kit compile`, with no agent and no tokens spent. It writes every component with its props, their values and defaults, the parts a component holds, such as a card's footer, the props all components share, the helpers and an example of each component. Writing a kit takes about 15 to 25 seconds before its examples are tried, and about 1.5 minutes for the largest one tested, with about 800 components. Before, the learner agent wrote such kits and spent tokens on every one.
-- **Kits, JavaScript:** The same works for React components written in plain JavaScript, in a package with no type files or in a folder of `.js` and `.jsx` files. kitvas reads the props and defaults the components declare, also when a component is wrapped or the package is built for older tools. A prop that nothing declares is left for the learner to fill.
-- **Kits, open places:** When a prop can take anything or has no declaration, kitvas names it, so the learner fills only those places. A component the package lists but does not actually offer is skipped. Extras that your project adds to a package, such as more button variants in your theme file, are read too.
-- **Kits, examples:** `kit compile` now opens a browser and tries every example of a React kit, and keeps the version that draws. A component that needs its kit's provider, or that must sit inside its parent, such as a table cell in a table row, now draws as it does in the package. Across eight kits measured, examples with render errors went from 1190 to 64. A part that needs the component it sits in, such as a menu item in a menu, or a prop that the package makes with its own function, now draws too (ADR 0159).
-- **Kits, your app's root:** When your project starts its app in one file, kitvas reads it. The kit takes the providers around your app, the package styles it loads and, for a source styled with your Tailwind, the Tailwind file. A kit you learn from your own components then looks as it does in your app.
-- **Kits, page font:** A kit whose examples draw with no font and no page base now gets a page sheet with the system's fonts, so the examples no longer fall back to the browser's serif.
-- **Kits, compile time:** `kit compile` of a React kit, with its examples tried, takes from 40 seconds to about 2 and a half minutes on the eight kits measured. Chakra UI takes the longest (ADR 0158, ADR 0160).
-- **Kits, deprecated components:** A component the package warns about when it draws, such as Ant Design's `Tabs.TabPane`, is marked deprecated in the kit, and the warning does not count against its example.
-- **Kits, providers:** A provider that `kit compile` picks by itself is picked again at every compile, from what the examples need. A provider you set or changed yourself stays.
-- **Kits, no browser:** When there is no browser to open, `kit compile` still writes the kit and says it skipped the trial.
-- **Kits, a design system in another folder:** You can learn a kit from a repository that lies beside your working folder, so one folder can hold the kits of many repositories. kitvas writes nothing into that repository (ADR 0162).
+- **Compose, quick sketches:** Compose shows the directions in the studio, with your words and your design system's components, and you switch between them. Pick one, a mix or none. Forms, sign-in, checkout and settings go straight to the page, and so does a request that says not to ask.
+- **Compose, pages you like:** Show compose a page you like, as a link or a picture. It learns how that page is built, and never takes its words or pictures.
+- **Themes your design system lacks:** You see each old colour beside its new one, and what is hard to read in the new theme. The design system itself stays as it was. When you hand a page off, your project is told which colours change.
+- **Kits, missing steps:** When a design system has too few spacings, corner sizes or shadows, kitvas proposes the missing ones, measured from its own components. They are added only with your yes.
+- **Kits, React with no agent:** Learning a React design system used to take an agent for every component. Now kitvas writes them itself and spends no tokens on it.
+  - **Examples that work:** In the 18 design systems measured, 3,916 of 4,015 components come with an example you can see.
+  - **Your own components:** A folder of your own components works too, and they look as they do in your app.
+  - **What it cannot read:** kitvas names it, and an agent fills it in only when you ask.
+  - **Only some components:** You can have chosen components written again, and the rest stays as it was.
+- **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. They read well in light and dark, and a screen reader hears every value.
+- **Kits, a design system in another folder:** You can learn a design system from a repository beside your working folder, so one folder can hold them all. kitvas writes nothing into that repository.
+- **Rework, cards and panels you keep:** kitvas shows you the cards, panels and rows that repeat on the original page. The ones you keep are built the same way on later pages.
+- **Rework, the original's pictures:** Rework asks whether to use the pictures of the original page. With your yes they stand where a grey box stood before.
 
 ### Changed
 
-- **Kits, verify:** A class name that a package lists but its drawn components never show is now taken out of that component's styling, so `kit verify` no longer reports it as an error. A hidden part of a closed accordion is no longer reported either.
-
-- **Kits, project extensions:** A file of your project that adds to a package, such as extra theme variants, now counts in every check kitvas runs, in a draft's check and in `kit verify`. Before, `kit verify` refused the values such a file adds.
+- **Compose, less of the same page:** Before the layout, compose settles what leads the page and what a person will remember of it. A large figure or cards of different sizes stay when they carry that idea, where a rule used to remove them. Compose then looks at the finished page, and builds again what misses the idea.
+- **Critic, what is remembered:** The critic says first what it remembers of the page, also when that is nothing. When you showed pages you like, it says how close yours comes to them.
+- **Rework, closer to the original:** The agents that write the new page now see the original, where they used to get only its text. What people remember of it, such as its art, gets a place on the new page. A dark page starts dark when your design system has a dark theme.
+- **Rework, a verdict on the look:** The critic now compares every rework with the original, on six points, and says better, same or worse for each. What came out worse is fixed in one more round, and you see what is left.
+- **Rework, the score:** Only what is broken counts as a problem of the original, such as cut text or low contrast. An emptier page no longer scores better.
+- **Small details:** No word stands alone on the last line of a heading, and a field for an email address or a code has no spelling check.
 
 ### Fixed
 
-- **Kits, exports:** `kit exports` lists the icons a kit covers apart, and no longer counts them, a part only its parent uses, or a helper as components still to learn (KB-356).
-- **Kits, React:** `kit compile` of a kit from a folder no longer fails when an example needs a function of another package, such as `toast`. It also says so when the page of examples does not build, instead of drawing an old one (KB-355).
-- **Kits, verify:** A value a component allows is no longer refused for a component that takes one of several shapes of props. On one large kit, 410 values were refused this way.
-- **Kits, verify:** A component that draws nothing at rest, such as a closed dialog or a popover, is no longer reported for not taking a class name.
-- **Kits, verify:** A translucent colour that matches a token is no longer reported as different when it is written in oklch or lab.
-- **Kits, verify:** The type check of a large kit now has ten minutes, where it was stopped after one with an unclear error. A check that runs past them says so.
-- **Install:** Installing kitvas no longer warns that some of its packages were not installed. kitvas worked before too, as it installs its own packages when a session starts.
+- **Rework, the original read right:** Links in a scrolling header, and parts shown only on a phone or only on a laptop, are no longer reported missing. A logo drawn in the page is recognised, and the picture of a tall page holds all of it.
+- **Checks:** A framed picture, a button or a field is no longer taken for a card inside a card. A grey box with only a small icon is now reported as a placeholder.
+- **Kits, fewer false errors:** A closed dialog, a folded accordion, a value the component does allow or a colour written another way no longer counts as an error.
+- **Kits, what is left to learn:** The list no longer counts icons your kit already has, or parts you never use on their own.
+- **Kits, from a folder:** Learning no longer fails when a component uses another package, such as one that shows messages.
+- **Kits, large ones:** The check of a large kit is no longer stopped after a minute with an unclear error.
+- **Install:** Installing kitvas no longer warns that some of its packages were not installed.
 
 ## [1.6.0] - 2026-12-18
 

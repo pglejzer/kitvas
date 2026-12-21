@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-21):** 10 open · 78 fixed in code, to confirm in the lab · 19 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-21):** 10 open · 78 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-358); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-363); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -827,6 +827,46 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-362 · The original's screenshot of a tall page was only its first screen (fixed 2026-12-21)
+
+- **Seen:** a rework of a real page: `before/shots/1280.png` was 1280 x 900, while `390.png` held the whole page.
+- **Cause:** the survey asked for a full-page shot only when the page was at most `PAGE_HEIGHT_MAX` (8000 px) tall, so a taller page gave one window, without a word.
+- **Rule:** the original is shot whole however tall it is, in parts like a draft's, and a blocked page still writes nothing.
+- **Fix:** `surveyIn` (`src/checks/adapters/scan/playwright-survey.ts`) takes its shot last with `takeShot` (`src/checks/adapters/browser/tall-shot.ts`, which now takes the shot's options), and the parts stay in `before/shots/parts/`. `skills/rework/SKILL.md` names them.
+- **Closed:** by `test/checks/adapters/scan/playwright-survey.test.ts` ("a tall page is shot whole, with its parts beside the shot").
+
+### KB-361 · A grey box with a small icon in it was no placeholder (fixed 2026-12-21)
+
+- **Seen:** a rework of a shop's product page: the new version drew all 17 pictures as grey frames with a small icon, `ui/placeholder-media` gave 0 findings (the original gave 2), and `ux/before-problems` counted the rule as fixed.
+- **Cause:** `placeholderBoxes` skipped every box whose subtree held an `svg`, whatever its size.
+- **Rule:** an `svg` is the picture of a box only when it takes at least 40% of the box's width or height (`iconShare`). A neutral box with only smaller svgs in it is a placeholder; text, `img`, `video`, `picture`, `canvas`, a node with `image` and a background image keep a box exempt at any size.
+- **Fix:** `placeholderBoxes` (`src/checks/domain/rules/ui-look.ts`) and `UI_PLACEHOLDER_MEDIA.thresholds.iconShare`; the message and hint of the rule say a small icon is no picture (`locales/en.json`).
+- **Closed:** by `test/checks/rules/ui-look.test.ts` ("placeholder-media fires on boxes whose only content is a small icon", "placeholder-media is silent where an svg takes 40% of the width or the height", "placeholder-media is silent where a small svg stands beside text or an image", "wireframe counts its media signal for boxes with a small icon").
+
+### KB-360 · A page that shows different things on a phone and on a laptop failed its own protected list (fixed 2026-12-21)
+
+- **Seen:** reported by the owner, from a rework of a real page: a search field with one label at 390 px and another at 1280 px gave a finding at each width, though the original does the same.
+- **Cause:** the list kept no width, and each item was asked for at both.
+- **Rule:** an item is asked for at the widths at which the check finds it on the original. A link is asked for at both, because a closed menu hides it on a phone and the capture opens nothing. What the check finds at no width of the original is listed apart.
+- **Fix:** `InventoryItem.held` (`src/checks/app/start-rework.ts`), `ProtectedItem.widths` and `proposeProtected` (`src/checks/app/propose-protected.ts`), and `unfound` in `kitvas rework propose`.
+- **Closed:** by `test/checks/adapters/scan/rework-invariant.test.ts`: a page's own markup passes the list proposed from it.
+
+### KB-359 · A logo drawn as an inline svg never matched the brand on the protected list (fixed 2026-12-21)
+
+- **Seen:** reported by the owner, from a rework of a real page: a logo `svg` inside a link named "Go to the home page" was reported missing in every version.
+- **Cause:** the check looked for the brand's name on the svg as if it were an action itself, and an svg's own name (`aria-label`, `title`) was not read.
+- **Rule:** a drawn svg or image goes by its own name and by the name of the nearest link or button it stands in.
+- **Fix:** `FactNode.svgName` (`src/checks/adapters/facts/playwright-facts-controls.ts`) and `drawnNames` in `src/checks/domain/rework/rework.ts`.
+- **Closed:** by the three tests "a brand drawn as an svg ..." in `test/checks/rework/rework.test.ts`.
+
+### KB-358 · An element with `display: contents` hid everything in it (fixed 2026-12-21)
+
+- **Seen:** reported by the owner, from a rework of a real page: the header's links in a row styled `display: contents; overflow-x: auto` were reported missing (`ux/protected`), and other checks skipped them.
+- **Cause:** such an element has no box, so its measured size is 0 by 0, and "1 px or less with its overflow cut" read it as hiding what it holds.
+- **Rule:** an element with no box clips nothing.
+- **Fix:** `hides` in `src/checks/adapters/facts/playwright-facts-walk.ts`.
+- **Closed:** by the test "an element with no box hides nothing" in `test/checks/adapters/facts/playwright-facts-visibility.test.ts` (fixture `test/fixtures/checks/no-box.html`), red before.
 
 ### KB-357 · `kit new` refused a design system that lies outside the folder kitvas runs in (fixed 2026-12-21)
 

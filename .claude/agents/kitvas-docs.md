@@ -27,7 +27,9 @@ You write the records of a change in the kitvas repo from the facts your brief g
   - one bullet per area: `- **Area:** what the person gets`, in 2 to 4 short sentences;
   - short, consistent and clear, written for the person who uses kitvas, never like technical documentation: say what now works for them or what they no longer have to do, in everyday words and an example they know (a ripple on a press, a closed side panel). No compiler or runtime terms (queries, outlets, slots, directives, handles, templates, instances), no mechanism, no list of cases; the same voice and form as the bullets around it;
   - internals go to the ADR, which the bullet names in parentheses;
-  - a big feature is split by area.
+  - one feature is one bullet: its parts are sub-bullets under it, each with a short bold label, never bullets of their own beside it;
+  - no `KB-NNN`: the reader has no use for them. An ADR number may stay;
+  - a number says out of how many ("3,916 of 4,015 components"), or it stays out.
 - **Bugs list** (`docs/design/kitvas-bugs.md`):
   - Heading `### KB-NNN · what happens (open)`, or `(fixed <date>)`.
   - Then the bullets `Seen`, `Cause`, `Wanted` or `Fix`, and `Closed`.
