@@ -84,7 +84,7 @@ The editor needs no model. When you ask Claude from it (the ask bar, Improve, a 
 
 ### Checks
 
-`kitvas check` builds the draft, checks the types and the kit's rules, opens the built page in a headless browser at 390 and 1280 px and measures it at 768 px. It writes the findings to `build/json/checks.json` and the screenshots to `build/shots/`. The studio runs the same check as a job (Save version starts one) and shows the findings in the Checks tab and as marks on the canvas. Things on the board are never checked. More in [Checks](checks.md).
+`kitvas check` builds the draft, checks the types and the kit's rules, opens the built page in a headless browser at 390, 1280 and 1920 px and measures it at 768 px. At 1920 px a picture is written and only the width rules run. It writes the findings to `build/json/checks.json` and the screenshots to `build/shots/`. The studio runs the same check as a job (Save version starts one) and shows the findings in the Checks tab and as marks on the canvas. Things on the board are never checked. More in [Checks](checks.md).
 
 ### Hand-off
 

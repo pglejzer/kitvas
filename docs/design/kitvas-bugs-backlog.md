@@ -32,7 +32,7 @@ Every open or to-confirm finding stays whole in `kitvas-bugs.md` under its id: w
 | 04 Themes, styles and rendering | 0 | 1 | 1 | | | |
 | 05 Component fidelity and verification | 2 | 1 | | 2 | | 1 |
 | 06 Validation accuracy | 1 | 7 | 8 | | | |
-| 07 Validation coverage | 2 | 4 | 0 | 5 | | |
+| 07 Validation coverage | 3 | 4 | 0 | 6 | | |
 | 08 Visual editor and studio | 0 | 4 | 4 | | | |
 | 09 Agent orchestration and workflow | 0 | 3 | | 3 | | |
 | 10 Built-in kitvas UI | 0 | 0 | | | | |
@@ -260,6 +260,8 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-360 | A page that shows different things on a phone and on a laptop failed its own protected list | bug | | protected; fixed in code (2026-12-21, plan 55); not committed |
 | KB-361 | A grey box with a small icon in it was no placeholder | bug | | fixed in code (2026-12-21, plan 58); not committed |
 | KB-362 | The original's screenshot of a tall page was only its first screen | bug | | fixed in code (2026-12-21, plan 58); not committed |
+| KB-363 | A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together | bug | | found while kitvas.com was reworked (2026-12-21) |
+| KB-364 | A false note on the last panel of almost every page whose ground is not white | bug · to confirm | | fixed in code (2026-12-21): a node with no fill of its own is no ground; not seen in the lab |
 
 **Acceptance.**
 - Each rule change has a fixture built from the case it was seen in, and the paired test of "Narrowing a rule" above.
@@ -284,6 +286,7 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-059 | No rule notices sixty menu buttons all named "Options" | limitation · to confirm | all parts fixed; parts b, c have the eval case `learn/prop-notes`, the owner runs it |
 | KB-061 | A form the browser refuses to send passes every check | limitation · to confirm | part b has the eval case `learn/prop-notes`, the owner runs it; part a fixed in code, not seen in the lab |
 | KB-086 | A popup panel can paint under the fields after it | limitation · to confirm | part a fixed in code by plan 36; part b fixed in code (2026-12-08, rule text W11 allows `createPortal`); both wait for the lab |
+| KB-365 | No check sees a hover fill that does not fit the lines beside it | limitation · to confirm | fixed in code (2026-12-21): the `states` pass also reads the fill under the pointer, `ui/hover-past-lines`; not seen in the lab |
 
 **Acceptance.**
 - `KB-061` and `KB-086a` are one design: what a "visit" is, which controls open one, and how many are followed. Each new pass has a cap, and the report says what the cap left out.

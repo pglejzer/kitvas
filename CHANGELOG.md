@@ -21,9 +21,14 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Your own components:** A folder of your own components works too, and they look as they do in your app.
   - **What it cannot read:** kitvas names it, and an agent fills it in only when you ask.
   - **Only some components:** You can have chosen components written again, and the rest stays as it was.
-- **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. They read well in light and dark, and a screen reader hears every value.
+- **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. They read well in light and dark, and a screen reader hears every value. A chart can also show a dashed line for a level to compare with. On a phone, the menu opens as a panel from the side.
+- **The built-in design system, bolder pages:** Pages can now have a large headline, one large chart in four colours, large figures, and thin lines in place of boxes. A light page can hold one dark part.
+  - **A wide screen:** Pages now use the most common desktop screen, 1920 px wide, where they had empty sides before. A dashboard or a list takes the whole width of the window, and a page that is read keeps a narrower column.
+  - **A picture at 1920 px:** Every check of a screen now also takes a picture at 1920 px, so empty sides and long lines are seen before you open the page.
+- **Compose and rework, light and dark:** When your design system has a light and a dark theme, every new page comes in both, and nobody has to ask for it. The first screen of a page now has one thing that clearly leads, and thin lines are used before boxes.
 - **Kits, a design system in another folder:** You can learn a design system from a repository beside your working folder, so one folder can hold them all. kitvas writes nothing into that repository.
 - **Rework, cards and panels you keep:** kitvas shows you the cards, panels and rows that repeat on the original page. The ones you keep are built the same way on later pages.
+- **Checks, a highlight that sticks out:** The check now sees when the highlight of a row under the pointer sticks out past the lines around it.
 - **Rework, the original's pictures:** Rework asks whether to use the pictures of the original page. With your yes they stand where a grey box stood before.
 
 ### Changed
@@ -33,12 +38,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Rework, closer to the original:** The agents that write the new page now see the original, where they used to get only its text. What people remember of it, such as its art, gets a place on the new page. A dark page starts dark when your design system has a dark theme.
 - **Rework, a verdict on the look:** The critic now compares every rework with the original, on six points, and says better, same or worse for each. What came out worse is fixed in one more round, and you see what is left.
 - **Rework, the score:** Only what is broken counts as a problem of the original, such as cut text or low contrast. An emptier page no longer scores better.
+- **The built-in design system, a lighter page:** Light pages now have a nearly white ground, and panels have a thin line, where the page used to be grey. Fields, menus, labels and avatars are white with a thin line where they were grey, and grey shows only under the pointer. The dark themes stay as they were. A page you already have changes the next time it is built. A dialog and a side panel also close with a short motion now, and their close button is bigger on a phone.
 - **Small details:** No word stands alone on the last line of a heading, and a field for an email address or a code has no spelling check.
 
 ### Fixed
 
 - **Rework, the original read right:** Links in a scrolling header, and parts shown only on a phone or only on a laptop, are no longer reported missing. A logo drawn in the page is recognised, and the picture of a tall page holds all of it.
-- **Checks:** A framed picture, a button or a field is no longer taken for a card inside a card. A grey box with only a small icon is now reported as a placeholder.
+- **Checks:** A framed picture, a button or a field is no longer taken for a card inside a card. A grey box with only a small icon is now reported as a placeholder. A panel is no longer said to touch the edge of a band when the page has no band.
 - **Kits, fewer false errors:** A closed dialog, a folded accordion, a value the component does allow or a colour written another way no longer counts as an error.
 - **Kits, what is left to learn:** The list no longer counts icons your kit already has, or parts you never use on their own.
 - **Kits, from a folder:** Learning no longer fails when a component uses another package, such as one that shows messages.

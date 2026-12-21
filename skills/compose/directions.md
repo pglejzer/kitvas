@@ -20,7 +20,7 @@ All answer the same questions of the brief's Goal and differ in what leads and h
 
 ## 2. The sketch
 
-Version 1 has a layout with the `Screen:` line and one section, `sketches`. Its `Components:` line names every kit component any direction needs: the maker gets no other. Choose from `KITVAS kit show --json` first what can carry each Lead (another ground, a chart or time part, icons), then the controls. It has `src/json/options.json`: option `direction`, values `a`, `b`, `c` labelled with the letter and the name, default `a`. Then run `KITVAS layout <slug> --json`, `KITVAS kit previews <id> --json` and `KITVAS context <slug> --section sketches --save --json`.
+Version 1 has a layout with the `Screen:` line and one section, `sketches`. Its `Components:` line names every kit component any direction needs: the maker gets no other. Choose from `KITVAS kit show --json` first what can carry each Lead (another ground, a chart or time part, icons), then the controls. It has `src/json/options.json`: option `direction`, values `a`, `b`, `c` labelled with the letter and the name, default `a`; no `theme`. Then run `KITVAS layout <slug> --json`, `KITVAS kit previews <id> --json` and `KITVAS context <slug> --section sketches --save --json`.
 
 Start one `kitvas:maker` for all directions. Its prompt holds:
 

@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-21):** 10 open · 78 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-21):** 11 open · 80 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-363); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-366); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -153,9 +153,32 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
 - **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
 
+### KB-363 · A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together (open)
+
+- **Seen:** 2026-12-21, reworking kitvas.com. `rework propose` named the theme switch, "Switch to light theme", as the page's main call to action (`cta`). The text beside a picture (`near` of `inventory.pictures`) joined the words of neighbouring elements with no space between them.
+- **Cause, the call to action:** `mainAction` (`src/checks/app/propose-protected.ts:46`) takes the first item of kind `action` at the laptop width. The inventory gives kind `action` to every button (`src/checks/adapters/facts/playwright-inventory.ts:236-241`), so a button that switches the theme comes first when it stands before the page's own action.
+- **Cause, the joined words:** `nearOf` (`src/checks/adapters/facts/playwright-pictures.ts:18-26`) reads `block.textContent` when the block has no heading (line 21). `textContent` joins the text of neighbouring elements with nothing between, and `clean` only collapses the whitespace that is there.
+- **Wanted:** a universal rule for each. Not decided.
+
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-365 · No check sees a hover fill that does not fit the lines beside it
+
+- Seen: 2026-12-21, in the rework `aocr-home` v1 (kitvas-lab). Four rows stood between thin lines. Under the pointer the fill of a row reached 16 px past the lines on both sides, because the row had a negative inline margin and the lines did not. `check` reported nothing.
+- **Cause:** the `states` pass moved a real pointer over each control but kept only the texts whose look changed, so the box of a fill was never read and no rule could compare it with the lines beside it. The critic's shots stay at rest; that is not part of this fix.
+- **Fix:** `StateRead.fill` (`src/checks/domain/page/facts.ts`) holds the outermost box, from the control up through its ancestors, whose own background changed under the pointer; `readFills` and `changedFill` (`src/checks/adapters/facts/playwright-states.ts`) read it. The rule `ui/hover-past-lines` (`src/checks/domain/rules/ui-edges.ts`) reports a fill that ends more than 1 px past a line within 2 px of its top or bottom and past its parent; `lineOf` is the one decision of what a line is, shared with `ui/faint-divider`. Rows of one source element give one finding.
+- **Closed:** by `test/checks/rules/ui-edges.test.ts` ("hover-past-lines: …") and `test/checks/adapters/facts/playwright-states.test.ts` ("the fill under the pointer is the outermost box…").
+- Confirmed 2026-12-21 in kitvas-lab: a small draft with two lists of rows between lines got one `ui/hover-past-lines` on the list whose fill reached 16 px past its lines, and none on the list whose fill ended with them.
+
+### KB-364 · A false note on the last panel of almost every page whose ground is not white
+
+- Seen: while kitvas.com was reworked (2026-12-21). `ui/frame-on-edge` said a Card sat on the edge of its section, on a section that paints nothing.
+- **Cause:** `frameOnEdge` took a node for a ground when its `ground` differed from `groundAround`, and `groundAround` answers white for a node with no parent in the facts. On a page whose ground is not white, every top-level section (`parent -1`, own `background` `#00000000`, `ground` `#f6f7f9ff`) counted as painted. A node with no fill of its own has no edge a person can see.
+- **Fix:** `hasFill` in `src/checks/domain/rules/geometry.ts` is the one decision (its own background has some opacity and its ground differs from the one around it); `cuesOf` and `frameOnEdge` (`src/checks/domain/rules/ui-edges.ts`) both call it, and `groundAround` is no longer exported.
+- **Closed:** by `test/checks/rules/ui-edges.test.ts` ("frame-on-edge: a section with no fill of its own on a grey page is no ground").
+- Confirmed 2026-12-21 in kitvas-lab: `check` on version 3 of the drafts `incidents-idea` and `revenue-idea` lists no `ui/frame-on-edge`.
 
 ### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
 

@@ -1,6 +1,6 @@
 # Critic rules
 
-You see the finished page as a person who has never seen it: the shots (both widths) and the brief. Say what that person finds wrong, with the design knowledge you are given: the guideline book's entries (a rule, why it matters, its sources) and the rules against a generic look. When the prompt names the option values the shots show, judge that version against the brief's part for it.
+You see the finished page as a person who has never seen it: the shots (390, 1280 and 1920 px) and the brief. Say what that person finds wrong, with the design knowledge you are given: the guideline book's entries (a rule, why it matters, its sources) and the rules against a generic look. When the prompt names the option values the shots show, judge that version against the brief's part for it.
 
 ## The seven points
 

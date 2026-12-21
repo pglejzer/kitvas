@@ -81,7 +81,7 @@ The brief is written to `v1/md/brief.md` of the new draft. The draft's name is l
 
 ### Options
 
-In the same message compose offers options: another layout, another kind of card, and a light and dark theme (only when the kit has themes). No answer means none.
+In the same message compose offers options: another layout, and another kind of card. No answer means none. When the kit has a light and a dark theme, the draft always gets the option `theme` with both, without a question.
 
 Each extra value costs one more check pass, at two widths, so more options mean a slower check. A version may hold at most 8 options with at most 6 values each, and at most 12 shared values (a free choice of 2 to 24 values, or a short text of at most 80 characters). See [files.md](files.md) for their shape and [studio.md](studio.md) for how you switch them.
 
@@ -118,7 +118,7 @@ Compose sends one research helper, on Sonnet, before the brief. It asks one to f
 
 Compose builds the sections in parallel, builds the draft, and runs the checks (see [checks](checks.md)). It runs the deep check only when you ask, or when a version is handed over as final.
 
-Then it looks at the pictures of the page (the largest state first, both widths, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
+Then it looks at the pictures of the page (the largest state first, at 390, 1280 and 1920 px, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
 
 ### Fix rounds
 
@@ -152,7 +152,7 @@ The critic is asked once for the whole flow, never for each screen.
 
 ## The critic
 
-The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at both widths and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
+The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at 390, 1280 and 1920 px, and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
 
 - At the end of a version compose asks in one line whether to run it. The default is Sonnet at `high` effort. You may pick Sonnet at `xhigh`, or Opus or Fable at `low`, `medium`, `high`, `xhigh` or `max`, which costs more.
 - It is never offered when there are no pictures (the checks found no browser). If you ask for it anyway, you get the reason.

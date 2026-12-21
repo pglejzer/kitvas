@@ -52,7 +52,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
 | [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0163 |
-| [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0155 |
+| [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0164 |
 | [0047](0047-facts-on-live-pages.md) | Facts on live pages | 2026-11-23 | accepted |
 | [0048](0048-edit-operations.md) | Edit operations | 2026-11-23 | accepted |
 | [0049](0049-editing-session-version.md) | Editing session and version | 2026-11-23 | accepted, changed in part by ADR 0058 |
@@ -79,7 +79,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0070](0070-shorthand-write.md) | A shorthand is read as a source and written in place | 2026-11-25 | accepted |
 | [0071](0071-hook-data-folder.md) | The session hook reads its data folder from its environment | 2026-11-25 | accepted |
 | [0072](0072-one-list-item-style.md) | One list item's style | 2026-11-25 | accepted, changed in part by ADR 0145 |
-| [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0074 |
+| [0073](0073-wide-screens-in-deep-checks.md) | Wide screens in the deep checks | 2026-11-25 | accepted, changed in part by ADR 0169 |
 | [0074](0074-tablet-width-in-every-check.md) | The tablet width in every check | 2026-11-25 | accepted |
 | [0075](0075-insert-pane-previews.md) | Previews in the Insert pane are screenshots made once per kit change | 2026-11-25 | accepted |
 | [0076](0076-project-decisions-file.md) | A decisions file with front matter replaces the project's config.json | 2026-11-25 | accepted, changed in part by ADR 0078 |
@@ -89,14 +89,14 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0080](0080-client-imports-pure-src.md) | The client imports values from package-free files of `src/` | 2026-11-26 | accepted |
 | [0081](0081-learn-a-whole-package.md) | Learning a whole package: the schema as a file, the exports read from the package, fragments merged by kitvas | 2026-11-26 | accepted |
 | [0082](0082-options-of-a-version.md) | Options of a version: conditions in one source | 2026-11-26 | accepted, changed in part by ADR 0154 |
-| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0114 |
+| [0083](0083-themes-and-token-additions.md) | Themes are token sets of the kit; the project adds tokens and theme values | 2026-11-26 | accepted, changed in part by ADR 0164 |
 | [0084](0084-logo-dovetail.md) | The logo is a dovetail of two kit parts, with two loose parts that move | 2026-11-26 | accepted |
 | [0085](0085-controls-under-the-pointer-and-in-use.md) | A check puts every control under a real pointer, gives it focus and uses it | 2026-11-26 | accepted, changed in part by ADR 0109 |
 | [0086](0086-shared-values.md) | Sections share what a person chose through shared values, held by the bundle's entry | 2026-11-26 | accepted, changed in part by ADR 0088 |
 | [0087](0087-select-list-in-the-page.md) | The Base kit's Select draws its list in the page | 2026-11-26 | accepted, changed in part by ADR 0090 |
 | [0088](0088-handoff-keeps-shared-values.md) | A hand-off to code keeps a version's shared values as the page's state | 2026-11-27 | accepted |
 | [0089](0089-no-forbidden-name-guard.md) | No guard searches the repo for forbidden names | 2026-11-27 | accepted |
-| [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0091 |
+| [0090](0090-one-built-in-kit.md) | One built-in kit, made from the studio's look | 2026-11-27 | accepted, changed in part by ADR 0167 |
 | [0091](0091-kit-product-icons.md) | The built-in kit has product icons of its own | 2026-11-27 | accepted |
 | [0092](0092-one-record-of-how-a-project-finds-its-files.md) | One record of how a project finds its files and types | 2026-11-27 | accepted |
 | [0093](0093-a-kit-from-code-in-any-technology.md) | A kit from a project's code in any technology, compared with its drawn original | 2026-11-27 | accepted, changed in part by ADR 0119 |
@@ -168,3 +168,9 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0161](0161-a-compiled-example-may-hold-hook-lines-open-itself-and-render-on-the-server.md) | A compiled example may hold hook lines, open itself at mount, render on the server, and the page gives back `findDOMNode` | 2026-12-21 | accepted |
 | [0162](0162-a-kit-may-be-made-from-a-project-outside-the-working-folder.md) | A kit may be made from a project outside the folder kitvas runs in | 2026-12-21 | accepted |
 | [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |
+| [0164](0164-a-project-may-propose-a-theme-its-design-system-lacks.md) | A project may propose a theme its design system lacks, as a list of colour swaps | 2026-12-21 | accepted |
+| [0165](0165-learning-a-react-system-runs-the-compiler-first.md) | Learning a React design system runs the component compiler first, and an agent fills only what it leaves | 2026-12-21 | accepted |
+| [0166](0166-a-screen-starts-from-an-idea-and-a-quick-sketch.md) | A screen starts from an Idea and a quick sketch of directions, before the layout | 2026-12-21 | accepted |
+| [0167](0167-the-kits-light-page-has-a-ground-of-its-own.md) | The built-in kit's light page has a ground of its own, with lined panels | 2026-12-21 | accepted |
+| [0168](0168-the-kit-carries-the-moves-of-a-bold-page.md) | The built-in kit carries the moves of a bold page, and a draft holds both themes | 2026-12-21 | accepted |
+| [0169](0169-a-wide-screen-in-every-check-and-two-page-widths.md) | A wide screen in every check, and two page widths | 2026-12-21 | accepted |

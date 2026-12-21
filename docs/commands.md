@@ -284,7 +284,7 @@ With `--json` each finding carries an `options` list, for example `[{"id":"colum
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1024, 1440, 1920 and 2560. `--deep` always wins over the setting. |
+| `--deep` | none | off, or on when decisions say `check: deep` | The slower checks: stress passes and the extra widths 1024, 1440 and 2560. `--deep` always wins over the setting. |
 
 ## handoff
 
