@@ -106,9 +106,9 @@ export function consoleText(text: string): string {
     .trim();
 }
 
-/** A console line that says something is deprecated: a notice, never a failure of the page. */
+/** A console line that says something is deprecated or legacy: a notice, never a failure of the page. */
 export function isDeprecation(text: string): boolean {
-  return /\bis deprecated\b/i.test(text);
+  return /\bis (?:deprecated|legacy)\b/i.test(text);
 }
 
 /** A console line the browser writes about the page's permissions policy: not an error of the example. */

@@ -11,7 +11,7 @@ import type { KeptPages } from '../../../../src/checks/adapters/browser/kept-pag
 import { keepPages } from '../../../../src/checks/adapters/browser/kept-pages.ts';
 import { CANDIDATES } from '../../../../src/checks/adapters/browser/playwright-browser.ts';
 import { inspectPage } from '../../../../src/checks/adapters/browser/playwright-inspect.ts';
-import type { InspectReport } from '../../../../src/checks/ports/browser.ts';
+import type { Inspect, InspectReport } from '../../../../src/checks/ports/browser.ts';
 import { loadDep, PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
 import { NO_BROWSER } from '../site.ts';
@@ -41,12 +41,28 @@ after(async () => {
 
 /**
  * A catalog page of an invented kit that draws in place: `Card.1` draws a div, notes a context read
- * and logs an error; `Card.2` draws a section; `Boom.1` throws; any other key fails.
+ * and logs an error; `Card.2` draws a section; `Boom.1` throws; any other key fails. `Find.1` and
+ * `Note.1` draw a text field that shows what is typed into it, `Fold.1` a closed button and
+ * `Fold.2` an open one, with closed ones that are no button of the root. The page keeps the effects
+ * of its one component, and fires them when asked.
  */
 const DRAWING_PAGE = `<!doctype html>
 <html><body><div id="root"></div><script>
 window.__READS__ = [];
-window.__KITVAS_CONTEXTS__ = () => ({ missing: window.__READS__, provides: {} });
+window.__KITVAS_CONTEXTS__ = () => ({
+  missing: window.__READS__, provides: {}, rendered: {}, hosts: {}, silent: [],
+});
+window.__NOTES__ = ['listens:resize'];
+window.__KITVAS_EFFECTS__ = () => ({ Card: window.__NOTES__ });
+window.__KITVAS_FIRE__ = () => { window.__NOTES__ = [...window.__NOTES__, 'fired:resize']; };
+const echo = ' oninput="this.nextElementSibling.textContent = this.value"';
+const pages = {
+  'Find.1': '<input type="checkbox"><input type="search"' + echo + '><p></p>',
+  'Note.1': '<textarea' + echo + '></textarea><p></p>',
+  'Fold.1': '<button aria-expanded="false">Open</button>',
+  'Fold.2': '<button aria-expanded="true">Close</button><div aria-expanded="false">Row</div>',
+};
+document.body.insertAdjacentHTML('beforeend', '<button aria-expanded="false">Outside</button>');
 window.__KITVAS_DRAW__ = (key) => {
   const html = document.documentElement;
   const root = document.getElementById('root');
@@ -61,6 +77,8 @@ window.__KITVAS_DRAW__ = (key) => {
     root.innerHTML = '<section data-ks="Card.2:Card">Two</section>';
   } else if (key === 'Boom.1') {
     throw new Error('The draw broke');
+  } else if (key in pages) {
+    root.innerHTML = pages[key];
   } else {
     root.innerHTML = '';
     mark = 'failed';
@@ -109,12 +127,13 @@ function recording(): { kept: KeptPages; verdicts: boolean[]; loads: () => numbe
   return { kept, verdicts, loads: () => loads };
 }
 
-/** A warm look at `key` on the page of the build named `build` (`'1'` unless given). */
+/** A warm look at `key` on the page of the build named `build` (`'1'` unless given), acted on. */
 const warmLook = (
   kept: KeptPages,
   page: string,
   key: string,
   build = '1',
+  act: Inspect['act'] = {},
 ): Promise<InspectReport> =>
   inspectPage(browser as PlaywrightBrowser, kept, {
     page,
@@ -124,6 +143,7 @@ const warmLook = (
     vars: [],
     fonts: [],
     warm: build,
+    act,
   });
 
 test('two examples drawn warm load the page once, and each report holds only its own draw', {
@@ -166,6 +186,44 @@ test('a kept warm page loads again when the build it shows is named otherwise', 
   assert.equal(loads(), 2);
   assert.equal(again.example, 'shown');
   assert.deepEqual(again.tags, { 'Card.1:Card': 'div' });
+});
+
+test('a text to type goes into the first text field of the root before the page is read', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const page = buildPage(DRAWING_PAGE);
+  const { kept } = recording();
+  // A checkbox stands before the field.
+  const find = await warmLook(kept, page, 'Find.1', '1', { type: 'Pear' });
+  assert.ok(find.text.includes('Pear'), find.text);
+  const note = await warmLook(kept, page, 'Note.1', '1', { type: 'Plum' });
+  assert.ok(note.text.includes('Plum'), note.text);
+  // Nothing is typed where the look does not ask.
+  const plain = await warmLook(kept, page, 'Find.1');
+  assert.equal(plain.text, 'Outside');
+});
+
+test('the effects the page notes are read after it fired them, and it fires only when asked', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const page = buildPage(DRAWING_PAGE);
+  const { kept } = recording();
+  const rest = await warmLook(kept, page, 'Card.2');
+  assert.deepEqual(rest.effects, { Card: ['listens:resize'] });
+  const fired = await warmLook(kept, page, 'Card.2', '1', { fire: true });
+  assert.deepEqual(fired.effects, { Card: ['listens:resize', 'fired:resize'] });
+});
+
+test('a page expands when its root holds a closed button, and not for an open one or one elsewhere', {
+  timeout: TEST_MS,
+}, async (t) => {
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  const page = buildPage(DRAWING_PAGE);
+  const { kept } = recording();
+  assert.equal((await warmLook(kept, page, 'Fold.1')).expands, true);
+  assert.equal((await warmLook(kept, page, 'Fold.2')).expands, false);
 });
 
 test('an example whose warm draw fails is failed, and its page is kept', {

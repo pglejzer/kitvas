@@ -5,7 +5,9 @@
 // the default with no provider of the context above the component reading it is noted, once, in
 // read order, until `__KITVAS_CONTEXTS_CLEAR__()` empties the noted reads: a page kept loaded calls
 // it before each example it draws, while the ids stay. `__KITVAS_CONTEXTS__()` walks the drawn tree
-// from `#root` and lists each provider under the nearest kit component above it.
+// from `#root` once: it lists each provider under the nearest kit component above it, and for each
+// kit component the first element of it in layout, the tags of all its elements, and whether that
+// first element is a live region that shows nothing (`contexts.rendered`, `hosts` and `silent`).
 //
 // The page reaches React through the default import: esbuild binds it to React's CommonJS exports
 // object, which every importer reads at call time, so a function put on it here is the one the
@@ -15,12 +17,19 @@
 import React from 'react';
 import { kitName } from '../../../jsx/kit-name.ts';
 
-type Call = (...args: unknown[]) => unknown;
+export type Call = (...args: unknown[]) => unknown;
 
 /** What the page answers `kit verify`'s inspect. */
-export type ContextReads = { missing: number[]; provides: Record<string, number[]> };
+export type ContextReads = {
+  missing: number[];
+  provides: Record<string, number[]>;
+  rendered: Record<string, string>;
+  hosts: Record<string, string[]>;
+  silent: string[];
+};
 
-const react = React as unknown as Record<string, unknown>;
+/** React's exports object: a function put on it is the one the kit calls. */
+export const react = React as unknown as Record<string, unknown>;
 
 /** Each context created on the page, to its id and default. */
 const contexts = new Map<unknown, { id: number; fallback: unknown }>();
@@ -35,11 +44,11 @@ function at(value: unknown, name: string): unknown {
     : undefined;
 }
 
-const callable = (value: unknown): Call | undefined =>
+export const callable = (value: unknown): Call | undefined =>
   typeof value === 'function' ? (value as Call) : undefined;
 
 /** The fiber React renders now: its owner in a development build of React 18 or 19. */
-function renderingFiber(): unknown {
+export function renderingFiber(): unknown {
   const owner18 = at(
     at(react.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED, 'ReactCurrentOwner'),
     'current',
@@ -63,38 +72,97 @@ function noteRead(context: unknown, value: unknown): void {
   missing.push(known.id);
 }
 
-/** The name of the nearest kit component above a fiber; undefined under none. */
-function holderOf(fiber: unknown): string | undefined {
-  for (let up = at(fiber, 'return'); typeof up === 'object' && up !== null; up = at(up, 'return')) {
-    const name = kitName(at(up, 'elementType')) ?? kitName(at(up, 'type'));
+/** The kit name of the component a fiber stands for. */
+const nameOf = (fiber: unknown): string | undefined =>
+  kitName(at(fiber, 'elementType')) ?? kitName(at(fiber, 'type'));
+
+/** The name of the nearest kit component at a fiber or above it; undefined under none. */
+export function holderOf(fiber: unknown): string | undefined {
+  for (let up = fiber; typeof up === 'object' && up !== null; up = at(up, 'return')) {
+    const name = nameOf(up);
     if (name !== undefined) return name;
   }
   return undefined;
 }
 
-/** Each kit name to the ids of the contexts provided nearest under it in the drawn tree, sorted. */
-function provides(): Record<string, number[]> {
-  const found: Record<string, number[]> = {};
-  const container = document.getElementById('root');
-  const key =
-    container === null
-      ? undefined
-      : Object.keys(container).find((name) => name.startsWith('__reactContainer$'));
-  const first = key === undefined ? undefined : at(container, key);
+/** What React keeps on an element under a key of its own that starts with `prefix`. */
+export function keptOn(element: Element | null, prefix: string): unknown {
+  const key = Object.keys(element ?? {}).find((name) => name.startsWith(prefix));
+  return key === undefined ? undefined : at(element, key);
+}
+
+/** The boxes of an element, or of a text; none when it is out of layout. */
+function rectsOf(node: Element | Text): DOMRectList {
+  if (node instanceof Element) return node.getClientRects();
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return range.getClientRects();
+}
+
+const boxed = (node: Element | Text): boolean =>
+  [...rectsOf(node)].some((box) => box.width > 0 && box.height > 0);
+
+const LIVE =
+  '[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"], [role="log"]';
+
+/** A live region that shows neither a text nor a graphic. */
+function isSilent(element: Element): boolean {
+  if (!element.matches(LIVE)) return false;
+  if ([...element.querySelectorAll('svg, img, canvas, video')].some(boxed)) return false;
+  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode() !== null) if (boxed(texts.currentNode as Text)) return false;
+  return true;
+}
+
+/** One walk of the drawn tree in document order: what it says of each kit component mounted in it. */
+function readTree(): Omit<ContextReads, 'missing'> {
+  const provides: Record<string, number[]> = {};
+  const rendered: Record<string, string> = {};
+  const hosts: Record<string, string[]> = {};
+  /** Each kit name to its first element in layout. */
+  const first = new Map<string, Element>();
+  const root = keptOn(document.getElementById('root'), '__reactContainer$');
   // The container keeps the first root fiber; the tree drawn now hangs from its root's `current`.
-  const stack: unknown[] = [at(at(first, 'stateNode'), 'current')];
-  while (stack.length > 0) {
-    const fiber = stack.pop();
+  // `above`: the kit components a fiber stands under, outermost first.
+  const stack: { fiber: unknown; above: string[] }[] = [
+    { fiber: at(at(root, 'stateNode'), 'current'), above: [] },
+  ];
+  for (let next = stack.pop(); next !== undefined; next = stack.pop()) {
+    const { fiber, above } = next;
     if (typeof fiber !== 'object' || fiber === null) continue;
     const id = providers.get(at(fiber, 'type'));
-    const name = id === undefined ? undefined : holderOf(fiber);
-    if (id !== undefined && name !== undefined) {
-      const ids = found[name] ?? [];
-      if (!ids.includes(id)) found[name] = [...ids, id].sort((a, b) => a - b);
+    const holder = above.at(-1);
+    if (id !== undefined && holder !== undefined) {
+      const ids = provides[holder] ?? [];
+      if (!ids.includes(id)) provides[holder] = [...ids, id].sort((a, b) => a - b);
     }
-    stack.push(at(fiber, 'sibling'), at(fiber, 'child'));
+    const node = at(fiber, 'stateNode');
+    if (node instanceof Element) {
+      const tag = node.tagName.toLowerCase();
+      const laid = rectsOf(node).length > 0;
+      for (const name of above) {
+        const tags = hosts[name] ?? [];
+        if (!tags.includes(tag)) hosts[name] = [...tags, tag].sort();
+        if (laid && !first.has(name)) {
+          first.set(name, node);
+          rendered[name] = tag;
+        }
+      }
+    } else if (node instanceof Text && rectsOf(node).length > 0) {
+      for (const name of above) if (!first.has(name)) rendered[name] = '#text';
+    }
+    const name = nameOf(fiber);
+    if (name !== undefined) {
+      rendered[name] ??= '';
+      hosts[name] ??= [];
+    }
+    stack.push(
+      { fiber: at(fiber, 'sibling'), above },
+      { fiber: at(fiber, 'child'), above: name === undefined ? above : [...above, name] },
+    );
   }
-  return found;
+  const silent = [...first].filter(([, element]) => isSilent(element)).map(([name]) => name);
+  return { provides, rendered, hosts, silent };
 }
 
 const create = callable(react.createContext);
@@ -126,7 +194,7 @@ if (create !== undefined && read !== undefined) {
 
 (globalThis as { __KITVAS_CONTEXTS__?: () => ContextReads }).__KITVAS_CONTEXTS__ = () => ({
   missing: [...missing],
-  provides: provides(),
+  ...readTree(),
 });
 (globalThis as { __KITVAS_CONTEXTS_CLEAR__?: () => void }).__KITVAS_CONTEXTS_CLEAR__ = () => {
   missing.length = 0;

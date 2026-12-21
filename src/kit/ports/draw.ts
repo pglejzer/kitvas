@@ -2,7 +2,7 @@
 // catalog built and the pages of some examples opened, each read as a drawing. The checks module
 // implements it (`drawExamples`); `src/main.ts` hands it in.
 
-import type { Drawing } from '../../compile/index.ts';
+import type { Act, Drawing } from '../../compile/index.ts';
 
 export type DrawnExample = Drawing & {
   /** The example key, `<Name>.<n>`. */
@@ -19,8 +19,14 @@ export type DrawnExample = Drawing & {
 
 /** One browser kept for a whole trial, so the pages it keeps serve every round. */
 export type DrawSession = {
-  /** Builds the kit's catalog and opens the pages of `keys` (every shown example when undefined). */
-  draw(keys: readonly string[] | undefined): Promise<DrawnExample[]>;
+  /**
+   * Builds the kit's catalog and opens the pages of `keys` (every shown example when undefined).
+   * `acts`: by key, what is done on that example's page before it is read.
+   */
+  draw(
+    keys: readonly string[] | undefined,
+    acts?: ReadonlyMap<string, Act>,
+  ): Promise<DrawnExample[]>;
   close(): Promise<void>;
 };
 

@@ -289,7 +289,7 @@ test('each element id on the page gives the distinct tags inside its elements, s
     // Two elements of one id: what is inside either.
     'Sheet.1:SheetList': ['b', 'i', 'li'],
   });
-  assert.deepEqual(report.contexts, { missing: [], provides: {} });
+  assert.deepEqual(report.contexts, { missing: [], provides: {}, rendered: {} });
 });
 
 test('an element id on the page is drawn only on an element with a box: a hidden one is a mark and not drawn', {

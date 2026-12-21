@@ -11,6 +11,7 @@ import {
   type TypesComponent,
   type TypesExample,
 } from '../../../src/checks/domain/kit/kit-types.ts';
+import { exampleFunction } from '../../../src/render/domain/catalog-mount.ts';
 import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
 
 const BUTTON: TypesComponent = {
@@ -89,6 +90,25 @@ test('every enum value is a use with its attribute alone, the required props and
       '}',
       '',
     ].join('\n'),
+  );
+});
+
+test('an example with a hook line stays one target, its const line before the return', () => {
+  const hooked: TypesExample = {
+    key: 'Button.2',
+    path: 'components.0.examples.1',
+    source: exampleFunction(
+      'KitvasExample1',
+      'const dialog = useDialog();\n<Button {...dialog}>Save</Button>',
+    ),
+  };
+  const file = kitTypesSource([BUTTON], [hooked]);
+  const at = lineOf(file.text, 'function KitvasExample1() {');
+  assert.equal(file.text.split('\n')[at], '  const dialog = useDialog();');
+  assert.equal(file.text.split('\n')[at + 1], '  return (<>');
+  assert.equal(
+    file.text.split('\n').filter((line) => line === 'function KitvasExample1() {').length,
+    1,
   );
 });
 

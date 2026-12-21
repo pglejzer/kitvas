@@ -206,7 +206,7 @@ export function main(argv: string[]): Promise<number> {
       return undefined;
     }
     return {
-      draw: (keys: readonly string[] | undefined) => session.draw(keys),
+      draw: session.draw,
       async close() {
         try {
           await session.close();

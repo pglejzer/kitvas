@@ -2,8 +2,9 @@
 // session serves the whole trial, so the pages it keeps live across its rounds. Each draw builds the
 // catalog as `kit verify` builds it and opens each example's page with the same inspect, then reads
 // it as a drawing: shown, clean, the tag each component's element id landed on, the components the
-// class probe shows by their id as a class, whether the page shows anything, its visible text, and
-// the page's font.
+// class probe shows by their id as a class, what React made of each component and what it did
+// outside its boxes, whether the page shows anything, its visible text, and the page's font. A key
+// with an act has it done on its page before the page is read.
 // Each example is drawn first in a page of the build kept loaded (`warm`, the draw's number in the
 // session, so a page loads again for each new build), which skips starting the package again. Only
 // a `failed` answer there is final: React and libraries warn some things once per page, so any other
@@ -44,7 +45,7 @@ export async function drawExamples(
   const inspect = session.inspect.bind(session);
   let builds = 0;
   return {
-    async draw(keys) {
+    async draw(keys, acts) {
       builds += 1;
       const name = String(builds);
       const build = await buildCatalog(
@@ -60,7 +61,14 @@ export async function drawExamples(
             key,
             shown: false,
             clean: false,
+            errors: [],
             tags: {},
+            drawn: [],
+            rendered: {},
+            hosts: {},
+            silent: [],
+            effects: {},
+            expands: false,
             classed: [],
             content: false,
             text: '',
@@ -73,6 +81,7 @@ export async function drawExamples(
             deprecations: [],
           };
         }
+        const act = acts?.get(key);
         const look = {
           page: build.path,
           search: exampleSearch(key),
@@ -81,6 +90,7 @@ export async function drawExamples(
           fonts: [],
           // The class probe: a component that drops its mark may pass its class on.
           classes: names.map((one) => exampleMarkOf(key, one)),
+          ...(act === undefined ? {} : { act }),
         };
         const warm = await inspect({ ...look, warm: name });
         const report = warm.example === 'failed' ? warm : await inspect(look);
@@ -92,9 +102,8 @@ export async function drawExamples(
               .filter(([mark]) => mark.startsWith(prefix))
               .map(([mark, value]) => [mark.slice(prefix.length), value]),
           );
-        const classed = report.classes
-          .filter((mark) => mark.startsWith(prefix))
-          .map((mark) => mark.slice(prefix.length));
+        const namesOf = (marks: string[]): string[] =>
+          marks.filter((mark) => mark.startsWith(prefix)).map((mark) => mark.slice(prefix.length));
         const deprecations = report.errors.filter(isDeprecation);
         const errors = report.errors.filter(
           (text) => !isDeprecation(text) && !isPolicyViolation(text),
@@ -103,8 +112,15 @@ export async function drawExamples(
           key,
           shown: report.example === 'shown',
           clean: errors.length === 0 && report.failed.length === 0,
+          errors,
           tags: byName(report.tags),
-          classed,
+          drawn: namesOf(report.drawn),
+          rendered: report.contexts.rendered,
+          hosts: report.hosts,
+          silent: report.silent,
+          effects: report.effects,
+          expands: report.expands,
+          classed: namesOf(report.classes),
           content: report.content,
           text: report.text,
           font: report.base.font,

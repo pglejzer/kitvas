@@ -88,7 +88,14 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       key: 'Button.1',
       shown: true,
       clean: false,
+      errors: ['Invalid prop'],
       tags: { Button: 'button', Icon: 'svg' },
+      drawn: [],
+      rendered: {},
+      hosts: {},
+      silent: [],
+      effects: {},
+      expands: false,
       // Every class asked about reached the fake's page.
       classed: ['Button', 'Icon'],
       content: true,
@@ -105,7 +112,14 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       key: 'Icon.1',
       shown: false,
       clean: false,
+      errors: [],
       tags: {},
+      drawn: [],
+      rendered: {},
+      hosts: {},
+      silent: [],
+      effects: {},
+      expands: false,
       classed: [],
       content: false,
       text: '',
@@ -168,7 +182,7 @@ test('the contexts and the inner tags of the report reach the drawing, the inner
   const browser = fakeBrowser({
     '?example=Button.1': {
       tags: { 'Button.1:Button': 'button' },
-      contexts: { missing: [3, 5], provides: { Button: [2], Icon: [] } },
+      contexts: { missing: [3, 5], provides: { Button: [2], Icon: [] }, rendered: {} },
       inner: {
         'Button.1:Button': ['span', 'svg'],
         'Icon.1:Icon': ['path'],
@@ -181,6 +195,46 @@ test('the contexts and the inner tags of the report reach the drawing, the inner
   assert.deepEqual(one?.provides, { Button: [2], Icon: [] });
   // Only the example's own marks, by kit name.
   assert.deepEqual(one?.inner, { Button: ['span', 'svg'] });
+});
+
+test('what the page tells of each component reaches the drawing, the marks with a box by kit name', async () => {
+  const browser = fakeBrowser({
+    '?example=Button.1': {
+      tags: { 'Button.1:Button': 'button', 'Button.1:Icon': 'svg' },
+      // Icon's mark has no box; a mark of another key is not this example's.
+      drawn: ['Button.1:Button', 'Icon.1:Icon'],
+      contexts: { missing: [], provides: {}, rendered: { Button: 'button', Icon: '' } },
+      hosts: { Button: ['button', 'svg'], Icon: ['svg'] },
+      silent: ['Icon'],
+      effects: { Button: ['listens:resize'] },
+      expands: true,
+    },
+  });
+  const project = tempDir('kitvas-draw-');
+  const [one] = (await drawOnce(twoExamples(), browser, project, ['Button.1'])) ?? [];
+  assert.deepEqual(one?.drawn, ['Button']);
+  assert.deepEqual(one?.rendered, { Button: 'button', Icon: '' });
+  assert.deepEqual(one?.hosts, { Button: ['button', 'svg'], Icon: ['svg'] });
+  assert.deepEqual(one?.silent, ['Icon']);
+  assert.deepEqual(one?.effects, { Button: ['listens:resize'] });
+  assert.equal(one?.expands, true);
+});
+
+test('what is done on a page goes to the looks at its own key, the page kept loaded and the fresh one', async () => {
+  const browser = fakeBrowser();
+  const project = tempDir('kitvas-draw-');
+  const session = await drawExamples(deps(twoExamples(), browser), project, 'tiny');
+  await session?.draw(['Button.1', 'Icon.1'], new Map([['Icon.1', { type: 'Pear' }]]));
+  await session?.close();
+  assert.deepEqual(
+    browser.asked.map((asked) => [asked.search, asked.act]),
+    [
+      ['?example=Button.1', undefined],
+      ['?example=Button.1', undefined],
+      ['?example=Icon.1', { type: 'Pear' }],
+      ['?example=Icon.1', { type: 'Pear' }],
+    ],
+  );
 });
 
 test("every page is opened with the class probe on every kit name's mark of its key; the classes come back by kit name, and content as the page says", async () => {
@@ -237,7 +291,14 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       key: 'Icon.1',
       shown: true,
       clean: true,
+      errors: [],
       tags: { Icon: 'svg' },
+      drawn: [],
+      rendered: {},
+      hosts: {},
+      silent: [],
+      effects: {},
+      expands: false,
       classed: ['Icon'],
       content: true,
       text: '',
@@ -344,7 +405,14 @@ test('an example the catalog left out because it does not parse is not shown, it
       key: 'Icon.1',
       shown: false,
       clean: false,
+      errors: [],
       tags: {},
+      drawn: [],
+      rendered: {},
+      hosts: {},
+      silent: [],
+      effects: {},
+      expands: false,
       classed: [],
       content: false,
       text: '',

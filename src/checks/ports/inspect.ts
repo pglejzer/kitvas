@@ -1,5 +1,7 @@
 // A look at one example page of a kit's catalog (`BrowserSession.inspect`) and what it reports.
 
+import type { Act } from '../../compile/index.ts';
+
 /** A look at one example page of a kit's catalog, for `kit verify`. */
 export type Inspect = {
   /** Absolute path of the catalog's build/html/index.html. */
@@ -27,6 +29,11 @@ export type Inspect = {
    * only a `failed` answer as final: a page warned once may stay quiet on the next example.
    */
   warm?: string;
+  /**
+   * What is done on the page once it settled, before it is read: `type` is typed into the first text
+   * field of `#root`; `fire` makes the page fire each listener and observer a kit component gave it.
+   */
+  act?: Act;
 };
 
 export type InspectReport = {
@@ -48,9 +55,39 @@ export type InspectReport = {
    * React's contexts on a catalog page (`client/frame/page/react/contexts.ts`), each by its id: its
    * creation order in the page, the same on every page of one catalog. `missing`: the contexts read
    * with no provider above, in read order. `provides`: each kit name to the contexts whose
-   * provider stands nearest under that kit component in the drawn tree. Empty on any other page.
+   * provider stands nearest under that kit component in the drawn tree. `rendered`: each kit name
+   * React mounted to the lower-case tag of its first host element in layout, `#text` when it has
+   * only text, `''` when nothing of it is in layout. Empty on any other page.
    */
-  contexts: { missing: number[]; provides: Record<string, number[]> };
+  contexts: {
+    missing: number[];
+    provides: Record<string, number[]>;
+    rendered: Record<string, string>;
+  };
+  /**
+   * Each kit name React mounted to the distinct lower-case tags of every host element React made
+   * under it, in layout or not, sorted.
+   */
+  hosts: Record<string, string[]>;
+  /**
+   * The kit names whose first element in layout is a live region (`aria-live`, or role `status`,
+   * `alert` or `log`) with no visible text and no graphic with a box.
+   */
+  silent: string[];
+  /**
+   * Each kit name to what it did outside its own boxes, put down to the component React was
+   * rendering or running an effect for when the call was made (`client/frame/page/react/effects.ts`):
+   * `head:<tag>` a node put under `head`; `rules:<n>` the rules of the `style` elements it rendered
+   * plus those it inserted; `html@<attr>` and `body@<attr>` an attribute set, or a class added;
+   * `storage:<key>`; `listens:<type>` and `observes:<kind>` (`mutation`, `resize`, `intersection`) a
+   * listener or an observer it gave the page; `fired:<type or kind>` one the page fired (`act.fire`)
+   * that returned without throwing; `missed:<selector>` a lookup in the document that matched
+   * nothing, at most 8; `window:<name>` a key of `window`, or a symbol by its description, that
+   * appeared while the markup of a `server` example went in. A name that did none of these is absent.
+   */
+  effects: Record<string, string[]>;
+  /** `#root` holds a `button` with `aria-expanded="false"`: something on the page opens. */
+  expands: boolean;
   /**
    * The distinct custom properties read with `var()` and no fallback by the style rules that match
    * the first element with an element id (a pseudo-element's rule counts) and that compute to

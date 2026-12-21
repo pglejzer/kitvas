@@ -232,6 +232,10 @@ test('the console text keeps no stack lines after the arguments are filled in', 
 test('a console line that says something is deprecated is a deprecation, any other is not', () => {
   assert.equal(isDeprecation('Warning: Old is deprecated.'), true);
   assert.equal(isDeprecation('`<Group.Item />` IS DEPRECATED and will go'), true);
+  // A package may call the same thing legacy.
+  assert.equal(isDeprecation('Warning: [Rack] `Rack.Slot` is legacy usage, use `items`.'), true);
+  assert.equal(isDeprecation('The `size` prop IS LEGACY.'), true);
+  assert.equal(isDeprecation('The legacy root threw: value is not defined'), false);
   assert.equal(isDeprecation('ReferenceError: value is not defined'), false);
   assert.equal(isDeprecation('Use of deprecatedThing is unsafe'), false);
 });

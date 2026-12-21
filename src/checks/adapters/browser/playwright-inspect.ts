@@ -46,12 +46,43 @@ function readInner(): Record<string, string[]> {
   return Object.fromEntries(Object.entries(inner).map(([mark, tags]) => [mark, [...tags].sort()]));
 }
 
+/** What the catalog's context reader says of React's tree (`client/frame/page/react/contexts.ts`). */
+type ReactRead = InspectReport['contexts'] & Pick<InspectReport, 'hosts' | 'silent'>;
+
 /** Runs in the page: what the catalog's context reader saw; nothing on a page without it. */
-function readContexts(): InspectReport['contexts'] {
+function readContexts(): ReactRead {
   const read = (globalThis as { __KITVAS_CONTEXTS__?: unknown }).__KITVAS_CONTEXTS__;
   return typeof read === 'function'
-    ? (read as () => InspectReport['contexts'])()
-    : { missing: [], provides: {} };
+    ? (read as () => ReactRead)()
+    : { missing: [], provides: {}, rendered: {}, hosts: {}, silent: [] };
+}
+
+/** Runs in the page: what the catalog's effects reader noted; nothing on a page without it. */
+function readEffects(): InspectReport['effects'] {
+  const read = (globalThis as { __KITVAS_EFFECTS__?: unknown }).__KITVAS_EFFECTS__;
+  return typeof read === 'function' ? (read as () => InspectReport['effects'])() : {};
+}
+
+/** Runs in the page: whether the root holds a closed button that opens something. */
+function readExpands(): boolean {
+  return document.querySelector('#root button[aria-expanded="false"]') !== null;
+}
+
+/** Runs in the page: focuses the first text field of the root; false when it has none. */
+function focusField(): boolean {
+  const typed = ['text', 'search', 'email', 'url', 'tel', 'password'];
+  const field = [
+    ...document.querySelectorAll<HTMLElement>(
+      '#root :is(input, textarea, [contenteditable="true"])',
+    ),
+  ].find((one) => !(one instanceof HTMLInputElement) || typed.includes(one.type));
+  field?.focus();
+  return field !== undefined;
+}
+
+/** Runs in the page: fires what the kit components listen to and observe. */
+function fireEffects(): void {
+  (globalThis as unknown as { __KITVAS_FIRE__: () => void }).__KITVAS_FIRE__();
 }
 
 /** Runs in the page: each element id some element of the page draws, one with a box. */
@@ -201,7 +232,8 @@ type ReadAll = Pick<
   | 'example'
   | 'tags'
   | 'inner'
-  | 'contexts'
+  | 'effects'
+  | 'expands'
   | 'drawn'
   | 'classes'
   | 'content'
@@ -209,6 +241,7 @@ type ReadAll = Pick<
   | 'unresolved'
   | 'lightness'
 > & {
+  react: ReactRead;
   vars: ReturnType<typeof readVars> | null;
 };
 
@@ -217,7 +250,7 @@ export async function inspectPage(
   kept: KeptPages,
   input: Inspect,
 ): Promise<InspectReport> {
-  const { page: file, search, theme, width, height, vars, fonts, classes, warm } = input;
+  const { page: file, search, theme, width, height, vars, fonts, classes, warm, act } = input;
   const root = buildOf(file);
   // A warm page opens the build's page with no example and draws the one `search` names.
   const query = warm === undefined ? search : '';
@@ -238,7 +271,11 @@ export async function inspectPage(
     drawn: [],
     tags: {},
     inner: {},
-    contexts: { missing: [], provides: {} },
+    contexts: { missing: [], provides: {}, rendered: {} },
+    hosts: {},
+    silent: [],
+    effects: {},
+    expands: false,
     unresolved: 0,
     lightness: 1,
     classes: [],
@@ -302,12 +339,21 @@ export async function inspectPage(
           return report;
         }
         await page.evaluate(settle, true);
+        if (act !== undefined) {
+          if (act.type !== undefined && (await page.evaluate(focusField))) {
+            await page.keyboard.type(act.type);
+          }
+          if (act.fire) await page.evaluate(fireEffects);
+          await page.evaluate(settle, true);
+        }
         // One round trip: an expression made of the readers' own sources, each using nothing outside.
         const read = await page.evaluate<ReadAll>(`({
           example: (${readExampleMark})(),
           tags: (${readTags})(),
           inner: (${readInner})(),
-          contexts: (${readContexts})(),
+          react: (${readContexts})(),
+          effects: (${readEffects})(),
+          expands: (${readExpands})(),
           drawn: (${readDrawn})(),
           content: (${readContent})(),
           text: (${readText})(),
@@ -320,7 +366,12 @@ export async function inspectPage(
         report.tags = read.tags;
         report.marks = Object.keys(read.tags);
         report.inner = read.inner;
-        report.contexts = read.contexts;
+        const { hosts, silent, ...contexts } = read.react;
+        report.contexts = contexts;
+        report.hosts = hosts;
+        report.silent = silent;
+        report.effects = read.effects;
+        report.expands = read.expands;
         report.drawn = read.drawn;
         report.content = read.content;
         report.text = read.text;
