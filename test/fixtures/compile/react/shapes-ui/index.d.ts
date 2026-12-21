@@ -33,7 +33,12 @@ export declare function Switch<M extends boolean = false>(props: {
   label?: string;
 }): React.ReactElement;
 
-export type MenuLinkProps = { href: string; label: string; tone?: 'plain' };
+/** Props of a union whose first branch alone has `as`, typed by the type parameter. */
+export declare function Ticket<T extends React.ElementType = 'div'>(
+  props: { as?: T; text?: string } | { onDismiss: () => void; text?: string },
+): React.ReactElement;
+
+export type MenuLinkProps ={ href: string; label: string; tone?: 'plain' };
 export type MenuActionProps = { onPick: () => void; label: string; tone?: 'solid' };
 
 export declare function Menu(props: MenuLinkProps | MenuActionProps): React.ReactElement;
@@ -174,6 +179,47 @@ export declare function RulerProvider(props: {
   children?: React.ReactNode;
 }): React.ReactElement;
 
+/** A full skin, and the partial of it a provider takes. */
+export interface Skin {
+  fg: string;
+  bg: string;
+  gap: number;
+}
+export type SkinPart = Partial<Skin>;
+
+export declare function SkinProvider(props: {
+  skin?: SkinPart;
+  children?: React.ReactNode;
+}): React.ReactElement;
+
+/** Not named for a provider: the same prop, no fits. */
+export declare function SkinPanel(props: {
+  skin?: SkinPart;
+  children?: React.ReactNode;
+}): React.ReactElement;
+
+export declare const lightSkin: Skin;
+export declare const darkSkin: Skin;
+/** A value with no property in common with the skin. */
+export declare const skinNote: { note: string };
+/** A function that returns a skin. */
+export declare function makeSkin(): Skin;
+
+/** A mapped deep partial of a look. */
+type DeepPart<T> = { [K in keyof T]?: DeepPart<T[K]> };
+export interface Look {
+  tint: { hue: string; depth: number };
+  spacing: number;
+}
+export type LookOverride = DeepPart<Look>;
+
+export declare function LookProvider(props: {
+  look?: LookOverride;
+  children?: React.ReactNode;
+}): React.ReactElement;
+
+export declare const baseLook: Look;
+
 /** A sheet and a group of sheets, both drawn alone. */
 export declare function Sheet(props: { children?: React.ReactNode }): React.ReactElement;
 export declare function SheetGroup(props: { children?: React.ReactNode }): React.ReactElement;
@@ -206,8 +252,89 @@ export declare function BadgeDirect(props: BadgeBase): React.ReactElement;
 /** The same prop reached through a mapped type: a new symbol with the same declaration. */
 export declare function BadgeMapped(props: Partial<Omit<BadgeBase, 'size'>> & { dense?: boolean }): React.ReactElement;
 
+/** A prop typed as an exotic component fits no plain function; a plain function type does. */
+export interface HolderProps {
+  slot: React.ForwardRefExoticComponent<{ a?: string }>;
+  memoSlot: React.MemoExoticComponent<React.FunctionComponent<{ a?: string }>>;
+  onPick: () => void;
+  onRead: (id: string) => number;
+}
+
+export declare function Holder(props: HolderProps): React.ReactElement;
+
+/** Which props take an element: an element beside a render function, a node, an element alone. */
+export interface TakerProps {
+  beside: React.ReactNode | ((bag: { count: number }) => React.ReactElement);
+  node: React.ReactNode;
+  element: React.ReactElement;
+  textOrFn: string | (() => React.ReactElement);
+  loose: unknown;
+  text: string;
+}
+
+export declare function Taker(props: TakerProps): React.ReactElement;
+
+/** Which component props take a tag: React's element type does, a component type does not. */
+export interface TagTakerProps {
+  tagged: React.ElementType;
+  made: React.ComponentType<{ isOpen: boolean }>;
+}
+
+export declare function TagTaker(props: TagTakerProps): React.ReactElement;
+
+/** Rows a list holds: an element type that names the props of the row it takes. */
+export interface RowProps<T> {
+  id?: T;
+  children?: React.ReactNode;
+}
+export type RowElement<T> = React.ReactElement<RowProps<T>>;
+
+export declare function Row<T>(props: RowProps<T>): React.ReactElement;
+
+/** A row whose props extend the props an element names. */
+export interface WideRowProps<T> extends RowProps<T> {
+  wide?: boolean;
+}
+
+export declare function WideRow<T>(props: WideRowProps<T>): React.ReactElement;
+
+export interface CellProps {
+  text?: string;
+}
+
+export declare function Cell(props: CellProps): React.ReactElement;
+
+/** A list of rows: one or many. */
+export declare function RowList<T>(props: {
+  children: RowElement<T> | RowElement<T>[];
+}): React.ReactElement;
+
+/** A tuple of a row and a cell. */
+export declare function RowPair<T>(props: {
+  children: [RowElement<T>, React.ReactElement<CellProps>];
+}): React.ReactElement;
+
+/** Elements that name nothing. */
+export declare function RowBare(props: { children: React.ReactElement }): React.ReactElement;
+export declare function RowUnknown(props: {
+  children: React.ReactElement<unknown>;
+}): React.ReactElement;
+export declare function RowShaped(props: {
+  children: React.ReactElement<{ a: string }>;
+}): React.ReactElement;
+
 /** A deck whose children are deprecated, with a deprecated part. */
 export declare const Deck: React.FunctionComponent<DeckProps> & {
   /** @deprecated Use `cards`. */
   Card: React.FunctionComponent<{ children?: React.ReactNode }>;
 };
+
+/** Functions whose first parameter is no object of props: an array and a string. */
+export interface TallyRow {
+  label: string;
+}
+export declare function Tally(rows: TallyRow[] | undefined): number;
+export declare function Shout(text: string): string;
+/** A parameter of `unknown` and an object of props keep a function a component. */
+export declare function Whisper(props: unknown): React.ReactElement;
+export declare function Beacon(props: { lit: boolean }): React.ReactElement;

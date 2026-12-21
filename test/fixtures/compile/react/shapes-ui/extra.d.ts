@@ -18,4 +18,12 @@ export interface ChipProps {
   children?: React.ReactNode;
 }
 
+export declare enum Level {
+  Low = 0,
+  High = 1,
+}
+
+/** Required props typed by a numeric enum and by a string enum. */
+export declare function Gauge(props: { level: Level; kind: Kind }): React.ReactElement;
+
 export declare function Chip(props: ChipProps): React.ReactElement;

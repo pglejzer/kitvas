@@ -50,6 +50,24 @@ export declare function makeScheme(...parts: { tokens?: Record<string, string> }
 
 export declare function Theme(props: { scheme: Scheme }): React.ReactElement;
 
+export declare class Latch {
+  readonly on: boolean;
+}
+
+/** Makes a latch from two required values and an optional third. */
+export declare function makeLatch(label: string, on: boolean, hue?: string): Latch;
+
+export declare function Gate(props: { latch: Latch }): React.ReactElement;
+
+export declare class Grid {
+  readonly cells: number;
+}
+
+/** Makes a grid: its first parameter is an object of params, a second one follows. */
+export declare function makeGrid(options: { rows: string[] }, size: number): Grid;
+
+export declare function Board(props: { grid: Grid }): React.ReactElement;
+
 /** Makes a date: a type of TypeScript's own lib, which binds to no prop. */
 export declare function makeDate(): Date;
 

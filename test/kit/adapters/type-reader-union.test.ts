@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import type { ExportFacts, PropFacts, ReadTypes } from '../../../src/compile/index.ts';
+import { createTypeReader } from '../../../src/kit/adapters/type-reader.ts';
+import { PLUGIN_ROOT } from '../../../src/shared/index.ts';
+import { tempDir } from '../../helpers/tmp.ts';
+
+/** A project with one invented package whose components take a union of props. */
+const project = tempDir('kitvas-union-');
+const pkg = join(project, 'node_modules', 'union-ui');
+mkdirSync(pkg, { recursive: true });
+writeFileSync(
+  join(pkg, 'package.json'),
+  `${JSON.stringify({ name: 'union-ui', version: '1.0.0', main: 'index.js', types: 'index.d.ts' })}\n`,
+);
+writeFileSync(join(pkg, 'index.js'), '');
+writeFileSync(
+  join(pkg, 'index.d.ts'),
+  [
+    "import type * as React from 'react';",
+    '',
+    'interface GateBase {',
+    "  span?: 'one' | 'two';",
+    "  mood?: 'calm' | 'loud';",
+    '}',
+    'interface GateToChild extends GateBase {',
+    '  children: React.ReactElement;',
+    "  target: 'child';",
+    '}',
+    'interface GateInjects extends GateBase {',
+    '  children: React.ReactNode;',
+    '}',
+    'interface GateToRoot extends GateInjects {',
+    "  target: 'root';",
+    '}',
+    '',
+    '/** The first branch requires two props, the second only `children`. */',
+    'export declare function Gate(props: GateToChild | GateInjects | GateToRoot): React.ReactElement;',
+    '',
+    '/** The first branch requires two props, the second none. */',
+    'export declare function Anchor(',
+    "  props: { href: string; as: 'a'; label?: string } | { label?: string; onPress?: () => void },",
+    '): React.ReactElement;',
+    '',
+    '/** Each branch requires one prop. */',
+    'export declare function Pair(',
+    '  props: { one: string; extra?: number } | { other: string; extra?: number },',
+    '): React.ReactElement;',
+    '',
+  ].join('\n'),
+);
+mkdirSync(join(project, 'src'), { recursive: true });
+writeFileSync(
+  join(project, 'tsconfig.json'),
+  `${JSON.stringify({ compilerOptions: { strict: true, jsx: 'react-jsx' }, include: ['src'] })}\n`,
+);
+
+let read: Promise<ReadTypes> | undefined;
+const readUnions = (): Promise<ReadTypes> => {
+  read ??= createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined)({
+    kind: 'npm',
+    modules: ['union-ui'],
+  });
+  return read;
+};
+
+function exported(types: ReadTypes, name: string): ExportFacts {
+  const found = types.exports.find((entry) => entry.name === name);
+  assert.ok(found, `no export ${name}`);
+  return found;
+}
+
+function prop(entry: ExportFacts, name: string): PropFacts {
+  const found = entry.signatures[0]?.find((item) => item.name === name);
+  assert.ok(found, `no prop ${name} of ${entry.name}`);
+  return found;
+}
+
+test('a union keeps required the props of the branch that requires the fewest: the discriminant turns optional', async () => {
+  const gate = exported(await readUnions(), 'Gate');
+  const target = prop(gate, 'target');
+  assert.equal(target.optional, true);
+  // `children` is read from the branch that requires it alone: a node, not an element.
+  const children = prop(gate, 'children');
+  assert.equal(children.optional, false);
+  assert.equal(children.type.node, true);
+  // The props every branch has stay as they are.
+  assert.equal(prop(gate, 'span').optional, true);
+  assert.equal(prop(gate, 'mood').optional, true);
+});
+
+test('a union with a branch that requires nothing has no required prop', async () => {
+  const anchor = exported(await readUnions(), 'Anchor');
+  for (const name of ['href', 'as', 'label', 'onPress']) {
+    assert.equal(prop(anchor, name).optional, true, name);
+  }
+});
+
+test("a union whose branches each require one prop keeps the first branch's required one", async () => {
+  const pair = exported(await readUnions(), 'Pair');
+  assert.equal(prop(pair, 'one').optional, false);
+  assert.equal(prop(pair, 'other').optional, true);
+  assert.equal(prop(pair, 'extra').optional, true);
+});

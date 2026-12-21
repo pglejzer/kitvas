@@ -200,11 +200,15 @@ const NONE: TypeFacts = {
   node: false,
   element: false,
   elementType: false,
+  takesTag: false,
   generic: false,
   unknown: false,
+  enumeration: false,
   named: '',
   family: '',
   takesEmpty: false,
+  takesElement: false,
+  elements: [],
 };
 
 /** The facts with their literals sorted: TypeScript lists a union's members in its own order. */
@@ -253,7 +257,15 @@ test('a prop typed by a type parameter stays generic and takes what its constrai
   assert.equal(multiple.optional, true);
 });
 
-test("a union of props has every branch's props; the first branch's required ones stay required, the others optional", async () => {
+test("a prop typed by a type parameter in a union's first branch alone stays generic", async () => {
+  const as = prop(exported(await readShapes(), 'Ticket'), 'as');
+  // Resolved, `as` would be its default `'div'`; its declaration takes any element type.
+  assert.equal(as.type.generic, true);
+  assert.equal(as.type.elementType, true);
+  assert.equal(as.optional, true);
+});
+
+test("a union of props has every branch's props; the required ones of the branch requiring the fewest stay required, the others optional", async () => {
   const menu = exported(await readShapes(), 'Menu');
   assert.deepEqual(menu.signatures[0]?.map((item) => item.name).sort(), [
     'href',
@@ -268,8 +280,8 @@ test("a union of props has every branch's props; the first branch's required one
   assert.deepEqual(href.type, { ...NONE, kinds: ['string'] });
   const onPick = prop(menu, 'onPick');
   assert.deepEqual(onPick.type, { ...NONE, kinds: ['callable'], returns: [] });
-  // The first branch as TypeScript lists the union (its own order, not the source's) keeps its
-  // required props: a use with them is a valid use of that branch, so exactly one of the two is.
+  // Both branches require two props: the tie goes to the first as TypeScript lists the union (its
+  // own order, not the source's). A use with its required props is valid, so exactly one of the two is.
   assert.notEqual(href.optional, onPick.optional);
   // Its type is the union of its branches' types.
   assert.deepEqual(sortedFacts(prop(menu, 'tone').type), {
@@ -302,7 +314,7 @@ test('a callable prop says what its first call signature returns, one kind each'
   });
 });
 
-test("a union whose branches all declare a pair, each requiring one, keeps the first branch's required one", async () => {
+test('a union whose branches all declare a pair, each requiring one, keeps the required one of the first as TypeScript lists them', async () => {
   const read = await readShapes();
   // Behind an intersection, behind React's props-with-children, behind a forwarded ref.
   const pairs: [string, string, string][] = [
@@ -319,7 +331,7 @@ test("a union whose branches all declare a pair, each requiring one, keeps the f
   assert.equal(prop(exported(read, 'Strip'), 'dense').optional, true);
 });
 
-test('a prop the first branch requires has the facts of that branch, not of the union', async () => {
+test('a prop the chosen branch requires has the facts of that branch, not of the union', async () => {
   const lock = exported(await readShapes(), 'Lock');
   const children = prop(lock, 'children');
   assert.equal(children.optional, false);
@@ -553,6 +565,100 @@ test("a maker whose first parameter is no plain object takes that parameter's va
   assert.equal(exported(read, 'makeBag').argument, null);
   assert.equal(exported(read, 'makeHandle').argument, null);
   assert.equal(exported(read, 'Orchard').argument, null);
+});
+
+test('a type that no plain function fits is no callable: an exotic component reads as other', async () => {
+  const holder = exported(await readShapes(), 'Holder');
+  // A forward-ref and a memo component need a `$$typeof`; React makes them, an example cannot write one.
+  assert.deepEqual(prop(holder, 'slot').type.kinds, ['other']);
+  assert.deepEqual(prop(holder, 'memoSlot').type.kinds, ['other']);
+  // A plain function type stays callable, whatever its parameters.
+  assert.deepEqual(prop(holder, 'onPick').type.kinds, ['callable']);
+  assert.deepEqual(prop(holder, 'onRead').type.kinds, ['callable']);
+});
+
+test("a type takes an element when React's element is assignable to it and it is not unknown", async () => {
+  const taker = exported(await readShapes(), 'Taker');
+  const takes = (name: string) => prop(taker, name).type.takesElement;
+  // An element beside a render function, a node, an element alone.
+  assert.equal(takes('beside'), true);
+  assert.equal(takes('node'), true);
+  assert.equal(takes('element'), true);
+  // A string beside a function that returns an element, a loose type, a string.
+  assert.equal(takes('textOrFn'), false);
+  assert.equal(takes('loose'), false);
+  assert.equal(takes('text'), false);
+});
+
+test("a type takes a tag when a string tag is assignable to it: React's element type does, a component type does not", async () => {
+  const taker = exported(await readShapes(), 'TagTaker');
+  assert.equal(prop(taker, 'tagged').type.elementType, true);
+  assert.equal(prop(taker, 'tagged').type.takesTag, true);
+  assert.equal(prop(taker, 'made').type.elementType, true);
+  assert.equal(prop(taker, 'made').type.takesTag, false);
+});
+
+test("a provider's optional object prop lists the same-module values that fit it, in export order", async () => {
+  const read = await readShapes();
+  // A partial alias and a mapped deep partial, each fed by full values of the module.
+  assert.deepEqual(prop(exported(read, 'SkinProvider'), 'skin').fits, ['lightSkin', 'darkSkin']);
+  assert.deepEqual(prop(exported(read, 'LookProvider'), 'look').fits, ['baseLook']);
+});
+
+test('a value with no property in common, a function and a component not named for a provider fit nothing', async () => {
+  const read = await readShapes();
+  const fits = prop(exported(read, 'SkinProvider'), 'skin').fits ?? [];
+  assert.equal(fits.includes('skinNote'), false);
+  assert.equal(fits.includes('makeSkin'), false);
+  assert.equal(prop(exported(read, 'SkinPanel'), 'skin').fits, undefined);
+  // A prop that is no object type of a name takes none.
+  assert.equal(prop(exported(read, 'SkinProvider'), 'children').fits, undefined);
+});
+
+test('a prop typed by a numeric or a string enum says it is an enum; a loose or literal type does not', async () => {
+  const read = await readShapes();
+  const gauge = exported(read, 'Gauge');
+  assert.equal(prop(gauge, 'level').type.enumeration, true);
+  assert.equal(prop(gauge, 'kind').type.enumeration, true);
+  // Still unknown: the kit lists no value for it.
+  assert.equal(prop(gauge, 'level').type.unknown, true);
+  const chip = exported(read, 'Chip');
+  assert.equal(prop(chip, 'value').type.enumeration, false);
+  assert.equal(prop(chip, 'variant').type.enumeration, false);
+});
+
+test('a function whose first parameter is an array or a primitive is no component, one of props or `unknown` is', async () => {
+  const read = await readShapes();
+  for (const name of ['Tally', 'Shout']) {
+    assert.equal(exported(read, name).component, false, name);
+    assert.equal(exported(read, name).callable, true, name);
+  }
+  assert.equal(exported(read, 'Beacon').component, true);
+  assert.equal(exported(read, 'Whisper').component, true);
+});
+
+test("a maker's required parameters after the first are its rest, each with its kind", async () => {
+  const read = await readMakers();
+  // A first parameter that is a plain value: the second is the rest; the optional third is left out.
+  const makeLatch = exported(read, 'makeLatch');
+  assert.equal(makeLatch.argument?.name, 'label');
+  assert.deepEqual(
+    makeLatch.rest.map((item) => [item.name, item.type.kinds]),
+    [['on', ['boolean']]],
+  );
+  // A first parameter that is an object of params: the second still follows.
+  const makeGrid = exported(read, 'makeGrid');
+  assert.deepEqual(
+    makeGrid.params.map((item) => item.name),
+    ['rows'],
+  );
+  assert.deepEqual(
+    makeGrid.rest.map((item) => [item.name, item.type.kinds]),
+    [['size', ['number']]],
+  );
+  // One parameter only: no rest.
+  assert.deepEqual(exported(read, 'makeBag').rest, []);
+  assert.deepEqual(exported(read, 'Box').rest, []);
 });
 
 test('a function whose return has no family makes nothing and has no params', async () => {

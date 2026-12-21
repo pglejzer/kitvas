@@ -20,16 +20,24 @@ export type TypeFacts = {
   element: boolean;
   /** It is assignable to React's element type type, and React's component type is assignable to it. */
   elementType: boolean;
+  /** It is `elementType` and a string tag (`'svg'`) is assignable to it: React's element type takes one, a component type does not. */
+  takesTag: boolean;
   /** It is, or its union holds, a type parameter. */
   generic: boolean;
   /** `any`, `unknown`, or a TypeScript enum member (JSX takes no string for it), or a JavaScript prop nothing declares: nothing the kit can say. */
   unknown: boolean;
+  /** A branch is a TypeScript enum member: JSX names none, so only `undefined as never` takes it. */
+  enumeration: boolean;
   /** The key of the type's own declaration (its alias's symbol, else its symbol), equal wherever that type is used; '' for a primitive, a literal, an anonymous type or a union. */
   named: string;
   /** The key of that declaration whatever its type arguments: equal for `Bag<string>` and `Bag<T>`; '' where `named` is, and for a declaration only TypeScript's lib or React's types hold. */
   family: string;
   /** An empty object literal is assignable to it. */
   takesEmpty: boolean;
+  /** React's element type is assignable to it, and it is no `unknown`: `ReactNode` and `ReactNode | ((bag) => ReactElement)` both take an element. */
+  takesElement: boolean;
+  /** Read for `children` only, [] elsewhere: the alternatives it takes as elements, each the ordered `family` keys of the props types its elements name (`ReactElement<RowProps<T>>`, a list of them, a tuple); [] for an element that names none (a bare `ReactElement`) and for a function. */
+  elements: string[][];
 };
 
 export type DocTag = { name: string; text: string };
@@ -47,6 +55,8 @@ export type PropFacts = {
   declaration: string;
   doc: string;
   tags: DocTag[];
+  /** For an optional prop of a `<X>Provider` component typed by a named object: the same-module value exports, no component and no callable, whose type is assignable to it, in export order. Omitted when none. */
+  fits?: string[];
 };
 
 export type ExportFacts = {
@@ -74,6 +84,10 @@ export type ExportFacts = {
   params: PropFacts[];
   /** Where it `makes` a family: that first parameter itself when it is no required plain object, passed whole; optional when marked so, given a default or a rest. null otherwise. */
   argument: PropFacts | null;
+  /** Where it `makes` a family: its other required parameters after the first, in order; [] otherwise. */
+  rest: PropFacts[];
+  /** The `family` of its last signature's props type, then of every interface it extends, nearest first; [] for an export that is no component, a props type that is anonymous, and a script module. */
+  propsFamilies: string[];
 };
 
 export type TypeRequest = {

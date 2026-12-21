@@ -18,11 +18,15 @@ const NONE: TypeFacts = {
   node: false,
   element: false,
   elementType: false,
+  takesTag: false,
   generic: false,
   unknown: false,
+  enumeration: false,
   named: '',
   family: '',
   takesEmpty: false,
+  takesElement: false,
+  elements: [],
 };
 
 const OBJECT: Partial<TypeFacts> = { kinds: ['object'] };
@@ -35,7 +39,7 @@ const KINDS = new Map<string, Partial<TypeFacts>>([
   ['func', { kinds: ['callable'] }],
   ['node', { node: true }],
   ['element', { element: true }],
-  ['elementType', { elementType: true }],
+  ['elementType', { elementType: true, takesTag: true }],
   ['array', ARRAY],
   ['arrayOf', ARRAY],
   ['object', OBJECT],
@@ -47,7 +51,7 @@ const KINDS = new Map<string, Partial<TypeFacts>>([
 
 /** A union of facts: literals and kinds joined, each flag set when any member sets it. */
 function joined(all: TypeFacts[]): TypeFacts {
-  const any = (flag: 'node' | 'element' | 'elementType' | 'unknown'): boolean =>
+  const any = (flag: 'node' | 'element' | 'elementType' | 'takesTag' | 'unknown'): boolean =>
     all.some((facts) => facts[flag]);
   return {
     literals: [...new Set(all.flatMap((facts) => facts.literals))],
@@ -56,11 +60,15 @@ function joined(all: TypeFacts[]): TypeFacts {
     node: any('node'),
     element: any('element'),
     elementType: any('elementType'),
+    takesTag: any('takesTag'),
     generic: false,
     unknown: any('unknown'),
+    enumeration: false,
     named: '',
     family: '',
     takesEmpty: false,
+    takesElement: false,
+    elements: [],
   };
 }
 

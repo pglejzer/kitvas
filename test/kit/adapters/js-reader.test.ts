@@ -26,14 +26,18 @@ async function done(read: Promise<Described | undefined>): Promise<Described> {
 let folderRead: Promise<Described> | undefined;
 /** One read of the folder of ES modules for every test. */
 const readFolder = (): Promise<Described> => {
-  folderRead ??= done(compiler.describe(project, { type: 'repo', path: 'src/jsx-ui' }, undefined));
+  folderRead ??= done(
+    compiler.describe(project, { type: 'repo', path: 'src/jsx-ui' }, undefined, []),
+  );
   return folderRead;
 };
 
 let packageRead: Promise<Described> | undefined;
 /** One read of the package of compiled CommonJS for every test. */
 const readPackage = (): Promise<Described> => {
-  packageRead ??= done(compiler.describe(project, { type: 'npm', package: 'js-ui' }, undefined));
+  packageRead ??= done(
+    compiler.describe(project, { type: 'npm', package: 'js-ui' }, undefined, []),
+  );
   return packageRead;
 };
 
