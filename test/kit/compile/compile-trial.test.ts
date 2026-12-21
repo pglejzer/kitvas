@@ -6,155 +6,22 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type {
-  Described,
-  DescribedComponent,
-  DescribedProvider,
-  Drawing,
-} from '../../../src/compile/index.ts';
-import { trialKit } from '../../../src/kit/app/compile-trial.ts';
-import { describedEntry } from '../../../src/kit/domain/described/entry.ts';
-import type { DrawExamples, DrawnExample } from '../../../src/kit/ports/draw.ts';
-import type { Json } from '../helpers/project-kit.ts';
+import type { DescribedComponent } from '../../../src/compile/index.ts';
+import type { DrawnExample } from '../../../src/kit/ports/draw.ts';
+import { asJson, kitDir, kitText, writeKitFile } from './fixtures.ts';
 import {
-  asJson,
-  compileDeps,
-  fakeCompiler,
-  KIT_ID,
-  kitDir,
-  kitText,
-  packageKitJson,
-  packageProject,
-  writeKitFile,
-} from './fixtures.ts';
-
-const PACKAGE_NAME = 'fixture-ui';
-
-/** A component with words for children: its example, alone and opening; no bare form. */
-function piece(name: string, words: string): DescribedComponent {
-  const example = { title: 'Default', code: `<${name}>${words}</${name}>`, imports: [name] };
-  return {
-    name,
-    import: { from: PACKAGE_NAME, name },
-    description: `${name} of the test package.`,
-    deprecated: false,
-    host: { tags: [], role: null },
-    controls: [],
-    props: [],
-    pairs: [],
-    parts: [],
-    styling: [],
-    example,
-    opening: `<${name}>`,
-    alone: example,
-    bare: null,
-    open: [],
-  };
-}
-
-const providerOf = (name: string): DescribedProvider => ({
-  import: { from: PACKAGE_NAME, name },
-  props: {},
-  bindings: {},
-});
-
-const describedOf = (
-  components: DescribedComponent[],
-  providers: DescribedProvider[] = [],
-): Described => ({
-  source: { type: 'npm', package: PACKAGE_NAME, version: '1.0.0' },
-  components,
-  helpers: [],
-  styleProps: [],
-  styles: [],
-  skipped: [],
-  missing: [],
-  providers,
-});
-
-/** A project whose npm kit holds `components` as the compile wrote them, and `providers`. */
-const npmProject = (components: DescribedComponent[], providers: Json[] = []): string =>
-  packageProject(
-    packageKitJson({
-      source: { type: 'npm', package: PACKAGE_NAME, version: '1.0.0' },
-      components: components.map((one) => asJson(describedEntry(one))),
-      runtime: {
-        packages: [
-          { name: PACKAGE_NAME, version: '1.0.0' },
-          { name: 'react', version: '19.3.1' },
-        ],
-        entry: 'generated/kit.ts',
-        styles: { files: [], generated: 'none', imports: [] },
-        providers,
-        clientOnly: false,
-      },
-    }),
-  );
-
-type RawKit = {
-  components: {
-    name: string;
-    deprecated?: boolean;
-    examples: { code: string; imports: string[] }[];
-  }[];
-  runtime: { providers: { import: { name: string } }[]; styles: { files: string[] } };
-};
-
-const kitOf = (project: string): RawKit => JSON.parse(kitText(project, 'kit.json')) as RawKit;
-
-const examplesOf = (project: string, name: string) =>
-  kitOf(project).components.find((one) => one.name === name)?.examples ?? [];
-
-/** What a page holds: the example's code, the providers around it, the kit's style files. */
-type Page = { code: string; providers: string[]; files: string[] };
-
-/** A page that threw past the example's boundary. */
-const THREW: Partial<Drawing> = { shown: false, clean: false };
-
-/**
- * A browser that draws each asked example of kit.json as it stands on disk: shown, clean and with a
- * font unless `answer` says otherwise. It records the keys and the providers of each draw, and how
- * many drawing sessions were opened and closed.
- */
-function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({})) {
-  const calls: { keys: string[] | undefined; providers: string[] }[] = [];
-  const sessions = { opened: 0, closed: 0 };
-  const draw: DrawExamples = (project) => {
-    sessions.opened += 1;
-    return Promise.resolve({
-      async draw(keys) {
-        const kit = kitOf(project);
-        const providers = kit.runtime.providers.map((one) => one.import.name);
-        calls.push({ keys: keys === undefined ? undefined : [...keys], providers });
-        const every = kit.components.flatMap((one) =>
-          one.examples.map((each, index) => ({ key: `${one.name}.${index + 1}`, code: each.code })),
-        );
-        const asked = keys === undefined ? every : every.filter((one) => keys.includes(one.key));
-        return asked.map(({ key, code }) => ({
-          key,
-          shown: true,
-          clean: true,
-          tags: {},
-          font: true,
-          missing: [],
-          provides: {},
-          inner: {},
-          deprecations: [],
-          ...answer({ code, providers, files: kit.runtime.styles.files }),
-        }));
-      },
-      async close() {
-        sessions.closed += 1;
-      },
-    });
-  };
-  return { calls, draw, sessions };
-}
-
-const trial = (project: string, described: Described, draw: DrawExamples) => {
-  const { kits, kitWriter } = compileDeps(project, fakeCompiler());
-  return trialKit({ kits, kitWriter, draw }, project, KIT_ID, described);
-};
+  describedOf,
+  drawing,
+  examplesOf,
+  kitOf,
+  npmProject,
+  PACKAGE_NAME,
+  type Page,
+  piece,
+  providerOf,
+  THREW,
+  trial,
+} from './trial-fixtures.ts';
 
 const CARD = piece('Card', 'Card words');
 const BADGE = piece('Badge', 'New');
@@ -249,10 +116,11 @@ test('a part that throws alone ends with its name-chain example, its imports wri
   const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
   const { calls, draw } = foldDraw();
   const report = await trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), draw);
-  // Round 0 draws every example; each next round one own variant: the button, then the name chain.
+  // Round 0 draws every example; the probe draws the failing alone once with no mark; each next
+  // round one own variant: the button, then the name chain.
   assert.deepEqual(
     calls.map((call) => call.keys),
-    [undefined, ['FoldItem.1'], ['FoldItem.1']],
+    [undefined, ['FoldItem.1'], ['FoldItem.1'], ['FoldItem.1']],
   );
   const [item, ...more] = examplesOf(project, 'FoldItem');
   assert.equal(more.length, 0);
@@ -270,7 +138,7 @@ test('one drawing session serves every round of a trial and is closed once, at i
   const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
   const { calls, draw, sessions } = foldDraw();
   await trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), draw);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.deepEqual(sessions, { opened: 1, closed: 1 });
 });
 
@@ -569,4 +437,205 @@ test('one shown example whose page has no font is enough for the page sheet, as 
   assert.equal(report.base, 'system');
   assert.equal(kitText(project, 'styles/page.css'), SYSTEM_PAGE);
   assert.deepEqual(kitOf(project).runtime.styles.files, ['styles/page.css']);
+});
+
+/** Card throws bare; under DropProvider the page shows and its own mark never lands; PaintProvider draws it. */
+const dropOrPaint = ({ code, providers }: Page): Partial<DrawnExample> => {
+  if (!code.includes('<Card') || providers.includes('PaintProvider')) return {};
+  return providers.includes('DropProvider') ? { tags: {} } : THREW;
+};
+
+test('a provider that shows the page without its children never counts: the one whose mark lands is kept', async () => {
+  const project = npmProject([CARD, BADGE]);
+  const report = await trial(
+    project,
+    describedOf([CARD, BADGE], [providerOf('DropProvider'), providerOf('PaintProvider')]),
+    drawing(dropOrPaint).draw,
+  );
+  assert.deepEqual(kitOf(project).runtime.providers, [asJson(providerOf('PaintProvider'))]);
+  assert.deepEqual(report.providers, ['PaintProvider']);
+});
+
+test('a kit whose only candidate drops its children keeps no provider', async () => {
+  const project = npmProject([CARD, BADGE]);
+  const report = await trial(
+    project,
+    describedOf([CARD, BADGE], [providerOf('DropProvider')]),
+    drawing(dropOrPaint).draw,
+  );
+  assert.deepEqual(kitOf(project).runtime.providers, []);
+  assert.deepEqual(report.providers, []);
+});
+
+test('two candidates that draw alike: the first one, the bare one, is kept', async () => {
+  const project = npmProject([CARD, BADGE]);
+  const bound = {
+    ...providerOf('ShellProvider'),
+    bindings: { theme: { from: PACKAGE_NAME, name: 'plainSkin' } },
+  };
+  const { draw } = drawing(({ code, providers }) =>
+    code.includes('<Card') && !providers.includes('ShellProvider') ? THREW : {},
+  );
+  await trial(project, describedOf([CARD, BADGE], [providerOf('ShellProvider'), bound]), draw);
+  assert.deepEqual(kitOf(project).runtime.providers, [asJson(providerOf('ShellProvider'))]);
+});
+
+const ZONE = piece('Zone', 'Zone words');
+const IDLE = piece('Idle', 'Idle words');
+const ZONE_CONTEXT = 7;
+
+/** Zone's drawing provides context 7; each of `needy` throws without a Zone page, missing `lacks`. */
+const zoned = (lacks: number, needy: string[]) =>
+  drawing(({ code, providers }) => {
+    if (code.includes('<Zone')) return { provides: { Zone: [ZONE_CONTEXT] } };
+    if (needy.some((name) => code.includes(`<${name}`)) && !providers.includes('Zone')) {
+      return { ...THREW, missing: [lacks] };
+    }
+    return {};
+  });
+
+test('a component whose clean drawing provides a context that examples of two families miss is a page provider, whatever its name', async () => {
+  const project = npmProject([CARD, BADGE, ZONE, IDLE]);
+  const { calls, draw } = zoned(ZONE_CONTEXT, ['Card', 'Badge']);
+  const report = await trial(
+    project,
+    describedOf([CARD, BADGE, ZONE, IDLE], [providerOf('Idle'), providerOf('Zone')]),
+    draw,
+  );
+  assert.deepEqual(kitOf(project).runtime.providers, [asJson(providerOf('Zone'))]);
+  assert.deepEqual(report.providers, ['Zone']);
+  // Idle gives no context: it is never tried around the page.
+  assert.ok(calls.every((call) => !call.providers.includes('Idle')));
+});
+
+test('a component that provides a context no failing example misses is never tried around the page', async () => {
+  const project = npmProject([CARD, BADGE, ZONE]);
+  const { calls, draw } = zoned(9, ['Card', 'Badge']);
+  const report = await trial(project, describedOf([CARD, BADGE, ZONE], [providerOf('Zone')]), draw);
+  assert.deepEqual(kitOf(project).runtime.providers, []);
+  assert.deepEqual(report.providers, []);
+  assert.ok(calls.every((call) => call.providers.length === 0));
+});
+
+test('a context only one family misses makes no page provider: its example keeps its own wrapper', async () => {
+  const project = npmProject([CARD, BADGE, ZONE]);
+  const { calls, draw } = zoned(ZONE_CONTEXT, ['Card']);
+  const report = await trial(project, describedOf([CARD, BADGE, ZONE], [providerOf('Zone')]), draw);
+  assert.deepEqual(kitOf(project).runtime.providers, []);
+  assert.deepEqual(report.providers, []);
+  assert.ok(calls.every((call) => call.providers.length === 0));
+  assert.deepEqual(
+    examplesOf(project, 'Card').map((each) => each.code),
+    ['<Zone><Card>Card words</Card></Zone>'],
+  );
+});
+
+const GROUP = piece('GroupA', 'Group words');
+const LAYER = piece('LayerB', 'Layer words');
+const SEALED = piece('Sealed', 'Sealed words');
+
+/** GroupA and LayerB throw only while the page marks them; Sealed throws whatever the page does. */
+const markSensitive = ({ code, unmarked }: Page): Partial<DrawnExample> => {
+  if (code.includes('<Sealed')) return THREW;
+  const own = ['GroupA', 'LayerB'].find((name) => code.includes(`<${name}`));
+  return own !== undefined && !unmarked.includes(own) ? THREW : {};
+};
+
+test('a component whose example throws only while it carries the mark is written unmarked, its example kept; one that throws either way is not', async () => {
+  const project = npmProject([GROUP, LAYER, SEALED]);
+  const { calls, draw } = drawing(markSensitive);
+  const report = await trial(project, describedOf([GROUP, LAYER, SEALED]), draw);
+  const flagged = (name: string) => kitOf(project).components.find((one) => one.name === name);
+  assert.equal(flagged('GroupA')?.unmarked, true);
+  assert.equal(flagged('LayerB')?.unmarked, true);
+  assert.equal(flagged('Sealed')?.unmarked, undefined);
+  assert.deepEqual(
+    examplesOf(project, 'GroupA').map((each) => each.code),
+    ['<GroupA>Group words</GroupA>'],
+  );
+  assert.deepEqual(
+    examplesOf(project, 'LayerB').map((each) => each.code),
+    ['<LayerB>Layer words</LayerB>'],
+  );
+  assert.deepEqual(report.open, ['Sealed']);
+  // One probe: every candidate's alone at once, with every candidate unmarked.
+  const probes = calls.filter((call) => call.keys?.includes('GroupA.1'));
+  const first = probes.find((call) => call.keys?.length === 3);
+  assert.deepEqual([...(first?.keys ?? [])].sort(), ['GroupA.1', 'LayerB.1', 'Sealed.1']);
+});
+
+const VEIL = piece('Veil', 'Veil words');
+const HUSH = piece('Hush', 'Hush words');
+
+/** Both throw while the page marks them; unmarked, Veil's page shows its words and Hush's, a closed overlay, shows nothing. */
+const blankUnmarked = ({ code, unmarked }: Page): Partial<DrawnExample> => {
+  const own = ['Veil', 'Hush'].find((name) => code.includes(`<${name}`));
+  if (own === undefined) return {};
+  if (!unmarked.includes(own)) return THREW;
+  return own === 'Hush' ? { content: false } : {};
+};
+
+test('the unmarked probe writes unmarked only where its page shows something: one that draws nothing with no mark stays marked and open', async () => {
+  const project = npmProject([VEIL, HUSH]);
+  const report = await trial(project, describedOf([VEIL, HUSH]), drawing(blankUnmarked).draw);
+  const flagged = (name: string) => kitOf(project).components.find((one) => one.name === name);
+  assert.equal(flagged('Veil')?.unmarked, true);
+  assert.equal(flagged('Hush')?.unmarked, undefined);
+  assert.deepEqual(
+    examplesOf(project, 'Veil').map((each) => each.code),
+    ['<Veil>Veil words</Veil>'],
+  );
+  assert.deepEqual(report.open, ['Hush']);
+});
+
+const TIP = piece('Tip', 'Tip words');
+const FADE = piece('Fade', 'Fade words');
+
+/** Tip throws alone and holding a button draws clean with no mark of it; Fade throws everywhere. */
+const unlandedOrThrows = ({ code }: Page): Partial<DrawnExample> => {
+  if (code.includes('<Fade')) return THREW;
+  if (!code.includes('<Tip')) return {};
+  return code.includes('<button') ? { tags: {} } : THREW;
+};
+
+test('a component none of whose variants landed is written with its first clean variant and named open; one with no clean variant keeps the compiled example, open', async () => {
+  const project = npmProject([TIP, FADE, CARD]);
+  const report = await trial(
+    project,
+    describedOf([TIP, FADE, CARD]),
+    drawing(unlandedOrThrows).draw,
+  );
+  assert.deepEqual(
+    examplesOf(project, 'Tip').map((each) => each.code),
+    ['<Tip><button type="button">Tip</button></Tip>'],
+  );
+  assert.deepEqual(
+    examplesOf(project, 'Fade').map((each) => each.code),
+    ['<Fade>Fade words</Fade>'],
+  );
+  assert.deepEqual(report.open, ['Tip', 'Fade']);
+  assert.equal(report.drawn, 1);
+});
+
+test('a kit whose every alone draws is written with no unmarked flag and no probe draw', async () => {
+  const project = npmProject([CARD, BADGE]);
+  const { calls, draw } = drawing();
+  await trial(project, describedOf([CARD, BADGE]), draw);
+  assert.equal(calls.length, 1);
+  assert.equal(kitText(project, 'kit.json').includes('unmarked'), false);
+});
+
+test('a kit whose examples all draw with no provider keeps none and tries none', async () => {
+  const project = npmProject([CARD, ZONE]);
+  const { calls, draw } = drawing(({ code }) =>
+    code.includes('<Zone') ? { provides: { Zone: [ZONE_CONTEXT] } } : {},
+  );
+  const report = await trial(
+    project,
+    describedOf([CARD, ZONE], [providerOf('PaintProvider'), providerOf('Zone')]),
+    draw,
+  );
+  assert.deepEqual(kitOf(project).runtime.providers, []);
+  assert.deepEqual(report.providers, []);
+  assert.ok(calls.every((call) => call.providers.length === 0));
 });

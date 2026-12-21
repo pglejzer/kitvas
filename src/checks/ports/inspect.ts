@@ -1,0 +1,106 @@
+// A look at one example page of a kit's catalog (`BrowserSession.inspect`) and what it reports.
+
+/** A look at one example page of a kit's catalog, for `kit verify`. */
+export type Inspect = {
+  /** Absolute path of the catalog's build/html/index.html. */
+  page: string;
+  /** The query, `?example=Button.1`. */
+  search: string;
+  /** A theme of the kit to open the page in: the address gets `opt-theme=<id>` (ADR 0114). */
+  theme?: string;
+  width: number;
+  height: number;
+  /** Custom properties to read, computed on the first element inside `#root` (or `:root`). */
+  vars: string[];
+  /** Font families to ask the page about, once its fonts are ready. */
+  fonts: string[];
+  /**
+   * The element ids of kit components to look for as classes. Given, the page opens with the class
+   * probe on (`CLASS_PROBE` in its address), which gives each kit component its id as a class.
+   */
+  classes?: string[];
+  /**
+   * The name of the build the page shows. Given, the example of `search` is drawn in a page of this
+   * build kept loaded, through the page's `__KITVAS_DRAW__`, not by opening the address afresh; a
+   * kept page that last loaded a build of another name loads again. The report is read the same way,
+   * and `base` is not read and keeps its default. Only `kit compile`'s trial asks for it, and takes
+   * only a `failed` answer as final: a page warned once may stay quiet on the next example.
+   */
+  warm?: string;
+};
+
+export type InspectReport = {
+  /** `document.documentElement.dataset.example` after rendering: `shown`, `failed` or absent. */
+  example: 'shown' | 'failed' | null;
+  /** Page errors and console errors, as text. */
+  errors: string[];
+  /** Requests that failed: `<url> (<reason>)`. */
+  failed: string[];
+  /** The element ids (`data-ks`) on the page after rendering, each once. */
+  marks: string[];
+  /** Of `marks`, those some element of the page draws: one with a box, not `display: none`, not `hidden`. */
+  drawn: string[];
+  /** Each element id on the page to the lower-case tag of its first element. */
+  tags: Record<string, string>;
+  /** Each element id on the page to the distinct lower-case tags inside its elements, sorted. */
+  inner: Record<string, string[]>;
+  /**
+   * React's contexts on a catalog page (`client/frame/page/react/contexts.ts`), each by its id: its
+   * creation order in the page, the same on every page of one catalog. `missing`: the contexts read
+   * with no provider above, in read order. `provides`: each kit name to the contexts whose
+   * provider stands nearest under that kit component in the drawn tree. Empty on any other page.
+   */
+  contexts: { missing: number[]; provides: Record<string, number[]> };
+  /**
+   * The distinct custom properties read with `var()` and no fallback by the style rules that match
+   * the first element with an element id (a pseudo-element's rule counts) and that compute to
+   * nothing on it: names nothing above it sets.
+   */
+  unresolved: number;
+  /**
+   * The relative luminance (0 to 1) of the first opaque background met from the first element with
+   * an element id up through its ancestors; 1 when none is opaque.
+   */
+  lightness: number;
+  /** Of `Inspect.classes`, those some element of the page has as a class. */
+  classes: string[];
+  /** An element or a text under the body has a box: the page shows something. */
+  content: boolean;
+  /**
+   * The page's visible text: each text node under the body whose range has a box, its own data
+   * (not as styled), in document order, joined by a space, whitespace collapsed, at most 2000
+   * characters; `''` on a page that was not read.
+   */
+  text: string;
+  /** Computed value of each asked variable, trimmed; `''` when it has none. */
+  vars: Record<string, string>;
+  /**
+   * Each asked variable painted by the browser as a colour, `#rrggbb` (or `#rrggbbaa` when not
+   * opaque); `null` when its value is not a colour. Lets oklch, hsl and named colours be compared
+   * with the kit's hex values.
+   */
+  colors: Record<string, string | null>;
+  /**
+   * Each asked variable laid out as a width, in px; `null` when its value is no length. Lets a
+   * `calc()` (`calc(var(--radius) - 2px)`) be compared with the kit's px.
+   */
+  lengths: Record<string, number | null>;
+  /**
+   * Each asked variable as the browser writes a `box-shadow` (colours as `rgb()`, lengths in px);
+   * `null` when its value is no shadow.
+   */
+  shadows: Record<string, string | null>;
+  /** Each asked variable as the browser writes a `transition-timing-function`; `null` when it is none. */
+  easings: Record<string, string | null>;
+  /**
+   * What the page keeps of a base. `margin`: some sheet of the page other than the catalog's own
+   * `body` rule sets the body's margin. `font`: text in the example's root has another font than
+   * a blank frame's body has.
+   */
+  base: { margin: boolean; font: boolean };
+  /**
+   * Each asked family: whether the page draws it (a face it loaded or one installed on the machine,
+   * and a generic family always). One that could not be read counts as drawn.
+   */
+  fonts: Record<string, boolean>;
+};

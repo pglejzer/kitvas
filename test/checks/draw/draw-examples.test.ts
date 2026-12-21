@@ -1,6 +1,7 @@
 // `drawExamples`: the kit's catalog built and the pages of its examples opened, each report read as
-// what the trial of `kit compile` needs: shown, clean, the tag each component's mark landed on and
-// whether the page keeps a font. The disk is real; the bundler and the browser are fakes.
+// what the trial of `kit compile` needs: shown, clean, the tag each component's mark landed on, the
+// components whose element id the class probe shows as a class, whether the page shows anything and
+// whether it keeps a font. The disk is real; the bundler and the browser are fakes.
 
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -71,10 +72,13 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       // The marks of the example's own key, read by kit name.
       tags: { 'Button.1:Button': 'button', 'Button.1:Icon': 'svg' },
       base: { margin: true, font: false },
+      unresolved: 2,
     },
     '?example=Icon.1': {
       example: 'failed',
       failed: ['font.woff2 (net::ERR_FILE_NOT_FOUND)'],
+      classes: [],
+      content: false,
     },
   });
   const project = tempDir('kitvas-draw-');
@@ -85,10 +89,16 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       shown: true,
       clean: false,
       tags: { Button: 'button', Icon: 'svg' },
+      // Every class asked about reached the fake's page.
+      classed: ['Button', 'Icon'],
+      content: true,
+      text: '',
       font: false,
       missing: [],
       provides: {},
       inner: {},
+      unresolved: 2,
+      lightness: 1,
       deprecations: [],
     },
     {
@@ -96,10 +106,15 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       shown: false,
       clean: false,
       tags: {},
+      classed: [],
+      content: false,
+      text: '',
       font: true,
       missing: [],
       provides: {},
       inner: {},
+      unresolved: 0,
+      lightness: 1,
       deprecations: [],
     },
   ]);
@@ -122,6 +137,33 @@ test('a deprecation line does not spoil a page, goes to deprecations, and any ot
   );
 });
 
+test('a permissions policy line does not spoil a page, in either shape, and an ordinary error still does', async () => {
+  const browser = fakeBrowser({
+    '?example=Button.1': {
+      errors: ['Permissions policy violation: unload is not allowed in this document.'],
+    },
+    '?example=Icon.1': {
+      errors: ['Permissions policy violation: fullscreen is not allowed in this document.'],
+    },
+  });
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, undefined);
+  assert.deepEqual(
+    drawn?.map(({ key, clean, deprecations }) => ({ key, clean, deprecations })),
+    [
+      { key: 'Button.1', clean: true, deprecations: [] },
+      { key: 'Icon.1', clean: true, deprecations: [] },
+    ],
+  );
+  const other = fakeBrowser({
+    '?example=Button.1': {
+      errors: ['Permissions policy violation: unload is not allowed.', 'Invalid prop'],
+    },
+  });
+  const [one] = (await drawOnce(twoExamples(), other, project, ['Button.1'])) ?? [];
+  assert.equal(one?.clean, false);
+});
+
 test('the contexts and the inner tags of the report reach the drawing, the inner by kit name', async () => {
   const browser = fakeBrowser({
     '?example=Button.1': {
@@ -141,8 +183,53 @@ test('the contexts and the inner tags of the report reach the drawing, the inner
   assert.deepEqual(one?.inner, { Button: ['span', 'svg'] });
 });
 
+test("every page is opened with the class probe on every kit name's mark of its key; the classes come back by kit name, and content as the page says", async () => {
+  const browser = fakeBrowser({
+    // Button drops its mark and passes its class on; a class of another key is not this example's.
+    '?example=Button.1': { classes: ['Button.1:Button', 'Icon.1:Icon'], content: true },
+    '?example=Icon.1': { classes: [], content: false },
+  });
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, ['Button.1', 'Icon.1']);
+  assert.deepEqual(
+    drawn?.map(({ key, classed, content }) => ({ key, classed, content })),
+    [
+      { key: 'Button.1', classed: ['Button'], content: true },
+      { key: 'Icon.1', classed: [], content: false },
+    ],
+  );
+  // The page kept loaded and the fresh one alike.
+  assert.deepEqual(
+    browser.asked.map((asked) => [asked.search, asked.warm !== undefined, asked.classes]),
+    [
+      ['?example=Button.1', true, ['Button.1:Button', 'Button.1:Icon']],
+      ['?example=Button.1', false, ['Button.1:Button', 'Button.1:Icon']],
+      ['?example=Icon.1', true, ['Icon.1:Button', 'Icon.1:Icon']],
+      ['?example=Icon.1', false, ['Icon.1:Button', 'Icon.1:Icon']],
+    ],
+  );
+});
+
+test("the page's visible text reaches the drawing as the report reads it", async () => {
+  const browser = fakeBrowser({
+    '?example=Button.1': { text: 'Fold words Open fold' },
+    '?example=Icon.1': { text: '' },
+  });
+  const project = tempDir('kitvas-draw-');
+  const drawn = await drawOnce(twoExamples(), browser, project, ['Button.1', 'Icon.1']);
+  assert.deepEqual(
+    drawn?.map(({ key, text }) => ({ key, text })),
+    [
+      { key: 'Button.1', text: 'Fold words Open fold' },
+      { key: 'Icon.1', text: '' },
+    ],
+  );
+});
+
 test('a clean page is clean; only the keys asked for are opened', async () => {
-  const browser = fakeBrowser({ '?example=Icon.1': { tags: { 'Icon.1:Icon': 'svg' } } });
+  const browser = fakeBrowser({
+    '?example=Icon.1': { tags: { 'Icon.1:Icon': 'svg' }, classes: ['Icon.1:Icon'] },
+  });
   const project = tempDir('kitvas-draw-');
   const drawn = await drawOnce(twoExamples(), browser, project, ['Icon.1']);
   assert.deepEqual(drawn, [
@@ -151,10 +238,15 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       shown: true,
       clean: true,
       tags: { Icon: 'svg' },
+      classed: ['Icon'],
+      content: true,
+      text: '',
       font: true,
       missing: [],
       provides: {},
       inner: {},
+      unresolved: 0,
+      lightness: 1,
       deprecations: [],
     },
   ]);
@@ -253,10 +345,15 @@ test('an example the catalog left out because it does not parse is not shown, it
       shown: false,
       clean: false,
       tags: {},
+      classed: [],
+      content: false,
+      text: '',
       font: false,
       missing: [],
       provides: {},
       inner: {},
+      unresolved: 0,
+      lightness: 1,
       deprecations: [],
     },
   ]);

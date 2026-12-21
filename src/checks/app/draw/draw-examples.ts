@@ -1,16 +1,18 @@
 // `drawExamples`: the trial of `kit compile` asks how some examples of a kit draw. One browser
 // session serves the whole trial, so the pages it keeps live across its rounds. Each draw builds the
 // catalog as `kit verify` builds it and opens each example's page with the same inspect, then reads
-// it as a drawing: shown, clean, the tag each component's element id landed on, and the page's font.
+// it as a drawing: shown, clean, the tag each component's element id landed on, the components the
+// class probe shows by their id as a class, whether the page shows anything, its visible text, and
+// the page's font.
 // Each example is drawn first in a page of the build kept loaded (`warm`, the draw's number in the
 // session, so a page loads again for each new build), which skips starting the package again. Only
 // a `failed` answer there is final: React and libraries warn some things once per page, so any other
 // answer is drawn again on a fresh page, and that report is the drawing.
 
-import type { DrawSession } from '../../../kit/index.ts';
+import { type DrawSession, requireKit } from '../../../kit/index.ts';
 import { buildCatalog, exampleMarkOf } from '../../../render/index.ts';
 import { catalogDir, KitvasError } from '../../../shared/index.ts';
-import { isDeprecation } from '../../domain/page/page.ts';
+import { isDeprecation, isPolicyViolation } from '../../domain/page/page.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
 import { eachPage } from '../verify/step.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
@@ -51,6 +53,7 @@ export async function drawExamples(
         catalogDir(project, id),
       );
       const shown = new Set(build.shown);
+      const names = requireKit(deps.kits, id).kit.components.map((one) => one.name);
       return eachPage(keys ?? build.shown, { limit: deps.pages }, async (key) => {
         if (!shown.has(key)) {
           return {
@@ -58,10 +61,15 @@ export async function drawExamples(
             shown: false,
             clean: false,
             tags: {},
+            classed: [],
+            content: false,
+            text: '',
             font: false,
             missing: [],
             provides: {},
             inner: {},
+            unresolved: 0,
+            lightness: 1,
             deprecations: [],
           };
         }
@@ -71,6 +79,8 @@ export async function drawExamples(
           ...EXAMPLE_VIEWPORT,
           vars: [],
           fonts: [],
+          // The class probe: a component that drops its mark may pass its class on.
+          classes: names.map((one) => exampleMarkOf(key, one)),
         };
         const warm = await inspect({ ...look, warm: name });
         const report = warm.example === 'failed' ? warm : await inspect(look);
@@ -82,16 +92,27 @@ export async function drawExamples(
               .filter(([mark]) => mark.startsWith(prefix))
               .map(([mark, value]) => [mark.slice(prefix.length), value]),
           );
+        const classed = report.classes
+          .filter((mark) => mark.startsWith(prefix))
+          .map((mark) => mark.slice(prefix.length));
         const deprecations = report.errors.filter(isDeprecation);
+        const errors = report.errors.filter(
+          (text) => !isDeprecation(text) && !isPolicyViolation(text),
+        );
         return {
           key,
           shown: report.example === 'shown',
-          clean: report.errors.length === deprecations.length && report.failed.length === 0,
+          clean: errors.length === 0 && report.failed.length === 0,
           tags: byName(report.tags),
+          classed,
+          content: report.content,
+          text: report.text,
           font: report.base.font,
           missing: report.contexts.missing,
           provides: report.contexts.provides,
           inner: byName(report.inner),
+          unresolved: report.unresolved,
+          lightness: report.lightness,
           deprecations,
         };
       });

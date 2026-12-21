@@ -111,6 +111,11 @@ export function isDeprecation(text: string): boolean {
   return /\bis deprecated\b/i.test(text);
 }
 
+/** A console line the browser writes about the page's permissions policy: not an error of the example. */
+export function isPolicyViolation(text: string): boolean {
+  return /\bpermissions policy violation\b/i.test(text);
+}
+
 /**
  * A console message the way the browser writes it from its first argument and the rest: `%s`, `%d`,
  * `%i`, `%f`, `%o` and `%O` take the next argument, `%c` takes one and writes nothing, and what no

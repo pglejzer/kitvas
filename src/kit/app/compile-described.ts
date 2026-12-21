@@ -7,7 +7,7 @@ import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../
 import { parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry } from '../domain/described/entry.ts';
 import { rootBase } from '../domain/described/root-base.ts';
-import { usesProjectTailwind } from '../domain/sources.ts';
+import { packageOf, usesProjectTailwind } from '../domain/sources.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import type { ReadProjectRoot, RootFacts } from '../ports/project-root.ts';
 import type { CompileKitDeps } from './compile-kit.ts';
@@ -36,6 +36,10 @@ export type DescribedReport = {
   open: { name: string; open: string[] }[];
   helpers: number;
   styleProps: number;
+  /** The written kit has no style import, no Tailwind entry and no base. */
+  unstyled: boolean;
+  /** Custom properties the package's sheets read that no sheet of the kit sets. */
+  unset: number;
   skipped: Described['skipped'];
   /** The components kit.json held before this compile that the source no longer holds, in their old order. */
   removed: string[];
@@ -101,13 +105,26 @@ const FILES_MAX = 20_000;
 
 /**
  * The project's style files Tailwind builds: the root's own imports, or, with no root, the `.css`
- * files under `src/`. Project paths.
+ * files under `src/`. Project paths. For a package, only a sheet that names it in an `@import`,
+ * `@plugin`, `@source` or `@config`.
  */
-function tailwindSheets(disk: ProjectSetup, facts: RootFacts | undefined): string[] {
+function tailwindSheets(
+  disk: ProjectSetup,
+  facts: RootFacts | undefined,
+  pkg: string | undefined,
+): string[] {
   const decoder = new TextDecoder();
+  const names =
+    pkg === undefined
+      ? undefined
+      : new RegExp(
+          `@(?:import|plugin|source|config)\\s+["'][^"']*${pkg.replace(/[.*+?^${}()|[\]\\]/g, (char) => `\\${char}`)}`,
+        );
   const builds = (path: string): boolean => {
     const bytes = disk.readBytes(path);
-    return bytes !== undefined && TAILWIND_SHEET.test(decoder.decode(bytes));
+    if (bytes === undefined) return false;
+    const text = decoder.decode(bytes);
+    return TAILWIND_SHEET.test(text) && (names === undefined || names.test(text));
   };
   const candidates =
     facts?.styles ??
@@ -141,12 +158,21 @@ export async function compileDescribedKit(
   if (names !== undefined) throw new KitvasError('USAGE', { detail: NO_USAGE });
 
   const resolve = parseKitResolve(files.kitJson);
+  const disk = deps.projectFiles(project);
+  // The packages that may give an npm source the theme sheet its own sheets lack.
+  const neighbours =
+    source.type === 'npm'
+      ? [
+          ...new Set([...disk.packageDependencies(source.package), ...declaredPackages(disk)]),
+        ].filter((name) => name !== source.package)
+      : [];
   const read = await deps.compiler.describe(
     project,
     source.type === 'npm'
       ? { type: 'npm', package: source.package }
       : { type: 'repo', path: source.path },
     resolve,
+    neighbours,
   );
   if (read === undefined) throw refuse(NOT_REACT);
   // A package's types may declare a component its code never exports: its import would fail.
@@ -177,7 +203,6 @@ export async function compileDescribedKit(
         .filter((name): name is string => typeof name === 'string')
     : [];
   // The root gives only what the kit does not hold yet.
-  const disk = deps.projectFiles(project);
   const facts = await deps.root(project);
   const tailwindStyled =
     styles.tailwind === undefined &&
@@ -190,13 +215,24 @@ export async function compileDescribedKit(
     },
     source,
     packages: [...packages, ...declaredPackages(disk)],
-    tailwind: tailwindStyled ? tailwindSheets(disk, facts) : undefined,
+    tailwind: tailwindStyled
+      ? tailwindSheets(disk, facts, source.type === 'npm' ? source.package : undefined)
+      : undefined,
   });
   const rawSource = recordOf(raw.source);
   const before = Array.isArray(raw.components)
     ? raw.components.map((one) => recordOf(one).name)
     : [];
   const components = described.components.map(describedEntry);
+  const imports = kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept;
+  // A sheet of a package the kit does not list yet (a theme sheet) brings that package, as installed.
+  const listed = new Set(packages);
+  const added = [
+    ...new Set(described.styles.filter((one) => imports.includes(one)).map(packageOf)),
+  ].flatMap((name) => {
+    const version = listed.has(name) ? undefined : disk.packageVersion(name);
+    return version === undefined ? [] : [{ name, version }];
+  });
   const next = {
     ...raw,
     source:
@@ -205,10 +241,13 @@ export async function compileDescribedKit(
         : rawSource,
     runtime: {
       ...runtime,
+      ...(added.length === 0
+        ? {}
+        : { packages: [...(Array.isArray(runtime.packages) ? runtime.packages : []), ...added] }),
       providers: base.providers.length === 0 ? own : base.providers,
       styles: {
         ...styles,
-        imports: kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept,
+        imports,
         ...(base.tailwind === undefined ? {} : { tailwind: base.tailwind }),
       },
     },
@@ -225,6 +264,12 @@ export async function compileDescribedKit(
 
   const now = new Set(components.map((one) => one.name));
   const report: DescribedReport = {
+    unstyled:
+      imports.length === 0 &&
+      styles.tailwind === undefined &&
+      base.tailwind === undefined &&
+      recordOf(raw.tokens).cssVars === undefined,
+    unset: described.unset,
     source: described.source,
     components: components.length,
     open: described.components

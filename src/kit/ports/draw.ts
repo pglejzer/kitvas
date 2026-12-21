@@ -9,6 +9,10 @@ export type DrawnExample = Drawing & {
   key: string;
   /** The page keeps a font of its own: `InspectReport.base.font`. */
   font: boolean;
+  /** Custom properties read with no fallback by the rules that match the example's first mark and that compute to nothing on it: `InspectReport.unresolved`. */
+  unresolved: number;
+  /** How light the page is under the example's first mark: `InspectReport.lightness`. */
+  lightness: number;
   /** The console lines that say something is deprecated: notices, which leave `clean` alone. */
   deprecations: string[];
 };

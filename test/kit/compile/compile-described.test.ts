@@ -45,6 +45,7 @@ const part = (name: string, extra: Partial<DescribedComponent> = {}): DescribedC
   opening: null,
   alone: null,
   bare: null,
+  full: null,
   open: [],
   ...extra,
 });
@@ -68,6 +69,7 @@ const described = (extra: Partial<Described> = {}): Described => ({
   ],
   styleProps: ['margin'],
   styles: [`${PACKAGE_NAME}/styles.css`],
+  unset: 0,
   skipped: [{ name: 'formatPrice', why: 'a function that is no hook' }],
   missing: [],
   providers: [],
@@ -179,6 +181,8 @@ test('an npm kit gets the described components, helpers, style props and version
     open: [{ name: 'Badge', open: ['example'] }],
     helpers: 1,
     styleProps: 1,
+    unstyled: false,
+    unset: 0,
     skipped: [{ name: 'formatPrice', why: 'a function that is no hook' }],
     removed: [],
     missing: [],
@@ -466,6 +470,109 @@ test("the kit's own Tailwind entry stays", async () => {
   );
   assert.deepEqual(runtimeOf(project).styles.tailwind, { entry: 'src/own.css' });
   assert.deepEqual(report?.root, NO_ROOT);
+});
+
+/** An npm kit whose package depends on Tailwind, with these style files of the project. */
+function tailwindPackageProject(files: Record<string, string>): string {
+  const project = npmProject();
+  writeText(
+    join(project, 'node_modules', PACKAGE_NAME, 'package.json'),
+    JSON.stringify({
+      name: PACKAGE_NAME,
+      version: '1.0.0',
+      dependencies: { tailwindcss: '4.0.0' },
+    }),
+  );
+  for (const [path, text] of Object.entries(files)) {
+    writeText(join(project, ...path.split('/')), text);
+  }
+  return project;
+}
+
+test('an npm package: a Tailwind sheet that names the package in a directive is the entry', async () => {
+  const shapes = [
+    '@import "tailwindcss";\n@source "../node_modules/fixture-ui";\n',
+    '@import "tailwindcss";\n@plugin "fixture-ui/plugin";\n',
+  ];
+  for (const sheet of shapes) {
+    const project = tailwindPackageProject({ 'src/index.css': sheet });
+    const report = await reportOf(deps(project, describing(described())), KIT_ID, undefined);
+    assert.deepEqual(runtimeOf(project).styles.tailwind, { entry: 'src/index.css' }, sheet);
+    assert.equal(report?.root.tailwind, 'src/index.css', sheet);
+  }
+});
+
+test('an npm package: a Tailwind sheet that does not name the package leaves the entry open', async () => {
+  const shapes = [
+    '@import "tailwindcss";\n',
+    '@import "tailwindcss";\n@source "../node_modules/other-ui";\n',
+    '@import "tailwindcss";\n/* fixture-ui */\n',
+  ];
+  for (const sheet of shapes) {
+    const project = tailwindPackageProject({ 'src/index.css': sheet });
+    const report = await reportOf(deps(project, describing(described())), KIT_ID, undefined);
+    assert.equal(runtimeOf(project).styles.tailwind, undefined, sheet);
+    assert.deepEqual(report?.root, { ...NO_ROOT, open: ['styles.tailwind.entry'] }, sheet);
+  }
+});
+
+test("an npm package: the root's own sheets are judged the same way", async () => {
+  const project = tailwindPackageProject({
+    'src/app.css': '@import "tailwindcss";\n',
+    'src/theme.css':
+      '@import "tailwindcss";\n@config "../node_modules/fixture-ui/tailwind.config.js";\n',
+  });
+  const facts: RootFacts = {
+    file: 'src/main.tsx',
+    elements: [],
+    styles: ['src/app.css', 'src/theme.css'],
+  };
+  const report = await reportOf(
+    deps(project, describing(described()), undefined, rooted(facts).root),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).styles.tailwind, { entry: 'src/theme.css' });
+  assert.equal(report?.root.tailwind, 'src/theme.css');
+});
+
+test('the report says the written kit is unstyled only with no import, no Tailwind entry and no base', async () => {
+  const unstyled = async (project: string, styles: string[]) =>
+    (await reportOf(deps(project, describing(described({ styles }))), KIT_ID, undefined))?.unstyled;
+  assert.equal(await unstyled(npmProject(), []), true);
+  // The package's sheet is written as an import.
+  assert.equal(await unstyled(npmProject(), [`${PACKAGE_NAME}/styles.css`]), false);
+  // The kit's own import stays.
+  assert.equal(await unstyled(npmProject([], ['src/own.css']), []), false);
+});
+
+test("a kit's own Tailwind entry or its base is no unstyled kit", async () => {
+  const entry = repoProject({}, { tailwind: { entry: 'src/own.css' } });
+  const report = await reportOf(
+    deps(entry, describing(repoDescribed()), exporting([])),
+    KIT_ID,
+    undefined,
+  );
+  assert.equal(report?.unstyled, false);
+
+  const based = packageProject(
+    packageKitJson({
+      source: npmSource,
+      components: [],
+      tokens: {
+        file: 'json/tokens.json',
+        format: 'dtcg-2025.10',
+        cssVars: { prefix: '--fx-', map: 'json/map.json' },
+      },
+    }),
+    { 'json/map.json': '{}\n' },
+  );
+  const withBase = await reportOf(
+    deps(based, describing(described({ styles: [] }))),
+    KIT_ID,
+    undefined,
+  );
+  assert.equal(withBase?.unstyled, false);
 });
 
 test('a repo kit is described from its folder', async () => {

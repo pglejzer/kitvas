@@ -7,6 +7,7 @@ import {
   consoleText,
   formatConsole,
   isDeprecation,
+  isPolicyViolation,
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
@@ -233,4 +234,17 @@ test('a console line that says something is deprecated is a deprecation, any oth
   assert.equal(isDeprecation('`<Group.Item />` IS DEPRECATED and will go'), true);
   assert.equal(isDeprecation('ReferenceError: value is not defined'), false);
   assert.equal(isDeprecation('Use of deprecatedThing is unsafe'), false);
+});
+
+test('a console line about a permissions policy violation is one, whatever the feature; any other is not', () => {
+  assert.equal(
+    isPolicyViolation('Permissions policy violation: unload is not allowed in this document.'),
+    true,
+  );
+  assert.equal(
+    isPolicyViolation('[Violation] Permissions policy violation: fullscreen is not allowed.'),
+    true,
+  );
+  assert.equal(isPolicyViolation('ReferenceError: value is not defined'), false);
+  assert.equal(isPolicyViolation('Warning: Old is deprecated.'), false);
 });

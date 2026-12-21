@@ -122,6 +122,18 @@ export function renderDescribed(id: string, report: DescribedView, t: Translate)
     ...(root.open.length === 0
       ? []
       : [t('kits.compile.describedOpen', { names: root.open.join(', ') })]),
+    ...(!report.unstyled
+      ? []
+      : [
+          t(
+            root.open.includes('styles.tailwind.entry')
+              ? 'kits.compile.describedNoStyleTailwind'
+              : 'kits.compile.describedNoStyle',
+          ),
+          ...(report.unset === 0
+            ? []
+            : [t('kits.compile.describedNoStyleUnset', { count: report.unset })]),
+        ]),
     ...trialLines(report, t),
   ].join('\n');
 }

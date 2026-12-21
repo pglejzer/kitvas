@@ -249,7 +249,14 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   tags: {},
   contexts: { missing: [], provides: {} },
   inner: {},
+  // Every variable the page reads resolves, unless a test says otherwise.
+  unresolved: 0,
+  lightness: 1,
   classes: [],
+  // The page shows something, unless a test says otherwise.
+  content: true,
+  // No visible text, unless a test says otherwise.
+  text: '',
   fonts: {},
   ...over,
 });

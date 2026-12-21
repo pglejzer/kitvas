@@ -1,6 +1,6 @@
 // `BrowserSession.inspect`: a catalog example's page opened for what `kit verify` and the trial of
 // `kit compile` ask of it (its element ids, their tags and the tags inside them, React's contexts,
-// classes, variables, fonts and base). The
+// classes, whether it shows anything and its text, variables, fonts and base). The
 // pages are kept between examples of one build. A warm look (`Inspect.warm`) loads the build's page
 // once per build name, under a key of its own, and draws each example in it through the page's
 // `__KITVAS_DRAW__` instead of opening its address; the same read follows, without the base.
@@ -64,9 +64,121 @@ function readDrawn(): string[] {
   return [...drawn];
 }
 
+/**
+ * Runs in the page: how many distinct custom properties the style rules whose selector matches the
+ * first element carrying an element id read with `var()` and no fallback, that compute to nothing
+ * on it. Grouping and nested rules are walked into; pseudo-elements are stripped from a selector
+ * before it is matched, and a selector the browser refuses is skipped.
+ */
+function readUnresolved(): number {
+  const first = document.querySelector('[data-ks]');
+  if (first === null) return 0;
+  const names = new Set<string>();
+  const read = (rules: CSSRuleList): void => {
+    for (let index = 0; index < rules.length; index += 1) {
+      const rule = rules[index];
+      if (rule === undefined) continue;
+      if ('selectorText' in rule && 'style' in rule) {
+        const { selectorText, style } = rule as CSSStyleRule;
+        const element = selectorText.replace(
+          /::[\w-]+(\([^)]*\))?|:(before|after|first-line|first-letter)\b/g,
+          () => '',
+        );
+        let matches = false;
+        try {
+          matches = first.matches(element);
+        } catch {
+          // A selector the browser refuses matches nothing.
+        }
+        if (matches) {
+          for (const found of style.cssText.matchAll(/var\(\s*(--[^\s,)]+)\s*\)/g)) {
+            if (found[1] !== undefined) names.add(found[1]);
+          }
+        }
+      }
+      const inner = (rule as { cssRules?: CSSRuleList }).cssRules;
+      if (inner !== undefined) read(inner);
+    }
+  };
+  for (let index = 0; index < document.styleSheets.length; index += 1) {
+    try {
+      const sheet = document.styleSheets[index];
+      if (sheet !== undefined) read(sheet.cssRules);
+    } catch {
+      // A sheet of another origin cannot be read.
+    }
+  }
+  const style = getComputedStyle(first);
+  return [...names].filter((name) => style.getPropertyValue(name).trim() === '').length;
+}
+
+/**
+ * Runs in the page: the relative luminance (0 to 1) of the first opaque computed background met
+ * from the first element carrying an element id up through its ancestors; 1 when none is opaque.
+ */
+function readLightness(): number {
+  // A 1 x 1 canvas turns a colour in any space (oklch, lab, display-p3) into sRGB bytes.
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (context === null) return 1;
+  let element = document.querySelector('[data-ks]');
+  while (element !== null) {
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = getComputedStyle(element).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data;
+    if (alpha === 255) {
+      const [r = 0, g = 0, b = 0] = [red, green, blue].map((channel) => {
+        const unit = channel / 255;
+        return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    element = element.parentElement;
+  }
+  return 1;
+}
+
 /** Runs in the page: the asked classes some element of the page has. */
 function readClasses(names: string[]): string[] {
   return names.filter((name) => document.getElementsByClassName(name).length > 0);
+}
+
+/** Runs in the page: whether an element or a text under the body has a box (a portal's words have no element). */
+function readContent(): boolean {
+  const boxed = (box: DOMRect): boolean => box.width > 0 && box.height > 0;
+  for (const element of document.body.querySelectorAll('*')) {
+    if (boxed(element.getBoundingClientRect())) return true;
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+    range.selectNodeContents(text);
+    if (boxed(range.getBoundingClientRect())) return true;
+  }
+  return false;
+}
+
+/**
+ * Runs in the page: the text nodes under the body whose range has a box, each its own data (not as
+ * styled), in document order, joined by a space, whitespace collapsed, at most 2000 characters.
+ */
+function readText(): string {
+  const shown: string[] = [];
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let text = texts.nextNode(); text !== null; text = texts.nextNode()) {
+    range.selectNodeContents(text);
+    const box = range.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0) shown.push(text.textContent ?? '');
+  }
+  return shown
+    .join(' ')
+    .replace(/\s+/g, () => ' ')
+    .trim()
+    .slice(0, 2000);
 }
 
 /** Runs in the page: the mark `client/frame/page/example.ts` leaves after rendering an example. */
@@ -86,7 +198,16 @@ function drawInPlace(key: string): void {
 /** What the one read in the page brings back. */
 type ReadAll = Pick<
   InspectReport,
-  'example' | 'tags' | 'inner' | 'contexts' | 'drawn' | 'classes'
+  | 'example'
+  | 'tags'
+  | 'inner'
+  | 'contexts'
+  | 'drawn'
+  | 'classes'
+  | 'content'
+  | 'text'
+  | 'unresolved'
+  | 'lightness'
 > & {
   vars: ReturnType<typeof readVars> | null;
 };
@@ -118,7 +239,11 @@ export async function inspectPage(
     tags: {},
     inner: {},
     contexts: { missing: [], provides: {} },
+    unresolved: 0,
+    lightness: 1,
     classes: [],
+    content: false,
+    text: '',
     vars: Object.fromEntries(vars.map((name) => [name, ''])),
     colors: Object.fromEntries(vars.map((name) => [name, null])),
     lengths: Object.fromEntries(vars.map((name) => [name, null])),
@@ -184,6 +309,10 @@ export async function inspectPage(
           inner: (${readInner})(),
           contexts: (${readContexts})(),
           drawn: (${readDrawn})(),
+          content: (${readContent})(),
+          text: (${readText})(),
+          unresolved: (${readUnresolved})(),
+          lightness: (${readLightness})(),
           classes: ${classes === undefined ? '[]' : `(${readClasses})(${JSON.stringify(classes)})`},
           vars: ${vars.length > 0 ? `(${readVars})(${JSON.stringify(vars)})` : 'null'},
         })`);
@@ -193,6 +322,10 @@ export async function inspectPage(
         report.inner = read.inner;
         report.contexts = read.contexts;
         report.drawn = read.drawn;
+        report.content = read.content;
+        report.text = read.text;
+        report.unresolved = read.unresolved;
+        report.lightness = read.lightness;
         report.classes = read.classes;
         if (read.vars !== null) Object.assign(report, read.vars);
         if (readBase) report.base = await readBase();
