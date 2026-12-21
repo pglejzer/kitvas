@@ -2,6 +2,7 @@
 // keeps, and which components stay open.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
+import { inWords } from '../words.ts';
 import { heldIn } from './elements.ts';
 import { NO_TEXT } from './html-content.ts';
 import type { Drawing, Trial, Tried, Variant } from './trial.ts';
@@ -103,10 +104,12 @@ export function ownWords(name: string, code: string): string {
 /**
  * What a drawing says of a component with no mark to land: React rendered something of it, or the
  * page shows the words between its tags, wherever React put them: what holds it may read its props
- * and draw them itself, or mount it in a hidden copy only.
+ * and draw them itself, or mount it in a hidden copy only. The words prove nothing in a variant that
+ * asks for the render (`renders`).
  */
-const drewUnmarked = ({ drawing, example }: Tried, name: string): boolean =>
-  renderedOf(drawing, name) !== undefined || showsWords(drawing.text, ownWords(name, example.code));
+const drewUnmarked = ({ drawing, example, renders }: Tried, name: string): boolean =>
+  renderedOf(drawing, name) !== undefined ||
+  (renders !== true && showsWords(drawing.text, ownWords(name, example.code)));
 
 const sorted = (facts: Record<string, unknown>): [string, unknown][] =>
   Object.entries(facts).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -121,7 +124,12 @@ const shownOn = (drawing: Drawing): string =>
   ]);
 
 /**
- * Each component's first variant that drew, shown and clean. It drew where the component landed;
+ * Each component's first variant that drew, shown and clean. A variant that asks for the render
+ * (`renders`) drew only where React rendered something of the component, or mounted it (a key in
+ * `rendered`, with nothing of its own in layout: what holds it may draw the item from a hidden copy)
+ * and the page shows its words: a landed mark and the rest prove nothing there, and neither do
+ * words where React never mounted it, as what holds it may read it as data and spread its props on
+ * an element of its own. Any other drew where the component landed;
  * where the page shows the words the variant names (`shows`); for one that makes no element HTML
  * renders in any variant and never landed, where React made such an element of it (a script, a
  * style: all it draws) or it changed the page outside its boxes; for one
@@ -154,6 +162,12 @@ export function chosenVariants(
       !tried.some((t) => landed(t.drawing, c.name));
     const drew = (t: Tried): boolean => {
       const { drawing } = t;
+      if (t.renders === true) {
+        return (
+          renderedOf(drawing, c.name) !== undefined ||
+          (c.name in drawing.rendered && showsWords(drawing.text, inWords(c.name)))
+        );
+      }
       const notes = notesOf(drawing, c.name);
       return (
         landed(drawing, c.name) ||

@@ -251,7 +251,7 @@ export const report = (over: Partial<InspectReport> = {}): InspectReport => ({
   // Every element id the page holds is drawn, unless a test says otherwise.
   drawn: over.marks ?? [],
   tags: {},
-  contexts: { missing: [], provides: {}, rendered: {} },
+  contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
   hosts: {},
   silent: [],
   roles: {},

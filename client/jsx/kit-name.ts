@@ -28,3 +28,11 @@ export function kitName(type: unknown): string | undefined {
   }
   return kitNames.get(type);
 }
+
+/** The other export names of the value exported under `name`; none for a part (`Menu.Item`). */
+export function kitAliases(name: string): string[] {
+  const kit = scope.__KITVAS_KIT__;
+  const value = kit?.[name];
+  if (kit === undefined || value === undefined) return [];
+  return Object.keys(kit).filter((other) => other !== name && kit[other] === value);
+}

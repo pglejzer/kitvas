@@ -3,15 +3,16 @@
 // that is `settled` gets only its own and its clean ones opened.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
-import { SRC_SAMPLE } from '../example.ts';
+import { SRC_SAMPLE } from '../values.ts';
 import { inWords } from '../words.ts';
 import { htmlChain, inChain, withLevels, wrapped, wrappedIn, wrappersOf } from './chains.ts';
-import { filled, keyed } from './contents.ts';
+import { asItem, filled, keyed } from './contents.ts';
 import { elementsOf, heldIn } from './elements.ts';
 import { enumValues } from './enum-values.ts';
 import { childChains, pluralTwin } from './family.ts';
+import { rewritten } from './holder.ts';
 import { FETCHES, PARENT_TAGS } from './html-content.ts';
-import { nested } from './nesting.ts';
+import { nested, nestedAlone } from './nesting.ts';
 import type { Phase, Round, Tried, Variant } from './trial.ts';
 import {
   opened,
@@ -22,10 +23,13 @@ import {
   withFlags,
   withOwnColors,
   withOwnFlags,
+  withOwnRequiredColors,
   withOwnSamples,
   withOwnZeros,
+  withRequiredColors,
   withRequiredSamples,
   withSamples,
+  withValue,
   withZeros,
 } from './variants.ts';
 import { settled } from './verdicts.ts';
@@ -53,6 +57,7 @@ function sampledForms(
     { example: colours, chain: [] },
     wrapped(coloured, colours),
     wrapped(coloured.map(withOwnFlags), colours),
+    wrapped(family.map(withOwnRequiredColors), withRequiredColors(c, alone)),
   ];
 }
 
@@ -104,16 +109,13 @@ export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[])
   // component it writes on (none written changes nothing, and fresh drops it).
   const shown = tried.filter((t) => t.drawing.shown);
   const clean = shown.filter((t) => t.drawing.clean);
-  const cleanOpened = clean.map((t) => ({
-    example: opened(of(t.example.imports), t.example),
-    chain: t.chain,
-  }));
+  const cleanOpened = clean.map((t) => rewritten(t, opened(of(t.example.imports), t.example)));
   if (settled(tried, c.name)) return { own, rest: cleanOpened };
   // The rest, a simpler form first. In the chain of each part named after it.
   const rest: Variant[] =
     held === null ? [] : childChains(c.name, names).map((chain) => wrapped(of(chain), held));
   if (c.opening !== null) rest.push(...around(round, c));
-  rest.push(...nested(round, c));
+  rest.push(...asItem(round, c), ...nested(round, c));
   if (c.alone !== null) rest.push(...sampledForms(c, c.alone, family));
   // Opened, then its button with its flags on, alone and in the flagged name chain. A right-click or
   // an opened item list is not covered.
@@ -127,18 +129,31 @@ export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[])
   const chained = (t: Tried): boolean => t.chain.length > 0;
   const holds = (t: Tried): boolean => elementsOf(heldIn(c.name, t.example.code)).length > 0;
   rest.push(
-    ...firstOfChains(clean.filter(chained)).map(({ example, chain }) => ({
-      example: withFlags(c, example),
-      chain,
-    })),
-    ...[...firstOfChains(shown.filter(chained)), ...firstOfChains(shown.filter(holds))].map(
-      ({ example, chain }) => ({ example: keyed(c, example), chain }),
+    ...firstOfChains(clean.filter(chained)).map((t) => rewritten(t, withFlags(c, t.example))),
+    ...[...firstOfChains(shown.filter(chained)), ...firstOfChains(shown.filter(holds))].map((t) =>
+      rewritten(t, keyed(c, t.example)),
     ),
   );
   const firsts = firstOfChains(tried);
   rest.push(...enumValues(round, c, firsts), ...filled(round, c, firsts));
   if (c.alone !== null) rest.push(...pushes(c, c.alone, family));
+  rest.push(...lastForms(c, family), ...nestedAlone(round, c));
   return { own, rest };
+}
+
+/**
+ * The last of all, alone and in the name chain: the component written from its types alone
+ * (`last`: its required props, then its optional ones too, that one with its flags on), then its
+ * `alone` with the polymorphic prop `"div"`. Last, as phase one's holders put a form that missed a
+ * context inside what provides it first.
+ */
+function lastForms(c: DescribedComponent, family: DescribedComponent[]): Variant[] {
+  const examples = c.last.map((example, i) => (i === 1 ? withFlags(c, example) : example));
+  const prop = c.polymorphic?.prop;
+  if (c.alone !== null && prop !== undefined) {
+    examples.push({ ...c.alone, code: withValue(c, c.alone.code, prop, 'div') });
+  }
+  return examples.flatMap((example) => [{ example, chain: [] }, wrapped(family, example)]);
 }
 
 /** `c` holding each component that read a context its shown drawing provides, then around each name child's chosen example whose chain does not hold it already. */
@@ -148,7 +163,7 @@ function around(round: Round, c: DescribedComponent): Variant[] {
   const holding = kit.flatMap((m) =>
     m.name === c.name ||
     m.alone === null ||
-    !shownOf(m.name).some((d) => d.missing.some((id) => provides.has(id)))
+    !shownOf(m.name).some((d) => d.misses[m.name]?.some((id) => provides.has(id)))
       ? []
       : [{ example: inChain([c], m.alone), chain: [] }],
   );

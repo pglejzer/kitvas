@@ -57,7 +57,7 @@ function readContexts(): ReactRead {
   const read = (globalThis as { __KITVAS_CONTEXTS__?: unknown }).__KITVAS_CONTEXTS__;
   return typeof read === 'function'
     ? (read as () => ReactRead)()
-    : { missing: [], provides: {}, rendered: {}, hosts: {}, silent: [], roles: {} };
+    : { missing: [], misses: {}, provides: {}, rendered: {}, hosts: {}, silent: [], roles: {} };
 }
 
 /** Runs in the page: what the catalog's effects reader noted; nothing on a page without it. */
@@ -301,7 +301,7 @@ export async function inspectPage(
     drawn: [],
     tags: {},
     inner: {},
-    contexts: { missing: [], provides: {}, rendered: {} },
+    contexts: { missing: [], misses: {}, provides: {}, rendered: {} },
     hosts: {},
     silent: [],
     roles: {},

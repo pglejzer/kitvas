@@ -369,6 +369,158 @@ test('in the family drawn whole, a member HTML lets stand only in a row is writt
   assert.deepEqual(openOf(ledgers, trial, NOTHING), []);
 });
 
+// The states are written on the first mounted, empty try that stands in a wrapper, and that
+// wrapper is also tried written whole with nothing in it: it may draw its own parts from its data.
+
+const GRID_OPENING = '<Grid rows={[1]}>';
+const gridOf = (props: DescribedComponent['props'] = []) =>
+  unit('Grid', {
+    props,
+    full: ex(`${GRID_OPENING}Grid</Grid>`, ['Grid']),
+    fullOpening: GRID_OPENING,
+  });
+const cellStart = new Map<string, Variant[]>([
+  [
+    'Cell',
+    [
+      { example: ex('<Cell>Cell</Cell>', ['Cell']), chain: [] },
+      { example: ex('<Grid><Cell>Cell</Cell></Grid>', ['Grid', 'Cell']), chain: ['Grid'] },
+    ],
+  ],
+]);
+
+/** The cell is mounted and empty wherever it stands. */
+const cellDraw: Draw = (_name, variant) => without(variant, ['Cell']);
+
+test('the states are written on the first empty try that stands in a wrapper, and the wrapper is tried closed', () => {
+  const kit = [unit('Cell'), gridOf([{ name: 'loading', type: 'boolean' }])];
+  const { round } = ended(kit, cellStart, cellDraw);
+  const codes = codesOf(round, 'Cell');
+  assert.equal(codes.includes('<Grid rows={[1]}><Cell>Cell</Cell></Grid>'), true);
+  assert.equal(codes.includes('<Grid loading><Cell>Cell</Cell></Grid>'), true);
+  assert.equal(codes.includes('<Grid rows={[1]} />'), true);
+});
+
+test('a wrapper whose children are required is not written closed; a try with no wrapper has no states', () => {
+  const kit = [unit('Cell'), gridOf([{ name: 'children', type: 'node', required: true }])];
+  const { round } = ended(kit, cellStart, cellDraw);
+  assert.equal(codesOf(round, 'Cell').includes('<Grid rows={[1]} />'), false);
+  const alone = new Map<string, Variant[]>([
+    ['Cell', [{ example: ex('<Cell>Cell</Cell>', ['Cell']), chain: [] }]],
+  ]);
+  assert.equal(
+    codesOf(ended([unit('Cell'), gridOf()], alone, cellDraw).round, 'Cell').some((code) =>
+      code.includes('<Grid'),
+    ),
+    false,
+  );
+});
+
+// A root that maps its items by what the part's function returns asks React for a key there.
+
+test('a root written whole holds the part as it is and written whole; a part with no whole form is tried there once', () => {
+  const opening = '<Basket items={[1]}>';
+  const plain = '<BasketEach>{() => <span>Basket each</span>}</BasketEach>';
+  const keyed = '<BasketEach>{() => <span key="Basket each">Basket each</span>}</BasketEach>';
+  const kit = [
+    unit('Basket', { full: ex(`${opening}Basket</Basket>`, ['Basket']), fullOpening: opening }),
+    unit('BasketEach', {
+      alone: ex(plain, ['BasketEach']),
+      full: ex(keyed, ['BasketEach', 'keyOf']),
+    }),
+    unit('BasketSum'),
+  ];
+  const start = new Map<string, Variant[]>([
+    ['Basket', [{ example: ex('<Basket>Basket</Basket>', ['Basket']), chain: [] }]],
+    [
+      'BasketEach',
+      [{ example: ex(`<Basket>${plain}</Basket>`, ['Basket', 'BasketEach']), chain: ['Basket'] }],
+    ],
+    ['BasketSum', [inRoot('Basket', 'BasketSum', 'Basket sum')]],
+  ]);
+  const whole = `${opening}${keyed}</Basket>`;
+  const draw: Draw = (_name, variant) => {
+    const { code } = variant.example;
+    // Without the key React's one error spoils the page.
+    if (code === `${opening}${plain}</Basket>`) return { ...page(['BasketEach']), clean: false };
+    return without(variant, code === whole ? [] : ['BasketEach', 'BasketSum']);
+  };
+  const { round, trial } = ended(kit, start, draw);
+  assert.equal(codesOf(round, 'BasketEach').includes(`${opening}${plain}</Basket>`), true);
+  const chosen = chosenExamples(kit, trial, NOTHING).get('BasketEach');
+  assert.deepEqual(chosen, ex(whole, ['Basket', 'BasketEach', 'keyOf']));
+  assert.equal(codesOf(round, 'BasketSum').filter((code) => code.startsWith(opening)).length, 1);
+});
+
+// One that needs both a state of its holder and something to hold.
+
+test('a part whose example holds nothing is tried holding a button in each holder it was mounted in, their flags on; one that holds its words is not', () => {
+  const kit = [
+    ...['Entry', 'Choice'].map((name) =>
+      unit(name, {
+        props: [
+          { name: 'invalid', type: 'boolean' },
+          { name: 'wide', type: 'boolean' },
+        ],
+      }),
+    ),
+    unit('EntryNote', { alone: ex('<EntryNote />', ['EntryNote']) }),
+    unit('EntryHint'),
+  ];
+  const noteIn = (root: string): Variant => ({
+    example: ex(`<${root}><EntryNote /></${root}>`, [root, 'EntryNote']),
+    chain: [root],
+  });
+  const start = new Map<string, Variant[]>([
+    ['EntryNote', [noteIn('Entry'), noteIn('Choice'), noteIn('Entry')]],
+    ['EntryHint', [inRoot('Entry', 'EntryHint', 'Entry hint')]],
+  ]);
+  const held = '<EntryNote><button type="button">Entry note</button></EntryNote>';
+  const whole = `<Choice invalid wide>${held}</Choice>`;
+  const draw: Draw = (_name, variant) =>
+    without(variant, variant.example.code === whole ? [] : ['EntryNote', 'EntryHint']);
+  const { round, trial } = ended(kit, start, draw);
+  assert.deepEqual(
+    codesOf(round, 'EntryNote').filter((code) => code.includes('<button')),
+    [`<Entry invalid wide>${held}</Entry>`, whole],
+  );
+  assert.equal(
+    codesOf(round, 'EntryHint').some((code) => code.includes('<button')),
+    false,
+  );
+  assert.equal(chosenExamples(kit, trial, NOTHING).get('EntryNote')?.code, whole);
+});
+
+test('one that provides a context and declares no children is given its words as a child, drawn when they show; one that provides nothing, or declares children, is not', () => {
+  const store = (name: string, props: DescribedComponent['props'] = []): DescribedComponent => {
+    const alone = ex(`<${name} value={useStore()} />`, [name, 'useStore']);
+    return unit(name, { opening: null, example: alone, alone, bare: alone, props });
+  };
+  const kit = [
+    store('TrayStore'),
+    store('Idler'),
+    store('Mapper', [{ name: 'children', type: 'callback' }]),
+  ];
+  const draw: Draw = (name, variant) => ({
+    ...page([], [name]),
+    provides: name === 'Idler' ? {} : { [name]: [3] },
+    text: variant.example.code.includes('children:') ? 'Tray store' : '',
+  });
+  const { round, trial } = ended(kit, firstRound(kit), draw);
+  const code = '<TrayStore {...{ children: "Tray store" }} value={useStore()} />';
+  assert.deepEqual(
+    round.get('TrayStore')?.filter((one) => one.shows !== undefined),
+    [{ example: ex(code, ['TrayStore', 'useStore']), chain: [], shows: 'Tray store' }],
+  );
+  for (const name of ['Idler', 'Mapper']) {
+    assert.equal(
+      codesOf(round, name).some((one) => one.includes('children:')),
+      false,
+    );
+  }
+  assert.equal(chosenExamples(kit, trial, NOTHING).get('TrayStore')?.code, code);
+});
+
 const TALL = '<div style={{ height: "200vh" }} />';
 const pickers = [
   unit('Picker'),

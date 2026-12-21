@@ -42,6 +42,7 @@ const described = (extra: Partial<Described> = {}): Described => ({
       bare: null,
       full: null,
       fullOpening: null,
+      last: [],
       open: [],
     },
   ],

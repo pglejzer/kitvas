@@ -4,11 +4,55 @@
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { FUNCTION_END, inChain, insideEach } from './chains.ts';
 import { elementsOf, heldIn, tagOf } from './elements.ts';
-import type { Holder, Variant } from './trial.ts';
+import type { Holder, Round, Variant } from './trial.ts';
 import { braceValue, pushed, withFlags, withOwnFlags } from './variants.ts';
 
 /** Stands for what a holder holds while its code is cut around it. */
 const HELD = '{held}';
+
+/** `held` in the place of the first `code` in each chosen example of a component but `except` that writes it and does not import `c` already. */
+export function replacing(
+  round: Round,
+  c: DescribedComponent,
+  except: string,
+  code: string,
+  held: DescribedExample,
+): Variant[] {
+  const { kit, chosen } = round;
+  return kit.flatMap((h) => {
+    const drew = chosen.get(h.name);
+    if (h.name === except || drew === undefined || !drew.example.code.includes(code)) return [];
+    if (drew.example.imports.includes(c.name)) return [];
+    const example = {
+      ...drew.example,
+      code: drew.example.code.replace(code, () => held.code),
+      imports: [...new Set([...drew.example.imports, ...held.imports])],
+    };
+    return [{ example, chain: [...drew.chain, h.name] }];
+  });
+}
+
+/** `variant` written as `example`, in the same chain: one that asks for the render still does. */
+export const rewritten = ({ chain, renders }: Variant, example: DescribedExample): Variant => ({
+  example,
+  chain,
+  ...(renders === true ? { renders } : {}),
+});
+
+/** `variant` with `child`, what its component holds, written as `next`, and `imports` added. */
+export function withChild(
+  variant: Variant,
+  child: string,
+  next: string,
+  imports: string[],
+): Variant {
+  const { example } = variant;
+  return rewritten(variant, {
+    ...example,
+    code: example.code.replace(child, () => next),
+    imports: [...new Set([...example.imports, ...imports])],
+  });
+}
 
 /**
  * `c` with the opening its chosen `example` has: with an item pushed, the rest of that code its

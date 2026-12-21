@@ -35,6 +35,7 @@ const component = (name: string, extra: Partial<DescribedComponent> = {}): Descr
   bare: null,
   full: null,
   fullOpening: null,
+  last: [],
   open: [],
   ...extra,
 });

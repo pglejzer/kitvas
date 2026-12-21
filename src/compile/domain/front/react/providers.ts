@@ -5,9 +5,9 @@
 import type { DescribedProvider } from '../../described.ts';
 import type { ExportFacts, PropFacts } from '../../type-facts.ts';
 import { type Entry, isHook, lastProps } from './component.ts';
-import { enumValue } from './example.ts';
 import { describeProp } from './props.ts';
 import { nameParent } from './trial/family.ts';
+import { enumValue } from './values.ts';
 import { inWords } from './words.ts';
 
 export const PROVIDER_NAME = /Provider$/;

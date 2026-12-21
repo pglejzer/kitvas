@@ -137,14 +137,19 @@ wrap(EventTarget.prototype, 'addEventListener', (self, [type, listener]) => {
   const target = (self ?? window) as EventTarget;
   wired.push(() => {
     const event = new Event(String(type));
-    // What a listener throws reaches the window as an error event before the dispatch returns.
+    // What a listener throws reaches the window as an error event before the dispatch returns. A
+    // listener that throws on a bare event proves nothing, so the error stays out of the page's:
+    // the browser reports nothing and no other listener of the window hears it.
     let threw = false;
     const watch = (error: Event): void => {
-      if (error !== event) threw = true;
+      if (error === event) return;
+      threw = true;
+      error.preventDefault();
+      error.stopImmediatePropagation();
     };
-    window.addEventListener('error', watch);
+    window.addEventListener('error', watch, true);
     target.dispatchEvent(event);
-    window.removeEventListener('error', watch);
+    window.removeEventListener('error', watch, true);
     if (!threw) add(name, `fired:${type}`);
   });
 });

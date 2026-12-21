@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { describeReact } from '../../../../src/compile/domain/front/react/describe.ts';
-import { SRC_SAMPLE } from '../../../../src/compile/domain/front/react/example.ts';
+import { SRC_SAMPLE } from '../../../../src/compile/domain/front/react/values.ts';
 import type { ExportFacts, PropFacts, TypeFacts } from '../../../../src/compile/ports/types.ts';
 import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/react-facts.ts';
 
@@ -140,10 +140,24 @@ test("one item: a module function's array argument and an array in its object ho
 test("class: a type of TypeScript's lib is made by its class, each required parameter by its kind", () => {
   const day = typeFacts({ kinds: ['object'], constructs: { name: 'Date', params: [] } });
   assert.equal(boxCode([required('day', day)]), '<Box day={new Date()} />');
+  const blob = objectOf([required('size', COUNT)], {
+    constructs: { name: 'Blob', params: [required('bits', LIST), required('fileName', TEXT)] },
+  });
+  assert.equal(boxCode([required('blob', blob)]), '<Box blob={new Blob([], "file name")} />');
+});
+
+test('class: the sample of a File is a small image with its type, the angle brackets escaped; no other class gets one', () => {
   const file = objectOf([required('size', COUNT)], {
     constructs: { name: 'File', params: [required('bits', LIST), required('fileName', TEXT)] },
   });
-  assert.equal(boxCode([required('file', file)]), '<Box file={new File([], "file name")} />');
+  const code = boxCode([required('file', file)]);
+  assert.ok(code?.includes('{ type: "image/svg+xml" }'));
+  assert.ok(code?.includes('\\u003csvg'));
+  assert.equal(code?.includes('<svg'), false);
+  const other = objectOf([required('size', COUNT)], {
+    constructs: { name: 'Stamp', params: [required('bits', LIST)] },
+  });
+  assert.equal(boxCode([required('stamp', other)]), '<Box stamp={new Stamp([])} />');
 });
 
 test('fits: a value the module exports comes before a maker and before a literal, and is imported', () => {
@@ -292,6 +306,15 @@ test('element: a required prop that takes an element and has no kind with a valu
   );
   const either = typeFacts({ takesElement: true, kinds: ['callable', 'object'] });
   assert.equal(boxCode([required('icon', either)]), '<Box icon={<span>icon</span>} />');
+});
+
+test('element: a required union that may be a function returning a node, and takes no element, is that function', () => {
+  const either = typeFacts({ kinds: ['callable', 'object'], returns: 'node' });
+  assert.equal(boxCode([required('icon', either)]), '<Box icon={() => <span>icon</span>} />');
+  const taking = typeFacts({ takesElement: true, kinds: ['callable', 'object'], returns: 'node' });
+  assert.equal(boxCode([required('icon', taking)]), '<Box icon={<span>icon</span>} />');
+  const words = typeFacts({ kinds: ['callable', 'string'], returns: 'node' });
+  assert.equal(boxCode([required('icon', words)]), '<Box icon="icon" />');
 });
 
 // Render functions
@@ -590,6 +613,83 @@ test('full: a required object and an item of a list hold their optional lists an
     sheet.full?.code,
     '<Sheet data={{ caption: "caption", head: ["head"] }} columns={[{ header: "header", id: "id" }]} />',
   );
+});
+
+test('full: a list of the type that holds it is left out; a list of another type stays', () => {
+  const group = (items: () => TypeFacts) =>
+    objectOf([required('key', TEXT), optional('groups', listOf(items()))], {
+      family: 'family:Group',
+    });
+  const nested: TypeFacts = group(() => typeFacts({ kinds: ['object'], family: 'family:Group' }));
+  const own = byName([widget('Tree', [required('root', nested)])], 'Tree');
+  assert.equal(own.full, null);
+  const leaf = objectOf([required('key', TEXT)], { family: 'family:Leaf' });
+  const other = byName(
+    [
+      widget('Tree', [
+        required(
+          'root',
+          group(() => leaf),
+        ),
+      ]),
+    ],
+    'Tree',
+  );
+  assert.equal(other.full?.code, '<Tree root={{ key: "key", groups: [{ key: "key" }] }} />');
+});
+
+test('last: the component written from its types alone, with its required props, then with the optional ones too', () => {
+  const box = byName([widget('Box', [required('size', COUNT), optional('note', TEXT)])], 'Box');
+  assert.deepEqual(
+    box.last.map((one) => one.code),
+    ['<Box size={0} />', '<Box size={0} note="note" />'],
+  );
+  // With no optional prop, the second is the first again and is left out.
+  const plainBox = byName([widget('Plain', [required('size', COUNT)])], 'Plain');
+  assert.equal(plainBox.last.length, 1);
+  // A required prop with no value to write leaves it empty.
+  const bare = byName(
+    [widget('Bare', [required('thing', typeFacts({ kinds: ['object'] }))])],
+    'Bare',
+  );
+  assert.deepEqual(bare.last, []);
+});
+
+test('last: a render function hands on nothing, though a component takes its value', () => {
+  const kit = [
+    widget('Board', [
+      required('renderDay', renders('node', { named: 'type:Day', fits: ['Spread'] })),
+    ]),
+    widget('Spread'),
+    widget('Tile', [required('date', DAY)]),
+  ];
+  const board = byName(kit, 'Board');
+  assert.equal(board.example?.code, '<Board renderDay={(value) => <Tile date={value!} />} />');
+  assert.deepEqual(
+    board.last.map((one) => one.code),
+    ['<Board renderDay={() => <span key="render day">render day</span>} />'],
+  );
+});
+
+test("last: a list's item is a literal of its members, never what a function of the module makes; a value only the module makes leaves it out", () => {
+  const makeItem = maker('makeItem', 'Item', { argument: required('title', TEXT) });
+  const picker = byName(
+    [widget('Picker', [required('suggestions', listOf(named('Item')))]), makeItem],
+    'Picker',
+  );
+  assert.equal(picker.alone?.code, '<Picker suggestions={[makeItem("title")]} />');
+  assert.deepEqual(
+    picker.last.map((one) => one.code),
+    ['<Picker suggestions={[{ size: 0 }]} />'],
+  );
+  // A value no literal can write (an object that has no required member) is made by the module only.
+  const sealed = typeFacts({ kinds: ['object'], family: 'family:Seal' });
+  const stamper = byName(
+    [widget('Stamper', [required('seal', sealed)]), maker('makeSeal', 'Seal')],
+    'Stamper',
+  );
+  assert.equal(stamper.alone?.code, '<Stamper seal={makeSeal()} />');
+  assert.deepEqual(stamper.last, []);
 });
 
 // Style values and an image

@@ -183,6 +183,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     bare: null,
     full: null,
     fullOpening: null,
+    last: [],
     ...(facts.pushes.length === 0 ? {} : { pushes: facts.pushes }),
     ...(facts.base ? { base: true as const } : {}),
     open,

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inChain } from '../../../../../../src/compile/domain/front/react/trial/chains.ts';
+import { endRound } from '../../../../../../src/compile/domain/front/react/trial/end-rounds.ts';
 import { pushed } from '../../../../../../src/compile/domain/front/react/trial/variants.ts';
 import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import type { Push } from '../../../../../../src/compile/domain/type-facts.ts';
@@ -12,6 +13,7 @@ import {
   CLEAN,
   type Draw,
   drawing,
+  drawn,
   EMPTY,
   ex,
   played,
@@ -111,6 +113,48 @@ test('push: a part that reads what an item gives lands inside the kept holder, w
     ...pushed(tray, '<Tray store={makeTray()}>{() => <><Slip>Slip</Slip></>}</Tray>', add),
     imports: ['Tray', 'makeTray', 'Slip'],
   });
+});
+
+test('push: in the end round, a part whose missed context nobody provides is tried inside a holder kept with nothing pushed, once for each push; one whose context has a provider is not', () => {
+  const add: Push = { of: 'store', path: ['add'], argument: 'words' };
+  const fail: Push = { of: 'store', path: ['fail'], argument: ['title'] };
+  const opening = '<Bubbler store={makeBubbles()}>';
+  const alone = ex(`${opening}{() => <span>Bubbler</span>}</Bubbler>`, ['Bubbler', 'makeBubbles']);
+  const bubbler = unit('Bubbler', {
+    props: [{ name: 'children', type: 'callback', required: true }],
+    opening,
+    example: alone,
+    alone,
+    bare: null,
+    pushes: [add, fail],
+  });
+  const kit = [bubbler, unit('Bubble'), unit('BubbleText'), unit('Shelf'), unit('ShelfTag')];
+  const draw: Draw = (name, variant) => {
+    // The holder's empty region has a box: it draws with nothing pushed, and gives no context.
+    if (name === 'Bubbler') return CLEAN;
+    if (name === 'Shelf') return { ...CLEAN, provides: { Shelf: [6] } };
+    if (name === 'ShelfTag') return drawing({ missing: [6] });
+    return variant.example.code.includes('s.fail(') ? CLEAN : drawing({ missing: [5] });
+  };
+  const before = untilDone(kit, draw);
+  const round = endRound(kit, before, new Set());
+  const inPush = (held: string, push: Push): string =>
+    pushed(bubbler, `${opening}{() => <>${held}</>}</Bubbler>`, push).code;
+  const text = '<Bubble><BubbleText>Bubble text</BubbleText></Bubble>';
+  const codes = (name: string): string[] =>
+    (round.get(name) ?? []).map((one) => one.example.code).filter((code) => code.includes('s.'));
+  assert.deepEqual(codes('Bubble'), [
+    inPush('<Bubble>Bubble</Bubble>', add),
+    inPush('<Bubble>Bubble</Bubble>', fail),
+  ]);
+  assert.deepEqual(codes('BubbleText'), [inPush(text, add), inPush(text, fail)]);
+  assert.deepEqual(codes('ShelfTag'), []);
+  const chosen = chosenExamples(kit, drawn(before, round, draw), new Set());
+  assert.deepEqual(
+    chosen.get('BubbleText'),
+    ex(inPush(text, fail), ['Bubbler', 'makeBubbles', 'Bubble', 'BubbleText']),
+  );
+  assert.deepEqual(chosen.get('Bubbler'), alone);
 });
 
 test('push: a name child lands inside a holder of an exported push, whose import comes with it', () => {

@@ -223,6 +223,51 @@ test('a part that showed is put in one provider at a time, never one inside anot
   assert.ok(tried.every((v) => v.chain.length <= 1));
 });
 
+test('a part that showed is put only in the provider of a context it missed itself, never of one its wrapper missed (DeckNote)', () => {
+  const kit = [unit('Deck'), unit('DeckNote'), unit('Ring'), unit('Lane')];
+  const draw: Draw = (name, variant) => {
+    if (name === 'Deck') return CLEAN;
+    if (name === 'DeckNote') {
+      return variant.chain.includes('Deck')
+        ? empty({ missing: [1, 2], misses: { Deck: [1, 2], DeckNote: [2] } })
+        : empty({ missing: [2] });
+    }
+    return drawing({ shown: true, clean: true, provides: { [name]: [name === 'Ring' ? 1 : 2] } });
+  };
+  const chains = triedOf(kit, draw, 'DeckNote').map((v) => v.chain.join());
+  assert.ok(chains.includes('Lane,Deck'), chains.join('\n'));
+  assert.ok(chains.includes('Deck,Lane'), chains.join('\n'));
+  assert.ok(chains.every((chain) => !chain.includes('Ring')));
+});
+
+test('a part its wrapper never mounted is put in the provider of the context the wrapper missed (FoldPane)', () => {
+  const kit = [unit('Fold'), unit('FoldPane'), unit('Rail')];
+  const whole = '<Rail><Fold><FoldPane>Fold pane</FoldPane></Fold></Rail>';
+  const draw: Draw = (name, variant) => {
+    if (name === 'Rail') return drawing({ shown: true, clean: true, provides: { Rail: [1] } });
+    if (name === 'Fold' || variant.example.code === whole) return CLEAN;
+    // The fold shows, and leaves the pane out where it reads no rail.
+    return variant.chain.includes('Fold') ? empty({ missing: [1], misses: { Fold: [1] } }) : THREW;
+  };
+  assert.deepEqual(keeps(kit, draw, 'FoldPane', whole)?.chain, ['Rail', 'Fold']);
+});
+
+test('one that threw is put in the provider of the read that threw, whoever read it (DeckNote)', () => {
+  const kit = [unit('Deck'), unit('DeckNote'), unit('Ring'), unit('Lane')];
+  const draw: Draw = (name, variant) => {
+    if (name === 'Deck') return CLEAN;
+    if (name === 'DeckNote') {
+      return variant.chain.includes('Deck')
+        ? drawing({ missing: [1, 2], misses: { Deck: [1, 2] } })
+        : THREW;
+    }
+    return drawing({ shown: true, clean: true, provides: { [name]: [name === 'Ring' ? 1 : 2] } });
+  };
+  const chains = triedOf(kit, draw, 'DeckNote').map((v) => v.chain.join());
+  assert.ok(chains.includes('Lane,Deck'), chains.join('\n'));
+  assert.ok(chains.every((chain) => !chain.includes('Ring')));
+});
+
 test('a provider is tried once more with its optional booleans on: one that shows nothing inside it, or throws there (Hint, Latch)', () => {
   const invalid = '<Field invalid><Hint>Hint</Hint></Field>';
   const field = [unit('Field', { props: [{ name: 'invalid', type: 'boolean' }] }), unit('Hint')];

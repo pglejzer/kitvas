@@ -3,15 +3,17 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { COLOR_SAMPLE, SRC_SAMPLE } from '../../../../../src/compile/domain/front/react/example.ts';
 import {
   withColors,
   withDefaults,
   withFlags,
+  withOwnRequiredColors,
+  withRequiredColors,
   withSamples,
   withStrings,
   withZeros,
 } from '../../../../../src/compile/domain/front/react/trial/variants.ts';
+import { COLOR_SAMPLE, SRC_SAMPLE } from '../../../../../src/compile/domain/front/react/values.ts';
 import { ex, unit } from '../../../fixtures/react-trial.ts';
 
 // R2a: the opened variant writes each optional `default<X>` by its kind, every `value` the same
@@ -251,6 +253,37 @@ test('withColors: a required string is the colour sample, the other props stay',
   assert.equal(
     withColors(stop, ex('<Stop fill="fill" />', ['Stop'])).code,
     `<Stop fill="${COLOR_SAMPLE}" />`,
+  );
+});
+
+// A required prop of a string or an object is a colour too; the required-only form writes no state default.
+
+test('withRequiredColors: a required union is the colour sample, no state default is written, an optional one stays', () => {
+  const tile = unit('Tile', {
+    props: [
+      { name: 'value', type: 'union', required: true },
+      { name: 'defaultColor', type: 'string' },
+      { name: 'tint', type: 'union' },
+    ],
+    pairs: [{ value: 'color', default: 'defaultColor', onChange: 'onColorChange' }],
+  });
+  const code = '<Tile value="value" tint="tint">Tile</Tile>';
+  assert.equal(
+    withRequiredColors(tile, ex(code, ['Tile'])).code,
+    `<Tile value="${COLOR_SAMPLE}" tint="tint">Tile</Tile>`,
+  );
+  assert.equal(
+    withColors(tile, ex(code, ['Tile'])).code,
+    `<Tile defaultColor="${COLOR_SAMPLE}" value="${COLOR_SAMPLE}" tint="tint">Tile</Tile>`,
+  );
+  const dot = unit('Dot', { props: [{ name: 'fill', type: 'string', required: true }] });
+  assert.equal(
+    withRequiredColors(dot, ex('<Dot fill="fill" />', ['Dot'])).code,
+    `<Dot fill="${COLOR_SAMPLE}" />`,
+  );
+  assert.equal(
+    withOwnRequiredColors({ ...tile, opening: '<Tile value="value">' }).opening,
+    `<Tile value="${COLOR_SAMPLE}">`,
   );
 });
 

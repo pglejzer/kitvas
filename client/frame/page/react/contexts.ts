@@ -3,12 +3,14 @@
 // context the kit creates goes through `createContext` wrapped here and is numbered in creation
 // order, the same on every page of one catalog. A read through `useContext` or `use` that returns
 // the default with no provider of the context above the component reading it is noted, once, in
-// read order, until `__KITVAS_CONTEXTS_CLEAR__()` empties the noted reads: a page kept loaded calls
-// it before each example it draws, while the ids stay. `__KITVAS_CONTEXTS__()` walks the drawn tree
-// from `#root` once: it lists each provider under the nearest kit component above it, and for each
-// kit component the first element of it in layout, the tags of all its elements, and whether that
-// first element is a live region that shows nothing, and the `role` of that first element when it
-// has one (`contexts.rendered`, `hosts`, `silent` and `roles`).
+// read order (`contexts.missing`), and under each kit component the reader stands in, the nearest and
+// every one above it (`contexts.misses`), until `__KITVAS_CONTEXTS_CLEAR__()` empties the noted
+// reads: a page kept loaded calls it before each example it draws, while the ids stay.
+// `__KITVAS_CONTEXTS__()` walks the drawn tree from `#root` once: it lists each provider under the
+// nearest kit component above it, and for each kit component the first element of it in layout, the
+// tags of all its elements, and whether that first element is a live region that shows nothing, and
+// the `role` of that first element when it has one (`contexts.rendered`, `hosts`, `silent` and
+// `roles`).
 //
 // The page reaches React through the default import: esbuild binds it to React's CommonJS exports
 // object, which every importer reads at call time, so a function put on it here is the one the
@@ -16,13 +18,14 @@
 // version, a production build) makes the read skip, never throw.
 
 import React from 'react';
-import { kitName } from '../../../jsx/kit-name.ts';
+import { kitAliases, kitName } from '../../../jsx/kit-name.ts';
 
 export type Call = (...args: unknown[]) => unknown;
 
 /** What the page answers `kit verify`'s inspect. */
 export type ContextReads = {
   missing: number[];
+  misses: Record<string, number[]>;
   provides: Record<string, number[]>;
   rendered: Record<string, string>;
   hosts: Record<string, string[]>;
@@ -38,6 +41,8 @@ const contexts = new Map<unknown, { id: number; fallback: unknown }>();
 /** Each context's provider (React 19: the context itself), to the context's id. */
 const providers = new Map<unknown, number>();
 const missing: number[] = [];
+/** Each kit name to the ids of `missing` read in it, in read order. */
+const missedIn = new Map<string, number[]>();
 
 /** A field of an object; undefined for anything else. */
 function at(value: unknown, name: string): unknown {
@@ -60,18 +65,24 @@ export function renderingFiber(): unknown {
   return callable(at(dispatcher, 'getOwner'))?.call(dispatcher);
 }
 
-/** Notes a read of a known context that returned its default with no provider above. */
+/** Notes a read of a known context that returned its default with no provider above, and in which kit components. */
 function noteRead(context: unknown, value: unknown): void {
   const known = contexts.get(context);
-  if (known === undefined || !Object.is(value, known.fallback) || missing.includes(known.id)) {
-    return;
-  }
+  if (known === undefined || !Object.is(value, known.fallback)) return;
+  const { id } = known;
   const fiber = renderingFiber();
   if (typeof fiber !== 'object' || fiber === null) return;
-  for (let up = at(fiber, 'return'); typeof up === 'object' && up !== null; up = at(up, 'return')) {
-    if (providers.get(at(up, 'type')) === known.id) return;
+  const names: string[] = [];
+  for (let up: unknown = fiber; typeof up === 'object' && up !== null; up = at(up, 'return')) {
+    if (providers.get(at(up, 'type')) === id) return;
+    const name = nameOf(up);
+    if (name !== undefined) names.push(name);
   }
-  missing.push(known.id);
+  if (!missing.includes(id)) missing.push(id);
+  for (const name of names) {
+    const ids = missedIn.get(name) ?? [];
+    if (!ids.includes(id)) missedIn.set(name, [...ids, id]);
+  }
 }
 
 /** The kit name of the component a fiber stands for. */
@@ -116,8 +127,9 @@ function isSilent(element: Element): boolean {
   return true;
 }
 
-/** One walk of the drawn tree in document order: what it says of each kit component mounted in it. */
+/** One walk of the drawn tree in document order: what it says of each kit component mounted in it, with what each missed. */
 function readTree(): Omit<ContextReads, 'missing'> {
+  const misses = Object.fromEntries(missedIn);
   const provides: Record<string, number[]> = {};
   const rendered: Record<string, string> = {};
   const hosts: Record<string, string[]> = {};
@@ -167,7 +179,19 @@ function readTree(): Omit<ContextReads, 'missing'> {
     );
   }
   const silent = [...first].filter(([, element]) => isSilent(element)).map(([name]) => name);
-  return { provides, rendered, hosts, silent, roles };
+  // One function exported under two names is read under the last; the other names get the same
+  // reads, but not `provides` (two holders for one provider would double the trial). Two different
+  // functions that draw the same are not covered.
+  for (const name of Object.keys(rendered)) {
+    for (const alias of kitAliases(name)) {
+      rendered[alias] = rendered[name] as string;
+      hosts[alias] = hosts[name] as string[];
+      if (name in misses) misses[alias] = misses[name] as number[];
+      if (name in roles) roles[alias] = roles[name] as string;
+      if (silent.includes(name)) silent.push(alias);
+    }
+  }
+  return { misses, provides, rendered, hosts, silent, roles };
 }
 
 const create = callable(react.createContext);
@@ -203,4 +227,5 @@ if (create !== undefined && read !== undefined) {
 });
 (globalThis as { __KITVAS_CONTEXTS_CLEAR__?: () => void }).__KITVAS_CONTEXTS_CLEAR__ = () => {
   missing.length = 0;
+  missedIn.clear();
 };

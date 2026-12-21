@@ -49,6 +49,7 @@ const part = (name: string, extra: Partial<DescribedComponent> = {}): DescribedC
   bare: null,
   full: null,
   fullOpening: null,
+  last: [],
   open: [],
   ...extra,
 });

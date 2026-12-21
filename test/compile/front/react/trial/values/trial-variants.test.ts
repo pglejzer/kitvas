@@ -6,10 +6,6 @@ import { test } from 'node:test';
 import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
 import { describeReact } from '../../../../../../src/compile/domain/front/react/describe.ts';
 import {
-  COLOR_SAMPLE,
-  SRC_SAMPLE,
-} from '../../../../../../src/compile/domain/front/react/example.ts';
-import {
   firstRound,
   nextRound,
 } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
@@ -21,6 +17,10 @@ import {
   withStrings,
 } from '../../../../../../src/compile/domain/front/react/trial/variants.ts';
 import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import {
+  COLOR_SAMPLE,
+  SRC_SAMPLE,
+} from '../../../../../../src/compile/domain/front/react/values.ts';
 import { inWords } from '../../../../../../src/compile/domain/front/react/words.ts';
 import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../../../fixtures/react-facts.ts';
 import {
@@ -180,6 +180,17 @@ test('nextRound: a holder is tried holding only the readers of the context it pr
   }
 });
 
+test('nextRound: a holder is not tried holding a component whose wrapper alone read the context', () => {
+  const kit = [unit('Deck'), unit('Card')];
+  const draw: Draw = (name, variant) =>
+    name === 'Card'
+      ? drawing({ shown: true, clean: true, missing: [3], misses: { Frame: [3] } })
+      : variant.example.code === '<Deck />'
+        ? drawing({ shown: true, provides: { Deck: [3] } })
+        : THREW;
+  for (const code of codesOf(triedOf(kit, draw, 'Deck'))) assert.ok(!code.includes('<Card'), code);
+});
+
 // The last resort: optional flags on, required numbers 1, required strings the sample.
 
 test('nextRound: after the strings, every optional flag on, then required numbers 1 and required strings the sample, each alone and in the name chain', () => {
@@ -204,6 +215,7 @@ test('nextRound: after the strings, every optional flag on, then required number
   const flags = '<MenuItem open tone="tone" size={0}>Menu item</MenuItem>';
   const samples = `<MenuItem tone="${SRC_SAMPLE}" size={1}>Menu item</MenuItem>`;
   const colours = `<MenuItem tone="${COLOR_SAMPLE}" size={1}>Menu item</MenuItem>`;
+  const required = `<MenuItem tone="${COLOR_SAMPLE}" size={0}>Menu item</MenuItem>`;
   const flaggedButton = withButton('MenuItem', '<MenuItem open tone="tone" size={0}>');
   assert.deepEqual(
     triedOf(kit, () => THREW, 'MenuItem'),
@@ -216,10 +228,11 @@ test('nextRound: after the strings, every optional flag on, then required number
       inMenu(flags),
       { example: ex(samples, ['MenuItem']), chain: [] },
       inMenu(samples),
-      // Then, together: the samples with the required string a colour, and its button with its flags
-      // on, each alone and in the name chain.
+      // Then, together: the samples with the required string a colour, that colour alone in the name
+      // chain, and its button with its flags on, alone and in the name chain.
       { example: ex(colours, ['MenuItem']), chain: [] },
       inMenu(colours),
+      inMenu(required),
       { example: ex(flaggedButton, ['MenuItem']), chain: [] },
       inMenu(flaggedButton),
     ],

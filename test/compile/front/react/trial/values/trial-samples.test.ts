@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
-import { COLOR_SAMPLE } from '../../../../../../src/compile/domain/front/react/example.ts';
 import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { COLOR_SAMPLE } from '../../../../../../src/compile/domain/front/react/values.ts';
 import {
   CLEAN,
   type Draw,

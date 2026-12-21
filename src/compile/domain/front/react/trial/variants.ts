@@ -3,7 +3,7 @@
 
 import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
 import type { Push } from '../../../type-facts.ts';
-import { COLOR_SAMPLE, SRC_SAMPLE } from '../example.ts';
+import { COLOR_SAMPLE, SRC_SAMPLE } from '../values.ts';
 import { inWords } from '../words.ts';
 import { tagOf } from './elements.ts';
 
@@ -154,17 +154,23 @@ export const withZeros = (c: DescribedComponent, alone: DescribedExample): Descr
 export const withOwnZeros = (c: DescribedComponent): DescribedComponent =>
   c.opening === null ? c : { ...c, opening: zeroed(c, c.opening) };
 
-/**
- * `code` with each required string, and each state default of `c` that holds a string (a prop of
- * type string or union) and that its tag does not write, `COLOR_SAMPLE`. A state whose value is no
- * string is not covered.
- */
-function coloured(c: DescribedComponent, code: string): string {
+/** `code` with each required prop that takes a string (a string, or a union) written `COLOR_SAMPLE`. */
+function requiredColoured(c: DescribedComponent, code: string): string {
   let out = code;
   for (const p of c.props) {
-    if (p.required !== true || p.type !== 'string') continue;
+    if (p.required !== true || (p.type !== 'string' && p.type !== 'union')) continue;
     out = out.replace(` ${p.name}="${inWords(p.name)}"`, () => ` ${p.name}="${COLOR_SAMPLE}"`);
   }
+  return out;
+}
+
+/**
+ * `requiredColoured`, and each state default of `c` that holds a string (a prop of type string or
+ * union) and that its tag does not write, `COLOR_SAMPLE`. A state whose value is no string is not
+ * covered.
+ */
+function coloured(c: DescribedComponent, code: string): string {
+  const out = requiredColoured(c, code);
   const defaults = c.pairs.flatMap((pair) => {
     const p = c.props.find((q) => q.name === pair.default);
     return p !== undefined && (p.type === 'string' || p.type === 'union') && !writes(c, out, p.name)
@@ -179,6 +185,16 @@ export const withColors = (c: DescribedComponent, alone: DescribedExample): Desc
   ...alone,
   code: coloured(c, alone.code),
 });
+
+/** `alone` with the colours of what it requires, no state default written. */
+export const withRequiredColors = (
+  c: DescribedComponent,
+  alone: DescribedExample,
+): DescribedExample => ({ ...alone, code: requiredColoured(c, alone.code) });
+
+/** `c` with the colours of what it requires in its opening. */
+export const withOwnRequiredColors = (c: DescribedComponent): DescribedComponent =>
+  c.opening === null ? c : { ...c, opening: requiredColoured(c, c.opening) };
 
 /** `c` with its colours in its opening. */
 export const withOwnColors = (c: DescribedComponent): DescribedComponent =>

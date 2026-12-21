@@ -14,10 +14,11 @@ import {
   wrappedIn,
   wrappersOf,
 } from './chains.ts';
-import { heldIn } from './elements.ts';
+import { elementsOf, heldIn } from './elements.ts';
 import { nameChain, otherParents, pluralTwin } from './family.ts';
-import { inDrawn } from './holder.ts';
+import { inDrawn, replacing, withChild } from './holder.ts';
 import { NO_TEXT, PARENT_TAGS } from './html-content.ts';
+import { inOpenSibling } from './nesting.ts';
 import type { Phase, Round, Tried, Variant } from './trial.ts';
 import {
   withAttrs,
@@ -40,17 +41,25 @@ function namedIn(errors: string[], names: string[]): string[] {
   return names.filter((name) => said.has(wordsOf(name)));
 }
 
-/** The contexts a variant missed: the last one when it did not show (the read that threw), each one when it showed (read with its default). */
-const missedBy = ({ drawing: { shown, missing } }: Tried): number[] =>
-  shown ? missing : missing.slice(-1);
+/**
+ * The contexts a variant of `c` missed: the last one read when it did not show (the read that threw);
+ * when it showed, each one `c` itself read with its default, or every one of the page when React never
+ * mounted `c`: what holds it may leave it out for want of one.
+ */
+function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
+  const { shown, missing, misses, rendered } = drawing;
+  if (!shown) return missing.slice(-1);
+  return c.name in rendered ? (misses[c.name] ?? []) : missing;
+}
 
 /**
  * A variant inside each component that provides a context it missed (`missedBy`). Never one its code
  * already holds (its imports name the chain's wrappers too), and none of a context its chain already
  * holds a provider of: the nearest provider wins. In its name chain, or alone, it is tried inside each
  * component its errors name too, and each holder stands at every depth of the chain, outermost first,
- * then innermost with its optional booleans on. Deeper in, only one that threw goes on, innermost: a
- * level above that misses a second context is not covered.
+ * then innermost with its optional booleans on. Deeper in, only one that threw goes on, innermost, and
+ * not one in an open sibling of a large family (`inOpenSibling`): a level above that misses a second
+ * context is not covered.
  */
 function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   const { chosen, names, of, providing, tags } = round;
@@ -58,8 +67,8 @@ function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   const { shown, errors } = t.drawing;
   const inside = outOfChain(of(t.chain), t.example);
   const placed = t.chain.every((n) => family.some((f) => f.name === n));
-  if (inside === undefined || (shown && !placed)) return [];
-  const providers = missedBy(t).flatMap((id) => {
+  if (inside === undefined || (shown && !placed) || inOpenSibling(round, c, t.chain)) return [];
+  const providers = missedBy(c, t).flatMap((id) => {
     const all = providing.get(id) ?? [];
     return t.chain.some((n) => all.includes(n)) ? [] : all;
   });
@@ -145,22 +154,10 @@ function beside(
 
 /** `held`, which holds another component's example (its item), in the place of the first such item in each chosen example that holds one. */
 function asGroup(round: Round, c: DescribedComponent, held: DescribedExample): Variant[] {
-  const { kit, chosen } = round;
-  return kit.flatMap((item) => {
+  return round.kit.flatMap((item) => {
     const code = item.alone?.code;
     if (item.name === c.name || code === undefined || !held.code.includes(code)) return [];
-    return kit.flatMap((h) => {
-      const drew = chosen.get(h.name);
-      if (h.name === item.name || drew === undefined || !drew.example.code.includes(code))
-        return [];
-      if (drew.example.imports.includes(c.name)) return [];
-      const example = {
-        ...drew.example,
-        code: drew.example.code.replace(code, () => held.code),
-        imports: [...new Set([...drew.example.imports, ...held.imports])],
-      };
-      return [{ example, chain: [...drew.chain, h.name] }];
-    });
+    return replacing(round, c, item.name, code, held);
   });
 }
 
@@ -188,9 +185,36 @@ function inPlace(round: Round, c: DescribedComponent, t: Tried): Variant[] {
     (own === undefined ? null : round.shapeOf(own).held) ??
     (bare === undefined ? null : { code: `<${bare}>${inWords(c.name)}</${bare}>`, imports: [] });
   if (made === null) return [];
-  const code = t.example.code.replace(child, () => `${child.slice(0, at)}=> ${made.code}}`);
-  const imports = [...new Set([...t.example.imports, ...made.imports])];
-  return [{ example: { ...t.example, code, imports }, chain: t.chain }];
+  return [withChild(t, child, `${child.slice(0, at)}=> ${made.code}}`, made.imports)];
+}
+
+/** React's words for a prop its element hands on to a child that is a plain element. */
+const REFUSED = /does not recognize the `(\w+)` prop on a DOM element/;
+
+/**
+ * A variant that showed, with an error that a plain element it holds was handed a prop it does not
+ * take, once more with that element given way to the `alone` of the `closest` other component that
+ * declares the prop. Not covered: a prop no component of the kit declares.
+ */
+function inRefused(round: Round, c: DescribedComponent, t: Tried): Variant[] {
+  const [, prop = ''] = REFUSED.exec(t.drawing.errors.join('\n')) ?? [];
+  const child = heldIn(c.name, t.example.code);
+  const plain = elementsOf(child).find((element) => /^<[a-z]/.test(element));
+  if (!t.drawing.shown || prop === '' || plain === undefined) return [];
+  const own = closest(
+    c.name,
+    round.kit.filter((m) => m.name !== c.name && m.props.some((p) => p.name === prop)),
+  );
+  const made = own?.alone ?? null;
+  if (made === null) return [];
+  return [
+    withChild(
+      t,
+      child,
+      child.replace(plain, () => made.code),
+      made.imports,
+    ),
+  ];
 }
 
 /** Phase one: its own variants, then, unless one of them `settled` it, the ones that need what other components drew. */
@@ -232,7 +256,7 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
     return true;
   });
   const rest = missed.flatMap((t) => inHolders(round, c, t));
-  const replaced = tried.flatMap((t) => inPlace(round, c, t));
+  const replaced = tried.flatMap((t) => [...inPlace(round, c, t), ...inRefused(round, c, t)]);
   if (held === null) return { own, rest: [...rest, ...replaced] };
   const parent = parents.get(c.name);
   rest.push(
@@ -254,7 +278,7 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
   const holders = new Set([
     ...family.slice(-1).map((f) => f.name),
     ...others,
-    ...missed.flatMap(missedBy).flatMap((id) => providing.get(id) ?? []),
+    ...missed.flatMap((t) => missedBy(c, t)).flatMap((id) => providing.get(id) ?? []),
     ...[parent, ...others].flatMap((p) => siblingsOf(round, c, p).map((s) => s.name)),
   ]);
   rest.push(

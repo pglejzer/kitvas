@@ -1,6 +1,6 @@
 // Open siblings that stand in each other: each is tried inside every ordered choice of one or two of
-// the others, in their name chain with its initial state on. More than three others, and a part inside
-// three of them, are not covered. Every name is invented.
+// the others, in their name chain with its initial state on. More than three others give each one
+// alone, last, and no pairs; a part inside three of them is not covered. Every name is invented.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -9,6 +9,7 @@ import { chosenExamples } from '../../../../../../src/compile/domain/front/react
 import {
   CLEAN,
   type Draw,
+  drawing,
   ex,
   played,
   THREW,
@@ -75,13 +76,41 @@ test('nesting: the order is found by drawing: names and kit order that say anoth
   );
 });
 
-test('nesting: each of five open siblings is tried inside none of the others', () => {
+test('nesting: one that threw for a context in an open sibling goes into its provider among three open siblings, not among four', () => {
+  /** The chains the last of `parts` is tried in that hold the provider of what it misses. */
+  const inMast = (parts: string[]): string[] => {
+    const kit = [unit('Tower'), ...parts.map((part) => unit(part)), unit('Mast')];
+    const draw: Draw = (name) => {
+      if (name === 'Tower') return CLEAN;
+      return name === 'Mast'
+        ? drawing({ shown: true, clean: true, provides: { Mast: [1] } })
+        : drawing({ missing: [1] });
+    };
+    return triedOf(kit, draw, parts.at(-1) ?? '')
+      .filter((variant) => variant.chain.includes('Mast'))
+      .map((variant) => variant.chain.join());
+  };
+  const four = ['TowerDeep', 'TowerFar', 'TowerLow', 'TowerNear'];
+  assert.ok(inMast(four).includes('Tower,TowerDeep,Mast'));
+  const five = inMast([...four, 'TowerTop']);
+  assert.ok(five.includes('Tower,Mast'), five.join('\n'));
+  assert.ok(!five.some((chain) => /Tower[A-Z]/.test(chain)), five.join('\n'));
+});
+
+test('nesting: each of five open siblings is tried inside each one other alone, no pairs, after every other variant', () => {
   const parts = ['Deep', 'Far', 'Low', 'Near', 'Top'].map((part) => `Tower${part}`);
   const kit = [unit('Tower'), ...parts.map((part) => unit(part))];
   const draw: Draw = (name) => (name === 'Tower' ? CLEAN : THREW);
   for (const part of parts) {
-    for (const variant of triedOf(kit, draw, part)) {
-      assert.ok(!variant.chain.some((name) => parts.includes(name)), variant.example.code);
-    }
+    const tried = triedOf(kit, draw, part);
+    const nests = (variant: { chain: string[] }): string[] =>
+      variant.chain.filter((name) => parts.includes(name));
+    assert.deepEqual(
+      tried.filter((variant) => nests(variant).length > 0).map((variant) => nests(variant).join()),
+      parts.filter((other) => other !== part),
+      part,
+    );
+    const first = tried.findIndex((variant) => nests(variant).length > 0);
+    assert.ok(first > tried.findLastIndex((variant) => nests(variant).length === 0), part);
   }
 });

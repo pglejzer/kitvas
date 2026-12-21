@@ -32,6 +32,8 @@ export type Drawing = {
   text: string;
   /** The ids of the contexts the page read with no provider above, in read order: the last is the read that threw. */
   missing: number[];
+  /** Kit name to the ids of `missing` read in that component or in anything it draws or holds. */
+  misses: Record<string, number[]>;
   /** Kit name to the ids of the contexts whose provider stands nearest under it in the drawn tree. */
   provides: Record<string, number[]>;
   /** Kit name to the distinct tags (lower case) of the elements inside its element. */
@@ -64,6 +66,8 @@ export type Variant = {
   act?: Act;
   /** Words the page must show as whole words for this variant to count as drawn: shown and clean with them showing, it counts whether or not a mark landed. */
   shows?: string;
+  /** This variant counts as drawn only once React rendered something of the component, or mounted it and the page shows its words (a hidden copy draws the item): never by a landed mark, nor by words where React never mounted it, as what holds it may read it as data. */
+  renders?: true;
 };
 
 export type Tried = Variant & { drawing: Drawing };

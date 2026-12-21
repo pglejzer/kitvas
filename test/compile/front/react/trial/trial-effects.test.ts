@@ -241,7 +241,7 @@ test('a part of a holder that shows a text field is drawn with the default of it
       tags: { [root]: tag },
       drawn: [root],
       rendered: { [root]: tag },
-      inner: { [root]: inner },
+      hosts: { [root]: [tag, ...inner] },
       content: true,
       text,
     });
@@ -282,6 +282,43 @@ test('a part of a holder that shows a text field is drawn with the default of it
   assert.equal(open.includes('MentionOption'), false);
   assert.equal(open.includes('TaggerOption'), false);
   assert.equal(open.includes('PlainOption'), true);
+});
+
+test('a mounted, empty part beside a text field, with no default to type, has its name typed there, in lower case: words the field echoes prove nothing', () => {
+  const kit = [unit('Seek'), unit('SeekField'), unit('SeekList'), unit('SeekEcho')];
+  const beside = (name: string, held: string): Variant => ({
+    example: ex(`<Seek><SeekField />${held}</Seek>`, ['Seek', 'SeekField', name]),
+    chain: ['Seek'],
+  });
+  const list = beside('SeekList', '<SeekList items={[1]} />');
+  const echo = beside('SeekEcho', '<SeekEcho>Seek echo</SeekEcho>');
+  const start = new Map<string, Variant[]>([
+    // The first page holds no field.
+    ['SeekList', [{ example: ex('<SeekList />', ['SeekList']), chain: [] }, list]],
+    ['SeekEcho', [echo]],
+  ]);
+  const draw: Draw = (name, variant) => {
+    const typed = variant.act?.type;
+    if (name === 'SeekList' && typed === 'seek list') {
+      return drawing({ shown: true, clean: true, tags: { SeekList: 'ul' } });
+    }
+    return bare({
+      hosts: variant.chain.length === 0 ? {} : { Seek: ['div', 'input'], SeekField: ['input'] },
+      rendered: { [name]: '' },
+      text: typed ?? '',
+    });
+  };
+  const { round, trial } = ended(kit, start, draw);
+  const typed = (name: string): Variant[] =>
+    (round.get(name) ?? []).filter((one) => one.act?.type !== undefined);
+  assert.deepEqual(typed('SeekList'), [{ ...list, act: { type: 'seek list' }, shows: '' }]);
+  assert.deepEqual(typed('SeekEcho'), [
+    { ...echo, act: { type: 'seek echo' }, shows: 'Seek echo' },
+  ]);
+  const open = openOf(kit, trial, NOTHING);
+  assert.equal(open.includes('SeekList'), false);
+  assert.equal(open.includes('SeekEcho'), true);
+  assert.deepEqual(lateUnmarked(kit, trial, NOTHING), []);
 });
 
 test('a variant that names the words it must show is drawn where they show as whole words, with no mark; not inside a longer word', () => {
@@ -351,6 +388,22 @@ test('a component that holds nothing and changes nothing is written, with each e
   assert.deepEqual(openOf(kit, trial, NOTHING), ['NullConfig']);
   const kept = chosenExamples(kit, trial, NOTHING).get('ToneConfig')?.code ?? '';
   assert.equal(kept.includes('mode="dark"') && kept.includes('<Badge>'), true);
+});
+
+test('a part of another component changes no whole page: it is written before no other example', () => {
+  const modes: DescribedComponent['props'] = [
+    { name: 'mode', type: 'enum', values: ['light', 'dark'] },
+  ];
+  const kit = [unit('Board'), config('BoardTone', modes), config('PageTone', modes)];
+  const draw: Draw = (name) =>
+    name === 'Board' ? drawing({ shown: true, clean: true }) : mounted(name, []);
+  const { round } = ended(kit, firstRound(kit), draw);
+  const before = (name: string): string[] =>
+    (round.get(name) ?? [])
+      .map((one) => one.example.code)
+      .filter((code) => code.startsWith(`<><${name} mode=`));
+  assert.equal(before('PageTone').length, 2);
+  assert.deepEqual(before('BoardTone'), []);
 });
 
 // A base class: React draws only a subclass that has a `render`.

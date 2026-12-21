@@ -40,6 +40,7 @@ export function unit(name: string, over: Partial<DescribedComponent> = {}): Desc
     bare: ex(`<${name} />`, [name]),
     full: null,
     fullOpening: null,
+    last: [],
     open: [],
     ...over,
   };
@@ -53,6 +54,7 @@ export const drawing = (over: Partial<Drawing> = {}): Drawing => ({
   tags: {},
   classed: [],
   missing: [],
+  misses: {},
   provides: {},
   inner: {},
   // A mark given has a box, unless `drawn` says otherwise.
@@ -82,16 +84,24 @@ export const withButton = (name: string, opening = `<${name}>`): string =>
 export type Draw = (name: string, variant: Variant) => Drawing;
 
 /**
- * What `draw` drew of `variant`: one shown and clean that gives no tag and no class lands every name
- * its example imports, by class, so a test that only says "it drew" keeps its meaning; tags given
- * (`NO_MARKS` too) or classes given stay as they are.
+ * What `draw` drew of `variant` of `name`: one shown and clean that gives no tag and no class lands
+ * every name its example imports, by class, so a test that only says "it drew" keeps its meaning; tags
+ * given (`NO_MARKS` too) or classes given stay as they are. `name` itself missed what is `missing`,
+ * unless `misses` says who did: each name there was mounted, with nothing in layout unless `rendered`
+ * says otherwise.
  */
-function landing(variant: Variant, drew: Drawing): Drawing {
+function landing(name: string, variant: Variant, drew: Drawing): Drawing {
   const named =
     drew.tags === NO_MARKS || Object.keys(drew.tags).length > 0 || drew.classed.length > 0;
+  const readers = Object.keys(drew.misses);
+  const read = {
+    ...drew,
+    misses: readers.length > 0 ? drew.misses : { [name]: drew.missing },
+    rendered: { ...Object.fromEntries(readers.map((one) => [one, ''])), ...drew.rendered },
+  };
   return drew.shown && drew.clean && !named
-    ? { ...drew, classed: [...variant.example.imports] }
-    : drew;
+    ? { ...read, classed: [...variant.example.imports] }
+    : read;
 }
 
 /** The trial with `round` drawn by `draw`, appended to what each component drew before. */
@@ -100,7 +110,7 @@ export function drawn(trial: Trial, round: Map<string, Variant[]>, draw: Draw): 
   for (const [name, variants] of round) {
     const tried = variants.map((variant) => ({
       ...variant,
-      drawing: landing(variant, draw(name, variant)),
+      drawing: landing(name, variant, draw(name, variant)),
     }));
     next.set(name, [...(next.get(name) ?? []), ...tried]);
   }

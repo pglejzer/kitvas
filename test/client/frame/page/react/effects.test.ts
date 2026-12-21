@@ -106,6 +106,7 @@ const NAMES = [
 const look = partsPage(PARTS, [
   ...NAMES.map((name) => part(name, { code: `<${name} />`, imports: [name] })),
   part('Dock', { code: '<Dock />', imports: ['Dock'], server: true }),
+  part('Pair', { code: '<><Breaker /><Minder /></>', imports: ['Breaker', 'Minder'] }),
 ]);
 
 /** The effects of a report, each name's in alphabetical order. */
@@ -176,16 +177,16 @@ test('the listeners React puts on a portal’s container are not the component�
   assert.deepEqual(effectsOf(await look('Latch.1')), { Latch: ['listens:keydown'] });
 });
 
-test('a listener that throws when the page fires it is not noted as fired, and its error is reported', {
+test('a listener that throws when the page fires it is not noted as fired and its error stays out of the page’s, while an observer beside it is noted', {
   timeout: TEST_MS,
 }, async (t) => {
-  const breaker = await look('Breaker.1', { act: { fire: true } });
-  if (breaker === undefined) return t.skip(NO_BROWSER);
-  assert.deepEqual(effectsOf(breaker), { Breaker: ['listens:sail'] });
-  assert.ok(
-    breaker.errors.some((error) => error.includes('No sail')),
-    String(breaker.errors),
-  );
+  const pair = await look('Pair.1', { act: { fire: true } });
+  if (pair === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(effectsOf(pair), {
+    Breaker: ['listens:sail'],
+    Minder: ['fired:mutation', 'observes:mutation'],
+  });
+  assert.deepEqual(pair.errors, []);
 });
 
 test('what the script of a server drawn component does is noted under it, a new window symbol too', {

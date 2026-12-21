@@ -134,7 +134,8 @@ export function describeReact(
   for (const [name, alone] of items) {
     const own = pieces.get(name);
     // Its `full` was written from the alone example without these children: none now.
-    if (own !== undefined) pieces.set(name, { ...own, alone, full: null, fullOpening: null });
+    if (own !== undefined)
+      pieces.set(name, { ...own, alone, full: null, fullOpening: null, last: [] });
   }
   // A deprecated part is left out of its parent's whole, and keeps its own example.
   const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
@@ -165,6 +166,7 @@ export function describeReact(
       bare: null,
       full: null,
       fullOpening: null,
+      last: [],
     };
     const holder = parentOf.get(component.name) ?? component.name;
     const example = wholes.has(holder) ? (wholes.get(holder) ?? null) : own.alone;
@@ -185,6 +187,7 @@ export function describeReact(
       ...(c.example?.imports ?? []),
       ...(c.alone?.imports ?? []),
       ...(c.full?.imports ?? []),
+      ...c.last.flatMap((one) => one.imports),
     ]),
   );
   // A helper name is held once: the first module of the request keeps it, as a component's name.

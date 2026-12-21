@@ -18,7 +18,9 @@ const TEST_MS = 120_000;
  * export, and `Matte` provides the tint's default value. `Ledger` draws a table in a div. The parts
  * after it drop the props they are given, so no element carries their mark: `Heading` draws a table
  * head, `Quiet` nothing, `Words` text alone, `Folded` a hidden element, `Late` a hidden element and
- * then a shown one, `Teller` and `Bulletin` a live region, empty with no children.
+ * then a shown one, `Teller` and `Bulletin` a live region, empty with no children. `Tray` reads the
+ * shelf and draws without one, `Tag` draws a `Swatch`, and `Dab`, exported as `Daub` too, reads the
+ * tint.
  */
 const PARTS = [
   '',
@@ -91,6 +93,27 @@ const PARTS = [
   "  return createElement('p', { 'aria-live': 'polite' }, children);",
   '}',
   '',
+  'function Plate({ children }: Holds) {',
+  "  return createElement(TintContext.Provider, { value: 'warm' }, createElement('p', { role: 'note' }, children));",
+  '}',
+  '',
+  'export { Plate, Plate as Platter };',
+  '',
+  'export function Tray({ children, ...rest }: Holds) {',
+  '  useContext(ShelfContext);',
+  "  return createElement('div', rest, children);",
+  '}',
+  '',
+  'export function Tag(rest: Holds) {',
+  '  return createElement(Swatch, rest);',
+  '}',
+  '',
+  'function Dab(rest: Holds) {',
+  "  return createElement('span', rest, useContext(TintContext));",
+  '}',
+  '',
+  'export { Dab, Dab as Daub };',
+  '',
 ].join('\n');
 
 const look = partsPage(PARTS, [
@@ -132,6 +155,15 @@ const look = partsPage(PARTS, [
     { code: '<Bulletin />', imports: ['Bulletin'] },
     { code: '<Bulletin>Closed today</Bulletin>', imports: ['Bulletin'] },
   ),
+  part('Plate', { code: '<Plate>Held</Plate>', imports: ['Plate'] }),
+  part('Tray', { code: '<Tray><Swatch /></Tray>', imports: ['Tray', 'Swatch'] }),
+  part(
+    'Tag',
+    { code: '<Tag />', imports: ['Tag'] },
+    // The tint is missing already when the tag reads it.
+    { code: '<Swatch />\n<Tag />', imports: ['Swatch', 'Tag'] },
+  ),
+  part('Dab', { code: '<Dab />', imports: ['Dab'] }),
 ]);
 
 /** What the page read of React's contexts alone. */
@@ -156,6 +188,24 @@ test('a context read with no provider above is missing, in read order; its holde
   const held = await look('Shelf.1');
   assert.equal(held?.example, 'shown');
   assert.deepEqual(contextsOf(held), { missing: [], provides: { Shelf: [0] } });
+});
+
+test('each missing context is noted under every kit component its reader stands in, and under no other', {
+  timeout: TEST_MS,
+}, async (t) => {
+  // The tray misses the shelf itself and the tint through what it holds; the swatch only the tint.
+  const tray = await look('Tray.1');
+  if (tray === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(tray.contexts.missing, [0, 1]);
+  assert.deepEqual(tray.contexts.misses, { Tray: [0, 1], Swatch: [1] });
+  // A part that reads through a kit component inside it misses it too, also as a later reader.
+  assert.deepEqual((await look('Tag.1'))?.contexts.misses, { Tag: [1], Swatch: [1] });
+  const later = await look('Tag.2');
+  assert.deepEqual(later?.contexts.missing, [1]);
+  assert.deepEqual(later?.contexts.misses, { Tag: [1], Swatch: [1] });
+  // One function under two names misses it under both; a provider above leaves nothing missed.
+  assert.deepEqual((await look('Dab.1'))?.contexts.misses, { Dab: [1], Daub: [1] });
+  assert.deepEqual((await look('Drawer.1'))?.contexts.misses, {});
 });
 
 test('a provider inside an inner component the kit does not export is listed under the kit holder', {
@@ -205,6 +255,7 @@ test('a page kept loaded starts each example with none of the reads or the tree 
   const swatch = await look('Swatch.1', { warm: '1' });
   assert.equal(swatch?.example, 'shown');
   assert.deepEqual(contextsOf(swatch), { missing: [1], provides: {} });
+  assert.deepEqual(swatch?.contexts.misses, { Swatch: [1] });
   // A third example on the same page: only its own elements, and its own provider.
   const shelf = await look('Shelf.1', { warm: '1' });
   assert.equal(shelf?.example, 'shown');
@@ -291,6 +342,24 @@ test("a kit component's role is the role attribute of its first element in layou
   assert.deepEqual((await look('Bulletin.1'))?.roles, {});
   assert.deepEqual((await look('Folded.1'))?.roles, {});
   assert.deepEqual((await look('Shelf.1'))?.roles, {});
+});
+
+test('one function exported under two names is read under both, its provider under one', {
+  timeout: TEST_MS,
+}, async (t) => {
+  // The page names the function after its last export, `Platter`; `Plate` is the same value.
+  const plate = await look('Plate.1');
+  if (plate === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(plate.contexts.rendered, { Plate: 'p', Platter: 'p' });
+  assert.deepEqual(plate.hosts, { Plate: ['p'], Platter: ['p'] });
+  assert.deepEqual(plate.roles, { Plate: 'note', Platter: 'note' });
+  assert.deepEqual(plate.contexts.provides, { Platter: [1] });
+  // Two different functions are not mixed: a page of several keeps each its own.
+  assert.deepEqual((await look('Drawer.2'))?.contexts.rendered, {
+    Shelf: 'ul',
+    Drawer: 'section',
+    Swatch: 'span',
+  });
 });
 
 test('reading the contexts changes nothing the page draws', { timeout: TEST_MS }, async (t) => {

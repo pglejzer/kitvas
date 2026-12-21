@@ -86,6 +86,7 @@ const MISSED: Drawing = {
   expands: false,
   classed: [],
   missing: [],
+  misses: {},
   provides: {},
   inner: {},
   content: false,

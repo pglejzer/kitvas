@@ -44,6 +44,7 @@ export function piece(name: string, words: string): DescribedComponent {
     bare: null,
     full: null,
     fullOpening: null,
+    last: [],
     open: [],
   };
 }
@@ -183,6 +184,7 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
             text: '',
             font: true,
             missing: [],
+            misses: {},
             provides: {},
             inner: {},
             unresolved: 0,

@@ -126,6 +126,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       text: '',
       font: false,
       missing: [],
+      misses: {},
       provides: {},
       inner: {},
       unresolved: 2,
@@ -150,6 +151,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       text: '',
       font: true,
       missing: [],
+      misses: {},
       provides: {},
       inner: {},
       unresolved: 0,
@@ -218,7 +220,12 @@ test('the contexts and the inner tags of the report reach the drawing, the inner
   const browser = fakeBrowser({
     '?example=Button.1': {
       tags: { 'Button.1:Button': 'button' },
-      contexts: { missing: [3, 5], provides: { Button: [2], Icon: [] }, rendered: {} },
+      contexts: {
+        missing: [3, 5],
+        misses: { Button: [3, 5], Icon: [5] },
+        provides: { Button: [2], Icon: [] },
+        rendered: {},
+      },
       inner: {
         'Button.1:Button': ['span', 'svg'],
         'Icon.1:Icon': ['path'],
@@ -228,6 +235,7 @@ test('the contexts and the inner tags of the report reach the drawing, the inner
   const project = tempDir('kitvas-draw-');
   const [one] = (await drawOnce(twoExamples(), browser, project, ['Button.1'])) ?? [];
   assert.deepEqual(one?.missing, [3, 5]);
+  assert.deepEqual(one?.misses, { Button: [3, 5], Icon: [5] });
   assert.deepEqual(one?.provides, { Button: [2], Icon: [] });
   // Only the example's own marks, by kit name.
   assert.deepEqual(one?.inner, { Button: ['span', 'svg'] });
@@ -239,7 +247,12 @@ test('what the page tells of each component reaches the drawing, the marks with 
       tags: { 'Button.1:Button': 'button', 'Button.1:Icon': 'svg' },
       // Icon's mark has no box; a mark of another key is not this example's.
       drawn: ['Button.1:Button', 'Icon.1:Icon'],
-      contexts: { missing: [], provides: {}, rendered: { Button: 'button', Icon: '' } },
+      contexts: {
+        missing: [],
+        misses: {},
+        provides: {},
+        rendered: { Button: 'button', Icon: '' },
+      },
       hosts: { Button: ['button', 'svg'], Icon: ['svg'] },
       silent: ['Icon'],
       roles: { Button: 'dialog' },
@@ -343,6 +356,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       text: '',
       font: true,
       missing: [],
+      misses: {},
       provides: {},
       inner: {},
       unresolved: 0,
@@ -458,6 +472,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       text: '',
       font: false,
       missing: [],
+      misses: {},
       provides: {},
       inner: {},
       unresolved: 0,

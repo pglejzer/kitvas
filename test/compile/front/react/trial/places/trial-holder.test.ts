@@ -9,8 +9,10 @@ import type {
   DescribedExample,
 } from '../../../../../../src/compile/domain/described.ts';
 import { endRound } from '../../../../../../src/compile/domain/front/react/trial/end-rounds.ts';
+import type { Drawing } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
+  lateUnmarked,
   openOf,
 } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
@@ -108,7 +110,10 @@ test('a part is tried inside its sibling as that one drew, in the flags of the r
 
 // A component that only watches its holder needs to stand in the element the holder holds.
 
-test('a part that observes only in the one host element its holder holds is drawn there with its observer fired (SpillWatch)', () => {
+const WATCHED = ex('<Spill><span><SpillWatch /></span></Spill>', ['Spill', 'SpillWatch']);
+
+/** A holder whose page is `holder`, and its watcher, which observes only in the element it holds: played, then the end round. */
+function spillEnded(holder: Drawing) {
   const spill = ex('<Spill><span /></Spill>', ['Spill']);
   const watch = ex('<SpillWatch />', ['SpillWatch']);
   const kit = [
@@ -120,11 +125,10 @@ test('a part that observes only in the one host element its holder holds is draw
     }),
     unit('SpillWatch', { opening: null, example: watch, alone: watch, bare: watch }),
   ];
-  const whole = ex('<Spill><span><SpillWatch /></span></Spill>', ['Spill', 'SpillWatch']);
   const draw: Draw = (name, variant) => {
-    if (name === 'Spill') return CLEAN;
-    const observes = variant.example.code === whole.code ? ['observes:mutation'] : [];
-    const fired = variant.act?.fire === true ? ['fired:mutation'] : [];
+    if (name === 'Spill') return holder;
+    const observes = variant.example.code === WATCHED.code ? ['observes:mutation'] : [];
+    const fired = observes.length > 0 && variant.act?.fire === true ? ['fired:mutation'] : [];
     return drawing({
       shown: true,
       clean: true,
@@ -135,11 +139,35 @@ test('a part that observes only in the one host element its holder holds is draw
   };
   const before = untilDone(kit, draw);
   const round = endRound(kit, before, NOTHING);
-  assert.deepEqual(
-    round.get('SpillWatch')?.filter((one) => one.act !== undefined),
-    [{ example: whole, chain: ['Spill'], act: { fire: true } }],
+  const acts = round.get('SpillWatch')?.filter((one) => one.act !== undefined);
+  return { kit, acts, trial: drawn(before, round, draw) };
+}
+
+test('a part that observes only in the one host element its holder holds is drawn there with its observer fired (SpillWatch)', () => {
+  const { kit, acts, trial } = spillEnded(CLEAN);
+  assert.deepEqual(acts, [{ example: WATCHED, chain: ['Spill'], act: { fire: true } }]);
+  assert.deepEqual(openOf(kit, trial, NOTHING), []);
+});
+
+test('the same part of a holder that lands no mark and shows nothing, which is written unmarked only at the end, is put in it in the end round, its observer fired (SpillWatch)', () => {
+  const { kit, acts, trial } = spillEnded(
+    drawing({
+      shown: true,
+      clean: true,
+      tags: NO_MARKS,
+      rendered: { Spill: 'span' },
+      hosts: { Spill: ['span'] },
+    }),
   );
-  assert.deepEqual(openOf(kit, drawn(before, round, draw), NOTHING), []);
+  const beside = ex('<Spill><span /><SpillWatch /></Spill>', ['Spill', 'SpillWatch']);
+  assert.deepEqual(
+    acts,
+    [beside, WATCHED].map((example) => ({ example, chain: ['Spill'], act: { fire: true } })),
+  );
+  const late = lateUnmarked(kit, trial, NOTHING);
+  assert.deepEqual(late, ['Spill']);
+  assert.deepEqual(openOf(kit, trial, new Set(late)), []);
+  assert.deepEqual(chosenExamples(kit, trial, new Set(late)).get('SpillWatch'), WATCHED);
 });
 
 // A function child draws its element where the component puts it, which may be a table row.
@@ -183,4 +211,33 @@ test('a function child whose element may not stand where it is put returns the k
     'MonthHead',
   ]);
   assert.deepEqual(headOf([], bare), bare);
+});
+
+// A plain element handed a prop it does not take gives way to a component that declares the prop.
+
+/** A gauge that hands `arrowProps` to its child, which shows with `error` when it is a plain element. */
+function gaugeKept(error: string) {
+  const plain = ex('<Gauge><span>Gauge</span></Gauge>', ['Gauge']);
+  const kit = [
+    unit('Gauge', { example: plain, alone: plain }),
+    unit('Hint', { props: [{ name: 'arrowProps', type: 'callback' }] }),
+    unit('Tip', { props: [{ name: 'arrowProps', type: 'callback' }] }),
+    unit('Plain'),
+  ];
+  const draw: Draw = (name, variant) => {
+    if (name !== 'Gauge' || variant.example.code === '<Gauge><Tip>Tip</Tip></Gauge>') return CLEAN;
+    return variant.example.code === plain.code ? drawing({ shown: true, errors: [error] }) : THREW;
+  };
+  return triedOf(kit, draw, 'Gauge').map((variant) => variant.example.code);
+}
+
+test('a plain element React refuses a prop on gives way to the closest component that declares it (Gauge)', () => {
+  const codes = gaugeKept('React does not recognize the `arrowProps` prop on a DOM element.');
+  assert.ok(codes.includes('<Gauge><Tip>Tip</Tip></Gauge>'), codes.join('\n'));
+  assert.ok(!codes.includes('<Gauge><Hint>Hint</Hint></Gauge>'), codes.join('\n'));
+});
+
+test('a variant that showed with another error is left as it is (Gauge)', () => {
+  const codes = gaugeKept('Each child in a list should have a unique "key" prop.');
+  assert.ok(!codes.includes('<Gauge><Tip>Tip</Tip></Gauge>'), codes.join('\n'));
 });
