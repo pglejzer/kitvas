@@ -23,7 +23,17 @@ const runs = (name: string, body: string): string =>
 const PARTS = [
   '',
   "import { useEffect } from 'react';",
+  "import { createPortal } from 'react-dom';",
   '',
+  'export function Gate() {',
+  '  return createPortal(null, document.body);',
+  '}',
+  'export function Latch() {',
+  '  useEffect(() => {',
+  "    const heard = () => {}; addEventListener('keydown', heard); return () => removeEventListener('keydown', heard);",
+  '  }, []);',
+  '  return createPortal(null, document.body);',
+  '}',
   runs('Tinter', "document.head.appendChild(document.createElement('style'));"),
   runs(
     'Titler',
@@ -89,6 +99,8 @@ const NAMES = [
   'Caller',
   'Finder',
   'Plain',
+  'Gate',
+  'Latch',
 ];
 
 const look = partsPage(PARTS, [
@@ -153,6 +165,15 @@ test('a listener and an observer are noted, and fired only when the look asks fo
   assert.deepEqual(effectsOf(await look('Minder.1', { act: { fire: true } })), {
     Minder: ['fired:mutation', 'observes:mutation'],
   });
+});
+
+test('the listeners React puts on a portal’s container are not the component’s: an empty portal notes none, one that also listens for a key notes only that', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const gate = await look('Gate.1');
+  if (gate === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(effectsOf(gate), {});
+  assert.deepEqual(effectsOf(await look('Latch.1')), { Latch: ['listens:keydown'] });
 });
 
 test('a listener that throws when the page fires it is not noted as fired, and its error is reported', {

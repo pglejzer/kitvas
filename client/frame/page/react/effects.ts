@@ -11,7 +11,8 @@
 // Not covered: a property set with no call (`html.className = …`, `localStorage.x = …`), a node put
 // under `head` by `append`, and what runs in a class's lifecycle methods, a ref callback, the
 // subscribe function of an external store, or later than the effect that started it (a timer, a
-// promise). A listener taken off again is still noted.
+// promise). A listener taken off again is still noted. React's own listeners, which it puts on a
+// portal's container while a component renders, are left out: they are not the component's.
 
 import { type Call, callable, holderOf, keptOn, react, renderingFiber } from './contexts.ts';
 
@@ -124,9 +125,13 @@ wrap(Document.prototype, 'getElementById', (_self, [id], found) => {
   if (found === null) noteMissed(`#${id}`);
 });
 
-wrap(EventTarget.prototype, 'addEventListener', (self, [type]) => {
+/** React's own listener: its dispatcher, bound, which it puts on the container of a root or a portal for every event it knows. */
+const REACTS_OWN = /^bound dispatch(?:Discrete|Continuous)?Event$/;
+
+wrap(EventTarget.prototype, 'addEventListener', (self, [type, listener]) => {
   const name = holder();
   if (name === undefined) return;
+  if (typeof listener === 'function' && REACTS_OWN.test(listener.name)) return;
   add(name, `listens:${type}`);
   // A bare `addEventListener(…)` listens on the window.
   const target = (self ?? window) as EventTarget;

@@ -4,12 +4,15 @@
 // example, and the page sheet with the system's fonts when the page has no font and the kit no base.
 
 import {
+  type Act,
+  asWritten,
   chosenExamples,
   type Described,
   type DescribedComponent,
   type DescribedExample,
   type DescribedProvider,
   type Drawing,
+  endRound,
   familyOf,
   firstRound,
   landed,
@@ -20,6 +23,7 @@ import {
   type Trial,
   unmarkedCandidates,
   type Variant,
+  wholeFamily,
 } from '../../compile/index.ts';
 import { KitvasError } from '../../shared/index.ts';
 import { pageSheet } from '../domain/base/theme-tokens.ts';
@@ -313,26 +317,44 @@ export async function trialKit(
       );
       for (const name of asked.keys()) if (!shows.has(exampleKey(name, 0))) unmarked.delete(name);
     };
-    record(zero, drawn);
-    await probe();
-    let rounds = 0;
-    let round = nextRound(components, trial, unmarked);
-    while (round.size > 0) {
+    /** Writes a round's variants as their components' examples and draws them, each page with what its variant does on it. */
+    const play = async (round: Map<string, Variant[]>): Promise<void> => {
       write(
         providers,
         new Map(
           [...round].map(([name, variants]): [string, DescribedExample[]] => [
             name,
-            variants.map((one) => one.example),
+            variants.map(asWritten),
           ]),
         ),
       );
-      record(round, await session.draw(keysOf(round)));
+      const acts = new Map(
+        [...round].flatMap(([name, variants]) =>
+          variants.flatMap((one, index): [string, Act][] =>
+            one.act === undefined ? [] : [[exampleKey(name, index), one.act]],
+          ),
+        ),
+      );
+      record(round, await session.draw(keysOf(round), acts));
       rounds += 1;
+    };
+    record(zero, drawn);
+    await probe();
+    let rounds = 0;
+    let round = nextRound(components, trial, unmarked);
+    while (round.size > 0) {
+      await play(round);
       await probe();
       round = nextRound(components, trial, unmarked);
     }
-    // Once no round is left: an open component whose page shows its own words is written unmarked.
+    // Once no round is left, the end rounds: the last variants of what is still open, then the
+    // family drawn whole for what is still mounted and empty.
+    for (const last of [endRound, wholeFamily]) {
+      const ending = last(components, trial, unmarked);
+      if (ending.size > 0) await play(ending);
+    }
+    // Then an open component React rendered something of, or whose words the page shows, is
+    // written unmarked.
     for (const name of lateUnmarked(components, trial, unmarked)) unmarked.add(name);
 
     // The last write: what drew, else the first clean variant, else the compiled example; the page

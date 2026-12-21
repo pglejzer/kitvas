@@ -158,3 +158,120 @@ test('a variant where the mark lands, found in a later round, wins over the late
   ]);
   assert.deepEqual(report.open, []);
 });
+
+// The end round, once the rounds offer nothing: an open component whose first shown, clean variant's
+// page holds a closed expander button is drawn once more with the mount opening it, and keeps that
+// example, marked, when it lands.
+
+/** `answer`, and the code of every page drawn with the mount opening it. */
+function opening(answer: (page: Page) => Partial<DrawnExample>) {
+  const opened: string[] = [];
+  const browser = drawing((page) => {
+    if (page.opens) opened.push(page.code);
+    return answer(page);
+  });
+  return { opened, draw: browser.draw };
+}
+
+// A menu with its own trigger: its list throws outside it and is not rendered inside it while closed.
+const FOLD = piece('FoldMenu', 'Fold menu');
+const FOLD_LIST = piece('FoldMenuList', 'Fold menu list');
+
+const foldDraw = ({ code, opens }: Page): Partial<DrawnExample> => {
+  if (!/<FoldMenu[\s>]/.test(code)) return code.includes('<FoldMenuList') ? THREW : {};
+  if (opens) return {};
+  return { tags: { FoldMenu: 'div' }, expands: true };
+};
+
+test('a part of a menu with its own trigger keeps its first clean variant, marked to be opened by the mount, when it lands opened', async () => {
+  const project = npmProject([FOLD, FOLD_LIST]);
+  const { opened, draw } = opening(foldDraw);
+  const report = await trial(project, describedOf([FOLD, FOLD_LIST]), draw);
+  const [kept] = examplesOf(project, 'FoldMenuList');
+  assert.equal(kept?.opens, true);
+  assert.equal(kept?.code.includes('<FoldMenu>') && kept.code.includes('<FoldMenuList'), true);
+  // The menu itself drew closed: it costs no page and keeps its example as it is.
+  assert.deepEqual(opened, [kept?.code]);
+  assert.equal(examplesOf(project, 'FoldMenu')[0]?.opens, undefined);
+  assert.deepEqual(report.open, []);
+});
+
+// A picker's popover: alone it warns; holding a button it makes that button its closed trigger and
+// renders nothing of its own.
+const PEEK_CARD = piece('PeekCard', 'Peek card');
+
+const peekDraw = ({ code, opens }: Page): Partial<DrawnExample> => {
+  if (!code.includes('<PeekCard')) return {};
+  if (!code.includes('<button')) return { clean: false, tags: {} };
+  return opens ? {} : { tags: {}, expands: true };
+};
+
+test('a popover whose button variant shows a closed trigger keeps that variant, marked to be opened by the mount', async () => {
+  const project = npmProject([PEEK_CARD]);
+  const { opened, draw } = opening(peekDraw);
+  const report = await trial(project, describedOf([PEEK_CARD]), draw);
+  const code = '<PeekCard><button type="button">Peek card</button></PeekCard>';
+  assert.deepEqual(
+    examplesOf(project, 'PeekCard').map((one) => [one.code, one.opens]),
+    [[code, true]],
+  );
+  assert.deepEqual(opened, [code]);
+  assert.equal(flagged(project, 'PeekCard'), undefined);
+  assert.deepEqual(report.open, []);
+});
+
+test('with no closed expander button on its page nothing is drawn opened, and the component stays open', async () => {
+  const project = npmProject([SHADE]);
+  const { opened, draw } = opening(shadeDraw);
+  const report = await trial(project, describedOf([SHADE]), draw);
+  assert.deepEqual(opened, []);
+  assert.equal(examplesOf(project, 'ShadePortal')[0]?.opens, undefined);
+  assert.deepEqual(report.open, ['ShadePortal']);
+});
+
+// The end round draws through the same session: what is done on a page goes by its key, and the
+// kept example says when the server renderer draws it.
+
+// It renders nothing and listens for a key.
+const KEY_WATCH = piece('KeyWatch', 'Key watch');
+
+test('a component that only listens is drawn once more with its listeners fired, and counts as drawn when one ran', async () => {
+  const project = npmProject([KEY_WATCH]);
+  let fired = 0;
+  const browser = drawing(({ act }) => {
+    if (act?.fire === true) fired += 1;
+    return {
+      tags: {},
+      content: false,
+      rendered: { KeyWatch: '' },
+      hosts: { KeyWatch: [] },
+      effects: {
+        KeyWatch: act?.fire === true ? ['listens:keydown', 'fired:keydown'] : ['listens:keydown'],
+      },
+    };
+  });
+  const report = await trial(project, describedOf([KEY_WATCH]), browser.draw);
+  assert.equal(fired, 1);
+  assert.deepEqual(report.open, []);
+  assert.equal(report.drawn, 1);
+});
+
+// It renders only a script, which React runs in server markup alone.
+const MODE_SCRIPT = piece('ModeScript', 'Mode script');
+
+test('a component that renders only a script keeps its example marked for the server renderer, when that markup changes the page', async () => {
+  const project = npmProject([MODE_SCRIPT]);
+  const browser = drawing(({ server }) => ({
+    tags: {},
+    content: false,
+    rendered: { ModeScript: '' },
+    hosts: { ModeScript: ['script'] },
+    effects: server ? { ModeScript: ['html@data-mode'] } : {},
+  }));
+  const report = await trial(project, describedOf([MODE_SCRIPT]), browser.draw);
+  assert.deepEqual(
+    examplesOf(project, 'ModeScript').map((one) => [one.code, one.server]),
+    [['<ModeScript>Mode script</ModeScript>', true]],
+  );
+  assert.deepEqual(report.open, []);
+});

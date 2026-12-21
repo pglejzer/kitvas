@@ -12,6 +12,7 @@ export type * from './domain/described.ts';
 export { liftHooks } from './domain/front/react/hook-lines.ts';
 export { PROVIDER_NAME } from './domain/front/react/providers.ts';
 export { inChain } from './domain/front/react/trial/chains.ts';
+export { endRound, wholeFamily } from './domain/front/react/trial/end-rounds.ts';
 // The trial of the examples the catalog draws.
 export { familyOf } from './domain/front/react/trial/family.ts';
 export type {
@@ -30,6 +31,7 @@ export {
   providerSample,
 } from './domain/front/react/trial/trial.ts';
 export {
+  asWritten,
   chosenExamples,
   landed,
   lateUnmarked,

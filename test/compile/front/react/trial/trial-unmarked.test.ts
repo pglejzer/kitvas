@@ -1,11 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { Variant } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   firstRound,
   nextRound,
 } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
-import { unmarkedCandidates } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
-import { CLEAN, drawing, drawn, THREW, unit } from '../../../fixtures/react-trial.ts';
+import {
+  chosenExamples,
+  lateUnmarked,
+  openOf,
+  tagsOf,
+  unmarkedCandidates,
+} from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import {
+  CLEAN,
+  type Draw,
+  drawing,
+  drawn,
+  ex,
+  NO_MARKS,
+  THREW,
+  triedOf,
+  unit,
+} from '../../../fixtures/react-trial.ts';
 
 const SHOWN_DIRTY = drawing({ shown: true, clean: false });
 
@@ -43,4 +60,181 @@ test('unmarkedCandidates: leaves out a clean alone, no alone, one already chosen
   assert.equal(names.includes('Seen'), false);
   assert.equal(names.includes('Group'), true);
   assert.equal(names.includes('Layer'), true);
+});
+
+// The fiber read: what React made for a kit name, whatever became of its mark.
+
+/** Shown and clean, no mark landed. */
+const bare = (over: Parameters<typeof drawing>[0] = {}) =>
+  drawing({ shown: true, clean: true, tags: NO_MARKS, ...over });
+
+test('tagsOf: a tag no mark gave comes from the first host element React made; text only, or nothing in layout, gives none, and a mark wins', () => {
+  const names = ['HeadBand', 'Row', 'Stamp', 'Shade', 'Cell'];
+  const parts = names.map((name) => unit(name));
+  const trial = drawn(new Map(), firstRound(parts), (name) => {
+    if (name === 'HeadBand') return bare({ clean: false, rendered: { HeadBand: 'thead' } });
+    if (name === 'Row') return bare({ rendered: { Row: 'li' } });
+    if (name === 'Stamp') return bare({ rendered: { Stamp: '#text' } });
+    if (name === 'Shade') return bare({ rendered: { Shade: '' } });
+    return drawing({
+      shown: true,
+      clean: true,
+      tags: { Cell: 'td' },
+      drawn: ['Cell'],
+      rendered: { Cell: 'div' },
+    });
+  });
+  const tags = tagsOf(parts, trial);
+  assert.equal(tags.get('HeadBand'), 'thead');
+  assert.equal(tags.get('Row'), 'li');
+  assert.equal(tags.get('Stamp'), undefined);
+  assert.equal(tags.get('Shade'), undefined);
+  assert.equal(tags.get('Cell'), 'td');
+});
+
+test('a component that drops its mark and renders a table part is tried inside the component that draws its table', () => {
+  const table = [unit('Sheet'), unit('HeadBand')];
+  // The head band renders a `thead`, which React refuses outside a table, and passes no mark on.
+  const draw: Draw = (name, variant) => {
+    if (name === 'Sheet') {
+      return drawing({ shown: true, clean: true, tags: { Sheet: 'table' }, drawn: ['Sheet'] });
+    }
+    return variant.chain.includes('Sheet')
+      ? CLEAN
+      : bare({ clean: false, rendered: { HeadBand: 'thead' } });
+  };
+  const tried = triedOf(table, draw, 'HeadBand');
+  assert.equal(
+    tried.some((one) => one.chain.join() === 'Sheet'),
+    true,
+  );
+});
+
+test('lateUnmarked: an open component a shown, clean variant rendered something of is written unmarked: an element, text only; nothing in layout and a silent live region are not', () => {
+  const parts = [unit('Glyph'), unit('Stamp'), unit('Shade'), unit('Herald')];
+  const trial = drawn(new Map(), firstRound(parts), (name) => {
+    if (name === 'Glyph') return bare({ rendered: { Glyph: 'svg' } });
+    if (name === 'Stamp') return bare({ rendered: { Stamp: '#text' } });
+    if (name === 'Shade') return bare({ rendered: { Shade: '' } });
+    return bare({ rendered: { Herald: 'div' }, silent: ['Herald'] });
+  });
+  const late = lateUnmarked(parts, trial, new Set());
+  assert.deepEqual(late, ['Glyph', 'Stamp']);
+  const unmarked = new Set(late);
+  assert.deepEqual(openOf(parts, trial, unmarked), ['Shade', 'Herald']);
+  const chosen = chosenExamples(parts, trial, unmarked);
+  assert.equal(chosen.get('Glyph')?.code, '<Glyph>Glyph</Glyph>');
+  assert.equal(chosen.get('Stamp')?.code, '<Stamp>Stamp</Stamp>');
+});
+
+test('lateUnmarked: a component React never mounted is written unmarked when the words between its tags show and are written nowhere else', () => {
+  const parts = [
+    unit('Roster'),
+    unit('RosterEntry'),
+    unit('Pick'),
+    unit('PickOption'),
+    unit('Deck'),
+    unit('DeckCard'),
+  ];
+  // Each holder reads its children's props and draws them itself: React mounts none of them.
+  const start = new Map<string, Variant[]>([
+    [
+      'RosterEntry',
+      [
+        {
+          example: ex('<Roster><RosterEntry value="a">First entry</RosterEntry></Roster>', [
+            'Roster',
+            'RosterEntry',
+          ]),
+          chain: ['Roster'],
+        },
+      ],
+    ],
+    [
+      'PickOption',
+      [
+        {
+          example: ex('<Pick label="Pick option"><PickOption>Pick option</PickOption></Pick>', [
+            'Pick',
+            'PickOption',
+          ]),
+          chain: ['Pick'],
+        },
+      ],
+    ],
+    [
+      'DeckCard',
+      [
+        {
+          example: ex('<Deck><DeckCard>Deck card</DeckCard></Deck>', ['Deck', 'DeckCard']),
+          chain: ['Deck'],
+        },
+      ],
+    ],
+  ]);
+  const trial = drawn(new Map(), start, (name) => {
+    // The roster shows its entry's words; the pick shows words its own label writes too; the deck
+    // shows other words.
+    if (name === 'RosterEntry') {
+      return bare({ rendered: { Roster: 'ul' }, content: true, text: 'First entry' });
+    }
+    if (name === 'PickOption') {
+      return bare({ rendered: { Pick: 'div' }, content: true, text: 'Pick option' });
+    }
+    return bare({ rendered: { Deck: 'div' }, content: true, text: 'Shuffle' });
+  });
+  const late = lateUnmarked(parts, trial, new Set());
+  assert.deepEqual(late, ['RosterEntry']);
+  const open = openOf(parts, trial, new Set(late));
+  assert.equal(open.includes('RosterEntry'), false);
+  assert.equal(open.includes('PickOption'), true);
+  assert.equal(open.includes('DeckCard'), true);
+});
+
+// A holder gives its example: a chosen example where the component landed or was rendered.
+
+const NONE = { example: null, alone: null, opening: null, bare: null };
+const TRAY_WHOLE = ex('<Tray><TrayNote>Tray note</TrayNote></Tray>', ['Tray', 'TrayNote']);
+
+test('a component with no example of its own keeps a chosen example that rendered it; one that mounted it with nothing in layout gives none', () => {
+  const parts = [unit('MonthGrid'), unit('DayCell', NONE), unit('Mast'), unit('MastFlag', NONE)];
+  const trial = drawn(new Map(), firstRound(parts), (name) =>
+    name === 'MonthGrid'
+      ? drawing({
+          shown: true,
+          clean: true,
+          tags: { MonthGrid: 'table' },
+          drawn: ['MonthGrid'],
+          rendered: { MonthGrid: 'table', DayCell: 'td' },
+        })
+      : drawing({
+          shown: true,
+          clean: true,
+          tags: { Mast: 'div' },
+          drawn: ['Mast'],
+          rendered: { Mast: 'div', MastFlag: '' },
+        }),
+  );
+  const chosen = chosenExamples(parts, trial, new Set());
+  assert.equal(chosen.get('DayCell')?.code, '<MonthGrid>Month grid</MonthGrid>');
+  assert.equal(chosen.get('MastFlag'), null);
+  assert.deepEqual(openOf(parts, trial, new Set()), ['MastFlag']);
+});
+
+test('a component written in a chosen example, not in its chain, keeps that example where it landed', () => {
+  const parts = [unit('Tray', { parts: ['TrayNote'], example: TRAY_WHOLE }), unit('TrayNote')];
+  // The note throws alone; the tray's whole example lists it and draws it.
+  const trial = drawn(new Map(), firstRound(parts), (name) =>
+    name === 'Tray'
+      ? drawing({
+          shown: true,
+          clean: true,
+          tags: { Tray: 'div', TrayNote: 'p' },
+          drawn: ['Tray', 'TrayNote'],
+        })
+      : THREW,
+  );
+  const chosen = chosenExamples(parts, trial, new Set());
+  assert.equal(chosen.get('TrayNote')?.code, TRAY_WHOLE.code);
+  assert.deepEqual(openOf(parts, trial, new Set()), []);
 });
