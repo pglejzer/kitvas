@@ -198,7 +198,7 @@ test('a theme value from the additions carries the mark; a base theme and anothe
     link: choiceLink(DRAFT, shown),
     breakpoints: [768, 1280],
     options: themed,
-    added: { themes: ['sepia'], note },
+    added: { themes: ['sepia'], note, proposed: [], proposalNote: '' },
   }).text;
   const row = rowOf(text);
   assert.equal(count(row, 'class="k-added"'), 1);
@@ -206,4 +206,42 @@ test('a theme value from the additions carries the mark; a base theme and anothe
   const sepia = /data-value="sepia"[^>]*>Sepia<span class="k-added"/.exec(row);
   assert.ok(sepia !== null);
   assert.ok(!/data-value="light"[^>]*>Light<span/.test(row));
+});
+
+test('a theme with colour swaps carries the proposal note, a theme of tokens only the added one', () => {
+  const themed: DraftOption[] = [
+    {
+      id: 'theme',
+      label: 'Theme',
+      default: 'light',
+      values: [
+        { id: 'light', label: 'Light' },
+        { id: 'sepia', label: 'Sepia' },
+        { id: 'dusk', label: 'Dusk' },
+      ],
+    },
+  ];
+  const note = t('studio.edit.props.added', { source: 'the kit' });
+  const proposalNote = t('studio.edit.props.proposal', { source: 'the kit' });
+  const shown = { ...CHOICE };
+  const text = pills({
+    t,
+    choice: shown,
+    states: STATES,
+    link: choiceLink(DRAFT, shown),
+    breakpoints: [768, 1280],
+    options: themed,
+    added: { themes: ['sepia', 'dusk'], note, proposed: ['dusk'], proposalNote },
+  }).text;
+  const row = rowOf(text);
+  assert.equal(count(row, 'class="k-added"'), 2);
+  assert.ok(
+    new RegExp(
+      `data-value="dusk"[^>]*>Dusk<span[^>]*aria-label="${escapeHtml(proposalNote)}"`,
+    ).test(row),
+  );
+  assert.ok(
+    new RegExp(`data-value="sepia"[^>]*>Sepia<span[^>]*aria-label="${escapeHtml(note)}"`).test(row),
+  );
+  assert.ok(proposalNote.includes('the design system needs these changes'));
 });

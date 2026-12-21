@@ -15,7 +15,7 @@ Read by the `scout` agent before it looks anything up. Each rule has an id; repo
 
 ## What comes back
 
-- R-SCOUT-6: Words only. At most a short phrase is quoted. No text copied wholesale, no image saved, no logo or icon traced or described point by point. The scout never proposes a look, a colour, a font or a layout: the look comes from the kit. Asked how a page moves, it says in words what moves, what moves it and in what order.
+- R-SCOUT-6: Words only. At most a short phrase is quoted. No text copied wholesale, no image saved, no logo or icon traced or described point by point. The scout never proposes a look, a colour, a font or a layout: the look comes from the kit. Asked how a page is built, it says in words what leads, what stands beside it and how the sections differ, of that page only. Asked how a page moves, it says in words what moves, what moves it and in what order.
 - R-SCOUT-7: A budget of at most 6 searches and 8 pages for one call. Stop when the questions are answered.
 
 ## The note

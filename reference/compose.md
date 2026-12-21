@@ -1,11 +1,12 @@
 # Rules for makers
 
-Read by the `maker` agent before it writes a section. Each rule has an id; reports cite it. Options and a rework have their rules in parts beside this file (`compose-options.md`, `compose-rework.md`), read when your agent file says.
+Read by the `maker` agent before it writes a section. Each rule has an id; reports cite it.
 
 ## Before the code
 
-- R-COMPOSE-54: Before you write, settle in at most six short lines: what a person sees first and second; the columns and their order at 390 and at 1280 px; the one or two large things, everything else in the small and middle steps (`ui/many-large`); where the main action stands. What the layout says (`section.details`, `shared`) is decided: plan only what it leaves open. The first and second go into the reasons file (R-COMPOSE-46).
-- R-COMPOSE-57: Take the layout from the job: a list beside its open item, a main area with a supporting pane (about two thirds and one third), or a feed. A wider screen shows more of the same tools (a pane in place of a menu), never other tools. After the first and second comes a third; quiet the rest with weight and the `ink-mid` tone before size.
+- R-COMPOSE-54: Before you write, settle in at most six short lines: what a person sees first and second, taken from the Idea in the context's `brief` and from `shared`: the Lead has the most room, in the way the Idea's `Reference:` gives it, and no text of yours goes above its type step; the columns and their order at 390 and at 1280 px; the one or two large things, everything else in the small and middle steps (`ui/many-large`); where the main action stands. What the layout says (`section.details`, `shared`) is decided: plan only what it leaves open. The first and second go into the reasons file (R-COMPOSE-46).
+- R-COMPOSE-57: Build the section as its `Build:` line says; its columns come from there, never from a habit. A wider screen shows more of the same tools (a pane in place of a menu), never other tools. After the first and second comes a third; quiet the rest with weight and the `ink-mid` tone before size.
+- R-COMPOSE-65: Read the pictures you are given before you write. A component's `preview` shows how it looks. An entry of `patterns` (its `picture` and `measures`) is a card, row or panel the person kept: when your content is of that kind, take its build from it (the parts, their order, their sizes against each other), drawn with the kit, never the faults of its page. Of a page the Idea learns from take what has the most room, how many grounds there are, sizes against each other, how much a row holds and what marks a state, never words, logos, pictures or colours.
 
 ## Structure
 
@@ -72,8 +73,9 @@ Read by the `maker` agent before it writes a section. Each rule has an id; repor
 - R-COMPOSE-32: One primary action per section. Other actions use a secondary variant of the kit's button (`ux/one-primary`).
 - R-COMPOSE-33: An empty state says what goes there and gives one action. A loading state shows an indicator: a feedback component, or `aria-busy` or `role="status"`. An error state says what failed and gives a way on.
 - R-COMPOSE-35: A heading sits closer to its own content than to the block above it. Set the gap above a heading larger than the gap below it, with spacing tokens.
+- R-COMPOSE-64: No word stands alone on the last line: a heading that wraps gets `text-wrap: balance`, the text under it `text-wrap: pretty`.
 - R-COMPOSE-36: No card inside a card. Separate parts of a card with spacing or a divider (`ui/nested-frame`).
 - R-COMPOSE-37: Long text stays at about 80 characters per line or less: set a `max-width` from a `size` token (`ui/line-length`).
 - R-COMPOSE-38: Running text (a paragraph of three lines or more) is at least 14 px on phones, and no text is under 12 px. Take the step of the kit's font size scale that gives it, also when the kit's default step is smaller (a kit for dense screens has a default for labels and a larger step for paragraphs). Never shrink it for density.
 - R-COMPOSE-55: A button's label stays on one line at every width: shorten the label or stack the buttons, never shrink the text (`ui/wrapped-action`). On a page 1280 px wide or more a field is at most 640 px wide (`ui/stretched-field`).
-- R-COMPOSE-56: A framed box never starts or ends on the line where the ground changes: leave more than 8 px (`ui/frame-on-edge`). Things side by side in a row share one build and one height (`ui/row-same-anatomy`, `ui/card-sizes`). Text that appears after a press has its room at rest (`ux/late-content-room`).
+- R-COMPOSE-56: A framed box never starts or ends on the line where the ground changes: leave more than 8 px (`ui/frame-on-edge`). Cards of one kind side by side share one build (`ui/row-same-anatomy`); cards that hold different things may differ in width and build. Either way the cards of a row end on one line (`ui/card-sizes`). Text that appears after a press has its room at rest (`ux/late-content-room`).

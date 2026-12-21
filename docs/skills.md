@@ -87,16 +87,23 @@ Each extra value costs one more check pass, at two widths, so more options mean 
 
 When a screen could take several directions, compose asks: separate drafts, or one draft whose option `direction` switches between them. No answer means the option.
 
+### A page you like, and quick sketches
+
+In the same message compose asks for a page you like for how it is built, a link or a picture. It uses the page for its structure and the sizes of its parts against each other, never for its words or pictures. Pictures you keep in `.kitvas/references/<screen kind>/` (for example `.kitvas/references/landing/`) are used the same way for every screen of that kind, and the critic compares the page with them.
+
+For a new screen compose then draws two or three directions as a quick sketch and opens it in the studio at laptop width, one direction at a time, switched by the row of options above the page: only the first screen of each direction, with your words and the kit's components. Nothing is checked in a sketch. Compose says which direction it would take and why, and waits. You pick one, a mix, or none (then it draws other directions). The picked one becomes the page's idea in the brief, and compose builds the whole page in a new version; the sketch stays as version 1. The sketch is skipped when you said not to ask, when you described the composition yourself, for forms, sign-in, sign-up, checkout and settings, and for a next version.
+
 ### Layout and states
 
-Compose writes a layout for the screen with its kind (landing, form, sign-in, sign-up, checkout, dashboard, list, detail, article, settings or other) and its sections. Some checks run only for a kind, for example the field count for checkout and sign-up.
+Compose writes a layout for the screen with its kind (landing, form, sign-in, sign-up, checkout, dashboard, list, detail, article, settings or other) and its sections. Each section says how it is put together, and two neighbours are not built the same way unless their content is of one kind. Some checks run only for a kind, for example the field count for checkout and sign-up.
 
 A draft always has the state "With data". Other states are named so that checks know them: names starting with `empty`, `loading` or `error` get the checks of those states.
 
 ### When the kit lacks something
 
 - A component the project's kit does not export: compose lists the ones it could use and asks once. On yes it follows [more components](#more-components-for-a-kit). On no, or when it is not exported, it uses the nearest component and says so.
-- A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. A theme is not offered when the kit's components take their colours from the design system's own theme and that system has no such scheme.
+- Too few spacing steps, radii or shadows: kitvas measures the values the kit's own examples use (`kitvas kit scale`), compose shows you the ones it would add, and on your yes writes them into the additions. A kit styled with Tailwind classes is left alone. The learn skill asks the same at its end.
+- A theme or a token the kit lacks: compose asks once, all gaps in one question. For each you choose to add it to the kit as the project's addition, to use the nearest one, or to leave it out. Additions go to `.kitvas/additions/<kit>/`. When the kit's components take their colours from the design system's own theme and that system has no such scheme, a theme has a fourth answer: design it as a proposal. Compose reads the kit's colours with `kitvas kit colors`, picks a value for each from the system's palette, shows you the list, and on your yes writes the theme into the additions. A system that has such a scheme is used as it is.
 
 ### Web research
 
@@ -111,7 +118,7 @@ Compose sends one research helper, on Sonnet, before the brief. It asks one to f
 
 Compose builds the sections in parallel, builds the draft, and runs the checks (see [checks](checks.md)). It runs the deep check only when you ask, or when a version is handed over as final.
 
-Then it looks at the pictures of the page (the largest state first, both widths, tall pages in parts). It asks whether the screen is a product or a wireframe, and answers the manual guideline entries from what it sees.
+Then it looks at the pictures of the page (the largest state first, both widths, tall pages in parts). It writes down what is largest on the first screen, what a person could describe tomorrow without the logo, and which neighbouring sections are built alike, and holds the answers against the brief's idea. When they do not agree, it changes the layout and builds those sections again, once. It also answers the manual guideline entries from what it sees.
 
 ### Fix rounds
 
@@ -147,10 +154,12 @@ The critic is asked once for the whole flow, never for each screen.
 
 The critic judges a finished version as a first-time viewer would. It reads only the finished page (the pictures of every state at both widths and the brief), against kitvas's design rules, and writes `md/critic.md` for the version. It does not change the page.
 
-- At the end of a version compose or rework asks in one line whether to run it. The default is Sonnet at `high` effort. You may pick Sonnet at `xhigh`, or Opus or Fable at `low`, `medium`, `high`, `xhigh` or `max`, which costs more.
+- At the end of a version compose asks in one line whether to run it. The default is Sonnet at `high` effort. You may pick Sonnet at `xhigh`, or Opus or Fable at `low`, `medium`, `high`, `xhigh` or `max`, which costs more.
 - It is never offered when there are no pictures (the checks found no browser). If you ask for it anyway, you get the reason.
 - A decision under `Checks` about the critic ("always", "never", a model, an effort) answers for you.
-- Otherwise it is asked on the first version of a draft. Later it is asked only if you said yes earlier on this draft. A "no" keeps it quiet for the draft. It is never asked twice on one version. You can always ask for it on the latest version.
+- It answers three things first, from the pictures alone: what is largest, what you could describe tomorrow without the logo, and whether two sections are built the same way beside each other. When nothing is remembered, or it is not what the brief's idea names, the first note says so and the layout changes. It does not flag what the brief's idea, the original or your reference names. When you keep reference pictures for the screen's kind, it also says how close the page is to them.
+- In a rework the critic always runs and is not asked, on the model your session runs on. It also looks at the original's pictures and says whether the page is better, the same or worse than the original.
+- In compose it is asked on the first version of a draft. Later it is asked only if you said yes earlier on this draft. A "no" keeps it quiet for the draft. It is never asked twice on one version. You can always ask for it on the latest version.
 - If a source file is newer than the last check, the check runs first so the pictures are fresh.
 - A version with options is judged on the default values. You may ask for one critic per value of every option (each direction, each theme); the notes are `md/critic-<id>-<value>.md`.
 - The notes come back as a numbered list in your language, the recommended ones marked with the reason. Answer with numbers, "all" or "none". Nothing is fixed before you answer. Notes about a section go to the fixing helper; notes about the layout make a new version.
@@ -180,13 +189,25 @@ Rework looks for a kit first without changing anything. The active kit is used. 
 | Image | One or more PNG, JPEG or WebP files, at most 10 MB each and 200 images. Claude reads them; nothing is measured. Use this for a page behind a login. |
 | Figma link | Needs your own Figma MCP. It checks your access first, which costs nothing, and a frame costs about 2 read calls. It stops when fewer than 2 are left and never retries after a rate limit. kitvas holds no Figma key. Without the MCP, rework tells you how to add it and offers screenshots. |
 
-It copies the original's words and structure, never its fonts, images or logos as files.
+It copies the original's words and structure, never its fonts or logos as files. Its pictures it saves only if you say yes, and only from your own page.
+
+### The pictures
+
+For a URL, rework counts the pictures the page stands on (photos, product images, backgrounds; not icons). When you confirm the list of what must stay, it asks once more: may kitvas save them from your page into this draft, or will you put the files in yourself? A yes opens the page again at both widths under the same guard as the capture and saves PNG, JPEG, WebP, AVIF and GIF files of at most 5 MB each into the draft; it tells you which it could not save and why. SVG is never saved. A private address needs your yes again. A no makes each picture one plain empty box of its ratio, and the report says the page was judged without its pictures; a version with such boxes is not called final. You may keep your answer as a project decision.
 
 ### The list of what must stay
 
-Rework lists the things that must stay: the brand, the main call to action, every price, every form field, the links of the header. It shows the list in plain words, asks once "anything missing or not needed?" and waits. Your answer is written to `before/protected.json`. It is changed later only when you ask in words, never to make a check pass.
+Rework lists the things that must stay: the brand, the main call to action, every price, every form field, the links of the header. It shows the list in plain words, asks once "anything missing or not needed?" and waits. Your answer is written to `before/protected.json`. It is changed later only when you ask in words, never to make a check pass. An item the original shows at one width only (a search field with another label on a phone) is asked for at that width only. What kitvas cannot find on the original itself is listed apart, to keep by eye.
 
 As in compose, it asks whether several directions are separate drafts or an option `direction`.
+
+### What carries the original, by name
+
+The brief of a rework names, by name, what a person would remember of the original (its art, its mark, its product view). Each such thing gets a place in the new layout, like a protected item, and the critic says when nothing is remembered. The page keeps the original's theme: a dark page starts dark when the kit has a dark theme (a kit without it is a gap that rework asks about), and a light page starts light.
+
+### Modules as patterns
+
+For a URL, rework also finds the page's own modules at 1280 px: cards, panels and rows that repeat. It shows their pictures, names them, and asks in the same message as the list of what must stay which you want to keep. A kept module is saved as a pattern of your kit (`kitvas rework pattern <slug> <module> --name <name>`), and later pages built in that kit see it as the build of a card, never as the original's faults.
 
 ### The new layout
 
@@ -197,15 +218,17 @@ As in compose, it asks whether several directions are separate drafts or an opti
 
 ### The checks
 
-Two rules run only for rework. One finds a protected item that is missing (fixed by putting it back, never by editing the list); an item behind a closed menu or disclosure counts as there. The other finds a problem of the original that is still there; it is fixed until it appears less than it did on the original. One more finding, a page with no viewport setting, is reported only for the captured original: such a page lays out about 980 px wide on a phone.
+Two rules run only for rework, and only for broken output: how the page is composed is judged by the critic, not counted. One finds a protected item that is missing (fixed by putting it back, never by editing the list); an item behind a closed menu or disclosure counts as there. The other finds a problem of the original that is still there; it is fixed until it appears less than it did on the original. One more finding, a page with no viewport setting, is reported only for the captured original: such a page lays out about 980 px wide on a phone.
 
-Fix rounds work as in compose: two, then rework asks whether to run one more. The critic is offered at the end.
+Before the layout, rework looks at the original's pictures and names, for each section, the parts of the original it comes from. Each section's maker sees those parts, so good modules of the original stay as they are built. After the first build and check, each maker gets one more round with pictures of its own section next to the original's parts, and changes its composition where it looks worse. Fix rounds then work as in compose: two, then rework asks whether to run one more.
 
 In the studio the original is shown as version 0 in Compare, next to the version.
 
 ### The report
 
-For a URL: how many of the original's problems are gone and how many are left. For an image or a Figma frame it says nothing was measured on the original; no number is made up. It says every protected item is in the page only when that rule has no finding.
+It opens with the critic's verdict against the original, six lines, each better, same or worse: first screen, type hierarchy, spacing and density, module boundaries and grounds, pictures, brand. A worse goes back once to the makers of the sections it names, or to the layout when it is the order, and the critic judges again. What is still worse is told to you, and you decide on another round. With a decision "never" for the critic, the report says nobody compared the look.
+
+Then, for a URL: how many of the original's problems are gone and how many are left. For an image or a Figma frame it says nothing was measured on the original; no number is made up. It says every protected item is in the page only when that rule has no finding.
 
 ## /kitvas:craft
 
@@ -274,12 +297,9 @@ Learn never installs a package. When one is missing it gives you the install com
 
 ### What it asks
 
-With no source named, at most two questions in one message: the source and the kit id. For a package, a folder of components or code, it asks the scope too:
+With no source named, at most two questions in one message: the source and the kit id. For code in any technology it asks the scope too: the core, about 30 components (the default), or everything.
 
-- the core, about 30 components, a few minutes (the default);
-- everything the source exports.
-
-Components you name skip the scope question. If the kit id exists, learn asks for another id, or offers to add components to that kit.
+For a package or a folder of React components there is no scope: kitvas reads every component with no agent, and a large system takes up to five minutes. Components you name come first in the report. If the kit id exists, learn asks for another id, or offers to add components to that kit.
 
 ### The sources
 
@@ -297,15 +317,15 @@ For `code:`, before it starts learn tells you in your language that a copy may n
 
 ### More components for a kit
 
-For a kit already learned, ask for more components. Learn looks at what the kit has and what the package still offers, then learns up to 20 names in one go. For "everything" it splits the rest into groups of about 20 names (a family kept together), works at most 6 groups at once and the rest as a second wave, then merges the results. Issues in a part go back to the same helper for at most two rounds. A website kit is scanned again first. A compiled kit whose package changed is updated: what agents filled is kept, and the report says what changed and what was removed.
+For a package or a folder already learned, ask for more components and learn reads all of them again, the new ones too. Examples a helper wrote in an earlier learn are replaced, so it asks once first. A website kit is scanned again first. A compiled kit whose package changed is updated: what agents filled is kept, and the report says what changed and what was removed.
 
 ### Fix rounds and the end
 
-After the build, learn verifies the kit and fixes only what is reported: at most two rounds, three for a `code` kit, then one whole verify. It then asks whether to run one more round. If a render error names a missing environment variable, it names the variable and asks you to set it in `.env.local`.
+For a package or a folder, a helper then writes the base: tokens, themes, icons, fonts and what the project's root file leaves open. Learn says how many descriptions and props are still open and offers one more helper to fill them; it never starts one unasked. After the build, learn verifies the kit and fixes only what is reported, and a component kitvas wrote itself is named in the report as left, not edited: at most two rounds, three for a `code` kit, then one whole verify. It then asks whether to run one more round. If a render error names a missing environment variable, it names the variable and asks you to set it in `.env.local`.
 
 When the schema, imports and types passed, learn offers to make the kit the project's default (it writes `kit: <id>` to `decisions.md`) and opens the kit's page in the studio. If one of those three failed after two rounds, that offer is not made.
 
-The report gives the kit id and source, the component count and, for a package or folder, how many of the total are covered (it never says "complete" while some are open). It also lists what went to gaps, the themes found and any that could not be learned, each verify step by name, the look scores, and for a `code` kit each component's level. For a compiled kit it gives four counts, among them how many finished with no agent.
+The report gives the kit id and source, the component count and, for a package or folder, how many examples were drawn, which were not, and which components were skipped and why. It also lists what went to gaps, the themes found and any that could not be learned, each verify step by name, the look scores, and for a `code` kit each component's level. For a compiled kit it gives four counts, among them how many finished with no agent.
 
 ## /kitvas:kit
 

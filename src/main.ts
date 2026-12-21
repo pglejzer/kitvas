@@ -14,6 +14,8 @@ import {
   craftSvgs,
   cropKit,
   drawExamples,
+  kitColors,
+  kitScale,
   LAYER_SVG_MAX,
   makePreviews,
   measureLayers,
@@ -23,7 +25,10 @@ import {
   roughSheet,
   SHARED_BROWSER_ENV,
   type StartReworkInput,
+  savePattern,
+  savePictures,
   scanKit,
+  shootReferences,
   startCraft,
   startRework,
   type VerifyProgress,
@@ -75,7 +80,12 @@ import { createNodeBuildFs } from './render/adapters/node-build-fs.ts';
 import { createSassPipeline, type SassPipeline } from './render/adapters/sass-pipeline.ts';
 import { scssLookup } from './render/adapters/scss-plugin.ts';
 import { createTailwindCss } from './render/adapters/tailwind-css.ts';
-import { buildDraft, createProjectStyles, RUNTIME_FILES } from './render/index.ts';
+import {
+  buildDraft,
+  createProjectStyles,
+  RUNTIME_FILES,
+  type SessionBundler,
+} from './render/index.ts';
 import {
   defaultDepRoots,
   PLUGIN_ROOT,
@@ -114,7 +124,8 @@ export function main(argv: string[]): Promise<number> {
     draftsAt: (dir: string) => createFsDraftStore(join(workspaceDir(dir), 'drafts')),
     projectFiles: createProjectFiles,
   };
-  const render = (): RenderTools & { styles: SassPipeline } => {
+  const runtimeFiles = [jsxRuntime, ...RUNTIME_FILES];
+  const render = (): RenderTools & { styles: SassPipeline; bundler: SessionBundler } => {
     const roots = defaultDepRoots();
     const styles = createSassPipeline({ roots });
     const fs = createNodeBuildFs();
@@ -125,7 +136,7 @@ export function main(argv: string[]): Promise<number> {
       utility: createTailwindCss(),
       kitWriter,
       kitGate: (kit) => refuseFailedKit((path) => fs.readText(path), kit),
-      runtimeFiles: [jsxRuntime, ...RUNTIME_FILES],
+      runtimeFiles,
     };
   };
   const dataDir = resolveDataDir({ env: process.env.KITVAS_DATA_DIR, home: homedir() });
@@ -189,18 +200,24 @@ export function main(argv: string[]): Promise<number> {
         only,
       ),
     );
+  // What every command that opens the examples of a kit needs.
+  const drawDeps = (tools: ReturnType<typeof render>) => ({
+    kits,
+    kitWriter,
+    render: tools,
+    browser: browser(),
+    pages,
+  });
   // The trial of `kit compile`: the examples of a kit read from types, drawn in its catalog round
   // after round in one session; its build tools live until the session closes.
   const draw = async (project: string, id: string) => {
     const tools = render();
-    const session = await drawExamples(
-      { kits, kitWriter, render: tools, browser: browser(), pages },
-      project,
-      id,
-    ).catch(async (error: unknown) => {
-      await disposeRenderTools(tools);
-      throw error;
-    });
+    const session = await drawExamples(drawDeps(tools), project, id).catch(
+      async (error: unknown) => {
+        await disposeRenderTools(tools);
+        throw error;
+      },
+    );
     if (session === undefined) {
       await disposeRenderTools(tools);
       return undefined;
@@ -227,6 +244,14 @@ export function main(argv: string[]): Promise<number> {
     withTools((tools) =>
       makePreviews({ kits, kitWriter, render: tools, browser: browser() }, id, project),
     );
+  // `kit scale`: the values of a kit's drawn examples, counted in the check's browser.
+  const scale = (project: string, id: string, draft: string | undefined, t: Translate) =>
+    withTools((tools) =>
+      kitScale({ ...drawDeps(tools), drafts: drafts.draftsAt(project), t }, project, id, draft),
+    );
+  // `kit colors`: the colours of a kit's own styles, and a theme judged on its examples.
+  const colors = (project: string, id: string, theme: string | undefined, t: Translate) =>
+    withTools((tools) => kitColors({ ...drawDeps(tools), t }, id, project, theme));
   // The package of a compiled kit, started in one offline page of the check's browser (ADR 0119).
   const starter = (name: string) => join(PLUGIN_ROOT, 'client', 'starters', `${name}.ts`);
   const makeDir = (path: string) => mkdirSync(path, { recursive: true });
@@ -260,8 +285,6 @@ export function main(argv: string[]): Promise<number> {
     now: () => new Date(),
     t,
   });
-  const craftStart = (project: string, input: Parameters<typeof startCraft>[1], t: Translate) =>
-    startCraft(startDeps(project, t), input);
   const craftRough = (project: string, slug: string, t: Translate) =>
     roughSheet({ drafts: drafts.draftsAt(project), browser: browser(), t }, slug);
   // `craft export` draws the picked icon or logo from its built board.
@@ -332,12 +355,7 @@ export function main(argv: string[]): Promise<number> {
         buildMemory,
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
         previews: {
-          read: (kitId) =>
-            readPreviews(
-              { kits: projectKits, fs: warm.fs, runtimeFiles: warm.runtimeFiles },
-              kitId,
-              project,
-            ),
+          read: (kitId) => readPreviews({ kits: projectKits, ...warm }, kitId, project),
         },
         doctor: () => doctorReport(doctorDeps, { cwd: project, home: homedir(), t }),
         // Read on each kit page: the project's files may change while the studio runs.
@@ -353,16 +371,9 @@ export function main(argv: string[]): Promise<number> {
         live: {
           watch: fsWatchPort(join(workspaceDir(project), 'drafts')),
           build: async (slug) => {
-            const report = await buildDraft(
-              { drafts: projectDrafts, kits: projectKits, ...warm },
-              slug,
-            );
-            return {
-              ok: report.built,
-              version: report.version,
-              cached: report.cached,
-              script: report.script,
-            };
+            const deps = { drafts: projectDrafts, kits: projectKits, ...warm };
+            const { built, version, cached, script } = await buildDraft(deps, slug);
+            return { ok: built, version, cached, script };
           },
           dispose: () => disposeRenderTools(warm),
         },
@@ -393,24 +404,35 @@ export function main(argv: string[]): Promise<number> {
       scan,
       crop,
       previews,
+      scale,
+      colors,
       compiler: createKitCompiler(),
       reference,
       root: createRootReader({ roots: defaultDepRoots() }),
       draw,
     }),
-    createDraftCommand({ ...drafts, studio: { lifecycle: studio.lifecycle } }),
+    createDraftCommand({
+      ...drafts,
+      studio: { lifecycle: studio.lifecycle },
+      reference: (project, input, t) => shootReferences(startDeps(project, t), input),
+    }),
     createCraftCommand({
       ...drafts,
       kitWriter,
-      start: craftStart,
+      start: (project, input, t) => startCraft(startDeps(project, t), input),
       rough: craftRough,
       svgs: craftSvg,
     }),
-    createReworkCommand({ ...drafts, start: reworkStart }),
+    createReworkCommand({
+      ...drafts,
+      start: reworkStart,
+      images: (project, input, t) => savePictures(startDeps(project, t), input),
+      pattern: (input, t) => savePattern(startDeps(input.project, t), input),
+    }),
     createLayoutCommand(drafts),
     createLinkCommand(drafts),
     createFlowCommand(drafts),
-    createContextCommand(drafts),
+    createContextCommand({ ...drafts, catalog: { fs: createNodeBuildFs(), runtimeFiles } }),
     createMapCommand(drafts),
     createBuildCommand({ ...drafts, render }),
     createCheckCommand({

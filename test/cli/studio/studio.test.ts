@@ -130,6 +130,28 @@ test('draft new and draft version mark the version a skill writes; kitvas studio
   assert.equal(writing(), undefined);
 });
 
+test('--width puts the width on the draft page the link opens and on draftUrl', async () => {
+  const h = harness(fakeLifecycle().deps);
+  await h.run('draft', 'new', 'shop', '--title', 'Shop');
+  assert.equal(await h.run('studio', 'shop', '--width', '1280', '--json'), 0);
+  assert.equal(h.data().draftUrl, `${STUDIO}/drafts/shop?width=1280`);
+  assert.equal(h.data().openUrl, `${STUDIO}/open?code=c0de&to=%2Fdrafts%2Fshop%3Fwidth%3D1280`);
+  assert.equal(
+    h.data().fallbackUrl,
+    'http://localhost:7001/open?code=c0de&to=%2Fdrafts%2Fshop%3Fwidth%3D1280',
+  );
+});
+
+test('--width takes a preset only, and only with a draft', async () => {
+  const h = harness(fakeLifecycle().deps);
+  await h.run('draft', 'new', 'shop', '--title', 'Shop');
+  assert.equal(await h.run('studio', 'shop', '--width', '1000'), 2);
+  assert.equal(await h.run('studio', 'shop', '--width', 'wide'), 2);
+  assert.equal(await h.run('studio', '--width', '1280'), 2);
+  assert.equal(await h.run('studio', 'shop', '--json'), 0);
+  assert.equal(h.data().draftUrl, `${STUDIO}/drafts/shop`);
+});
+
 test("with --kit the link opens that kit's page", async () => {
   const h = harness(fakeLifecycle().deps);
   assert.equal(await h.run('studio', '--kit', 'acme', '--json'), 0);

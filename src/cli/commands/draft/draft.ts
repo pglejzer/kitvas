@@ -1,6 +1,7 @@
 // `kitvas draft …`: create a draft, list drafts, show one, start its next version, delete one into
 // the trash and bring it back or remove it for good (ADR 0064).
 
+import type { ReferenceInput, ReferenceResult } from '../../../checks/index.ts';
 import {
   addVersion,
   createDraft,
@@ -26,6 +27,8 @@ export type DraftDeps = {
   kits: KitStore;
   /** Where a running studio is reached; `delete`, `restore` and `purge` use it when one runs. */
   studio?: TrashStudio | undefined;
+  /** `reference`: the checks module's shootReferences, with its browser and address lookup. */
+  reference?(project: string, input: ReferenceInput, t: Translate): Promise<ReferenceResult>;
 };
 
 export type DraftView =
@@ -36,7 +39,8 @@ export type DraftView =
   | { view: 'delete'; deleted: DeletedDraft; path: string; restore: string }
   | { view: 'restore'; restored: DeletedDraft }
   | { view: 'deleted'; drafts: DeletedDraft[] }
-  | { view: 'purge'; purged: DeletedDraft[] };
+  | { view: 'purge'; purged: DeletedDraft[] }
+  | ({ view: 'reference' } & ReferenceResult);
 
 /** The command that brings a deleted draft back. */
 const restoreCommand = (slug: string): string => `kitvas draft restore ${slug}`;
@@ -104,6 +108,14 @@ function renderView(data: DraftView, t: Translate): string {
         t('drafts.purge.done', { count: data.purged.length }),
         ...columns(data.purged.map((item) => deletedRow(item, t))),
       ].join('\n');
+    case 'reference':
+      return data.pages
+        .map((page) =>
+          page.state === 'shot'
+            ? t('drafts.reference.shot', { url: page.url, path: page.path })
+            : t('drafts.reference.skipped', { url: page.url, message: page.message }),
+        )
+        .join('\n');
   }
 }
 
@@ -165,6 +177,15 @@ export function createDraftCommand(deps: DraftDeps): Command {
                 ? await purgeAllIn(deps.studio, ctx.cwd, drafts)
                 : await purgeIn(deps.studio, ctx.cwd, drafts, slug),
           };
+        }
+        case 'reference': {
+          const slug = slugAt(ctx, 1);
+          if (ctx.flags.url.length === 0) {
+            throw new KitvasError('USAGE', { detail: ctx.t('drafts.usage.reference') });
+          }
+          if (!deps.reference) throw new KitvasError('BROWSER_MISSING');
+          const input = { slug, urls: ctx.flags.url, allowPrivate: ctx.flags.allowPrivate };
+          return { view: 'reference', ...(await deps.reference(ctx.cwd, input, ctx.t)) };
         }
         default:
           throw new KitvasError('USAGE', { detail: ctx.t('drafts.usage.unknown', { name: sub }) });

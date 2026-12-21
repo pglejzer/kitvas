@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
@@ -11,9 +11,14 @@ import {
 import { createFsDraftStore } from '../../../src/drafts/adapters/fs-draft-store.ts';
 import { createDraft } from '../../../src/drafts/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
-import { initWorkspace, PLUGIN_ROOT, workspaceDir } from '../../../src/shared/index.ts';
+import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
+import { currentCatalogKey } from '../../../src/render/index.ts';
+import { catalogDir, initWorkspace, PLUGIN_ROOT, workspaceDir } from '../../../src/shared/index.ts';
 import { GOOD_LAYOUT, NOW, TINY } from '../../helpers/draft/drafts.ts';
+import { CARD_MODULE } from '../../helpers/draft/module.ts';
+import { JSX_RUNTIME } from '../../helpers/draft/render.ts';
 import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
+import { previewsStamp } from '../../helpers/kit/previews.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
 function harness(options: { workspace?: boolean } = {}) {
@@ -34,6 +39,7 @@ function harness(options: { workspace?: boolean } = {}) {
     draftsAt: (cwd: string) => createFsDraftStore(join(workspaceDir(cwd), 'drafts')),
     projectFiles: () => ({ readBytes: () => undefined, packageVersion: () => undefined }),
     kits: createFolderKitStore(FIXTURE_KITS),
+    catalog: { fs: createNodeBuildFs(), runtimeFiles: [JSX_RUNTIME] },
   };
   const commands = [
     createDraftCommand(deps),
@@ -46,7 +52,7 @@ function harness(options: { workspace?: boolean } = {}) {
   const error = (): { code: string; message: string } =>
     (JSON.parse(err.at(-1) ?? '') as { error: { code: string; message: string } }).error;
   const draftDir = (slug: string) => join(io.cwd, '.kitvas', 'drafts', slug);
-  return { out, err, io, run, data, error, draftDir };
+  return { out, err, io, deps, run, data, error, draftDir };
 }
 
 /** The fields of `draft new` and `draft show` answers that these tests read. */
@@ -152,6 +158,48 @@ test('context returns one section; a missing --section or section is an error', 
   assert.equal(await h.run('context', 'shop', '--json'), 2);
   assert.equal(await h.run('context', 'shop', '--section', 'footer', '--json'), 12);
   assert.equal(h.error().code, 'SECTION_NOT_FOUND');
+});
+
+test('context lists the patterns of the project and the fresh previews of the kit', async () => {
+  const h = harness();
+  await h.run('draft', 'new', 'shop');
+  writeFileSync(join(h.draftDir('shop'), 'v1', 'md', 'layout.md'), GOOD_LAYOUT);
+  type Given = { kit: { components: { preview?: string }[] }; patterns?: unknown };
+  const context = async (): Promise<Given> => {
+    assert.equal(await h.run('context', 'shop', '--section', 'hero', '--json'), 0);
+    return h.data<Given>();
+  };
+  const bare = await context();
+  assert.equal(bare.patterns, undefined);
+  assert.equal(bare.kit.components[0]?.preview, undefined);
+
+  const patterns = join(h.io.cwd, '.kitvas', 'additions', 'tiny', 'patterns');
+  mkdirSync(patterns, { recursive: true });
+  const { kind, measures } = CARD_MODULE;
+  const from = { slug: 'old', url: null };
+  writeFileSync(
+    join(patterns, 'card.json'),
+    JSON.stringify({ name: 'card', kind, measures, from }),
+  );
+  const picture = join(patterns, 'card.png');
+  writeFileSync(picture, 'png');
+
+  const dir = catalogDir(h.io.cwd, 'tiny');
+  const key = currentCatalogKey({ kits: h.deps.kits, ...h.deps.catalog }, 'tiny', dir);
+  const stamp = previewsStamp(key, { kit: 'tiny', icons: null });
+  const preview = join(dir, 'previews', stamp.folder, 'component-0.png');
+  mkdirSync(join(dir, 'previews', stamp.folder), { recursive: true });
+  writeFileSync(preview, 'png');
+  const stampFile = join(dir, 'previews', 'previews.json');
+  writeFileSync(stampFile, JSON.stringify(stamp));
+
+  const given = await context();
+  assert.deepEqual(given.patterns, [{ name: 'card', kind, picture, measures }]);
+  assert.equal(given.kit.components[0]?.preview, preview);
+
+  // Previews of an earlier state of the kit are not shown to a maker.
+  writeFileSync(stampFile, JSON.stringify({ ...stamp, catalog: 'b'.repeat(64) }));
+  assert.equal((await context()).kit.components[0]?.preview, undefined);
 });
 
 test('context --save writes the file and answers its path', async () => {

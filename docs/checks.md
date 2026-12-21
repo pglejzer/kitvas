@@ -148,7 +148,7 @@ All `review` unless noted.
 | `ui/stray-edge` | review | A block a few pixels off its column's left edge looks like a mistake. |
 | `ui/card-sizes` | review | Cards in one row have the same height (within 8 px). |
 | `ui/orphan-card` | review | Avoid a card grid whose last row holds a single card. |
-| `ui/nested-frame` | review | Do not put a card inside a card. |
+| `ui/nested-frame` | review | Do not put a card inside a card. A frame that holds only a picture (an image, a background picture, `svg`, video, canvas), the frame of a control, and a small mark such as an avatar or a chip are not cards. |
 | `ui/triple-frame` | review | Mark a box with one cue, not a border, a shadow and a fill together. |
 | `ui/shadow-count` | review | At most four different shadows on a page. |
 | `ui/sticky-chrome` | review | Fixed and sticky bars take no more than a fifth of the screen height. |
@@ -243,8 +243,10 @@ A rework draft adds two rules:
 
 | Rule | Severity | What it asks for |
 | --- | --- | --- |
-| `ux/protected` | fix | An item you asked to keep is missing. An item that shows once you open a menu or a disclosure counts as on the page. Put it back, or take it off the protected list. |
+| `ux/protected` | fix | An item you asked to keep is missing. An item that shows once you open a menu or a disclosure counts as on the page. An item that names widths is asked for at those widths only. Put it back, or take it off the protected list. |
 | `ux/before-problems` | review | A problem of the original is not gone. The hint says how many times it was on the original and is on the version. |
+
+The score counts broken output only: text that is cut, overflows or cannot be read, pictures that are distorted, targets too small, names. A rule about taste in arrangement (frames in frames, centred text, the number of sizes, hues or shadows, card sizes, section edges and the like) is marked `composition` in the book. It counts neither as fixed nor as left, `ux/before-problems` does not ask about it, and "Problems in the original" does not count it. `problems.json` still holds every finding, so a draft made before is scored the same when it is computed again.
 
 ### Options and locks
 

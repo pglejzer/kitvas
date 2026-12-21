@@ -126,9 +126,14 @@ test('index.scss uses every section sheet', () => {
 test('the scaffolds carry the title; a fresh layout has no sections yet', () => {
   assert.match(briefTemplate('Rent a bike'), /^# Brief: Rent a bike\n/);
   assert.match(briefTemplate('Rent a bike'), /^## Goal$/m);
-  assert.match(briefTemplate('Rent a bike'), /^## Controls$/m);
+  // The Idea has its five lines and stands before the controls, which follow from it.
+  assert.match(
+    briefTemplate('Rent a bike'),
+    /^## Idea\n\nLead: [^#]*\nForm: [^#]*\nRemembered: [^#]*\nPictures: [^#]*\nReference: [^#]*\n\n## Controls$/m,
+  );
   const layout = parseLayout(layoutTemplate('Rent a bike'));
   assert.equal(layout.title, 'Rent a bike');
+  assert.match(layoutTemplate('Rent a bike'), /^Build: /m);
   assert.match(layoutTemplate('Rent a bike'), /^## shared$/m);
   assert.equal(layout.shared, '');
   assert.deepEqual(

@@ -2,6 +2,10 @@
 
 The studio is kitvas's local web app: your drafts, their checks, your kits and a player, in the browser. Run `kitvas studio --open` in your project to open it. Editing a draft by hand is in [The studio editor](editor.md); this page is everything around it.
 
+![The studio's start page with the drafts of the project](readme/start.png)
+
+![Version 1 and version 2 of the dashboard side by side, with the one change marked on the page and counted](readme/versions.png)
+
 ## Opening the studio
 
 | Command | What it does |

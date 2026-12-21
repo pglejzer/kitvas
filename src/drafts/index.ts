@@ -29,6 +29,7 @@ export * from './domain/board.ts';
 export * from './domain/craft-entry.ts';
 export * from './domain/draft.ts';
 export * from './domain/entry.ts';
+export * from './domain/images.ts';
 export * from './domain/layout.ts';
 export * from './domain/layout-edit.ts';
 export * from './domain/links.ts';

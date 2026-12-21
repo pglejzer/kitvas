@@ -102,6 +102,9 @@ function harness(
         state: 'surveyed' as const,
         facts: page([]),
         inventory: [],
+        pictures: [],
+        counts: { spacing: [], radii: [], shadows: [] },
+        modules: [],
         viewportMeta: true,
       };
       if (report.state === 'surveyed') {

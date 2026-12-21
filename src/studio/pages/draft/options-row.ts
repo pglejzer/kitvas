@@ -24,7 +24,13 @@ export type OptionsInput = {
   /** The link to this view with these values that differ (`draft-stage.ts` adds the width). */
   hrefFor: (differ: OptionChoice) => string;
   /** The kit's themes that come from the project's additions, and the mark's text (`added-mark.ts`). */
-  added?: { themes: readonly string[]; note: string };
+  added?: {
+    themes: readonly string[];
+    note: string;
+    /** The added themes that carry colour swaps, and their note (a proposal for the design system). */
+    proposed: readonly string[];
+    proposalNote: string;
+  };
 };
 
 /** The value an option shows now. */
@@ -69,7 +75,9 @@ function axis(input: OptionsInput, option: DraftOption): Html {
     const pressed = value.id === shown ? 'true' : 'false';
     const marked =
       option.id === THEME_OPTION && input.added?.themes.includes(value.id) === true
-        ? addedMark(input.added.note)
+        ? addedMark(
+            input.added.proposed.includes(value.id) ? input.added.proposalNote : input.added.note,
+          )
         : '';
     return html`<a class="k-btn opt-value" href="${href}" data-value="${value.id}" aria-pressed="${pressed}">${value.label}${marked}</a>`;
   });

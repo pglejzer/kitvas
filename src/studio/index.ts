@@ -10,3 +10,4 @@ export * from './run/lifecycle.ts';
 export * from './run/state-file.ts';
 export { fallbackStudioUrl, STUDIO_HOST, studioUrl } from './security/host-names.ts';
 export * from './server/start-studio.ts';
+export { WIDTHS } from './views/widths.ts';
