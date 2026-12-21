@@ -10,14 +10,20 @@ export { keptInPlace } from './domain/back/in-place.ts';
 export * from './domain/back/measured.ts';
 export type * from './domain/described.ts';
 // The trial of the examples the catalog draws.
+export { familyOf } from './domain/front/react/family.ts';
+export { PROVIDER_NAME } from './domain/front/react/providers.ts';
 export type { Drawing, Trial, Tried, Variant } from './domain/front/react/trial.ts';
 export {
   chosenExamples,
   firstRound,
   inChain,
+  landed,
+  lateUnmarked,
   nextRound,
+  openOf,
   PROVIDER_SAMPLE,
   providerSample,
+  unmarkedCandidates,
 } from './domain/front/react/trial.ts';
 export * from './domain/ir.ts';
 export type * from './ports/source.ts';

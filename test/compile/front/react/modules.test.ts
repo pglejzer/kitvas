@@ -65,6 +65,60 @@ test('npm: with no types, an exports map wins over the module field', () => {
   assert.deepEqual(reactModules(source, 'npm'), ['fixture-ui']);
 });
 
+test('npm: a key that is the require target of another key is its CommonJS twin and is not read', () => {
+  const typed = (extra: Record<string, unknown>) => ({ types: './t.d.ts', ...extra });
+  const folders = npm({
+    dependencies: { react: '^19.0.0' },
+    exports: {
+      './lib/a': typed({ import: './lib/a.js', require: './cjs/a.js' }),
+      './cjs/a': typed({ require: './cjs/a.js' }),
+    },
+  });
+  assert.deepEqual(reactModules(folders, 'npm'), ['fixture-ui', 'fixture-ui/lib/a']);
+  const extensions = npm({
+    dependencies: { react: '^19.0.0' },
+    exports: {
+      './esm/b': typed({ import: './esm/b.mjs', require: './dist/b.cjs' }),
+      './dist/b': typed({ require: './dist/b.cjs' }),
+      './dist/c': typed({ require: './dist/c.cjs' }),
+    },
+  });
+  assert.deepEqual(reactModules(extensions, 'npm'), [
+    'fixture-ui',
+    'fixture-ui/esm/b',
+    'fixture-ui/dist/c',
+  ]);
+});
+
+test('npm: a CommonJS-only key whose require is its own file is still read', () => {
+  const source = npm({
+    dependencies: { react: '^19.0.0' },
+    exports: { './x': { types: './x.d.ts', require: './x.js' } },
+  });
+  assert.deepEqual(reactModules(source, 'npm'), ['fixture-ui', 'fixture-ui/x']);
+});
+
+test('rootStyles: a top-level style sheet is read when the package has no exports map', () => {
+  const source = npm({ style: 'lib/css/x.css' });
+  assert.deepEqual(rootStyles(source), ['fixture-ui/lib/css/x.css']);
+});
+
+test('rootStyles: a top-level style sheet is read when exports covers it with a wildcard', () => {
+  const source = npm({ exports: { './*': './*' }, style: './styles.css' });
+  assert.deepEqual(rootStyles(source), ['fixture-ui/styles.css']);
+});
+
+test('rootStyles: a top-level style sheet is read when an exports key names it', () => {
+  const source = npm({ exports: { './dist/x.css': './dist/x.css' }, style: 'dist/x.css' });
+  assert.deepEqual(rootStyles(source), ['fixture-ui/dist/x.css']);
+});
+
+test('rootStyles: a style an exports map does not cover, a style that is no css and scripts.style are not read', () => {
+  assert.deepEqual(rootStyles(npm({ exports: { '.': './index.js' }, style: './dist/x.css' })), []);
+  assert.deepEqual(rootStyles(npm({ style: 'lib/x.scss' })), []);
+  assert.deepEqual(rootStyles(npm({ scripts: { style: 'lib/x.css' } })), []);
+});
+
 test('rootStyles: the first root-level css key of exports, else none', () => {
   const source = npm({
     exports: {

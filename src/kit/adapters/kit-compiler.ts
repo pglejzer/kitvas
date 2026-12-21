@@ -49,11 +49,7 @@ function folderSource(dir: string, name: string, version: string): PackageSource
       const at = inside(folder);
       if (at === undefined) return [];
       try {
-        const entries = readdirSync(at, { withFileTypes: true });
-        return entries
-          .filter((entry) => entry.isFile())
-          .map((entry) => entry.name)
-          .sort();
+        return readdirSync(at).sort();
       } catch {
         return [];
       }
@@ -168,16 +164,18 @@ export function createKitCompiler(): KitCompiler {
       if (compiled === undefined) return undefined;
       return { ...dropFailed(compiled, await brokenViews(compiled)), dir: main.dir };
     },
-    async describe(project, source, resolve) {
+    async describe(project, source, resolve, neighbours) {
       const read = createTypeReader({ roots: defaultDepRoots() })(project, resolve);
       if (source.type === 'repo') {
         const folder = folderSource(join(project, source.path), source.path, '0.0.0');
-        return describeSource({ source: folder, kind: 'repo', read });
+        return describeSource({ source: folder, kind: 'repo', read, neighbours: [] });
       }
-      const main = installed(project, createProjectFiles(project), source.package);
+      const files = createProjectFiles(project);
+      const main = installed(project, files, source.package);
       if (main === undefined)
         throw new KitvasError('KIT_PACKAGE_MISSING', { name: source.package });
-      return describeSource({ source: main.source, kind: 'npm', read });
+      const beside = neighbours.flatMap((name) => installed(project, files, name)?.source ?? []);
+      return describeSource({ source: main.source, kind: 'npm', read, neighbours: beside });
     },
   };
 }

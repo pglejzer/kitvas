@@ -23,8 +23,25 @@ export function nameParent(name: string, names: readonly string[]): string | und
   );
 }
 
-/** The parents of `name`, outermost first, after the outermost one's `<R>Provider` when it exists (`name`'s own when it has no parent). */
+/** The family of `name`: its outermost parent, or itself when it has none. */
+export function familyOf(name: string, names: readonly string[]): string {
+  return nameChain(name, names).find((one) => !one.endsWith('Provider')) ?? name;
+}
+
+/** `name` in the plural when that is a kit name too: the list its part stands in. */
+export function pluralTwin(name: string, names: readonly string[]): string | undefined {
+  const twin = `${name}s`;
+  return names.includes(twin) ? twin : undefined;
+}
+
+/**
+ * The parents of `name`, outermost first, after the outermost one's `<R>Provider` when it exists
+ * (`name`'s own when it has no parent). A `<P>Root` whose `P` is a kit name stands at `P`'s level:
+ * `P`'s chain, without `P`.
+ */
 export function nameChain(name: string, names: readonly string[]): string[] {
+  const base = name.endsWith('Root') ? name.slice(0, -'Root'.length) : '';
+  if (base !== '' && names.includes(base)) return nameChain(base, names);
   const chain: string[] = [];
   for (
     let parent = nameParent(name, names);

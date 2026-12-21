@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { nameChain, nameParent } from '../../../../src/compile/domain/front/react/family.ts';
+import {
+  nameChain,
+  nameParent,
+  pluralTwin,
+} from '../../../../src/compile/domain/front/react/family.ts';
 
 const NAMES = [
   'Sheet',
@@ -41,6 +45,25 @@ test("nameChain: the parents outermost first, with the outermost one's provider 
 test("nameChain: a family's root is wrapped in its own provider when it exists", () => {
   assert.deepEqual(nameChain('FoldRoot', NAMES), ['FoldRootProvider']);
   assert.deepEqual(nameChain('Sheet', NAMES), []);
+});
+
+test('pluralTwin: the plural of a kit name that is a kit name, never for a plural, never in nameParent', () => {
+  assert.equal(pluralTwin('Sheet', NAMES), 'Sheets');
+  assert.equal(pluralTwin('Sheets', NAMES), undefined);
+  assert.equal(pluralTwin('FoldItem', NAMES), undefined);
+  assert.equal(nameParent('Sheets', NAMES), undefined);
+});
+
+test('nameChain: a <P>Root stands at the level of P, without P', () => {
+  const names = ['Road', 'RoadItem', 'RoadItemRoot'];
+  assert.deepEqual(nameChain('RoadItemRoot', names), nameChain('RoadItem', names));
+  assert.deepEqual(nameChain('RoadItemRoot', names), ['Road']);
+});
+
+test('nameChain: a <P>Root with no P in the kit keeps its chain', () => {
+  const names = ['FoldRoot', 'FoldItem'];
+  assert.deepEqual(nameChain('FoldRoot', names), []);
+  assert.deepEqual(nameChain('FoldItem', names), ['FoldRoot']);
 });
 
 test('nameChain: a provider goes first only when it exists', () => {

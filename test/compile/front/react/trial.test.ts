@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type {
-  DescribedComponent,
-  DescribedExample,
-  DescribedProvider,
-} from '../../../../src/compile/domain/described.ts';
+import type { DescribedProvider } from '../../../../src/compile/domain/described.ts';
 import { describeReact } from '../../../../src/compile/domain/front/react/describe.ts';
-import type { Drawing, Trial, Variant } from '../../../../src/compile/domain/front/react/trial.ts';
+import type { Trial } from '../../../../src/compile/domain/front/react/trial.ts';
 import {
   chosenExamples,
   firstRound,
@@ -15,93 +11,21 @@ import {
   PROVIDER_SAMPLE,
   providerSample,
 } from '../../../../src/compile/domain/front/react/trial.ts';
-import { inWords } from '../../../../src/compile/domain/front/react/words.ts';
 import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/react-facts.ts';
-
-const ex = (code: string, imports: string[], title = 'Default'): DescribedExample => ({
-  title,
-  code,
-  imports,
-});
-
-/** A component with its words inside, an opening and a bare form; `over` changes any field. */
-function unit(name: string, over: Partial<DescribedComponent> = {}): DescribedComponent {
-  const alone = ex(`<${name}>${inWords(name)}</${name}>`, [name]);
-  return {
-    name,
-    import: { from: 'shapes-kit', name },
-    description: '',
-    deprecated: false,
-    host: { tags: [], role: null },
-    controls: [],
-    props: [],
-    pairs: [],
-    parts: [],
-    styling: [],
-    example: alone,
-    opening: `<${name}>`,
-    alone,
-    bare: ex(`<${name} />`, [name]),
-    open: [],
-    ...over,
-  };
-}
-
-/** A drawing that threw and read nothing missing; `over` changes any field. */
-const drawing = (over: Partial<Drawing> = {}): Drawing => ({
-  shown: false,
-  clean: false,
-  tags: {},
-  missing: [],
-  provides: {},
-  inner: {},
-  ...over,
-});
-const THREW: Drawing = drawing();
-const CLEAN: Drawing = drawing({ shown: true, clean: true });
-
-/** The element-child example of a component with a plain opening: a button holding its name in words. */
-const withButton = (name: string, opening = `<${name}>`): string =>
-  `${opening}<button type="button">${inWords(name)}</button></${name}>`;
-
-type Draw = (name: string, variant: Variant) => Drawing;
-
-/** The trial with `round` drawn by `draw`, appended to what each component drew before. */
-function drawn(trial: Trial, round: Map<string, Variant[]>, draw: Draw): Trial {
-  const next: Trial = new Map([...trial].map(([name, tried]) => [name, [...tried]]));
-  for (const [name, variants] of round) {
-    const tried = variants.map((variant) => ({ ...variant, drawing: draw(name, variant) }));
-    next.set(name, [...(next.get(name) ?? []), ...tried]);
-  }
-  return next;
-}
-
-/** Draws round after round with `draw` until the trial ends, with the rounds after round 0; fails past twenty rounds. */
-function played(
-  components: DescribedComponent[],
-  draw: Draw,
-): { trial: Trial; rounds: Map<string, Variant[]>[] } {
-  let trial = drawn(new Map(), firstRound(components), draw);
-  const rounds: Map<string, Variant[]>[] = [];
-  for (let i = 0; i < 20; i++) {
-    const next = nextRound(components, trial);
-    if (next.size === 0) return { trial, rounds };
-    rounds.push(next);
-    trial = drawn(trial, next, draw);
-  }
-  assert.fail('the trial did not end in twenty rounds');
-}
-
-const untilDone = (components: DescribedComponent[], draw: Draw): Trial =>
-  played(components, draw).trial;
-
-/** What `name` is given after round 0, in the order tried, the trial drawn until done. */
-const triedOf = (components: DescribedComponent[], draw: Draw, name: string): Variant[] =>
-  played(components, draw).rounds.flatMap((round) => round.get(name) ?? []);
-
-/** How many variants `name` is given in each round after round 0, the trial drawn until done. */
-const perRound = (components: DescribedComponent[], draw: Draw, name: string): number[] =>
-  played(components, draw).rounds.map((round) => round.get(name)?.length ?? 0);
+import {
+  CLEAN,
+  type Draw,
+  drawing,
+  drawn,
+  ex,
+  perRound,
+  played,
+  THREW,
+  triedOf,
+  unit,
+  untilDone,
+  withButton,
+} from '../../fixtures/react-trial.ts';
 
 // The Sheet family: SheetItem is a static part shown in Sheet's whole; SheetGroup and
 // SheetTrigger are exports of their own.
@@ -129,13 +53,13 @@ test('nextRound: a component that drew shown and clean in round 0 is in no later
   const trial = drawn(new Map(), firstRound(sheet), (name) =>
     name === 'SheetTrigger' ? THREW : CLEAN,
   );
-  const next = nextRound(sheet, trial);
+  const next = nextRound(sheet, trial, new Set());
   assert.equal(next.has('SheetGroup'), false);
   assert.equal(next.has('SheetItem'), false);
   assert.equal(next.has('Sheet'), false);
   assert.equal(next.has('SheetTrigger'), true);
   assert.equal(
-    chosenExamples(sheet, trial).get('SheetGroup')?.code,
+    chosenExamples(sheet, trial, new Set()).get('SheetGroup')?.code,
     '<SheetGroup>Sheet group</SheetGroup>',
   );
 });
@@ -254,17 +178,22 @@ test('nextRound: of two rows, a cell takes the one with the longest common prefi
   assert.ok(chains.every((chain) => !chain.includes('GridRowExpanded')));
 });
 
-/** The grid's whole trial: the table drew only its bare form, the cell inside the table, the rest warned. */
+/** The grid's whole trial: the table drew only its bare form, the cell inside the table with every mark of the table, the rest warned. */
 const gridDone = (): Trial =>
   untilDone(grid, (name, variant) =>
-    (name === 'GridTable' && variant.example.code === '<GridTable />') ||
-    (name === 'GridCell' && variant.example.code === CELL_IN_TABLE)
-      ? drawing({ shown: true, clean: true, tags: { [name]: GRID_TAGS[name] ?? '' } })
-      : warned(name, variant),
+    name === 'GridTable' && variant.example.code === '<GridTable />'
+      ? drawing({ shown: true, clean: true, tags: { GridTable: 'table' } })
+      : name === 'GridCell' && variant.example.code === CELL_IN_TABLE
+        ? drawing({
+            shown: true,
+            clean: true,
+            tags: { GridTable: 'table', GridBody: 'tbody', GridRow: 'tr', GridCell: 'td' },
+          })
+        : warned(name, variant),
   );
 
 test('chosenExamples: a table drawn only bare, and the parts none of whose variants drew, take the first chosen example whose chain holds them', () => {
-  const chosen = chosenExamples(grid, gridDone());
+  const chosen = chosenExamples(grid, gridDone(), new Set());
   const cell = ex(CELL_IN_TABLE, ['GridTable', 'GridBody', 'GridRow', 'GridCell']);
   assert.deepEqual(chosen.get('GridCell'), cell);
   assert.deepEqual(chosen.get('GridTable'), cell);
@@ -276,8 +205,11 @@ test('chosenExamples: a table drawn only bare, and the parts none of whose varia
 
 test('the trial is deterministic: the same drawings give the same rounds and the same choice', () => {
   const r0 = drawn(new Map(), firstRound(grid), warned);
-  assert.deepEqual(nextRound(grid, r0), nextRound(grid, r0));
-  assert.deepEqual(chosenExamples(grid, gridDone()), chosenExamples(grid, gridDone()));
+  assert.deepEqual(nextRound(grid, r0, new Set()), nextRound(grid, r0, new Set()));
+  assert.deepEqual(
+    chosenExamples(grid, gridDone(), new Set()),
+    chosenExamples(grid, gridDone(), new Set()),
+  );
 });
 
 // The Fold family: <P>Root, its item and the item's trigger, exports of their own.
@@ -347,8 +279,8 @@ test("nextRound: a family's provider wraps only its family, through the name cha
 
 test('nothing drew: the trial ends, and every component keeps null', () => {
   const trial = untilDone(fold, () => THREW);
-  assert.equal(nextRound(fold, trial).size, 0);
-  const chosen = chosenExamples(fold, trial);
+  assert.equal(nextRound(fold, trial, new Set()).size, 0);
+  const chosen = chosenExamples(fold, trial, new Set());
   assert.deepEqual([...chosen.keys()], ['FoldRoot', 'FoldItem', 'FoldItemTrigger']);
   for (const example of chosen.values()) assert.equal(example, null);
 });
@@ -366,6 +298,22 @@ test("providerSample: leaves out the provider's own family and keeps at most 24,
   const many = Array.from({ length: 30 }, (_, i) => `Fold${i}`);
   assert.equal(PROVIDER_SAMPLE, 24);
   assert.deepEqual(providerSample(provider, ['Sheet', ...many]), many.slice(0, 24));
+});
+
+test('providerSample: a provider whose name leaves no stem without "Provider", or that is not named so, leaves out only the names its whole name starts', () => {
+  const named = (name: string): DescribedProvider => ({
+    import: { from: 'shapes-kit', name },
+    props: {},
+    bindings: {},
+  });
+  assert.deepEqual(providerSample(named('Provider'), ['Sheet', 'ProviderPanel', 'Grid']), [
+    'Sheet',
+    'Grid',
+  ]);
+  assert.deepEqual(providerSample(named('Skin'), ['Fold', 'SkinSwatch', 'Skin', 'Grid']), [
+    'Fold',
+    'Grid',
+  ]);
 });
 
 test('nextRound: a table whose children nothing declares holds its body: the body is tried inside it', () => {
@@ -426,6 +374,7 @@ test('nextRound: a component whose element children are optional, with no bare f
   const next = nextRound(
     kit,
     drawn(new Map(), firstRound(kit), () => THREW),
+    new Set(),
   );
   assert.deepEqual(next.get('Pop'), [
     { example: ex('<Pop side="top"><button type="button">Pop</button></Pop>', ['Pop']), chain: [] },
@@ -437,6 +386,7 @@ test('nextRound: a component with no opening gets no element-child example', () 
   const next = nextRound(
     kit,
     drawn(new Map(), firstRound(kit), () => THREW),
+    new Set(),
   );
   assert.deepEqual(next.get('Pop'), [{ example: ex('<Pop />', ['Pop']), chain: [] }]);
 });
@@ -461,6 +411,7 @@ test('nextRound: the element-child example of a component whose opening calls a 
   const next = nextRound(
     kit,
     drawn(new Map(), firstRound(kit), () => THREW),
+    new Set(),
   );
   assert.deepEqual(next.get('Pick'), [
     { example: ex(withButton('Pick', opening), ['Pick', 'makeOptions']), chain: [] },
@@ -561,17 +512,15 @@ test('nextRound: every optional string is written before the attributes alone ha
   const kit = [unit('Menu'), link];
   const strings = '<MenuLink href="href" rel="rel" tone="tone">Menu link</MenuLink>';
   const button = withButton('MenuLink', '<MenuLink tone="tone">');
-  assert.deepEqual(
-    triedOf(kit, () => THREW, 'MenuLink'),
-    [
-      { example: ex('<MenuLink tone="tone" />', ['MenuLink']), chain: [] },
-      { example: ex(button, ['MenuLink']), chain: [] },
-      { example: ex(`<Menu>${alone.code}</Menu>`, ['Menu', 'MenuLink']), chain: ['Menu'] },
-      { example: ex(`<Menu>${button}</Menu>`, ['Menu', 'MenuLink']), chain: ['Menu'] },
-      { example: ex(strings, ['MenuLink']), chain: [] },
-      { example: ex(`<Menu>${strings}</Menu>`, ['Menu', 'MenuLink']), chain: ['Menu'] },
-    ],
-  );
+  // The last-resort variants after these: trial-variants.test.ts.
+  assert.deepEqual(triedOf(kit, () => THREW, 'MenuLink').slice(0, 6), [
+    { example: ex('<MenuLink tone="tone" />', ['MenuLink']), chain: [] },
+    { example: ex(button, ['MenuLink']), chain: [] },
+    { example: ex(`<Menu>${alone.code}</Menu>`, ['Menu', 'MenuLink']), chain: ['Menu'] },
+    { example: ex(`<Menu>${button}</Menu>`, ['Menu', 'MenuLink']), chain: ['Menu'] },
+    { example: ex(strings, ['MenuLink']), chain: [] },
+    { example: ex(`<Menu>${strings}</Menu>`, ['Menu', 'MenuLink']), chain: ['Menu'] },
+  ]);
 });
 
 // The context rule: a component that reads a context nobody provides stands inside one that does.
@@ -615,7 +564,7 @@ test('nextRound: Bar, missing context 3, is tried inside Area, which drew provid
     { example: ex(`<Area>${withButton('Bar')}</Area>`, ['Area', 'Bar']), chain: ['Area'] },
   ]);
   assert.equal(
-    chosenExamples(kit, untilDone(kit, draw)).get('Bar')?.code,
+    chosenExamples(kit, untilDone(kit, draw), new Set()).get('Bar')?.code,
     '<Area><Bar>Bar</Bar></Area>',
   );
 });
@@ -649,7 +598,7 @@ test("nextRound: a variant that fails again for another context is extended: the
     { example: ex(`${inner}${withButton('SubTrigger')}${outer}`, imports), chain },
   ]);
   assert.equal(
-    chosenExamples(kit, untilDone(kit, draw)).get('SubTrigger')?.code,
+    chosenExamples(kit, untilDone(kit, draw), new Set()).get('SubTrigger')?.code,
     `${inner}<SubTrigger>Sub trigger</SubTrigger>${outer}`,
   );
 });
@@ -661,7 +610,7 @@ test('nextRound: names that share nothing work the same: Qux, drawn only bare, i
     unit('Qux', { opening: null, alone: null, example: bare, bare }),
   ];
   const draw = byContexts({ Qux: [4] }, { Zed: [4] });
-  const round1 = nextRound(kit, drawn(new Map(), firstRound(kit), draw));
+  const round1 = nextRound(kit, drawn(new Map(), firstRound(kit), draw), new Set());
   // Qux has no own variant left after round 0: the context rule starts at once.
   assert.deepEqual(round1.get('Qux'), [
     { example: ex('<Zed tone="calm"><Qux /></Zed>', ['Zed', 'Qux']), chain: ['Zed'] },
@@ -769,5 +718,42 @@ test('nextRound: a component that drew shown and clean in round 0 gets no new va
         : { shown: true, clean: true, missing: [3] },
     ),
   );
-  assert.equal(nextRound(kit, trial).size, 0);
+  assert.equal(nextRound(kit, trial, new Set()).size, 0);
+});
+
+test('a component that drew clean keeps its variant: an optional flag, a required number, a fetching tag, a context it provides and a name child add none', () => {
+  const pane = ex('<Pane count={0}>Pane</Pane>', ['Pane']);
+  const pic = ex('<Pic />', ['Pic']);
+  const kit = [
+    unit('Pane', {
+      props: [
+        { name: 'open', type: 'boolean' },
+        { name: 'count', type: 'number', required: true },
+      ],
+      opening: '<Pane count={0}>',
+      example: pane,
+      alone: pane,
+      bare: ex('<Pane count={0} />', ['Pane']),
+    }),
+    unit('PaneItem'),
+    unit('Pic', { opening: null, example: pic, alone: pic, bare: null }),
+  ];
+  // Pane draws clean bare, providing 1; its item reads 1 with its default; the picture draws an img.
+  const draw: Draw = (name, variant) =>
+    name === 'Pane'
+      ? variant.example.code === '<Pane count={0} />'
+        ? drawing({ shown: true, clean: true, provides: { Pane: [1] } })
+        : drawing({ shown: true, provides: { Pane: [1] } })
+      : name === 'PaneItem'
+        ? drawing({ shown: true, clean: true, missing: [1] })
+        : drawing({ shown: true, clean: true, tags: { Pic: 'img' } });
+  assert.deepEqual(triedOf(kit, draw, 'Pane'), [
+    { example: ex('<Pane count={0} />', ['Pane']), chain: [] },
+  ]);
+  assert.deepEqual(triedOf(kit, draw, 'PaneItem'), []);
+  assert.deepEqual(triedOf(kit, draw, 'Pic'), []);
+  const chosen = chosenExamples(kit, untilDone(kit, draw), new Set());
+  assert.equal(chosen.get('Pane')?.code, '<Pane count={0} />');
+  assert.equal(chosen.get('PaneItem')?.code, '<PaneItem>Pane item</PaneItem>');
+  assert.equal(chosen.get('Pic')?.code, '<Pic />');
 });

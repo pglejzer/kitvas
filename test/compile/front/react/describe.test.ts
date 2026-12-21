@@ -82,6 +82,33 @@ test('export kinds: components, a context, hooks, others, and a value exported t
   ]);
 });
 
+test('helpers: a name is held once, by the first module of the request, for a hook and for a maker', () => {
+  const bag = prop('bag', {
+    optional: false,
+    type: typeFacts({ kinds: ['object'], named: 'type:Bag', family: 'family:Bag' }),
+  });
+  const twin = 'fixture-ui/twin';
+  const kit = describeAll([
+    exported('useThing', { component: false, key: 'key:first-use' }),
+    exported('makeBag', { component: false, makes: 'family:Bag', key: 'key:first-make' }),
+    widget('Box', [bag]),
+    exported('useThing', { component: false, key: 'key:twin-use', module: twin }),
+    exported('makeBag', {
+      component: false,
+      makes: 'family:Bag',
+      key: 'key:twin-make',
+      module: twin,
+    }),
+  ]);
+  assert.deepEqual(
+    kit.helpers.map((helper) => [helper.name, helper.import.from]),
+    [
+      ['useThing', 'fixture-ui'],
+      ['makeBag', 'fixture-ui'],
+    ],
+  );
+});
+
 test('helpers: a maker an example uses is a function helper after the hooks; one no example uses is none', () => {
   const bag = prop('bag', {
     optional: false,
@@ -132,6 +159,51 @@ test('helpers: a maker an example uses is a function helper after the hooks; one
     },
   ]);
   assert.deepEqual(repo.components[0]?.example?.imports, ['Panel', 'makeHandle']);
+});
+
+/** An optional prop of a named object type of this family: only the full example fills it. */
+const optionalMade = (name: string, family: string) =>
+  prop(name, { type: typeFacts({ kinds: ['object'], named: `type:${name}`, family }) });
+
+test('helpers: a maker only the full example calls is a function helper and no skip', () => {
+  const kit = describeAll([
+    exported('makeSkin', { component: false, makes: 'family:Skin' }),
+    exported('paletteOf', { component: false, makes: 'family:Palette' }),
+    widget('Surface', [optionalMade('theme', 'family:Skin')]),
+    widget('Chip', [optionalMade('look', 'family:Palette')]),
+  ]);
+  // Only `full` calls it: the example and alone do not.
+  const surface = kit.components.find((c) => c.name === 'Surface');
+  assert.deepEqual(surface?.example?.imports, ['Surface']);
+  assert.deepEqual(surface?.full?.imports, ['Surface', 'makeSkin']);
+  assert.deepEqual(
+    kit.helpers.map((helper) => [helper.name, helper.kind]),
+    [
+      ['makeSkin', 'function'],
+      ['paletteOf', 'function'],
+    ],
+  );
+  assert.deepEqual(kit.skipped, []);
+});
+
+test('helpers: a maker two components call in their full examples is one helper', () => {
+  const kit = describeAll([
+    exported('makeSkin', { component: false, makes: 'family:Skin' }),
+    widget('Surface', [optionalMade('theme', 'family:Skin')]),
+    widget('Panel', [optionalMade('skin', 'family:Skin')]),
+  ]);
+  assert.deepEqual(
+    kit.components.map((c) => c.full?.imports),
+    [
+      ['Surface', 'makeSkin'],
+      ['Panel', 'makeSkin'],
+    ],
+  );
+  assert.deepEqual(
+    kit.helpers.map((helper) => [helper.name, helper.kind]),
+    [['makeSkin', 'function']],
+  );
+  assert.deepEqual(kit.skipped, []);
 });
 
 test('import: an npm export keeps its module; a repo export is its project path without the extension', () => {
@@ -564,6 +636,7 @@ test('describeSource, npm: reads the types of the modules and joins the styles a
   const described = await describeSource({
     source,
     kind: 'npm',
+    neighbours: [],
     read: async (request) => {
       requests.push(request);
       return readOf([widget('Button')], ['fixture-ui/forms']);
@@ -585,6 +658,7 @@ test('describeSource, repo: the folder is the path, the version is ignored, no s
   const described = await describeSource({
     source,
     kind: 'repo',
+    neighbours: [],
     read: async (request) => {
       requests.push(request);
       return readOf([widget('Button', [], { module: 'src/ui/Button.tsx' })]);
@@ -671,8 +745,14 @@ test('describeSource gives undefined for a non-React manifest and for a folder w
   const manifest = fakeSource('fixture-ui', '1.0.0', {
     'package.json': JSON.stringify({ dependencies: { other: '1.0.0' }, types: './index.d.ts' }),
   });
-  assert.equal(await describeSource({ source: manifest, kind: 'npm', read }), undefined);
+  assert.equal(
+    await describeSource({ source: manifest, kind: 'npm', read, neighbours: [] }),
+    undefined,
+  );
   const folder = fakeSource('src/lib', '', { 'README.md': '' });
-  assert.equal(await describeSource({ source: folder, kind: 'repo', read }), undefined);
+  assert.equal(
+    await describeSource({ source: folder, kind: 'repo', read, neighbours: [] }),
+    undefined,
+  );
   assert.equal(reads, 0);
 });

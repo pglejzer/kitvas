@@ -44,12 +44,14 @@ export type DescribedComponent = {
   /** Of 'className', 'style', 'styleProps', in that order. */
   styling: string[];
   example: DescribedExample | null;
-  /** `<Name attrs>` with its required attributes: what wraps another example. Null when it holds no element (no `children`, `children` a render function or deprecated, a void element's attributes) or a required prop has no value. */
+  /** `<Name attrs>` with its required attributes: what wraps another example. Null when it holds no element (no `children`, `children` a render function, a void element's attributes) or a required prop has no value. */
   opening: string | null;
   /** Its example holding no part; equal to `example` for a component with no parts. */
   alone: DescribedExample | null;
   /** `<Name attrs />`: null when its `children` is required, or `alone` writes no content. */
   bare: DescribedExample | null;
+  /** `alone` with each optional render prop written as a function that returns its node or element, and each optional prop that a same-module function with no required argument makes written as that call; null when that adds nothing. */
+  full: DescribedExample | null;
   /** What was not read, of 'description', 'category', 'example', in that order. */
   open: string[];
 };
@@ -74,6 +76,8 @@ export type Described = {
   styleProps: string[];
   /** The style sheets the package's manifest exports at its root: the first only, or none. */
   styles: string[];
+  /** Custom properties the package's own sheets read with no fallback that no sheet it uses sets. */
+  unset: number;
   /** Exports that are no component and no hook, and parts left out, with why. */
   skipped: { name: string; why: string }[];
   /** Modules that did not resolve. */

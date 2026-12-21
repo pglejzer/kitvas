@@ -304,6 +304,41 @@ test('no children, a render function or no example: no opening and no bare form'
 
 const deprecated = [{ name: 'deprecated', text: 'Use the other one.' }];
 
+// Children that take an element beside a render function: an opening, and nothing nested.
+const EITHER = typeFacts({
+  takesElement: true,
+  kinds: ['boolean', 'number', 'string', 'object', 'callable'],
+});
+
+test('pieces: children that take an element or a render function give an opening; the example and the parts stay as they were', () => {
+  const kit = describeAll([
+    widget('Menu', [prop('children', { type: EITHER })], {
+      members: [widget('Item', [children])],
+    }),
+  ]);
+  const menu = kit.components.find((c) => c.name === 'Menu');
+  const item = kit.components.find((c) => c.name === 'MenuItem');
+  assert.equal(menu?.opening, '<Menu>');
+  assert.equal(menu?.example?.code, '<Menu />');
+  assert.equal(menu?.bare, null);
+  assert.equal(item?.example?.code, '<MenuItem>Menu item</MenuItem>');
+
+  // A second shape: required attributes go into the opening.
+  const label = prop('label', { optional: false, type: TEXT });
+  const toggle = byName([widget('Toggle', [label, prop('children', { type: EITHER })])], 'Toggle');
+  assert.equal(toggle.opening, '<Toggle label="label">');
+  assert.equal(toggle.example?.code, '<Toggle label="label" />');
+});
+
+test('pieces: children of a text or a text function or a void element give no opening, an element beside a function notwithstanding', () => {
+  const words = typeFacts({ kinds: ['string', 'callable'] });
+  const caption = byName([widget('Caption', [prop('children', { type: words })])], 'Caption');
+  assert.equal(caption.opening, null);
+
+  const either = prop('children', { type: EITHER });
+  assert.equal(byName([widget('Entry', [placeholder, either])], 'Entry').opening, null);
+});
+
 test("a deprecated part is left out of its parent's whole and keeps its own example", () => {
   const kit = describeAll([
     widget('Card', [children], {
@@ -320,7 +355,7 @@ test("a deprecated part is left out of its parent's whole and keeps its own exam
   assert.ok(!old?.open.includes('example'));
 });
 
-test('a parent whose children is deprecated nests no part and writes no words', () => {
+test('a parent whose children is deprecated nests no part and writes no words, and keeps its opening', () => {
   const stale = prop('children', { type: NODE, tags: deprecated });
   const kit = describeAll([
     widget('Deck', [stale], {
@@ -330,7 +365,7 @@ test('a parent whose children is deprecated nests no part and writes no words', 
   const deck = kit.components.find((c) => c.name === 'Deck');
   assert.equal(deck?.example?.code, '<Deck />');
   assert.deepEqual(deck?.example?.imports, ['Deck']);
-  assert.equal(deck?.opening, null);
+  assert.equal(deck?.opening, '<Deck>');
   assert.equal(deck?.bare, null);
   // Its part is shown in no whole: a deprecated component keeps its own example.
   const card = kit.components.find((c) => c.name === 'DeckCard');

@@ -94,7 +94,7 @@ test('a binding takes the first value export of the same module, never a hook', 
   ]);
 });
 
-test("only a component named for a provider, never React's context shape; candidates keep kit order", () => {
+test("the components named for a provider come first, then those whose children take a node; never React's context shape", () => {
   const reactValue = prop('value', {
     optional: false,
     fromReact: true,
@@ -104,6 +104,7 @@ test("only a component named for a provider, never React's context shape; candid
   const providers = providersOf([
     widget('LayerProvider', [children]),
     widget('Palette', [palette, children]),
+    widget('Badge', [prop('label')]),
     widget('ScopeProvider', [reactValue, children]),
     exported('ThemeProvider', { context: true }),
     widget('PaintProvider', [palette, children]),
@@ -111,13 +112,173 @@ test("only a component named for a provider, never React's context shape; candid
   ]);
   assert.deepEqual(
     providers.map((p) => p.import.name),
-    ['LayerProvider', 'PaintProvider'],
+    ['LayerProvider', 'PaintProvider', 'Palette'],
   );
   assert.deepEqual(providers[0], {
     import: { from: 'fixture-ui', name: 'LayerProvider' },
     props: {},
     bindings: {},
   });
+});
+
+test('an optional prop typed by an object type a value of the module holds gives a bound candidate after the bare one', () => {
+  const skin = prop('theme', { type: typeFacts({ kinds: ['object'], named: 'type:Skin' }) });
+  const look = prop('look', { type: typeFacts({ kinds: ['object'], named: 'type:Palette' }) });
+  const providers = providersOf([
+    widget('ShellProvider', [skin, children]),
+    widget('FrameProvider', [look, children], { module: 'fixture-ui/frame' }),
+    value('plainSkin', 'type:Skin'),
+    value('softPalette', 'type:Palette', { module: 'fixture-ui/frame' }),
+  ]);
+  assert.deepEqual(providers, [
+    { import: { from: 'fixture-ui', name: 'ShellProvider' }, props: {}, bindings: {} },
+    {
+      import: { from: 'fixture-ui', name: 'ShellProvider' },
+      props: {},
+      bindings: { theme: { from: 'fixture-ui', name: 'plainSkin' } },
+    },
+    { import: { from: 'fixture-ui/frame', name: 'FrameProvider' }, props: {}, bindings: {} },
+    {
+      import: { from: 'fixture-ui/frame', name: 'FrameProvider' },
+      props: {},
+      bindings: { look: { from: 'fixture-ui/frame', name: 'softPalette' } },
+    },
+  ]);
+});
+
+test('an optional prop no value of its module has the type of gives the bare candidate alone', () => {
+  const skin = prop('theme', { type: typeFacts({ kinds: ['object'], named: 'type:Skin' }) });
+  const plain = prop('tone', { type: typeFacts({ kinds: ['object'] }) });
+  const providers = providersOf([
+    widget('ShellProvider', [skin, children]),
+    widget('ToneProvider', [plain, children]),
+    value('otherSkin', 'type:Skin', { module: 'fixture-ui/other' }),
+    value('anything', ''),
+  ]);
+  assert.deepEqual(
+    providers.map((p) => [p.import.name, p.bindings]),
+    [
+      ['ShellProvider', {}],
+      ['ToneProvider', {}],
+    ],
+  );
+});
+
+test('an optional prop with fitting values gives a bare candidate, then one bound to each fit in order', () => {
+  const skin = prop('theme', {
+    type: typeFacts({ kinds: ['object'], named: 'type:SkinPart' }),
+    fits: ['lightSkin', 'darkSkin'],
+  });
+  const providers = providersOf([
+    widget('ShellProvider', [skin, children]),
+    value('lightSkin', 'type:Skin'),
+    value('darkSkin', 'type:Skin'),
+  ]);
+  const shell = { from: 'fixture-ui', name: 'ShellProvider' };
+  assert.deepEqual(providers, [
+    { import: shell, props: {}, bindings: {} },
+    {
+      import: shell,
+      props: {},
+      bindings: { theme: { from: 'fixture-ui', name: 'lightSkin' } },
+    },
+    {
+      import: shell,
+      props: {},
+      bindings: { theme: { from: 'fixture-ui', name: 'darkSkin' } },
+    },
+  ]);
+});
+
+test('an optional prop whose own type has several values gives one candidate for each fit, in export order', () => {
+  const skin = prop('skin', {
+    type: typeFacts({ kinds: ['object'], named: 'type:Skin' }),
+    fits: ['darkSkin', 'defaultSkin', 'lightSkin'],
+  });
+  const providers = providersOf([
+    widget('ShellProvider', [skin, children]),
+    value('darkSkin', 'type:Skin'),
+    value('defaultSkin', 'type:Skin'),
+    value('lightSkin', 'type:Skin'),
+  ]);
+  const shell = { from: 'fixture-ui', name: 'ShellProvider' };
+  assert.deepEqual(
+    providers,
+    [
+      undefined,
+      ...['darkSkin', 'defaultSkin', 'lightSkin'].map((name) => ({
+        skin: { from: 'fixture-ui', name },
+      })),
+    ].map((bindings) => ({ import: shell, props: {}, bindings: bindings ?? {} })),
+  );
+});
+
+test('a held value with no fits is bound in the bound candidate and in every fitted one', () => {
+  const look = prop('look', { type: typeFacts({ kinds: ['object'], named: 'type:Look' }) });
+  const skin = prop('skin', {
+    type: typeFacts({ kinds: ['object'], named: 'type:SkinPart' }),
+    fits: ['coolSkin', 'warmSkin'],
+  });
+  const providers = providersOf([
+    widget('FrameProvider', [look, skin, children]),
+    value('softLook', 'type:Look'),
+    value('coolSkin', 'type:Skin'),
+    value('warmSkin', 'type:Skin'),
+  ]);
+  const frame = { from: 'fixture-ui', name: 'FrameProvider' };
+  const soft = { from: 'fixture-ui', name: 'softLook' };
+  assert.deepEqual(
+    providers.map((p) => p.bindings),
+    [
+      {},
+      { look: soft, skin: { from: 'fixture-ui', name: 'coolSkin' } },
+      { look: soft, skin: { from: 'fixture-ui', name: 'warmSkin' } },
+    ],
+  );
+  assert.ok(providers.every((p) => p.import.name === frame.name));
+});
+
+test('a required prop is bound by its own type only, whatever fits lists', () => {
+  const required = prop('palette', {
+    optional: false,
+    type: PALETTE,
+    fits: ['otherPalette'],
+  });
+  const providers = providersOf([
+    widget('PaintProvider', [required, children]),
+    value('otherPalette', 'type:Other'),
+    value('basePalette', 'type:PaintPalette'),
+  ]);
+  assert.deepEqual(
+    providers.map((p) => p.bindings),
+    [{ palette: { from: 'fixture-ui', name: 'basePalette' } }],
+  );
+});
+
+test('the root of a compound and the component beside it are no page provider; their parts hold their context', () => {
+  const part = [prop('label')];
+  assert.deepEqual(
+    providersOf([
+      widget('Dial', [children]),
+      widget('DialRoot', [children]),
+      widget('DialKnob', part),
+    ]),
+    [],
+  );
+  assert.deepEqual(providersOf([widget('GaugeRoot', [children]), widget('GaugeNeedle', part)]), []);
+});
+
+test('a component beside a part of its name stays a candidate when it is no compound root', () => {
+  assert.deepEqual(
+    providersOf([
+      widget('Skin', [children]),
+      widget('SkinPanel', [children]),
+      widget('LayerProvider', [children]),
+      widget('Palette', [palette, children]),
+      value('basePalette', 'type:PaintPalette'),
+    ]).map((p) => p.import.name),
+    ['LayerProvider', 'Skin', 'SkinPanel', 'Palette'],
+  );
 });
 
 test('a required children prop takes no value: the page is the children', () => {

@@ -52,14 +52,23 @@ function npmModules(source: PackageSource): string[] | undefined {
       ? [`${source.name}/${module.replace(/^\.\//, () => '')}`]
       : [source.name];
   }
+  // A key that is another key's `require` target is that key's CommonJS build, never what the project loads.
+  const isTwin = (key: string): boolean =>
+    exports.some(
+      ([other, value]) =>
+        other !== key &&
+        isRecord(value) &&
+        typeof value.require === 'string' &&
+        value.require.replace(/\.[A-Za-z0-9]+$/, () => '') === key,
+    );
   const others = exports
-    .filter(([key, value]) => isModuleKey(key) && hasTypes(value))
+    .filter(([key, value]) => isModuleKey(key) && hasTypes(value) && !isTwin(key))
     .map(([key]) => `${source.name}/${key.slice(2)}`);
   return [source.name, ...others];
 }
 
 /** Every file under a folder of the source, as a path relative to the source. */
-function filesUnder(source: PackageSource, folder: string): string[] {
+export function filesUnder(source: PackageSource, folder: string): string[] {
   const found: string[] = [];
   for (const name of source.list(folder)) {
     const path = folder === '' ? name : `${folder}/${name}`;
@@ -84,10 +93,28 @@ export function reactModules(source: PackageSource, kind: 'npm' | 'repo'): strin
   return kind === 'npm' ? npmModules(source) : repoModules(source);
 }
 
-/** The style sheet the manifest exports at its root: the first only, or none. */
+/** An exports key that is the path or a pattern with `*` that covers it. */
+function covers(key: string, path: string): boolean {
+  if (!key.includes('*')) return key === path;
+  const pattern = key
+    .split('*')
+    .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, (char) => `\\${char}`));
+  return new RegExp(`^${pattern.join('.*')}$`).test(path);
+}
+
+/**
+ * The style sheet an import can name: the manifest's first root-level css key of exports, else its
+ * top-level `style` css file when the package has no exports or an exports key covers it. One or none.
+ */
 export function rootStyles(source: PackageSource): string[] {
   const manifest = manifestOf(source);
   if (manifest === undefined) return [];
-  const sheet = exportsOf(manifest).find(([key]) => /^\.\/[^/]+\.css$/.test(key));
-  return sheet === undefined ? [] : [`${source.name}/${sheet[0].slice(2)}`];
+  const entries = exportsOf(manifest);
+  const sheet = entries.find(([key]) => /^\.\/[^/]+\.css$/.test(key));
+  if (sheet !== undefined) return [`${source.name}/${sheet[0].slice(2)}`];
+  const { style } = manifest;
+  if (typeof style !== 'string' || !style.endsWith('.css')) return [];
+  const path = `./${style.replace(/^\.\//, () => '')}`;
+  const named = manifest.exports === undefined || entries.some(([key]) => covers(key, path));
+  return named ? [`${source.name}/${path.slice(2)}`] : [];
 }

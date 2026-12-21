@@ -179,6 +179,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     opening: null,
     alone: null,
     bare: null,
+    full: null,
     open,
   };
 }
