@@ -1,16 +1,23 @@
 // Use case: `kit compile` of an `npm` or `repo` kit, written again from the types of its package or
-// folder. The components, helpers and shared style props are the description's; everything else of
-// kit.json stays as it is.
+// folder. The components, helpers and shared style props are the description's, except what a
+// component of kit.json holds at a place the description leaves open and its `a11y`; everything
+// else of kit.json stays as it is. With names only the entries of their families are written again.
 
-import { type Described, type DescribedExample, liftHooks, same } from '../../compile/index.ts';
+import {
+  type Described,
+  type DescribedExample,
+  familyOf,
+  liftHooks,
+  same,
+} from '../../compile/index.ts';
 import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../../shared/index.ts';
 import { type KitSource, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
-import { describedEntry } from '../domain/described/entry.ts';
+import { describedEntry, filledPlaces } from '../domain/described/entry.ts';
 import { rootBase } from '../domain/described/root-base.ts';
 import { packageOf, usesProjectTailwind } from '../domain/sources.ts';
 import type { ProjectSetup } from '../ports/project-files.ts';
 import type { ReadProjectRoot, RootFacts } from '../ports/project-root.ts';
-import type { CompileKitDeps } from './compile-kit.ts';
+import { assertNames, type CompileKitDeps } from './compile-kit.ts';
 import { declaredPackages } from './detect.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
@@ -32,7 +39,7 @@ export type RootReport = {
 export type DescribedReport = {
   source: Extract<KitSource, { type: 'npm' | 'repo' }>;
   components: number;
-  /** Only the components with open places. */
+  /** Only the components with open places; with names, of those that take part. */
   open: { name: string; open: string[] }[];
   helpers: number;
   styleProps: number;
@@ -48,6 +55,14 @@ export type DescribedReport = {
   root: RootReport;
 };
 
+/** What a compile with names writes again. */
+export type Named = {
+  /** The components that take part: the named ones and the other members of their families. */
+  taking: ReadonlySet<string>;
+  /** The entries kit.json held of those components before this compile, by name. */
+  held: ReadonlyMap<string, unknown>;
+};
+
 /** An example as kit.json holds it: its hook calls as leading lines. */
 export const lifted = (one: DescribedExample): DescribedExample => ({
   ...one,
@@ -56,8 +71,6 @@ export const lifted = (one: DescribedExample): DescribedExample => ({
 
 const NOT_REACT =
   'kitvas reads React sources only: a package with react in its dependencies, or a folder of .js, .jsx, .ts or .tsx modules.';
-const NO_USAGE =
-  'kit compile --names applies to a package compiled into copies, not to a kit read from types.';
 
 /** The names a package's modules export at run time: the bundler's `exportNames`, as `kit exports` reads them. */
 export type RuntimeExports = {
@@ -141,11 +154,25 @@ function tailwindSheets(
   return candidates.filter(builds);
 }
 
+/** What takes part in a compile with `names`, and what kit.json `held` of it. */
+function namedOf(
+  { components }: Described,
+  names: string[],
+  held: ReadonlyMap<string, unknown>,
+): Named {
+  const all = components.map((one) => one.name);
+  const families = new Set(names.map((name) => familyOf(name, all)));
+  const taking = new Set(all.filter((name) => families.has(familyOf(name, all))));
+  return { taking, held: new Map([...held].filter(([name]) => taking.has(name))) };
+}
+
 /**
  * Writes kit.json of the `npm` or `repo` kit `id` from the description of its source; undefined for
- * a kit of another source. A package's component its run does not export is skipped. KIT_NOT_FOUND;
- * USAGE with `names`; KIT_SOURCE_INVALID for a source no front end reads and for one that gave no
- * component, before anything is written.
+ * a kit of another source. A package's component its run does not export is skipped. With `names`
+ * the source is still read whole, and only the entries of the named components' families are
+ * written, one the kit lacks last. KIT_NOT_FOUND; KIT_SOURCE_INVALID for a source no front end reads
+ * and for one that gave no component, KIT_COMPONENT_NOT_FOUND for a name it gave none of, before
+ * anything is written.
  */
 export async function compileDescribedKit(
   deps: Pick<CompileKitDeps, 'kits' | 'kitWriter' | 'compiler'> & {
@@ -155,14 +182,15 @@ export async function compileDescribedKit(
   },
   id: string,
   names: string[] | undefined,
-): Promise<{ report: DescribedReport; described: Described } | undefined> {
+): Promise<
+  { report: DescribedReport; described: Described; named: Named | undefined } | undefined
+> {
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
   const source = parseKitSource(files.kitJson, id);
   const { project, workspace } = files;
   if (project === undefined || workspace === undefined) return undefined;
   if (source.type !== 'npm' && source.type !== 'repo') return undefined;
-  if (names !== undefined) throw new KitvasError('USAGE', { detail: NO_USAGE });
 
   const resolve = parseKitResolve(files.kitJson);
   const disk = deps.projectFiles(project);
@@ -196,8 +224,12 @@ export async function compileDescribedKit(
         : 'no module of the source exports a component.',
     );
   }
+  if (names !== undefined) assertNames(described.components, id, names);
 
   const raw = recordOf(files.kitJson);
+  const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
+  const held = new Map(entries.map((one) => [String(recordOf(one).name), one]));
+  const named = names && namedOf(described, names, held);
   const runtime = recordOf(raw.runtime);
   const styles = recordOf(runtime.styles);
   const kept = Array.isArray(styles.imports) ? styles.imports : [];
@@ -210,9 +242,10 @@ export async function compileDescribedKit(
         .map((one) => recordOf(one).name)
         .filter((name): name is string => typeof name === 'string')
     : [];
-  // The root gives only what the kit does not hold yet.
-  const facts = await deps.root(project, workspace);
+  // The root gives only what the kit does not hold yet, and nothing with names.
+  const facts = named === undefined ? await deps.root(project, workspace) : undefined;
   const tailwindStyled =
+    named === undefined &&
     styles.tailwind === undefined &&
     usesProjectTailwind(source, (name) => disk.packageDependencies(name));
   const base = rootBase({
@@ -228,14 +261,26 @@ export async function compileDescribedKit(
       : undefined,
   });
   const rawSource = recordOf(raw.source);
-  const before = Array.isArray(raw.components)
-    ? raw.components.map((one) => recordOf(one).name)
-    : [];
-  const components = described.components.map((one) =>
-    describedEntry({ ...one, example: one.example && lifted(one.example) }),
+  const taking =
+    named === undefined
+      ? described.components
+      : described.components.filter((one) => named.taking.has(one.name));
+  const fresh = taking.map((one) =>
+    describedEntry({ ...one, example: one.example && lifted(one.example) }, held.get(one.name)),
   );
-  const imports = kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept;
-  // A sheet or a helper of a package the kit does not list yet brings that package, as installed;
+  const components: unknown[] =
+    named === undefined
+      ? fresh
+      : [
+          ...entries.map((one) => fresh.find((each) => each.name === recordOf(one).name) ?? one),
+          ...fresh.filter((one) => !held.has(one.name)),
+        ];
+  const imports =
+    named === undefined && kept.length === 0
+      ? [...new Set([...base.imports, ...described.styles])]
+      : kept;
+  // A sheet, a helper or a passed-on component of a package the kit does not list yet brings that
+  // package, as installed;
   // a project path's first folder is no installed package, and the kit's own package is its source.
   const listed = new Set(packages);
   const ownPackage = source.type === 'npm' ? source.package : undefined;
@@ -245,13 +290,14 @@ export async function compileDescribedKit(
       ...described.helpers
         .map((helper) => packageOf(helper.import.from))
         .filter((name) => name !== ownPackage),
+      // The package a component is passed on from: the trial may offer one of its components.
+      ...described.components.flatMap((one) => (one.outer ?? []).map((held) => held.import.from)),
     ]),
   ].flatMap((name) => {
     const version = listed.has(name) ? undefined : disk.packageVersion(name);
     return version === undefined ? [] : [{ name, version }];
   });
-  const next = {
-    ...raw,
+  const whole = {
     source:
       described.source.type === 'npm'
         ? { ...rawSource, version: described.source.version }
@@ -270,8 +316,8 @@ export async function compileDescribedKit(
     },
     helpers: described.helpers,
     styleProps: described.styleProps,
-    components,
   };
+  const next = { ...raw, ...(named === undefined ? whole : {}), components };
   parseKit(next, id);
 
   const text = `${JSON.stringify(next, null, 2)}\n`;
@@ -279,7 +325,7 @@ export async function compileDescribedKit(
     deps.kitWriter.writeText(id, 'kit.json', text);
   syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
 
-  const now = new Set(components.map((one) => one.name));
+  const now = new Set(components.map((one) => recordOf(one).name));
   const report: DescribedReport = {
     unstyled:
       imports.length === 0 &&
@@ -288,14 +334,19 @@ export async function compileDescribedKit(
       recordOf(raw.tokens).cssVars === undefined,
     unset: described.unset,
     source: described.source.type === 'npm' ? described.source : source,
-    components: components.length,
-    open: described.components
-      .filter((one) => one.open.length > 0)
-      .map((one) => ({ name: one.name, open: one.open })),
+    components: described.components.length,
+    open: taking
+      .map((one) => {
+        const filled = filledPlaces(one, held.get(one.name));
+        return { name: one.name, open: one.open.filter((place) => !filled.includes(place)) };
+      })
+      .filter((one) => one.open.length > 0),
     helpers: described.helpers.length,
     styleProps: described.styleProps.length,
     skipped: described.skipped,
-    removed: before.filter((name): name is string => typeof name === 'string' && !now.has(name)),
+    removed: entries
+      .map((one) => recordOf(one).name)
+      .filter((name): name is string => typeof name === 'string' && !now.has(name)),
     missing,
     root: {
       file: facts?.file ?? null,
@@ -305,6 +356,8 @@ export async function compileDescribedKit(
       open: base.open,
     },
   };
-  // The trial goes on with the description as written.
-  return { report, described };
+  // The trial goes on with the description as written: a component the kit does not offer would
+  // break the catalog's build in another's example.
+  const written = described.components.filter((one) => now.has(one.name));
+  return { report, described: { ...described, components: written }, named };
 }

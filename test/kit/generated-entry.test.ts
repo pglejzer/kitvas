@@ -39,6 +39,7 @@ const loadedOf = (kit: Kit, project: string | undefined, folder = kit.id): Loade
     themes: { default: 'default', list: [] },
     themeTokens: {},
     addedTokens: [],
+    swaps: {},
   };
 };
 

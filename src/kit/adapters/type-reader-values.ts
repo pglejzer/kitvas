@@ -1,11 +1,11 @@
 // What a value of a type can be written with, for the type reader: the members of an object, the item
-// of an array or a record, a class of TypeScript's lib, an element of the page, a style, and what a
-// render function is handed. Also the calls that add an item to what a component holds, and a base
+// of an array or a record, a class of TypeScript's lib, an element of the page, a style, what a
+// render function is handed and the object a function returns. Also the calls that add an item to what a component holds, and a base
 // class React draws nothing of.
 
 import type { ExportFacts, PropFacts, TypeFacts } from '../../compile/index.ts';
 import { eachUnder, type JsNode } from './js-props.ts';
-import type { TsSymbol, TsType } from './type-reader-api.ts';
+import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import {
   branches,
   isOptionalParam,
@@ -21,7 +21,7 @@ import {
 
 export type ValueFacts = Pick<
   TypeFacts,
-  'members' | 'item' | 'constructs' | 'global' | 'takesStyle' | 'handed'
+  'members' | 'item' | 'constructs' | 'global' | 'takesStyle' | 'handed' | 'result'
 >;
 
 /** How many objects deep members and items are read: deeper an example writes `[]` and `{}`. */
@@ -30,20 +30,26 @@ const LEVELS = 2;
 /** React's name for a flag that is the initial state: `defaultOpen`. */
 const INITIAL = /^default[A-Z]/;
 
+const isUnder = (path: string, start: string): boolean => path.toLowerCase().startsWith(start);
+
 /** A named declaration of the type sits under `path`; an anonymous or mapped type has none. */
 function declaredUnder(part: TsType, path: string): boolean {
   const symbol = part.getSymbol();
   return (
     symbol !== undefined &&
     !symbol.name.startsWith('__') &&
-    symbol.declarations.some((handle) => handle.path.toLowerCase().startsWith(path))
+    symbol.declarations.some((handle) => isUnder(handle.path, path))
   );
 }
 
-/** A branch TypeScript's DOM lib declares that the page's body is assignable to. */
+const ofPage = (reading: Reading, part: TsType): boolean =>
+  declaredUnder(part, `${reading.libDir}lib.dom`);
+
+/** A branch TypeScript's DOM lib declares that the page's body is assignable to, or one tag's element. */
 const takesBody = (reading: Reading, part: TsType): boolean =>
-  declaredUnder(part, `${reading.libDir}lib.dom`) &&
-  reading.checker.isTypeAssignableTo(reading.body, part);
+  ofPage(reading, part) &&
+  (reading.checker.isTypeAssignableTo(reading.body, part) ||
+    reading.checker.isTypeAssignableTo(part, reading.body));
 
 /** The one member of a ref object: `current` alone. */
 function refMember({ checker }: Reading, part: TsType): TsSymbol | undefined {
@@ -53,6 +59,10 @@ function refMember({ checker }: Reading, part: TsType): TsSymbol | undefined {
 
 function globalOf(reading: Reading, objects: TsType[]): TypeFacts['global'] {
   if (objects.some((part) => takesBody(reading, part))) return 'element';
+  const takesWindow = objects.some(
+    (part) => ofPage(reading, part) && reading.checker.isTypeAssignableTo(reading.window, part),
+  );
+  if (takesWindow) return 'window';
   const holds = objects.some((part) => {
     const current = refMember(reading, part);
     return (
@@ -93,8 +103,9 @@ const takesStyle = ({ checker, react }: Reading, part: TsType): boolean =>
   checker.isTypeAssignableTo(react.style, part);
 
 /**
- * What the first array branch holds, else what a record holds under any string key. A record, and an
- * array in an array, count as a level, so a type that holds itself ends.
+ * What the first array branch holds, one that says what it holds first, else what a record holds
+ * under any string key. A record, and an array in an array, count as a level, so a type that holds
+ * itself ends.
  */
 function itemOf(
   reading: Reading,
@@ -102,9 +113,12 @@ function itemOf(
   objects: TsType[],
   level: number,
 ): TypeFacts | undefined {
-  const { checker } = reading;
-  const array = parts.find((part) => checker.isArrayType(part));
-  const [held] = array === undefined ? [] : checker.getTypeArguments(array);
+  const { checker, ts } = reading;
+  const loose = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
+  const items = parts
+    .filter((part) => checker.isArrayType(part))
+    .flatMap((array) => checker.getTypeArguments(array).slice(0, 1));
+  const held = items.find((item) => (item.flags & loose) === 0) ?? items[0];
   if (held !== undefined) {
     const facts = typeFacts(reading, held);
     return withValues(reading, facts, held, facts.kinds.includes('array') ? level + 1 : level);
@@ -122,9 +136,27 @@ function itemOf(
 }
 
 /**
+ * An optional member an example may write: a flag of an initial state, an array, a plain string or a
+ * union of string literals, the last three never one of React's attributes.
+ */
+function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
+  const { checker, ts } = reading;
+  if (INITIAL.test(member.name) && typeFacts(reading, raw).kinds.join() === 'boolean') return true;
+  if (member.declarations.some((handle) => isUnder(handle.path, reading.reactDir))) return false;
+  const type = checker.getNonNullableType(raw) ?? raw;
+  // JSX names no member of an enum, whose strings are literals too.
+  const { StringLiteral, EnumLiteral } = ts.TypeFlags;
+  const isLiteral = (part: TsType): boolean =>
+    (part.flags & (StringLiteral | EnumLiteral)) === StringLiteral;
+  if (type.isUnionType()) return branches(type).every(isLiteral);
+  return type.id === reading.string.id || checker.isArrayType(type);
+}
+
+/**
  * The members a literal of the first object branch that has some is written with: the required ones
- * and the flags of an initial state. A class (its private members), a type of TypeScript's lib or of
- * React's (but for a ref object) and one with a member no name spells (a symbol) take no literal.
+ * and the optional ones an example may write. A class (its private members), a type of TypeScript's
+ * lib or of React's (but for a ref object) and one with a required member no name spells (a symbol)
+ * take no literal.
  */
 function membersOf(reading: Reading, objects: TsType[], level: number): PropFacts[] | undefined {
   const { checker, ts } = reading;
@@ -138,32 +170,46 @@ function membersOf(reading: Reading, objects: TsType[], level: number): PropFact
     }
     const isRequired = (member: TsSymbol): boolean =>
       (member.flags & ts.SymbolFlags.Optional) === 0;
-    const wanted = checker
-      .getPropertiesOfType(part)
-      .filter((member) => isRequired(member) || INITIAL.test(member.name));
-    if (wanted.some((member) => member.name.startsWith('__@'))) continue;
-    const members = typed(checker, wanted)
-      .map(([member, type]) => propFacts(reading, member, type, level + 1))
-      .filter((member) => !member.optional || member.type.kinds.join() === 'boolean');
+    const own = checker.getPropertiesOfType(part);
+    if (own.some((member) => isRequired(member) && member.name.startsWith('__@'))) continue;
+    const members = typed(checker, own)
+      .filter(([member, type]) => isRequired(member) || isWritable(reading, member, type))
+      .map(([member, type]) => propFacts(reading, member, type, level + 1));
     if (members.length > 0) return members;
   }
   return undefined;
 }
 
-/** The type of the first parameter of the first callable branch; undefined where it takes none. */
-export function handedType({ checker, ts }: Reading, type: TsType): TsType | undefined {
+/** The first call signature of the first callable branch. */
+function callOf({ checker, ts }: Reading, type: TsType): TsSignature | undefined {
   for (const part of branches(type)) {
     const [signature] = checker.getSignaturesOfType(part, ts.SignatureKind.Call);
-    if (signature === undefined) continue;
-    const handed =
-      signature.getParameters().length === 0 ? undefined : checker.getParameterType(signature, 0);
-    return handed === undefined ? undefined : (checker.getNonNullableType(handed) ?? handed);
+    if (signature !== undefined) return signature;
   }
   return undefined;
 }
 
+/** The type of the first parameter of the first callable branch; undefined where it takes none. */
+export function handedType(reading: Reading, type: TsType): TsType | undefined {
+  const { checker } = reading;
+  const signature = callOf(reading, type);
+  if (signature === undefined || signature.getParameters().length === 0) return undefined;
+  const handed = checker.getParameterType(signature, 0);
+  return handed === undefined ? undefined : (checker.getNonNullableType(handed) ?? handed);
+}
+
+/** The facts of what the first callable branch returns, with what a value of it is written with. */
+function resultOf(reading: Reading, type: TsType, level: number): TypeFacts | undefined {
+  const signature = callOf(reading, type);
+  const raw =
+    signature === undefined ? undefined : reading.checker.getReturnTypeOfSignature(signature);
+  return raw === undefined ? undefined : withValues(reading, typeFacts(reading, raw), raw, level);
+}
+
 /** A callable that returns a node or an element. */
 const draws = ({ returns }: TypeFacts): boolean => returns === 'node' || returns === 'element';
+
+const givesObject = ({ returns }: TypeFacts): boolean => returns.includes('object');
 
 function valuesOf(reading: Reading, facts: TypeFacts, raw: TsType, level: number): ValueFacts {
   const type = reading.checker.getNonNullableType(raw) ?? raw;
@@ -177,7 +223,8 @@ function valuesOf(reading: Reading, facts: TypeFacts, raw: TsType, level: number
     global === undefined && level <= LEVELS ? constructsOf(reading, objects, level) : undefined;
   const item = level < LEVELS ? itemOf(reading, parts, objects, level) : undefined;
   const members =
-    global !== 'element' && level < LEVELS ? membersOf(reading, objects, level) : undefined;
+    global === undefined && level < LEVELS ? membersOf(reading, objects, level) : undefined;
+  const result = givesObject(facts) ? resultOf(reading, type, level) : undefined;
   return {
     ...(members === undefined ? {} : { members }),
     ...(item === undefined ? {} : { item }),
@@ -185,6 +232,7 @@ function valuesOf(reading: Reading, facts: TypeFacts, raw: TsType, level: number
     ...(global === undefined ? {} : { global }),
     ...(objects.some((part) => takesStyle(reading, part)) ? { takesStyle: true } : {}),
     ...(handed === undefined ? {} : { handed: { named: namedKey(handed), fits: [] } }),
+    ...(result === undefined ? {} : { result }),
   };
 }
 
@@ -198,7 +246,7 @@ export const isPlainObject = (facts: TypeFacts): boolean =>
 
 /**
  * The facts of a type with what a value of it is written with, for an object, an array and a
- * function that draws. `level` is how many objects hold it.
+ * function that draws or gives an object. `level` is how many objects hold it.
  */
 export function withValues(
   reading: Reading,
@@ -207,10 +255,12 @@ export function withValues(
   level: number,
 ): TypeFacts {
   const isList = facts.kinds.includes('array') && !facts.unknown && !facts.node;
-  if (!draws(facts) && !isList && !isPlainObject(facts)) return facts;
+  if (!draws(facts) && !givesObject(facts) && !isList && !isPlainObject(facts)) return facts;
   const key = `${raw.id}:${level}`;
   let values = reading.values.get(key);
   if (values === undefined) {
+    // A function that returns itself in a list or a union meets its own key: it holds no more there.
+    reading.values.set(key, {});
     values = valuesOf(reading, facts, raw, level);
     reading.values.set(key, values);
   }
@@ -319,6 +369,48 @@ export const folderCalls = (reading: Reading, values: ModuleValue[], folder: str
       ...memberCalls(reading, type).map((call) => ({ ...call, path: [name, ...call.path] })),
     ];
   });
+
+const NODE_MODULES = '/node_modules/';
+
+/** The package whose folder holds `path`, as an import names it (one that only types another is that other); undefined outside `node_modules`. */
+function packageAt(path: string): string | undefined {
+  const at = path.lastIndexOf(NODE_MODULES);
+  if (at < 0) return undefined;
+  const [first = '', second = ''] = path.slice(at + NODE_MODULES.length).split('/');
+  if (first === '@types') return second;
+  return first.startsWith('@') ? `${first}/${second}` : first;
+}
+
+/**
+ * `ExportFacts.passes` of a value of `module`: the package that declares it, else the package its
+ * declaration's initialiser imports the name it starts with from. None of the module's own package
+ * and none of React's; a declaration file holds no initialiser.
+ */
+export function passedOn(
+  reading: Reading,
+  symbol: TsSymbol,
+  module: string,
+): Pick<ExportFacts, 'passes'> {
+  const { checker, ts } = reading;
+  const { Identifier, PropertyAccessExpression } = reading.js.kinds;
+  const other = (path: string): string | undefined => {
+    const name = isUnder(path, reading.reactDir) ? undefined : packageAt(path);
+    return name === undefined || name === module || module.startsWith(`${name}/`)
+      ? undefined
+      : name;
+  };
+  const [handle] = symbol.declarations;
+  if (handle === undefined) return {};
+  const declared = other(handle.path);
+  if (declared !== undefined) return { passes: declared };
+  if (handle.path.endsWith('.d.ts')) return {};
+  let at = handle.resolve()?.initializer;
+  while (at?.kind === PropertyAccessExpression) at = at.expression;
+  const local = at?.kind === Identifier ? checker.getSymbolAtLocation(at) : undefined;
+  if (local === undefined || (local.flags & ts.SymbolFlags.Alias) === 0) return {};
+  const from = other(checker.getAliasedSymbol(local).declarations[0]?.path ?? '');
+  return from === undefined ? {} : { passes: from };
+}
 
 /** A file whose code may hold JSX. */
 const JSX_FILE = /\.[jt]sx$/;

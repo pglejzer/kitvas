@@ -48,6 +48,7 @@ const loadedOf = (raw: Json): LoadedKit => {
     themes: { default: 'default', list: [] },
     themeTokens: {},
     addedTokens: [],
+    swaps: {},
   };
 };
 

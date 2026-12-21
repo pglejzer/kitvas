@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../src/compile/index.ts';
-import type { DrawnExample } from '../../../src/kit/ports/draw.ts';
-import { asJson, kitDir, kitText, writeKitFile } from './fixtures.ts';
+import type { DescribedComponent } from '../../../../src/compile/index.ts';
+import type { DrawnExample } from '../../../../src/kit/ports/draw.ts';
+import { asJson, kitDir, kitText, writeKitFile } from '../fixtures.ts';
 import {
   describedOf,
   drawing,

@@ -1,5 +1,6 @@
 // `drawExamples`: the trial of `kit compile` asks how some examples of a kit draw. One browser
-// session serves the whole trial, so the pages it keeps live across its rounds. Each draw builds the
+// session serves the whole trial, so the pages it keeps live across its rounds, and one session of
+// the bundler, so a round bundles again only what changed. Each draw builds the
 // catalog as `kit verify` builds it and opens each example's page with the same inspect, then reads
 // it as a drawing: shown, clean, the tag each component's element id landed on, the components the
 // class probe shows by their id as a class, what React made of each component and what it did
@@ -11,9 +12,9 @@
 // answer is drawn again on a fresh page, and that report is the drawing.
 
 import { type DrawSession, requireKit } from '../../../kit/index.ts';
-import { buildCatalog, exampleMarkOf } from '../../../render/index.ts';
+import { buildCatalog, exampleMarkOf, type SessionBundler } from '../../../render/index.ts';
 import { catalogDir, KitvasError } from '../../../shared/index.ts';
-import { isDeprecation, isPolicyViolation } from '../../domain/page/page.ts';
+import { isDeprecation, isNotice } from '../../domain/page/page.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
 import { buildErrorText, eachPage } from '../verify/step.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
@@ -29,7 +30,7 @@ export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages
  * can be opened.
  */
 export async function drawExamples(
-  deps: DrawDeps,
+  deps: DrawDeps & { render: { bundler: SessionBundler } },
   project: string,
   id: string,
 ): Promise<DrawSession | undefined> {
@@ -43,13 +44,15 @@ export async function drawExamples(
     return undefined;
   }
   const inspect = session.inspect.bind(session);
+  const bundles = deps.render.bundler.session();
+  const bundler = { ...deps.render.bundler, bundle: bundles.bundle };
   let builds = 0;
   return {
     async draw(keys, acts) {
       builds += 1;
       const name = String(builds);
       const build = await buildCatalog(
-        { kits: deps.kits, ...deps.render, kitWriter: deps.kitWriter },
+        { kits: deps.kits, ...deps.render, bundler, kitWriter: deps.kitWriter },
         id,
         catalogDir(project, id),
       );
@@ -75,6 +78,7 @@ export async function drawExamples(
             rendered: {},
             hosts: {},
             silent: [],
+            roles: {},
             effects: {},
             expands: false,
             classed: [],
@@ -113,9 +117,7 @@ export async function drawExamples(
         const namesOf = (marks: string[]): string[] =>
           marks.filter((mark) => mark.startsWith(prefix)).map((mark) => mark.slice(prefix.length));
         const deprecations = report.errors.filter(isDeprecation);
-        const errors = report.errors.filter(
-          (text) => !isDeprecation(text) && !isPolicyViolation(text),
-        );
+        const errors = report.errors.filter((text) => !isNotice(text));
         return {
           key,
           shown: report.example === 'shown',
@@ -126,6 +128,7 @@ export async function drawExamples(
           rendered: report.contexts.rendered,
           hosts: report.hosts,
           silent: report.silent,
+          roles: report.roles,
           effects: report.effects,
           expands: report.expands,
           classed: namesOf(report.classes),
@@ -141,6 +144,12 @@ export async function drawExamples(
         };
       });
     },
-    close: () => session.close(),
+    async close() {
+      try {
+        await bundles.close();
+      } finally {
+        await session.close();
+      }
+    },
   };
 }

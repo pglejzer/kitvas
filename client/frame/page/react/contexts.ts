@@ -7,7 +7,8 @@
 // it before each example it draws, while the ids stay. `__KITVAS_CONTEXTS__()` walks the drawn tree
 // from `#root` once: it lists each provider under the nearest kit component above it, and for each
 // kit component the first element of it in layout, the tags of all its elements, and whether that
-// first element is a live region that shows nothing (`contexts.rendered`, `hosts` and `silent`).
+// first element is a live region that shows nothing, and the `role` of that first element when it
+// has one (`contexts.rendered`, `hosts`, `silent` and `roles`).
 //
 // The page reaches React through the default import: esbuild binds it to React's CommonJS exports
 // object, which every importer reads at call time, so a function put on it here is the one the
@@ -26,6 +27,7 @@ export type ContextReads = {
   rendered: Record<string, string>;
   hosts: Record<string, string[]>;
   silent: string[];
+  roles: Record<string, string>;
 };
 
 /** React's exports object: a function put on it is the one the kit calls. */
@@ -119,6 +121,7 @@ function readTree(): Omit<ContextReads, 'missing'> {
   const provides: Record<string, number[]> = {};
   const rendered: Record<string, string> = {};
   const hosts: Record<string, string[]> = {};
+  const roles: Record<string, string> = {};
   /** Each kit name to its first element in layout. */
   const first = new Map<string, Element>();
   const root = keptOn(document.getElementById('root'), '__reactContainer$');
@@ -146,6 +149,8 @@ function readTree(): Omit<ContextReads, 'missing'> {
         if (laid && !first.has(name)) {
           first.set(name, node);
           rendered[name] = tag;
+          const role = node.getAttribute('role');
+          if (role !== null) roles[name] = role;
         }
       }
     } else if (node instanceof Text && rectsOf(node).length > 0) {
@@ -162,7 +167,7 @@ function readTree(): Omit<ContextReads, 'missing'> {
     );
   }
   const silent = [...first].filter(([, element]) => isSilent(element)).map(([name]) => name);
-  return { provides, rendered, hosts, silent };
+  return { provides, rendered, hosts, silent, roles };
 }
 
 const create = callable(react.createContext);

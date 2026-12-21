@@ -4,10 +4,10 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inChain } from '../../../../../src/compile/domain/front/react/trial/chains.ts';
-import { pushed } from '../../../../../src/compile/domain/front/react/trial/variants.ts';
-import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
-import type { Push } from '../../../../../src/compile/domain/type-facts.ts';
+import { inChain } from '../../../../../../src/compile/domain/front/react/trial/chains.ts';
+import { pushed } from '../../../../../../src/compile/domain/front/react/trial/variants.ts';
+import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import type { Push } from '../../../../../../src/compile/domain/type-facts.ts';
 import {
   CLEAN,
   type Draw,
@@ -19,7 +19,7 @@ import {
   triedOf,
   unit,
   untilDone,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 /** A holder of an exported push: it takes nothing and holds nothing. */
 const NOTICES = ex('<NoticeBox />', ['NoticeBox']);

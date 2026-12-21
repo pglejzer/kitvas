@@ -11,7 +11,7 @@ import type { Holder, Variant } from './trial.ts';
 export type Wrapper = { name: string; opening: string; closing: string; imports: string[] };
 
 /** What closes a render function's fragment. */
-const FUNCTION_END = '</>}';
+export const FUNCTION_END = '</>}';
 
 /**
  * The wrappers of a chain that hold an element, with the imports their opening needs (`alone`'s): one
@@ -112,7 +112,10 @@ export const outsideInteractive = (
     : chain;
 
 /** Of `candidates`, the longest common prefix with `name`, then the shortest name, then kit order. */
-function closest(name: string, candidates: DescribedComponent[]): DescribedComponent | undefined {
+export function closest(
+  name: string,
+  candidates: DescribedComponent[],
+): DescribedComponent | undefined {
   let best: DescribedComponent | undefined;
   for (const w of candidates) {
     const better =

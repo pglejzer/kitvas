@@ -10,6 +10,7 @@ export { keptInPlace } from './domain/back/in-place.ts';
 export * from './domain/back/measured.ts';
 export type * from './domain/described.ts';
 export { liftHooks } from './domain/front/react/hook-lines.ts';
+export { outerHelpers } from './domain/front/react/outer.ts';
 export { PROVIDER_NAME } from './domain/front/react/providers.ts';
 export { inChain } from './domain/front/react/trial/chains.ts';
 export { endRound, wholeFamily } from './domain/front/react/trial/end-rounds.ts';
@@ -36,6 +37,7 @@ export {
   landed,
   lateUnmarked,
   openOf,
+  shownIn,
   unmarkedCandidates,
 } from './domain/front/react/trial/verdicts.ts';
 export * from './domain/ir.ts';

@@ -4,6 +4,7 @@ import {
   childChains,
   nameChain,
   nameParent,
+  otherParents,
   pluralTwin,
 } from '../../../../../src/compile/domain/front/react/trial/family.ts';
 
@@ -31,6 +32,15 @@ test('nameParent: the longest prefix parent wins over a shorter one and over a <
   const names = ['Fold', 'FoldRoot', 'FoldPanel', 'FoldPanelHead'];
   assert.equal(nameParent('FoldPanel', names), 'Fold');
   assert.equal(nameParent('FoldPanelHead', names), 'FoldPanel');
+});
+
+test('otherParents: the shorter prefixes and the plurals of all, longest first, without the name parent; those of P for a <P>Root, none for a provider', () => {
+  const names = ['Fold', 'Folds', 'FoldPanel', 'FoldPanelHead', 'FoldPanelRoot', 'FoldProvider'];
+  assert.deepEqual(otherParents('FoldPanelHead', names), ['Fold', 'Folds']);
+  assert.deepEqual(otherParents('FoldPanel', names), ['Folds']);
+  assert.deepEqual(otherParents('FoldPanelRoot', names), ['Folds']);
+  assert.deepEqual(otherParents('FoldProvider', names), []);
+  assert.deepEqual(otherParents('Folds', names), []);
 });
 
 test("nameChain: the parents outermost first, with the outermost one's provider first", () => {

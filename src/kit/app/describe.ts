@@ -21,6 +21,8 @@ export type KitSummary = {
   issues: number;
   /** The kit's themes with their attributes, the project's marked `added` (ADR 0083). */
   themes: KitThemes;
+  /** The ids of the themes that swap colours: a proposal for the design system. */
+  proposed: string[];
   /** Dot paths of the tokens the project added. */
   addedTokens: string[];
   /** Components of a `code` kit whose project files changed since the copy was made; [] for any other kit. */
@@ -56,6 +58,7 @@ export function summarizeKit(loaded: LoadedKit, outdated: OutdatedComponent[] = 
     gaps: kit.gaps,
     issues: loaded.issues.length,
     themes: loaded.themes,
+    proposed: Object.keys(loaded.swaps).filter((id) => loaded.swaps[id]?.length),
     addedTokens: loaded.addedTokens,
     outdated,
   };

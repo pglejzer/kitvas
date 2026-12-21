@@ -53,6 +53,7 @@ const loadedOf = (raw: Json): LoadedKit => ({
   themes: { default: 'default', list: [] },
   themeTokens: {},
   addedTokens: [],
+  swaps: {},
 });
 
 /** The npm kit's project: its theme files, `@acme/ui` and React, and the packages named here. */

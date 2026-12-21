@@ -54,15 +54,17 @@ function ended(kit: DescribedComponent[], start: Map<string, Variant[]>, draw: D
 
 const aloneOf = (name: string) => unit(name).alone ?? ex('', []);
 
-// Injects: it makes no element HTML renders and changes the page outside its boxes.
+// Injects: it makes no element HTML renders, and makes a style or a script or changes the page
+// outside its boxes.
 
-test('a component that makes only a style element, or none, and changes the page is drawn; one that also makes an element HTML renders, or changes nothing, is open', () => {
+test('a component that makes only a style or a script element, or makes none and changes the page, is drawn; one that also makes an element HTML renders, or makes and changes nothing, is open', () => {
   const kit = [
     unit('InkSheet'),
     unit('HeadInk'),
     unit('ModeFlag'),
     unit('PageClass'),
     unit('Keeper'),
+    unit('IdleScript'),
     unit('Veil'),
     unit('Blank'),
   ];
@@ -74,7 +76,9 @@ test('a component that makes only a style element, or none, and changes the page
     if (name === 'Keeper') return mounted(name, ['storage:mode']);
     // A hidden element of its own, kept mounted, beside the rule it inserts.
     if (name === 'Veil') return mounted(name, ['rules:2'], ['div', 'style']);
-    return mounted(name, ['rules:0'], ['style']);
+    // A script the browser never runs changes nothing: it is all the component draws.
+    if (name === 'IdleScript') return mounted(name, [], ['script']);
+    return mounted(name, ['rules:0']);
   });
   assert.deepEqual(openOf(kit, trial, NOTHING), ['Veil', 'Blank']);
   const chosen = chosenExamples(kit, trial, NOTHING);
@@ -93,27 +97,35 @@ test('a component that makes an element HTML renders in one mounted variant is n
   assert.deepEqual(openOf(kit, trial, NOTHING), ['Flicker']);
 });
 
-// Server only: React runs no script it renders on the client, so the proof is its server markup.
+// Server only: it renders its script in server markup alone, so the proof is that markup.
 
-test('a component that makes only a script, or nothing, and changes nothing is drawn once more by the server renderer; drawn when that markup changes the page', () => {
+test('a component that makes and changes nothing is drawn once more by the server renderer, as its first clean variant; drawn when that markup changes the page', () => {
   const kit = [unit('ModeScript'), unit('SnapScript'), unit('IdleScript'), unit('Ghost')];
+  const snapBare = ex('<SnapScript />', ['SnapScript']);
+  const start = firstRound(kit);
+  start.set('SnapScript', [
+    { example: aloneOf('SnapScript'), chain: [] },
+    { example: snapBare, chain: [] },
+  ]);
   const draw: Draw = (name, variant) => {
     // React never mounts the ghost.
     if (name === 'Ghost') return bare();
-    const hosts = name === 'SnapScript' ? [] : ['script'];
-    if (variant.server !== true || name === 'IdleScript') return mounted(name, [], hosts);
-    return mounted(name, [name === 'ModeScript' ? 'html@data-mode' : 'window:snap'], hosts);
+    // Its script takes no children beside its text.
+    if (name === 'SnapScript' && variant.example.code !== snapBare.code) return THREW;
+    if (variant.server !== true || name === 'IdleScript') return mounted(name, []);
+    return mounted(name, [name === 'ModeScript' ? 'html@data-mode' : 'window:snap']);
   };
-  const { round, trial } = ended(kit, firstRound(kit), draw);
+  const { round, trial } = ended(kit, start, draw);
   // One React never mounted made no host element either: it is drawn so too.
-  for (const name of ['ModeScript', 'SnapScript', 'IdleScript', 'Ghost']) {
+  for (const name of ['ModeScript', 'IdleScript', 'Ghost']) {
     assert.deepEqual(round.get(name), [{ example: aloneOf(name), chain: [], server: true }]);
   }
+  assert.deepEqual(round.get('SnapScript'), [{ example: snapBare, chain: [], server: true }]);
   assert.deepEqual(openOf(kit, trial, NOTHING), ['IdleScript', 'Ghost']);
   // The kept example says how it is drawn.
   const chosen = chosenExamples(kit, trial, NOTHING);
   assert.deepEqual(chosen.get('ModeScript'), { ...aloneOf('ModeScript'), server: true });
-  assert.deepEqual(chosen.get('SnapScript'), { ...aloneOf('SnapScript'), server: true });
+  assert.deepEqual(chosen.get('SnapScript'), { ...snapBare, server: true });
 });
 
 // Watches: it gave the page an observer or a listener, and the page fires it.
@@ -180,6 +192,24 @@ test('a component that looked for an element the page lacks is drawn with that e
   const late = lateUnmarked(kit, trial, NOTHING);
   assert.deepEqual(late, ['NoteFor']);
   assert.deepEqual(openOf(kit, trial, new Set(late)), ['DeepFor']);
+});
+
+test('a component that draws only beside its target with its flag on is tried there without its flags, then with them', () => {
+  const kit = [unit('KeyHint', { props: [{ name: 'visible', type: 'boolean' }] })];
+  const target = '<span data-hint="a">Target</span>';
+  const whole = `<>${target}<KeyHint visible>Key hint</KeyHint></>`;
+  const draw: Draw = (name, variant) =>
+    variant.example.code === whole
+      ? drawing({ shown: true, clean: true, tags: { KeyHint: 'div' }, drawn: ['KeyHint'] })
+      : mounted(name, ['missed:[data-hint="a"]']);
+  const { round, trial } = ended(kit, firstRound(kit), draw);
+  assert.deepEqual(
+    (round.get('KeyHint') ?? [])
+      .map((one) => one.example.code)
+      .filter((code) => code.includes(target)),
+    [`<>${target}<KeyHint>Key hint</KeyHint></>`, whole],
+  );
+  assert.equal(chosenExamples(kit, trial, NOTHING).get('KeyHint')?.code, whole);
 });
 
 // Its trigger typed: a part drawn only once the text of its holder's field holds a string.

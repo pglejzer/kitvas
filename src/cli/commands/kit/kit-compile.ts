@@ -1,5 +1,6 @@
 // `kitvas kit compile <id> [--names <Name>[,<Name>…]]`: a package `code` kit written again from its
-// installed package (ADR 0112). `kit.ts` routes here.
+// installed package (ADR 0112), or an `npm` or `repo` kit from the types of its source, its examples
+// then tried in the catalog. `kit.ts` routes here.
 
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,20 +53,38 @@ export async function compileView(
   } finally {
     await disposeRenderTools(tools);
   }
-  const view: KitCompileView | KitCompileDescribedView =
-    described === undefined
-      ? {
-          view: 'compile',
-          id,
-          ...(await compileKit({ kits, kitWriter, compiler, reference, projectFiles }, id, names)),
-        }
-      : {
-          view: 'compile-described',
-          id,
-          ...described.report,
-          // The examples read from the types, tried in the catalog.
-          trial: await trialKit({ kits, kitWriter, draw }, ctx.cwd, id, described.described),
-        };
+  let view: KitCompileView | KitCompileDescribedView;
+  if (described === undefined) {
+    view = {
+      view: 'compile',
+      id,
+      ...(await compileKit({ kits, kitWriter, compiler, reference, projectFiles }, id, names)),
+    };
+  } else {
+    // The examples read from the types, tried in the catalog.
+    const trial = await trialKit(
+      { kits, kitWriter, draw },
+      ctx.cwd,
+      id,
+      described.described,
+      described.named,
+    );
+    view = {
+      view: 'compile-described',
+      id,
+      ...described.report,
+      // A category the drawing named is no longer open.
+      open: described.report.open
+        .map((one) => ({
+          name: one.name,
+          open: trial.categorised.includes(one.name)
+            ? one.open.filter((place) => place !== 'category')
+            : one.open,
+        }))
+        .filter((one) => one.open.length > 0),
+      trial,
+    };
+  }
   // What the compiler rewrote is no agent's fix: the next verify starts the log's comparison anew.
   rmSync(join(catalogDir(ctx.cwd, id), FIX_BASE_FILE), { force: true });
   return view;

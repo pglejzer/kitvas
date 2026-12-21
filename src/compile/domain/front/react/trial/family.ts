@@ -41,6 +41,20 @@ function levelOf(name: string, names: readonly string[]): string {
 }
 
 /**
+ * The other names `name` may be a part of, beside its `nameParent`, which may be a sibling by the
+ * start of its name: each such prefix that is a kit name, longest first, and the plural of each. None
+ * for a provider; a `<P>Root` whose `P` is a kit name has those of `P`.
+ */
+export function otherParents(name: string, names: readonly string[]): string[] {
+  if (name.endsWith('Provider')) return [];
+  const level = levelOf(name, names);
+  const parent = nameParent(level, names);
+  return prefixes(level)
+    .flatMap((prefix) => [prefix, `${prefix}s`])
+    .filter((other) => other !== parent && names.includes(other));
+}
+
+/**
  * The chains of the parts named after `name` (for a `<P>Root` whose `P` is a kit name, after `P`):
  * each part's name chain and the part, without `name` and `P`, inside the plural twin's chain when
  * there is one. A list is often named after the item it holds.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync } from 'node:fs';
+import { cpSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Described, DescribedComponent, DescribedProp } from '../../../src/compile/index.ts';
@@ -110,6 +110,48 @@ test('memo is read through, and a prop nothing declares is open', async () => {
   const count = component(await readFolder(), 'Count');
   assert.ok(!names(count).includes('value'));
   assert.ok(count.open.includes('props.value'));
+});
+
+test("a typed module's component gives the literal defaults its function destructures", async () => {
+  writeFileSync(
+    join(project, 'src', 'stamp.tsx'),
+    [
+      "import { forwardRef } from 'react';",
+      '',
+      'export type StampProps = {',
+      '  tone?: string;',
+      '  /** @default 3 */',
+      '  size?: number;',
+      '  label?: string;',
+      '};',
+      '',
+      "const LABEL = 'Stamp';",
+      '',
+      "export function Stamp({ tone = 'warm', size = 1, label = LABEL }: StampProps) {",
+      '  return <p title={tone}>{label.repeat(size)}</p>;',
+      '}',
+      '',
+      '// The same props type, with a default of its own.',
+      'export const Seal = forwardRef<HTMLParagraphElement, StampProps>(',
+      "  ({ tone: shade = 'cold', size }, ref) => <p ref={ref} title={shade}>{size}</p>,",
+      ');',
+      '',
+    ].join('\n'),
+  );
+  const read = await createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project)({
+    kind: 'repo',
+    modules: ['src/stamp.tsx'],
+  });
+  /** The default of each prop of a component, by name; '' for none. */
+  const defaults = (name: string): Record<string, string> =>
+    Object.fromEntries(
+      (read.exports.find((one) => one.name === name)?.signatures.at(-1) ?? [])
+        .filter((item) => !item.fromReact && item.name !== 'ref')
+        .map((item) => [item.name, item.tags.find((tag) => tag.name === 'default')?.text ?? '']),
+    );
+  // The doc tag wins over the code, and a default that is no literal is not read.
+  assert.deepEqual(defaults('Stamp'), { tone: '"warm"', size: '3', label: '' });
+  assert.deepEqual(defaults('Seal'), { tone: '"cold"', size: '3', label: '' });
 });
 
 test('a package of compiled CommonJS: components two levels under the entry', async () => {

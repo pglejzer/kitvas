@@ -38,11 +38,17 @@ export interface KitStore {
   /**
    * The project's additions to kit `id`, for project and built-in kits alike: the parsed
    * `<project>/.kitvas/additions/<id>/additions.json` (`undefined` when it is missing, `null` when
-   * it is not JSON), the absolute path of its folder and, when it has any, its token files by name
-   * (`tokens.json`, `tokens.<theme>.json`; `null` for one that is not JSON). `undefined` when the
-   * folder has neither. Only the layered store knows the project.
+   * it is not JSON), the absolute path of its folder and, when it has any, its token files
+   * (`tokens.json`, `tokens.<theme>.json`) and its files of colour swaps (`colors.<theme>.json`) by
+   * name (`null` for one that is not JSON). `undefined` when the folder has none of them. Only the
+   * layered store knows the project.
    */
-  readAdditions?(
-    id: string,
-  ): { json: unknown; dir: string; tokens?: Record<string, unknown> } | undefined;
+  readAdditions?(id: string):
+    | {
+        json: unknown;
+        dir: string;
+        tokens?: Record<string, unknown>;
+        colors?: Record<string, unknown>;
+      }
+    | undefined;
 }

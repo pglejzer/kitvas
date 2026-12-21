@@ -281,6 +281,18 @@ test('a kit component whose first element is a live region that shows nothing is
   assert.deepEqual((await look('Folded.1'))?.silent, []);
 });
 
+test("a kit component's role is the role attribute of its first element in layout, for the names whose first element has one", {
+  timeout: TEST_MS,
+}, async (t) => {
+  const teller = await look('Teller.2');
+  if (teller === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(teller.roles, { Teller: 'status' });
+  // An element with no role, one with no element in layout, and a page of several components.
+  assert.deepEqual((await look('Bulletin.1'))?.roles, {});
+  assert.deepEqual((await look('Folded.1'))?.roles, {});
+  assert.deepEqual((await look('Shelf.1'))?.roles, {});
+});
+
 test('reading the contexts changes nothing the page draws', { timeout: TEST_MS }, async (t) => {
   const shelf = await look('Shelf.1');
   if (shelf === undefined) return t.skip(NO_BROWSER);

@@ -1,9 +1,12 @@
 // Phase one of the trial: a component's own variants, then inside what provides a context it missed
-// or what its error names, inside and beside each sibling that drew, and in the place of its item.
+// or what its error names, inside and beside each sibling that drew, in the place of its item, under
+// each other parent its name may have, inside each holder as that one drew, and, for one passed on
+// from another package, inside each component of that package that holds an element.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { inWords } from '../words.ts';
 import {
+  closest,
   htmlChain,
   outOfChain,
   outsideInteractive,
@@ -11,10 +14,19 @@ import {
   wrappedIn,
   wrappersOf,
 } from './chains.ts';
-import { nameChain, pluralTwin } from './family.ts';
-import { PARENT_TAGS } from './html-content.ts';
+import { heldIn } from './elements.ts';
+import { nameChain, otherParents, pluralTwin } from './family.ts';
+import { inDrawn } from './holder.ts';
+import { NO_TEXT, PARENT_TAGS } from './html-content.ts';
 import type { Phase, Round, Tried, Variant } from './trial.ts';
-import { withAttrs, withButton, withOwnFlags, withStrings } from './variants.ts';
+import {
+  withAttrs,
+  withButton,
+  withOwnFlags,
+  withOwnSamples,
+  withSamples,
+  withStrings,
+} from './variants.ts';
 
 /** The words of a name in any order, as one text. */
 const wordsOf = (name: string): string => inWords(name).toLowerCase().split(' ').sort().join(' ');
@@ -25,23 +37,26 @@ function namedIn(errors: string[], names: string[]): string[] {
   return names.filter((name) => said.has(wordsOf(name)));
 }
 
+/** The contexts a variant missed: the last one when it did not show (the read that threw), each one when it showed (read with its default). */
+const missedBy = ({ drawing: { shown, missing } }: Tried): number[] =>
+  shown ? missing : missing.slice(-1);
+
 /**
- * A variant inside each component that provides a context it missed: the last one of a variant that
- * did not show (the read that threw), each one of a variant that showed (read with its default).
- * Never one its code already holds (its imports name the chain's wrappers too), and none of a context
- * its chain already holds a provider of: the nearest provider wins. In its name chain, or alone, it is
- * tried inside each component its errors name too, and each holder stands at every depth of the chain,
- * outermost first, then innermost with its optional booleans on. Deeper in, only one that threw goes
- * on, innermost: a level above that misses a second context is not covered.
+ * A variant inside each component that provides a context it missed (`missedBy`). Never one its code
+ * already holds (its imports name the chain's wrappers too), and none of a context its chain already
+ * holds a provider of: the nearest provider wins. In its name chain, or alone, it is tried inside each
+ * component its errors name too, and each holder stands at every depth of the chain, outermost first,
+ * then innermost with its optional booleans on. Deeper in, only one that threw goes on, innermost: a
+ * level above that misses a second context is not covered.
  */
 function inHolders(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   const { chosen, names, of, providing, tags } = round;
   const { tag, family } = round.shapeOf(c);
-  const { shown, missing, errors } = t.drawing;
+  const { shown, errors } = t.drawing;
   const inside = outOfChain(of(t.chain), t.example);
   const placed = t.chain.every((n) => family.some((f) => f.name === n));
   if (inside === undefined || (shown && !placed)) return [];
-  const providers = (shown ? missing : missing.slice(-1)).flatMap((id) => {
+  const providers = missedBy(t).flatMap((id) => {
     const all = providing.get(id) ?? [];
     return t.chain.some((n) => all.includes(n)) ? [] : all;
   });
@@ -69,13 +84,48 @@ const withId = (c: DescribedComponent, code: string): string =>
     ? withAttrs(c.name, code, ' id="id"')
     : code;
 
+/** The components that drew whose name parent is `parent`, but `c`. */
+const siblingsOf = (
+  { kit, parents, chosen }: Round,
+  c: DescribedComponent,
+  parent: string | undefined,
+): DescribedComponent[] =>
+  kit.filter(
+    (s) =>
+      parent !== undefined &&
+      parents.get(s.name) === parent &&
+      s.name !== c.name &&
+      chosen.has(s.name),
+  );
+
+/** `held` inside each sibling that drew under `parent`, in the chain `family`, a level the sibling drew in written once. */
+function inSiblings(
+  round: Round,
+  c: DescribedComponent,
+  held: DescribedExample,
+  parent: string | undefined,
+  family: DescribedComponent[],
+): Variant[] {
+  const { of, chosen, tags } = round;
+  const { tag } = round.shapeOf(c);
+  return siblingsOf(round, c, parent).map((s) => {
+    const drew = chosen.get(s.name)?.chain ?? [];
+    const outer = family.filter((f) => !drew.includes(f.name));
+    return wrapped(outsideInteractive([...outer, ...of(drew), s], tag, tags), held);
+  });
+}
+
 /**
- * `held` in its name chain right after what each other component drew there, both with one id: a
+ * `held` in the chain `family` right after what each other component drew there, both with one id: a
  * part may show only beside the one that names it.
  */
-function beside(round: Round, c: DescribedComponent, held: DescribedExample): Variant[] {
+function beside(
+  round: Round,
+  c: DescribedComponent,
+  held: DescribedExample,
+  family: DescribedComponent[],
+): Variant[] {
   const { kit, chosen } = round;
-  const { family } = round.shapeOf(c);
   const around = wrappersOf(family).map((w) => w.name);
   if (around.length === 0) return [];
   return kit.flatMap((m) => {
@@ -111,9 +161,38 @@ function asGroup(round: Round, c: DescribedComponent, held: DescribedExample): V
   });
 }
 
+/** React's words for an element that may not stand where it was put. */
+const MISPLACED = /<(\w+)> cannot be a child of <(\w+)>/;
+
+/**
+ * A variant that showed, with an error that the element its function child returns may not stand
+ * where it is put, once more with one that may: the `closest` component HTML's table model lets
+ * stand there, else the bare element, holding the name in words.
+ */
+function inPlace(round: Round, c: DescribedComponent, t: Tried): Variant[] {
+  const { kit, tags } = round;
+  const child = heldIn(c.name, t.example.code);
+  const [, refused = '', parent = ''] = MISPLACED.exec(t.drawing.errors.join('\n')) ?? [];
+  const at = child.indexOf(`=> <${refused}>`);
+  if (!t.drawing.shown || !child.startsWith('{') || at < 0) return [];
+  const fits = (tag = ''): boolean => PARENT_TAGS[tag]?.includes(parent) === true;
+  const own = closest(
+    c.name,
+    kit.filter((m) => fits(tags.get(m.name)) && round.shapeOf(m).held !== null),
+  );
+  const bare = Object.keys(PARENT_TAGS).findLast((tag) => fits(tag) && !NO_TEXT.has(tag));
+  const made =
+    (own === undefined ? null : round.shapeOf(own).held) ??
+    (bare === undefined ? null : { code: `<${bare}>${inWords(c.name)}</${bare}>`, imports: [] });
+  if (made === null) return [];
+  const code = t.example.code.replace(child, () => `${child.slice(0, at)}=> ${made.code}}`);
+  const imports = [...new Set([...t.example.imports, ...made.imports])];
+  return [{ example: { ...t.example, code, imports }, chain: t.chain }];
+}
+
 /** Phase one: its own variants, then the ones that need what other components drew. */
 export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]): Phase {
-  const { kit, names, of, parents, chosen, tags, inner } = round;
+  const { kit, names, of, parents, providing, chosen, tags, inner } = round;
   const { tag, held, family } = round.shapeOf(c);
   const button = withButton(c);
   const own: Variant[] = [];
@@ -149,17 +228,45 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
     return true;
   });
   const rest = missed.flatMap((t) => inHolders(round, c, t));
-  if (held === null) return { own, rest };
+  const replaced = tried.flatMap((t) => inPlace(round, c, t));
+  if (held === null) return { own, rest: [...rest, ...replaced] };
   const parent = parents.get(c.name);
-  // Inside each sibling that drew, in the name chain, a level the sibling drew in written once.
-  const siblings = kit.flatMap((s) => {
-    const drew = chosen.get(s.name);
-    if (parent === undefined || parents.get(s.name) !== parent) return [];
-    if (s.name === c.name || drew === undefined) return [];
-    const outer = family.filter((f) => !drew.chain.includes(f.name));
-    const chain = outsideInteractive([...outer, ...of(drew.chain), s], tag, tags);
-    return [wrapped(chain, held)];
-  });
-  rest.push(...siblings, ...beside(round, c, held), ...asGroup(round, c, held));
+  rest.push(
+    ...inSiblings(round, c, held, parent, family),
+    ...beside(round, c, held, family),
+    ...asGroup(round, c, held),
+  );
+  // The same places under each other parent its name may have.
+  const others = otherParents(c.name, names);
+  for (const other of others) {
+    const chain = outsideInteractive(of([...nameChain(other, names), other]), tag, tags);
+    rest.push(
+      wrapped(chain, held),
+      ...inSiblings(round, c, held, other, chain),
+      ...beside(round, c, held, chain),
+    );
+  }
+  // Inside each holder as it drew: its parents, what provides a context it missed, its siblings.
+  const holders = new Set([
+    ...family.slice(-1).map((f) => f.name),
+    ...others,
+    ...missed.flatMap(missedBy).flatMap((id) => providing.get(id) ?? []),
+    ...[parent, ...others].flatMap((p) => siblingsOf(round, c, p).map((s) => s.name)),
+  ]);
+  rest.push(
+    ...outsideInteractive(of([...holders]), tag, tags).flatMap(({ name }) => {
+      const drew = chosen.get(name);
+      return drew === undefined || drew.example.imports.includes(c.name)
+        ? []
+        : inDrawn(name, drew, held);
+    }),
+    ...replaced,
+    // One passed on from another package, inside each component of that package that holds an
+    // element: as that one is, then both with their samples (a box needs its numbers).
+    ...(c.outer ?? []).flatMap((o) => [
+      wrapped([...family, o], held),
+      wrapped([...family, withOwnSamples(o)], withSamples(c, held)),
+    ]),
+  );
   return { own, rest };
 }

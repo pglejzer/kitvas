@@ -3,23 +3,26 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
-import { describeReact } from '../../../../../src/compile/domain/front/react/describe.ts';
-import { COLOR_SAMPLE, SRC_SAMPLE } from '../../../../../src/compile/domain/front/react/example.ts';
+import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
+import { describeReact } from '../../../../../../src/compile/domain/front/react/describe.ts';
+import {
+  COLOR_SAMPLE,
+  SRC_SAMPLE,
+} from '../../../../../../src/compile/domain/front/react/example.ts';
 import {
   firstRound,
   nextRound,
-} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   withButton as buttonOf,
   withAttrs,
   withFlags,
   withSamples,
   withStrings,
-} from '../../../../../src/compile/domain/front/react/trial/variants.ts';
-import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
-import { inWords } from '../../../../../src/compile/domain/front/react/words.ts';
-import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../../fixtures/react-facts.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/variants.ts';
+import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { inWords } from '../../../../../../src/compile/domain/front/react/words.ts';
+import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../../../fixtures/react-facts.ts';
 import {
   CLEAN,
   type Draw,
@@ -31,7 +34,7 @@ import {
   unit,
   untilDone,
   withButton,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 const codesOf = (variants: { example: { code: string } }[]): string[] =>
   variants.map((variant) => variant.example.code);

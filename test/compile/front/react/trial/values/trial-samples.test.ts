@@ -4,9 +4,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
-import { COLOR_SAMPLE } from '../../../../../src/compile/domain/front/react/example.ts';
-import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
+import { COLOR_SAMPLE } from '../../../../../../src/compile/domain/front/react/example.ts';
+import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
@@ -17,7 +17,7 @@ import {
   triedOf,
   unit,
   untilDone,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 /** `name` draws only as `code`; the others draw at once. `code` is what it keeps. */
 function keeps(kit: DescribedComponent[], name: string, code: string): void {
@@ -130,6 +130,41 @@ test('samples: the samples stand in a name chain whose wrappers have their sampl
     ],
     'PagerItems',
     '<Pager total={1}><PagerItems>Pager items</PagerItems></Pager>',
+  );
+});
+
+// Its optional numbers may belong to another shape of its props, and reach an element it draws.
+
+test('samples: the numbers it requires are 1 with no optional number written, alone and in the name chain', () => {
+  const pager = ex('<Pager page={0}>Pager</Pager>', ['Pager']);
+  const pagerUnit = unit('Pager', {
+    props: [
+      { name: 'page', type: 'number', required: true },
+      { name: 'step', type: 'number' },
+    ],
+    opening: '<Pager page={0}>',
+    example: pager,
+    alone: pager,
+    bare: null,
+  });
+  keeps([pagerUnit], 'Pager', '<Pager page={1}>Pager</Pager>');
+  const mark = ex('<DeckMark at={0} />', ['DeckMark']);
+  keeps(
+    [
+      unit('Deck'),
+      unit('DeckMark', {
+        props: [
+          { name: 'gap', type: 'number' },
+          { name: 'at', type: 'number', required: true },
+        ],
+        opening: null,
+        example: mark,
+        alone: mark,
+        bare: null,
+      }),
+    ],
+    'DeckMark',
+    '<Deck><DeckMark at={1} /></Deck>',
   );
 });
 

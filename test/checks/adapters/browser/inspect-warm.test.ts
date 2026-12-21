@@ -50,7 +50,7 @@ const DRAWING_PAGE = `<!doctype html>
 <html><body><div id="root"></div><script>
 window.__READS__ = [];
 window.__KITVAS_CONTEXTS__ = () => ({
-  missing: window.__READS__, provides: {}, rendered: {}, hosts: {}, silent: [],
+  missing: window.__READS__, provides: {}, rendered: {}, hosts: {}, silent: [], roles: {},
 });
 window.__NOTES__ = ['listens:resize'];
 window.__KITVAS_EFFECTS__ = () => ({ Card: window.__NOTES__ });
@@ -134,8 +134,8 @@ const warmLook = (
   key: string,
   build = '1',
   act: Inspect['act'] = {},
-): Promise<InspectReport> =>
-  inspectPage(browser as PlaywrightBrowser, kept, {
+): Promise<InspectReport> => {
+  const look = {
     page,
     search: `?example=${key}`,
     width: 1280,
@@ -144,7 +144,9 @@ const warmLook = (
     fonts: [],
     warm: build,
     act,
-  });
+  };
+  return inspectPage(browser as PlaywrightBrowser, kept, look, '');
+};
 
 test('two examples drawn warm load the page once, and each report holds only its own draw', {
   timeout: TEST_MS,

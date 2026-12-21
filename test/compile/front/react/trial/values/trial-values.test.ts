@@ -4,8 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
-import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
+import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
@@ -17,7 +17,7 @@ import {
   triedOf,
   unit,
   untilDone,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 const keptBy = (kit: DescribedComponent[], draw: Draw, name: string): string | undefined =>
   chosenExamples(kit, untilDone(kit, draw), new Set()).get(name)?.code;

@@ -28,6 +28,7 @@ import { shootExamples } from '../images/playwright-shoot.ts';
 import { walkLayers } from '../layers/playwright-layers.ts';
 import { measurePage } from '../layers/playwright-measure.ts';
 import { runScript } from '../reference/playwright-run.ts';
+import { fetchPictures } from '../scan/playwright-fetch-pictures.ts';
 import { scanPage } from '../scan/playwright-scan.ts';
 import { surveyPage } from '../scan/playwright-survey.ts';
 import { playScenes } from '../scenes/playwright-scenes.ts';
@@ -39,7 +40,7 @@ import { PAGE_HOST, startPageServer } from './page-server.ts';
 import { inspectPage } from './playwright-inspect.ts';
 import { prepare } from './prepare.ts';
 import { finishEntrances, loadLazy, settle } from './settle.ts';
-import { takeShot } from './tall-shot.ts';
+import { takeSectionShots, takeShot } from './tall-shot.ts';
 
 type Playwright = typeof import('playwright-core');
 type PlaywrightBrowser = import('playwright-core').Browser;
@@ -214,6 +215,7 @@ function createSession(
       height,
       screenshot,
       card,
+      sections,
       passes,
       options,
     }: Visit): Promise<PageReport> {
@@ -292,6 +294,9 @@ function createSession(
           await takeShot(page, screenshot);
           report.shot = true;
         }
+        if (sections !== undefined && report.facts !== null) {
+          await takeSectionShots(page, report.facts.nodes, sections, width);
+        }
         if (card !== null) await writeCard(page, card);
         // Reflow, focus, deep and spacing change the page, so they come after the screenshot.
         await runPasses(page, { width, height, passes }, report, () => measureFacts(page));
@@ -321,9 +326,10 @@ function createSession(
         await context.close();
       }
     },
-    inspect: (input) => inspectPage(browser, kept, input),
+    inspect: (input) => inspectPage(browser, kept, input, axeSource),
     scan: (input) => scanPage(browser, input),
     survey: (input) => surveyPage(browser, input),
+    fetchPictures: (input) => fetchPictures(browser, input),
     crop: (inputs) => cropImages(browser, inputs),
     capture: (input) => captureExample(browser, input),
     layers: (visit) => walkLayers(browser, visit),

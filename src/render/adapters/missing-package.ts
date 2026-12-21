@@ -20,7 +20,9 @@ module.exports = new Proxy(function () {}, {
 });
 `;
 
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** `text` as a pattern of itself, for the filter of a plugin. */
+export const escapeRegExp = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, (found) => `\\${found}`);
 
 /** The file is one of an installed package. */
 export const inPackage = (file: string): boolean => /(?:^|[\\/])node_modules[\\/]/.test(file);

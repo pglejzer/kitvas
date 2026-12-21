@@ -8,7 +8,7 @@
 import type { FlatToken } from '../../../kit/index.ts';
 import { type Bundler, type CatalogReport, exampleMarkOf } from '../../../render/index.ts';
 import type { VerifyIssue } from '../../domain/kit/kit-verify.ts';
-import { isDeprecation, isPolicyViolation } from '../../domain/page/page.ts';
+import { isNotice } from '../../domain/page/page.ts';
 import { type ParsedExample, parseError } from './example-parse.ts';
 import {
   buildErrorText,
@@ -138,10 +138,7 @@ export async function renderStep(input: RenderInput): Promise<RenderResult> {
       lacks.margin ||= !report.base.margin;
       lacks.font ||= !report.base.font;
     } else issues.push({ step: 'render', path, key: 'kitIssue.exampleNotShown', params: { key } });
-    for (const detail of [
-      ...report.errors.filter((text) => !isDeprecation(text) && !isPolicyViolation(text)),
-      ...report.failed,
-    ]) {
+    for (const detail of [...report.errors.filter((text) => !isNotice(text)), ...report.failed]) {
       issues.push({
         step: 'render',
         path,

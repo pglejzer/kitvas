@@ -1,13 +1,15 @@
-// What the package itself gives a component, by TypeScript's assignability: the values and classes of
-// its module that fit an object prop, the components that take what a render function is handed, and
+// What the package itself gives a component, by TypeScript's assignability: the values (a member of
+// one among them) and classes of its module that fit an object prop, the components that take what a render function is handed, and
 // the calls that add an item to what it holds.
 
 import { type ExportFacts, PROVIDER_NAME, type PropFacts } from '../../compile/index.ts';
 import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
+import { once } from './type-reader-checker.ts';
 import {
   branches,
   isGeneric,
   kindOf,
+  namedKey,
   type Reading,
   signaturesOf,
   typed,
@@ -28,17 +30,11 @@ type Push = ExportFacts['pushes'][number];
 /** A value export of a module of the request. */
 export type ExportedValue = ModuleValue & { module: string };
 
+/** A member's name code writes after a dot. */
+const PLAIN_NAME = /^[A-Za-z_$][\w$]*$/;
+
 /** A component as the reading holds it. */
 type Drawn = { entry: ExportFacts; symbol: TsSymbol; type: TsType };
-
-/** The value `key` holds, made once. */
-function once<K, V>(cache: Map<K, V>, key: K, make: () => V): V {
-  const known = cache.get(key);
-  if (known !== undefined) return known;
-  const made = make();
-  cache.set(key, made);
-  return made;
-}
 
 /**
  * The components an object of type `handed` can be spread into: their props declare its every member
@@ -107,6 +103,7 @@ export function addFits(
     fits: [],
     instances: [],
   };
+  const objects: ExportedValue[] = [];
   for (const value of values) {
     const { name, module, symbol, type } = value;
     const entry = entries.get(`${module} ${name}`);
@@ -123,6 +120,8 @@ export function addFits(
       continue;
     }
     if (!entry.callable && entry.valueType !== '') fitting.fits.push(value);
+    const isClass = (symbol.flags & ts.SymbolFlags.Class) !== 0;
+    if (!entry.callable && !isClass && type.isObjectType()) objects.push(value);
     const [made] = entry.constructs
       ? checker.getSignaturesOfType(type, ts.SignatureKind.Construct)
       : [];
@@ -145,6 +144,31 @@ export function addFits(
         .map((value) => value.name),
     );
 
+  /** What each plain object of a module holds under a name code can write, of a named type. */
+  const held = new Map<string, { of: string; name: string; type: TsType }[]>();
+  const heldIn = (module: string) =>
+    once(held, module, () =>
+      objects
+        .filter((value) => value.module === module)
+        .flatMap(({ name: of, type }) =>
+          typed(
+            checker,
+            checker.getPropertiesOfType(type).filter((member) => PLAIN_NAME.test(member.name)),
+          )
+            .filter(([, own]) => namedKey(own) !== '')
+            .map(([member, own]) => ({ of, name: `${of}.${member.name}`, type: own })),
+        ),
+    );
+  /** The values of the module that fit, then the members of the objects that do not. */
+  const fitsOf = (module: string, type: TsType): string[] =>
+    once(names, `members:${type.id}:${module}`, () => {
+      const whole = namesOf('fits', module, type);
+      const inside = heldIn(module).filter(
+        (member) => !whole.includes(member.of) && checker.isTypeAssignableTo(member.type, type),
+      );
+      return [...whole, ...inside.map((member) => member.name)];
+    });
+
   const spreads = new Map<number, string[]>();
   const filled = (entry: ExportFacts, prop: PropFacts, type: TsType): PropFacts => {
     const takes = isPlainObject(prop.type) && !prop.fromReact && !prop.type.takesEmpty;
@@ -154,7 +178,11 @@ export function addFits(
       PROVIDER_NAME.test(entry.name) &&
       prop.type.named !== '' &&
       prop.type.kinds.join() === 'object';
-    const fits = isTheme || (takes && !prop.optional) ? namesOf('fits', entry.module, type) : [];
+    const fits = isTheme
+      ? namesOf('fits', entry.module, type)
+      : takes && !prop.optional
+        ? fitsOf(entry.module, type)
+        : [];
     const instances = takes ? namesOf('instances', entry.module, type) : [];
     const given = prop.optional ? undefined : prop.type.handed;
     const handed = given === undefined ? undefined : handedType(reading, type);

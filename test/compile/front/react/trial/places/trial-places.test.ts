@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import {
   chosenExamples,
   openOf,
-} from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
@@ -17,7 +17,7 @@ import {
   triedOf,
   unit,
   untilDone,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 const codesOf = (kit: ReturnType<typeof unit>[], draw: Draw, name: string): string[] =>
   triedOf(kit, draw, name).map((v) => v.example.code);

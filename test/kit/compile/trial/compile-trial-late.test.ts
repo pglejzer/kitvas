@@ -6,8 +6,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../src/compile/index.ts';
-import type { DrawnExample } from '../../../src/kit/ports/draw.ts';
+import type { DescribedComponent } from '../../../../src/compile/index.ts';
+import type { DrawnExample } from '../../../../src/kit/ports/draw.ts';
 import {
   describedOf,
   drawing,
@@ -256,16 +256,16 @@ test('a component that only listens is drawn once more with its listeners fired,
   assert.equal(report.drawn, 1);
 });
 
-// It renders only a script, which React runs in server markup alone.
+// It renders its script in server markup alone, and nothing in the browser.
 const MODE_SCRIPT = piece('ModeScript', 'Mode script');
 
-test('a component that renders only a script keeps its example marked for the server renderer, when that markup changes the page', async () => {
+test('a component that renders only on the server keeps its example marked for the server renderer, when that markup changes the page', async () => {
   const project = npmProject([MODE_SCRIPT]);
   const browser = drawing(({ server }) => ({
     tags: {},
     content: false,
     rendered: { ModeScript: '' },
-    hosts: { ModeScript: ['script'] },
+    hosts: { ModeScript: server ? ['script'] : [] },
     effects: server ? { ModeScript: ['html@data-mode'] } : {},
   }));
   const report = await trial(project, describedOf([MODE_SCRIPT]), browser.draw);

@@ -3,6 +3,7 @@
 
 import type { TypeFacts } from '../../compile/index.ts';
 import type { TsSignature, TsType } from './type-reader-api.ts';
+import { basesOf, typesOf } from './type-reader-checker.ts';
 import { branches, familyKey, type Reading } from './type-reader-props.ts';
 
 /** The type arguments of a type, none where it is no reference. */
@@ -62,7 +63,7 @@ export function propsFamiliesOf(reading: Reading, signature: TsSignature): strin
   const families: string[] = [];
   const visit = (type: TsType): void => {
     if (type.isIntersectionType()) {
-      for (const member of type.getTypes() ?? []) visit(member);
+      for (const member of typesOf(type)) visit(member);
       return;
     }
     const key = familyKey(reading, type);
@@ -70,7 +71,7 @@ export function propsFamiliesOf(reading: Reading, signature: TsSignature): strin
     families.push(key);
     // A use of a generic interface is a reference to it: the bases are the interface's own.
     const declared = type.isTypeReference() ? type.getTarget() : type;
-    for (const base of declared.getBaseTypes() ?? []) visit(base);
+    for (const base of basesOf(declared)) visit(base);
   };
   const props = reading.checker.getParameterType(signature, 0);
   if (props !== undefined) visit(props);

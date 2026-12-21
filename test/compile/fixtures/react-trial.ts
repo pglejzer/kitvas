@@ -60,6 +60,7 @@ export const drawing = (over: Partial<Drawing> = {}): Drawing => ({
   rendered: {},
   effects: {},
   silent: [],
+  roles: {},
   hosts: {},
   expands: false,
   content: false,

@@ -29,6 +29,8 @@ function harness(cwd: string) {
     scan: () => Promise.reject(new Error('scan is not used here')),
     crop: () => Promise.reject(new Error('crop is not used here')),
     previews: () => Promise.reject(new Error('previews is not used here')),
+    scale: () => Promise.reject(new Error('scale is not used here')),
+    colors: () => Promise.reject(new Error('colors is not used here')),
     compiler: {
       compile: () => Promise.reject(new Error('compile is not used here')),
       describe: () => Promise.resolve(undefined),

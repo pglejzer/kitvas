@@ -51,6 +51,7 @@ const kitOf = (workspace: string | undefined, hash = 'h1'): LoadedKit => {
     themes: { default: 'default', list: [] },
     themeTokens: {},
     addedTokens: [],
+    swaps: {},
   };
 };
 

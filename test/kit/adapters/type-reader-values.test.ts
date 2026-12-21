@@ -40,6 +40,85 @@ writeFileSync(
   'export function Plate() {\n  return <section>Plate</section>;\n}\n',
 );
 
+/** A package of what a component may be given: each line one kind of value. */
+const given = join(project, 'node_modules', 'given-ui');
+mkdirSync(given, { recursive: true });
+writeFileSync(
+  join(given, 'package.json'),
+  `${JSON.stringify({ name: 'given-ui', version: '1.0.0', main: 'index.js', types: 'index.d.ts' })}\n`,
+);
+writeFileSync(join(given, 'index.js'), '');
+writeFileSync(
+  join(given, 'index.d.ts'),
+  [
+    "import type * as React from 'react';",
+    '',
+    'export declare class Rack<T> {',
+    '  constructor(size?: number);',
+    '  readonly size: number;',
+    '  put(item: T): void;',
+    '}',
+    'export declare function RackView(props: { rack: Rack<string> }): React.ReactElement;',
+    '',
+    'type Loose = ReturnType<typeof JSON.parse>;',
+    'export declare function SlotList(props: {',
+    '  slots: Loose[] | { name: string }[];',
+    '  loose: Loose[];',
+    '}): React.ReactElement;',
+    '',
+    'export declare function Badge(props: {',
+    '  slot: React.ForwardRefExoticComponent<{ a?: string }>;',
+    '  plain: React.ComponentType<{ a?: string }>;',
+    "  tag: 'div' | 'span';",
+    '}): React.ReactElement;',
+    '',
+    'export declare function Frame(props: {',
+    '  host: HTMLDivElement;',
+    '  handle: React.RefObject<HTMLDivElement>;',
+    '  root: React.RefObject<HTMLElement>;',
+    '  view: Window;',
+    '}): React.ReactElement;',
+    '',
+    'declare class Kind {',
+    '  private readonly stamp: number;',
+    '  readonly name: string;',
+    '}',
+    'export declare const Kinds: {',
+    '  round: Kind;',
+    '  square: Kind;',
+    "  'two-part': Kind;",
+    '  label: string;',
+    '};',
+    'export declare const plainKind: Kind;',
+    'export declare function Loader(props: { kind: Kind; spare?: Kind }): React.ReactElement;',
+    '',
+    'type Loop = () => Loop[] | { loop: Loop };',
+    'export declare function Grip(props: {',
+    '  helper: { subscribe: (at: number) => { key: string; dispose: () => void } };',
+    '  onEnd: () => void;',
+    '  loop: Loop;',
+    '}): React.ReactElement;',
+    '',
+    "declare enum Level { low = 'low', high = 'high' }",
+    'export declare function Sheet(props: {',
+    '  data: {',
+    '    caption?: string;',
+    '    head?: string[];',
+    '    width?: string | number;',
+    '    dense?: boolean;',
+    "    status?: 'error' | 'done';",
+    '    level?: Level;',
+    '    onSort?: () => void;',
+    '  };',
+    '  frame: { size: number } & React.HTMLAttributes<HTMLElement>;',
+    '}): React.ReactElement;',
+    '',
+    '// Without it a declaration file exports the class above too.',
+    'export {};',
+    '',
+  ].join('\n'),
+);
+
 const reader = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
 const reads = new Map<string, Promise<ReadTypes>>();
 /** One read of each package for every test that asks for it. */
@@ -76,7 +155,7 @@ const member = (facts: TypeFacts | undefined, name: string): PropFacts | undefin
 
 test("an array's item is read, and an object's required members to two levels", async () => {
   const step = (await typeOf('Trail', 'steps')).item;
-  assert.deepEqual(names(step), ['id', 'title', 'place']);
+  assert.deepEqual(names(step), ['id', 'title', 'place', 'hint']);
   assert.deepEqual(member(step, 'title')?.type.kinds, ['string']);
   const place = member(step, 'place')?.type;
   assert.deepEqual(names(place), ['row', 'cell']);
@@ -94,7 +173,7 @@ test("an object's levels count from the prop that takes it, wherever else it is 
   assert.deepEqual(names(member(place, 'cell')?.type), ['name']);
 });
 
-test("an object's optional flags of an initial state are members too, no other optional one", async () => {
+test("an object's optional flags of an initial state are members too, no other optional flag", async () => {
   const start = await typeOf('Drawer', 'start');
   assert.deepEqual(
     start.members?.map((one) => [one.name, one.optional]),
@@ -103,10 +182,10 @@ test("an object's optional flags of an initial state are members too, no other o
       ['name', false],
     ],
   );
-  // Also of an object the empty one fills: `defaultName` is no flag.
+  // Also of an object the empty one fills, beside its plain strings.
   const options = exported(await readPackage('values-ui'), 'useLedger').argument?.type;
   assert.equal(options?.takesEmpty, true);
-  assert.deepEqual(names(options), ['defaultOpened']);
+  assert.deepEqual(names(options), ['defaultOpened', 'defaultName', 'color']);
 });
 
 test('an object that holds a list of itself ends', async () => {
@@ -183,8 +262,9 @@ test("a type the page's elements fill says so only where TypeScript's DOM lib de
   assert.equal((await typeOf('Spot', 'target')).global, 'ref');
   assert.equal((await typeOf('Spot', 'anchor')).global, 'element');
   assert.equal((await typeOf('Spot', 'host')).global, 'element');
-  // An element is assignable to the first three; none is the DOM lib's. The last takes no element.
-  for (const name of ['style', 'data', 'named', 'view']) {
+  assert.equal((await typeOf('Spot', 'view')).global, 'window');
+  // An element is assignable to each; none is the DOM lib's.
+  for (const name of ['style', 'data', 'named']) {
     assert.equal((await typeOf('Spot', name)).global, undefined, name);
   }
 });
@@ -219,6 +299,73 @@ test("a type that takes React's style says so, and a record's item does", async 
   assert.equal(widths?.takesStyle, undefined);
   assert.equal((await typeOf('Paint', 'anything')).takesStyle, undefined);
   assert.equal((await typeOf('Paint', 'tone')).takesStyle, undefined);
+});
+
+/** The facts of one prop in `given-ui`. */
+const givenProp = async (component: string, name: string): Promise<PropFacts> =>
+  prop(exported(await readPackage('given-ui'), component), name);
+
+test('a class `new` makes, makes the family of its instances, whatever their type arguments', async () => {
+  const { family } = (await givenProp('RackView', 'rack')).type;
+  assert.notEqual(family, '');
+  const rack = exported(await readPackage('given-ui'), 'Rack');
+  assert.equal(rack.makes, family);
+  assert.equal(rack.argument?.optional, true);
+});
+
+test("of several arrays, the item is the first one's that says what it holds", async () => {
+  assert.deepEqual(names((await givenProp('SlotList', 'slots')).type.item), ['name']);
+  assert.equal((await givenProp('SlotList', 'loose')).type.item?.unknown, true);
+});
+
+test('a prop that takes only a component React made says so; its kind stays', async () => {
+  const slot = (await givenProp('Badge', 'slot')).type;
+  assert.equal(slot.takesExotic, true);
+  assert.equal(slot.elementType, false);
+  assert.deepEqual(slot.kinds, ['other']);
+  assert.equal((await givenProp('Badge', 'plain')).type.takesExotic, undefined);
+  assert.equal((await givenProp('Badge', 'tag')).type.takesExotic, undefined);
+});
+
+test("one tag's element, a ref to an element and the window are the page's own, never made by their class", async () => {
+  const globals = { host: 'element', handle: 'ref', root: 'ref', view: 'window' };
+  for (const [name, global] of Object.entries(globals)) {
+    const { type } = await givenProp('Frame', name);
+    assert.equal(type.global, global, name);
+    assert.equal(type.constructs, undefined, name);
+    assert.equal(type.members, undefined, name);
+  }
+});
+
+test('a required object prop lists the values that fit it, then the members of the plain objects that do not', async () => {
+  assert.deepEqual((await givenProp('Loader', 'kind')).fits, [
+    'plainKind',
+    'Kinds.round',
+    'Kinds.square',
+  ]);
+  assert.equal((await givenProp('Loader', 'spare')).fits, undefined);
+});
+
+test('a function that returns an object has the facts of that object; one that returns itself ends', async () => {
+  const helper = (await givenProp('Grip', 'helper')).type;
+  assert.deepEqual(names(member(helper, 'subscribe')?.type.result), ['key', 'dispose']);
+  assert.equal((await givenProp('Grip', 'onEnd')).type.result, undefined);
+  assert.deepEqual((await givenProp('Grip', 'loop')).type.result?.kinds, ['array', 'object']);
+});
+
+test("an object's optional arrays, plain strings and unions of string literals are members marked optional, an enum and React's attributes are not", async () => {
+  const data = (await givenProp('Sheet', 'data')).type;
+  assert.deepEqual(
+    data.members?.map((one) => [one.name, one.optional]),
+    [
+      ['caption', true],
+      ['head', true],
+      ['status', true],
+    ],
+  );
+  const frame = names((await givenProp('Sheet', 'frame')).type);
+  assert.ok(frame?.includes('size'));
+  assert.equal(frame?.includes('className'), false);
 });
 
 test("a holder's pushes are its required store's functions that take one item", async () => {

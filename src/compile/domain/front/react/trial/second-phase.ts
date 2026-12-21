@@ -23,6 +23,7 @@ import {
   withOwnFlags,
   withOwnSamples,
   withOwnZeros,
+  withRequiredSamples,
   withSamples,
   withZeros,
 } from './variants.ts';
@@ -45,6 +46,7 @@ function sampledForms(
     { example: zeros, chain: [] },
     wrapped(family.map(withOwnZeros), zeros),
     wrapped(sampled, alone),
+    wrapped(sampled, withRequiredSamples(c, alone)),
     wrapped(sampled, withSamples(c, alone)),
     { example: colours, chain: [] },
     wrapped(coloured, colours),
@@ -84,15 +86,17 @@ export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[])
       : htmlChain(c.name, tag, kit, tags, inner, true);
   if (held !== null && bareTable !== undefined) own.push(wrappedIn(bareTable, held));
   // The last resort, each alone and in the name chain (its optional booleans on): the full
-  // example, then flags on, then samples, whose chain has its wrappers' samples too.
+  // example, then flags on, then samples (what it requires first, then its optional numbers too),
+  // whose chain has its wrappers' samples too.
   const flagged = family.map(withOwnFlags);
   if (c.alone !== null) {
     const examples = [...(c.full === null ? [] : [c.full]), withFlags(c, c.alone)];
     for (const example of examples) {
       own.push({ example, chain: [] }, wrapped(flagged, example));
     }
-    const samples = withSamples(c, c.alone);
-    own.push({ example: samples, chain: [] }, wrapped(flagged.map(withOwnSamples), samples));
+    for (const samples of [withRequiredSamples(c, c.alone), withSamples(c, c.alone)]) {
+      own.push({ example: samples, chain: [] }, wrapped(flagged.map(withOwnSamples), samples));
+    }
   }
   // The rest together, a simpler form first. In the chain of each part named after it.
   const rest: Variant[] =

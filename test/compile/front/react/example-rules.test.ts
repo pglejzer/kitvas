@@ -106,11 +106,17 @@ test('full: an optional render prop is written as a function that returns its no
     [widget('Pane', [callback('onRenderBody', 'node'), callback('onClose', []), click])],
     'Pane',
   );
-  assert.equal(pane.full?.code, '<Pane onRenderBody={() => <span>on render body</span>} />');
+  assert.equal(
+    pane.full?.code,
+    '<Pane onRenderBody={() => <span key="on render body">on render body</span>} />',
+  );
   assert.deepEqual(pane.full?.imports, ['Pane']);
 
   const sheet = byName([widget('Sheet', [callback('renderRow', 'element')])], 'Sheet');
-  assert.equal(sheet.full?.code, '<Sheet renderRow={() => <span>render row</span>} />');
+  assert.equal(
+    sheet.full?.code,
+    '<Sheet renderRow={() => <span key="render row">render row</span>} />',
+  );
 });
 
 test('full: an optional prop that a function of the module with no required argument makes is written as that call, with its import', () => {
@@ -138,7 +144,7 @@ test('full: it adds to the alone example, children and required props included',
   const card = byName([widget('Card', [label, children, callback('renderFoot', 'node')])], 'Card');
   assert.equal(
     card.full?.code,
-    '<Card label="label" renderFoot={() => <span>render foot</span>}>Card</Card>',
+    '<Card label="label" renderFoot={() => <span key="render foot">render foot</span>}>Card</Card>',
   );
 });
 
@@ -159,7 +165,7 @@ test('full: a prop of no family and a component with nothing to add give null', 
 
   assert.equal(byName([widget('Badge')], 'Badge').full, null);
   const plain = byName(
-    [widget('Tag', [prop('label', { type: TEXT }), callback('onPick', [])])],
+    [widget('Tag', [prop('open', { type: flag.type }), callback('onPick', [])])],
     'Tag',
   );
   assert.equal(plain.full, null);

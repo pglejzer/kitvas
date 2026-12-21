@@ -1,9 +1,26 @@
 // The props of a component declared in a JavaScript module: what its runtime declarations and the
-// names it reads say (`js-props.ts`), merged with what the checker reads of its last signature.
+// names it reads say (`js-props.ts`), merged with what the checker reads of its last signature. Of a
+// component of a typed module, whose types say no default, only the defaults are taken from its code.
 
-import type { PropFacts } from '../../compile/index.ts';
-import type { RuntimeComponent } from './js-props.ts';
+import type { DocTag, PropFacts } from '../../compile/index.ts';
+import type { RuntimeComponent, RuntimeProp } from './js-props.ts';
 import { validatorFacts } from './prop-types.ts';
+
+/** The literal default the code gives a prop, as its documentation would name it. */
+const defaultTags = (prop: RuntimeProp): DocTag[] =>
+  prop.default === undefined ? [] : [{ name: 'default', text: JSON.stringify(prop.default) }];
+
+/** `checked` with the defaults the code gives; one the documentation names stays. */
+export const withDefaults = (
+  runtime: RuntimeComponent | undefined,
+  checked: PropFacts[],
+): PropFacts[] =>
+  checked.map((prop) => {
+    const own = runtime?.props.find((one) => one.name === prop.name);
+    return own === undefined || prop.tags.some((tag) => tag.name === 'default')
+      ? prop
+      : { ...prop, tags: [...prop.tags, ...defaultTags(own)] };
+  });
 
 /**
  * Each runtime prop in its order, then the checker's props it lacks, as the checker reads them. A
@@ -37,8 +54,7 @@ export function mergedProps(
       declaredBy: [],
       declaration: `${declaration}.${prop.name}`,
       doc: prop.doc,
-      tags:
-        prop.default === undefined ? [] : [{ name: 'default', text: JSON.stringify(prop.default) }],
+      tags: defaultTags(prop),
     };
   });
   const names = new Set(runtime.props.map((prop) => prop.name));

@@ -2,6 +2,8 @@
 // are drawn in the kit's catalog round after round, by the compiler's rules (`nextRound`), and
 // kit.json is written with what drew: a page provider when the kit has none, each component's
 // example, and the page sheet with the system's fonts when the page has no font and the kit no base.
+// After a compile with names only what takes part is drawn and written, and no provider is tried and
+// no sheet written.
 
 import {
   type Act,
@@ -19,7 +21,9 @@ import {
   lateUnmarked,
   nextRound,
   openOf,
+  outerHelpers,
   providerSample,
+  shownIn,
   type Trial,
   unmarkedCandidates,
   type Variant,
@@ -27,11 +31,12 @@ import {
 } from '../../compile/index.ts';
 import { KitvasError } from '../../shared/index.ts';
 import { pageSheet } from '../domain/base/theme-tokens.ts';
+import { drawnCategory } from '../domain/compiled-entry.ts';
 import { exampleKey, parseKit } from '../domain/contract.ts';
 import type { DrawExamples, DrawnExample } from '../ports/draw.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
-import { lifted, recordOf } from './compile-described.ts';
+import { lifted, type Named, recordOf } from './compile-described.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
 import { PAGE } from './new-base.ts';
@@ -47,9 +52,11 @@ export type TrialReport = {
   drawn: number;
   /** The components none of whose variants drew: their compiled example stays. */
   open: string[];
+  /** The components whose category was `display` with the place open, and what they drew now names one. */
+  categorised: string[];
   /**
    * `kept`: the page has a font or the kit a base; `system`: the trial wrote the page sheet with the
-   * system's fonts; `none`: no browser.
+   * system's fonts; `none`: no browser. Always `kept` with names.
    */
   base: 'kept' | 'system' | 'none';
 };
@@ -60,6 +67,7 @@ const NO_BROWSER: TrialReport = {
   rounds: 0,
   drawn: 0,
   open: [],
+  categorised: [],
   base: 'none',
 };
 
@@ -73,6 +81,7 @@ const MISSED: Drawing = {
   rendered: {},
   hosts: {},
   silent: [],
+  roles: {},
   effects: {},
   expands: false,
   classed: [],
@@ -119,25 +128,34 @@ const keysOf = (round: Map<string, Variant[]>): string[] =>
 /**
  * Tries the examples of kit `id`, which `compileDescribedKit` just wrote from `described`, and
  * writes kit.json with what drew, every round drawn in one drawing session closed at the end.
- * Without a browser kit.json stays as it is.
+ * Without a browser kit.json stays as it is. `named`: only what takes part is tried, and one that
+ * did not draw keeps the entry kit.json held before the compile.
  */
 export async function trialKit(
   deps: { kits: KitStore; kitWriter: KitWriter; draw: DrawExamples },
   project: string,
   id: string,
   described: Described,
+  named?: Named,
 ): Promise<TrialReport> {
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
+  const { components } = described;
+  const taking = named?.taking ?? new Set(components.map((one) => one.name));
   const raw = recordOf(files.kitJson);
   const runtime = recordOf(raw.runtime);
   const styles = recordOf(runtime.styles);
   const sheets: unknown[] = Array.isArray(styles.files) ? styles.files : [];
   const own: unknown[] = Array.isArray(runtime.providers) ? runtime.providers : [];
   const entries: unknown[] = Array.isArray(raw.components) ? raw.components : [];
+  const helpers: unknown[] = Array.isArray(raw.helpers) ? raw.helpers : [];
 
   /** The components the trial found to fail only while carrying the mark; every write flags them. */
   const unmarked = new Set<string>();
+  /** The categories the drawings named, set once the rounds end; the last write puts them in. */
+  const categories = new Map<string, string>();
+  /** The entries a write puts back as kit.json held them, by name. */
+  const restored = new Map<string, unknown>();
 
   /** kit.json with these providers and style files, and each named component's examples replaced. */
   const write = (
@@ -146,15 +164,26 @@ export async function trialKit(
     styleFiles: unknown[] = sheets,
     marked: ReadonlySet<string> = new Set(),
   ): void => {
+    // A component of the package a part is passed on from is offered only while an example written
+    // here imports it; after a compile with names the kit may offer it already.
+    const offered = outerHelpers(
+      components,
+      new Set([...examples.values()].flat().flatMap((one) => one.imports)),
+    ).filter(({ name }) => !helpers.some((one) => recordOf(one).name === name));
     const next = {
       ...raw,
+      ...(offered.length === 0 ? {} : { helpers: [...helpers, ...offered] }),
       runtime: { ...runtime, providers, styles: { ...styles, files: styleFiles } },
       components: entries.map((one) => {
         const name = String(recordOf(one).name);
+        if (!taking.has(name)) return one;
+        if (restored.has(name)) return restored.get(name);
         const set = examples.get(name);
         const next = set === undefined ? one : { ...recordOf(one), examples: set.map(lifted) };
         const noted = marked.has(name) ? { ...recordOf(next), deprecated: true } : next;
-        return unmarked.has(name) ? { ...recordOf(noted), unmarked: true } : noted;
+        const category = categories.get(name);
+        const typed = category === undefined ? noted : { ...recordOf(noted), category };
+        return unmarked.has(name) ? { ...recordOf(typed), unmarked: true } : typed;
       }),
     };
     parseKit(next, id);
@@ -167,15 +196,25 @@ export async function trialKit(
 
   // One drawing session for every round, so the pages it keeps serve them all.
   const session = await deps.draw(project, id);
-  if (session === undefined) return NO_BROWSER;
+  if (session === undefined) {
+    if (named !== undefined) {
+      for (const [name, entry] of named.held) restored.set(name, entry);
+      write(own, none);
+      syncGeneratedEntry(deps.kitWriter, loadKit(deps.kits, id));
+    }
+    return NO_BROWSER;
+  }
   try {
+    /** A round without the components that do not take part. */
+    const taken = (round: Map<string, Variant[]>): Map<string, Variant[]> =>
+      new Map([...round].filter(([name]) => taking.has(name)));
     // Round 0: every compiled example.
-    const { components } = described;
-    const zero = firstRound(components);
-    let drawn = await session.draw(undefined);
+    const zero = taken(firstRound(components));
+    let drawn = await session.draw(named === undefined ? undefined : keysOf(zero));
 
-    // A page provider, only for a kit with none, judged on the components outside its family that
-    // failed, or that draw and read custom properties nothing sets (`unresolved`).
+    // A page provider, only for a kit with none and never with names, judged on the components
+    // outside its family that failed, or that draw and read custom properties nothing sets
+    // (`unresolved`).
     const found = new Map(drawn.map((one): [string, DrawnExample] => [one.key, one]));
     const names = [...zero.keys()];
     const first = (name: string): DrawnExample | undefined => found.get(exampleKey(name, 0));
@@ -188,7 +227,7 @@ export async function trialKit(
       return one === undefined || !drew(one, name) || one.unresolved > 0;
     });
     let kept: DescribedProvider | undefined;
-    if (own.length === 0 && pool.length > 0) {
+    if (named === undefined && own.length === 0 && pool.length > 0) {
       let best: { total: number; count: number; light: number } | undefined;
       for (const candidate of described.providers) {
         const sample = providerSample(candidate, pool);
@@ -341,30 +380,48 @@ export async function trialKit(
     record(zero, drawn);
     await probe();
     let rounds = 0;
-    let round = nextRound(components, trial, unmarked);
+    let round = nextRound(components, trial, unmarked, taking);
     while (round.size > 0) {
       await play(round);
       await probe();
-      round = nextRound(components, trial, unmarked);
+      round = nextRound(components, trial, unmarked, taking);
     }
     // Once no round is left, the end rounds: the last variants of what is still open, then the
     // family drawn whole for what is still mounted and empty.
     for (const last of [endRound, wholeFamily]) {
-      const ending = last(components, trial, unmarked);
+      const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }
     // Then an open component React rendered something of, or whose words the page shows, is
     // written unmarked.
     for (const name of lateUnmarked(components, trial, unmarked)) unmarked.add(name);
 
-    // The last write: what drew, else the first clean variant, else the compiled example; the page
-    // sheet when the page needs one.
+    // The last write: what drew, else the entry held with names, else the first clean variant, else
+    // the compiled example; the page sheet when the page needs one.
+    const undrawn = openOf(components, trial, unmarked);
+    for (const [name, entry] of named?.held ?? []) {
+      if (undrawn.includes(name)) restored.set(name, entry);
+    }
     const chosen = chosenExamples(components, trial, unmarked);
     const examples = new Map<string, DescribedExample[]>();
-    for (const [name, example] of chosen) if (example !== null) examples.set(name, [example]);
-    const open = openOf(components, trial, unmarked).filter((name) => zero.has(name));
+    for (const [name, example] of chosen) {
+      if (example === null || !taking.has(name) || restored.has(name)) continue;
+      examples.set(name, [example]);
+    }
+    const open = undrawn.filter((name) => zero.has(name));
+    // A component whose category stayed open as `display` takes what its drawing names.
+    const looks = shownIn(components, trial, unmarked);
+    for (const { name, open: places } of components) {
+      if (!taking.has(name)) continue;
+      const look = looks.get(name);
+      const entry = recordOf(entries.find((each) => recordOf(each).name === name));
+      const category = look && drawnCategory(look.tag, look.role, look.hosts);
+      if (category && places.includes('category') && entry.category === 'display') {
+        categories.set(name, category);
+      }
+    }
     const based = recordOf(raw.tokens).cssVars !== undefined || sheets.includes(PAGE);
-    const system = !based && lacksFont(drawn);
+    const system = named === undefined && !based && lacksFont(drawn);
     if (system) deps.kitWriter.writeText(id, PAGE, pageSheet(undefined));
     write(
       providers,
@@ -379,6 +436,7 @@ export async function trialKit(
       rounds,
       drawn: zero.size - open.length,
       open,
+      categorised: [...categories.keys()],
       base: system ? 'system' : 'kept',
     };
   } finally {

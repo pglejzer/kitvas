@@ -32,7 +32,7 @@ function byName(exports: ExportFacts[], name: string) {
 const callback = (name: string, returns: TypeFacts['returns']) =>
   prop(name, { optional: false, type: typeFacts({ kinds: ['callable'], returns }) });
 
-test('example: a callback returns its name in a span for a node or an element, the value of its first return kind that has one, else nothing', () => {
+test('example: a callback returns its name in a span for a node or an element, the value of its first return kind that has one, an empty object for an object, else nothing', () => {
   const cases: [TypeFacts['returns'], string][] = [
     ['node', 'on={() => <span>on</span>}'],
     ['element', 'on={() => <span>on</span>}'],
@@ -41,7 +41,7 @@ test('example: a callback returns its name in a span for a node or an element, t
     [['boolean'], 'on={() => false}'],
     [['array'], 'on={() => []}'],
     [[], 'on={() => {}}'],
-    [['object'], 'on={() => {}}'],
+    [['object'], 'on={() => ({})}'],
     [['number', 'string'], 'on={() => 0}'],
     [['boolean', 'number'], 'on={() => false}'],
     [['object', 'string'], 'on={() => "on"}'],

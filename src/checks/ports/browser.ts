@@ -5,8 +5,10 @@ import type { Pixels } from '../domain/kit/look-score.ts';
 import type { PageFacts } from '../domain/page/facts.ts';
 import type { LayerFacts, PlacedRead } from '../domain/page/layers.ts';
 import type { PageReport } from '../domain/page/page.ts';
-import type { InventoryItem } from '../domain/rework/inventory.ts';
+import type { InventoryItem, PagePicture } from '../domain/rework/inventory.ts';
+import type { PageModule } from '../domain/rework/modules.ts';
 import type { ScanFacts } from '../domain/scan/scan-facts.ts';
+import type { StyleCounts } from '../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from './inspect.ts';
 
 export type { Inspect, InspectReport } from './inspect.ts';
@@ -24,6 +26,11 @@ export type Visit = {
    * null: none. A picture that cannot be taken is left out and fails nothing.
    */
   card: string | null;
+  /**
+   * Absolute folder each section is cut out to, `<Component>-<width>.png`, a section taller than a
+   * part leaving the rest of its parts in `parts/` beside it; absent: none.
+   */
+  sections?: string;
   /** The extra passes after axe, in the order of ADR 0044. */
   passes: Pass[];
   /** The option values that differ from the defaults (plan 25); `{}` is the default combination. */
@@ -73,12 +80,40 @@ export type Survey = {
   height: number;
   /** Absolute path of the screenshot to write. */
   shot: string;
+  /** Absolute folder the picture of each module goes to, `<id>.png`; absent: no modules are read. */
+  modules?: string;
   policy: ScanPolicy;
 };
 
 export type SurveyReport =
-  | { state: 'surveyed'; facts: PageFacts; inventory: InventoryItem[]; viewportMeta: boolean }
+  | {
+      state: 'surveyed';
+      facts: PageFacts;
+      inventory: InventoryItem[];
+      pictures: PagePicture[];
+      /** The spacing, radii and shadows the page uses, counted by value. */
+      counts: StyleCounts;
+      /** The cards, list rows and panels of the page; [] when not asked. */
+      modules: PageModule[];
+      viewportMeta: boolean;
+    }
   /** The page, or a redirect of it, was refused by the policy. */
+  | { state: 'blocked'; url: string }
+  | { state: 'failed'; error: string };
+
+/** One live page opened to keep the bytes of the pictures it is asked for, for `rework images`. */
+export type PictureFetch = {
+  url: string;
+  width: number;
+  height: number;
+  /** The addresses of the pictures to keep, as the page asks for them. */
+  wanted: string[];
+  policy: ScanPolicy;
+};
+
+export type PictureFetchReport =
+  /** The bytes of each wanted address the page answered; an address the page never asked for is missing. */
+  | { state: 'fetched'; pictures: { src: string; bytes: Uint8Array }[] }
   | { state: 'blocked'; url: string }
   | { state: 'failed'; error: string };
 
@@ -365,6 +400,8 @@ export interface BrowserSession {
   shoot?(input: ShotBatch): Promise<ShotReport[]>;
   /** A live page for rework and craft: shot, page facts and inventory. */
   survey?(input: Survey): Promise<SurveyReport>;
+  /** The bytes of a live page's pictures, read from the page's own answers. */
+  fetchPictures?(input: PictureFetch): Promise<PictureFetchReport>;
   /** The person's page shot and scaled beside a reference, for the hand-off's comparison. */
   match?(input: Match): Promise<MatchReport>;
   /** One script in a blank page of a fresh context, network off, closed before it returns. */

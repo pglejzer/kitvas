@@ -4,8 +4,9 @@
 
 import type { Described, DescribedComponent } from '../../described.ts';
 import type { ExportFacts, ReadTypes } from '../../type-facts.ts';
+import { nests } from './children.ts';
 import { describeComponent, type Entry, isHook, lastProps, sharedStyleProps } from './component.ts';
-import { exampleOf, nests, piecesOf } from './example.ts';
+import { exampleOf, piecesOf } from './example.ts';
 import { itemExamples } from './items.ts';
 import { providerCandidates } from './providers.ts';
 import { takersOf } from './takers.ts';

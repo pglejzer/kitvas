@@ -1,6 +1,11 @@
 // A look at one example page of a kit's catalog (`BrowserSession.inspect`) and what it reports.
 
 import type { Act } from '../../compile/index.ts';
+import type { SwapRole } from '../../kit/index.ts';
+import type { StyleCounts } from '../domain/scan/style-counts.ts';
+
+/** A colour the page should paint no more in its role; what stands in `except` (a selector) may. */
+export type PaintedColor = { color: string; role: SwapRole; except?: string };
 
 /** A look at one example page of a kit's catalog, for `kit verify`. */
 export type Inspect = {
@@ -34,6 +39,12 @@ export type Inspect = {
    * field of `#root`; `fire` makes the page fire each listener and observer a kit component gave it.
    */
   act?: Act;
+  /** Count the spacing, radii and shadows of what `#root` draws (`InspectReport.counts`). */
+  counts?: true;
+  /** Selectors to look for under the body (`InspectReport.matched`). */
+  matches?: readonly string[];
+  /** Given, an empty list too: `InspectReport.stays` for these colours, `images` and `lowContrast`. */
+  painted?: readonly PaintedColor[];
 };
 
 export type InspectReport = {
@@ -74,6 +85,8 @@ export type InspectReport = {
    * `alert` or `log`) with no visible text and no graphic with a box.
    */
   silent: string[];
+  /** Each kit name whose first element in layout has a `role` attribute to that role. */
+  roles: Record<string, string>;
   /**
    * Each kit name to what it did outside its own boxes, put down to the component React was
    * rendering or running an effect for when the call was made (`client/frame/page/react/effects.ts`):
@@ -101,6 +114,20 @@ export type InspectReport = {
   lightness: number;
   /** Of `Inspect.classes`, those some element of the page has as a class. */
   classes: string[];
+  /** The values of the elements under `#root`, by use, when `Inspect.counts` is on; else empty lists. */
+  counts: StyleCounts;
+  /** Of `Inspect.matches`, those some element under the body matches. */
+  matched: string[];
+  /**
+   * The elements that still paint a colour of `Inspect.painted` in its role, each once; for the role
+   * of a custom property, the outermost elements where it has the colour. `element` is the tag with
+   * its classes, `::before` or `::after` behind it.
+   */
+  stays: { color: string; role: SwapRole; element: string }[];
+  /** How many elements draw an image, when `Inspect.painted` is given. */
+  images: number;
+  /** The texts whose contrast with their ground is too low, when `Inspect.painted` is given. */
+  lowContrast: { element: string; ratio: number; text: string }[];
   /** An element or a text under the body has a box: the page shows something. */
   content: boolean;
   /**

@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { type Browser, drawExamples, type InspectReport } from '../../../src/checks/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
 import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts';
+import type { BundleSession } from '../../../src/render/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
@@ -25,8 +26,30 @@ function twoExamples(iconCode = '<Icon name="check" />'): string {
   return root;
 }
 
+/**
+ * A bundler whose sessions note in `log` when one is opened, bundles and is closed; the bundle of
+ * the number `failing` throws.
+ */
+function sessionBundler(failing?: number) {
+  const log: string[] = [];
+  const session = (): BundleSession => {
+    log.push('open');
+    return {
+      async bundle() {
+        log.push('bundle');
+        if (log.filter((one) => one === 'bundle').length === failing) throw new Error('stopped');
+        return { js: '', css: '', errors: [] };
+      },
+      async close() {
+        log.push('close');
+      },
+    };
+  };
+  return { log, bundler: { ...fakeBundler(), session } };
+}
+
 /** The deps of `drawExamples` over the kits in `root`, with this browser and bundler. */
-const deps = (root: string, browser: Browser, bundler = fakeBundler()) => ({
+const deps = (root: string, browser: Browser, { bundler } = sessionBundler()) => ({
   kits: createFolderKitStore(root),
   kitWriter: {
     readText: () => undefined,
@@ -94,6 +117,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       rendered: {},
       hosts: {},
       silent: [],
+      roles: {},
       effects: {},
       expands: false,
       // Every class asked about reached the fake's page.
@@ -118,6 +142,7 @@ test('each page is read as a drawing: errors, failed requests, shown, tags by na
       rendered: {},
       hosts: {},
       silent: [],
+      roles: {},
       effects: {},
       expands: false,
       classed: [],
@@ -178,6 +203,17 @@ test('a permissions policy line does not spoil a page, in either shape, and an o
   assert.equal(one?.clean, false);
 });
 
+test('React’s line about a script tag it renders does not spoil a page and is no deprecation', async () => {
+  const browser = fakeBrowser({
+    '?example=Button.1': {
+      errors: ['Encountered a script tag while rendering React component. It is never executed.'],
+    },
+  });
+  const [one] =
+    (await drawOnce(twoExamples(), browser, tempDir('kitvas-draw-'), ['Button.1'])) ?? [];
+  assert.deepEqual([one?.clean, one?.errors, one?.deprecations], [true, [], []]);
+});
+
 test('the contexts and the inner tags of the report reach the drawing, the inner by kit name', async () => {
   const browser = fakeBrowser({
     '?example=Button.1': {
@@ -206,6 +242,7 @@ test('what the page tells of each component reaches the drawing, the marks with 
       contexts: { missing: [], provides: {}, rendered: { Button: 'button', Icon: '' } },
       hosts: { Button: ['button', 'svg'], Icon: ['svg'] },
       silent: ['Icon'],
+      roles: { Button: 'dialog' },
       effects: { Button: ['listens:resize'] },
       expands: true,
     },
@@ -216,6 +253,7 @@ test('what the page tells of each component reaches the drawing, the marks with 
   assert.deepEqual(one?.rendered, { Button: 'button', Icon: '' });
   assert.deepEqual(one?.hosts, { Button: ['button', 'svg'], Icon: ['svg'] });
   assert.deepEqual(one?.silent, ['Icon']);
+  assert.deepEqual(one?.roles, { Button: 'dialog' });
   assert.deepEqual(one?.effects, { Button: ['listens:resize'] });
   assert.equal(one?.expands, true);
 });
@@ -297,6 +335,7 @@ test('a clean page is clean; only the keys asked for are opened', async () => {
       rendered: {},
       hosts: {},
       silent: [],
+      roles: {},
       effects: {},
       expands: false,
       classed: ['Icon'],
@@ -411,6 +450,7 @@ test('an example the catalog left out because it does not parse is not shown, it
       rendered: {},
       hosts: {},
       silent: [],
+      roles: {},
       effects: {},
       expands: false,
       classed: [],
@@ -430,10 +470,16 @@ test('an example the catalog left out because it does not parse is not shown, it
 
 test('a catalog that does not build is KIT_INVALID with the first error, and no page is opened', async () => {
   const errors = [bundleError('src/ds/Button.tsx', 4, 'No matching export')];
-  const bundler = { ...fakeBundler(), bundle: async () => ({ js: '', css: '', errors }) };
+  const bundle = async () => ({ js: '', css: '', errors });
+  const made = sessionBundler();
+  const bundler = {
+    ...made.bundler,
+    bundle,
+    session: (): BundleSession => ({ bundle, close: async () => {} }),
+  };
   const browser = fakeBrowser();
   const session = await drawExamples(
-    deps(twoExamples(), browser, bundler),
+    deps(twoExamples(), browser, { ...made, bundler }),
     tempDir('kitvas-draw-'),
     'tiny',
   );
@@ -457,6 +503,33 @@ test('no browser to open: undefined, as verify skips its pages', async () => {
   };
   const project = tempDir('kitvas-draw-');
   assert.equal(await drawExamples(deps(twoExamples(), missing), project, 'tiny'), undefined);
+});
+
+/** Draws the kit, takes Icon's example away and draws it again, then closes the session. */
+async function drawTwice(made: ReturnType<typeof sessionBundler>, browser: Browser) {
+  const root = twoExamples();
+  const session = await drawExamples(deps(root, browser, made), tempDir('kitvas-draw-'), 'tiny');
+  try {
+    await session?.draw(undefined);
+    writeFileSync(join(root, 'tiny', 'kit.json'), JSON.stringify(tinyKitJson()));
+    await session?.draw(undefined);
+  } finally {
+    await session?.close();
+  }
+}
+
+test('the draws of a session share one bundle session, closed with it', async () => {
+  const made = sessionBundler();
+  await drawTwice(made, fakeBrowser());
+  assert.deepEqual(made.log, ['open', 'bundle', 'bundle', 'close']);
+});
+
+test('a draw that failed leaves the session to be closed, its bundle session and its browser too', async () => {
+  const made = sessionBundler(2);
+  const browser = fakeBrowser();
+  await assert.rejects(drawTwice(made, browser), /stopped/);
+  assert.deepEqual(made.log, ['open', 'bundle', 'bundle', 'close']);
+  assert.equal(browser.closed, 1);
 });
 
 test('one browser session serves every draw, each on its catalog built again and under its own warm name', async () => {

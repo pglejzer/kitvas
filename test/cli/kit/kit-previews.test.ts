@@ -48,6 +48,8 @@ function harness(workspace: boolean) {
       compile: () => Promise.reject(new Error('compile is not used here')),
       describe: () => Promise.resolve(undefined),
     },
+    scale: () => Promise.reject(new Error('scale is not used here')),
+    colors: () => Promise.reject(new Error('colors is not used here')),
     root: () => Promise.resolve(undefined),
     draw: () => Promise.resolve(undefined),
   });

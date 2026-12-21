@@ -42,9 +42,18 @@ const CATEGORY_RULES: CategoryRule[] = [
       'spinbutton',
     ],
   },
-  { category: 'overlay', roles: ['dialog', 'alertdialog', 'menu', 'tooltip'] },
-  { category: 'navigation', roles: ['navigation', 'tablist', 'tab', 'menubar', 'tree'] },
+  { category: 'overlay', tags: ['dialog'], roles: ['dialog', 'alertdialog', 'menu', 'tooltip'] },
+  {
+    category: 'navigation',
+    tags: ['nav'],
+    roles: ['navigation', 'tablist', 'tab', 'menubar', 'tree'],
+  },
   { category: 'feedback', tags: ['progress'], roles: ['alert', 'status', 'progressbar'] },
+  {
+    category: 'typography',
+    tags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote'],
+    roles: [],
+  },
 ];
 
 /** A component its package offers under a kit component's name: counted, and given an entry. */
@@ -82,16 +91,27 @@ export function valueCounts(text: string): { members: number; open: number } | u
   return { members: values.length, open: values.filter(isFillMarker).length };
 }
 
-export function categoryOf(one: Pick<CompiledComponent, 'host' | 'controls'>): Category {
-  const { tags, role } = one.host;
-  const rule = CATEGORY_RULES.find(
+const ruleOf = (tags: string[], controls: string[], role: string | null): Category | undefined =>
+  CATEGORY_RULES.find(
     (each) =>
       tags.some((tag) => each.tags?.includes(tag)) ||
-      one.controls.some((tag) => each.controls?.includes(tag)) ||
+      controls.some((tag) => each.controls?.includes(tag)) ||
       (role !== null && each.roles.includes(role)),
-  );
-  return rule?.category ?? 'display';
-}
+  )?.category;
+
+export const categoryOf = (one: Pick<CompiledComponent, 'host' | 'controls'>): Category =>
+  ruleOf(one.host.tags, one.controls, one.host.role) ?? 'display';
+
+/**
+ * The category a drawn component names: its first element's tag and role decide, else a field among
+ * its host elements; undefined when neither names one (`categoryOf` answers `display` for that).
+ */
+export const drawnCategory = (
+  tag: string | undefined,
+  role: string | undefined,
+  hosts: string[],
+): Category | undefined =>
+  ruleOf(tag === undefined ? [] : [tag], [], role ?? null) ?? ruleOf([], hosts, null);
 
 /**
  * The kit.json entry of a compiled component; undefined for one its package does not export, one

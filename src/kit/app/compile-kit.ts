@@ -179,9 +179,9 @@ const recordOf = (value: unknown): Record<string, unknown> => (isRecord(value) ?
 /** The first line of a view the compiler wrote: a view without it is the person's or an agent's. */
 const COMPILED_LINE = '// Compiled from';
 
-/** KIT_COMPONENT_NOT_FOUND for the first of `names` the package has no component of. */
-export function assertNames(compiled: KitCompiled, id: string, names: readonly string[]): void {
-  const known = new Set([...compiled.components, ...compiled.failed].map((one) => one.name));
+/** KIT_COMPONENT_NOT_FOUND for the first of `names` that is none of `all`. */
+export function assertNames(all: { name: string }[], id: string, names: readonly string[]): void {
+  const known = new Set(all.map((one) => one.name));
   const name = names.find((each) => !known.has(each));
   if (name !== undefined) throw new KitvasError('KIT_COMPONENT_NOT_FOUND', { id, name });
 }
@@ -380,7 +380,7 @@ export async function compileKit(
   names?: readonly string[],
 ): Promise<CompileReport> {
   const { files, project, compiled: fresh } = await compilePackageKit(deps, id);
-  if (names !== undefined) assertNames(fresh, id, names);
+  if (names !== undefined) assertNames([...fresh.components, ...fresh.failed], id, names);
   const raw = recordOf(files.kitJson);
   const kitFolder = kitFolderOf(files, project);
   const styles = strings(recordOf(raw.source).styles);

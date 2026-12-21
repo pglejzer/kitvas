@@ -5,6 +5,7 @@
 import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../compile/index.ts';
 import type { JsReading } from './js-props.ts';
 import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
+import { typesOf } from './type-reader-checker.ts';
 import { withElements } from './type-reader-elements.ts';
 import { type ValueFacts, withValues } from './type-reader-values.ts';
 
@@ -35,6 +36,8 @@ export type Reading = {
   none: TsType;
   /** The type of the page's body element. */
   body: TsType;
+  /** The type of the page's window. */
+  window: TsType;
   /** React's types folder, lower case with a closing slash: the checker's paths are canonical. */
   reactDir: string;
   /** The folder of TypeScript's own lib files, as `reactDir`. */
@@ -51,7 +54,7 @@ export type Reading = {
 
 /** The members of a union, or the type alone. */
 export const branches = (type: TsType): readonly TsType[] =>
-  type.isUnionType() ? (type.getTypes() ?? []) : [type];
+  type.isUnionType() ? typesOf(type) : [type];
 
 /** A type parameter types it, alone or as a member of its union (a polymorphic `as`). */
 const byParameter = (type: TsType): boolean =>
@@ -71,7 +74,7 @@ export function kindOf(reading: Reading, part: TsType): TypeKind {
   }
   if (checker.isArrayType(part) || checker.isTupleType(part)) return 'array';
   if (part.isObjectType()) return 'object';
-  if (part.isIntersectionType() && (part.getTypes() ?? []).every((one) => one.isObjectType())) {
+  if (part.isIntersectionType() && typesOf(part).every((one) => one.isObjectType())) {
     return 'object';
   }
   return 'other';
@@ -84,7 +87,7 @@ export function kindOf(reading: Reading, part: TsType): TypeKind {
  */
 const holdsNone = ({ checker }: Reading, part: TsType): boolean =>
   part.isIntersectionType() &&
-  (part.getTypes() ?? []).some(
+  typesOf(part).some(
     (one) =>
       !one.isObjectType() && !one.isTypeParameter() && !checker.isTypeAssignableTo(one, part),
   );
@@ -134,7 +137,7 @@ function returnsOf(reading: Reading, parts: readonly TsType[]): TypeFacts['retur
 
 /** A string a template literal takes: each `${number}` hole `0`, any other hole a short word. */
 function sampleOf(reading: Reading, template: TsType): string {
-  const holes = template.getTypes() ?? [];
+  const holes = typesOf(template);
   return (template.texts ?? [])
     .map((text, index) => {
       const hole = holes[index];
@@ -208,9 +211,8 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
   const enumeration = parts.some((part) => (part.flags & ts.TypeFlags.EnumLiteral) !== 0);
   const unknown =
     ((raw.flags | type.flags) & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0 || enumeration;
-  const elementType =
-    checker.isTypeAssignableTo(held, react.elementType) &&
-    checker.isTypeAssignableTo(react.plainComponent, held);
+  const drawn = checker.isTypeAssignableTo(held, react.elementType);
+  const elementType = drawn && checker.isTypeAssignableTo(react.plainComponent, held);
   const facts: TypeFacts = {
     literals,
     kinds: [...kinds].sort(),
@@ -227,6 +229,8 @@ export function typeFacts(reading: Reading, raw: TsType): TypeFacts {
     family: familyKey(reading, held),
     takesEmpty: checker.isTypeAssignableTo(reading.empty, held),
     elements: [],
+    // `other` is the call signature no plain function fits; a tag's name is no component.
+    ...(drawn && !elementType && kinds.has('other') ? { takesExotic: true } : {}),
     ...(template === undefined ? {} : { sample: sampleOf(reading, template) }),
   };
   reading.types.set(raw.id, facts);
@@ -350,7 +354,7 @@ function propertiesOf(reading: Reading, type: TsType): readonly TsSymbol[] {
 function typedBy(reading: Reading, owner: TsType, symbol: TsSymbol, type: TsType): PropFacts {
   const facts = propFacts(reading, symbol, type);
   if (!facts.type.unknown || !owner.isIntersectionType()) return facts;
-  for (const member of owner.getTypes() ?? []) {
+  for (const member of typesOf(owner)) {
     const named = propertiesOf(reading, member).filter((one) => one.name === symbol.name);
     for (const [own, ownType] of typed(reading.checker, named)) {
       const found = propFacts(reading, own, ownType);

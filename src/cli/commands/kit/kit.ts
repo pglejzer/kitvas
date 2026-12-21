@@ -6,6 +6,8 @@
 import { join } from 'node:path';
 import type {
   CropResult,
+  KitColors,
+  KitScale,
   PreviewsResult,
   ScanResult,
   VerifyFile,
@@ -50,6 +52,7 @@ import {
 } from '../../registry.ts';
 import type { RenderTools } from '../draft/build.ts';
 import { briefView, type KitBriefView, renderBrief } from './kit-brief.ts';
+import { colorsView, type KitColorsView, renderColors } from './kit-colors.ts';
 import {
   compileView,
   type KitCompileDescribedView,
@@ -62,6 +65,7 @@ import { exportsView, type KitExportsView, renderExports } from './kit-exports.t
 import { imagesView, type KitImagesView, renderImages } from './kit-images.ts';
 import { type KitMergeView, mergeView, renderMerge } from './kit-merge.ts';
 import { type KitNewView, newView, renderNew } from './kit-new.ts';
+import { type KitScaleView, renderScale, scaleView } from './kit-scale.ts';
 import { type KitVerifyView, renderVerify, verifyView } from './kit-verify.ts';
 import { projectKitId } from './project-kit.ts';
 
@@ -90,6 +94,8 @@ export type KitView =
   | KitImagesView
   | KitVerifyView
   | KitExportsView
+  | KitScaleView
+  | KitColorsView
   | KitMergeView
   | KitCompileView
   | KitCompileDescribedView
@@ -128,7 +134,9 @@ function renderView(data: KitView, t: Translate): string {
           const attributes = Object.entries(theme.attributes)
             .map(([name, value]) => `${name}="${value}"`)
             .join(' ');
-          const rest = [attributes, theme.added ? t('kits.show.themeAdded') : ''].filter(Boolean);
+          const added = theme.added ? t('kits.show.themeAdded') : '';
+          const origin = kit.proposed.includes(theme.id) ? t('kits.show.themeProposal') : added;
+          const rest = [attributes, origin].filter(Boolean);
           return [`  ${theme.id}`, theme.label, ...(rest.length > 0 ? [rest.join('  ')] : [])];
         });
         lines.push(...columns(rows));
@@ -215,6 +223,10 @@ function renderView(data: KitView, t: Translate): string {
       return renderImages(data, t);
     case 'exports':
       return renderExports(data, t);
+    case 'scale':
+      return renderScale(data, t);
+    case 'colors':
+      return renderColors(data, t);
     case 'merge':
       return renderMerge(data, t);
   }
@@ -248,6 +260,10 @@ export type KitDeps = {
   previews(project: string, id: string): Promise<PreviewsResult>;
   /** `kit compile`, `kit brief` and `kit new --from code:npm:`: the compiler (ADR 0112). */
   compiler: KitCompiler;
+  /** `kit scale`: the checks module's kitScale, with its tools and browser; `draft` adds the counts of its original. */
+  scale(project: string, id: string, draft: string | undefined, t: Translate): Promise<KitScale>;
+  /** `kit colors`: the checks module's kitColors, with its tools and browser. */
+  colors(project: string, id: string, theme: string | undefined, t: Translate): Promise<KitColors>;
   /** `kit compile` and `kit new --from code:npm:`: the package's own render in the check's browser. */
   reference?: PackageReference | undefined;
   /** `kit compile` of an `npm` or `repo` kit: the project's root file, for its providers and styles. */
@@ -386,6 +402,16 @@ export function createKitCommand(deps: KitDeps): Command {
         }
         case 'exports':
           return exportsView(deps, idAt(ctx, 1));
+        case 'scale': {
+          const id = requiredId(ctx, 'scale');
+          requireWorkspace(ctx);
+          return scaleView(deps, ctx, id);
+        }
+        case 'colors': {
+          const id = requiredId(ctx, 'colors');
+          requireWorkspace(ctx);
+          return colorsView(deps, ctx, id);
+        }
         case 'merge':
           return mergeView(deps, ctx, requiredId(ctx, 'merge'));
         default:

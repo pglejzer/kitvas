@@ -88,7 +88,7 @@ test('nextRound: siblings come only after the name chain failed: a trigger insid
   const { rounds } = played(sheet, draw);
   assert.ok(rounds.every((round) => [...round.keys()].join() === 'SheetTrigger'));
   // One own variant a round; the siblings together in the round after the last.
-  assert.deepEqual(perRound(sheet, draw, 'SheetTrigger'), [1, 1, 1, 1, 3]);
+  assert.deepEqual(perRound(sheet, draw, 'SheetTrigger'), [1, 1, 1, 1, 4]);
   const tried = triedOf(sheet, draw, 'SheetTrigger');
   assert.deepEqual(tried.slice(0, 4), [
     { example: ex('<SheetTrigger />', ['SheetTrigger']), chain: [] },
@@ -127,6 +127,14 @@ test('nextRound: siblings come only after the name chain failed: a trigger insid
         ['Sheet', 'SheetItem', 'SheetTrigger'],
       ),
       chain: ['Sheet'],
+    },
+    // Last, inside a sibling as it drew: the group drew alone.
+    {
+      example: ex('<SheetGroup><SheetTrigger>Sheet trigger</SheetTrigger></SheetGroup>', [
+        'SheetGroup',
+        'SheetTrigger',
+      ]),
+      chain: ['SheetGroup'],
     },
   ]);
 });
@@ -577,9 +585,9 @@ test("nextRound: a variant that fails again for another context is extended: the
   const kit = [unit('Root'), unit('Content'), unit('Sub'), unit('SubTrigger')];
   const draw = byContexts({ Sub: [1], SubTrigger: [5, 7] }, { Root: [1], Content: [5], Sub: [7] });
   // Four own variants, one a round; then inside the providers of what each missed: the three alone
-  // in Content, the two in Sub with Root outside Sub and inside it; then again, but for the two
-  // where Sub still misses Root.
-  assert.deepEqual(perRound(kit, draw, 'SubTrigger'), [1, 1, 1, 1, 7, 5]);
+  // in Content, the two in Sub with Root outside Sub and inside it, then in Root as it drew; then
+  // again, but for the two where Sub still misses Root.
+  assert.deepEqual(perRound(kit, draw, 'SubTrigger'), [1, 1, 1, 1, 8, 6]);
   const tried = triedOf(kit, draw, 'SubTrigger');
   // Alone it missed 5: inside Content. Sub draws only inside Root.
   assert.deepEqual(tried[4], {
@@ -598,7 +606,7 @@ test("nextRound: a variant that fails again for another context is extended: the
   const outer = '</Sub></Root></Content>';
   const imports = ['Content', 'Root', 'Sub', 'SubTrigger'];
   const chain = ['Content', 'Root', 'Sub'];
-  assert.deepEqual(tried.slice(11, 14), [
+  assert.deepEqual(tried.slice(12, 15), [
     { example: ex(`${inner}<SubTrigger>Sub trigger</SubTrigger>${outer}`, imports), chain },
     { example: ex(`${inner}<SubTrigger />${outer}`, imports), chain },
     { example: ex(`${inner}${withButton('SubTrigger')}${outer}`, imports), chain },
@@ -659,10 +667,10 @@ test("nextRound: a context variant never wraps code that already holds the provi
 test('nextRound: a round gives a failing component only its next own variant, in the own order; once they run out, its context and sibling variants come together', () => {
   const kit = [...sheet, unit('Area')];
   const draw = byContexts({ SheetItem: [3] }, { Area: [3] });
-  assert.deepEqual(perRound(kit, draw, 'SheetItem'), [1, 1, 1, 1, 9]);
+  assert.deepEqual(perRound(kit, draw, 'SheetItem'), [1, 1, 1, 1, 11]);
   const chains = triedOf(kit, draw, 'SheetItem').map((variant) => variant.chain.join());
   // Alone, bare, the button, the button in the name chain; then each in Area, the two of the name
-  // chain at both its levels, and two siblings.
+  // chain at both its levels, and two siblings, in the name chain and as each drew.
   assert.deepEqual(chains, [
     '',
     '',
@@ -677,6 +685,8 @@ test('nextRound: a round gives a failing component only its next own variant, in
     'Sheet,Area',
     'Sheet,SheetGroup',
     'Sheet,SheetTrigger',
+    'SheetGroup',
+    'SheetTrigger',
   ]);
 });
 

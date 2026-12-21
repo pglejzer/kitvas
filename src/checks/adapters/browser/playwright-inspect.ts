@@ -6,12 +6,15 @@
 // `__KITVAS_DRAW__` instead of opening its address; the same read follows, without the base.
 
 import { CLASS_PROBE, OPTION_PARAM, pageAddress, THEME_OPTION } from '../../../shared/index.ts';
+import { sumCounts } from '../../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from '../../ports/browser.ts';
+import { readCounts } from '../scan/playwright-counts.ts';
 import { consoleLine } from './console-line.ts';
 import { answerFromDisk, buildOf, onMissing, openPage } from './disk-pages.ts';
 import { drawnFonts } from './font-draws.ts';
 import type { KeptPages } from './kept-pages.ts';
 import { watchBase } from './playwright-base.ts';
+import { readPainted } from './playwright-painted.ts';
 import { readVars } from './playwright-vars.ts';
 import { prepare } from './prepare.ts';
 import { settle } from './settle.ts';
@@ -47,14 +50,14 @@ function readInner(): Record<string, string[]> {
 }
 
 /** What the catalog's context reader says of React's tree (`client/frame/page/react/contexts.ts`). */
-type ReactRead = InspectReport['contexts'] & Pick<InspectReport, 'hosts' | 'silent'>;
+type ReactRead = InspectReport['contexts'] & Pick<InspectReport, 'hosts' | 'silent' | 'roles'>;
 
 /** Runs in the page: what the catalog's context reader saw; nothing on a page without it. */
 function readContexts(): ReactRead {
   const read = (globalThis as { __KITVAS_CONTEXTS__?: unknown }).__KITVAS_CONTEXTS__;
   return typeof read === 'function'
     ? (read as () => ReactRead)()
-    : { missing: [], provides: {}, rendered: {}, hosts: {}, silent: [] };
+    : { missing: [], provides: {}, rendered: {}, hosts: {}, silent: [], roles: {} };
 }
 
 /** Runs in the page: what the catalog's effects reader noted; nothing on a page without it. */
@@ -177,6 +180,17 @@ function readClasses(names: string[]): string[] {
   return names.filter((name) => document.getElementsByClassName(name).length > 0);
 }
 
+/** Runs in the page: the asked selectors something under the body matches; a refused one matches nothing. */
+function readMatched(selectors: string[]): string[] {
+  return selectors.filter((selector) => {
+    try {
+      return document.body.querySelector(selector) !== null;
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** Runs in the page: whether an element or a text under the body has a box (a portal's words have no element). */
 function readContent(): boolean {
   const boxed = (box: DOMRect): boolean => box.width > 0 && box.height > 0;
@@ -236,6 +250,7 @@ type ReadAll = Pick<
   | 'expands'
   | 'drawn'
   | 'classes'
+  | 'matched'
   | 'content'
   | 'text'
   | 'unresolved'
@@ -249,8 +264,23 @@ export async function inspectPage(
   browser: PlaywrightBrowser,
   kept: KeptPages,
   input: Inspect,
+  axeSource: string,
 ): Promise<InspectReport> {
-  const { page: file, search, theme, width, height, vars, fonts, classes, warm, act } = input;
+  const {
+    page: file,
+    search,
+    theme,
+    width,
+    height,
+    vars,
+    fonts,
+    classes,
+    warm,
+    act,
+    counts,
+    matches,
+    painted,
+  } = input;
   const root = buildOf(file);
   // A warm page opens the build's page with no example and draws the one `search` names.
   const query = warm === undefined ? search : '';
@@ -274,11 +304,17 @@ export async function inspectPage(
     contexts: { missing: [], provides: {}, rendered: {} },
     hosts: {},
     silent: [],
+    roles: {},
     effects: {},
     expands: false,
     unresolved: 0,
     lightness: 1,
     classes: [],
+    counts: sumCounts([]),
+    matched: [],
+    stays: [],
+    images: 0,
+    lowContrast: [],
     content: false,
     text: '',
     vars: Object.fromEntries(vars.map((name) => [name, ''])),
@@ -360,16 +396,18 @@ export async function inspectPage(
           unresolved: (${readUnresolved})(),
           lightness: (${readLightness})(),
           classes: ${classes === undefined ? '[]' : `(${readClasses})(${JSON.stringify(classes)})`},
+          matched: ${matches === undefined ? '[]' : `(${readMatched})(${JSON.stringify(matches)})`},
           vars: ${vars.length > 0 ? `(${readVars})(${JSON.stringify(vars)})` : 'null'},
         })`);
         report.example = read.example;
         report.tags = read.tags;
         report.marks = Object.keys(read.tags);
         report.inner = read.inner;
-        const { hosts, silent, ...contexts } = read.react;
+        const { hosts, silent, roles, ...contexts } = read.react;
         report.contexts = contexts;
         report.hosts = hosts;
         report.silent = silent;
+        report.roles = roles;
         report.effects = read.effects;
         report.expands = read.expands;
         report.drawn = read.drawn;
@@ -378,6 +416,12 @@ export async function inspectPage(
         report.unresolved = read.unresolved;
         report.lightness = read.lightness;
         report.classes = read.classes;
+        report.matched = read.matched;
+        if (counts) report.counts = await readCounts(page, '#root');
+        if (painted !== undefined) {
+          await page.addScriptTag({ content: axeSource });
+          Object.assign(report, await page.evaluate(readPainted, painted));
+        }
         if (read.vars !== null) Object.assign(report, read.vars);
         if (readBase) report.base = await readBase();
         if (fonts.length > 0) report.fonts = await drawnFonts(page, fonts);

@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Variant } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+import type { Variant } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   firstRound,
   nextRound,
-} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
   lateUnmarked,
   openOf,
   tagsOf,
   unmarkedCandidates,
-} from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
@@ -22,7 +22,7 @@ import {
   THREW,
   triedOf,
   unit,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 const SHOWN_DIRTY = drawing({ shown: true, clean: false });
 
@@ -189,6 +189,60 @@ test('lateUnmarked: a component React never mounted is written unmarked when the
   assert.equal(open.includes('RosterEntry'), false);
   assert.equal(open.includes('PickOption'), true);
   assert.equal(open.includes('DeckCard'), true);
+});
+
+test('lateUnmarked: the words between its tags are proof though React mounted it with nothing in layout, as in a hidden copy; one whose words do not show stays open', () => {
+  const parts = [unit('Roster'), unit('RosterEntry'), unit('RosterNote')];
+  const inRoster = (name: string, words: string): Variant => ({
+    example: ex(`<Roster><${name}>${words}</${name}></Roster>`, ['Roster', name]),
+    chain: ['Roster'],
+  });
+  const start = new Map<string, Variant[]>([
+    ['RosterEntry', [inRoster('RosterEntry', 'First entry')]],
+    ['RosterNote', [inRoster('RosterNote', 'Roster note')]],
+  ]);
+  const trial = drawn(new Map(), start, (name) =>
+    bare({ rendered: { Roster: 'ul', [name]: '' }, content: true, text: 'First entry' }),
+  );
+  const late = lateUnmarked(parts, trial, new Set());
+  assert.deepEqual(late, ['RosterEntry']);
+  assert.equal(openOf(parts, trial, new Set(late)).includes('RosterNote'), true);
+});
+
+test('a part its holder reads as data, whole in the holder’s chosen example whose page shows its words, keeps that example unmarked; one whose words do not show stays open', () => {
+  const slots = '<Slot>Slot</Slot><Slot>Slot</Slot>';
+  const line = ex(`<Line>${slots}</Line>`, ['Line', 'Slot']);
+  const board = ex(`<Board>${line.code}<Memo>Memo</Memo></Board>`, [
+    'Board',
+    'Line',
+    'Slot',
+    'Memo',
+  ]);
+  const parts = [
+    unit('Board', { example: board, alone: board }),
+    unit('Line', { example: line, alone: line }),
+    unit('Slot'),
+    unit('Memo'),
+  ];
+  // React makes only the board; a part alone shows nothing.
+  const trial = drawn(new Map(), firstRound(parts), (name) =>
+    name === 'Board'
+      ? drawing({
+          shown: true,
+          clean: true,
+          tags: { Board: 'div' },
+          content: true,
+          text: 'Slot \n Slot',
+        })
+      : bare(),
+  );
+  assert.deepEqual(openOf(parts, trial, new Set()), ['Memo']);
+  const late = lateUnmarked(parts, trial, new Set());
+  assert.deepEqual(late, ['Line', 'Slot']);
+  const chosen = chosenExamples(parts, trial, new Set(late));
+  assert.deepEqual(chosen.get('Line'), board);
+  assert.deepEqual(chosen.get('Slot'), board);
+  assert.deepEqual(openOf(parts, trial, new Set(late)), ['Memo']);
 });
 
 // A holder gives its example: a chosen example where the component landed or was rendered.

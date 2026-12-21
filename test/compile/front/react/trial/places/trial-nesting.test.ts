@@ -4,8 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
-import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import type { DescribedComponent } from '../../../../../../src/compile/domain/described.ts';
+import { chosenExamples } from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
@@ -15,7 +15,7 @@ import {
   triedOf,
   unit,
   untilDone,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 /** The root draws; a part draws only in the one nest that starts with `nest`, and lands all in it. */
 const onlyIn =

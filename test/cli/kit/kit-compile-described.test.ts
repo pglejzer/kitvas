@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Described } from '../../../src/compile/index.ts';
+import type { TrialReport } from '../../../src/kit/app/compile-trial.ts';
 import type { KitCompiler } from '../../../src/kit/ports/kit-compiler.ts';
 import {
   fakeCompiler,
@@ -10,6 +11,7 @@ import {
   packageKitJson,
   packageProject,
 } from '../../kit/compile/fixtures.ts';
+import { drawing, piece } from '../../kit/compile/trial/trial-fixtures.ts';
 import { writeText } from '../../kit/helpers/project-kit.ts';
 
 const PACKAGE_NAME = 'fixture-ui';
@@ -210,14 +212,56 @@ test('`kit compile` of a source with Tailwind and no entry names the entry too',
   assert.ok(line?.includes('styles.tailwind.entry'), lines.join('\n'));
 });
 
+test('`kit compile` leaves `category` out of the open places of a component its drawing named one for', async () => {
+  const badge = { ...piece('Badge', 'New'), open: ['category', 'description'] };
+  const tag = { ...piece('Tag', 'Old'), open: ['category'] };
+  const project = packageProject(
+    packageKitJson({
+      source: { type: 'npm', package: PACKAGE_NAME, version: '1.0.0' },
+      components: [],
+    }),
+  );
+  // Badge's first element carries a role; Tag's names nothing.
+  const { draw } = drawing(({ code }) =>
+    code.includes('<Badge') ? { roles: { Badge: 'dialog' } } : {},
+  );
+  const h = kitCli(project, compilerOf(described({ components: [badge, tag] })), undefined, draw);
+  assert.equal(await h.run('compile', KIT_ID, '--json'), 0);
+  const data = h.data() as { open: { name: string; open: string[] }[]; trial: TrialReport };
+  assert.deepEqual(data.open, [
+    { name: 'Badge', open: ['description'] },
+    { name: 'Tag', open: ['category'] },
+  ]);
+  assert.deepEqual(data.trial.categorised, ['Badge']);
+});
+
 test('`kit compile` of a source no front end reads is KIT_SOURCE_INVALID', async () => {
   const h = kitCli(npmProject(), compilerOf(undefined));
   assert.equal(await h.run('compile', KIT_ID, '--json'), 36);
   assert.equal(h.failure().code, 'KIT_SOURCE_INVALID');
 });
 
-test('`kit compile --names` on an npm kit is a usage error', async () => {
-  const h = kitCli(npmProject(), compilerOf(described()));
-  assert.equal(await h.run('compile', KIT_ID, '--names', 'Badge', '--json'), 2);
-  assert.equal(h.failure().code, 'USAGE');
+test('`kit compile --names` on an npm kit tries and reports the named components alone', async () => {
+  const badge = { ...piece('Badge', 'New'), open: ['description'] };
+  const tag = { ...piece('Tag', 'Old'), open: ['description'] };
+  const { calls, draw } = drawing();
+  const h = kitCli(
+    npmProject(),
+    compilerOf(described({ components: [badge, tag] })),
+    undefined,
+    draw,
+  );
+  assert.equal(await h.run('compile', KIT_ID, '--json'), 0);
+  calls.length = 0;
+  assert.equal(await h.run('compile', KIT_ID, '--names', 'Badge', '--json'), 0);
+  const data = h.data() as { open: { name: string }[]; trial: TrialReport };
+  assert.deepEqual(
+    data.open.map((one) => one.name),
+    ['Badge'],
+  );
+  assert.equal(data.trial.drawn, 1);
+  assert.deepEqual(
+    calls.map((call) => call.keys),
+    [['Badge.1']],
+  );
 });

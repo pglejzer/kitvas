@@ -7,11 +7,11 @@ import type {
   Described,
   DescribedComponent,
   DescribedProvider,
-} from '../../../src/compile/index.ts';
-import { trialKit } from '../../../src/kit/app/compile-trial.ts';
-import { describedEntry } from '../../../src/kit/domain/described/entry.ts';
-import type { DrawExamples, DrawnExample } from '../../../src/kit/ports/draw.ts';
-import type { Json } from '../helpers/project-kit.ts';
+} from '../../../../src/compile/index.ts';
+import { trialKit } from '../../../../src/kit/app/compile-trial.ts';
+import { describedEntry } from '../../../../src/kit/domain/described/entry.ts';
+import type { DrawExamples, DrawnExample } from '../../../../src/kit/ports/draw.ts';
+import type { Json } from '../../helpers/project-kit.ts';
 import {
   asJson,
   compileDeps,
@@ -20,7 +20,7 @@ import {
   kitText,
   packageKitJson,
   packageProject,
-} from './fixtures.ts';
+} from '../fixtures.ts';
 
 export const PACKAGE_NAME = 'fixture-ui';
 
@@ -174,6 +174,7 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
             rendered: {},
             hosts: {},
             silent: [],
+            roles: {},
             effects: {},
             expands: false,
             classed: [],

@@ -10,6 +10,7 @@ import {
   type KitWriter,
   type LoadedKit,
   requireKit,
+  swapColors,
   syncGeneratedEntry,
   tokenSheet,
 } from '../../kit/index.ts';
@@ -92,9 +93,10 @@ export type CatalogReport = {
  * imported; 9: element ids are read from an entry with an element on line 1000, 2000 and so on;
  * 10: the page shows the theme its address names; 11: the page reads React's contexts; 12: each
  * render makes its own root, so a page kept loaded draws one example after another; 13: hook lines,
- * `opens` and `server` examples, the effects reader and `findDOMNode`).
+ * `opens` and `server` examples, the effects reader and `findDOMNode`; 14: the project's colour
+ * swaps in the kit's CSS, and `kit.css`, that CSS before them).
  */
-const CATALOG_FORMAT = 13;
+const CATALOG_FORMAT = 14;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');
@@ -317,9 +319,12 @@ export async function buildCatalog(
   };
   // The ids first: the JSX dev runtime reads them when the examples render.
   fs.writeText(join(dir, 'build', 'js', 'index.js'), `${idsLine(ids)}\n${bundle.js}`);
+  // The design system's own colours are read from `kit.css`: the page's sheet has them swapped.
+  const kitCss = joinSheets([utility?.css ?? '', sheets.css, bundle.css]);
+  fs.writeText(join(dir, 'build', 'css', 'kit.css'), kitCss);
   fs.writeText(
     join(dir, 'build', 'css', 'index.css'),
-    catalogCss(tokenSheet(loaded), joinSheets([utility?.css ?? '', sheets.css, bundle.css])),
+    catalogCss(tokenSheet(loaded), swapColors(kitCss, loaded.swaps)),
   );
   // The images the examples should look like, for the studio's kit page; a missing file is skipped.
   fs.remove(join(dir, 'build', 'img', 'refs'));

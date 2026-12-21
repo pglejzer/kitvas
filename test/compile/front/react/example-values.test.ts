@@ -202,6 +202,70 @@ test("maker: the module's function comes before a literal", () => {
   assert.deepEqual(box.example?.imports, ['Box', 'makeSkin']);
 });
 
+test('fits: a member of an exported object is written through it, and the object is imported', () => {
+  const Kinds = exported('Kinds', { component: false, callable: false });
+  const box = byName(
+    [widget('Box', [required('kind', named('Kind'), { fits: ['Kinds.round'] })]), Kinds],
+    'Box',
+  );
+  assert.equal(box.example?.code, '<Box kind={Kinds.round} />');
+  assert.deepEqual(box.example?.imports, ['Box', 'Kinds']);
+});
+
+/** A class of the module that makes this family. */
+const classOf = (name: string, family: string, partial: Partial<ExportFacts> = {}) =>
+  maker(name, family, { callable: false, constructs: true, ...partial });
+
+test("maker: a class of the prop's family is made with new, after a function that returns it", () => {
+  const Rack = classOf('Rack', 'Rack');
+  const box = byName([widget('Box', [required('rack', named('Rack'))]), Rack], 'Box');
+  assert.equal(box.example?.code, '<Box rack={new Rack()} />');
+  assert.deepEqual(box.example?.imports, ['Box', 'Rack']);
+  assert.equal(
+    boxCode([required('rack', named('Rack'))], [Rack, maker('makeRack', 'Rack')]),
+    '<Box rack={makeRack()} />',
+  );
+});
+
+test('maker: a member typed by a class of the module is made too, and imported; a class that takes itself ends', () => {
+  const rack = typeFacts({ kinds: ['object'], named: 'type:Rack', family: 'family:Rack' });
+  const options = objectOf([required('rack', rack), required('label', TEXT)]);
+  const box = byName(
+    [widget('Box', [required('options', options)]), classOf('Rack', 'Rack')],
+    'Box',
+  );
+  assert.equal(box.example?.code, '<Box options={{ rack: new Rack(), label: "label" }} />');
+  assert.deepEqual(box.example?.imports, ['Box', 'Rack']);
+  const Nested = classOf('Rack', 'Rack', { argument: required('parent', rack) });
+  assert.equal(boxCode([required('rack', rack)], [Nested]), undefined);
+});
+
+test('callback: one that returns an object gives it, a class it makes imported; a hook makes none there', () => {
+  const answer = objectOf([
+    required('key', TEXT),
+    required('dispose', typeFacts({ kinds: ['callable'] })),
+    required('rack', typeFacts({ kinds: ['object'], family: 'family:Rack' })),
+  ]);
+  const gives = typeFacts({ kinds: ['callable'], returns: ['object'], result: answer });
+  const helper = objectOf([required('subscribe', gives)]);
+  const box = byName(
+    [
+      widget('Box', [required('onJoin', gives), required('helper', helper)]),
+      maker('useRack', 'Rack'),
+      classOf('Rack', 'Rack'),
+    ],
+    'Box',
+  );
+  const written = '() => ({ key: "key", dispose: () => {}, rack: new Rack() })';
+  assert.equal(box.example?.code, `<Box onJoin={${written}} helper={{ subscribe: ${written} }} />`);
+  assert.deepEqual(box.example?.imports, ['Box', 'Rack']);
+});
+
+test('component: a prop that takes only a component React made is given one as never', () => {
+  const exotic = typeFacts({ kinds: ['other'], takesExotic: true });
+  assert.equal(boxCode([required('slot', exotic)]), '<Box slot={(() => <svg />) as never} />');
+});
+
 test('helpers: a value or a class an example gives a prop is a helper of kind value, and no skip', () => {
   const kit = describeAll([
     widget('Box', [required('skin', named('Skin'), { fits: ['plainSkin'] })]),
@@ -249,12 +313,12 @@ test('render function: a named value goes to the component that requires it, of 
     widget('RangeGridBody', [required('children', GIVES_DAY)]),
   ];
   const body = byName(kit, 'GridBody');
-  assert.equal(body.example?.code, '<GridBody>{(value) => <Cell day={value} />}</GridBody>');
+  assert.equal(body.example?.code, '<GridBody>{(value) => <Cell day={value!} />}</GridBody>');
   assert.deepEqual(body.example?.imports, ['GridBody', 'Cell']);
   const range = byName(kit, 'RangeGridBody');
   assert.equal(
     range.example?.code,
-    '<RangeGridBody>{(value) => <RangeCell day={value} label="label" />}</RangeGridBody>',
+    '<RangeGridBody>{(value) => <RangeCell day={value!} label="label" />}</RangeGridBody>',
   );
   assert.deepEqual(range.example?.imports, ['RangeGridBody', 'RangeCell']);
 });
@@ -268,7 +332,7 @@ test('render function: a prop hands its value on as children do, before the comp
     widget('Tile', [required('date', DAY)]),
   ];
   const board = byName(kit, 'Board');
-  assert.equal(board.example?.code, '<Board renderDay={(value) => <Tile date={value} />} />');
+  assert.equal(board.example?.code, '<Board renderDay={(value) => <Tile date={value!} />} />');
   assert.deepEqual(board.example?.imports, ['Board', 'Tile']);
 });
 
@@ -411,16 +475,106 @@ test('full: an optional prop that takes an element of the page gets its body, a 
     'Beacon',
   );
   assert.equal(beacon.alone?.code, '<Beacon />');
-  assert.equal(beacon.full?.code, '<Beacon target={{ current: document.body }} />');
+  assert.equal(beacon.full?.code, '<Beacon target={{ current: document.body as never }} />');
   const float = byName(
     [widget('Float', [optional('anchor', typeFacts({ kinds: ['object'], global: 'element' }))])],
     'Float',
   );
   assert.equal(float.alone?.code, '<Float />');
-  assert.equal(float.full?.code, '<Float anchor={document.body} />');
-  // A required one has no value: no literal of its members makes an element.
-  const element = objectOf([required('title', TEXT)], { global: 'element' });
-  assert.equal(boxCode([required('anchor', element)]), undefined);
+  assert.equal(float.full?.code, '<Float anchor={document.body as never} />');
+});
+
+test("page: a required element of the page, a ref to one and its window are the page's own", () => {
+  const page = (global: 'element' | 'ref' | 'window') => typeFacts({ kinds: ['object'], global });
+  assert.equal(
+    boxCode([
+      required('host', page('element')),
+      required('root', page('ref')),
+      required('view', page('window')),
+    ]),
+    '<Box host={document.body as never} root={{ current: document.body as never }} view={window} />',
+  );
+});
+
+test('full: an optional string or number no other rule fills is written by its kind; an enum, a node and an unknown one are not', () => {
+  const amount = byName(
+    [
+      widget('Amount', [
+        optional('value', typeFacts({ kinds: ['number', 'string'] })),
+        optional('unit', TEXT),
+        optional('tone', typeFacts({ literals: ['calm', 'loud'] })),
+        optional('icon', NODE),
+        optional('extra', typeFacts({ unknown: true, kinds: ['string'] })),
+        optional('title', TEXT, { fromReact: true }),
+      ]),
+    ],
+    'Amount',
+  );
+  assert.equal(amount.alone?.code, '<Amount />');
+  assert.equal(amount.full?.code, '<Amount value={0} unit="unit" />');
+});
+
+test('full: required children that may be a render function are one; alone keeps the element', () => {
+  const either = typeFacts({
+    kinds: ['callable', 'object'],
+    returns: 'element',
+    takesElement: true,
+  });
+  const target = byName([widget('Target', [required('children', either)])], 'Target');
+  assert.equal(target.alone?.code, '<Target><span /></Target>');
+  assert.equal(target.full?.code, '<Target>{() => <span key="Target">Target</span>}</Target>');
+});
+
+test('full: the span a required render function returns has a key; alone and bare keep it without one', () => {
+  const list = byName(
+    [widget('List', [required('renderItem', renders('node')), children])],
+    'List',
+  );
+  assert.equal(list.alone?.code, '<List renderItem={() => <span>render item</span>}>List</List>');
+  assert.equal(list.bare?.code, '<List renderItem={() => <span>render item</span>} />');
+  assert.equal(
+    list.full?.code,
+    '<List renderItem={() => <span key="render item">render item</span>}>List</List>',
+  );
+});
+
+test('full: a list has an item for each value of the first choice of its item, each with an id of its own', () => {
+  const step = objectOf([
+    required('id', TEXT),
+    required('title', TEXT),
+    optional('status', typeFacts({ literals: ['error', 'disabled', 'done'] })),
+    optional('errorMessage', TEXT),
+    optional('tone', typeFacts({ literals: ['calm', 'loud'] })),
+  ]);
+  const steps = byName(
+    [widget('Steps', [required('stepId', TEXT), required('steps', listOf(step))])],
+    'Steps',
+  );
+  assert.equal(steps.alone?.code, '<Steps stepId="id" steps={[{ id: "id", title: "title" }]} />');
+  const items = [
+    '{ id: "id", title: "title", status: "error", errorMessage: "error message" }',
+    '{ id: "id-2", title: "title", status: "disabled", errorMessage: "error message" }',
+    '{ id: "id-3", title: "title", status: "done", errorMessage: "error message" }',
+  ];
+  assert.equal(steps.full?.code, `<Steps stepId="id" steps={[${items.join(', ')}]} />`);
+});
+
+test('full: a required object and an item of a list hold their optional lists and strings too; alone does not', () => {
+  const data = typeFacts({
+    kinds: ['object'],
+    takesEmpty: true,
+    members: [optional('caption', TEXT), optional('head', listOf(TEXT))],
+  });
+  const column = objectOf([required('header', TEXT), optional('id', TEXT)]);
+  const sheet = byName(
+    [widget('Sheet', [required('data', data), required('columns', listOf(column))])],
+    'Sheet',
+  );
+  assert.equal(sheet.alone?.code, '<Sheet data={{}} columns={[{ header: "header" }]} />');
+  assert.equal(
+    sheet.full?.code,
+    '<Sheet data={{ caption: "caption", head: ["head"] }} columns={[{ header: "header", id: "id" }]} />',
+  );
 });
 
 // Style values and an image
@@ -459,4 +613,12 @@ test('image: src and alt stay kit props of a component with the attributes of an
   // A required one keeps the sample.
   const src = { ...attribute('src', 'ImgHTMLAttributes'), optional: false };
   assert.equal(boxCode([src]), `<Box src="${SRC_SAMPLE}" />`);
+});
+
+test('image: a string whose name ends in Src is the sample too, in an item of a list', () => {
+  const person = objectOf([required('name', TEXT), required('photoSrc', TEXT)]);
+  assert.equal(
+    boxCode([required('people', listOf(person))]),
+    `<Box people={[{ name: "name", photoSrc: "${SRC_SAMPLE}" }]} />`,
+  );
 });

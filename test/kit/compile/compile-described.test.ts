@@ -692,14 +692,6 @@ const refusing =
     return true;
   };
 
-test('names do not apply to a described kit: USAGE', async () => {
-  const project = npmProject();
-  await assert.rejects(
-    compileDescribedKit(deps(project, describing(described())), KIT_ID, ['Button']),
-    refusing('USAGE'),
-  );
-});
-
 test('a source no front end reads is KIT_SOURCE_INVALID and kit.json stays', async () => {
   const project = npmProject([LEARNER]);
   const before = kitText(project, 'kit.json');

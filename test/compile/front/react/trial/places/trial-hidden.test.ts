@@ -4,14 +4,14 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Variant } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
-import { nextRound } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+import type { Variant } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
+import { nextRound } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
   landed,
   openOf,
-} from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
-import { type Draw, drawing, drawn, ex, unit } from '../../../fixtures/react-trial.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { type Draw, drawing, drawn, ex, unit } from '../../../../fixtures/react-trial.ts';
 
 const shown = { shown: true, clean: true };
 

@@ -44,6 +44,8 @@ export type Drawing = {
   effects: Record<string, string[]>;
   /** The kit names whose first element in layout is a live region with no visible text. */
   silent: string[];
+  /** Kit name to the `role` of its first element in layout, for the names whose first element has one. */
+  roles: Record<string, string>;
   /** Kit name to the distinct tags of every host element made under it. */
   hosts: Record<string, string[]>;
   /** The page holds a closed `button[aria-expanded="false"]`. */
@@ -117,11 +119,12 @@ export function firstRound(components: DescribedComponent[]): Map<string, Varian
   return round;
 }
 
-/** The variants to draw next, per component, in the order tried: only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. */
+/** The variants to draw next, per component, in the order tried: only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
 export function nextRound(
   components: DescribedComponent[],
   trial: Trial,
   unmarked: ReadonlySet<string>,
+  taking: ReadonlySet<string> = new Set(components.map((c) => c.name)),
 ): Map<string, Variant[]> {
   const names = components.map((c) => c.name);
   const chosen = chosenVariants(components, trial, unmarked);
@@ -170,19 +173,20 @@ export function nextRound(
     shownOf,
     shapeOf,
   };
-  const first = offered(round, firstPhase);
-  return first.size > 0 ? first : offered(round, secondPhase);
+  const first = offered(round, taking, firstPhase);
+  return first.size > 0 ? first : offered(round, taking, secondPhase);
 }
 
-/** What `phase` offers each component none of whose variants is chosen: each code once, one own variant, else the rest. */
+/** What `phase` offers each component of `taking` none of whose variants is chosen: each code once, one own variant, else the rest. */
 function offered(
   round: Round,
+  taking: ReadonlySet<string>,
   phase: (round: Round, c: DescribedComponent, tried: Tried[]) => Phase,
 ): Map<string, Variant[]> {
   const { trial, kit, chosen } = round;
   const next = new Map<string, Variant[]>();
   for (const c of kit) {
-    if (chosen.has(c.name)) continue;
+    if (chosen.has(c.name) || !taking.has(c.name)) continue;
     const tried = trial.get(c.name) ?? [];
     const seen = new Set(tried.map((t) => t.example.code));
     const fresh = (variants: Variant[]): Variant[] =>

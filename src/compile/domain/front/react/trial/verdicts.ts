@@ -60,6 +60,13 @@ function showsWords(text: string, words: string): boolean {
   return false;
 }
 
+/** The words `code` writes between its tags, white space made single. */
+const wordsIn = (code: string): string =>
+  code
+    .replace(/<[^>]*>/g, () => ' ')
+    .replace(/\s+/g, () => ' ')
+    .trim();
+
 /**
  * The words `code` writes between the tags of its first element named `name`, when it writes them
  * nowhere else (a tag's name is no word); else `''`: words another attribute or element writes too
@@ -67,22 +74,18 @@ function showsWords(text: string, words: string): boolean {
  */
 export function ownWords(name: string, code: string): string {
   const held = heldIn(name, code);
-  const words = held
-    .replace(/<[^>]*>/g, () => ' ')
-    .replace(/\s+/g, () => ' ')
-    .trim();
+  const words = wordsIn(held);
   const rest = code.replace(held, () => '').replace(/<\/?[A-Za-z][\w.]*/g, () => ' ');
   return words === '' || rest.includes(words) ? '' : words;
 }
 
 /**
- * What a drawing says of a component with no mark to land: React rendered something of it, or React
- * never mounted it (what holds it reads its props and draws them itself) and the page shows the
- * words between its tags.
+ * What a drawing says of a component with no mark to land: React rendered something of it, or the
+ * page shows the words between its tags, wherever React put them: what holds it may read its props
+ * and draw them itself, or mount it in a hidden copy only.
  */
 const drewUnmarked = ({ drawing, example }: Tried, name: string): boolean =>
-  renderedOf(drawing, name) !== undefined ||
-  (!(name in drawing.rendered) && showsWords(drawing.text, ownWords(name, example.code)));
+  renderedOf(drawing, name) !== undefined || showsWords(drawing.text, ownWords(name, example.code));
 
 const sorted = (facts: Record<string, unknown>): [string, unknown][] =>
   Object.entries(facts).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -99,7 +102,8 @@ const shownOn = (drawing: Drawing): string =>
 /**
  * Each component's first variant that drew, shown and clean. It drew where the component landed;
  * where the page shows the words the variant names (`shows`); for one that makes no element HTML
- * renders in any variant and never landed, where it changed the page outside its boxes; for one
+ * renders in any variant and never landed, where React made such an element of it (a script, a
+ * style: all it draws) or it changed the page outside its boxes; for one
  * drawn by the server renderer, where its markup changed the page or gave `window` a key; where the
  * page fired a listener or an observer it gave it and that ran clean, which proves the wiring runs,
  * not what it changes; written unmarked, where the page shows something when its chain-less `alone`
@@ -133,7 +137,7 @@ export function chosenVariants(
       return (
         landed(drawing, c.name) ||
         showsWords(drawing.text, t.shows ?? '') ||
-        (injects && changes(drawing, c.name)) ||
+        (injects && (changes(drawing, c.name) || (drawing.hosts[c.name] ?? []).length > 0)) ||
         (t.server === true &&
           (changes(drawing, c.name) || notes.some((note) => note.startsWith('window:')))) ||
         (t.act?.fire === true && notes.some((note) => note.startsWith('fired:'))) ||
@@ -190,13 +194,81 @@ export function unmarkedCandidates(
     .map((c) => c.name);
 }
 
+/** Another's chosen example where `name` landed or React rendered something of it, in its chain or not. */
+const holderOf = (
+  name: string,
+  components: DescribedComponent[],
+  chosen: Map<string, Tried>,
+): Tried | undefined =>
+  components
+    .filter((h) => h.name !== name)
+    .map((h) => chosen.get(h.name))
+    .find(
+      (t) =>
+        t !== undefined && (landed(t.drawing, name) || renderedOf(t.drawing, name) !== undefined),
+    );
+
+/**
+ * Another's chosen example that writes the whole `alone` of `c` and whose page shows its words: its
+ * holder may read it as data, so React makes nothing of it. The words may stand there more than once.
+ */
+function dataHolderOf(
+  c: DescribedComponent,
+  components: DescribedComponent[],
+  chosen: Map<string, Tried>,
+): Tried | undefined {
+  const { alone } = c;
+  if (alone === null) return undefined;
+  const words = wordsIn(heldIn(c.name, alone.code));
+  return components
+    .filter((h) => h.name !== c.name)
+    .map((h) => chosen.get(h.name))
+    .find(
+      (t) =>
+        t?.example.code.includes(alone.code) === true &&
+        showsWords(
+          t.drawing.text.replace(/\s+/g, () => ' '),
+          words,
+        ),
+    );
+}
+
+/** What a drawing shows of one component: its first element's tag and role, and the tags of all its elements. */
+type Shown = { tag: string | undefined; role: string | undefined; hosts: string[] };
+
+/**
+ * What each component shows in its own chosen example, else in another's chosen example that drew
+ * it; none for a component no chosen example shows. Not covered: a component drawn only in an
+ * example that is not chosen.
+ */
+export function shownIn(
+  components: DescribedComponent[],
+  trial: Trial,
+  unmarked: ReadonlySet<string>,
+): Map<string, Shown> {
+  const chosen = chosenVariants(components, trial, unmarked);
+  const found = new Map<string, Shown>();
+  for (const { name } of components) {
+    const one = chosen.get(name) ?? holderOf(name, components, chosen);
+    if (one === undefined) continue;
+    const { drawing } = one;
+    found.set(name, {
+      tag: renderedOf(drawing, name),
+      role: drawing.roles[name],
+      hosts: drawing.hosts[name] ?? [],
+    });
+  }
+  return found;
+}
+
 /**
  * Once the rounds end, the components none of whose variants drew, one of whose shown, clean
  * variants React rendered something of (its mark landed nowhere: it passes no mark on, or has no
- * element of its own and draws what it holds), or whose page shows the words between their tags
- * though React never mounted them. They are written unmarked with no page drawn. Not covered: a
- * component nothing of which is in layout (a closed portal), and one whose live region has nothing
- * to read.
+ * element of its own and draws what it holds), or whose page shows the words between their tags;
+ * and the ones only another's chosen example draws, from their words (`dataHolderOf`). They are
+ * written unmarked with no page drawn. Not covered: a component nothing of which is in layout and
+ * whose words the page does not show (a closed portal), and one whose live region has nothing to
+ * read.
  */
 export function lateUnmarked(
   components: DescribedComponent[],
@@ -208,7 +280,9 @@ export function lateUnmarked(
     .filter(
       (c) =>
         !chosen.has(c.name) &&
-        trial.get(c.name)?.some((t) => shownClean(t.drawing) && drewUnmarked(t, c.name)),
+        (trial.get(c.name)?.some((t) => shownClean(t.drawing) && drewUnmarked(t, c.name)) ||
+          (holderOf(c.name, components, chosen) === undefined &&
+            dataHolderOf(c, components, chosen) !== undefined)),
     )
     .map((c) => c.name);
 }
@@ -270,8 +344,8 @@ type Kept = { example: DescribedExample | null; open: boolean };
 
 /**
  * Each component's example after the trial (`unmarked`: the components written with no mark), and
- * whether it is open: none of its variants drew and no chosen example landed or rendered it. An
- * open one keeps its first variant that showed clean, as the compiled one may throw; else null.
+ * whether it is open: none of its variants drew and no chosen example landed or rendered it, or
+ * drew it from its words. An open one keeps its first variant that showed clean, as the compiled one may throw; else null.
  * Not covered: a component no drawn example renders.
  */
 function keptExamples(
@@ -292,17 +366,12 @@ function keptExamples(
       own.example.code === c.bare?.code &&
       tag !== undefined &&
       NO_TEXT.has(tag);
-    // Another's chosen example where it landed or React rendered something of it, in its chain or not: one
-    // with no example and no variant of its own is held so too.
-    const holder = components
-      .map((h) => chosen.get(h.name))
-      .find(
-        (t) =>
-          t !== undefined &&
-          t !== own &&
-          (landed(t.drawing, c.name) || renderedOf(t.drawing, c.name) !== undefined),
-      );
-    const drew = (empty ? undefined : own) ?? holder ?? own;
+    // One with no example and no variant of its own is held by another's too.
+    const drew =
+      (empty ? undefined : own) ??
+      holderOf(c.name, components, chosen) ??
+      own ??
+      dataHolderOf(c, components, chosen);
     const clean = trial.get(c.name)?.find((t) => shownClean(t.drawing));
     kept.set(
       c.name,
@@ -324,7 +393,7 @@ export const chosenExamples = (
     [...keptExamples(components, trial, unmarked)].map(([name, { example }]) => [name, example]),
   );
 
-/** The components left open after the trial, in kit order: none of their variants drew and no chosen example landed or rendered them. */
+/** The components left open after the trial, in kit order: none of their variants drew and no chosen example landed, rendered or drew them from their words. */
 export const openOf = (
   components: DescribedComponent[],
   trial: Trial,

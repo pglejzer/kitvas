@@ -4,15 +4,15 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Drawing } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+import type { Drawing } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   firstRound,
   nextRound,
-} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
   openOf,
-} from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+} from '../../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
@@ -25,7 +25,7 @@ import {
   triedOf,
   unit,
   untilDone,
-} from '../../../fixtures/react-trial.ts';
+} from '../../../../fixtures/react-trial.ts';
 
 // A drawing clean of errors where the component itself did not land.
 

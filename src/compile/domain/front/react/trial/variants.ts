@@ -79,16 +79,8 @@ export const withFlags = (c: DescribedComponent, alone: DescribedExample): Descr
  * each required boolean true: the last resort for a package that refuses 0, fetches what a string
  * names, or draws only once a required flag is on.
  */
-function sampled(c: DescribedComponent, code: string): string {
-  let out = withAttrs(
-    c.name,
-    code,
-    attrsOf(
-      c.props
-        .filter((p) => p.type === 'number' && p.required !== true && !writes(c, code, p.name))
-        .map((p) => `${p.name}={1}`),
-    ),
-  );
+function requiredSampled(c: DescribedComponent, code: string): string {
+  let out = code;
   for (const p of c.props) {
     if (p.required !== true) continue;
     const swap: [string, string] | undefined =
@@ -105,6 +97,27 @@ function sampled(c: DescribedComponent, code: string): string {
   }
   return out;
 }
+
+/** `requiredSampled` with each optional number `code` does not write 1 too. */
+const sampled = (c: DescribedComponent, code: string): string =>
+  withAttrs(
+    c.name,
+    requiredSampled(c, code),
+    attrsOf(
+      optionalOf(c, 'number')
+        .filter((name) => !writes(c, code, name))
+        .map((name) => `${name}={1}`),
+    ),
+  );
+
+/** `alone` with the samples of what it requires: its optional numbers may belong to another shape of its props. */
+export const withRequiredSamples = (
+  c: DescribedComponent,
+  alone: DescribedExample,
+): DescribedExample => ({
+  ...alone,
+  code: requiredSampled(c, alone.code),
+});
 
 /** `alone` with its samples. */
 export const withSamples = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
@@ -184,7 +197,7 @@ export function withValue(
 }
 
 /** The `{...}` value of the attribute `name` in `code`: where it starts and ends, and what it holds. */
-function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
+export function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
   const from = code.indexOf(` ${name}={`) + name.length + 2;
   let depth = 0;
   let to = from;

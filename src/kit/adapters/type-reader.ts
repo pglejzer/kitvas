@@ -1,9 +1,10 @@
 // The type reader over the project on disk: TypeScript's checker, through the package's unstable
 // sync API (a child process the API starts), reads what a package's or a project's modules export.
 // A probe file imports each module as a namespace and declares React's reference types, an empty
-// object, an empty array and an element of the page as values, so the checker can hold every type
+// object, an empty array and the page's body and window as values, so the checker can hold every type
 // against them. JavaScript is read too (`allowJs`): an export declared in a JavaScript module is read
-// from its syntax by `js-props.ts`, merged with the checker.
+// from its syntax by `js-props.ts`, merged with the checker; of a typed module's code only the
+// literal defaults are read so.
 // A generic component is read again as `<X />` resolves it, from the probe drawing each one.
 
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ import {
   typesConfig,
   typesDir,
 } from '../../shared/index.ts';
-import { mergedProps } from './js-merge.ts';
+import { mergedProps, withDefaults } from './js-merge.ts';
 import {
   JS_DEPTH,
   type JsNode,
@@ -28,6 +29,7 @@ import {
   runtimeComponent,
 } from './js-props.ts';
 import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
+import { rememberingChecker } from './type-reader-checker.ts';
 import { propsFamiliesOf } from './type-reader-elements.ts';
 import { addFits, type ExportedValue } from './type-reader-fits.ts';
 import {
@@ -44,7 +46,7 @@ import {
   takesProps,
   typed,
 } from './type-reader-props.ts';
-import { isBase, valuesOfModule } from './type-reader-values.ts';
+import { isBase, passedOn, valuesOfModule } from './type-reader-values.ts';
 
 type Opened = {
   readonly checker: TsChecker;
@@ -63,12 +65,15 @@ type SyncApi = SyncModule & { API: new (options: { cwd: string }) => TsApi };
 /** An export declared in one of these is read from its syntax: the checker types it loosely. */
 const SCRIPT = /\.(?:jsx?|mjs|cjs)$/;
 
+/** A file of types alone: it holds no code to read a default from. */
+const TYPES_ONLY = /\.d\.[cm]?ts$/;
+
 const slashes = (path: string): string => path.split(sep).join('/');
 
 const CAPITAL = /^[A-Z]/;
 
-/** The values the probe declares after React's, for types every type is held to. */
-const HELD_VALUES = ['empty', 'none', 'body'] as const;
+/** The values the probe declares after React's, for types every type is held to; `window` is the page's own. */
+const HELD_VALUES = ['empty', 'none', 'body', 'window'] as const;
 
 /**
  * The probe's text and the place of each name in its array: React's values, the held values, then
@@ -119,7 +124,13 @@ function internal(detail: string): KitvasError {
  * A generic signature of an export, read again from the probe's element `expression`; its props
  * are read only then, so the ones the resolved signature replaces are never read.
  */
-type Pending = { expression: string; entry: ExportFacts; at: number; signature: TsSignature };
+type Pending = {
+  expression: string;
+  entry: ExportFacts;
+  at: number;
+  signature: TsSignature;
+  runtime: RuntimeComponent | undefined;
+};
 
 type Held = {
   name: string;
@@ -198,6 +209,8 @@ function exportFacts(
   const context = names.has('Provider') && names.has('Consumer');
   const signatures = component ? signaturesOf(reading, type) : [];
   const last = signatures.at(-1);
+  const typesOnly = path === undefined || TYPES_ONLY.test(path);
+  const runtime = component && !typesOnly ? runtimeOf(reading, symbol) : undefined;
   const members =
     withMembers && component && !context
       ? typed(
@@ -224,14 +237,15 @@ function exportFacts(
       : [];
   // What a function that is no component makes, or a class, and what it takes to make it.
   const call = component ? undefined : calls[0];
-  const made = call === undefined ? undefined : checker.getReturnTypeOfSignature(call);
-  const makes = made === undefined ? '' : familyKey(reading, made);
   const [construct] =
     component || calls.length > 0
       ? []
       : checker.getSignaturesOfType(type, ts.SignatureKind.Construct);
   const constructs = construct?.isAbstract === false;
-  const maker = makes !== '' ? call : constructs ? construct : undefined;
+  const signature = constructs ? construct : call;
+  const made = signature === undefined ? undefined : checker.getReturnTypeOfSignature(signature);
+  const makes = made === undefined ? '' : familyKey(reading, made);
+  const maker = makes !== '' || constructs ? signature : undefined;
   const entry: ExportFacts = {
     name,
     module,
@@ -243,7 +257,7 @@ function exportFacts(
     pushes: [],
     context,
     signatures: signatures.map((signature) =>
-      isGeneric(signature) ? [] : propsOf(reading, signature),
+      isGeneric(signature) ? [] : withDefaults(runtime, propsOf(reading, signature)),
     ),
     members,
     doc: checker.getDocumentationCommentOfSymbol(symbol),
@@ -252,9 +266,10 @@ function exportFacts(
     makes,
     ...(maker === undefined ? { params: [], argument: null, rest: [] } : takenBy(reading, maker)),
     propsFamilies: last === undefined ? [] : propsFamiliesOf(reading, last),
+    ...(component && withMembers ? passedOn(reading, symbol, module) : {}),
   };
   for (const [at, signature] of signatures.entries()) {
-    if (isGeneric(signature)) pending.push({ expression, entry, at, signature });
+    if (isGeneric(signature)) pending.push({ expression, entry, at, signature, runtime });
   }
   return entry;
 }
@@ -303,17 +318,18 @@ function resolveGeneric(
   const lasts = new Map<ExportFacts, TsSignature>();
   const statements = file?.statements ?? [];
   const first = statements.length - pending.length;
-  for (const [index, { entry, at, signature }] of pending.entries()) {
+  for (const [index, { entry, at, signature, runtime }] of pending.entries()) {
     const element = statements[first + index]?.declarationList?.declarations?.[0]?.initializer;
     const resolved =
       element === undefined ? undefined : reading.checker.getResolvedSignature(element);
     if (resolved === undefined) {
-      entry.signatures[at] = propsOf(declared, signature);
+      entry.signatures[at] = withDefaults(runtime, propsOf(declared, signature));
       continue;
     }
     const held = genericProps(declared, signature);
-    entry.signatures[at] = propsOf(reading, resolved).map(
-      (prop) => held.find((one) => one.name === prop.name) ?? prop,
+    entry.signatures[at] = withDefaults(
+      runtime,
+      propsOf(reading, resolved).map((prop) => held.find((one) => one.name === prop.name) ?? prop),
     );
     if (at === entry.signatures.length - 1) lasts.set(entry, resolved);
   }
@@ -360,7 +376,7 @@ export function createTypeReader({
     /** The reading of one snapshot's project, and the namespaces of the request's modules. */
     const open = (opened: Opened | undefined) => {
       if (opened === undefined) throw internal(`no project opened from ${configFile}`);
-      const checker = opened.checker;
+      const checker = rememberingChecker(opened.checker);
       const symbols = checker.getSymbolAtPosition(probeFile, probe.positions);
       const held = REACT_VALUES.length + HELD_VALUES.length;
       const values = symbols.slice(0, held);
@@ -376,6 +392,7 @@ export function createTypeReader({
         empty,
         none,
         body,
+        window,
       ] = checker.getTypeOfSymbol(
         values.flatMap((symbol) => (symbol === undefined ? [] : [symbol])),
       );
@@ -393,7 +410,7 @@ export function createTypeReader({
       }
       // The lib's array: its first declaration's folder holds TypeScript's own lib files.
       const lib = none?.getSymbol()?.declarations[0]?.path;
-      if (!empty || !none || !body || lib === undefined) {
+      if (!empty || !none || !body || !window || lib === undefined) {
         throw internal("the probe's own values did not resolve");
       }
       const reading: Reading = {
@@ -414,6 +431,7 @@ export function createTypeReader({
         empty,
         none,
         body,
+        window,
         reactDir: `${reactTypes.toLowerCase()}/`,
         libDir: lib.toLowerCase().slice(0, lib.lastIndexOf('/') + 1),
         types: new Map(),

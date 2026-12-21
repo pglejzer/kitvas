@@ -55,14 +55,15 @@ async function verdictOf(html: string): Promise<boolean | undefined> {
   const page = join(tempDir('kitvas-inspect-keep-'), 'example.html');
   writeFileSync(page, html);
   const { kept, verdicts } = recording();
-  await inspectPage(browser as PlaywrightBrowser, kept, {
+  const look = {
     page,
     search: '?example=Card.1',
     width: 1280,
     height: 800,
     vars: [],
     fonts: [],
-  });
+  };
+  await inspectPage(browser as PlaywrightBrowser, kept, look, '');
   return verdicts[0];
 }
 

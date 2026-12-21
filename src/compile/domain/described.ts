@@ -60,7 +60,7 @@ export type DescribedComponent = {
   alone: DescribedExample | null;
   /** `<Name attrs />`: null when its `children` is required, or `alone` writes no content. */
   bare: DescribedExample | null;
-  /** `alone` with each optional render prop, each optional prop a same-module function makes (a hook only with no required argument), each optional array with one item, each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
+  /** `alone` with each optional render prop, each optional prop a same-module function makes (a hook only with no required argument), each optional array with its items (one, or one for each value of the item's first optional union of string literals), each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
   full: DescribedExample | null;
   /** `opening` with the attributes `full` writes; null when there is no opening or `full` is null. */
   fullOpening: string | null;
@@ -68,6 +68,8 @@ export type DescribedComponent = {
   pushes?: Push[];
   /** React draws only its subclass: a class component with no `render`. */
   base?: true;
+  /** For a component the source passes on from another package: that package's components that hold an element, in its export order, which the trial tries around it. None is a kit component: the kit offers one as a helper once a written example imports it. Omitted when none. */
+  outer?: DescribedComponent[];
   /** What was not read, of 'description', 'category', 'example', in that order. */
   open: string[];
 };
@@ -82,11 +84,11 @@ export type DescribedProvider = {
 export type Described = {
   source: { type: 'npm'; package: string; version: string } | { type: 'repo'; path: string };
   components: DescribedComponent[];
-  /** The hooks, then the functions an example calls to make a prop's value or add an item, and the values it gives a prop. */
+  /** The hooks, then the functions an example calls to make a prop's value or add an item, and the values it gives a prop. The trial adds, as `component`, each `outer` component a written example imports. */
   helpers: {
     name: string;
     import: { from: string; name: string };
-    kind: 'hook' | 'function' | 'value';
+    kind: 'hook' | 'function' | 'value' | 'component';
     description: string;
   }[];
   styleProps: string[];

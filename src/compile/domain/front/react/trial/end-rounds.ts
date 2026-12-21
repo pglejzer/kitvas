@@ -122,7 +122,7 @@ function inFamily(c: DescribedComponent, kit: Kit): Variant[] {
 /**
  * The first shown, clean variant of a component that made no host element and looked in the
  * document for an element the page lacks, with an element each such selector matches written
- * before it. A selector `elementFor` cannot write gives none.
+ * before it, then the same with its flags on. A selector `elementFor` cannot write gives none.
  */
 function withTargets(c: DescribedComponent, tried: Tried[], first: Tried): Variant[] {
   const selectors = new Set(
@@ -130,16 +130,15 @@ function withTargets(c: DescribedComponent, tried: Tried[], first: Tried): Varia
       .flatMap((t) => notesOf(t.drawing, c.name))
       .flatMap((note) => (note.startsWith('missed:') ? [note.slice('missed:'.length)] : [])),
   );
+  const codes = new Set([first.example.code, withFlags(c, first.example).code]);
   return [...selectors].flatMap((selector) => {
     const target = elementFor(selector);
     return target === null
       ? []
-      : [
-          {
-            example: { ...first.example, code: `<>${target}${first.example.code}</>` },
-            chain: first.chain,
-          },
-        ];
+      : [...codes].map((code) => ({
+          example: { ...first.example, code: `<>${target}${code}</>` },
+          chain: first.chain,
+        }));
   });
 }
 
@@ -232,8 +231,8 @@ function beforeOthers(c: DescribedComponent, kit: Kit): Variant[] {
  * - Nothing rendered, in a chain that showed a text field: `typedOf`.
  * - No host element, no change, and a listener or an observer given to the page: the variant that
  *   gave it once more, each of them fired.
- * - No host element but a script, style, link or meta, and no change: its `alone` drawn by the
- *   server renderer, as React runs no script it renders in the browser.
+ * - No host element but a script, style, link or meta, and no change: its first shown, clean variant
+ *   drawn by the server renderer, as React runs no script it renders in the browser.
  * - No host element and no note at all: `beforeOthers`.
  * - A base class React cannot draw: a subclass that renders its name in words.
  */
@@ -274,10 +273,9 @@ export function endRound(
         ? [{ example: wired.example, chain: wired.chain, act: { fire: true as const } }]
         : []),
       ...(first !== undefined &&
-      c.alone !== null &&
       quiet &&
       hosts.every((tag) => tag !== 'template' && UNRENDERED.has(tag))
-        ? [{ example: c.alone, chain: [], server: true as const }]
+        ? [{ example: first.example, chain: first.chain, server: true as const }]
         : []),
       ...(first !== undefined && hosts.length === 0 && silent ? beforeOthers(c, kit) : []),
       ...(c.base === true ? [{ example: asBase(c), chain: [], shows: inWords(c.name) }] : []),

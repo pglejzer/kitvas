@@ -4,9 +4,10 @@
 import type { Described } from '../domain/described.ts';
 import { describeReact } from '../domain/front/react/describe.ts';
 import { reactModules, rootStyles } from '../domain/front/react/modules.ts';
+import { passedPackages, withOuter } from '../domain/front/react/outer.ts';
 import { themeSheet, unsetLeft } from '../domain/front/react/theme-sheet.ts';
 import type { PackageSource } from '../domain/source.ts';
-import type { TypeReader } from '../ports/types.ts';
+import type { ReadTypes, TypeReader } from '../ports/types.ts';
 
 /**
  * `neighbours`: the installed packages beside the source. An `npm` source that declares no sheet of
@@ -29,8 +30,15 @@ export async function describeSource(input: {
       : { type: 'repo', path: source.name };
   const own = rootStyles(source);
   const taken = kind === 'npm' && own.length === 0 ? themeSheet(source, neighbours) : [];
+  const front = describeReact({ exports, missing }, origin);
+  // A package the source passes a component on from is read too, its main module only.
+  const reads = new Map<string, ReadTypes>();
+  for (const name of passedPackages(exports)) {
+    reads.set(name, await input.read({ kind: 'npm', modules: [name] }));
+  }
   return {
-    ...describeReact({ exports, missing }, origin),
+    ...front,
+    components: withOuter(front, exports, reads),
     styles: [...own, ...taken],
     unset: kind === 'npm' ? unsetLeft(source, neighbours, taken) : 0,
     missing,
