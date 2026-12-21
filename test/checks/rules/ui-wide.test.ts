@@ -93,13 +93,13 @@ test('both wide rules run at the deep widths', () => {
   assert.ok(DEEP_WIDTH_RULE_IDS.includes('ui/stretched-field'));
 });
 
-test('a deep plan visits 1920 and 2560 too, and a plain one stops at 390, 1280 and 768', () => {
+test('a deep plan visits 1024, 1440 and 2560 too, and a plain one stops at 390, 1280, 768 and 1920', () => {
   assert.deepEqual(
     visitPlan(true).map((plan) => plan.width),
-    [390, 1280, 768, 1024, 1440, 1920, 2560],
+    [390, 1280, 768, 1920, 1024, 1440, 2560],
   );
   assert.deepEqual(
     visitPlan(false).map((plan) => plan.width),
-    [390, 1280, 768],
+    [390, 1280, 768, 1920],
   );
 });

@@ -93,9 +93,18 @@ export function textNodes(facts: PageFacts): number[] {
 export type Cues = { border: boolean; shadow: boolean; fill: boolean };
 
 /** What is painted around a node: its parent's ground, white at the page's root. */
-export function groundAround(facts: PageFacts, index: number): Colour {
+function groundAround(facts: PageFacts, index: number): Colour {
   const parent = facts.nodes[index]?.parent ?? -1;
   return (parent >= 0 ? facts.nodes[parent]?.style.ground : undefined) ?? WHITE;
+}
+
+/** Whether a node paints a fill of its own: its background has some opacity and its ground differs. */
+export function hasFill(facts: PageFacts, index: number): boolean {
+  const node = facts.nodes[index];
+  if (!node) return false;
+  const background = parseColour(node.style.background);
+  const above = groundAround(facts, index);
+  return background !== null && background.a > 0 && node.style.ground !== above;
 }
 
 /** The visible cues of a node big enough to be a frame; null for a control, a hidden or a small node. */
@@ -103,13 +112,11 @@ export function cuesOf(facts: PageFacts, index: number): Cues | null {
   const node = facts.nodes[index];
   if (!node || node.hidden || isControl(node)) return null;
   if (node.box[2] < FRAME.frameMinWidth || node.box[3] < FRAME.frameMinHeight) return null;
-  const above = groundAround(facts, index);
-  const background = parseColour(node.style.background);
   return {
     // A box needs a border on all four sides; one side is a divider, not a frame.
     border: node.style.border.every((width) => width > 0),
     shadow: node.style.shadow !== '',
-    fill: background !== null && background.a > 0 && node.style.ground !== above,
+    fill: hasFill(facts, index),
   };
 }
 

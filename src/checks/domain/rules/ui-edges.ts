@@ -6,11 +6,13 @@ import type { RawFinding } from '../findings/finding.ts';
 import {
   UI_FAINT_DIVIDER,
   UI_FRAME_ON_EDGE,
+  UI_HOVER_PAST_LINES,
   UI_SECTION_EDGES,
   UI_STICKY_GAP,
 } from '../guidelines/ui-edges.ts';
+import type { FactNode } from '../page/facts.ts';
 import { contrast } from './colour.ts';
-import { ancestorsOf, cuesOf, frameOf, groundAround } from './geometry.ts';
+import { ancestorsOf, cuesOf, frameOf, hasFill } from './geometry.ts';
 import type { VisitRule } from './types.ts';
 import { ruleFinding } from './types.ts';
 
@@ -141,11 +143,9 @@ const frameOnEdge: VisitRule = {
       const [left, top, width, height] = frame.box;
       for (const [at, ground] of nodes.entries()) {
         if (at === index || ground.hidden) continue;
-        const paints =
-          ground.style.ground !== groundAround(input.facts, at) ||
-          ground.style.backgroundImage ||
-          ground.style.layer;
-        if (!paints) continue;
+        if (!hasFill(input.facts, at) && !ground.style.backgroundImage && !ground.style.layer) {
+          continue;
+        }
         const [gLeft, gTop, gWidth, gHeight] = ground.box;
         if (gLeft > left || gLeft + gWidth < left + width || gWidth <= width + maxGap) continue;
         if (ancestorsOf(input.facts, at).includes(index)) continue;
@@ -185,6 +185,88 @@ const frameOnEdge: VisitRule = {
   },
 };
 
+/**
+ * A line: a border of 1 px or less on one or two sides, painted over the node's own ground, or a
+ * rule 1 px high with a background, painted over what is behind it. Its colour, its ground and the
+ * heights of its horizontal edges (the top and bottom borders, or the rule itself); null for no line.
+ */
+function lineOf(
+  nodes: readonly FactNode[],
+  node: FactNode,
+): { colour: string; ground: string; edges: number[] } | null {
+  const [, top, width, height] = node.box;
+  const widest = Math.max(...node.style.border);
+  const sides = node.style.border.filter((side) => side > 0).length;
+  if (widest > 0 && widest <= 1 && sides <= 2) {
+    const [above, , below] = node.style.border;
+    return {
+      colour: node.style.borderColor,
+      ground: node.style.ground,
+      edges: [...(above > 0 ? [top] : []), ...(below > 0 ? [top + height] : [])],
+    };
+  }
+  if (height <= 1 && width > 1 && !node.style.background.endsWith('00')) {
+    return {
+      colour: node.style.background,
+      ground: nodes[node.parent]?.style.ground ?? '#ffffffff',
+      edges: [top, top + height],
+    };
+  }
+  return null;
+}
+
+const hoverPastLines: VisitRule = {
+  id: UI_HOVER_PAST_LINES.id,
+  run(input) {
+    const { maxGap, slack } = UI_HOVER_PAST_LINES.thresholds;
+    const { nodes } = input.facts;
+    const found: RawFinding[] = [];
+    // Rows of one list (one source element) are one fault: the first of them.
+    const seen = new Set<string | number>();
+    for (const read of input.facts.states) {
+      const { fill } = read;
+      const control = nodes[read.node];
+      const parent = nodes[nodes[fill?.node ?? -1]?.parent ?? -1]?.box;
+      if (fill === null || control === undefined || parent === undefined) continue;
+      const [left, top, width, height] = fill.box;
+      const right = left + width;
+      // How far the fill ends past its parent on each side; a side that does not is no fault.
+      const pastLeft = parent[0] - left > slack;
+      const pastRight = right - (parent[0] + parent[2]) > slack;
+      let over = 0;
+      nodes.forEach((other, at) => {
+        // What is inside the fill, its own lines too, is under the pointer with it.
+        if (other.hidden || at === fill.node || ancestorsOf(input.facts, at).includes(fill.node)) {
+          return;
+        }
+        const [lineLeft, , lineWidth] = other.box;
+        const lineRight = lineLeft + lineWidth;
+        if (lineLeft >= right || lineRight <= left) return;
+        const beside = lineOf(nodes, other)?.edges.some(
+          (edge) => Math.abs(edge - top) <= maxGap || Math.abs(edge - (top + height)) <= maxGap,
+        );
+        if (!beside) return;
+        if (pastLeft && lineLeft - left > slack) over = Math.max(over, lineLeft - left);
+        if (pastRight && right - lineRight > slack) over = Math.max(over, right - lineRight);
+      });
+      const key = control.ks ?? read.node;
+      if (over === 0 || seen.has(key)) continue;
+      seen.add(key);
+      found.push(
+        ruleFinding(input, {
+          rule: UI_HOVER_PAST_LINES.id,
+          severity: 'review',
+          node: read.node,
+          message: { key: `checkRule.${UI_HOVER_PAST_LINES.key}`, params: { name: read.name } },
+          hint: { key: `checkHint.${UI_HOVER_PAST_LINES.key}`, params: { over: Math.round(over) } },
+          kit: 'keep',
+        }),
+      );
+    }
+    return found;
+  },
+};
+
 const faintDivider: VisitRule = {
   id: UI_FAINT_DIVIDER.id,
   run(input) {
@@ -194,19 +276,9 @@ const faintDivider: VisitRule = {
     const seen = new Set<string>();
     nodes.forEach((node, index) => {
       if (node.hidden) return;
-      const widest = Math.max(...node.style.border);
-      const sides = node.style.border.filter((side) => side > 0).length;
-      let colour = '';
-      let ground = node.style.ground;
-      if (widest > 0 && widest <= 1 && sides <= 2) {
-        // A line: a border of 1 px on one or two sides, painted over the node's own ground.
-        colour = node.style.borderColor;
-      } else if (node.box[3] <= 1 && node.box[2] > 1 && !node.style.background.endsWith('00')) {
-        // A rule 1 px high is painted over what is behind it.
-        colour = node.style.background;
-        ground = nodes[node.parent]?.style.ground ?? '#ffffffff';
-      }
-      if (colour === '') return;
+      const line = lineOf(nodes, node);
+      if (line === null) return;
+      const { colour, ground } = line;
       const ratio = contrast(colour, ground);
       if (ratio >= UI_FAINT_DIVIDER.thresholds.minContrast) return;
       const pair = `${colour}|${ground}`;
@@ -226,4 +298,10 @@ const faintDivider: VisitRule = {
   },
 };
 
-export const UI_EDGES_RULES: VisitRule[] = [sectionEdges, stickyGap, frameOnEdge, faintDivider];
+export const UI_EDGES_RULES: VisitRule[] = [
+  sectionEdges,
+  stickyGap,
+  frameOnEdge,
+  hoverPastLines,
+  faintDivider,
+];

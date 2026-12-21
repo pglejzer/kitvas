@@ -280,7 +280,7 @@ test('a rule about composition counts neither as fixed nor as left, nor as a pro
   ];
   assert.deepEqual(reworkScore(original, worse), { fixed: 0, left: 4 });
   assert.deepEqual(
-    beforeProblemFindings(original, worse).map((one) => one.message.params['rule']),
+    beforeProblemFindings(original, worse).map((one) => one.message.params.rule),
     ['a11y/control-contrast'],
   );
 });

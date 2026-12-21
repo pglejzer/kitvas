@@ -46,6 +46,7 @@ export function readModules(options: { max: number; parts: number }): FoundModul
   const whole = (value: string): number => Math.round(px(value));
   const clean = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 120);
   const textOf = (element: Element): string =>
+    // biome-ignore lint/performance/useDomNodeTextContent: innerText leaves hidden text out, textContent would count it
     element instanceof HTMLElement ? clean(element.innerText) : '';
   /** Every read of an element is kept: the same one is asked at each level above it. */
   const once = <T>(read: (element: Element) => T): ((element: Element) => T) => {

@@ -108,6 +108,6 @@ test('screens are screen kinds', () => {
   }
 });
 
-test('the checklist has the twenty-four manual entries', () => {
-  assert.equal(GUIDELINES.filter((entry) => entry.mode === 'manual').length, 24);
+test('the checklist has the twenty-five manual entries', () => {
+  assert.equal(GUIDELINES.filter((entry) => entry.mode === 'manual').length, 25);
 });

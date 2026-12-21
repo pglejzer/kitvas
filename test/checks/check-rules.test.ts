@@ -36,7 +36,7 @@ test('a rule finding reaches checks.json with its element, state and widths', as
     assert.equal(saved.deep, undefined);
     assert.deepEqual(
       fake.visits.map((visit) => visit.width),
-      [390, 1280, 768],
+      [390, 1280, 768, 1920],
     );
     assert.deepEqual(saved.notes, []);
   } finally {

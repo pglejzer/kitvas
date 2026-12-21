@@ -49,7 +49,7 @@ test('a clean draft passes in a real browser and gets a screenshot per width', a
     );
     assert.deepEqual(
       report.shots.map((shot) => shot.file),
-      ['build/shots/filled-390.png', 'build/shots/filled-1280.png'],
+      ['build/shots/filled-390.png', 'build/shots/filled-1280.png', 'build/shots/filled-1920.png'],
     );
     for (const shot of report.shots) {
       assert.ok(existsSync(join(shop.dir, 'v1', ...shot.file.split('/'))), shot.file);

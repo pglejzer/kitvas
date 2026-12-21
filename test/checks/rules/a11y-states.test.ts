@@ -18,6 +18,7 @@ const failing = (at: number) => ({
   on: false,
   name: `Action ${at}`,
   texts: [{ node: at, ink: '#ffffffff', ground: '#ffffffff', large: false, unsure: false }],
+  fill: null,
 });
 
 /** One visit with a node for each id; `components` says which ids are a kit component's. */

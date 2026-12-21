@@ -153,6 +153,21 @@ export const MANUAL_GUIDELINES: readonly Guideline[] = [
   }),
   manual({ id: 'ux/available-first', chapter: 'content', screens: ['list'] }),
   manual({ id: 'ui/row-same-anatomy', chapter: 'cards' }),
+  manual({
+    id: 'ui/wide-screen',
+    chapter: 'layout',
+    screens: ['dashboard', 'list'],
+    sources: [
+      {
+        name: 'Carbon: 2x Grid usage',
+        url: 'https://carbondesignsystem.com/elements/2x-grid/usage/',
+      },
+      {
+        name: 'WFP Bridge: grids and layout',
+        url: 'https://bridge.designsystem.wfp.org/foundations/grids-and-layout',
+      },
+    ],
+  }),
   manual({ id: 'ux/late-content-room', chapter: 'states' }),
   manual({
     id: 'a11y/drag-alternative',
