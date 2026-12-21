@@ -133,6 +133,16 @@ test('a component inserts as its first example, else bare, else not at all', () 
   assert.equal(codeOf(card), '<Card></Card>');
   assert.equal(codeOf(component('Divider', { accepts: false })), '<Divider />');
   assert.equal(codeOf(input), null);
+  const hooked = component('Dialog', {
+    examples: [
+      {
+        title: 'Open',
+        code: 'const dialog = useDialog();\n<Dialog {...dialog} />',
+        imports: ['Dialog'],
+      },
+    ],
+  });
+  assert.equal(codeOf(hooked), null);
   assert.equal(iconCode('Icon', 'chevron-down'), '<Icon name="chevron-down" />');
   assert.equal(iconCode('Icon', 'a"b'), null);
 });

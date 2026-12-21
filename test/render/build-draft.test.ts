@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -10,6 +11,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { createFsDraftStore } from '../../src/drafts/adapters/fs-draft-store.ts';
 import { createDraft } from '../../src/drafts/index.ts';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
@@ -276,6 +278,26 @@ test('a change of the styles alone writes the sheet and leaves both scripts as t
     assert.ok(shop.read('build', 'css', 'index.css').includes('margin: 0'));
     // The kit's style files come from the vendor part's stamp.
     assert.ok(shop.read('build', 'css', 'index.css').includes('.tiny-button--plain'));
+  } finally {
+    await shop.close();
+  }
+});
+
+test('a kit that imports findDOMNode gets one, wherever its files stand among the modules', async () => {
+  const root = copyKit('tiny');
+  appendFileSync(
+    join(root, 'tiny', 'tsx', 'index.ts'),
+    "\nimport { findDOMNode } from 'react-dom';\nexport const finds = (): string => typeof findDOMNode;\n",
+  );
+  const shop = workshop(createFolderKitStore(root));
+  try {
+    assert.deepEqual((await shop.build()).errors, []);
+    const page = {};
+    runInNewContext(shop.read('build', 'js', 'vendor.js'), page);
+    const modules = Object.values(Object(at(Reflect.get(page, '__KITVAS_VENDOR__'), 'modules')));
+    const kit = modules.find((one) => at(one, 'finds') !== undefined);
+    const finds = at(kit, 'finds');
+    assert.equal(typeof finds === 'function' ? finds() : undefined, 'function');
   } finally {
     await shop.close();
   }

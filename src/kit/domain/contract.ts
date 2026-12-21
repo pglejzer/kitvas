@@ -162,6 +162,13 @@ export const ExampleSchema = z.strictObject({
    * shell, whose rules reach it (`.article-page .card`); the original is drawn inside them.
    */
   around: wrappersSchema.optional(),
+  /**
+   * The example opens itself at mount: the catalog presses the first closed expander button right
+   * after the first render, so every reader sees it open at rest.
+   */
+  opens: z.literal(true).optional(),
+  /** The example is drawn by the server renderer and put into the page as markup, scripts included. */
+  server: z.literal(true).optional(),
 });
 
 /** Where a `code` kit's component comes from in the project: its files or a library, never both. */

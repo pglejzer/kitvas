@@ -2,7 +2,7 @@
 // folder. The components, helpers and shared style props are the description's; everything else of
 // kit.json stays as it is.
 
-import { type Described, same } from '../../compile/index.ts';
+import { type Described, type DescribedExample, liftHooks, same } from '../../compile/index.ts';
 import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../../shared/index.ts';
 import { parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry } from '../domain/described/entry.ts';
@@ -47,6 +47,12 @@ export type DescribedReport = {
   missing: string[];
   root: RootReport;
 };
+
+/** An example as kit.json holds it: its hook calls as leading lines. */
+export const lifted = (one: DescribedExample): DescribedExample => ({
+  ...one,
+  code: liftHooks(one.code, one.imports),
+});
 
 const NOT_REACT =
   'kitvas reads React sources only: a package with react in its dependencies, or a folder of .js, .jsx, .ts or .tsx modules.';
@@ -223,7 +229,9 @@ export async function compileDescribedKit(
   const before = Array.isArray(raw.components)
     ? raw.components.map((one) => recordOf(one).name)
     : [];
-  const components = described.components.map(describedEntry);
+  const components = described.components.map((one) =>
+    describedEntry({ ...one, example: one.example && lifted(one.example) }),
+  );
   const imports = kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept;
   // A sheet of a package the kit does not list yet (a theme sheet) brings that package, as installed.
   const listed = new Set(packages);

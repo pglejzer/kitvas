@@ -91,15 +91,29 @@ export type CatalogReport = {
  * token keeps its own value where the system has no variable, and a provider's theme modules are
  * imported; 9: element ids are read from an entry with an element on line 1000, 2000 and so on;
  * 10: the page shows the theme its address names; 11: the page reads React's contexts; 12: each
- * render makes its own root, so a page kept loaded draws one example after another).
+ * render makes its own root, so a page kept loaded draws one example after another; 13: hook lines,
+ * `opens` and `server` examples, the effects reader and `findDOMNode`).
  */
-const CATALOG_FORMAT = 12;
+const CATALOG_FORMAT = 13;
 
 /** What the entry imports as `kitvas-example`: the example's end of the studio channel. */
 const EXAMPLE_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'example.ts');
 
 /** What the entry imports as `kitvas-contexts`, before the kit: the reader of React's contexts. */
 const CONTEXTS_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'react', 'contexts.ts');
+
+/** What the entry imports as `kitvas-effects`, after the contexts reader and before the kit. */
+const EFFECTS_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'page', 'react', 'effects.ts');
+
+/** What the entry imports as `kitvas-find-dom-node`: `findDOMNode` given back to react-dom. */
+const FIND_DOM_NODE_RUNTIME = join(
+  PLUGIN_ROOT,
+  'client',
+  'frame',
+  'page',
+  'react',
+  'find-dom-node.ts',
+);
 
 /** Inside the catalog folder: the examples alone, where a utility build reads their class names. */
 const EXAMPLES_SOURCE = join('build', 'json', 'examples.tsx');
@@ -214,7 +228,12 @@ export async function buildCatalog(
   for (const { exampleId, example, parsed } of await Promise.all(pending)) {
     if (parsed === undefined) skipped.push(exampleId);
     else {
-      examples.push({ key: exampleId, code: example.code });
+      examples.push({
+        key: exampleId,
+        code: example.code,
+        ...(example.opens ? { opens: true as const } : {}),
+        ...(example.server ? { server: true as const } : {}),
+      });
       named.push(...example.imports);
       if (example.reference !== undefined) references.set(exampleId, example.reference);
     }
@@ -255,6 +274,8 @@ export async function buildCatalog(
         '@kit': loaded.entry,
         'kitvas-example': EXAMPLE_RUNTIME,
         'kitvas-contexts': CONTEXTS_RUNTIME,
+        'kitvas-effects': EFFECTS_RUNTIME,
+        'kitvas-find-dom-node': FIND_DOM_NODE_RUNTIME,
       },
       project: loaded.project,
       resolve: kit.resolve,

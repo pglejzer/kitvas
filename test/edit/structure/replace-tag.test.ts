@@ -89,6 +89,22 @@ test('a required prop the element lacks is written as the catalog example writes
   });
 });
 
+test('a required prop whose value an example takes from its hook lines is refused', () => {
+  const hooked = {
+    ...component('Heading'),
+    examples: [
+      {
+        title: 'Hooked',
+        code: 'const level = useLevel();\n<Heading level={level}>Plans</Heading>',
+        imports: ['Heading'],
+      },
+    ],
+  };
+  assert.deepEqual(replace('<Text tone="muted">Plans</Text>', 'Text', hooked), {
+    refused: 'invalid',
+  });
+});
+
 test('required props of every kind come from the example, after the props that stay', () => {
   assert.deepEqual(replace('<Card padding="lg" className="box">Hi</Card>', 'Card', 'Dialog'), {
     open: '<Dialog className="box" open title="Remove item" onClose={() => {}}>',

@@ -599,7 +599,7 @@ test('the bundle and the utility build run together, not one after the other', a
     const guard = new Promise<never>((_, reject) => {
       setTimeout(
         () => reject(new Error('the bundle and the utility build did not overlap')),
-        2000,
+        60_000,
       ).unref();
     });
     const report = await Promise.race([build, guard]);

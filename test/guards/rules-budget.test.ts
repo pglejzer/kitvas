@@ -20,7 +20,7 @@ const BUDGETS: Record<string, number> = {
   'reference/anti-slop.md': 7425,
   'reference/compose-options.md': 1103,
   'reference/compose-rework.md': 1178,
-  'reference/compose.md': 11432,
+  'reference/compose.md': 11599,
   'reference/controls.md': 8872,
   'reference/craft-marks.md': 5350,
   'reference/craft.md': 9185,

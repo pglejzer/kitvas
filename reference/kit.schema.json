@@ -1033,6 +1033,14 @@
             },
             "additionalProperties": false
           }
+        },
+        "opens": {
+          "type": "boolean",
+          "const": true
+        },
+        "server": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

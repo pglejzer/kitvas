@@ -70,7 +70,8 @@ export function filterPalette(palette: Palette, query: string): Filtered {
 /** The JSX a component is inserted as: its first example, else bare; `null` when it needs props. */
 export function codeOf(component: PaletteComponent): string | null {
   const [example] = component.examples;
-  if (example) return example.code;
+  // An example whose first line is a hook call needs that statement; it cannot sit in a page's JSX.
+  if (example) return example.code.startsWith('const ') ? null : example.code;
   if (component.required.length > 0) return null;
   return component.accepts ? `<${component.name}></${component.name}>` : `<${component.name} />`;
 }

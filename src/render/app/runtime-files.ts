@@ -39,6 +39,8 @@ export const RUNTIME_FILES: readonly string[] = [
     'frame/page/press.ts',
     'frame/page/example.ts',
     'frame/page/react/contexts.ts',
+    'frame/page/react/effects.ts',
+    'frame/page/react/find-dom-node.ts',
     'jsx/kit-name.ts',
     'frame/page/options.ts',
     'frame/page/shared-values.ts',

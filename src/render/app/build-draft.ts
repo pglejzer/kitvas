@@ -76,6 +76,16 @@ const OUTPUT_FORMAT = 9;
 /** What the entry imports as `kitvas-frame`: the prototype's end of the studio channel. */
 const FRAME_RUNTIME = join(PLUGIN_ROOT, 'client', 'frame', 'runtime.ts');
 
+/** The vendor part's first module: `findDOMNode` back in react-dom before any module reads it. */
+const FIND_DOM_NODE_RUNTIME = join(
+  PLUGIN_ROOT,
+  'client',
+  'frame',
+  'page',
+  'react',
+  'find-dom-node.ts',
+);
+
 /** The first module of the vendor part: React Refresh, before react-dom starts (ADR 0103). */
 const REFRESH_PROLOGUE = join(PLUGIN_ROOT, 'client', 'frame', 'refresh', 'prologue.ts');
 
@@ -239,7 +249,7 @@ export async function buildDraft(deps: RenderDeps, slug: string): Promise<BuildR
     if (part.errors.length > 0) return { part, stamp };
     const vendor = await vendorPart({ bundler, styles, fs }, kit, {
       ...common,
-      modules: part.outside,
+      modules: [FIND_DOM_NODE_RUNTIME, ...part.outside],
       key: vendorKey(inputs, part),
       prologue: REFRESH_PROLOGUE,
     });

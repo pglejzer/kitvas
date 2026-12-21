@@ -41,6 +41,25 @@ test('a component may carry unmarked: true; without it the parsed component has 
   assert.equal(parseKit(raw, 'tiny').components[0]?.unmarked, true);
 });
 
+test('an example may carry opens: true and server: true; any other value fails', () => {
+  const withExample = (fields: Record<string, unknown>): Record<string, unknown> => {
+    const raw = tinyKitJson();
+    const first = (raw.components as Record<string, unknown>[])[0];
+    assert.ok(first);
+    first.examples = [{ title: 'Open', code: '<Button />', imports: ['Button'], ...fields }];
+    return raw;
+  };
+  const example = (raw: Record<string, unknown>) =>
+    parseKit(raw, 'tiny').components[0]?.examples[0];
+  assert.equal(example(withExample({ opens: true }))?.opens, true);
+  assert.equal(example(withExample({ server: true }))?.server, true);
+  assert.equal('opens' in (example(withExample({})) ?? {}), false);
+  assert.equal('server' in (example(withExample({})) ?? {}), false);
+  for (const bad of [{ opens: false }, { server: 'yes' }, { opens: 1 }]) {
+    assert.throws(() => parseKit(withExample(bad), 'tiny'), KitvasError);
+  }
+});
+
 test('rejects unknown fields and names the place', () => {
   assert.match(
     invalid((raw) => {

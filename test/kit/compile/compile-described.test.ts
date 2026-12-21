@@ -46,6 +46,7 @@ const part = (name: string, extra: Partial<DescribedComponent> = {}): DescribedC
   alone: null,
   bare: null,
   full: null,
+  fullOpening: null,
   open: [],
   ...extra,
 });
@@ -206,6 +207,22 @@ test('an npm kit gets the described components, helpers, style props and version
   assert.deepEqual(raw.source, { ...npmSource, version: '2.0.0' });
   assert.equal(raw.id, KIT_ID);
   assert.ok(kitText(project, 'generated/kit.ts').includes('Button'));
+});
+
+test('an example that calls a hook is written with the call as its first line', async () => {
+  const example = {
+    title: 'Default',
+    code: '<Skin value={useTheme()}>Skin</Skin>',
+    imports: ['Skin', 'useTheme'],
+  };
+  const project = npmProject();
+  const compiler = describing(described({ components: [part('Skin', { example })] }));
+  await reportOf(deps(project, compiler, exporting(['Skin', 'useTheme'])), KIT_ID, undefined);
+  const code = 'const theme = useTheme();\n<Skin value={theme}>Skin</Skin>';
+  const { components } = JSON.parse(kitText(project, 'kit.json')) as { components: unknown[] };
+  assert.deepEqual(components, [
+    asJson(describedEntry(part('Skin', { example: { ...example, code } }))),
+  ]);
 });
 
 test('each helper is written with its own kind, and the entry exports each', async () => {

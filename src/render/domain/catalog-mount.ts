@@ -11,7 +11,10 @@
 // package from that package by name. A kit with an icon component also gets the icon sheet
 // (`icon-sheet.ts`) under its own key. A kit with themes shows the theme `?opt-theme=<id>` names
 // (ADR 0114): `kitvas-example` writes its choice and attributes on the page, and the render gives
-// the providers that theme's props (ADR 0106).
+// the providers that theme's props (ADR 0106). An example's leading `const` lines are hook calls
+// written before its `return`; one marked `opens` has its first closed expander button pressed
+// right after it renders, and one marked `server` is drawn by the server renderer and put into
+// #root as markup, so its scripts run (ADR 0161).
 
 import type { DraftOption } from '../../shared/index.ts';
 import { ICON_SHEET_KEY, type IconSheet, iconSheetSource } from './icon-sheet.ts';
@@ -19,7 +22,11 @@ import { unmarkedLine } from './mount.ts';
 import { type MountProvider, providerSource } from './provider-source.ts';
 import { readSites } from './sites.ts';
 
-export type CatalogExample = { key: string; code: string };
+/**
+ * One example. `opens`: the render presses the first closed expander button after it draws.
+ * `server`: drawn by the server renderer and put into `#root` as markup.
+ */
+export type CatalogExample = { key: string; code: string; opens?: true; server?: true };
 
 /** The file name the catalog's entry is bundled under; its element marks are keyed by it. */
 export const CATALOG_ENTRY = 'kitvas-catalog.tsx';
@@ -113,8 +120,14 @@ export const catalogCss = (tokensCss: string, kitCss: string): string =>
  * One example as a function component. The fragment sits on its own lines so a trailing `//` in
  * the code cannot swallow the closing tag. The parse check and the entry use this same text.
  */
-export const exampleFunction = (name: string, code: string): string =>
-  `function ${name}() {\n  return (<>\n${code}\n</>);\n}`;
+export function exampleFunction(name: string, code: string): string {
+  // The leading `const` lines are hook calls: statements of the function, before its `return`.
+  const lines = code.split('\n');
+  const found = lines.findIndex((line) => !line.startsWith('const '));
+  const count = found === -1 ? lines.length : found;
+  const hooks = lines.slice(0, count).map((line) => `  ${line}\n`);
+  return `function ${name}() {\n${hooks.join('')}  return (<>\n${lines.slice(count).join('\n')}\n</>);\n}`;
+}
 
 /** The examples alone, as the entry writes them: the source a utility build reads class names from. */
 export function examplesSource(examples: CatalogExample[]): string {
@@ -148,12 +161,18 @@ export function catalogMountSource({
     entries.push(`[${JSON.stringify(ICON_SHEET_KEY)}, KitvasIconSheet]`);
     keys.push(ICON_SHEET_KEY);
   }
+  const opening = examples.filter((example) => example.opens).map((example) => example.key);
+  const served = examples.filter((example) => example.server).map((example) => example.key);
   const lines = [
     "import { flushSync } from 'react-dom';",
     "import { createRoot } from 'react-dom/client';",
+    ...(served.length > 0 ? ["import { renderToString } from 'react-dom/server.browser';"] : []),
     "import { startExample } from 'kitvas-example';",
     // Before the kit: it numbers the contexts the kit creates and watches their reads.
     "import 'kitvas-contexts';",
+    // Also before the kit: the effects it runs and the `findDOMNode` it may call.
+    served.length > 0 ? "import { served } from 'kitvas-effects';" : "import 'kitvas-effects';",
+    "import 'kitvas-find-dom-node';",
     "import * as Kit from '@kit';",
     "import { Component as ReactComponent } from 'react';",
     ...imports,
@@ -188,18 +207,44 @@ export function catalogMountSource({
     '',
     `const EXAMPLES: [string, () => unknown][] = [${entries.join(', ')}];`,
     ...(themes ? [`const THEMES = ${JSON.stringify(themes)};`] : []),
+    ...(opening.length > 0 ? [`const OPENS: string[] = ${JSON.stringify(opening)};`] : []),
+    ...(served.length > 0 ? [`const SERVER: string[] = ${JSON.stringify(served)};`] : []),
     'let last: ReturnType<typeof createRoot> | undefined;',
     'const render = (key: string, theme?: string): boolean => {',
     '  const entry = EXAMPLES.find((candidate) => candidate[0] === key);',
     "  const element = document.getElementById('root');",
     '  if (!element || !entry) return false;',
     '  last?.unmount();',
+    '  last = undefined;',
+    '  const KitvasShown = entry[1];',
+    ...(served.length > 0
+      ? [
+          '  if (SERVER.includes(key)) {',
+          '    try {',
+          `      const markup = renderToString(${open}<KitvasShown />${close});`,
+          // What the markup's scripts do is put down to the example's component.
+          "      served(key.slice(0, key.lastIndexOf('.')), () =>",
+          '        element.replaceChildren(document.createRange().createContextualFragment(markup)),',
+          '      );',
+          '    } catch {',
+          '      return false;',
+          '    }',
+          '    return true;',
+          '  }',
+        ]
+      : []),
     '  const root = createRoot(element);',
     '  last = root;',
-    '  const KitvasShown = entry[1];',
     '  failed = false;',
     '  try {',
     `    flushSync(() => root.render(${open}<KitvasBoundary><KitvasShown /></KitvasBoundary>${close}));`,
+    ...(opening.length > 0
+      ? [
+          '    if (OPENS.includes(key)) {',
+          `      flushSync(() => element.querySelector<HTMLElement>('button[aria-expanded="false"]')?.click());`,
+          '    }',
+        ]
+      : []),
     '  } catch {',
     '    return false;',
     '  }',
