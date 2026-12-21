@@ -38,6 +38,32 @@ export type TypeFacts = {
   takesElement: boolean;
   /** Read for `children` only, [] elsewhere: the alternatives it takes as elements, each the ordered `family` keys of the props types its elements name (`ReactElement<RowProps<T>>`, a list of them, a tuple); [] for an element that names none (a bare `ReactElement`) and for a function. */
   elements: string[][];
+  /** The members of an object type a literal is written with, in declaration order: the required ones, and the optional booleans named `default` and a capital letter (React's name for an initial state). A member's own type has its members too, one more level down none has. Omitted when there are none, for a class (its private members), for a type TypeScript's lib or React declares (but for React's ref object, whose one member is `current`), and where `global` is `element`. */
+  members?: PropFacts[];
+  /** What an array holds, and what a record (`kinds` say `object`) holds under any string key. Omitted for a tuple. */
+  item?: TypeFacts;
+  /** The class of TypeScript's lib whose `new <name>(…)` makes it, with the required parameters of its first construct signature. Omitted where `global` is set: the page makes its elements. */
+  constructs?: { name: string; params: PropFacts[] };
+  /** A branch TypeScript's DOM lib declares takes an element of the page (`element`), or a ref object's `current` typed by such a branch does (`ref`). `element` wins where both do. */
+  global?: 'element' | 'ref';
+  /** React's `CSSProperties` is assignable to it and it has the member `color` (`object` has none). */
+  takesStyle?: true;
+  /** For a callable that returns a node or an element, its first parameter: its `named` key ('' as `named` says) and, for a required prop, the components whose props declare its every member and every member of each object member one level down, in export order, never the prop's own component. Omitted with no parameter. */
+  handed?: { named: string; fits: string[] };
+};
+
+/**
+ * A call that adds an item to what a component holds. `of` is the required prop whose value it is
+ * called on, '' for an export; `path` the names to it (the member's, or the export's and its
+ * member's); `argument` is `words` for a string or a node, else the optional members, of kind
+ * string or node, of the object it takes. `from` is the package an export is imported from when it
+ * is none of the read's own exports: the package whose component the component renders.
+ */
+export type Push = {
+  of: string;
+  path: string[];
+  argument: 'words' | string[];
+  from?: string;
 };
 
 export type DocTag = { name: string; text: string };
@@ -55,8 +81,12 @@ export type PropFacts = {
   declaration: string;
   doc: string;
   tags: DocTag[];
-  /** For an optional prop of a `<X>Provider` component typed by a named object: the same-module value exports, no component and no callable, whose type is assignable to it, in export order. Omitted when none. */
+  /** Read for a member of an object only: its declared type holds `null`, which `type` leaves out. */
+  nullable?: true;
+  /** The same-module value exports, no component and no callable, whose type is assignable to it, in export order, each written as it is (a class as the class): for an optional prop of a `<X>Provider` component typed by a named object, and for a required prop of any component whose kinds hold `object` and that is not React's, not unknown and takes no empty object. Omitted when none. */
   fits?: string[];
+  /** The same-module classes (`ExportFacts.constructs`) whose instance is assignable to it, in export order, each written `new <name>(…)`: for a prop, required or not, whose kinds hold `object` and that is not React's, not unknown and takes no empty object. Omitted when none. */
+  instances?: string[];
 };
 
 export type ExportFacts = {
@@ -68,6 +98,12 @@ export type ExportFacts = {
   /** It is assignable to React's component type (a function or class component, or an exotic one). */
   component: boolean;
   callable: boolean;
+  /** A class `new` makes, no abstract one; false for a component. Its `params`, `argument` and `rest` are its first construct signature's. */
+  constructs: boolean;
+  /** A component class whose `render` nothing but React's types declares: React draws only its subclass. Known limit: a class that draws and whose declaration file leaves out its `render` reads as a base too. Not covered: a script class whose parent the checker types loosely. */
+  base: boolean;
+  /** For a component: the calls that add an item to what it holds, its required props' first, then the exports (no component, no hook) declared in the folder of its declaration, and, when there are none of either, those declared in the folder of a package component that declaration renders; [] for others. */
+  pushes: Push[];
   /** React's context shape: it has members `Provider` and `Consumer`. */
   context: boolean;
   /** The props of the first parameter of each call or construct signature, in declaration order; [] for an export that is no component. */
@@ -80,11 +116,11 @@ export type ExportFacts = {
   valueType: string;
   /** The `family` of what its first call signature returns, for an export that is no component; '' otherwise and in a script module. */
   makes: string;
-  /** Where it `makes` a family: the props of that signature's first parameter when that is a required plain object (kinds `object` alone); [] otherwise. */
+  /** Where it `makes` a family or `constructs`: the props of that signature's first parameter when that is a required plain object (kinds `object` alone); [] otherwise. */
   params: PropFacts[];
-  /** Where it `makes` a family: that first parameter itself when it is no required plain object, passed whole; optional when marked so, given a default or a rest. null otherwise. */
+  /** Where it `makes` a family or `constructs`: that first parameter itself when it is no required plain object, passed whole; optional when marked so, given a default or a rest. null otherwise. */
   argument: PropFacts | null;
-  /** Where it `makes` a family: its other required parameters after the first, in order; [] otherwise. */
+  /** Where it `makes` a family or `constructs`: its other required parameters after the first, in order; [] otherwise. */
   rest: PropFacts[];
   /** The `family` of its last signature's props type, then of every interface it extends, nearest first; [] for an export that is no component, a props type that is anonymous, and a script module. */
   propsFamilies: string[];

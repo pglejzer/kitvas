@@ -1,54 +1,237 @@
-// What a provider's optional object props take: the value exports of its module whose type is
-// assignable to the prop's type (a theme provider's `theme`, typed as a partial of the full theme).
+// What the package itself gives a component, by TypeScript's assignability: the values and classes of
+// its module that fit an object prop, the components that take what a render function is handed, and
+// the calls that add an item to what it holds.
 
-import type { PropFacts } from '../../compile/index.ts';
-import type { TsSignature, TsType } from './type-reader-api.ts';
-import { type Reading, typed } from './type-reader-props.ts';
+import { type ExportFacts, PROVIDER_NAME, type PropFacts } from '../../compile/index.ts';
+import type { TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
+import {
+  branches,
+  isGeneric,
+  kindOf,
+  type Reading,
+  signaturesOf,
+  typed,
+} from './type-reader-props.ts';
+import {
+  folderCalls,
+  handedType,
+  homeOf,
+  isPlainObject,
+  type ModuleValue,
+  memberCalls,
+  packagesDrawn,
+  valuesOfModule,
+} from './type-reader-values.ts';
 
-/** A value export that is no component and no callable, of a type. */
-export type FitValue = { name: string; module: string; type: TsType };
+type Push = ExportFacts['pushes'][number];
+
+/** A value export of a module of the request. */
+export type ExportedValue = ModuleValue & { module: string };
+
+/** A component as the reading holds it. */
+type Drawn = { entry: ExportFacts; symbol: TsSymbol; type: TsType };
+
+/** The value `key` holds, made once. */
+function once<K, V>(cache: Map<K, V>, key: K, make: () => V): V {
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  const made = make();
+  cache.set(key, made);
+  return made;
+}
 
 /**
- * The props of a provider's signature, each optional prop typed by a named object with the names of
- * the values of `module` that fit it, in the order of `values`. `cache` holds the names by type id
- * and module, so a type shared by many providers is checked once.
+ * The components an object of type `handed` can be spread into: their props declare its every member
+ * and every member of each object member one level down, so nothing handed is dropped. Names are
+ * compared first: only a component that has them all is held against the type.
  */
-export function withFits(
+function spreadInto(
   reading: Reading,
-  signature: TsSignature,
-  props: PropFacts[],
-  module: string,
-  values: FitValue[],
-  cache: Map<string, string[]>,
-): PropFacts[] {
+  components: Drawn[],
+  signatureOf: (one: Drawn) => TsSignature | undefined,
+  handed: TsType,
+): string[] {
   const { checker } = reading;
-  const param = checker.getParameterType(signature, 0);
-  if (param === undefined || param.isUnionType()) return props;
-  const types = new Map(
-    typed(checker, checker.getPropertiesOfType(param)).map(([symbol, type]) => [symbol.name, type]),
-  );
-  return props.map((prop) => {
-    const type = types.get(prop.name);
-    if (
-      type === undefined ||
-      !prop.optional ||
-      prop.fromReact ||
-      prop.type.named === '' ||
-      prop.type.kinds.join() !== 'object'
-    ) {
-      return prop;
-    }
-    const target = checker.getNonNullableType(type) ?? type;
-    const key = `${target.id}:${module}`;
-    let fits = cache.get(key);
-    if (fits === undefined) {
-      fits = values
-        .filter(
-          (value) => value.module === module && checker.isTypeAssignableTo(value.type, target),
-        )
-        .map((value) => value.name);
-      cache.set(key, fits);
-    }
-    return fits.length === 0 ? prop : { ...prop, fits };
+  const members = kindOf(reading, handed) === 'object' ? checker.getPropertiesOfType(handed) : [];
+  if (members.length === 0) return [];
+  const named = components.filter(({ entry }) => {
+    const names = new Set(entry.signatures.at(-1)?.map((prop) => prop.name));
+    return members.every((member) => names.has(member.name));
   });
+  if (named.length === 0) return [];
+  const inner = typed(checker, members).flatMap(([member, raw]) => {
+    const type = checker.getNonNullableType(raw) ?? raw;
+    return kindOf(reading, type) === 'object'
+      ? [{ name: member.name, holds: checker.getPropertiesOfType(type) }]
+      : [];
+  });
+  return named
+    .filter((one) => {
+      const signature = signatureOf(one);
+      const props = signature === undefined ? undefined : checker.getParameterType(signature, 0);
+      if (props === undefined || !checker.isTypeAssignableTo(handed, props)) return false;
+      const own = checker.getPropertiesOfType(props);
+      return inner.every(({ name, holds }) =>
+        typed(
+          checker,
+          own.filter((prop) => prop.name === name),
+        ).some(([, raw]) => {
+          const parts = branches(checker.getNonNullableType(raw) ?? raw);
+          const names = new Set(
+            parts.flatMap((part) => checker.getPropertiesOfType(part).map((prop) => prop.name)),
+          );
+          return holds.every((member) => names.has(member.name));
+        }),
+      );
+    })
+    .map(({ entry }) => entry.name);
+}
+
+/**
+ * Gives each component what the exports of the request give it, once every export and every generic
+ * signature is read. `reading` is the last snapshot's, `values` its exports and `resolved` the last
+ * signature of each generic component there: types of two snapshots cannot be held to each other.
+ * Every answer is kept by type, so a type many components take is checked once.
+ */
+export function addFits(
+  reading: Reading,
+  exports: ExportFacts[],
+  values: ExportedValue[],
+  resolved: Map<ExportFacts, TsSignature>,
+): void {
+  const { checker, ts } = reading;
+  const entries = new Map(exports.map((entry) => [`${entry.module} ${entry.name}`, entry]));
+  const components: Drawn[] = [];
+  const parts: Drawn[] = [];
+  const fitting: { fits: ExportedValue[]; instances: ExportedValue[] } = {
+    fits: [],
+    instances: [],
+  };
+  for (const value of values) {
+    const { name, module, symbol, type } = value;
+    const entry = entries.get(`${module} ${name}`);
+    if (entry === undefined) continue;
+    if (entry.component) {
+      components.push({ entry, symbol, type });
+      const held = entry.members.length === 0 ? [] : checker.getPropertiesOfType(type);
+      for (const member of entry.members) {
+        const own = held.filter((property) => property.name === member.name);
+        for (const [part, partType] of typed(checker, own)) {
+          parts.push({ entry: member, symbol: part, type: partType });
+        }
+      }
+      continue;
+    }
+    if (!entry.callable && entry.valueType !== '') fitting.fits.push(value);
+    const [made] = entry.constructs
+      ? checker.getSignaturesOfType(type, ts.SignatureKind.Construct)
+      : [];
+    const instance = made === undefined ? undefined : checker.getReturnTypeOfSignature(made);
+    if (instance !== undefined) fitting.instances.push({ ...value, type: instance });
+  }
+
+  const signatureOf = ({ entry, type }: Drawn): TsSignature | undefined => {
+    const known = resolved.get(entry);
+    if (known !== undefined) return known;
+    const last = signaturesOf(reading, type).at(-1);
+    return last === undefined || isGeneric(last) ? undefined : last;
+  };
+
+  const names = new Map<string, string[]>();
+  const namesOf = (kind: 'fits' | 'instances', module: string, type: TsType): string[] =>
+    once(names, `${kind}:${type.id}:${module}`, () =>
+      fitting[kind]
+        .filter((value) => value.module === module && checker.isTypeAssignableTo(value.type, type))
+        .map((value) => value.name),
+    );
+
+  const spreads = new Map<number, string[]>();
+  const filled = (entry: ExportFacts, prop: PropFacts, type: TsType): PropFacts => {
+    const takes = isPlainObject(prop.type) && !prop.fromReact && !prop.type.takesEmpty;
+    // A provider's optional theme is often a partial one, which the empty object fills too.
+    const isTheme =
+      prop.optional &&
+      PROVIDER_NAME.test(entry.name) &&
+      prop.type.named !== '' &&
+      prop.type.kinds.join() === 'object';
+    const fits = isTheme || (takes && !prop.optional) ? namesOf('fits', entry.module, type) : [];
+    const instances = takes ? namesOf('instances', entry.module, type) : [];
+    const given = prop.optional ? undefined : prop.type.handed;
+    const handed = given === undefined ? undefined : handedType(reading, type);
+    const spread =
+      handed === undefined
+        ? []
+        : once(spreads, handed.id, () => spreadInto(reading, components, signatureOf, handed));
+    return {
+      ...prop,
+      ...(given === undefined
+        ? {}
+        : {
+            type: {
+              ...prop.type,
+              handed: { ...given, fits: spread.filter((name) => name !== entry.name) },
+            },
+          }),
+      ...(fits.length === 0 ? {} : { fits }),
+      ...(instances.length === 0 ? {} : { instances }),
+    };
+  };
+
+  const calls = new Map<string, Push[]>();
+  const pushesOf = ({ entry, symbol }: Drawn, types: Map<string, TsType>): Push[] => {
+    const own = (entry.signatures.at(-1) ?? []).flatMap((prop): Push[] => {
+      const type = types.get(prop.name);
+      return type === undefined || prop.optional || !isPlainObject(prop.type)
+        ? []
+        : memberCalls(reading, type).map((call) => ({ of: prop.name, ...call }));
+    });
+    const home = homeOf(symbol);
+    const beside = once(calls, home, () =>
+      folderCalls(reading, values, home).map((call) => ({ of: '', ...call })),
+    );
+    if (own.length > 0 || beside.length > 0) return [...own, ...beside];
+    return packagesDrawn(reading, symbol).flatMap(({ from, module, folder }) =>
+      once(calls, `${from} ${folder}`, () =>
+        folderCalls(reading, valuesOfModule(reading, module, new Set()), folder).map((call) => ({
+          of: '',
+          ...call,
+          from,
+        })),
+      ),
+    );
+  };
+
+  const loose = ts.TypeFlags.Any | ts.TypeFlags.Unknown;
+  for (const one of [...components, ...parts]) {
+    const { entry } = one;
+    const props = entry.signatures.at(-1) ?? [];
+    const read = new Set(
+      props
+        .filter(
+          (prop) =>
+            (isPlainObject(prop.type) && !prop.fromReact) ||
+            (!prop.optional && prop.type.handed !== undefined),
+        )
+        .map((prop) => prop.name),
+    );
+    const signature = read.size === 0 ? undefined : signatureOf(one);
+    const param = signature === undefined ? undefined : checker.getParameterType(signature, 0);
+    const taken = param === undefined ? [] : checker.getPropertiesOfType(param);
+    const types = new Map(
+      typed(
+        checker,
+        taken.filter((symbol) => read.has(symbol.name)),
+      )
+        // Every value is assignable to what a script's props are typed.
+        .filter(([, type]) => (type.flags & loose) === 0)
+        .map(([symbol, type]) => [symbol.name, checker.getNonNullableType(type) ?? type]),
+    );
+    if (types.size > 0) {
+      entry.signatures[entry.signatures.length - 1] = props.map((prop) => {
+        const type = types.get(prop.name);
+        return type === undefined ? prop : filled(entry, prop, type);
+      });
+    }
+    entry.pushes = pushesOf(one, types);
+  }
 }

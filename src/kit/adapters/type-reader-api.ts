@@ -40,6 +40,8 @@ export type TsType = {
 export type TsSignature = {
   readonly id: number;
   readonly typeParameters?: readonly number[];
+  /** The construct signature of an abstract class. */
+  readonly isAbstract: boolean;
   getParameters(): readonly TsSymbol[];
 };
 
@@ -55,6 +57,7 @@ export type TsChecker = {
   getReturnTypeOfSignature(signature: TsSignature): TsType | undefined;
   getParameterType(signature: TsSignature, index: number): TsType | undefined;
   getPropertiesOfType(type: TsType): readonly TsSymbol[];
+  getIndexInfosOfType(type: TsType): readonly { keyType: TsType; valueType: TsType }[];
   getNonNullableType(type: TsType): TsType | undefined;
   getTypeArguments(type: TsType): readonly TsType[];
   getConstraintOfTypeParameter(type: TsType): TsType | undefined;
@@ -81,6 +84,7 @@ export type SyncModule = {
     Unknown: number;
     Void: number;
     Never: number;
+    Null: number;
     StringLiteral: number;
     BooleanLiteral: number;
     NumberLike: number;

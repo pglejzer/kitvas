@@ -6,6 +6,7 @@ import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../compile/in
 import type { JsReading } from './js-props.ts';
 import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import { withElements } from './type-reader-elements.ts';
+import { type ValueFacts, withValues } from './type-reader-values.ts';
 
 type TypeKind = TypeFacts['kinds'][number];
 
@@ -18,6 +19,7 @@ export const REACT_VALUES = [
   'plainComponent',
   'plainFunction',
   'tag',
+  'style',
 ] as const;
 
 type Declared = Pick<PropFacts, 'declaredBy' | 'doc' | 'tags'>;
@@ -31,19 +33,24 @@ export type Reading = {
   empty: TsType;
   /** An array that holds nothing: `never[]`. */
   none: TsType;
+  /** The type of the page's body element. */
+  body: TsType;
   /** React's types folder, lower case with a closing slash: the checker's paths are canonical. */
   reactDir: string;
   /** The folder of TypeScript's own lib files, as `reactDir`. */
   libDir: string;
   types: Map<number, TypeFacts>;
-  props: Map<number, PropFacts>;
+  /** What a value of a type is written with, by `type:level` (`withValues`). */
+  values: Map<string, ValueFacts>;
+  /** By `symbol:level`: a member's facts end at a depth its own prop's do not. */
+  props: Map<string, PropFacts>;
   /** What a prop's declarations say, by `path:index` of each: one prop reaches us as many symbols. */
   declared: Map<string, Declared>;
   js: JsReading;
 };
 
 /** The members of a union, or the type alone. */
-const branches = (type: TsType): readonly TsType[] =>
+export const branches = (type: TsType): readonly TsType[] =>
   type.isUnionType() ? (type.getTypes() ?? []) : [type];
 
 /** A type parameter types it, alone or as a member of its union (a polymorphic `as`). */
@@ -51,7 +58,7 @@ const byParameter = (type: TsType): boolean =>
   branches(type).some((part) => part.isTypeParameter());
 
 /** The kind of one branch that is no string literal. */
-function kindOf(reading: Reading, part: TsType): TypeKind {
+export function kindOf(reading: Reading, part: TsType): TypeKind {
   const { checker, ts } = reading;
   if ((part.flags & ts.TypeFlags.BooleanLiteral) !== 0) return 'boolean';
   if ((part.flags & ts.TypeFlags.NumberLike) !== 0) return 'number';
@@ -259,8 +266,9 @@ function declaredBy(reading: Reading, symbol: TsSymbol): string[] {
   return [...names].sort();
 }
 
-function propFacts(reading: Reading, symbol: TsSymbol, type: TsType): PropFacts {
-  const known = reading.props.get(symbol.id);
+/** `level` is how many objects hold it: 0 for a prop, more for a member of its value. */
+export function propFacts(reading: Reading, symbol: TsSymbol, type: TsType, level = 0): PropFacts {
+  const known = reading.props.get(`${symbol.id}:${level}`);
   if (known !== undefined) return known;
   const { ts } = reading;
   const declarations = symbol.declarations;
@@ -275,19 +283,25 @@ function propFacts(reading: Reading, symbol: TsSymbol, type: TsType): PropFacts 
     };
     if (declarations.length > 0) reading.declared.set(key, declared);
   }
+  const optional = (symbol.flags & ts.SymbolFlags.Optional) !== 0;
+  const fromReact =
+    declarations.length > 0 &&
+    declarations.every((handle) => handle.path.toLowerCase().startsWith(reading.reactDir));
+  const own = withElements(reading, symbol.name, typeFacts(reading, type), type);
+  const isNullable = (part: TsType): boolean => (part.flags & ts.TypeFlags.Null) !== 0;
   const facts: PropFacts = {
     name: symbol.name,
-    optional: (symbol.flags & ts.SymbolFlags.Optional) !== 0,
-    type: withElements(reading, symbol.name, typeFacts(reading, type), type),
-    fromReact:
-      declarations.length > 0 &&
-      declarations.every((handle) => handle.path.toLowerCase().startsWith(reading.reactDir)),
+    optional,
+    // An example never writes an optional attribute of React's: its value is not read.
+    type: optional && fromReact ? own : withValues(reading, own, type, level),
+    fromReact,
     declaredBy: declared.declaredBy,
     declaration: first === undefined ? '' : `${first.path}:${first.index}`,
     doc: declared.doc,
     tags: declared.tags,
+    ...(level > 0 && branches(type).some(isNullable) ? { nullable: true } : {}),
   };
-  reading.props.set(symbol.id, facts);
+  reading.props.set(`${symbol.id}:${level}`, facts);
   return facts;
 }
 
@@ -308,6 +322,9 @@ export function signaturesOf(reading: Reading, type: TsType): TsSignature[] {
     ...checker.getSignaturesOfType(one, ts.SignatureKind.Construct),
   ]);
 }
+
+export const isGeneric = (signature: TsSignature): boolean =>
+  (signature.typeParameters?.length ?? 0) > 0;
 
 /**
  * A type's properties. An `Omit` or `Pick` whose properties are only an index signature (it was
@@ -424,34 +441,45 @@ export function takesProps(reading: Reading, value: TsType): boolean {
   );
 }
 
+/** A parameter marked optional, given a default or a rest: the call may leave it out. */
+export function isOptionalParam(symbol: TsSymbol): boolean {
+  const node = symbol.declarations[0]?.resolve();
+  return (
+    node?.questionToken !== undefined ||
+    node?.initializer !== undefined ||
+    node?.dotDotDotToken !== undefined
+  );
+}
+
+/** The required parameters of a signature from the one at `from` on, in order. */
+export const requiredParams = (
+  reading: Reading,
+  signature: TsSignature,
+  from: number,
+  level: number,
+): PropFacts[] =>
+  signature.getParameters().flatMap((symbol, index): PropFacts[] => {
+    if (index < from || isOptionalParam(symbol)) return [];
+    const type = reading.checker.getParameterType(signature, index);
+    return type === undefined
+      ? []
+      : [{ ...propFacts(reading, symbol, type, level), optional: false }];
+  });
+
 /**
- * What a function that makes a family takes: the props of its first parameter where that is a
- * required plain object (kinds `object` alone), else that parameter, passed whole. A parameter
- * marked optional, given a default or a rest is optional: the call may leave it out. The other
- * required parameters, in order, are `rest`.
+ * What a function that makes a family, or a class's constructor, takes: the props of its first
+ * parameter where that is a required plain object (kinds `object` alone), else that parameter,
+ * passed whole. The other required parameters, in order, are `rest`.
  */
 export function takenBy(
   reading: Reading,
   signature: TsSignature,
 ): Pick<ExportFacts, 'params' | 'argument' | 'rest'> {
-  const [first, ...others] = signature.getParameters();
+  const [first] = signature.getParameters();
   const type = reading.checker.getParameterType(signature, 0);
   if (first === undefined || type === undefined) return { params: [], argument: null, rest: [] };
-  const isOptional = (symbol: TsSymbol): boolean => {
-    const node = symbol.declarations[0]?.resolve();
-    return (
-      node?.questionToken !== undefined ||
-      node?.initializer !== undefined ||
-      node?.dotDotDotToken !== undefined
-    );
-  };
-  const rest = others.flatMap((symbol, index): PropFacts[] => {
-    const own = reading.checker.getParameterType(signature, index + 1);
-    return own === undefined || isOptional(symbol)
-      ? []
-      : [{ ...propFacts(reading, symbol, own), optional: false }];
-  });
-  const optional = isOptional(first);
+  const rest = requiredParams(reading, signature, 1, 0);
+  const optional = isOptionalParam(first);
   const facts = propFacts(reading, first, type);
   const { kinds } = facts.type;
   if (!optional && kinds.length === 1 && kinds[0] === 'object') {

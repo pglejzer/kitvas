@@ -3,10 +3,7 @@
 
 import type { TypeFacts } from '../../compile/index.ts';
 import type { TsSignature, TsType } from './type-reader-api.ts';
-import { familyKey, type Reading } from './type-reader-props.ts';
-
-const branches = (type: TsType): readonly TsType[] =>
-  type.isUnionType() ? (type.getTypes() ?? []) : [type];
+import { branches, familyKey, type Reading } from './type-reader-props.ts';
 
 /** The type arguments of a type, none where it is no reference. */
 const argumentsOf = (reading: Reading, type: TsType): readonly TsType[] =>

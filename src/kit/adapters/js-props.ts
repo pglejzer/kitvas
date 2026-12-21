@@ -25,6 +25,7 @@ export type JsNode = {
   readonly moduleSpecifier?: JsNode | undefined;
   readonly importClause?: JsNode | undefined;
   readonly namedBindings?: JsNode | undefined;
+  readonly tagName?: JsNode | undefined;
   readonly dotDotDotToken?: JsNode | undefined;
   readonly questionToken?: JsNode | undefined;
   readonly declarationList?: JsNode | undefined;
@@ -74,6 +75,8 @@ type KindName =
   | 'ArrayLiteralExpression'
   | 'ObjectBindingPattern'
   | 'ImportDeclaration'
+  | 'JsxOpeningElement'
+  | 'JsxSelfClosingElement'
   | 'NamespaceImport'
   | 'ExportAssignment';
 
@@ -104,7 +107,7 @@ export const JS_DEPTH = 16;
 const REACT_WRAPPERS = new Set(['forwardRef', 'memo']);
 const PROP_TYPES = 'prop-types';
 
-function eachUnder(node: JsNode, visit: (node: JsNode) => void): void {
+export function eachUnder(node: JsNode, visit: (node: JsNode) => void): void {
   node.forEachChild((child) => {
     visit(child);
     eachUnder(child, visit);

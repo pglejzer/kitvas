@@ -1,19 +1,14 @@
 // The type reader over the project on disk: TypeScript's checker, through the package's unstable
 // sync API (a child process the API starts), reads what a package's or a project's modules export.
 // A probe file imports each module as a namespace and declares React's reference types, an empty
-// object and an empty array as values, so the checker can hold every type against them. JavaScript is read too (`allowJs`): an export
-// declared in a JavaScript module is read from its syntax by `js-props.ts`, merged with the checker.
+// object, an empty array and an element of the page as values, so the checker can hold every type
+// against them. JavaScript is read too (`allowJs`): an export declared in a JavaScript module is read
+// from its syntax by `js-props.ts`, merged with the checker.
 // A generic component is read again as `<X />` resolves it, from the probe drawing each one.
 
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import {
-  type ExportFacts,
-  PROVIDER_NAME,
-  type ReadTypes,
-  type TypeReader,
-  type TypeRequest,
-} from '../../compile/index.ts';
+import type { ExportFacts, TypeReader, TypeRequest } from '../../compile/index.ts';
 import {
   ASSETS,
   type DeclaredResolve,
@@ -34,10 +29,11 @@ import {
 } from './js-props.ts';
 import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import { propsFamiliesOf } from './type-reader-elements.ts';
-import { type FitValue, withFits } from './type-reader-fits.ts';
+import { addFits, type ExportedValue } from './type-reader-fits.ts';
 import {
   familyKey,
   genericProps,
+  isGeneric,
   namedKey,
   propsOf,
   REACT_VALUES,
@@ -48,6 +44,7 @@ import {
   takesProps,
   typed,
 } from './type-reader-props.ts';
+import { isBase, valuesOfModule } from './type-reader-values.ts';
 
 type Opened = {
   readonly checker: TsChecker;
@@ -71,12 +68,11 @@ const slashes = (path: string): string => path.split(sep).join('/');
 const CAPITAL = /^[A-Z]/;
 
 /** The values the probe declares after React's, for types every type is held to. */
-const HELD_VALUES = ['empty', 'none'] as const;
+const HELD_VALUES = ['empty', 'none', 'body'] as const;
 
 /**
  * The probe's text and the place of each name in its array: React's values, the held values, then
- * `M<i>`. After
- * it, one statement draws each of `elements` (`<M0.Frame />`), in order.
+ * `M<i>`. After it, one statement draws each of `elements` (`<M0.Frame />`), in order.
  */
 function probeText(
   specifiers: string[],
@@ -86,7 +82,7 @@ function probeText(
     ...specifiers.map(
       (specifier, index) => `import * as M${index} from ${JSON.stringify(specifier)};`,
     ),
-    'import type { ElementType, FunctionComponent, JSXElementConstructor, ReactElement, ReactNode } from "react";',
+    'import type { CSSProperties, ElementType, FunctionComponent, JSXElementConstructor, ReactElement, ReactNode } from "react";',
     'declare const node: ReactNode;',
     'declare const element: ReactElement;',
     'declare const elementType: ElementType;',
@@ -98,8 +94,10 @@ function probeText(
     'declare const plainFunction: () => never;',
     // A tag a prop that takes React's element type takes, as a string.
     'declare const tag: "svg";',
+    'declare const style: CSSProperties;',
     'const empty = {};',
     'declare const none: never[];',
+    'declare const body: HTMLElement;',
     'export const probe = [',
   ].join('\n');
   const positions: number[] = [];
@@ -122,8 +120,6 @@ function internal(detail: string): KitvasError {
  * are read only then, so the ones the resolved signature replaces are never read.
  */
 type Pending = { expression: string; entry: ExportFacts; at: number; signature: TsSignature };
-
-const isGeneric = (signature: TsSignature): boolean => (signature.typeParameters?.length ?? 0) > 0;
 
 type Held = {
   name: string;
@@ -163,6 +159,9 @@ function scriptFacts(reading: Reading, held: Held, path: string): ExportFacts {
     key,
     component,
     callable: runtime !== undefined,
+    constructs: false,
+    base: component && isBase(reading, type),
+    pushes: [],
     context: false,
     signatures: component ? [mergedProps(runtime, checked, `${path}:${name}`)] : [],
     members: [],
@@ -223,16 +222,25 @@ function exportFacts(
           )
           .filter((member) => member.component)
       : [];
-  // What a function that is no component makes, and what it takes to make it.
-  const maker = component ? undefined : calls[0];
-  const made = maker === undefined ? undefined : checker.getReturnTypeOfSignature(maker);
+  // What a function that is no component makes, or a class, and what it takes to make it.
+  const call = component ? undefined : calls[0];
+  const made = call === undefined ? undefined : checker.getReturnTypeOfSignature(call);
   const makes = made === undefined ? '' : familyKey(reading, made);
+  const [construct] =
+    component || calls.length > 0
+      ? []
+      : checker.getSignaturesOfType(type, ts.SignatureKind.Construct);
+  const constructs = construct?.isAbstract === false;
+  const maker = makes !== '' ? call : constructs ? construct : undefined;
   const entry: ExportFacts = {
     name,
     module,
     key,
     component,
     callable: calls.length > 0,
+    constructs,
+    base: component && isBase(reading, type),
+    pushes: [],
     context,
     signatures: signatures.map((signature) =>
       isGeneric(signature) ? [] : propsOf(reading, signature),
@@ -242,9 +250,7 @@ function exportFacts(
     tags: tagsOf(checker, symbol),
     valueType: component ? '' : namedKey(type),
     makes,
-    ...(maker === undefined || makes === ''
-      ? { params: [], argument: null, rest: [] }
-      : takenBy(reading, maker)),
+    ...(maker === undefined ? { params: [], argument: null, rest: [] } : takenBy(reading, maker)),
     propsFamilies: last === undefined ? [] : propsFamiliesOf(reading, last),
   };
   for (const [at, signature] of signatures.entries()) {
@@ -253,18 +259,19 @@ function exportFacts(
   return entry;
 }
 
-function readExports(
+/** A value a module of the request exports, with how the probe names it. */
+type RequestValue = ExportedValue & { expression: string };
+
+/** The values the request's modules export, each once, and the modules that did not resolve. */
+function readValues(
   reading: Reading,
   request: TypeRequest,
   namespaces: (TsSymbol | undefined)[],
-  pending: Pending[],
-): ReadTypes {
-  const { checker, ts } = reading;
-  const exports: ExportFacts[] = [];
+): { values: RequestValue[]; missing: string[] } {
+  const { checker } = reading;
+  const values: RequestValue[] = [];
   const missing: string[] = [];
   const seen = new Set<number>();
-  const fitValues: FitValue[] = [];
-  const providers: { entry: ExportFacts; type: TsType }[] = [];
   for (const [index, module] of request.modules.entries()) {
     const namespace = namespaces[index];
     const target = namespace === undefined ? undefined : checker.getAliasedSymbol(namespace);
@@ -272,63 +279,11 @@ function readExports(
       missing.push(module);
       continue;
     }
-    const values: { name: string; value: TsSymbol }[] = [];
-    for (const exported of checker.getExportsOfModule(target)) {
-      const value =
-        (exported.flags & ts.SymbolFlags.Alias) !== 0
-          ? checker.getAliasedSymbol(exported)
-          : exported;
-      if ((value.flags & ts.SymbolFlags.Value) === 0 || seen.has(value.id)) continue;
-      seen.add(value.id);
-      values.push({ name: exported.name, value });
-    }
-    const types = checker.getTypeOfSymbol(values.map((entry) => entry.value));
-    for (const [at, { name, value }] of values.entries()) {
-      const type = types[at];
-      if (type === undefined) continue;
-      const held = {
-        name,
-        module,
-        symbol: value,
-        type,
-        key: String(value.id),
-        expression: `M${index}.${name}`,
-      };
-      const entry = exportFacts(reading, held, true, pending);
-      exports.push(entry);
-      if (!entry.component && !entry.callable && entry.valueType !== '') {
-        fitValues.push({ name, module, type });
-      }
-      if (entry.component && PROVIDER_NAME.test(name)) providers.push({ entry, type });
+    for (const value of valuesOfModule(reading, target, seen)) {
+      values.push({ ...value, module, expression: `M${index}.${value.name}` });
     }
   }
-  addFits(reading, providers, fitValues);
-  return { exports, missing };
-}
-
-/**
- * Gives the optional object props of each provider component (`<X>Provider`, not generic) the
- * values of its module that fit them.
- */
-function addFits(
-  reading: Reading,
-  providers: { entry: ExportFacts; type: TsType }[],
-  values: FitValue[],
-): void {
-  const cache = new Map<string, string[]>();
-  for (const { entry, type } of providers) {
-    const signature = signaturesOf(reading, type).at(-1);
-    const props = entry.signatures.at(-1);
-    if (signature === undefined || props === undefined || isGeneric(signature)) continue;
-    entry.signatures[entry.signatures.length - 1] = withFits(
-      reading,
-      signature,
-      props,
-      entry.module,
-      values,
-      cache,
-    );
-  }
+  return { values, missing };
 }
 
 /**
@@ -336,14 +291,16 @@ function addFits(
  * statements of `file`, in the order of `pending`): each type parameter takes its default, else its
  * constraint. A prop typed by a type parameter keeps its declared facts (a polymorphic `as`). A
  * signature the checker does not resolve keeps its declared props. The declared ones are read from
- * `declared`, the first snapshot's reading: a snapshot stays open until the API closes.
+ * `declared`, the first snapshot's reading: a snapshot stays open until the API closes. The answer is
+ * the last signature of each component, where it is one resolved here.
  */
 function resolveGeneric(
   declared: Reading,
   reading: Reading,
   file: JsNode | undefined,
   pending: Pending[],
-): void {
+): Map<ExportFacts, TsSignature> {
+  const lasts = new Map<ExportFacts, TsSignature>();
   const statements = file?.statements ?? [];
   const first = statements.length - pending.length;
   for (const [index, { entry, at, signature }] of pending.entries()) {
@@ -358,7 +315,9 @@ function resolveGeneric(
     entry.signatures[at] = propsOf(reading, resolved).map(
       (prop) => held.find((one) => one.name === prop.name) ?? prop,
     );
+    if (at === entry.signatures.length - 1) lasts.set(entry, resolved);
   }
+  return lasts;
 }
 
 export function createTypeReader({
@@ -412,8 +371,10 @@ export function createTypeReader({
         plainComponent,
         plainFunction,
         tag,
+        style,
         empty,
         none,
+        body,
       ] = checker.getTypeOfSymbol(
         values.flatMap((symbol) => (symbol === undefined ? [] : [symbol])),
       );
@@ -424,13 +385,14 @@ export function createTypeReader({
         !component ||
         !plainComponent ||
         !plainFunction ||
-        !tag
+        !tag ||
+        !style
       ) {
         throw internal(`React's types did not resolve from ${reactTypes}`);
       }
       // The lib's array: its first declaration's folder holds TypeScript's own lib files.
       const lib = none?.getSymbol()?.declarations[0]?.path;
-      if (!empty || !none || lib === undefined) {
+      if (!empty || !none || !body || lib === undefined) {
         throw internal("the probe's own values did not resolve");
       }
       const reading: Reading = {
@@ -445,13 +407,16 @@ export function createTypeReader({
           plainComponent,
           plainFunction,
           tag,
+          style,
         },
         string: checker.getStringType(),
         empty,
         none,
+        body,
         reactDir: `${reactTypes.toLowerCase()}/`,
         libDir: lib.toLowerCase().slice(0, lib.lastIndexOf('/') + 1),
         types: new Map(),
+        values: new Map(),
         props: new Map(),
         declared: new Map(),
         js: { kinds: SyntaxKind, load: (file) => opened.program.getSourceFile(file) },
@@ -469,8 +434,14 @@ export function createTypeReader({
     try {
       const first = open(api.updateSnapshot({ openProjects: [configFile] }).getProjects()[0]);
       const pending: Pending[] = [];
-      const read = readExports(first.reading, request, first.namespaces, pending);
-      if (pending.length === 0) return read;
+      const { values, missing } = readValues(first.reading, request, first.namespaces);
+      const exports = values.map((value) =>
+        exportFacts(first.reading, { ...value, key: String(value.symbol.id) }, true, pending),
+      );
+      if (pending.length === 0) {
+        addFits(first.reading, exports, values, new Map());
+        return { exports, missing };
+      }
       // The probe draws each generic component; its names keep their places, so the reading of
       // the next snapshot finds React's values where the first did.
       writeFileSync(
@@ -485,13 +456,15 @@ export function createTypeReader({
           .updateSnapshot({ openProjects: [configFile], fileChanges: { changed: [probeFile] } })
           .getProjects()[0],
       );
-      resolveGeneric(
+      const resolved = resolveGeneric(
         first.reading,
         next.reading,
         next.opened.program.getSourceFile(probeFile),
         pending,
       );
-      return read;
+      const again = readValues(next.reading, request, next.namespaces).values;
+      addFits(next.reading, exports, again, resolved);
+      return { exports, missing };
     } finally {
       api.close();
     }
