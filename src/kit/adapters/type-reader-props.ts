@@ -367,10 +367,10 @@ function typedBy(reading: Reading, owner: TsType, symbol: TsSymbol, type: TsType
 /**
  * The props of a signature's first parameter. Of a union, every branch's: the ones every branch
  * has with the union of their types, then each other one, the other branches' optional. A prop
- * the branch requiring the fewest props (the first as TypeScript lists the union on a tie)
- * requires is that branch's, required and of its type there: the least a use must give is the
- * plainest valid use. Only the props whose types `keep`
- * takes are read.
+ * the branch requiring the fewest props requires is that branch's, required and of its type there:
+ * the least a use must give is the plainest valid use. On a tie, the first branch whose every
+ * required prop takes a string, number, boolean or array, whatever else it takes (a node does), as
+ * TypeScript lists the union, else the first. Only the props whose types `keep` takes are read.
  */
 export function propsOf(
   reading: Reading,
@@ -386,13 +386,19 @@ export function propsOf(
       .map(([symbol, type]) => typedBy(reading, owner, symbol, type));
   const all = read(props, propertiesOf(reading, props));
   if (!props.isUnionType()) return all;
-  const requires = (branch: TsType): number =>
-    typed(checker, propertiesOf(reading, branch)).filter(
-      ([symbol, type]) => !typedBy(reading, branch, symbol, type).optional,
-    ).length;
+  const needed = (branch: TsType): PropFacts[] =>
+    typed(checker, propertiesOf(reading, branch))
+      .map(([symbol, type]) => typedBy(reading, branch, symbol, type))
+      .filter((facts) => !facts.optional);
   const parts = branches(props);
-  const counts = parts.map(requires);
-  const index = counts.indexOf(Math.min(...counts));
+  const counts = parts.map((branch) => needed(branch).length);
+  const fewest = Math.min(...counts);
+  const plain = (branch: TsType): boolean =>
+    needed(branch).every(({ type }) =>
+      type.kinds.some((kind) => ['array', 'boolean', 'number', 'string'].includes(kind)),
+    );
+  const ties = counts.flatMap((count, at) => (count === fewest ? [at] : []));
+  const index = ties.find((at) => plain(parts[at] as TsType)) ?? ties[0] ?? 0;
   const first = parts[index];
   const others = parts.filter((_, at) => at !== index);
   const own = first === undefined ? [] : read(first, propertiesOf(reading, first));

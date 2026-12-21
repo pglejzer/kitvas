@@ -106,9 +106,11 @@ writeFileSync(
     '    head?: string[];',
     '    width?: string | number;',
     '    dense?: boolean;',
+    '    count?: number;',
     "    status?: 'error' | 'done';",
     '    level?: Level;',
     '    onSort?: () => void;',
+    '    render?: () => React.ReactNode;',
     '  };',
     '  frame: { size: number } & React.HTMLAttributes<HTMLElement>;',
     '}): React.ReactElement;',
@@ -353,14 +355,16 @@ test('a function that returns an object has the facts of that object; one that r
   assert.deepEqual((await givenProp('Grip', 'loop')).type.result?.kinds, ['array', 'object']);
 });
 
-test("an object's optional arrays, plain strings and unions of string literals are members marked optional, an enum and React's attributes are not", async () => {
+test("an object's optional arrays, plain strings, unions of string literals or of string and number, and functions that return a node are members marked optional; a lone number, an enum, a function that returns nothing and React's attributes are not", async () => {
   const data = (await givenProp('Sheet', 'data')).type;
   assert.deepEqual(
     data.members?.map((one) => [one.name, one.optional]),
     [
       ['caption', true],
       ['head', true],
+      ['width', true],
       ['status', true],
+      ['render', true],
     ],
   );
   const frame = names((await givenProp('Sheet', 'frame')).type);

@@ -136,8 +136,9 @@ function itemOf(
 }
 
 /**
- * An optional member an example may write: a flag of an initial state, an array, a plain string or a
- * union of string literals, the last three never one of React's attributes.
+ * An optional member an example may write: a flag of an initial state, an array, a plain string, a
+ * union of string literals or of string and number, or a function that returns a node or an element,
+ * the last four never one of React's attributes.
  */
 function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
   const { checker, ts } = reading;
@@ -148,7 +149,11 @@ function isWritable(reading: Reading, member: TsSymbol, raw: TsType): boolean {
   const { StringLiteral, EnumLiteral } = ts.TypeFlags;
   const isLiteral = (part: TsType): boolean =>
     (part.flags & (StringLiteral | EnumLiteral)) === StringLiteral;
-  if (type.isUnionType()) return branches(type).every(isLiteral);
+  // A function that returns a node or an element is a render prop, which code calls.
+  if (draws(typeFacts(reading, raw))) return true;
+  const isText = (part: TsType): boolean =>
+    (part.flags & (ts.TypeFlags.String | ts.TypeFlags.Number)) !== 0;
+  if (type.isUnionType()) return branches(type).every((part) => isLiteral(part) || isText(part));
   return type.id === reading.string.id || checker.isArrayType(type);
 }
 

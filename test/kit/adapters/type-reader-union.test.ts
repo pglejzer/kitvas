@@ -48,6 +48,23 @@ writeFileSync(
     'export declare function Pair(',
     '  props: { one: string; extra?: number } | { other: string; extra?: number },',
     '): React.ReactElement;',
+    '/** A tie: the first branch requires an object, the second a string. */',
+    'export declare function Dated(',
+    '  props: { value: Date; label: string } | { value: string; label: string },',
+    '): React.ReactElement;',
+    '',
+    '/** A tie where every branch also requires a node, which takes objects beside strings. */',
+    'export declare function Marked(',
+    '  props:',
+    '    | { value: Date; label: React.ReactNode }',
+    '    | { value: string; label: React.ReactNode }',
+    '    | { value: number; label: React.ReactNode },',
+    '): React.ReactElement;',
+    '',
+    '/** A tie of two plain branches. */',
+    'export declare function Plain(',
+    '  props: { value: number; label: string } | { value: string; label: string },',
+    '): React.ReactElement;',
     '',
   ].join('\n'),
 );
@@ -96,6 +113,21 @@ test('a union with a branch that requires nothing has no required prop', async (
   for (const name of ['href', 'as', 'label', 'onPress']) {
     assert.equal(prop(anchor, name).optional, true, name);
   }
+});
+
+test('on a tie the first branch whose required props are plain wins over one with an object', async () => {
+  const dated = prop(exported(await readUnions(), 'Dated'), 'value');
+  assert.deepEqual(dated.type.kinds, ['string']);
+});
+
+test('a required node is plain, as it takes a string: the branch with an object beside it still loses the tie', async () => {
+  const marked = prop(exported(await readUnions(), 'Marked'), 'value');
+  assert.deepEqual(marked.type.kinds, ['string']);
+});
+
+test('on a tie of two plain branches the first still wins', async () => {
+  const plain = prop(exported(await readUnions(), 'Plain'), 'value');
+  assert.deepEqual(plain.type.kinds, ['number']);
 });
 
 test("a union whose branches each require one prop keeps the first branch's required one", async () => {

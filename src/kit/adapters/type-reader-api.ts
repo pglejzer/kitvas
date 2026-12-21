@@ -85,6 +85,8 @@ export type SyncModule = {
     Void: number;
     Never: number;
     Null: number;
+    String: number;
+    Number: number;
     StringLiteral: number;
     BooleanLiteral: number;
     NumberLike: number;
