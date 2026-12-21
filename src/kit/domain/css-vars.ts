@@ -1,6 +1,7 @@
 // Tokens as CSS custom properties. Prototype styles use these `--kit-*` names only.
 
 import { nativeVariable, optionSelector, THEME_OPTION, themePathOf } from '../../shared/index.ts';
+import { swapValues, type ThemeSwaps } from './colors/swaps.ts';
 import type { KitIssue } from './issues.ts';
 import type { ColorValue, FlatToken, ShadowLayer } from './tokens.ts';
 
@@ -112,6 +113,8 @@ export type SheetTokens = {
   cssVarMap: Readonly<Record<string, string>>;
   /** Per theme id, the tokens whose values differ (`LoadedKit.themeTokens`). */
   themeTokens: Readonly<Record<string, readonly FlatToken[]>>;
+  /** The project's colour swaps (`LoadedKit.swaps`). */
+  swaps?: ThemeSwaps;
 };
 
 /** One rule of the sheet; none for no tokens. */
@@ -120,7 +123,8 @@ const rule = (selector: string, lines: string[]): string[] =>
 
 /**
  * The kit's token sheet, the one every build and `kit css` write: the base under `:root`, then each
- * theme's tokens under its value of the option `theme` (`[data-opt-theme="dark"]`, ADR 0083).
+ * theme's tokens under its value of the option `theme` (`[data-opt-theme="dark"]`, ADR 0083), with
+ * the variables of its colour swaps, which `swapColors` puts into the kit's own CSS.
  *
  * A token the map names follows the design system's own variable, `--kit-color-ink: var(--acme-ink,
  * #1a1a1a);`, so the system's theme stays the one source of the value; where the system has no such
@@ -151,7 +155,10 @@ export function tokenSheet(kit: SheetTokens): string {
   ];
   for (const [id, tokens] of Object.entries(kit.themeTokens)) {
     const at = optionSelector(THEME_OPTION, id);
-    lines.push(...rule(at, free(tokens).map(plain)));
+    const swapped = swapValues(kit.swaps ?? {}, id).map(
+      ({ name, value }) => `  ${name}: ${value};`,
+    );
+    lines.push(...rule(at, [...free(tokens).map(plain), ...swapped]));
     lines.push(...rule(`${at}, ${at} body`, mapped(tokens).map(plain)));
   }
   return lines.length === 0 ? '' : [...lines, ''].join('\n');

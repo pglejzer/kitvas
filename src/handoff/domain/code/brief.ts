@@ -73,6 +73,22 @@ export type CodeBrief = {
    * part of the design system, so the project creates each one; absent when the draft uses none.
    */
   added?: { var: string; path: string; css: string; uses: number }[];
+  /**
+   * The colours of a theme the project designed that the draft's option `theme` offers: not part of
+   * the design system, which needs these changes. `selectors` (at most three) are the kit's own
+   * rules that paint the colour. Absent when the draft offers no such theme.
+   */
+  proposal?: {
+    themes: string[];
+    swaps: {
+      var: string;
+      color: string;
+      role: string;
+      at?: string;
+      values: Record<string, string>;
+      selectors: string[];
+    }[];
+  };
   write: WriteSet;
   /** The version's options with the value handed off (the default); absent when it has none. */
   options?: { id: string; default: string }[];

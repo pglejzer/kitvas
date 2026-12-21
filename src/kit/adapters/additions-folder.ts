@@ -1,7 +1,8 @@
 // The project's additions to kits on disk: `<root>/<kit id>/additions.json`, the files under
-// `<root>/<kit id>/components/` and the token files `tokens.json` and `tokens.<theme>.json` beside
-// them (ADR 0083), where `<root>` is `<project>/.kitvas/additions`. Also the plain export of files
-// to a folder the person names, which never overwrites.
+// `<root>/<kit id>/components/`, the token files `tokens.json` and `tokens.<theme>.json` beside
+// them (ADR 0083) and the colour swaps `colors.<theme>.json`, where `<root>` is
+// `<project>/.kitvas/additions`. Also the plain export of files to a folder the person names, which
+// never overwrites.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -31,15 +32,16 @@ function readJson(file: string): unknown {
   }
 }
 
-/** A token file of an additions folder; which names mean something is the kit domain's rule. */
+/** The files of an additions folder; which names mean something is the kit domain's rule. */
 const TOKEN_FILE = /^tokens(?:\..+)?\.json$/;
+const COLORS_FILE = /^colors(?:\..+)?\.json$/;
 
-/** The token files of an additions folder by name, sorted; `undefined` when it has none. */
-function readTokenFiles(dir: string): Record<string, unknown> | undefined {
+/** The files of `dir` that `pattern` names, by name, sorted; `undefined` when it has none. */
+function readFiles(dir: string, pattern: RegExp): Record<string, unknown> | undefined {
   let names: string[];
   try {
     names = readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && TOKEN_FILE.test(entry.name))
+      .filter((entry) => entry.isFile() && pattern.test(entry.name))
       .map((entry) => entry.name)
       .sort();
   } catch {
@@ -55,14 +57,20 @@ function readTokenFiles(dir: string): Record<string, unknown> | undefined {
 export function readAdditionsFile(
   root: string,
   id: string,
-): { json: unknown; dir: string; tokens?: Record<string, unknown> } | undefined {
+): ReturnType<NonNullable<KitStore['readAdditions']>> {
   const file = kitFile(root, id, ADDITIONS_FILE);
   if (file === undefined) return undefined;
   const dir = resolve(kitDir(root, id));
   const json = readJson(file);
-  const tokens = readTokenFiles(dir);
-  if (json === undefined && tokens === undefined) return undefined;
-  return tokens === undefined ? { json, dir } : { json, dir, tokens };
+  const tokens = readFiles(dir, TOKEN_FILE);
+  const colors = readFiles(dir, COLORS_FILE);
+  if (json === undefined && tokens === undefined && colors === undefined) return undefined;
+  return {
+    json,
+    dir,
+    ...(tokens === undefined ? {} : { tokens }),
+    ...(colors === undefined ? {} : { colors }),
+  };
 }
 
 /** `file` resolved inside `dir`, or `undefined` when it would leave it (or is `dir` itself). */
@@ -95,7 +103,7 @@ export function createAdditionsWriter({ root, kits }: AdditionsWriterOptions): A
   /** The additions already there; NO_ADDITIONS when the kit has none yet. */
   const current = (id: string, name: string): Additions => {
     const read = readAdditionsFile(root, id);
-    // A folder with token files only has no components yet.
+    // A folder with token or colour files only has no components yet.
     if (read === undefined || read.json === undefined) return NO_ADDITIONS;
     const parsed = parseAdditions(read.json);
     if ('at' in parsed) throw invalid(name, ADDITIONS_FILE);

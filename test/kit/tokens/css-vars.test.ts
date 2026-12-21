@@ -134,6 +134,41 @@ test("each theme's tokens come after the base, under its value of the option the
   );
 });
 
+test("a theme's colour swaps stand in its rule, after its tokens; without swaps the sheet is the same", () => {
+  const dark = flattenTokens({
+    color: { ink: { $type: 'color', $value: { colorSpace: 'srgb', components: [1, 1, 1] } } },
+  }).tokens;
+  const themeTokens = { light: [], dark, dim: [] };
+  const kit = { tokens: tokens.slice(0, 1), cssVarMap: {}, themeTokens };
+  const plain = [
+    ':root {',
+    '  --kit-color-ink: #1d2025;',
+    '}',
+    '[data-opt-theme="dark"] {',
+    '  --kit-color-ink: #ffffff;',
+  ];
+  assert.equal(tokenSheet({ ...kit, swaps: {} }), [...plain, '}', ''].join('\n'));
+  assert.equal(tokenSheet({ ...kit, swaps: {} }), tokenSheet(kit));
+  assert.equal(
+    tokenSheet({
+      ...kit,
+      swaps: {
+        dark: [{ color: '#ffffff', role: 'ground', value: '#161616' }],
+        dim: [{ color: '#ffffff', role: 'ground', value: '#333333' }],
+      },
+    }),
+    [
+      ...plain,
+      '  --kit-swap-ground-ffffff: #161616;',
+      '}',
+      '[data-opt-theme="dim"] {',
+      '  --kit-swap-ground-ffffff: #333333;',
+      '}',
+      '',
+    ].join('\n'),
+  );
+});
+
 test('the cssVars map keeps entries that name a token and a custom property', () => {
   const raw = JSON.parse(
     '{"color.ink":"--brand-ink","color.nope":"--brand-nope","space.sm":42,"__proto__":"--x"}',

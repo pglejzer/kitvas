@@ -5,7 +5,7 @@ import { createDraft, pickSketch } from '../../../src/drafts/index.ts';
 import { handoffDecisions, writeBrief } from '../../../src/handoff/app/code/brief.ts';
 import { splitAddedTokens } from '../../../src/handoff/domain/code/brief.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
-import { NOW, TINY, tempDrafts, writeVersionFiles } from '../../helpers/draft/drafts.ts';
+import { NO_FILES, NOW, TINY, tempDrafts, writeVersionFiles } from '../../helpers/draft/drafts.ts';
 import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
 import {
   type Counter,
@@ -305,6 +305,77 @@ test('a version with options hands off the default of each; one without has no o
   });
   const { brief } = writeBrief(depsFor(store, tiny()), input);
   assert.deepEqual(brief.options, [{ id: 'columns', default: '3' }]);
+});
+
+test('a version whose option theme offers a theme with swaps carries the proposal; one without has none', () => {
+  const input = {
+    slug: 'shop',
+    write: { to: 'src/app', scope: 'new' as const, files: [] },
+    base: '',
+  };
+  const work = resolve('/work');
+  const swaps = [
+    { color: '#fff', role: 'ground', value: '#101820' },
+    { color: '#112233', role: 'text', value: '#eeeeee' },
+  ];
+  const kits = withKit(() => {}, {
+    folders: { project: work, workspace: work },
+    theme: {
+      tokens: { 'tokens.dusk.json': {} },
+      colors: { 'colors.dusk.json': { schemaVersion: 1, swaps } },
+    },
+  });
+  const css =
+    '.a{background:#fff}.b{background:#fff}.c{background:#fff}.d{background:#fff}.btn{color:#112233}';
+  const deps = {
+    ...depsFor(screen({}), kits),
+    projectFiles: () => ({
+      ...NO_FILES(work),
+      readBytes: (file: string) =>
+        file.endsWith('/build/css/kit.css') ? new TextEncoder().encode(css) : undefined,
+    }),
+  };
+  const withTheme = (store: ReturnType<typeof screen>) =>
+    writeVersionFiles(store, 'shop', 1, {
+      'src/json/options.json': JSON.stringify({
+        schemaVersion: 1,
+        options: [
+          {
+            id: 'theme',
+            label: 'Theme',
+            default: 'default',
+            values: [
+              { id: 'default', label: 'Default' },
+              { id: 'dusk', label: 'Dusk' },
+            ],
+          },
+        ],
+      }),
+    });
+  const store = screen({});
+  withTheme(store);
+  const { brief } = writeBrief({ ...deps, drafts: store }, input);
+  assert.deepEqual(brief.proposal, {
+    themes: ['dusk'],
+    swaps: [
+      {
+        var: '--kit-swap-ground-ffffff',
+        color: '#ffffff',
+        role: 'ground',
+        values: { dusk: '#101820' },
+        selectors: ['.a', '.b', '.c'],
+      },
+      {
+        var: '--kit-swap-text-112233',
+        color: '#112233',
+        role: 'text',
+        values: { dusk: '#eeeeee' },
+        selectors: ['.btn'],
+      },
+    ],
+  });
+  // The same kit, a draft with no option theme: no proposal.
+  assert.equal('proposal' in writeBrief({ ...deps, drafts: screen({}) }, input).brief, false);
 });
 
 test('a version with shared values lists each with the files that set and read it', () => {

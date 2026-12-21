@@ -19,7 +19,7 @@ C1. Run `KITVAS handoff target --json` (`--in <folder>` for a project inside a m
 
 C2. Say the draft's latest version and `checks` state when it is not clean (`KITVAS check <slug> --json` first when it was never checked and the person wants the look compared).
 
-C3. Run `KITVAS handoff brief <slug> --to <folder> [--scope new|named|open] [--files a,b] [--in <folder>] [--root <path> [--fresh "<words>"]] --json`. `HANDOFF_OUTSIDE`: the path leaves the project; ask again. Start `kitvas:fitter` (Sonnet) with the brief's path (`<data.dir>/brief.json`) and nothing else. After two `STATUS: BLOCKED` reports you may start it on Opus, and say so.
+C3. Run `KITVAS handoff brief <slug> --to <folder> [--scope new|named|open] [--files a,b] [--in <folder>] [--root <path> [--fresh "<words>"]] --json`. `HANDOFF_OUTSIDE`: the path leaves the project; ask again. With `proposal` in the brief, show the person `KITVAS kit colors <kit> --theme <theme>` first. Start `kitvas:fitter` (Sonnet) with the brief's path (`<data.dir>/brief.json`) and nothing else. After two `STATUS: BLOCKED` reports you may start it on Opus, and say so.
 
 C4. Run `KITVAS handoff changes <slug> --json`. Say what was written. `data.fit.state` `refused`: send the fitter back once with `data.fit.message`. Name every file in `data.outside` and `data.removed` plainly and offer to leave it or put it back by hand; kitvas reverts nothing. When `data.watched` is false, say the project was too large to watch.
 

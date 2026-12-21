@@ -179,6 +179,8 @@ export function withKit(
   extra: {
     json?: Record<string, unknown>;
     additions?: unknown;
+    /** The token and colour files of the additions folder, by name. */
+    theme?: { tokens: Record<string, unknown>; colors: Record<string, unknown> };
     folders?: { project: string; workspace: string };
   } = {},
 ): KitStore {
@@ -192,9 +194,15 @@ export function withKit(
       return files === undefined ? undefined : { ...files, ...extra.folders, kitJson: json };
     },
     readJson: (id, rel) => extra.json?.[rel] ?? base.readJson(id, rel),
-    ...(extra.additions === undefined
+    ...(extra.additions === undefined && extra.theme === undefined
       ? {}
-      : { readAdditions: () => ({ json: extra.additions, dir: '/additions/tiny' }) }),
+      : {
+          readAdditions: () => ({
+            json: extra.additions,
+            dir: '/additions/tiny',
+            ...extra.theme,
+          }),
+        }),
   };
 }
 

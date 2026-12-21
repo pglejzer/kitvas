@@ -34,6 +34,7 @@ import { isInsideProject, isProtectedPath, normalizeFolder } from '../../domain/
 import type { TargetFacts } from '../../domain/code/target.ts';
 import { componentUses, tokenUsesOf, type UseSource } from '../../domain/code/uses.ts';
 import { listProject } from './list-project.ts';
+import { proposalOf } from './proposal.ts';
 import { readTarget } from './read-target.ts';
 
 export type BriefDeps = {
@@ -314,6 +315,14 @@ export function writeBrief(
     return match ? [{ state: match[1] ?? '', width: Number(match[2]), path }] : [];
   });
 
+  const proposal = proposalOf(loaded, options, (file) => {
+    const bytes =
+      loaded.workspace === undefined
+        ? undefined
+        : deps.projectFiles(loaded.workspace).readBytes(file);
+    return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
+  });
+
   const plain: CodeBrief = {
     schemaVersion: 1,
     slug,
@@ -332,6 +341,7 @@ export function writeBrief(
     ...(components.some((one) => one.origin !== 'draft' && one.project === null)
       ? { kitCode: kitCodeOf(loaded) }
       : {}),
+    ...(proposal === undefined ? {} : { proposal }),
     ...(added.length === 0 ? {} : { added }),
     write,
     ...(options.length === 0
