@@ -514,6 +514,21 @@ test('full: an optional string or number no other rule fills is written by its k
   assert.equal(amount.full?.code, '<Amount value={0} unit="unit" />');
 });
 
+test('full: an optional prop the description leaves out (a shared style prop) is not written; an own one is', () => {
+  const box = byName(
+    [
+      widget('Box', [optional('gap', TEXT), optional('unit', TEXT)]),
+      widget('Crate', [optional('gap', TEXT)]),
+    ],
+    'Box',
+  );
+  assert.equal(
+    box.props.some((p) => p.name === 'gap'),
+    false,
+  );
+  assert.equal(box.full?.code, '<Box unit="unit" />');
+});
+
 test('full: required children that may be a render function are one; alone keeps the element', () => {
   const either = typeFacts({
     kinds: ['callable', 'object'],

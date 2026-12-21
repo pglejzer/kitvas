@@ -25,6 +25,15 @@ export const renderedOf = (drawing: Drawing, name: string): string | undefined =
   return made === undefined || made === '' || drawing.silent.includes(name) ? undefined : made;
 };
 
+/**
+ * One of the variants of `name` showed clean with something React made of it in layout: with no mark
+ * landed, `lateUnmarked` writes it, so it is asked only its own variants of both phases and its clean
+ * ones opened, by their initial state and by the mount: what React made may be the trigger of a
+ * closed overlay. Not covered: one whose page shows only its words.
+ */
+export const settled = (tried: Tried[], name: string): boolean =>
+  tried.some(({ drawing }) => shownClean(drawing) && renderedOf(drawing, name) !== undefined);
+
 /** The elements HTML renders nothing of. */
 export const UNRENDERED: ReadonlySet<string> = new Set([
   'style',
@@ -60,9 +69,21 @@ function showsWords(text: string, words: string): boolean {
   return false;
 }
 
-/** The words `code` writes between its tags, white space made single. */
+/** The head of a render function that returns an element: its braces, parameters and arrow are code. */
+const RENDER_HEAD = /^\{\s*\(.*?\)\s*=>\s*\(?(?=<)/s;
+
+/**
+ * The words `code` writes between its tags, white space made single. A render function writes the
+ * words its result writes: its head and its closing brace are no words.
+ */
 const wordsIn = (code: string): string =>
-  code
+  (RENDER_HEAD.test(code.trim())
+    ? code
+        .trim()
+        .replace(RENDER_HEAD, () => '')
+        .replace(/\)?\s*\}$/, () => '')
+    : code
+  )
     .replace(/<[^>]*>/g, () => ' ')
     .replace(/\s+/g, () => ' ')
     .trim();
@@ -311,12 +332,20 @@ export function firstOf<T>(
   trial: Trial,
   facts: (drawing: Drawing) => Record<string, T>,
 ): Map<string, T> {
-  const all = components.flatMap((c) => trial.get(c.name) ?? []);
+  const others = new Map<string, T>();
+  for (const c of components) {
+    for (const t of trial.get(c.name) ?? []) {
+      for (const [name, fact] of Object.entries(facts(t.drawing))) {
+        if (fact !== undefined && !others.has(name)) others.set(name, fact);
+      }
+    }
+  }
   const found = new Map<string, T>();
   for (const c of components) {
-    const fact = [...(trial.get(c.name) ?? []), ...all]
+    const own = (trial.get(c.name) ?? [])
       .map((t) => facts(t.drawing)[c.name])
       .find((f) => f !== undefined);
+    const fact = own === undefined ? others.get(c.name) : own;
     if (fact !== undefined) found.set(c.name, fact);
   }
   return found;

@@ -159,6 +159,35 @@ test('a variant where the mark lands, found in a later round, wins over the late
   assert.deepEqual(report.open, []);
 });
 
+// A part that passes its children on inside its name parent: React made text of it there, its mark
+// lands nowhere. Its sibling, which draws, would give it one more place.
+const RAIL = piece('Rail', 'Rail words');
+const RAIL_STOP = piece('RailStop', 'Rail stop');
+const RAIL_GATE = piece('RailGate', 'Rail gate');
+
+const railDraw = ({ code }: Page): Partial<DrawnExample> => {
+  if (!code.includes('<RailGate')) return {};
+  return /<Rail[\s>]/.test(code)
+    ? { tags: { Rail: 'div' }, rendered: { RailGate: '#text' } }
+    : THREW;
+};
+
+test('a part React made something of in its own chain is drawn in its own variants only, then written unmarked with the first such one', async () => {
+  const all = [RAIL, RAIL_STOP, RAIL_GATE];
+  const project = npmProject(all);
+  const { calls, draw } = drawing(railDraw);
+  const report = await trial(project, describedOf(all), draw);
+  // Round 0, the probe with no mark, then the button, the name chain and the button in it.
+  const gate = ['RailGate.1'];
+  assert.deepEqual(
+    calls.map((call) => call.keys),
+    [undefined, gate, gate, gate, gate],
+  );
+  assert.equal(flagged(project, 'RailGate'), true);
+  assert.deepEqual(codesOf(project, 'RailGate'), ['<Rail><RailGate>Rail gate</RailGate></Rail>']);
+  assert.deepEqual(report.open, []);
+});
+
 // The end round, once the rounds offer nothing: an open component whose first shown, clean variant's
 // page holds a closed expander button is drawn once more with the mount opening it, and keeps that
 // example, marked, when it lands.

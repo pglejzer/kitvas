@@ -404,13 +404,18 @@ export function headOf(
   return { text, imports };
 }
 
+/** The props a head may write: each required one, whoever declares it, and each optional one the component's description has. */
+const writable = (component: DescribedComponent, props: PropFacts[]): PropFacts[] =>
+  props.filter((p) => !p.optional || component.props.some((q) => q.name === p.name));
+
 /**
  * `props` are the component's props as the types give them, so a required one the description
  * leaves out (React's, a styling prop, a shared style prop) is filled too. `parts` are the
  * examples of its parts, in parts order, the null ones left out. `makers` are the functions and
  * classes of its module that make a value, `takers` the components a render function hands its
- * value to, by that value's type. `full` writes the optional props of `extraOf` too, and children
- * that may be a render function as one.
+ * value to, by that value's type. `full` writes the optional props of `extraOf` that the
+ * description has (never a shared style prop it leaves out) too, and children that may be a
+ * render function as one.
  */
 export function exampleOf(
   component: DescribedComponent,
@@ -421,7 +426,7 @@ export function exampleOf(
   full = false,
 ): DescribedExample | null {
   const { name } = component;
-  const head = headOf(name, props, makers, takers, full);
+  const head = headOf(name, writable(component, props), makers, takers, full);
   if (head === null) return null;
   // Required children are written whatever the element: words when they take a string, a function
   // for a function, two elements for an array, one otherwise. Optional ones only where it nests.
@@ -461,8 +466,8 @@ export function exampleOf(
 /**
  * Its example holding no part; `<head>`, what wraps another example, where it holds an element
  * (its children a node, one that takes an element, or required); `<head />` where its children are
- * not required and its example writes content; `full`, `alone` with what `extraOf` adds, null when
- * that is nothing, and its `<head>`.
+ * not required and its example writes content; `full`, `alone` with what `extraOf` adds for the
+ * optional props its description has, null when that is nothing, and its `<head>`.
  */
 export function piecesOf(
   component: DescribedComponent,
@@ -474,7 +479,7 @@ export function piecesOf(
   const alone = exampleOf(component, props, [], makers, takers);
   const head = headOf(name, props, makers, takers, false);
   const filled = exampleOf(component, props, [], makers, takers, true);
-  const fullHead = headOf(name, props, makers, takers, true);
+  const fullHead = headOf(name, writable(component, props), makers, takers, true);
   if (alone === null || head === null || filled === null || fullHead === null) {
     return { alone, opening: null, bare: null, full: null, fullOpening: null };
   }

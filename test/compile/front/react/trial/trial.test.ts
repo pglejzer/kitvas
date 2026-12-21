@@ -584,10 +584,11 @@ test('nextRound: Bar, missing context 3, is tried inside Area, which drew provid
 test("nextRound: a variant that fails again for another context is extended: the provider's own chain, then the provider innermost", () => {
   const kit = [unit('Root'), unit('Content'), unit('Sub'), unit('SubTrigger')];
   const draw = byContexts({ Sub: [1], SubTrigger: [5, 7] }, { Root: [1], Content: [5], Sub: [7] });
-  // Four own variants, one a round; then inside the providers of what each missed: the three alone
-  // in Content, the two in Sub with Root outside Sub and inside it, then in Root as it drew; then
-  // again, but for the two where Sub still misses Root.
-  assert.deepEqual(perRound(kit, draw, 'SubTrigger'), [1, 1, 1, 1, 8, 6]);
+  // Four own variants, one a round; then, as many as were tried, inside the providers of what each
+  // missed: the three alone in Content, the words in Sub with Root outside Sub and inside it. Then
+  // the button in Sub the same two ways, the three of Content and the one of Root and Sub inside the
+  // provider each still missed, and in Root as it drew.
+  assert.deepEqual(perRound(kit, draw, 'SubTrigger'), [1, 1, 1, 1, 5, 7]);
   const tried = triedOf(kit, draw, 'SubTrigger');
   // Alone it missed 5: inside Content. Sub draws only inside Root.
   assert.deepEqual(tried[4], {
@@ -606,7 +607,7 @@ test("nextRound: a variant that fails again for another context is extended: the
   const outer = '</Sub></Root></Content>';
   const imports = ['Content', 'Root', 'Sub', 'SubTrigger'];
   const chain = ['Content', 'Root', 'Sub'];
-  assert.deepEqual(tried.slice(12, 15), [
+  assert.deepEqual(tried.slice(11, 14), [
     { example: ex(`${inner}<SubTrigger>Sub trigger</SubTrigger>${outer}`, imports), chain },
     { example: ex(`${inner}<SubTrigger />${outer}`, imports), chain },
     { example: ex(`${inner}${withButton('SubTrigger')}${outer}`, imports), chain },
@@ -664,13 +665,13 @@ test("nextRound: a context variant never wraps code that already holds the provi
 
 // One own variant a round: most components draw at an early one, and the rest only cost pages.
 
-test('nextRound: a round gives a failing component only its next own variant, in the own order; once they run out, its context and sibling variants come together', () => {
+test('nextRound: a round gives a failing component only its next own variant, in the own order; once they run out, as many of its context variants as it has tried come together, and its sibling variants never when one of those draws', () => {
   const kit = [...sheet, unit('Area')];
   const draw = byContexts({ SheetItem: [3] }, { Area: [3] });
-  assert.deepEqual(perRound(kit, draw, 'SheetItem'), [1, 1, 1, 1, 11]);
+  assert.deepEqual(perRound(kit, draw, 'SheetItem'), [1, 1, 1, 1, 5]);
   const chains = triedOf(kit, draw, 'SheetItem').map((variant) => variant.chain.join());
-  // Alone, bare, the button, the button in the name chain; then each in Area, the two of the name
-  // chain at both its levels, and two siblings, in the name chain and as each drew.
+  // Alone, bare, the button, the button in the name chain; then in Area the whole of round 0 at both
+  // levels of the name chain, and the three alone.
   assert.deepEqual(chains, [
     '',
     '',
@@ -681,12 +682,6 @@ test('nextRound: a round gives a failing component only its next own variant, in
     'Area',
     'Area',
     'Area',
-    'Area,Sheet',
-    'Sheet,Area',
-    'Sheet,SheetGroup',
-    'Sheet,SheetTrigger',
-    'SheetGroup',
-    'SheetTrigger',
   ]);
 });
 

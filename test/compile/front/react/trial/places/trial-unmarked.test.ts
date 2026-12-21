@@ -7,6 +7,7 @@ import {
 } from '../../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
+  firstOf,
   lateUnmarked,
   openOf,
   tagsOf,
@@ -90,6 +91,27 @@ test('tagsOf: a tag no mark gave comes from the first host element React made; t
   assert.equal(tags.get('Stamp'), undefined);
   assert.equal(tags.get('Shade'), undefined);
   assert.equal(tags.get('Cell'), 'td');
+});
+
+test('firstOf: a component takes its own variants first, then the others in kit order, and a name outside the kit is left out', () => {
+  const parts = ['Alpha', 'Beta', 'Gamma'].map((name) => unit(name));
+  const says: Record<string, Record<string, string>> = {
+    Alpha: { Beta: 'alpha-on-beta', Ghost: 'alpha-on-ghost' },
+    Beta: { Alpha: 'beta-on-alpha', Beta: 'beta-own', Gamma: 'beta-on-gamma' },
+    Gamma: { Alpha: 'gamma-on-alpha', Gamma: 'gamma-own' },
+  };
+  const trial = drawn(new Map(), firstRound(parts), (name) =>
+    drawing({ shown: true, clean: true, tags: says[name] ?? {} }),
+  );
+  const found = firstOf(parts, trial, (one) => one.tags);
+  assert.deepEqual(
+    [...found],
+    [
+      ['Alpha', 'beta-on-alpha'],
+      ['Beta', 'beta-own'],
+      ['Gamma', 'gamma-own'],
+    ],
+  );
 });
 
 test('a component that drops its mark and renders a table part is tried inside the component that draws its table', () => {
@@ -207,6 +229,36 @@ test('lateUnmarked: the words between its tags are proof though React mounted it
   const late = lateUnmarked(parts, trial, new Set());
   assert.deepEqual(late, ['RosterEntry']);
   assert.equal(openOf(parts, trial, new Set(late)).includes('RosterNote'), true);
+});
+
+test('lateUnmarked: the words of a render function are the words its result writes; ones that do not show, or that another attribute writes too, prove nothing', () => {
+  const parts = [unit('Frame'), unit('FrameScope'), unit('FrameNote'), unit('FrameLabel')];
+  const inFrame = (name: string, held: string, attrs = ''): Variant => ({
+    example: ex(`<Frame><${name}${attrs}>${held}</${name}></Frame>`, ['Frame', name]),
+    chain: ['Frame'],
+  });
+  const start = new Map<string, Variant[]>([
+    ['FrameScope', [inFrame('FrameScope', '{() => <span>First entry</span>}')]],
+    ['FrameNote', [inFrame('FrameNote', '{(value) => <span>Frame note</span>}')]],
+    [
+      'FrameLabel',
+      [
+        inFrame(
+          'FrameLabel',
+          '{({ value }: Shape) => <span>First entry</span>}',
+          ' title="First entry"',
+        ),
+      ],
+    ],
+  ]);
+  const trial = drawn(new Map(), start, (name) =>
+    bare({ rendered: { Frame: 'ul', [name]: '' }, content: true, text: 'First entry' }),
+  );
+  const late = lateUnmarked(parts, trial, new Set());
+  assert.deepEqual(late, ['FrameScope']);
+  const open = openOf(parts, trial, new Set(late));
+  assert.equal(open.includes('FrameNote'), true);
+  assert.equal(open.includes('FrameLabel'), true);
 });
 
 test('a part its holder reads as data, whole in the holder’s chosen example whose page shows its words, keeps that example unmarked; one whose words do not show stays open', () => {

@@ -179,13 +179,16 @@ test('a part that threw for a context is tried in its provider around the chain,
     return drawing({ missing: [3] });
   };
   assert.deepEqual(keeps(kit, draw, 'DeckCardNote', outer)?.chain, ['Tray', 'Deck', 'DeckCard']);
-  const codes = codesOf(kit, draw, 'DeckCardNote');
+  // The order, seen where no level draws.
+  const nowhere: Draw = (name, variant) =>
+    name === 'DeckCardNote' ? drawing({ missing: [3] }) : draw(name, variant);
+  const codes = codesOf(kit, nowhere, 'DeckCardNote');
   const at = [
     outer,
     `<Deck><Tray><DeckCard>${note}</DeckCard></Tray></Deck>`,
     `<Deck><DeckCard><Tray>${note}</Tray></DeckCard></Deck>`,
   ].map((code) => codes.indexOf(code));
-  assert.ok(at[0] !== -1);
+  assert.ok(!at.includes(-1));
   assert.deepEqual(
     at,
     [...at].sort((a, b) => a - b),

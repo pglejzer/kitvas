@@ -76,10 +76,8 @@ test('values: a component is tried with each other value of its own required enu
   assert.deepEqual(
     played([wheel], draw).rounds.map((round) => round.get('Wheel')),
     [
-      [
-        { example: ex('<Wheel format="rgba" />', ['Wheel']), chain: [] },
-        { example: ex('<Wheel format="hsla" />', ['Wheel']), chain: [] },
-      ],
+      [{ example: ex('<Wheel format="rgba" />', ['Wheel']), chain: [] }],
+      [{ example: ex('<Wheel format="hsla" />', ['Wheel']), chain: [] }],
     ],
   );
   assert.equal(keptBy([wheel], draw, 'Wheel'), '<Wheel format="hsla" />');

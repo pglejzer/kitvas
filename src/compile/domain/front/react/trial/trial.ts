@@ -74,7 +74,7 @@ export type Trial = Map<string, Tried[]>;
 /** The failing components a provider is judged on: 24 pages tell a page provider from none at a small cost. */
 export const PROVIDER_SAMPLE = 24;
 
-/** A component's variants of one phase: its own, one a round, then the rest together. */
+/** A component's variants of one phase: its own, one a round, then the rest, in growing waves. */
 export type Phase = { own: Variant[]; rest: Variant[] };
 
 /** What a component's drawn tag says of where it stands: the tag, the example a wrapper holds of it (an element that takes no text, its bare form), its name chain without what may not hold it. */
@@ -177,7 +177,7 @@ export function nextRound(
   return first.size > 0 ? first : offered(round, taking, secondPhase);
 }
 
-/** What `phase` offers each component of `taking` none of whose variants is chosen: each code once, one own variant, else the rest. */
+/** What `phase` offers each component of `taking` none of whose variants is chosen: each code once, one own variant, else a wave of the rest. */
 function offered(
   round: Round,
   taking: ReadonlySet<string>,
@@ -198,7 +198,9 @@ function offered(
     const { own, rest } = phase(round, c, tried);
     // One own variant a round: most draw at an early one, and the rest would only cost pages.
     let variants = fresh(own).slice(0, 1);
-    if (variants.length === 0) variants = fresh(rest);
+    // Of the rest at most as many as it has tried: many draw at an early one, and the next round
+    // goes on where this one stopped.
+    if (variants.length === 0) variants = fresh(rest).slice(0, tried.length);
     if (variants.length > 0) next.set(c.name, variants);
   }
   return next;

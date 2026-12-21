@@ -27,13 +27,16 @@ import {
   withSamples,
   withStrings,
 } from './variants.ts';
+import { settled } from './verdicts.ts';
 
 /** The words of a name in any order, as one text. */
 const wordsOf = (name: string): string => inWords(name).toLowerCase().split(' ').sort().join(' ');
 
 /** The kit names that errors name: a capitalised name of the same words, in any order. */
 function namedIn(errors: string[], names: string[]): string[] {
-  const said = new Set((errors.join('\n').match(/\b[A-Z]\w*/g) ?? []).map(wordsOf));
+  const capitalised = errors.join('\n').match(/\b[A-Z]\w*/g);
+  if (capitalised === null) return [];
+  const said = new Set(capitalised.map(wordsOf));
   return names.filter((name) => said.has(wordsOf(name)));
 }
 
@@ -190,7 +193,7 @@ function inPlace(round: Round, c: DescribedComponent, t: Tried): Variant[] {
   return [{ example: { ...t.example, code, imports }, chain: t.chain }];
 }
 
-/** Phase one: its own variants, then the ones that need what other components drew. */
+/** Phase one: its own variants, then, unless one of them `settled` it, the ones that need what other components drew. */
 export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]): Phase {
   const { kit, names, of, parents, providing, chosen, tags, inner } = round;
   const { tag, held, family } = round.shapeOf(c);
@@ -218,6 +221,7 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
   if (held !== null && twin !== undefined) {
     own.push(wrapped(of([...nameChain(twin, names), twin]), held));
   }
+  if (settled(tried, c.name)) return { own, rest: [] };
   // One that showed reads the same contexts whatever it holds: the first of each chain says it all.
   const chains = new Set<string>();
   const missed = tried.filter((t) => {

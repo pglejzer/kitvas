@@ -1,5 +1,6 @@
 // Phase two of the trial, once phase one offers nothing, only to a component no chosen chain
-// holds: variants that drawn earlier would take the place of an example phase one finds later.
+// holds: variants that drawn earlier would take the place of an example phase one finds later. One
+// that is `settled` gets only its own and its clean ones opened.
 
 import type { DescribedComponent, DescribedExample } from '../../../described.ts';
 import { SRC_SAMPLE } from '../example.ts';
@@ -27,6 +28,7 @@ import {
   withSamples,
   withZeros,
 } from './variants.ts';
+import { settled } from './verdicts.ts';
 
 /** The first of each distinct chain. */
 const firstOfChains = (tried: Tried[]): Tried[] =>
@@ -98,24 +100,24 @@ export function secondPhase(round: Round, c: DescribedComponent, tried: Tried[])
       own.push({ example: samples, chain: [] }, wrapped(flagged.map(withOwnSamples), samples));
     }
   }
-  // The rest together, a simpler form first. In the chain of each part named after it.
+  // Opened as a person opens it: each variant that showed clean with the initial state of each
+  // component it writes on (none written changes nothing, and fresh drops it).
+  const shown = tried.filter((t) => t.drawing.shown);
+  const clean = shown.filter((t) => t.drawing.clean);
+  const cleanOpened = clean.map((t) => ({
+    example: opened(of(t.example.imports), t.example),
+    chain: t.chain,
+  }));
+  if (settled(tried, c.name)) return { own, rest: cleanOpened };
+  // The rest, a simpler form first. In the chain of each part named after it.
   const rest: Variant[] =
     held === null ? [] : childChains(c.name, names).map((chain) => wrapped(of(chain), held));
   if (c.opening !== null) rest.push(...around(round, c));
   rest.push(...nested(round, c));
   if (c.alone !== null) rest.push(...sampledForms(c, c.alone, family));
-  // Opened as a person opens it: each variant that showed clean with the initial state of each
-  // component it writes on (none written changes nothing, and fresh drops it), then its button
-  // with its flags on, alone and in the flagged name chain. A right-click or an opened item list is
-  // not covered.
-  const shown = tried.filter((t) => t.drawing.shown);
-  const clean = shown.filter((t) => t.drawing.clean);
-  rest.push(
-    ...clean.map((t) => ({
-      example: opened(of(t.example.imports), t.example),
-      chain: t.chain,
-    })),
-  );
+  // Opened, then its button with its flags on, alone and in the flagged name chain. A right-click or
+  // an opened item list is not covered.
+  rest.push(...cleanOpened);
   const button = withButton(c);
   if (button !== null) {
     const on = withFlags(c, button);

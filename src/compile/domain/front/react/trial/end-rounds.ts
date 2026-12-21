@@ -18,6 +18,7 @@ import {
   openOf,
   ownWords,
   renderedOf,
+  settled,
   shownClean,
   tagsOf,
   UNRENDERED,
@@ -219,9 +220,9 @@ function beforeOthers(c: DescribedComponent, kit: Kit): Variant[] {
 
 /**
  * The one end round: for each component still open (`unmarked`: the components written with no
- * mark), every variant that may yet prove it draws, the ones a mark proves first. None goes
- * through the phases' test of codes: one with `opens`, `server` or `act` has the code of one
- * already drawn.
+ * mark), every variant that may yet prove it draws, the ones a mark proves first; for a `settled`
+ * one only the variant the mount opens. None goes through the phases' test of codes: one with
+ * `opens`, `server` or `act` has the code of one already drawn.
  *
  * - Its first shown, clean variant once more with the mount opening it, when that page holds a
  *   closed expander button. Not covered: a trigger that is no such button, hover or key only, a
@@ -280,7 +281,8 @@ export function endRound(
       ...(first !== undefined && hosts.length === 0 && silent ? beforeOthers(c, kit) : []),
       ...(c.base === true ? [{ example: asBase(c), chain: [], shows: inWords(c.name) }] : []),
     ];
-    if (variants.length > 0) round.set(c.name, variants);
+    const asked = settled(tried, c.name) ? variants.filter((one) => one.opens === true) : variants;
+    if (asked.length > 0) round.set(c.name, asked);
   }
   return round;
 }

@@ -46,11 +46,14 @@ test('push: an empty live region is not drawn, and the first push whose words sh
       ...(variant.example.code.includes('notify.success(') ? { text: 'Notice box' } : {}),
     });
   const { rounds, trial } = played([noticeBox], draw);
-  // One variant per push, together in one round; the name chain is empty, so it adds none.
-  assert.deepEqual(rounds.at(-1)?.get('NoticeBox'), [
-    { example: pushed(noticeBox, NOTICES.code, DISMISS), chain: [], shows: 'Notice box' },
-    { example: pushed(noticeBox, NOTICES.code, SUCCESS), chain: [], shows: 'Notice box' },
-  ]);
+  // One variant per push, in their order; the name chain is empty, so it adds none.
+  assert.deepEqual(
+    rounds.flatMap((round) => round.get('NoticeBox') ?? []),
+    [
+      { example: pushed(noticeBox, NOTICES.code, DISMISS), chain: [], shows: 'Notice box' },
+      { example: pushed(noticeBox, NOTICES.code, SUCCESS), chain: [], shows: 'Notice box' },
+    ],
+  );
   assert.deepEqual(
     chosenExamples([noticeBox], trial, new Set()).get('NoticeBox'),
     pushed(noticeBox, NOTICES.code, SUCCESS),
