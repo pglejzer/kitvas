@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Kits, deprecated components:** A component the package warns about when it draws, such as Ant Design's `Tabs.TabPane`, is marked deprecated in the kit, and the warning does not count against its example.
 - **Kits, providers:** A provider that `kit compile` picks by itself is picked again at every compile, from what the examples need. A provider you set or changed yourself stays.
 - **Kits, no browser:** When there is no browser to open, `kit compile` still writes the kit and says it skipped the trial.
+- **Kits, a design system in another folder:** You can learn a kit from a repository that lies beside your working folder, so one folder can hold the kits of many repositories. kitvas writes nothing into that repository (ADR 0162).
 
 ### Changed
 
@@ -25,10 +26,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- **Kits, exports:** `kit exports` lists the icons a kit covers apart, and no longer counts them, a part only its parent uses, or a helper as components still to learn (KB-356).
+- **Kits, React:** `kit compile` of a kit from a folder no longer fails when an example needs a function of another package, such as `toast`. It also says so when the page of examples does not build, instead of drawing an old one (KB-355).
 - **Kits, verify:** A value a component allows is no longer refused for a component that takes one of several shapes of props. On one large kit, 410 values were refused this way.
 - **Kits, verify:** A component that draws nothing at rest, such as a closed dialog or a popover, is no longer reported for not taking a class name.
 - **Kits, verify:** A translucent colour that matches a token is no longer reported as different when it is written in oklch or lab.
 - **Kits, verify:** The type check of a large kit now has ten minutes, where it was stopped after one with an unclear error. A check that runs past them says so.
+- **Install:** Installing kitvas no longer warns that some of its packages were not installed. kitvas worked before too, as it installs its own packages when a session starts.
 
 ## [1.6.0] - 2026-12-18
 

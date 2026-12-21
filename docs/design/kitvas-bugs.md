@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-20):** 10 open · 78 fixed in code, to confirm in the lab · 15 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-21):** 10 open · 78 fixed in code, to confirm in the lab · 19 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-354); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-358); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -827,6 +827,36 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 ## Fixed
 
 The 200 entries fixed, checked and committed by `602158b` were removed from this file on 2026-12-06. Another 12, confirmed in the lab on 2026-12-06, were removed after commit `0f83428`, and 43 more, confirmed in the lab on 2026-12-07, after commit `20647ef`. KB-098, committed in `2678743` and confirmed by its eval case on 2026-12-07, was removed on 2026-12-08. Each stays whole in git history (`git show 602158b:docs/design/kitvas-bugs.md`), with the commit that fixed it. The highest id ever used is the one to count on from: a number is never used twice.
+
+### KB-357 · `kit new` refused a design system that lies outside the folder kitvas runs in (fixed 2026-12-21)
+
+- **Seen:** reported by a person: nobody could keep the kits of several repositories in one place.
+- **Cause:** a source had to lie inside the project (ADR 0030).
+- **Fix:** a source may carry a `root` (ADR 0162).
+- **Closed:** by `test/kit/source-place.test.ts`, `test/render/adapters/project-packages.test.ts` and `test/cli/kit/kit.test.ts`. Measured on a system beside an empty folder: new, compile, verify, a draft with its check and the hand-off back work, and none of its 154 files changed.
+
+### KB-356 · `kit exports` listed the icons of a kit as components still to learn (fixed 2026-12-21)
+
+- **Seen:** reported by a person: 208 open, 206 of them icons, so the learn skill could never call such a kit complete.
+- **Cause:** `kit exports` listed the icons a kit covers by its `icons` entry, `part` gaps and helpers as open.
+- **Rule:** the icons a kit covers, a part only its parent uses and a helper are not components still to learn.
+- **Fix:** in `src/checks/domain/kit/exports.ts` and `src/checks/app/kit-exports.ts`.
+- **Closed:** by `test/checks/kit-exports.test.ts`. Measured in the lab: IBM Carbon 261 of 261, MUI 125 of 125.
+
+### KB-355 · A repo kit whose example needs a helper of another package did not draw (fixed 2026-12-21)
+
+- **Seen:** a repo kit whose example needs a helper of another package (`toast` of sonner): the helper was taken as a path of the project, the page of examples did not build, and the trial went on with the page of the build before, so its answers were about old examples.
+- **Rule:** a helper may come from a package the kit declares, and a page of examples that does not build is an error, never an old page.
+- **Fix:** `helperKind` in `src/kit/domain/sources.ts`; the helper's package joins `runtime.packages` in `src/kit/app/compile-described.ts`; `KIT_INVALID` when the page does not build, in `src/checks/app/draw/draw-examples.ts`.
+- **Closed:** by `test/kit/sources.test.ts` (`helperKind`) and `test/checks/draw/draw-examples.test.ts` (`KIT_INVALID`). Measured on shadcn-ui from the lab: 24 components that did not draw before, 5 after.
+
+### KB-354 · Installing the plugin warned that eight packages of `package-lock.json` were not installed (fixed 2026-12-21)
+
+- **Seen:** the owner, installing kitvas on another computer: Claude Code said it had left packages out, because the entry `node_modules/sass-embedded-linux-arm` has an unreadable libc list. kitvas still worked: its SessionStart hook installs its own packages with `npm ci`.
+- **Cause:** the eight Linux packages of `sass-embedded` publish `"libc": "glibc"` (or `"musl"`) as one word. npm copies it into the lockfile as it is, and Claude Code reads only a list.
+- **Rule:** every `os`, `cpu` and `libc` of `package-lock.json` is a list.
+- **Fix:** the eight entries are lists. npm writes the word again when it next rewrites those entries, and the test then says which ones to change.
+- **Closed:** by `test/guards/lockfile.test.ts`, red first with the eight entries; `npm ci --dry-run` takes the file. Not checked: an install of the plugin on a computer without it.
 
 ### KB-353 · `kit compile` of a large React kit took longer than five minutes (fixed 2026-12-20)
 

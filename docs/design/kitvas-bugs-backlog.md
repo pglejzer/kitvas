@@ -177,6 +177,10 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-351 | Single examples of eight React kits still do not draw, cause not read yet | investigation | | fixed in part (2026-12-20, plan 54): 64 left of 141, listed in the entry; not committed |
 | KB-352 | `kit compile` kept a provider the trial had once chosen and never judged it again | bug | | fixed in code (2026-12-20, plan 54): the next compile drops it; not committed |
 | KB-353 | `kit compile` of a large React kit took longer than five minutes | bug | | fixed in code (2026-12-20, plan 54): Chakra 953 s to 141 s; not committed |
+| KB-354 | Installing the plugin warned that eight packages of `package-lock.json` were not installed | bug | | fixed in code (2026-12-21, plan 55): a guard reads every libc list; not committed |
+| KB-355 | A repo kit whose example needs a helper of another package did not draw | bug | | fixed in code (2026-12-21, plan 55): shadcn-ui 24 to 5 components that do not draw; not committed |
+| KB-356 | `kit exports` listed the icons of a kit as components still to learn | bug | | fixed in code (2026-12-21, plan 55); not committed |
+| KB-357 | `kit new` refused a design system that lies outside the folder kitvas runs in | bug | | fixed in code (2026-12-21, plan 55, ADR 0162); not committed |
 
 **Acceptance.**
 - The compiler's bar, as the owner set it: Angular Material 22.3.0 learned again in kitvas-lab, at least half of its 103 components pass `original` with no agent, and the whole learn costs at most a fifth of today's tokens.
