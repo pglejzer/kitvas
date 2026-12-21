@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitWriter } from '../../../src/kit/adapters/folder-writer.ts';
 import { createProjectFiles } from '../../../src/kit/adapters/project-files.ts';
@@ -23,7 +23,7 @@ function setup() {
   const deps: OriginsDeps = {
     kits: layeredStore(dir),
     kitWriter: createFolderKitWriter(projectKitsDir(dir)),
-    files: createProjectFiles(dir),
+    projectFiles: createProjectFiles,
   };
   const kitDir = join(projectKitsDir(dir), kitId);
   const origins = (): Origins => parseOrigins(readFileSync(join(kitDir, 'origins.json'), 'utf8'));
@@ -95,15 +95,35 @@ test('line ends do not count', () => {
 test('a missing file is gone', () => {
   const h = setup();
   recordOrigins(h.deps, h.kitId, { current: [] });
-  const files = h.deps.files;
+  const files = h.deps.projectFiles(h.dir);
   const missing: OriginsDeps = {
     ...h.deps,
-    files: {
+    projectFiles: () => ({
       packageVersion: files.packageVersion.bind(files),
       readBytes: (path) => (path === BUTTON_CSS ? undefined : files.readBytes(path)),
-    },
+    }),
   };
   assert.deepEqual(outdatedComponents(missing, h.kitId), [{ name: 'Button', reason: 'gone' }]);
+});
+
+test('a kit made from another project follows the files of that project', () => {
+  const h = setup();
+  const work = tempProject();
+  const kept = join(projectKitsDir(work), h.kitId);
+  cpSync(join(projectKitsDir(h.dir), h.kitId), kept, { recursive: true });
+  const file = join(kept, 'kit.json');
+  const json = JSON.parse(readFileSync(file, 'utf8')) as { source: Record<string, unknown> };
+  json.source.root = relative(work, h.dir).replaceAll('\\', '/');
+  writeFileSync(file, JSON.stringify(json));
+  const deps: OriginsDeps = {
+    kits: layeredStore(work),
+    kitWriter: createFolderKitWriter(projectKitsDir(work)),
+    projectFiles: createProjectFiles,
+  };
+  recordOrigins(deps, h.kitId, { current: [] });
+  assert.deepEqual(outdatedComponents(deps, h.kitId), []);
+  h.edit(BUTTON_TS, (text) => `${text}\n// changed`);
+  assert.deepEqual(outdatedComponents(deps, h.kitId), [{ name: 'Button', reason: 'changed' }]);
 });
 
 test('a kit that is not a code kit has nothing recorded and nothing out of date', () => {
@@ -112,7 +132,7 @@ test('a kit that is not a code kit has nothing recorded and nothing out of date'
   const deps: OriginsDeps = {
     kits: layeredStore(project),
     kitWriter: createFolderKitWriter(projectKitsDir(project)),
-    files: createProjectFiles(project),
+    projectFiles: createProjectFiles,
   };
   assert.deepEqual(recordOrigins(deps, 'acme', { current: [] }), []);
   assert.equal(existsSync(join(projectKitsDir(project), 'acme', 'origins.json')), false);
@@ -129,13 +149,13 @@ test('a package is hashed by its installed version', () => {
   });
   recordOrigins(h.deps, h.kitId, { current: [] });
   assert.deepEqual(outdatedComponents(h.deps, h.kitId), []);
-  const files = h.deps.files;
+  const files = h.deps.projectFiles(h.dir);
   const upgraded: OriginsDeps = {
     ...h.deps,
-    files: {
+    projectFiles: () => ({
       readBytes: files.readBytes.bind(files),
       packageVersion: (name) => (name === 'react' ? '99.0.0' : files.packageVersion(name)),
-    },
+    }),
   };
   assert.deepEqual(outdatedComponents(upgraded, h.kitId), [{ name: 'Button', reason: 'changed' }]);
 });

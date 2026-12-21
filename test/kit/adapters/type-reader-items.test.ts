@@ -16,7 +16,7 @@ cpSync(join(FIXTURES, 'shapes-ui'), join(project, 'node_modules', 'shapes-ui'), 
 
 let read: Promise<ReadTypes> | undefined;
 const readShapes = (): Promise<ReadTypes> => {
-  read ??= createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined)({
+  read ??= createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project)({
     kind: 'npm',
     modules: ['shapes-ui'],
   });

@@ -45,6 +45,7 @@ const loadedOf = (raw: Json): LoadedKit => ({
   issues: [],
   hash: 'hash',
   project: 'project',
+  workspace: 'project',
   cssVarMap: {},
   additions: [],
   additionsDir: undefined,

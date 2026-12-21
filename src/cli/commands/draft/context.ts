@@ -16,7 +16,7 @@ import { type Command, defineCommand } from '../../registry.ts';
 import { type DraftDeps, openDrafts, slugAt } from './draft.ts';
 
 /** A context also reads the project: the kit's catalog build and the installed Tailwind. */
-export type ContextDeps = DraftDeps & { projectFiles(cwd: string): TailwindFiles };
+export type ContextDeps = DraftDeps & { projectFiles: TailwindFiles };
 
 /** `section` is absent for the context of a craft draft. */
 type Saved = { section?: string; path: string };
@@ -32,7 +32,7 @@ export function createContextCommand(deps: ContextDeps): Command {
     run(ctx) {
       const drafts = openDrafts(deps, ctx);
       const slug = slugAt(ctx, 0);
-      const files = deps.projectFiles(ctx.cwd);
+      const files = deps.projectFiles;
       const section = ctx.flags.section;
       if (section) {
         if (ctx.flags.save) return saveSectionContext(drafts, deps.kits, slug, section, files);

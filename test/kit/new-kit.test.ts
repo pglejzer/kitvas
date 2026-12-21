@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createFolderKitWriter } from '../../src/kit/adapters/folder-writer.ts';
@@ -169,6 +169,39 @@ test('a folder that does not exist or is not a project path is refused', () => {
       value,
     );
   }
+});
+
+test('a folder that is a link out of its project is refused, for a repo, a code and an images kit', () => {
+  const project = tempProject({ 'src/ds/Button.tsx': '' });
+  const link = process.platform === 'win32' ? 'junction' : 'dir';
+  symlinkSync(tempProject(), join(project, 'src', 'link'), link);
+  const detail = '"src/link" leads out of its project; give the path of the real folder';
+  for (const type of ['repo', 'code', 'images'] as const) {
+    assert.throws(
+      () => newKit(deps(project), 'firma', { type, value: 'src/link' }),
+      fails('KIT_SOURCE_INVALID', { detail }),
+      type,
+    );
+  }
+});
+
+test('a kit of a folder outside keeps its root and the versions of that project', () => {
+  const work = tempProject({}, { react: { version: '19.3.1' } });
+  const outside = tempProject({ 'src/ds/Button.tsx': '' }, { react: { version: '18.3.1' } }, false);
+  const at = { ...deps(work), files: createProjectFiles(outside) };
+  const repo = newKit(at, 'firma', { type: 'repo', value: 'src/ds' }, '../ds');
+  assert.deepEqual(repo.source, { type: 'repo', root: '../ds', path: 'src/ds' });
+  const { runtime } = readKitJson(work, 'firma') as { runtime: { packages: unknown } };
+  assert.deepEqual(runtime.packages, [{ name: 'react', version: '18.3.1' }]);
+  const code = newKit(at, 'mine', { type: 'code', value: 'src/ds' }, '../ds');
+  assert.deepEqual(code.source, {
+    type: 'code',
+    root: '../ds',
+    path: 'src/ds',
+    styles: [],
+    urls: [],
+  });
+  assert.equal(existsSync(join(outside, '.kitvas')), false);
 });
 
 test('an id that is not a kit id is refused before anything is read', () => {

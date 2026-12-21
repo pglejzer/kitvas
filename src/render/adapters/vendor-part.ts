@@ -12,6 +12,7 @@ import { dirname, extname, sep } from 'node:path';
 import type { Loader, Plugin, PluginBuild } from 'esbuild';
 import { VENDOR_GLOBAL } from '../domain/parts.ts';
 import { refreshFooter } from '../domain/refresh.ts';
+import { CODE, FROM_PROJECT } from './project-packages.ts';
 import { realPath, relativeFile } from './real-path.ts';
 
 /** The plugin's name and the namespace of its stubs. */
@@ -19,9 +20,6 @@ const VENDOR = 'kitvas-vendor';
 
 /** Marks the plugin's own resolve calls, so it does not take them a second time. */
 const ASKING = { by: VENDOR };
-
-/** Imports of code; a sheet's `@import` and `url()` are bundled where they are. */
-const CODE = new Set(['import-statement', 'require-call', 'dynamic-import']);
 
 /** The draft's modules of code, by extension: each is registered with React Refresh. */
 const SCRIPTS: Record<string, Loader> = { '.tsx': 'tsx', '.ts': 'ts' };
@@ -55,7 +53,8 @@ export function draftPartPlugin(own: string, outside: Set<string>, read: Set<str
     name: VENDOR,
     setup(build) {
       build.onResolve({ filter: /.*/ }, async (args) => {
-        if (args.pluginData === ASKING || !CODE.has(args.kind)) return undefined;
+        const asked = args.pluginData === ASKING || args.pluginData === FROM_PROJECT;
+        if (asked || !CODE.has(args.kind)) return undefined;
         const found = await build.resolve(args.path, {
           kind: args.kind,
           importer: args.importer,

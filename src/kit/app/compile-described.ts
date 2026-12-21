@@ -4,7 +4,7 @@
 
 import { type Described, type DescribedExample, liftHooks, same } from '../../compile/index.ts';
 import { type DeclaredResolve, isRecord, KitvasError, TAILWIND_SHEET } from '../../shared/index.ts';
-import { parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
+import { type KitSource, parseKit, parseKitResolve, parseKitSource } from '../domain/contract.ts';
 import { describedEntry } from '../domain/described/entry.ts';
 import { rootBase } from '../domain/described/root-base.ts';
 import { packageOf, usesProjectTailwind } from '../domain/sources.ts';
@@ -30,7 +30,7 @@ export type RootReport = {
 };
 
 export type DescribedReport = {
-  source: Described['source'];
+  source: Extract<KitSource, { type: 'npm' | 'repo' }>;
   components: number;
   /** Only the components with open places. */
   open: { name: string; open: string[] }[];
@@ -159,8 +159,9 @@ export async function compileDescribedKit(
   const files = deps.kits.read(id);
   if (files === undefined) throw new KitvasError('KIT_NOT_FOUND', { id });
   const source = parseKitSource(files.kitJson, id);
-  const { project } = files;
-  if (project === undefined || (source.type !== 'npm' && source.type !== 'repo')) return undefined;
+  const { project, workspace } = files;
+  if (project === undefined || workspace === undefined) return undefined;
+  if (source.type !== 'npm' && source.type !== 'repo') return undefined;
   if (names !== undefined) throw new KitvasError('USAGE', { detail: NO_USAGE });
 
   const resolve = parseKitResolve(files.kitJson);
@@ -179,6 +180,7 @@ export async function compileDescribedKit(
       : { type: 'repo', path: source.path },
     resolve,
     neighbours,
+    workspace,
   );
   if (read === undefined) throw refuse(NOT_REACT);
   // A package's types may declare a component its code never exports: its import would fail.
@@ -209,7 +211,7 @@ export async function compileDescribedKit(
         .filter((name): name is string => typeof name === 'string')
     : [];
   // The root gives only what the kit does not hold yet.
-  const facts = await deps.root(project);
+  const facts = await deps.root(project, workspace);
   const tailwindStyled =
     styles.tailwind === undefined &&
     usesProjectTailwind(source, (name) => disk.packageDependencies(name));
@@ -233,10 +235,17 @@ export async function compileDescribedKit(
     describedEntry({ ...one, example: one.example && lifted(one.example) }),
   );
   const imports = kept.length === 0 ? [...new Set([...base.imports, ...described.styles])] : kept;
-  // A sheet of a package the kit does not list yet (a theme sheet) brings that package, as installed.
+  // A sheet or a helper of a package the kit does not list yet brings that package, as installed;
+  // a project path's first folder is no installed package, and the kit's own package is its source.
   const listed = new Set(packages);
+  const ownPackage = source.type === 'npm' ? source.package : undefined;
   const added = [
-    ...new Set(described.styles.filter((one) => imports.includes(one)).map(packageOf)),
+    ...new Set([
+      ...described.styles.filter((one) => imports.includes(one)).map(packageOf),
+      ...described.helpers
+        .map((helper) => packageOf(helper.import.from))
+        .filter((name) => name !== ownPackage),
+    ]),
   ].flatMap((name) => {
     const version = listed.has(name) ? undefined : disk.packageVersion(name);
     return version === undefined ? [] : [{ name, version }];
@@ -278,7 +287,7 @@ export async function compileDescribedKit(
       base.tailwind === undefined &&
       recordOf(raw.tokens).cssVars === undefined,
     unset: described.unset,
-    source: described.source,
+    source: described.source.type === 'npm' ? described.source : source,
     components: components.length,
     open: described.components
       .filter((one) => one.open.length > 0)

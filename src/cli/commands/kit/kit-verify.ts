@@ -40,11 +40,7 @@ export async function verifyView(
   const file = await deps.verify(ctx.cwd, id, only.length > 0 ? only : undefined, progress);
   const current = namesOf(ctx.flags.current);
   try {
-    recordOrigins(
-      { kits: deps.kits, kitWriter: deps.kitWriter, files: deps.projectFiles(ctx.cwd) },
-      id,
-      { current },
-    );
+    recordOrigins(deps, id, { current });
   } catch (error) {
     // A kit that fails the schema cannot load: verify's report says why, and nothing is recorded.
     if (!(error instanceof KitvasError)) throw error;

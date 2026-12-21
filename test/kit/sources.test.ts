@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { type Kit, ORIGINAL_PATH, parseKit } from '../../src/kit/domain/contract.ts';
 import {
   componentKind,
+  helperKind,
   importTargets,
   isProjectKit,
   majorVersion,
@@ -97,6 +98,36 @@ test('a component imports a package in an npm kit and a project file in a repo k
   assert.equal(componentKind(repo, '@acme/ui'), undefined);
   assert.equal(componentKind(repo, 'react-day-picker'), undefined);
   assert.equal(componentKind(kitOf(tinyKitJson()), '@kit'), undefined);
+});
+
+test('a helper of a repo kit may import a declared package, else a project file', () => {
+  const repo = kitOf(repoKitJson());
+  assert.equal(helperKind(repo, 'react-day-picker'), 'package');
+  assert.equal(helperKind(repo, 'react-day-picker/utils'), 'package');
+  assert.equal(helperKind(repo, 'src/lib/join-names'), 'project');
+  assert.equal(helperKind(repo, '../x'), undefined);
+  const helper = (name: string, from: string) => ({
+    name,
+    import: { from, name },
+    kind: 'function',
+    description: `The ${name}.`,
+  });
+  const withHelpers = kitOf({
+    ...repoKitJson(),
+    helpers: [helper('pickDay', 'react-day-picker'), helper('joinNames', 'src/lib/join-names')],
+  });
+  assert.deepEqual(
+    importTargets(withHelpers)
+      .filter((target) => target.at.startsWith('helpers.'))
+      .map((target) => [target.label, target.kind]),
+    [
+      ['pickDay', 'package'],
+      ['joinNames', 'project'],
+    ],
+  );
+  // A component's own kind does not change.
+  assert.equal(componentKind(repo, 'react-day-picker'), undefined);
+  assert.equal(helperKind(kitOf(npmKitJson()), '@acme/ui'), 'package');
 });
 
 test('importTargets lists every import of a project kit in kit.json order', () => {

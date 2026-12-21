@@ -27,7 +27,7 @@ let folderRead: Promise<Described> | undefined;
 /** One read of the folder of ES modules for every test. */
 const readFolder = (): Promise<Described> => {
   folderRead ??= done(
-    compiler.describe(project, { type: 'repo', path: 'src/jsx-ui' }, undefined, []),
+    compiler.describe(project, { type: 'repo', path: 'src/jsx-ui' }, undefined, [], project),
   );
   return folderRead;
 };
@@ -36,7 +36,7 @@ let packageRead: Promise<Described> | undefined;
 /** One read of the package of compiled CommonJS for every test. */
 const readPackage = (): Promise<Described> => {
   packageRead ??= done(
-    compiler.describe(project, { type: 'npm', package: 'js-ui' }, undefined, []),
+    compiler.describe(project, { type: 'npm', package: 'js-ui' }, undefined, [], project),
   );
   return packageRead;
 };
@@ -73,7 +73,7 @@ test('a folder of JavaScript modules: its components, its hook, a constant skipp
 });
 
 test("a script module's function makes nothing: the checker types its values loosely", async () => {
-  const read = await createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined)({
+  const read = await createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project)({
     kind: 'repo',
     modules: ['src/jsx-ui/helpers.js'],
   });

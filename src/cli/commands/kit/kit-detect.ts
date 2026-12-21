@@ -23,8 +23,7 @@ export function detectView(deps: KitDeps, ctx: CommandContext): KitDetectView {
   };
   const outdated = (id: string): string[] => {
     try {
-      const origins = { kits: deps.kits, kitWriter: deps.kitWriter, files };
-      return outdatedComponents(origins, id).map((item) => item.name);
+      return outdatedComponents(deps, id).map((item) => item.name);
     } catch (error) {
       if (!(error instanceof KitvasError)) throw error;
       return [];

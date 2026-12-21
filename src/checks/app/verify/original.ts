@@ -84,18 +84,19 @@ const label = (frame: MeasuredFrame): string =>
   frame.state === 'rest' ? 'rest' : `${frame.state} ${frame.control + 1}`;
 const labels = (frames: MeasuredFrame[]): string => frames.map(label).join(', ');
 
-/** A path from the project folder, forward slashes, for a person to open. */
-const fromProject = (project: string, file: string): string =>
-  relative(project, file).replaceAll('\\', '/');
+/** A path from the folder kitvas runs in, forward slashes, for a person to open. */
+const fromWorkspace = (workspace: string, file: string): string =>
+  relative(workspace, file).replaceAll('\\', '/');
 
 const failure = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
 export async function originalStep(input: OriginalInput): Promise<OriginalResult> {
   const { loaded, build, dir, examples } = input;
-  const { kit, project } = loaded;
+  const { kit, project, workspace } = loaded;
   const empty: OriginalResult = { ...SKIPPED, originals: [], drawn: [] };
-  if (kit.source.type !== 'code' || !build.built || project === undefined) return empty;
+  if (kit.source.type !== 'code' || !build.built) return empty;
+  if (project === undefined || workspace === undefined) return empty;
   const source = kit.source;
 
   const record = parseReference(input.fs.readText(join(loaded.dir, REFERENCE_FILE)));
@@ -370,8 +371,8 @@ export async function originalStep(input: OriginalInput): Promise<OriginalResult
                 size: score.size,
                 colour: score.colour,
                 structure: score.structure,
-                copy: fromProject(project, shot('copy')),
-                original: fromProject(project, shot('original')),
+                copy: fromWorkspace(workspace, shot('copy')),
+                original: fromWorkspace(workspace, shot('original')),
               },
             });
           }

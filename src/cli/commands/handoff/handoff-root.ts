@@ -8,10 +8,9 @@ import {
   type NewFolder,
   putAside,
   readNewFolder,
-  samePath,
 } from '../../../handoff/index.ts';
 import type { ProjectSetup } from '../../../kit/index.ts';
-import { handoffAsideDir, KitvasError, type Translate } from '../../../shared/index.ts';
+import { handoffAsideDir, KitvasError, sameFolder, type Translate } from '../../../shared/index.ts';
 import type { CommandContext } from '../../registry.ts';
 
 export type NewView = { view: 'new'; root: string } & NewFolder;
@@ -40,7 +39,7 @@ export function rootOf(ctx: CommandContext): string | undefined {
   if (raw === undefined) return undefined;
   if (raw.trim() === '') throw new KitvasError('HANDOFF_INVALID', { at: 'root', reason: 'empty' });
   const root = resolve(ctx.cwd, raw);
-  if (samePath(root, parse(root).root) || samePath(root, resolve(ctx.home))) {
+  if (sameFolder(root, parse(root).root) || sameFolder(root, resolve(ctx.home))) {
     throw new KitvasError('HANDOFF_OUTSIDE', { path: raw });
   }
   return root;

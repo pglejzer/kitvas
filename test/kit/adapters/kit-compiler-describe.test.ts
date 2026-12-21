@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createKitCompiler } from '../../../src/kit/adapters/kit-compiler.ts';
@@ -20,6 +20,7 @@ test('an installed package is described from its types, end to end', async () =>
     { type: 'npm', package: 'fixture-ui' },
     undefined,
     [],
+    project,
   );
   assert.ok(described);
   assert.equal(described.source.type, 'npm');
@@ -85,11 +86,13 @@ function themed(): string {
 }
 
 test('a sheet in a subfolder of a package takes the theme sheet of a neighbour', async () => {
+  const root = themed();
   const described = await createKitCompiler().describe(
-    themed(),
+    root,
     { type: 'npm', package: 'demo-core' },
     undefined,
     ['demo-theme'],
+    root,
   );
   assert.ok(described);
   assert.deepEqual(described.styles, ['demo-theme/theme.css']);
@@ -97,17 +100,19 @@ test('a sheet in a subfolder of a package takes the theme sheet of a neighbour',
 });
 
 test('a sheet in a subfolder of a package counts its names unset with no neighbour', async () => {
+  const root = themed();
   const described = await createKitCompiler().describe(
-    themed(),
+    root,
     { type: 'npm', package: 'demo-core' },
     undefined,
     [],
+    root,
   );
   assert.ok(described);
   assert.equal(described.unset, 2);
 });
 
-test('a folder of modules with no types describes a component in a subfolder', async () => {
+test('a folder of modules is described from outside the workspace, with nothing written there', async () => {
   const root = tempDir('kitvas-describe-deep-');
   write(
     root,
@@ -119,10 +124,13 @@ test('a folder of modules with no types describes a component in a subfolder', a
     { type: 'repo', path: 'src/tiles' },
     undefined,
     [],
+    tempDir('kitvas-describe-work-'),
   );
   assert.ok(described);
+  // A component in a subfolder, with no types.
   assert.deepEqual(
     described.components.map((one) => one.name),
     ['Tile'],
   );
+  assert.deepEqual(readdirSync(root), ['src']);
 });

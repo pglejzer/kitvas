@@ -226,7 +226,7 @@ function rootOf(source: Node, path: string, k: Kinds): RootFacts | undefined {
 }
 
 export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoot {
-  return async (project) => {
+  return async (project, workspace) => {
     const home = realpathSync.native(project);
     const disk = createProjectFiles(home);
     const decoder = new TextDecoder();
@@ -241,7 +241,7 @@ export function createRootReader({ roots }: { roots: string[] }): ReadProjectRoo
 
     const ts = await loadDep<SyncApi>('typescript/unstable/sync', roots);
     const { SyntaxKind } = await loadDep<{ SyntaxKind: Kinds }>('typescript/unstable/ast', roots);
-    const dir = join(typesDir(home), 'root');
+    const dir = join(typesDir(realpathSync.native(workspace)), 'root');
     mkdirSync(dir, { recursive: true });
     const configFile = join(dir, 'tsconfig.json');
     const absolute = (path: string): string => slashes(join(home, path));

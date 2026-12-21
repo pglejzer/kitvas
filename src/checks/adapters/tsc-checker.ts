@@ -5,7 +5,11 @@ import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import {
   ASSETS,
+  type DeclaredResolve,
   KitvasError,
+  nodeModulesFrom,
+  type ProjectResolve,
+  pathInside,
   reactTypesDir,
   readProjectResolve,
   resolveDep,
@@ -47,6 +51,23 @@ function run(args: string[], cwd: string): Promise<{ code: number | null; output
   });
 }
 
+/**
+ * How the project finds its files. For a check in a folder outside the project, whose own search
+ * never meets the project's node_modules, its installed packages are a last place `*` leads to.
+ */
+function projectOf(
+  home: string,
+  cwd: string,
+  resolve: DeclaredResolve | undefined,
+): ProjectResolve {
+  const found = readProjectResolve(home, resolve);
+  if (pathInside(home, cwd) !== undefined) return found;
+  const packages = nodeModulesFrom(home)
+    .map(slashes)
+    .flatMap((dir) => [`${dir}/*`, `${dir}/@types/*`]);
+  return { ...found, paths: { ...found.paths, '*': [...(found.paths['*'] ?? []), ...packages] } };
+}
+
 export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {
   return {
     async check({ workingDir, entry, kitEntry, project, resolve }) {
@@ -63,7 +84,7 @@ export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {
         reactTypes: slashes(real(reactTypesDir(roots, home))),
         assets: slashes(real(ASSETS)),
         // A built-in kit has no project, so nothing of one is merged.
-        project: home === undefined ? undefined : readProjectResolve(home, resolve),
+        project: home === undefined ? undefined : projectOf(home, cwd, resolve),
       });
       writeFileSync(config, `${JSON.stringify(settings, null, 2)}\n`);
 

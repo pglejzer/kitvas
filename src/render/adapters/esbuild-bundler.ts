@@ -11,6 +11,7 @@ import {
   loadDep,
   type ProjectResolve,
   packageDirFrom,
+  pathInside,
   readProjectResolve,
   readPublicEnv,
   resolveDep,
@@ -19,6 +20,7 @@ import type { BuildError } from '../domain/report.ts';
 import type { BundleInput, BundleOutput, Bundler } from '../ports/bundler.ts';
 import { exportedNames, exportsProbe, probeEntries } from './exports-probe.ts';
 import { missingPackagePlugin, missingPackages } from './missing-package.ts';
+import { projectPackagesPlugin } from './project-packages.ts';
 import { realPath } from './real-path.ts';
 import type { ScssCompile, ScssLookup } from './sass-pipeline.ts';
 import { SCSS_PLUGIN, scssLookup, scssPlugin } from './scss-plugin.ts';
@@ -172,6 +174,8 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
       found,
       join(workingDir, 'build', 'json', 'tsconfig.esbuild.json'),
     );
+    const elsewhere =
+      project !== undefined && pathInside(realPath(project), realPath(workingDir)) === undefined;
     const bundle = (missing: readonly string[]) =>
       build({
         ...(tsconfig === undefined ? {} : { tsconfig }),
@@ -200,6 +204,7 @@ export function createEsbuildBundler({ roots, jsxRuntime, scss }: EsbuildBundler
         plugins: [
           ...plugins,
           ...(sass ? [scssPlugin({ compile: sass, lookup, workingDir })] : []),
+          ...(elsewhere ? [projectPackagesPlugin(project)] : []),
           ...(missing.length > 0 ? [missingPackagePlugin(missing)] : []),
         ],
         define: defineFor(project),

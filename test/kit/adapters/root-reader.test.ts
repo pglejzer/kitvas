@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, rmSync } from 'node:fs';
+import { cpSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createRootReader } from '../../../src/kit/adapters/root-reader.ts';
@@ -10,7 +10,9 @@ import { writeText } from '../helpers/project-kit.ts';
 
 const FIXTURES = join(PLUGIN_ROOT, 'test', 'fixtures', 'compile', 'react');
 
-const read = createRootReader({ roots: [PLUGIN_ROOT] });
+const reader = createRootReader({ roots: [PLUGIN_ROOT] });
+/** A project that holds the workspace too. */
+const read = (project: string) => reader(project, project);
 
 /** A copy of the fixture app; `layout` lays the root layout over it, `main` keeps its `createRoot` file. */
 function app({ layout = false, main = true }: { layout?: boolean; main?: boolean } = {}): string {
@@ -32,6 +34,14 @@ test('the createRoot file gives its provider, its props as written and its style
     elements: [{ name: 'PaintProvider', from: 'shapes-ui', props: [PALETTE, MODE] }],
     styles: STYLES,
   });
+});
+
+test('a project outside the workspace is read the same, and nothing is written into it', async () => {
+  const project = app();
+  const before = readdirSync(project);
+  const facts = await reader(project, tempDir('kitvas-root-work-'));
+  assert.deepEqual([facts?.file, facts?.styles], ['src/main.tsx', STYLES]);
+  assert.deepEqual(readdirSync(project), before);
 });
 
 test('a layout whose default export renders <html> is a root too, read the same way', async () => {

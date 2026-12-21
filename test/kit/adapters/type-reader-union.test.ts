@@ -59,7 +59,7 @@ writeFileSync(
 
 let read: Promise<ReadTypes> | undefined;
 const readUnions = (): Promise<ReadTypes> => {
-  read ??= createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined)({
+  read ??= createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project)({
     kind: 'npm',
     modules: ['union-ui'],
   });

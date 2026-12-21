@@ -276,6 +276,44 @@ const TONE_DRAFT = [
   '',
 ].join('\n');
 
+test('a draft beside the project of its kit has the types of the packages installed there', async () => {
+  const write = (dir: string, relPath: string, text: string): string => {
+    const file = join(dir, ...relPath.split('/'));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+    return file;
+  };
+  const project = tempDir('kitvas-types-');
+  const packages = 'node_modules';
+  write(project, `${packages}/demo-dates/package.json`, '{ "types": "a.d.ts" }');
+  write(project, `${packages}/demo-dates/a.d.ts`, 'export declare const day: number;\n');
+  write(project, `${packages}/@types/demo-plain/index.d.ts`, 'export declare const gap: number;\n');
+  const kitEntry = write(project, 'src/kit.ts', 'export const kit = 1;\n');
+  const workingDir = tempDir('kitvas-types-work-');
+  const entry = write(
+    workingDir,
+    'src/tsx/index.tsx',
+    [
+      "import { day } from 'demo-dates';",
+      "import { gap } from 'demo-plain';",
+      '',
+      'export const first: string = day;',
+      'export const second: string = gap;',
+      '',
+    ].join('\n'),
+  );
+  const checker = createTscChecker({ roots: [PLUGIN_ROOT] });
+  const messages = await checker.check({ workingDir, entry, kitEntry, project });
+  // Both packages are found and typed: a number is no string, and no import is missing.
+  assert.deepEqual(
+    messages.map((message) => [message.line, message.code]),
+    [
+      [4, 'TS2322'],
+      [5, 'TS2322'],
+    ],
+  );
+});
+
 test("a project's base folder, its kit's declared names and its type files hold in the check", async () => {
   const project = tempDir('kitvas-types-');
   const write = (relPath: string, text: string): void => {

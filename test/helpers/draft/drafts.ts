@@ -5,11 +5,11 @@ import { tempDir } from '../tmp.ts';
 
 /** The kit reference of the `tiny` fixture kit. The hash is not checked by the drafts module. */
 export const TINY = { id: 'tiny', version: '1.0.0', hash: 'a'.repeat(64) };
-/** A project with nothing in it: no file and no package. */
-export const NO_FILES: TailwindFiles = {
+/** Folders with nothing in them: no file and no package. */
+export const NO_FILES: TailwindFiles = () => ({
   readBytes: () => undefined,
   packageVersion: () => undefined,
-};
+});
 export const NOW = new Date('2026-11-22T10:00:00.000Z');
 
 export function tempDrafts(): { store: DraftStore; root: string } {

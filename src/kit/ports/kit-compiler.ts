@@ -21,12 +21,14 @@ export interface KitCompiler {
   /**
    * Describes the components of an installed package or of a folder of the project from their
    * types; undefined when no front end reads the source. `neighbours`: the names of the installed
-   * packages that may give an `npm` source the style sheet its own sheets lack.
+   * packages that may give an `npm` source the style sheet its own sheets lack. `workspace`: the
+   * folder that takes the reader's files, `project` itself or another; `project` is only read.
    */
   describe(
     project: string,
     source: { type: 'npm'; package: string } | { type: 'repo'; path: string },
     resolve: DeclaredResolve | undefined,
     neighbours: string[],
+    workspace: string,
   ): Promise<Described | undefined>;
 }

@@ -339,13 +339,16 @@ test('a Tailwind kit says so and names the theme variables its tokens map onto',
   assert.deepEqual(built.classes, ['colors.primary', '--spacing']);
 });
 
-test('the catalog build is read through the project files, and the installed version too', () => {
+test('the catalog build is read from the workspace, the installed version from the project of the kit', () => {
   const { store } = shopDraft();
-  const loaded = { ...loadKit(kits, 'tiny'), project: join('/', 'proj') };
+  const project = join('/', 'ds');
+  const workspace = join('/', 'work');
+  const loaded = { ...loadKit(kits, 'tiny'), project, workspace };
   const asked: string[] = [];
-  const files = {
+  const files = (folder: string) => ({
     readBytes: (file: string) => {
       asked.push(file);
+      if (folder !== workspace) return undefined;
       return new TextEncoder().encode(
         JSON.stringify({
           schemaVersion: 2,
@@ -355,14 +358,17 @@ test('the catalog build is read through the project files, and the installed ver
       );
     },
     packageVersion: () => '3.4.1',
-  };
+  });
   assert.deepEqual(tailwindFacts(files, store, 'shop', 'v1', loaded), {
     version: 4,
     prefix: 'tw:',
   });
   assert.deepEqual(asked, ['.kitvas/cache/catalog/tiny/build/json/tailwind.json']);
   // The catalog says nothing: the installed package does.
-  const bare = { readBytes: () => undefined, packageVersion: () => '3.4.1' };
+  const bare = (folder: string) => ({
+    readBytes: () => undefined,
+    packageVersion: () => (folder === project ? '3.4.1' : '4.3.5'),
+  });
   assert.deepEqual(tailwindFacts(bare, store, 'shop', 'v1', loaded), { version: 3, prefix: '' });
 });
 

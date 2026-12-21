@@ -18,8 +18,8 @@ export function blockingFailures(text: string | undefined, hash: string): Verify
 
 /** Throws KIT_VERIFY_FAILED for a project kit whose verify.json says a blocking step failed. */
 export function refuseFailedKit(read: (path: string) => string | undefined, kit: LoadedKit): void {
-  if (kit.project === undefined) return;
-  const text = read(join(catalogDir(kit.project, kit.kit.id), VERIFY_FILE));
+  if (kit.workspace === undefined) return;
+  const text = read(join(catalogDir(kit.workspace, kit.kit.id), VERIFY_FILE));
   const failed = blockingFailures(text, kit.hash);
   if (failed.length > 0) {
     throw new KitvasError('KIT_VERIFY_FAILED', {

@@ -36,7 +36,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0027](0027-page-access.md) | Pages open only from a one-time link | 2026-11-22 | accepted, changed in part by ADR 0146 |
 | [0028](0028-inbox-take-is-a-write.md) | Taking notes from the inbox is a POST | 2026-11-22 | accepted |
 | [0029](0029-kit-catalog.md) | Rendered examples on the kit page | 2026-11-23 | accepted |
-| [0030](0030-project-kits.md) | Project kits and the `npm` and `repo` sources | 2026-11-23 | accepted, changed in part by ADR 0094 |
+| [0030](0030-project-kits.md) | Project kits and the `npm` and `repo` sources | 2026-11-23 | accepted, changed in part by ADR 0162 |
 | [0031](0031-agent-written-kits-verified.md) | Agent-written kits, verified by kitvas | 2026-11-23 | accepted |
 | [0032](0032-packages-and-react-from-project.md) | Packages and React from the project | 2026-11-23 | accepted, changed in part by ADR 0092 |
 | [0033](0033-component-styles-in-the-bundle.md) | Component styles in the bundle | 2026-11-23 | accepted, changed in part by ADR 0092 |
@@ -166,3 +166,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0159](0159-the-trial-reads-what-react-and-html-do-never-a-name.md) | The trial reads what React and HTML do, never a name | 2026-12-20 | accepted |
 | [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted |
 | [0161](0161-a-compiled-example-may-hold-hook-lines-open-itself-and-render-on-the-server.md) | A compiled example may hold hook lines, open itself at mount, render on the server, and the page gives back `findDOMNode` | 2026-12-21 | accepted |
+| [0162](0162-a-kit-may-be-made-from-a-project-outside-the-working-folder.md) | A kit may be made from a project outside the folder kitvas runs in | 2026-12-21 | accepted |

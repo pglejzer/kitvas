@@ -7,5 +7,11 @@ import type { RootFacts } from '../domain/described/root-facts.ts';
 
 export type { RootElement, RootFacts, RootValue } from '../domain/described/root-facts.ts';
 
-/** The first root file of the project by path, read; undefined when it has none. */
-export type ReadProjectRoot = (project: string) => Promise<RootFacts | undefined>;
+/**
+ * The first root file of the project by path, read; undefined when it has none. The reader's own
+ * files go into `workspace`.
+ */
+export type ReadProjectRoot = (
+  project: string,
+  workspace: string,
+) => Promise<RootFacts | undefined>;

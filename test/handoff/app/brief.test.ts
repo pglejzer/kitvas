@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { createDraft, pickSketch } from '../../../src/drafts/index.ts';
 import { handoffDecisions, writeBrief } from '../../../src/handoff/app/code/brief.ts';
@@ -116,27 +116,40 @@ test('a token the project added is listed apart, to create, and a draft with non
 });
 
 test('the brief points at the person own component', () => {
-  const projectOf = (source: Record<string, unknown>, origin: unknown): unknown => {
-    const kits = withKit((json) => {
-      json.source = source;
-      json.runtime = { entry: 'generated/kit.ts', styles: { files: [] } };
-      // The tiny kit's icon component is not among the components below.
-      json.icons = undefined;
-      json.components = [
-        {
-          name: 'Button',
-          category: 'action',
-          description: 'Starts an action.',
-          import: { from: 'components/Button', name: 'Button' },
-          props: [{ name: 'children', type: 'node', required: true }],
-          ...(origin === undefined ? {} : { project: origin }),
-        },
-      ];
-    });
+  const workspace = resolve('/work');
+  /** `project` is what the kit is made from, `to` the project of `--root`. */
+  const projectOf = (
+    source: Record<string, unknown>,
+    origin: unknown,
+    { project = workspace, to }: { project?: string; to?: string } = {},
+  ): unknown => {
+    const kits = withKit(
+      (json) => {
+        json.source = source;
+        json.runtime = { entry: 'generated/kit.ts', styles: { files: [] } };
+        // The tiny kit's icon component is not among the components below.
+        json.icons = undefined;
+        json.components = [
+          {
+            name: 'Button',
+            category: 'action',
+            description: 'Starts an action.',
+            import: {
+              from: source.type === 'repo' ? 'src/ui/Button' : 'components/Button',
+              name: 'Button',
+            },
+            props: [{ name: 'children', type: 'node', required: true }],
+            ...(origin === undefined ? {} : { project: origin }),
+          },
+        ];
+      },
+      { folders: { project, workspace } },
+    );
     const { brief } = writeBrief(depsFor(screen({}), kits), {
       slug: 'shop',
       write: { to: 'src/app', scope: 'new', files: [] },
       base: '',
+      ...(to === undefined ? {} : { root: { path: to, here: workspace } }),
     });
     return brief.components.find((item) => item.name === 'Button')?.project;
   };
@@ -149,6 +162,17 @@ test('the brief points at the person own component', () => {
   assert.equal(projectOf(code, { package: '@acme/ui', name: 'Button' }), '@acme/ui#Button');
   assert.equal(projectOf(code, undefined), null);
   assert.equal(projectOf({ type: 'images' }, undefined), null);
+
+  // The kit's own module is one only in the project the kit is made from.
+  const project = resolve('/ds');
+  const vue = { files: ['src/app/button.vue'] };
+  const outside = { ...code, root: '../ds' };
+  assert.equal(projectOf(outside, vue, { project }), null);
+  assert.equal(projectOf(outside, vue, { project, to: resolve('/shop') }), null);
+  assert.equal(projectOf(outside, vue, { project, to: project }), 'src/app/button.vue');
+  const repo = { type: 'repo', path: 'src/ui' };
+  assert.equal(projectOf(repo, undefined), 'src/ui/Button#Button');
+  assert.equal(projectOf(repo, undefined, { to: resolve('/shop') }), null);
 });
 
 test('a component that is a project addition says so', () => {

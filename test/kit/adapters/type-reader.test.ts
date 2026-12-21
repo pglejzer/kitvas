@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { ExportFacts, PropFacts, ReadTypes, TypeFacts } from '../../../src/compile/index.ts';
@@ -9,7 +9,9 @@ import { tempDir } from '../../helpers/tmp.ts';
 
 const FIXTURES = join(PLUGIN_ROOT, 'test', 'fixtures', 'compile', 'react');
 
-const reader = createTypeReader({ roots: [PLUGIN_ROOT] });
+/** A reader of a project that holds the workspace too, unless the test names another folder. */
+const reader = (project: string, resolve: undefined, workspace = project) =>
+  createTypeReader({ roots: [PLUGIN_ROOT] })(project, resolve, workspace);
 
 /** A project with `fixture-ui` installed. */
 const npmProject = tempDir('kitvas-types-');
@@ -151,6 +153,21 @@ test("a project's modules are read by their project paths, each value once", asy
   const button = exported(read, 'Button');
   assert.equal(button.component, true);
   assert.equal(prop(button, 'label').optional, false);
+});
+
+test('a project outside the workspace is read the same, and nothing is written into it', async () => {
+  const project = tempDir('kitvas-types-');
+  cpSync(join(FIXTURES, 'repo-ui'), project, { recursive: true });
+  const before = readdirSync(project);
+  const workspace = tempDir('kitvas-types-work-');
+  const read = await reader(
+    project,
+    undefined,
+    workspace,
+  )({ kind: 'repo', modules: ['src/ui/button.tsx'] });
+  assert.equal(prop(exported(read, 'Button'), 'label').optional, false);
+  assert.deepEqual(readdirSync(project), before);
+  assert.deepEqual(readdirSync(workspace), ['.kitvas']);
 });
 
 /**

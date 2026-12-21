@@ -20,6 +20,10 @@ export function packageOf(specifier: string): string {
     .join('/');
 }
 
+/** The folder of a source as a person reads it: from the folder kitvas runs in, or absolute. */
+export const sourceFolder = (source: { root?: string | undefined; path: string }): string =>
+  source.root === undefined ? source.path : `${source.root}/${source.path}`;
+
 /** The two packages a build supplies from kitvas's own copies when the project has none. */
 export const REACT_PACKAGES: readonly string[] = ['react', 'react-dom'];
 
@@ -137,6 +141,14 @@ export function componentKind(kit: Kit, from: string): TargetKind | undefined {
   }
 }
 
+/**
+ * What a helper's `import.from` names: what a component's would, else a package the kit declares
+ * (a repo kit's helper may come from a package its components draw).
+ */
+export function helperKind(kit: Kit, from: string): TargetKind | undefined {
+  return componentKind(kit, from) ?? moduleKind(kit, from);
+}
+
 export type ImportTarget = {
   /** Where in kit.json: `components.Button.import.from`, `runtime.styles.imports.0`. */
   at: string;
@@ -166,17 +178,22 @@ function providerSets(provider: Provider, at: string): PropSet[] {
  */
 export function importTargets(kit: Kit): ImportTarget[] {
   if (!isProjectKit(kit)) return [];
-  const named = (group: string, name: string, from: string): ImportTarget => ({
+  const named = (
+    group: string,
+    name: string,
+    from: string,
+    kindOf: typeof componentKind,
+  ): ImportTarget => ({
     at: `${group}.${name}.import.from`,
     label: name,
     from,
-    kind: componentKind(kit, from),
+    kind: kindOf(kit, from),
   });
   const targets = [
     ...kit.components.map((component) =>
-      named('components', component.name, component.import.from),
+      named('components', component.name, component.import.from, componentKind),
     ),
-    ...kit.helpers.map((helper) => named('helpers', helper.name, helper.import.from)),
+    ...kit.helpers.map((helper) => named('helpers', helper.name, helper.import.from, helperKind)),
   ];
   for (const [index, provider] of kit.runtime.providers.entries()) {
     const at = `runtime.providers.${index}`;
@@ -276,9 +293,10 @@ function codeKitIssues(kit: Kit): KitIssue[] {
   const isCode = kit.source.type === 'code';
   if (kit.source.type === 'code') {
     // A folder, or an installed package with its version: exactly one of the two.
-    const { path, package: name, version } = kit.source;
+    const { root, path, package: name, version } = kit.source;
     const folder = path !== undefined && name === undefined && version === undefined;
-    const installed = path === undefined && name !== undefined && version !== undefined;
+    const installed =
+      path === undefined && root === undefined && name !== undefined && version !== undefined;
     if (!folder && !installed) {
       issues.push({ path: 'source', key: 'kitIssue.codeSourceOneOf', params: {} });
     }

@@ -2,7 +2,7 @@
 
 import { join, relative } from 'node:path';
 import { KitvasError } from '../../shared/index.ts';
-import { type Kit, KitSchema, type KitSource, PROJECT_PATH } from '../domain/contract.ts';
+import { type Kit, KitSchema, type KitSource } from '../domain/contract.ts';
 import { GENERATED_ENTRY, generatedEntry } from '../domain/generated-entry.ts';
 import {
   isPackageSpecifier,
@@ -24,6 +24,7 @@ import {
 } from './compile-kit.ts';
 import { EMPTY_TOKENS, type NewBase, packageBase, withBase } from './new-base.ts';
 import {
+  checkFolder,
   copyImages,
   type ImagePlan,
   resolveWrittenSource,
@@ -34,6 +35,7 @@ export type NewKitDeps = {
   /** Both layers: an id taken by a built-in or a project kit is refused. */
   kits: KitStore;
   kitWriter: KitWriter;
+  /** The project the source lies in (`sourcePlace`). */
   files: ProjectSetup;
   /** The project's kit folder, `<project>/.kitvas/kits`. */
   kitsDir: string;
@@ -83,24 +85,17 @@ function installedPackage(
   return { name, version };
 }
 
-function resolveSource(files: ProjectSetup, from: ProjectFlag): ProjectSource {
+function resolveSource(
+  files: ProjectSetup,
+  from: ProjectFlag,
+  root: string | undefined,
+): ProjectSource {
   if (from.type === 'npm') {
     const { name, version } = installedPackage(files, from.value);
     return { type: 'npm', package: name, version };
   }
-  const path = from.value;
-  if (!PROJECT_PATH.test(path)) {
-    throw new KitvasError('KIT_SOURCE_INVALID', {
-      detail: `"${path}" is not a folder of the project (a path from its root, without "..")`,
-    });
-  }
-  if (!files.exists(path)) {
-    throw new KitvasError('KIT_SOURCE_INVALID', { detail: `"${path}" does not exist` });
-  }
-  if (!files.realInside(path)) {
-    throw new KitvasError('KIT_SOURCE_INVALID', { detail: `"${path}" leads outside the project` });
-  }
-  return { type: 'repo', path };
+  checkFolder(files, from.value);
+  return { type: 'repo', ...(root === undefined ? {} : { root }), path: from.value };
 }
 
 /**
@@ -187,16 +182,18 @@ function writeSkeleton(
  * generated/kit.ts. Refuses an id that is taken (KIT_EXISTS), a package that is not installed
  * (KIT_PACKAGE_MISSING) and a folder that does not exist or leads outside the project, or a source
  * styled with Tailwind 2 or older (KIT_SOURCE_INVALID). What it writes is not validated: it is a skeleton.
+ * A folder is a path of the project of `deps.files`, whose `root` the kit keeps when it is not the
+ * folder kitvas runs in.
  */
-export function newKit(deps: NewKitDeps, id: string, from: SourceFlag): NewKit {
+export function newKit(deps: NewKitDeps, id: string, from: SourceFlag, root?: string): NewKit {
   refuseId(deps, id);
   let source: ProjectSource;
   let images: ImagePlan | undefined;
   if (from.type === 'npm' || from.type === 'repo') {
-    source = resolveSource(deps.files, { ...from, type: from.type });
+    source = resolveSource(deps.files, { ...from, type: from.type }, root);
     refuseOldTailwind(deps.files, source);
   } else {
-    ({ source, images } = resolveWrittenSource(deps.files, from));
+    ({ source, images } = resolveWrittenSource(deps.files, from, root));
   }
 
   writeSkeleton(deps, skeleton(id, source, deps.files), images);
@@ -238,8 +235,7 @@ export async function newCompiledKit(
       drawn === undefined
         ? Promise.resolve(compiled)
         : deps.compiler.compile(project, pkg, values, drawn),
-    describe: (project, source, resolve, neighbours) =>
-      deps.compiler.describe(project, source, resolve, neighbours),
+    describe: (...asked) => deps.compiler.describe(...asked),
   };
   const { kits, kitWriter, reference, files } = deps;
   const report = await compileKit(

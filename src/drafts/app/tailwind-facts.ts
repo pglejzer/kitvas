@@ -13,8 +13,8 @@ import type { DraftStore } from '../ports/draft-store.ts';
 
 export type TailwindFacts = { version: 3 | 4; prefix: string };
 
-/** What the facts read of the project: a file's bytes and an installed package's version. */
-export type TailwindFiles = Pick<ProjectSetup, 'readBytes' | 'packageVersion'>;
+/** What the facts read of a folder: a file's bytes and an installed package's version. */
+export type TailwindFiles = (folder: string) => Pick<ProjectSetup, 'readBytes' | 'packageVersion'>;
 
 /** The major of an installed `tailwindcss` (`3.4.17` gives 3); 4 when it says nothing. */
 export const majorOf = (installed: string | undefined): 3 | 4 =>
@@ -35,7 +35,10 @@ export function pickTailwindFacts(input: {
     : { version: theme.version, prefix: theme.prefix };
 }
 
-/** The facts for one draft version of a Tailwind kit, the project read through `files`. */
+/**
+ * The facts for one draft version of a Tailwind kit: its catalog build from the workspace, the
+ * installed Tailwind from the project the kit is made from.
+ */
 export function tailwindFacts(
   files: TailwindFiles,
   store: DraftStore,
@@ -43,19 +46,23 @@ export function tailwindFacts(
   base: string,
   kit: LoadedKit,
 ): TailwindFacts {
-  // The catalog folder is `.kitvas/cache/catalog/<id>`: a project path.
-  const catalog =
-    kit.project === undefined
-      ? undefined
-      : relative(kit.project, catalogDir(kit.project, kit.kit.id)).replaceAll('\\', '/');
-  const bytes = (file: string): string | undefined => {
-    const read = files.readBytes(file);
-    return read === undefined ? undefined : new TextDecoder().decode(read);
+  const { project, workspace } = kit;
+  const fromCatalog = (folder: string): TailwindFile | undefined => {
+    const disk = files(folder);
+    const bytes = (file: string): string | undefined => {
+      const read = disk.readBytes(file);
+      return read === undefined ? undefined : new TextDecoder().decode(read);
+    };
+    // The catalog folder is `.kitvas/cache/catalog/<id>`: a path of the workspace.
+    return readTailwindFile(
+      bytes,
+      relative(folder, catalogDir(folder, kit.kit.id)).replaceAll('\\', '/'),
+    );
   };
   return pickTailwindFacts({
     version: readTailwindFile((file) => store.readText(slug, file), base),
-    catalog: catalog === undefined ? undefined : readTailwindFile(bytes, catalog),
-    installed: files.packageVersion('tailwindcss'),
+    catalog: workspace === undefined ? undefined : fromCatalog(workspace),
+    installed: project === undefined ? undefined : files(project).packageVersion('tailwindcss'),
   });
 }
 

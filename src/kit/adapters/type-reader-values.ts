@@ -286,11 +286,16 @@ function argumentOf(reading: Reading, name: string, type: TsType): Push['argumen
   return texts.length === 0 ? undefined : texts.map(([member]) => member.name);
 }
 
-/** The functions of an object that add an item, in declaration order; none of a lib's or React's type. */
+/**
+ * The functions of an object that add an item, in declaration order; none of a lib's or React's
+ * type, and none of a text, number or flag, whose type has no declaration but whose members are
+ * the lib's (`"^\\d+$".concat`).
+ */
 export function memberCalls(reading: Reading, raw: TsType): Call[] {
   const { checker } = reading;
   const type = checker.getNonNullableType(raw) ?? raw;
   if (declaredUnder(type, reading.libDir) || declaredUnder(type, reading.reactDir)) return [];
+  if (['string', 'number', 'boolean'].includes(kindOf(reading, type))) return [];
   return typed(checker, checker.getPropertiesOfType(type)).flatMap(([member, own]) => {
     const argument = argumentOf(reading, member.name, own);
     return argument === undefined ? [] : [{ path: [member.name], argument }];

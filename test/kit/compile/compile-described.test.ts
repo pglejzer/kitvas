@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import type {
   Described,
@@ -16,7 +17,8 @@ import type { KitCompiler } from '../../../src/kit/ports/kit-compiler.ts';
 import type { ReadProjectRoot, RootFacts } from '../../../src/kit/ports/project-root.ts';
 import type { ExportsInput } from '../../../src/render/ports/bundler.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
-import { type Json, writeText } from '../helpers/project-kit.ts';
+import { tempDir } from '../../helpers/tmp.ts';
+import { type Json, writeProjectKit, writeText } from '../helpers/project-kit.ts';
 import {
   asJson,
   compileDeps,
@@ -161,7 +163,11 @@ const npmProject = (
     }),
   );
 
-type RawRuntime = { providers: unknown; styles: { imports: unknown; tailwind?: unknown } };
+type RawRuntime = {
+  packages: unknown;
+  providers: unknown;
+  styles: { imports: unknown; tailwind?: unknown };
+};
 
 /** The runtime of the kit's kit.json, as written. */
 const runtimeOf = (project: string): RawRuntime =>
@@ -610,6 +616,65 @@ test('a repo kit is described from its folder', async () => {
     readKit(project).components.map((one) => one.name),
     ['Button', 'Badge'],
   );
+});
+
+test('a repo kit of another project is read there, with the workspace for what is written', async () => {
+  const outside = tempDir('kitvas-described-');
+  const work = packageProject();
+  const root = relative(work, outside).replaceAll('\\', '/');
+  const source = { type: 'repo', root, path: 'src/ds' };
+  writeProjectKit(work, packageKitJson({ source, components: [] }), { 'json/tokens.json': '{}\n' });
+  const asked: unknown[] = [];
+  const compiler: KitCompiler = {
+    ...fakeCompiler(),
+    describe(project, read, _resolve, _neighbours, workspace) {
+      asked.push([project, read, workspace]);
+      return Promise.resolve(repoDescribed());
+    },
+  };
+  const rootOf: ReadProjectRoot = (project, workspace) => {
+    asked.push([project, workspace]);
+    return Promise.resolve(undefined);
+  };
+  const report = await reportOf(deps(work, compiler, exporting([]), rootOf), KIT_ID, undefined);
+  assert.deepEqual(asked, [
+    [outside, { type: 'repo', path: 'src/ds' }, work],
+    [outside, work],
+  ]);
+  assert.deepEqual(report?.source, source);
+  assert.deepEqual(readdirSync(outside), []);
+});
+
+test('a repo kit lists once the installed package of its helpers, and the entry names it bare', async () => {
+  const project = repoProject({});
+  writeText(
+    join(project, 'node_modules', 'fixture-toast', 'package.json'),
+    JSON.stringify({ name: 'fixture-toast', version: '3.2.1' }),
+  );
+  const helper = (name: string, from: string): Described['helpers'][number] => ({
+    name,
+    import: { from, name },
+    kind: 'function',
+    description: `The ${name}.`,
+  });
+  const helpers = [
+    helper('toast', 'fixture-toast'),
+    helper('toastError', 'fixture-toast/extra'),
+    helper('joinNames', 'src/lib/join-names'),
+  ];
+  await reportOf(
+    deps(project, describing(described({ ...repoDescribed(), helpers })), exporting([])),
+    KIT_ID,
+    undefined,
+  );
+  assert.deepEqual(runtimeOf(project).packages, [
+    { name: 'react', version: '19.3.1' },
+    { name: 'fixture-toast', version: '3.2.1' },
+  ]);
+  const entry = kitText(project, 'generated/kit.ts');
+  assert.ok(entry.includes('export { toast } from "fixture-toast";'), entry);
+  assert.ok(entry.includes('export { toastError } from "fixture-toast/extra";'), entry);
+  assert.ok(entry.includes('"../../../../src/lib/join-names"'), entry);
 });
 
 test('a code kit is no described kit: undefined, and the source is not read', async () => {

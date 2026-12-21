@@ -9,6 +9,7 @@ import type { KitStore, ProjectSetup } from '../../../src/kit/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import {
   GOOD_LAYOUT,
+  NO_FILES,
   NOW,
   TINY,
   tempDrafts,
@@ -154,6 +155,7 @@ export function depsFor(
     drafts: store,
     kits,
     files: fakeProject(paths),
+    projectFiles: NO_FILES,
     decisions: () => DECISIONS,
     rules: RULES,
     target: () => TARGET,
@@ -168,10 +170,17 @@ export const tiny = (): KitStore => createFolderKitStore(FIXTURE_KITS);
 
 type KitJson = Record<string, unknown>;
 
-/** The tiny kit with its kit.json changed and extra JSON files and additions on top. */
+/**
+ * The tiny kit with its kit.json changed and extra JSON files and additions on top; `folders` makes
+ * it a project's kit.
+ */
 export function withKit(
   edit: (json: KitJson) => void,
-  extra: { json?: Record<string, unknown>; additions?: unknown } = {},
+  extra: {
+    json?: Record<string, unknown>;
+    additions?: unknown;
+    folders?: { project: string; workspace: string };
+  } = {},
 ): KitStore {
   const base = tiny();
   const json = tinyKitJson();
@@ -180,7 +189,7 @@ export function withKit(
     ...base,
     read(id) {
       const files = base.read(id);
-      return files === undefined ? undefined : { ...files, kitJson: json };
+      return files === undefined ? undefined : { ...files, ...extra.folders, kitJson: json };
     },
     readJson: (id, rel) => extra.json?.[rel] ?? base.readJson(id, rel),
     ...(extra.additions === undefined

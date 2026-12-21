@@ -10,6 +10,7 @@ import {
   compileKit,
   type DescribedReport,
   type ReferenceReport,
+  sourceFolder,
   type TrialReport,
   trialKit,
 } from '../../../kit/index.ts';
@@ -93,7 +94,7 @@ export function renderDescribed(id: string, report: DescribedView, t: Translate)
     t('kits.compile.described', {
       id,
       components: report.components,
-      from: source.type === 'npm' ? `${source.package} ${source.version}` : source.path,
+      from: source.type === 'npm' ? `${source.package} ${source.version}` : sourceFolder(source),
       open: report.open.length,
       helpers: report.helpers,
       styleProps: report.styleProps,

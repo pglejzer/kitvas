@@ -11,6 +11,7 @@ import {
   ACME_TOKENS,
   layeredStore,
   npmKitJson,
+  repoKitJson,
   tempProject,
   writeProjectKit,
 } from './helpers/project-kit.ts';
@@ -39,7 +40,18 @@ test('reads a built-in kit first and marks project kits with their project', () 
   const acme = store.read('acme');
   assert.equal(acme?.dir, join(projectKitsDir(dir), 'acme'));
   assert.equal(acme?.project, dir);
+  assert.equal(acme?.workspace, dir);
+  assert.equal(tiny?.workspace, undefined);
   assert.equal(store.read('nope'), undefined);
+});
+
+test('a kit with a root is made from that folder and kept in the working one', () => {
+  const dir = project();
+  const source = { type: 'repo', root: '../design system', path: 'src/ds' };
+  writeProjectKit(dir, { ...repoKitJson(), source }, { 'json/tokens.json': '{}' });
+  const outside = join(dir, '..', 'design system');
+  const loaded = loadKit(layeredStore(dir), 'firma');
+  assert.deepEqual([loaded.project, loaded.workspace], [outside, dir]);
 });
 
 test('files of a kit come from the layer that owns its id', () => {

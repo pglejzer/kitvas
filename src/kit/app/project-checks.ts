@@ -9,6 +9,7 @@ import {
   majorVersion,
   packageOf,
   REACT_PACKAGES,
+  sourceFolder,
 } from '../domain/sources.ts';
 import type { ProjectFiles } from '../ports/project-files.ts';
 import { type LoadedKit, ownKit } from './load-kit.ts';
@@ -30,11 +31,11 @@ export function projectIssues(files: ProjectFiles, loaded: LoadedKit): KitIssue[
   const seenPaths = new Set<string>();
   const seenPackages = new Set<string>();
 
-  const checkPath = (path: string, at: string): void => {
+  const checkPath = (path: string, at: string, shown = path): void => {
     if (seenPaths.has(path)) return;
     seenPaths.add(path);
     if (!files.exists(path)) {
-      issues.push({ path: at, key: 'kitIssue.fileMissing', params: { file: path } });
+      issues.push({ path: at, key: 'kitIssue.fileMissing', params: { file: shown } });
     } else if (!files.realInside(path)) {
       issues.push({ path: at, key: 'kitIssue.pathOutside', params: { path } });
     }
@@ -50,7 +51,10 @@ export function projectIssues(files: ProjectFiles, loaded: LoadedKit): KitIssue[
 
   // A `repo` kit names a folder, an `npm` kit a package, a `code` kit one of the two.
   const { source } = kit;
-  if ('path' in source && source.path !== undefined) checkPath(source.path, 'source.path');
+  if ('path' in source && source.path !== undefined) {
+    const { root, path } = source;
+    checkPath(path, 'source.path', sourceFolder({ root, path }));
+  }
   if ('package' in source && source.package !== undefined) {
     checkPackage(source.package, 'source.package');
   }

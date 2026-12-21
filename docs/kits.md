@@ -55,11 +55,15 @@ kitvas can learn from:
 To set one up:
 
 1. If it is a package, install it in your project yourself. kitvas never installs a design system. When a package is missing, kitvas gives you the install command and stops.
-2. Run `/kitvas:learn`. The kit lives in `.kitvas/kits/<id>/`; commit it to share it with your team.
+2. Run `/kitvas:learn`. A folder (`repo:`, `code:`, `images:`) may lie outside the project Claude Code is open in: give it as `../design-system/src/components` or as an absolute path. Give the folder of the components, not the whole repository. The kit lives in `.kitvas/kits/<id>/`; commit it to share it with your team.
 3. `kitvas kit verify <id>` checks the kit. `/kitvas:learn` fixes what it reports.
 4. `kitvas kit use <id>` makes it the project's kit. `/kitvas:learn` offers it when `schema`, `imports` and `types` passed, then opens the kit's page in the studio.
 
 What craft adds goes to `.kitvas/additions/<kit-id>/`, next to the kit, never into the kit's package.
+
+#### One folder for the kits of many repositories
+
+You do not need to open Claude Code in each project. Make an empty folder, open Claude Code in it and run `/kitvas:learn`. Give the path of each design system's components, for example `../design-system/src/components`. Every kit is kept in that folder's `.kitvas/`, so all of them are in one place. kitvas reads the other project's packages, tsconfig and styles from where they are and writes nothing there. Claude Code asks before it reads outside the folder; `/add-dir <folder>` stops the question. If a package is missing, install it in that project yourself.
 
 ### What you are asked
 
@@ -69,7 +73,7 @@ With no source named, `/kitvas:learn` asks at most two things in one message: th
 
 Tailwind 3 and 4 are supported; the major version of `tailwindcss` decides the build. Tailwind 2 or older is refused. The package needs React 18 or newer. If `imports` fails for a reason kitvas cannot fix in the kit, `/kitvas:learn` offers a `code` kit instead.
 
-To add components to a learned kit, `kitvas kit show <id>` lists its components and gaps, and `kitvas kit exports <id>` says how many the package offers (`total`), how many the kit covers and how many are still `open`. Up to 20 names go to one agent. More are split into groups of about 20 names (a family stays together), at most 6 groups at once, and `kitvas kit merge <id>` joins the parts. A fragment is at most 2 MiB, there are at most 20, and a name that is in two fragments is refused. For a website kit, run `kitvas kit scan <id> --url <address>` first.
+To add components to a learned kit, `kitvas kit show <id>` lists its components and gaps, and `kitvas kit exports <id>` says how many the package offers (`total`), how many the kit covers and how many are still `open`. Names that the kit's icons entry covers are listed apart as `icons`, and a component that only stories or tests use, left in `gaps` as a `part`, is not `open`. Up to 20 names go to one agent. More are split into groups of about 20 names (a family stays together), at most 6 groups at once, and `kitvas kit merge <id>` joins the parts. A fragment is at most 2 MiB, there are at most 20, and a name that is in two fragments is refused. For a website kit, run `kitvas kit scan <id> --url <address>` first.
 
 ### A kit from code in any technology
 

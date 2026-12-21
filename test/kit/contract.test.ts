@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseKit } from '../../src/kit/domain/contract.ts';
+import { kitRoot, parseKit } from '../../src/kit/domain/contract.ts';
 import { sourceIssues } from '../../src/kit/domain/sources.ts';
 import { KitvasError } from '../../src/shared/index.ts';
 import { tinyKitJson } from '../helpers/kit/kits.ts';
@@ -29,6 +29,26 @@ test('parses the fixture and fills defaults', () => {
   assert.deepEqual(kit.runtime.providers, []);
   assert.equal(kit.runtime.clientOnly, false);
   assert.equal(kit.runtime.styles.generated, 'none');
+});
+
+test('the root of a source is a way out of the working folder, or a folder of another drive', () => {
+  for (const root of ['..', '../..', '../ds', '../../a b/ds', 'D:/work/ds']) {
+    const raw = { ...tinyKitJson(), source: { type: 'repo', root, path: 'src/ui' } };
+    assert.deepEqual(parseKit(raw, 'tiny').source, raw.source);
+    assert.equal(kitRoot(raw), root);
+  }
+  for (const root of ['', '/ds', 'ds', './ds', '../a/../b', '../a\\b', '../a/']) {
+    const source = { type: 'repo', root, path: 'src/ui' };
+    assert.match(
+      invalid((raw) => {
+        raw.source = source;
+      }),
+      /source/,
+      root,
+    );
+    assert.equal(kitRoot({ source }), undefined, root);
+  }
+  assert.equal(kitRoot(tinyKitJson()), undefined);
 });
 
 test('a component may carry unmarked: true; without it the parsed component has no such key', () => {
@@ -200,6 +220,12 @@ test('a code source with both path and package is an issue', () => {
   assert.deepEqual(codeSourceIssues({}), [ONE_OF]);
   assert.deepEqual(codeSourceIssues({ path: 'src/components' }), []);
   assert.deepEqual(codeSourceIssues({ package: '@acme/ng', version: '3.1.0' }), []);
+});
+
+test('a code source has a root only beside a folder', () => {
+  assert.deepEqual(codeSourceIssues({ root: '../ds', path: 'src/ui' }), []);
+  const installed = { package: '@acme/ng', version: '3.1.0' };
+  assert.deepEqual(codeSourceIssues({ root: '../ds', ...installed }), [ONE_OF]);
 });
 
 test('a package without its version is an issue', () => {

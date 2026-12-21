@@ -13,7 +13,7 @@ import { createNodeBuildFs } from '../../../src/render/adapters/node-build-fs.ts
 import { KitvasError } from '../../../src/shared/index.ts';
 import { copyKit, tinyKitJson } from '../../helpers/kit/kits.ts';
 import { tempDir } from '../../helpers/tmp.ts';
-import { fakeBrowser, fakeBundler, report } from '../verify/support.ts';
+import { bundleError, fakeBrowser, fakeBundler, report } from '../verify/support.ts';
 
 /** A copy of the tiny kit where Icon has an example too: Button.1 and Icon.1 with `iconCode`. */
 function twoExamples(iconCode = '<Icon name="check" />'): string {
@@ -25,8 +25,8 @@ function twoExamples(iconCode = '<Icon name="check" />'): string {
   return root;
 }
 
-/** The deps of `drawExamples` over the kits in `root`, with this browser. */
-const deps = (root: string, browser: Browser) => ({
+/** The deps of `drawExamples` over the kits in `root`, with this browser and bundler. */
+const deps = (root: string, browser: Browser, bundler = fakeBundler()) => ({
   kits: createFolderKitStore(root),
   kitWriter: {
     readText: () => undefined,
@@ -37,7 +37,7 @@ const deps = (root: string, browser: Browser) => ({
     exportFiles: () => {},
   },
   render: {
-    bundler: fakeBundler(),
+    bundler,
     styles: { compile: async () => ({ css: '', errors: [] }), dispose: async () => {} },
     fs: createNodeBuildFs(),
     runtimeFiles: [],
@@ -426,6 +426,29 @@ test('an example the catalog left out because it does not parse is not shown, it
     },
   ]);
   assert.deepEqual(browser.asked, []);
+});
+
+test('a catalog that does not build is KIT_INVALID with the first error, and no page is opened', async () => {
+  const errors = [bundleError('src/ds/Button.tsx', 4, 'No matching export')];
+  const bundler = { ...fakeBundler(), bundle: async () => ({ js: '', css: '', errors }) };
+  const browser = fakeBrowser();
+  const session = await drawExamples(
+    deps(twoExamples(), browser, bundler),
+    tempDir('kitvas-draw-'),
+    'tiny',
+  );
+  await assert.rejects(
+    async () => session?.draw(undefined),
+    (error: unknown) => {
+      assert.ok(error instanceof KitvasError, String(error));
+      assert.equal(error.code, 'KIT_INVALID');
+      assert.equal(error.params.id, 'tiny');
+      assert.match(String(error.params.detail), /No matching export \(src\/ds\/Button\.tsx:4\)/);
+      return true;
+    },
+  );
+  assert.deepEqual(browser.asked, []);
+  await session?.close();
 });
 
 test('no browser to open: undefined, as verify skips its pages', async () => {

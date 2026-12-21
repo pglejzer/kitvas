@@ -31,6 +31,7 @@ const loadedOf = (kit: Kit, project: string | undefined, folder = kit.id): Loade
     issues: [],
     hash: 'hash',
     project,
+    workspace: project,
     cssVarMap: {},
     additions: [],
     additionsDir: undefined,
@@ -104,6 +105,20 @@ test('a static member is one import of its parent and one constant of its own', 
   assert.equal(lines.ListFooter, 7);
 });
 
+test('a repo kit of another project imports its files through the root, its packages by name', () => {
+  const importsOf = (root: string): string[] =>
+    generatedEntry(
+      kitOf({ ...repoKitJson(), source: { type: 'repo', root, path: 'src/ds' } }),
+    ).text.split('\n');
+  assert.deepEqual(importsOf('../ds').slice(1, 5), [
+    'import "../../../../../ds/src/ds/tokens.css";',
+    'import "react-day-picker/style.css";',
+    'export { Button } from "../../../../../ds/src/ds/Button";',
+    'export { DsCard as Card } from "../../../../../ds/src/ds/card";',
+  ]);
+  assert.equal(importsOf('D:/work/ds')[3], 'export { Button } from "D:/work/ds/src/ds/Button";');
+});
+
 test('a repo kit re-exports from project paths relative to generated/', () => {
   assert.deepEqual(generatedEntry(kitOf(repoKitJson())), {
     text: [
@@ -116,6 +131,25 @@ test('a repo kit re-exports from project paths relative to generated/', () => {
     ].join('\n'),
     lines: { Button: 4, Card: 5 },
   });
+});
+
+test("a repo kit's helper of a declared package is exported from the bare specifier", () => {
+  const helper = (name: string, from: string) => ({
+    name,
+    import: { from, name },
+    kind: 'function',
+    description: `The ${name}.`,
+  });
+  const kit = kitOf({
+    ...repoKitJson(),
+    helpers: [helper('pickDay', 'react-day-picker'), helper('joinNames', 'src/lib/join-names')],
+  });
+  const lines = generatedEntry(kit).text.split('\n');
+  assert.deepEqual(lines.slice(-3), [
+    'export { pickDay } from "react-day-picker";',
+    'export { joinNames } from "../../../../src/lib/join-names";',
+    '',
+  ]);
 });
 
 test('a written kit re-exports its own files from ../components/', () => {

@@ -164,8 +164,8 @@ export function createKitCompiler(): KitCompiler {
       if (compiled === undefined) return undefined;
       return { ...dropFailed(compiled, await brokenViews(compiled)), dir: main.dir };
     },
-    async describe(project, source, resolve, neighbours) {
-      const read = createTypeReader({ roots: defaultDepRoots() })(project, resolve);
+    async describe(project, source, resolve, neighbours, workspace) {
+      const read = createTypeReader({ roots: defaultDepRoots() })(project, resolve, workspace);
       if (source.type === 'repo') {
         const folder = folderSource(join(project, source.path), source.path, '0.0.0');
         return describeSource({ source: folder, kind: 'repo', read, neighbours: [] });

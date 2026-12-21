@@ -7,8 +7,13 @@ export type KitFiles = {
   dir: string;
   /** Parsed kit.json, not yet checked against the contract. */
   kitJson: unknown;
-  /** The project folder for a kit in `<project>/.kitvas/kits/`; absent for a built-in kit. */
+  /**
+   * The folder whose code the kit is made from: the one kitvas runs in, or the `root` of the kit's
+   * source. Only read, never written into. Absent for a built-in kit.
+   */
   project?: string;
+  /** The folder that holds `.kitvas/`, where kitvas writes; set whenever `project` is. */
+  workspace?: string;
 };
 
 export interface KitStore {

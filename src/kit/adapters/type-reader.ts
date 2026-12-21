@@ -320,16 +320,17 @@ function resolveGeneric(
   return lasts;
 }
 
+/** The reader's own files go into `workspace`; `project`, whose modules it reads, may lie elsewhere. */
 export function createTypeReader({
   roots,
 }: {
   roots: string[];
-}): (project: string, resolve: DeclaredResolve | undefined) => TypeReader {
-  return (project, resolve) => async (request) => {
+}): (project: string, resolve: DeclaredResolve | undefined, workspace: string) => TypeReader {
+  return (project, resolve, workspace) => async (request) => {
     const ts = await loadDep<SyncApi>('typescript/unstable/sync', roots);
     const { SyntaxKind } = await loadDep<{ SyntaxKind: Kinds }>('typescript/unstable/ast', roots);
     const home = realpathSync.native(project);
-    const dir = typesDir(home);
+    const dir = typesDir(realpathSync.native(workspace));
     mkdirSync(dir, { recursive: true });
     // `.tsx`: the probe draws the generic components as elements.
     const probeFile = slashes(join(dir, 'probe.tsx'));

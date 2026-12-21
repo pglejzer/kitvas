@@ -20,6 +20,7 @@ export * from './app/new-kit.ts';
 export { type AddedImages, addImages, type SkippedImage } from './app/new-written-kit.ts';
 export * from './app/origins.ts';
 export * from './app/project-checks.ts';
+export * from './app/source-place.ts';
 export * from './domain/additions.ts';
 export * from './domain/breakpoints.ts';
 export * from './domain/contract.ts';

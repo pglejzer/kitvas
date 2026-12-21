@@ -3,6 +3,7 @@
 // `target.json` (the facts of the project) and `before.json` (the project's listing before anything
 // is written). Everything is written inside the draft's version folder; nothing in the project.
 
+import { resolve } from 'node:path';
 import { idEntries, sharedUses } from '../../../checks/index.ts';
 import {
   type DraftStore,
@@ -15,6 +16,7 @@ import {
   sectionPaths,
   serializeJson,
   sketchFile,
+  type TailwindFiles,
   tailwindFacts,
 } from '../../../drafts/index.ts';
 import {
@@ -25,7 +27,7 @@ import {
   type ProjectSetup,
 } from '../../../kit/index.ts';
 import type { IdsFile } from '../../../render/index.ts';
-import { KitvasError } from '../../../shared/index.ts';
+import { KitvasError, sameFolder } from '../../../shared/index.ts';
 import { absoluteBrief, type CodeBrief, splitAddedTokens } from '../../domain/code/brief.ts';
 import type { ProjectListing, WriteSet } from '../../domain/code/listing.ts';
 import { isInsideProject, isProtectedPath, normalizeFolder } from '../../domain/code/scope.ts';
@@ -41,6 +43,8 @@ export type BriefDeps = {
   files: ProjectSetup;
   /** The files of the folder kitvas runs in, where the draft is; `files` when the project is that folder. */
   here?: ProjectSetup;
+  /** The files of any folder: the kit's own project may be neither of the two. */
+  projectFiles: TailwindFiles;
   /** The text of `.kitvas/decisions.md`; undefined when there is none. */
   decisions(): string | undefined;
   /** Absolute path of the plugin's `reference/handoff-code.md`; `kitCode` too may point outside the project. */
@@ -125,11 +129,16 @@ function builtIds(drafts: DraftStore, slug: string, base: string): IdsFile {
 
 /**
  * Where a kit component's module is in the project, for a kit learned from a package or a folder:
- * `@mui/material#Button`, or the module alone when the kit names no export.
+ * `@mui/material#Button`, or the module alone when the kit names no export. A module of the kit's
+ * own project is one only for a hand-off to that project (`target`); a package's is one anywhere.
  */
-function projectModule(loaded: LoadedKit, name: string): string | null {
+function projectModule(loaded: LoadedKit, name: string, target: string | undefined): string | null {
   const { source } = loaded.kit;
   const component = loaded.kit.components.find((candidate) => candidate.name === name);
+  if (source.type === 'code' || source.type === 'repo') {
+    if (loaded.project === undefined || target === undefined) return null;
+    if (!sameFolder(loaded.project, resolve(target))) return null;
+  }
   if (source.type === 'code') {
     // The person's own component: its first file or its library, and the name the project writes.
     const origin = component?.project;
@@ -277,7 +286,10 @@ export function writeBrief(
       name: used.name,
       from: used.from,
       origin,
-      project: origin === 'kit' ? projectModule(loaded, used.name) : null,
+      project:
+        origin === 'kit'
+          ? projectModule(loaded, used.name, input.root?.path ?? loaded.workspace)
+          : null,
       uses: used.uses,
     };
   });
@@ -329,7 +341,7 @@ export function writeBrief(
     ...(loaded.kit.runtime.styles.tailwind === undefined
       ? {}
       : {
-          tailwind: tailwindFacts(deps.files, deps.drafts, slug, base, loaded),
+          tailwind: tailwindFacts(deps.projectFiles, deps.drafts, slug, base, loaded),
         }),
     target: `${dir}/target.json`,
     rules: deps.rules,

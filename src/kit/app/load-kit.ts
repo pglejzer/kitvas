@@ -27,8 +27,10 @@ export type LoadedKit = {
    * additions.json and token files when there are some: changes when the kit's data changes.
    */
   hash: string;
-  /** From KitFiles.project: the project folder of a kit in `.kitvas/kits/`; undefined for built-in kits. */
+  /** From KitFiles.project: the folder whose code the kit is made from; undefined for built-in kits. */
   project: string | undefined;
+  /** From KitFiles.workspace: the folder that holds `.kitvas/`; undefined for built-in kits. */
+  workspace: string | undefined;
   /** tokens.cssVars.map read from its file: token path with dots -> native variable; {} when none. */
   cssVarMap: Record<string, string>;
   /** Names of the components merged from the project's additions (C7), in catalog order. */
@@ -248,6 +250,7 @@ export function loadKit(store: KitStore, id: string): LoadedKit {
     issues,
     hash,
     project: files.project,
+    workspace: files.workspace,
     cssVarMap,
     additions,
     additionsDir: stored?.dir,

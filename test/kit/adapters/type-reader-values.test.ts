@@ -40,7 +40,7 @@ writeFileSync(
   'export function Plate() {\n  return <section>Plate</section>;\n}\n',
 );
 
-const reader = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined);
+const reader = createTypeReader({ roots: [PLUGIN_ROOT] })(project, undefined, project);
 const reads = new Map<string, Promise<ReadTypes>>();
 /** One read of each package for every test that asks for it. */
 function readPackage(name: string): Promise<ReadTypes> {
@@ -231,8 +231,9 @@ test("a holder's pushes are its required store's functions that take one item", 
   assert.deepEqual(exported(read, 'makeStore').pushes, []);
 });
 
-test("a holder with no store is pushed to by the functions its declaration's folder exports", async () => {
+test("a holder with no store is pushed to by the functions its declaration's folder exports, not by its text constants", async () => {
   const read = await readPackage('holder-global');
+  // The folder also exports the text constants `ONLY_DIGITS` and `ONLY_CHARS`: their `concat` is the lib's.
   assert.deepEqual(exported(read, 'Tray').pushes, [
     { of: '', path: ['notify'], argument: 'words' },
     { of: '', path: ['notify', 'success'], argument: 'words' },

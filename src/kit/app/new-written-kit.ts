@@ -42,15 +42,15 @@ const BAD_NAME: SkipReason = 'kits.new.skip.name';
 
 const invalid = (detail: string): KitvasError => new KitvasError('KIT_SOURCE_INVALID', { detail });
 
-/** A folder of the project that exists and stays inside it. Throws KIT_SOURCE_INVALID. */
-function checkFolder(files: ProjectSetup, folder: string): void {
-  if (!PROJECT_PATH.test(folder)) {
-    throw invalid(
-      `"${folder}" is not a folder of the project (a path from its root, without "..")`,
-    );
-  }
+/**
+ * A folder of the project that exists and stays inside it: a link may lead out. Throws
+ * KIT_SOURCE_INVALID.
+ */
+export function checkFolder(files: ProjectSetup, folder: string): void {
   if (!files.exists(folder)) throw invalid(`"${folder}" does not exist`);
-  if (!files.realInside(folder)) throw invalid(`"${folder}" leads outside the project`);
+  if (!files.realInside(folder)) {
+    throw invalid(`"${folder}" leads out of its project; give the path of the real folder`);
+  }
 }
 
 function imagePlan(files: ProjectSetup, folder: string): ImagePlan {
@@ -90,10 +90,14 @@ function imagePlan(files: ProjectSetup, folder: string): ImagePlan {
   return { folder, copies, skipped };
 }
 
-/** The source a written kit stores, and for screenshots the files to copy. Throws KIT_SOURCE_INVALID. */
+/**
+ * The source a written kit stores, and for screenshots the files to copy. `root` as `newKit` takes
+ * it. Throws KIT_SOURCE_INVALID.
+ */
 export function resolveWrittenSource(
   files: ProjectSetup,
   from: SourceFlag,
+  root: string | undefined,
 ): { source: WrittenSource; images: ImagePlan | undefined } {
   switch (from.type) {
     case 'figma':
@@ -113,7 +117,13 @@ export function resolveWrittenSource(
     case 'code':
       checkFolder(files, from.value);
       return {
-        source: { type: 'code', path: from.value, styles: [], urls: [] },
+        source: {
+          type: 'code',
+          ...(root === undefined ? {} : { root }),
+          path: from.value,
+          styles: [],
+          urls: [],
+        },
         images: undefined,
       };
     default:

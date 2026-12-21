@@ -15,7 +15,7 @@ import { buildCatalog, exampleMarkOf } from '../../../render/index.ts';
 import { catalogDir, KitvasError } from '../../../shared/index.ts';
 import { isDeprecation, isPolicyViolation } from '../../domain/page/page.ts';
 import { EXAMPLE_VIEWPORT, exampleSearch } from '../verify/render.ts';
-import { eachPage } from '../verify/step.ts';
+import { buildErrorText, eachPage } from '../verify/step.ts';
 import type { VerifyDeps } from '../verify-kit.ts';
 
 export type DrawDeps = Pick<VerifyDeps, 'kits' | 'kitWriter' | 'render' | 'pages'> & {
@@ -53,6 +53,14 @@ export async function drawExamples(
         id,
         catalogDir(project, id),
       );
+      // The old page stays on disk when a build fails: drawing it would answer for a kit it is not.
+      const [failure] = build.errors;
+      if (!build.built) {
+        throw new KitvasError('KIT_INVALID', {
+          id,
+          detail: failure === undefined ? '' : buildErrorText(failure),
+        });
+      }
       const shown = new Set(build.shown);
       const names = requireKit(deps.kits, id).kit.components.map((one) => one.name);
       return eachPage(keys ?? build.shown, { limit: deps.pages }, async (key) => {

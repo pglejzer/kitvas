@@ -346,7 +346,7 @@ export function main(argv: string[]): Promise<number> {
             {
               kits: projectKits,
               kitWriter: createFolderKitWriter(projectKitsDir(project)),
-              files: createProjectFiles(project),
+              projectFiles: createProjectFiles,
             },
             kitId,
           ),
@@ -446,6 +446,7 @@ export function main(argv: string[]): Promise<number> {
             kits: kitsAt(project),
             files: createProjectFiles(input.root?.path ?? project),
             here: createProjectFiles(project),
+            projectFiles: createProjectFiles,
             decisions: () => readDecisionsText(project),
             rules: join(PLUGIN_ROOT, 'reference', 'handoff-code.md'),
           },
