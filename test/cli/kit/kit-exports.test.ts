@@ -55,6 +55,7 @@ test('`kit exports <id> --json` answers the names the package exports, covered a
         total: 4,
         covered: ['Badge', 'Button', 'TextField'],
         open: ['AcmeProvider'],
+        icons: [],
       },
     });
   } finally {

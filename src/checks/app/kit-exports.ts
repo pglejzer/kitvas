@@ -6,11 +6,12 @@ import { join, sep } from 'node:path';
 import {
   type KitStore,
   type ProjectSetup,
+  packageOf,
   parseKitResolve,
   parseKitSource,
 } from '../../kit/index.ts';
 import type { Bundler } from '../../render/index.ts';
-import { KitvasError } from '../../shared/index.ts';
+import { isRecord, KitvasError } from '../../shared/index.ts';
 import { type ExportsSplit, isSourceModule, splitExports } from '../domain/kit/exports.ts';
 import { buildErrorText } from './verify/step.ts';
 
@@ -24,7 +25,7 @@ export type ExportsDeps = {
 /** The source of a kit that has a package or a folder to list, as its kit.json says. */
 export type ExportsSource =
   | { type: 'npm'; package: string; version: string }
-  | { type: 'repo'; path: string };
+  | { type: 'repo'; path: string; root?: string | undefined };
 
 export type KitExports = { id: string; source: ExportsSource } & ExportsSplit;
 
@@ -51,6 +52,16 @@ function folderModules(disk: ProjectSetup, project: string, path: string): strin
     );
 }
 
+/** The module of a kit's icons entry of source `package`, read leniently; undefined otherwise. */
+function iconsModule(kitJson: unknown): string | undefined {
+  const icons = isRecord(kitJson) ? kitJson.icons : undefined;
+  if (!isRecord(icons) || icons.source !== 'package') return undefined;
+  return typeof icons.importPath === 'string' ? icons.importPath : undefined;
+}
+
+const dependsOn = (disk: ProjectSetup, name: string, other: string): boolean =>
+  name === other || disk.packageDependencies(name).includes(other);
+
 /**
  * Lists the exports of kit `id`'s source. Only the source and the names of kit.json are read, so a
  * kit just made by `kit new` can be listed. A kit that is not there throws `KIT_NOT_FOUND`; a
@@ -72,13 +83,27 @@ export async function kitExports(deps: ExportsDeps, id: string): Promise<KitExpo
     source.type === 'npm'
       ? packageModules(disk, source.package)
       : folderModules(disk, project, source.path);
-  const read = await deps.bundler.exportNames({
-    workingDir: project,
-    modules,
-    project,
-    resolve: parseKitResolve(files.kitJson),
-  });
+  const resolve = parseKitResolve(files.kitJson);
+  const read = await deps.bundler.exportNames({ workingDir: project, modules, project, resolve });
   const first = read.errors[0];
   if (first !== undefined) throw invalid(buildErrorText(first));
-  return { id, source, ...splitExports(read.names, files.kitJson) };
+  const split = splitExports(read.names, files.kitJson, []);
+  const iconModule = iconsModule(files.kitJson);
+  // The icons module is read only when it can change the answer: a name is open, and a package
+  // source can export it (a package exports nothing of a package it does not depend on).
+  if (
+    iconModule === undefined ||
+    split.open.length === 0 ||
+    (source.type === 'npm' && !dependsOn(disk, source.package, packageOf(iconModule)))
+  ) {
+    return { id, source, ...split };
+  }
+  // A module that does not bundle gives no names: its icons stay open.
+  const icons = await deps.bundler.exportNames({
+    workingDir: project,
+    modules: [iconModule],
+    project,
+    resolve,
+  });
+  return { id, source, ...splitExports(read.names, files.kitJson, icons.names) };
 }

@@ -107,6 +107,7 @@
   "kits.build.failed": "The examples of kit \"{id}\" could not be built, {count} error(s):",
   "kits.exports.ok": "{source} exports {total} component name(s): kit \"{id}\" has {covered} of them, {open} are open.",
   "kits.exports.open": "Open: {names}",
+  "kits.exports.icons": "Icons of the icons entry ({count}), not counted above: {names}",
   "kits.merge.ok": "Merged the fragments into kit \"{id}\": {added} added, {replaced} replaced. It has {components} component(s) and {gaps} gap(s) now.\nNext: run \"kitvas kit verify {id}\".",
   "kits.merge.none": "Kit \"{id}\" has no fragments in parts/ to merge; it has {components} component(s).",
   "kits.merge.failed": "Nothing was merged into kit \"{id}\": {count} problem(s) in parts/:",
