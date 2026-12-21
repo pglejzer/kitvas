@@ -318,6 +318,25 @@ test('a notice marks its subject, never the replacements named after "is depreca
   );
 });
 
+test('a notice that calls its subject legacy marks it, never the replacement named after it', async () => {
+  assert.deepEqual(
+    await markedBy(
+      [piece('Lister', 'a'), piece('Listy', 'b')],
+      '<Lister>',
+      'Warning: [fixture-ui: Lister] `Lister` is legacy usage, please use `Listy` instead.',
+    ),
+    ['Lister'],
+  );
+  assert.deepEqual(
+    await markedBy(
+      [piece('Rack', 'Rack words'), RACK_SLOT],
+      '<RackSlot>',
+      '`Rack.Slot` is legacy. Use `items` of `Rack`.',
+    ),
+    ['RackSlot'],
+  );
+});
+
 test('a prop named after "is deprecated" is a replacement too, so it does not clear the subject', async () => {
   const lister: DescribedComponent = {
     ...piece('Lister', 'a'),

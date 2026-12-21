@@ -4,15 +4,21 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
+import {
+  firstRound,
+  nextRound,
+  type Variant,
+} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   chosenExamples,
   openOf,
-  type Variant,
-} from '../../../../src/compile/domain/front/react/trial.ts';
+} from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
 import {
   CLEAN,
   type Draw,
   drawing,
+  drawn,
   EMPTY,
   ex,
   played,
@@ -21,7 +27,7 @@ import {
   unit,
   untilDone,
   withButton,
-} from '../../fixtures/react-trial.ts';
+} from '../../../fixtures/react-trial.ts';
 
 const codesOf = (variants: Variant[]): string[] => variants.map((v) => v.example.code);
 
@@ -113,6 +119,77 @@ test('opening: a component with a default boolean of its own gets it on in each 
     rounds.map((round) => codesOf(round.get('Switch') ?? []).join('\n')).join('\n--\n'),
   );
   assert.equal(chosenExamples(kit, trial, new Set()).get('Switch')?.code, checked[0]);
+});
+
+// A part beside its siblings is opened with them: a sibling may name the item that is open. A
+// sibling the code does not write is not covered.
+
+/** What `name` is offered once `beside` was drawn after round 0, the trial drawn until done. */
+function offeredAfter(
+  kit: DescribedComponent[],
+  name: string,
+  beside: Variant,
+  draw: Draw,
+): Variant[] {
+  let trial = drawn(new Map(), firstRound(kit), draw);
+  const offered: Variant[] = [];
+  let next = new Map([[name, [beside]]]);
+  while (next.size > 0) {
+    trial = drawn(trial, next, draw);
+    next = nextRound(kit, trial, new Set());
+    offered.push(...(next.get(name) ?? []));
+  }
+  return offered;
+}
+
+/** `name` lands only as `opened`; beside `sibling` it shows closed, elsewhere it throws. */
+const besideOnly =
+  (name: string, sibling: string, opened: string): Draw =>
+  (one, variant) => {
+    const { code } = variant.example;
+    if (one !== name || code === opened) return CLEAN;
+    return code.includes(`<${sibling}`) ? EMPTY : THREW;
+  };
+
+test('opening: a panel beside its target is opened by the root’s first index', () => {
+  const kit = [
+    unit('Bar', { props: [{ name: 'defaultAt', type: 'number' }] }),
+    unit('BarMenu'),
+    unit('BarTarget'),
+    unit('BarPanel'),
+  ];
+  const inside =
+    '<BarMenu><BarTarget>Bar target</BarTarget><BarPanel>Bar panel</BarPanel></BarMenu></Bar>';
+  const imports = ['Bar', 'BarMenu', 'BarTarget', 'BarPanel'];
+  const beside: Variant = { example: ex(`<Bar>${inside}`, imports), chain: ['Bar', 'BarMenu'] };
+  const opened = `<Bar defaultAt={0}>${inside}`;
+  const draw = besideOnly('BarPanel', 'BarTarget', opened);
+  assert.deepEqual(
+    offeredAfter(kit, 'BarPanel', beside, draw).find((variant) => variant.example.code === opened),
+    { example: ex(opened, imports), chain: ['Bar', 'BarMenu'] },
+  );
+});
+
+test('opening: a mark beside a list is opened by the value the root and the list’s item both get', () => {
+  const kit = [
+    unit('Rail', {
+      props: [{ name: 'defaultValue', type: 'string' }],
+      pairs: [{ value: 'value', default: 'defaultValue', onChange: 'onValueChange' }],
+    }),
+    unit('RailList'),
+    unit('RailItem', { props: [{ name: 'value', type: 'string' }] }),
+    unit('RailMark'),
+  ];
+  const imports = ['Rail', 'RailList', 'RailItem', 'RailMark'];
+  const coded = (root: string, item: string): string =>
+    `<Rail${root}><RailList><RailItem${item}>Rail item</RailItem></RailList><RailMark /></Rail>`;
+  const beside: Variant = { example: ex(coded('', ''), imports), chain: ['Rail'] };
+  const opened = coded(' defaultValue="value"', ' value="value"');
+  const draw = besideOnly('RailMark', 'RailItem', opened);
+  assert.deepEqual(
+    offeredAfter(kit, 'RailMark', beside, draw).find((variant) => variant.example.code === opened),
+    { example: ex(opened, imports), chain: ['Rail'] },
+  );
 });
 
 // (b) A component that opens by a prop may also take exactly one element: its button with its

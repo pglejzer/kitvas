@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedProvider } from '../../../../src/compile/domain/described.ts';
-import { describeReact } from '../../../../src/compile/domain/front/react/describe.ts';
-import type { Trial } from '../../../../src/compile/domain/front/react/trial.ts';
+import type { DescribedProvider } from '../../../../../src/compile/domain/described.ts';
+import { describeReact } from '../../../../../src/compile/domain/front/react/describe.ts';
+import { inChain } from '../../../../../src/compile/domain/front/react/trial/chains.ts';
+import type { Trial } from '../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
-  chosenExamples,
   firstRound,
-  inChain,
   nextRound,
   PROVIDER_SAMPLE,
   providerSample,
-} from '../../../../src/compile/domain/front/react/trial.ts';
-import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/react-facts.ts';
+} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../../fixtures/react-facts.ts';
 import {
   CLEAN,
   type Draw,
@@ -25,7 +25,7 @@ import {
   unit,
   untilDone,
   withButton,
-} from '../../fixtures/react-trial.ts';
+} from '../../../fixtures/react-trial.ts';
 
 // The Sheet family: SheetItem is a static part shown in Sheet's whole; SheetGroup and
 // SheetTrigger are exports of their own.
@@ -65,35 +65,30 @@ test('nextRound: a component that drew shown and clean in round 0 is in no later
 });
 
 test("nextRound: a part that showed its parent's whole is tried alone, bare, holding a button, then the button in its name chain; the name chain with its words repeats the whole, so it is left out", () => {
-  assert.deepEqual(
-    triedOf(sheet, () => THREW, 'SheetItem'),
-    [
-      { example: ex('<SheetItem>Sheet item</SheetItem>', ['SheetItem']), chain: [] },
-      { example: ex('<SheetItem />', ['SheetItem']), chain: [] },
-      { example: ex(withButton('SheetItem'), ['SheetItem']), chain: [] },
-      {
-        example: ex(`<Sheet>${withButton('SheetItem')}</Sheet>`, ['Sheet', 'SheetItem']),
-        chain: ['Sheet'],
-      },
-    ],
-  );
-  // A parent whose whole holds parts is tried alone too.
-  assert.deepEqual(
-    triedOf(sheet, () => THREW, 'Sheet'),
-    [
-      { example: ex('<Sheet>Sheet</Sheet>', ['Sheet']), chain: [] },
-      { example: ex('<Sheet />', ['Sheet']), chain: [] },
-      { example: ex(withButton('Sheet'), ['Sheet']), chain: [] },
-    ],
-  );
+  // Then inside its open siblings (`trial-nesting.test.ts`).
+  assert.deepEqual(triedOf(sheet, () => THREW, 'SheetItem').slice(0, 4), [
+    { example: ex('<SheetItem>Sheet item</SheetItem>', ['SheetItem']), chain: [] },
+    { example: ex('<SheetItem />', ['SheetItem']), chain: [] },
+    { example: ex(withButton('SheetItem'), ['SheetItem']), chain: [] },
+    {
+      example: ex(`<Sheet>${withButton('SheetItem')}</Sheet>`, ['Sheet', 'SheetItem']),
+      chain: ['Sheet'],
+    },
+  ]);
+  // A parent whose whole holds parts is tried alone too, before it is tried in its parts' chains.
+  assert.deepEqual(triedOf(sheet, () => THREW, 'Sheet').slice(0, 3), [
+    { example: ex('<Sheet>Sheet</Sheet>', ['Sheet']), chain: [] },
+    { example: ex('<Sheet />', ['Sheet']), chain: [] },
+    { example: ex(withButton('Sheet'), ['Sheet']), chain: [] },
+  ]);
 });
 
-test('nextRound: siblings come only after the name chain failed: a trigger inside each sibling that drew', () => {
+test('nextRound: siblings come only after the name chain failed: a trigger inside each sibling that drew, in the name chain, then beside the one that drew there', () => {
   const draw: Draw = (name) => (name === 'SheetTrigger' ? THREW : CLEAN);
   const { rounds } = played(sheet, draw);
   assert.ok(rounds.every((round) => [...round.keys()].join() === 'SheetTrigger'));
   // One own variant a round; the siblings together in the round after the last.
-  assert.deepEqual(perRound(sheet, draw, 'SheetTrigger'), [1, 1, 1, 1, 2]);
+  assert.deepEqual(perRound(sheet, draw, 'SheetTrigger'), [1, 1, 1, 1, 3]);
   const tried = triedOf(sheet, draw, 'SheetTrigger');
   assert.deepEqual(tried.slice(0, 4), [
     { example: ex('<SheetTrigger />', ['SheetTrigger']), chain: [] },
@@ -120,11 +115,18 @@ test('nextRound: siblings come only after the name chain failed: a trigger insid
       chain: ['Sheet', 'SheetItem'],
     },
     {
-      example: ex('<SheetGroup><SheetTrigger>Sheet trigger</SheetTrigger></SheetGroup>', [
-        'SheetGroup',
-        'SheetTrigger',
-      ]),
-      chain: ['SheetGroup'],
+      example: ex(
+        '<Sheet><SheetGroup><SheetTrigger>Sheet trigger</SheetTrigger></SheetGroup></Sheet>',
+        ['Sheet', 'SheetGroup', 'SheetTrigger'],
+      ),
+      chain: ['Sheet', 'SheetGroup'],
+    },
+    {
+      example: ex(
+        '<Sheet><SheetItem>Sheet item</SheetItem><SheetTrigger>Sheet trigger</SheetTrigger></Sheet>',
+        ['Sheet', 'SheetItem', 'SheetTrigger'],
+      ),
+      chain: ['Sheet'],
     },
   ]);
 });
@@ -150,7 +152,8 @@ const CELL_IN_TABLE =
   '<GridTable><GridBody><GridRow><GridCell>Grid cell</GridCell></GridRow></GridBody></GridTable>';
 
 test('nextRound: a table cell gets the chain its drawn tags give, words kept; a row its bare form inside', () => {
-  assert.deepEqual(triedOf(grid, warned, 'GridCell'), [
+  // The last forms of phase two come after these.
+  assert.deepEqual(triedOf(grid, warned, 'GridCell').slice(0, 3), [
     { example: ex('<GridCell />', ['GridCell']), chain: [] },
     { example: ex(withButton('GridCell'), ['GridCell']), chain: [] },
     {
@@ -158,7 +161,7 @@ test('nextRound: a table cell gets the chain its drawn tags give, words kept; a 
       chain: ['GridTable', 'GridBody', 'GridRow'],
     },
   ]);
-  assert.deepEqual(triedOf(grid, warned, 'GridRow'), [
+  assert.deepEqual(triedOf(grid, warned, 'GridRow').slice(0, 3), [
     { example: ex('<GridRow />', ['GridRow']), chain: [] },
     { example: ex(withButton('GridRow'), ['GridRow']), chain: [] },
     {
@@ -435,7 +438,8 @@ const tagged =
 test('nextRound: a component whose element holds the table and its body stands for the body: a cell gets [Grid, GridRow]', () => {
   const kit = [unit('Grid'), unit('GridRow'), unit('GridCell')];
   const draw = tagged({ Grid: 'div', GridRow: 'tr', GridCell: 'td' }, { Grid: ['table', 'tbody'] });
-  assert.deepEqual(triedOf(kit, draw, 'GridCell'), [
+  // Then the last forms of phase two (`trial-values.test.ts`), here and in the next test.
+  assert.deepEqual(triedOf(kit, draw, 'GridCell').slice(0, 5), [
     { example: ex('<GridCell />', ['GridCell']), chain: [] },
     { example: ex(withButton('GridCell'), ['GridCell']), chain: [] },
     {
@@ -460,7 +464,7 @@ test('nextRound: a component whose element holds the table and its body stands f
 test('nextRound: a section that holds a header row stands for the row: a heading cell, no name shared, is tried inside it', () => {
   const kit = [unit('Panel'), unit('Heading')];
   const draw = tagged({ Panel: 'section', Heading: 'th' }, { Panel: ['table', 'thead', 'tr'] });
-  assert.deepEqual(triedOf(kit, draw, 'Heading'), [
+  assert.deepEqual(triedOf(kit, draw, 'Heading').slice(0, 3), [
     { example: ex('<Heading />', ['Heading']), chain: [] },
     { example: ex(withButton('Heading'), ['Heading']), chain: [] },
     {
@@ -572,8 +576,10 @@ test('nextRound: Bar, missing context 3, is tried inside Area, which drew provid
 test("nextRound: a variant that fails again for another context is extended: the provider's own chain, then the provider innermost", () => {
   const kit = [unit('Root'), unit('Content'), unit('Sub'), unit('SubTrigger')];
   const draw = byContexts({ Sub: [1], SubTrigger: [5, 7] }, { Root: [1], Content: [5], Sub: [7] });
-  // Four own variants, one a round; then inside the providers of what each missed, twice.
-  assert.deepEqual(perRound(kit, draw, 'SubTrigger'), [1, 1, 1, 1, 5, 3]);
+  // Four own variants, one a round; then inside the providers of what each missed: the three alone
+  // in Content, the two in Sub with Root outside Sub and inside it; then again, but for the two
+  // where Sub still misses Root.
+  assert.deepEqual(perRound(kit, draw, 'SubTrigger'), [1, 1, 1, 1, 7, 5]);
   const tried = triedOf(kit, draw, 'SubTrigger');
   // Alone it missed 5: inside Content. Sub draws only inside Root.
   assert.deepEqual(tried[4], {
@@ -592,7 +598,7 @@ test("nextRound: a variant that fails again for another context is extended: the
   const outer = '</Sub></Root></Content>';
   const imports = ['Content', 'Root', 'Sub', 'SubTrigger'];
   const chain = ['Content', 'Root', 'Sub'];
-  assert.deepEqual(tried.slice(-3), [
+  assert.deepEqual(tried.slice(11, 14), [
     { example: ex(`${inner}<SubTrigger>Sub trigger</SubTrigger>${outer}`, imports), chain },
     { example: ex(`${inner}<SubTrigger />${outer}`, imports), chain },
     { example: ex(`${inner}${withButton('SubTrigger')}${outer}`, imports), chain },
@@ -620,18 +626,10 @@ test('nextRound: names that share nothing work the same: Qux, drawn only bare, i
 test("nextRound: a part that missed a context while showing its parent's whole is tried in that parent, the provider inside it", () => {
   const kit = [...sheet, unit('Area')];
   const draw = byContexts({ SheetItem: [3] }, { Area: [3] });
-  // The first variant in Area, after its own four: the round-0 whole's.
-  const tried = triedOf(kit, draw, 'SheetItem');
+  const inner = '<Sheet><Area><SheetItem>Sheet item</SheetItem></Area></Sheet>';
   assert.deepEqual(
-    tried.find((variant) => variant.chain.includes('Area')),
-    {
-      example: ex('<Sheet><Area><SheetItem>Sheet item</SheetItem></Area></Sheet>', [
-        'Sheet',
-        'Area',
-        'SheetItem',
-      ]),
-      chain: ['Sheet', 'Area'],
-    },
+    triedOf(kit, draw, 'SheetItem').find((variant) => variant.example.code === inner),
+    { example: ex(inner, ['Sheet', 'Area', 'SheetItem']), chain: ['Sheet', 'Area'] },
   );
 });
 
@@ -656,49 +654,29 @@ test("nextRound: a context variant never wraps code that already holds the provi
   for (const code of codes) assert.ok(code.split('<BarMenu>').length <= 2, code);
 });
 
-/** Area draws clean providing 7; Bar always fails missing 7, shown or not. */
-const missesSeven =
-  (shown: boolean): Draw =>
-  (name) =>
-    drawing(
-      name === 'Area'
-        ? { shown: true, clean: true, provides: { Area: [7] } }
-        : { shown, missing: [7] },
-    );
-
-test('nextRound: a variant that showed and only logged an error gets no context variant: an optional context read with its default threw nothing', () => {
-  const kit = [unit('Area'), unit('Bar')];
-  const tried = untilDone(kit, missesSeven(true)).get('Bar') ?? [];
-  assert.ok(tried.length > 1);
-  for (const t of tried) assert.equal(t.chain.includes('Area'), false, t.example.code);
-});
-
-test('nextRound: a variant that did not show, missing a context, is tried inside its provider', () => {
-  const kit = [unit('Area'), unit('Bar')];
-  const tried = untilDone(kit, missesSeven(false)).get('Bar') ?? [];
-  assert.ok(tried.some((t) => t.example.code === '<Area><Bar>Bar</Bar></Area>'));
-});
-
 // One own variant a round: most components draw at an early one, and the rest only cost pages.
 
 test('nextRound: a round gives a failing component only its next own variant, in the own order; once they run out, its context and sibling variants come together', () => {
   const kit = [...sheet, unit('Area')];
   const draw = byContexts({ SheetItem: [3] }, { Area: [3] });
-  assert.deepEqual(perRound(kit, draw, 'SheetItem'), [1, 1, 1, 1, 7]);
+  assert.deepEqual(perRound(kit, draw, 'SheetItem'), [1, 1, 1, 1, 9]);
   const chains = triedOf(kit, draw, 'SheetItem').map((variant) => variant.chain.join());
-  // Alone, bare, the button, the button in the name chain; then five in Area and two siblings.
+  // Alone, bare, the button, the button in the name chain; then each in Area, the two of the name
+  // chain at both its levels, and two siblings.
   assert.deepEqual(chains, [
     '',
     '',
     '',
     'Sheet',
+    'Area,Sheet',
     'Sheet,Area',
     'Area',
     'Area',
     'Area',
+    'Area,Sheet',
     'Sheet,Area',
-    'SheetGroup',
-    'SheetTrigger',
+    'Sheet,SheetGroup',
+    'Sheet,SheetTrigger',
   ]);
 });
 

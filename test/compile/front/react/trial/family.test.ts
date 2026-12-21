@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  childChains,
   nameChain,
   nameParent,
   pluralTwin,
-} from '../../../../src/compile/domain/front/react/family.ts';
+} from '../../../../../src/compile/domain/front/react/trial/family.ts';
 
 const NAMES = [
   'Sheet',
@@ -64,6 +65,21 @@ test('nameChain: a <P>Root with no P in the kit keeps its chain', () => {
   const names = ['FoldRoot', 'FoldItem'];
   assert.deepEqual(nameChain('FoldRoot', names), []);
   assert.deepEqual(nameChain('FoldItem', names), ['FoldRoot']);
+});
+
+test('childChains: the chain of each part named after it, without it, a <P>Root as its P', () => {
+  const names = ['Chip', 'ChipRack', 'ChipRackRow', 'ChipRoot', 'Chipper'];
+  assert.deepEqual(childChains('Chip', names), [
+    ['ChipRack'],
+    ['ChipRack', 'ChipRackRow'],
+    ['ChipRoot'],
+  ]);
+  assert.deepEqual(childChains('ChipRoot', names), [['ChipRack'], ['ChipRack', 'ChipRackRow']]);
+  assert.deepEqual(childChains('ChipRackRow', names), []);
+});
+
+test('childChains: inside the plural twin and its chain when there is one', () => {
+  assert.deepEqual(childChains('Tab', ['Tabs', 'Tab', 'TabList']), [['Tabs', 'TabList']]);
 });
 
 test('nameChain: a provider goes first only when it exists', () => {

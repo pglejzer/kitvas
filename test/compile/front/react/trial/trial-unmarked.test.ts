@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import {
   firstRound,
   nextRound,
-  unmarkedCandidates,
-} from '../../../../src/compile/domain/front/react/trial.ts';
-import { CLEAN, drawing, drawn, THREW, unit } from '../../fixtures/react-trial.ts';
+} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
+import { unmarkedCandidates } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { CLEAN, drawing, drawn, THREW, unit } from '../../../fixtures/react-trial.ts';
 
 const SHOWN_DIRTY = drawing({ shown: true, clean: false });
 

@@ -3,6 +3,7 @@
 // example of kit.json as it stands on disk, from a table of answers.
 
 import type {
+  Act,
   Described,
   DescribedComponent,
   DescribedProvider,
@@ -42,6 +43,7 @@ export function piece(name: string, words: string): DescribedComponent {
     alone: example,
     bare: null,
     full: null,
+    fullOpening: null,
     open: [],
   };
 }
@@ -91,7 +93,7 @@ type RawKit = {
     name: string;
     deprecated?: boolean;
     unmarked?: boolean;
-    examples: { code: string; imports: string[] }[];
+    examples: { code: string; imports: string[]; opens?: true; server?: true }[];
   }[];
   runtime: { providers: { import: { name: string } }[]; styles: { files: string[] } };
 };
@@ -102,8 +104,16 @@ export const kitOf = (project: string): RawKit =>
 export const examplesOf = (project: string, name: string) =>
   kitOf(project).components.find((one) => one.name === name)?.examples ?? [];
 
-/** What a page holds: the example's code, the providers around it, the kit's style files, the kit's components flagged `unmarked`. */
-export type Page = { code: string; providers: string[]; files: string[]; unmarked: string[] };
+/** What a page holds: the example's code, the providers around it, the kit's style files, the kit's components flagged `unmarked`; whether kit.json has the mount open the example, or the server renderer draw it; what is done on the page before it is read. */
+export type Page = {
+  code: string;
+  providers: string[];
+  files: string[];
+  unmarked: string[];
+  opens: boolean;
+  server: boolean;
+  act: Act | undefined;
+};
 
 /** A page that threw past the example's boundary. */
 export const THREW: Partial<DrawnExample> = { shown: false, clean: false };
@@ -129,25 +139,43 @@ export function drawing(answer: (page: Page) => Partial<DrawnExample> = () => ({
   const draw: DrawExamples = (project) => {
     sessions.opened += 1;
     return Promise.resolve({
-      async draw(keys) {
+      async draw(keys, acts) {
         const kit = kitOf(project);
         const providers = kit.runtime.providers.map((one) => one.import.name);
         calls.push({ keys: keys === undefined ? undefined : [...keys], providers });
         const every = kit.components.flatMap((one) =>
-          one.examples.map((each, index) => ({ key: `${one.name}.${index + 1}`, code: each.code })),
+          one.examples.map((each, index) => ({ key: `${one.name}.${index + 1}`, example: each })),
         );
         const asked = keys === undefined ? every : every.filter((one) => keys.includes(one.key));
-        return asked.map(({ key, code }) => {
+        return asked.map(({ key, example }) => {
+          const { code } = example;
           const unmarked = kit.components
             .filter((one) => one.unmarked === true)
             .map((one) => one.name);
-          const given = answer({ code, providers, files: kit.runtime.styles.files, unmarked });
+          const given = answer({
+            code,
+            providers,
+            files: kit.runtime.styles.files,
+            unmarked,
+            opens: example.opens === true,
+            server: example.server === true,
+            act: acts?.get(key),
+          });
+          // Every marked name the code writes landed on an element, when the page shows.
+          const tags = given.tags ?? (given.shown === false ? {} : marksOf(code, unmarked));
           return {
             key,
             shown: true,
             clean: true,
-            // Every marked name the code writes landed on an element, when the page shows.
-            tags: given.shown === false ? {} : marksOf(code, unmarked),
+            errors: [],
+            tags,
+            // Each of them has a box, unless `answer` says otherwise.
+            drawn: Object.keys(tags),
+            rendered: {},
+            hosts: {},
+            silent: [],
+            effects: {},
+            expands: false,
             classed: [],
             content: true,
             // No visible text, unless `answer` says otherwise.

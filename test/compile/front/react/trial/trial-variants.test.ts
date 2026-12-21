@@ -3,23 +3,23 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { DescribedComponent } from '../../../../src/compile/domain/described.ts';
-import { describeReact } from '../../../../src/compile/domain/front/react/describe.ts';
-import { SRC_SAMPLE } from '../../../../src/compile/domain/front/react/example.ts';
+import type { DescribedComponent } from '../../../../../src/compile/domain/described.ts';
+import { describeReact } from '../../../../../src/compile/domain/front/react/describe.ts';
+import { COLOR_SAMPLE, SRC_SAMPLE } from '../../../../../src/compile/domain/front/react/example.ts';
 import {
-  chosenExamples,
   firstRound,
   nextRound,
-} from '../../../../src/compile/domain/front/react/trial.ts';
+} from '../../../../../src/compile/domain/front/react/trial/trial.ts';
 import {
   withButton as buttonOf,
-  flagsOf,
   withAttrs,
+  withFlags,
   withSamples,
   withStrings,
-} from '../../../../src/compile/domain/front/react/variants.ts';
-import { inWords } from '../../../../src/compile/domain/front/react/words.ts';
-import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../fixtures/react-facts.ts';
+} from '../../../../../src/compile/domain/front/react/trial/variants.ts';
+import { chosenExamples } from '../../../../../src/compile/domain/front/react/trial/verdicts.ts';
+import { inWords } from '../../../../../src/compile/domain/front/react/words.ts';
+import { exported, NPM_SOURCE, prop, readOf, typeFacts } from '../../../fixtures/react-facts.ts';
 import {
   CLEAN,
   type Draw,
@@ -31,7 +31,7 @@ import {
   unit,
   untilDone,
   withButton,
-} from '../../fixtures/react-trial.ts';
+} from '../../../fixtures/react-trial.ts';
 
 const codesOf = (variants: { example: { code: string } }[]): string[] =>
   variants.map((variant) => variant.example.code);
@@ -200,6 +200,7 @@ test('nextRound: after the strings, every optional flag on, then required number
   const button = withButton('MenuItem', '<MenuItem tone="tone" size={0}>');
   const flags = '<MenuItem open tone="tone" size={0}>Menu item</MenuItem>';
   const samples = `<MenuItem tone="${SRC_SAMPLE}" size={1}>Menu item</MenuItem>`;
+  const colours = `<MenuItem tone="${COLOR_SAMPLE}" size={1}>Menu item</MenuItem>`;
   const flaggedButton = withButton('MenuItem', '<MenuItem open tone="tone" size={0}>');
   assert.deepEqual(
     triedOf(kit, () => THREW, 'MenuItem'),
@@ -212,7 +213,10 @@ test('nextRound: after the strings, every optional flag on, then required number
       inMenu(flags),
       { example: ex(samples, ['MenuItem']), chain: [] },
       inMenu(samples),
-      // Then, together, its button with its flags on, alone and in the name chain.
+      // Then, together: the samples with the required string a colour, and its button with its flags
+      // on, each alone and in the name chain.
+      { example: ex(colours, ['MenuItem']), chain: [] },
+      inMenu(colours),
       { example: ex(flaggedButton, ['MenuItem']), chain: [] },
       inMenu(flaggedButton),
     ],
@@ -242,7 +246,8 @@ test('nextRound: a sample the package refuses is changed last: a required number
       bare: null,
     }),
   ];
-  const sampled = `<Pager page={1} label="${SRC_SAMPLE}">Pager</Pager>`;
+  // The optional number is 1 too, written first.
+  const sampled = `<Pager step={1} page={1} label="${SRC_SAMPLE}">Pager</Pager>`;
   const draw: Draw = (_name, variant) =>
     variant.example.code === sampled || variant.example.code === '<Meter max={1} />'
       ? CLEAN
@@ -508,20 +513,25 @@ test('withButton: none for children of type array, required or optional; a node 
   assert.equal(buttonOf(anchor), null);
   const pair = unit('DialogPair', { props: [{ name: 'children', type: 'array' }] });
   assert.equal(buttonOf(pair), null);
+  // A render function is no element: its button would be called, not drawn.
+  const list = unit('Listing', { props: [{ name: 'children', type: 'callback', required: true }] });
+  assert.equal(buttonOf(list), null);
+  const feed = unit('Feed', { props: [{ name: 'children', type: 'callback' }] });
+  assert.equal(buttonOf(feed), null);
   const panel = unit('Panel', { props: [{ name: 'children', type: 'node' }] });
   assert.equal(buttonOf(panel)?.code, withButton('Panel'));
 });
 
 // HTML hides whatever carries `hidden` and blocks whatever carries `inert`: never a flag.
 
-test('flagsOf: every optional boolean but hidden and inert, in the order declared', () => {
+test('withFlags: every optional boolean but hidden and inert, in the order declared, none written twice', () => {
   const tab = unit('Tab', {
     props: [
       { name: 'hidden', type: 'boolean' },
       { name: 'selected', type: 'boolean' },
     ],
   });
-  assert.equal(flagsOf(tab), ' selected');
+  assert.equal(withFlags(tab, ex('<Tab />', ['Tab'])).code, '<Tab selected />');
   const pane = unit('Pane', {
     props: [
       { name: 'inert', type: 'boolean' },
@@ -530,7 +540,12 @@ test('flagsOf: every optional boolean but hidden and inert, in the order declare
       { name: 'wide', type: 'boolean' },
     ],
   });
-  assert.equal(flagsOf(pane), ' expanded wide');
+  assert.equal(withFlags(pane, ex('<Pane />', ['Pane'])).code, '<Pane expanded wide />');
+  // A flag its wrapper writes is not its own.
+  assert.equal(
+    withFlags(pane, ex('<Tab wide><Pane expanded /></Tab>', ['Tab', 'Pane'])).code,
+    '<Tab wide><Pane wide expanded /></Tab>',
+  );
   // Written on the element of that whole name, never on a longer one that starts with it.
   assert.equal(
     withAttrs('Tab', '<Tabs><Tab>Tab</Tab></Tabs>', ' selected'),

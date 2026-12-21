@@ -27,7 +27,7 @@ import { exampleKey, parseKit } from '../domain/contract.ts';
 import type { DrawExamples, DrawnExample } from '../ports/draw.ts';
 import type { KitStore } from '../ports/kit-store.ts';
 import type { KitWriter } from '../ports/kit-writer.ts';
-import { recordOf } from './compile-described.ts';
+import { lifted, recordOf } from './compile-described.ts';
 import { syncGeneratedEntry } from './generated.ts';
 import { loadKit } from './load-kit.ts';
 import { PAGE } from './new-base.ts';
@@ -63,7 +63,14 @@ const NO_BROWSER: TrialReport = {
 const MISSED: Drawing = {
   shown: false,
   clean: false,
+  errors: [],
   tags: {},
+  drawn: [],
+  rendered: {},
+  hosts: {},
+  silent: [],
+  effects: {},
+  expands: false,
   classed: [],
   missing: [],
   provides: {},
@@ -83,14 +90,14 @@ const NAME = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
 
 /**
  * The names of the components a notice deprecates: a notice names what it deprecates before its
- * first "is deprecated" (what stands after it is the replacement), so a line whose subject holds
- * the component's import path (`name`, or `name.member`) as a whole name and none of its props is
- * about the component; one that names a prop is about that prop.
+ * first "is deprecated" or "is legacy" (what stands after it is the replacement), so a line whose
+ * subject holds the component's import path (`name`, or `name.member`) as a whole name and none of
+ * its props is about the component; one that names a prop is about that prop.
  */
 function deprecatedBy(components: DescribedComponent[], lines: string[]): Set<string> {
   const marked = new Set<string>();
   for (const line of lines) {
-    const subject = (line.split(/\bis deprecated\b/i)[0] ?? '').match(NAME) ?? [];
+    const subject = (line.split(/\bis (?:deprecated|legacy)\b/i)[0] ?? '').match(NAME) ?? [];
     // A name that another one of the subject starts with, after a dot, is that one's owner.
     const names = new Set(subject.filter((one) => !subject.some((to) => to.startsWith(`${one}.`))));
     for (const { name, import: from, props } of components) {
@@ -141,7 +148,7 @@ export async function trialKit(
       components: entries.map((one) => {
         const name = String(recordOf(one).name);
         const set = examples.get(name);
-        const next = set === undefined ? one : { ...recordOf(one), examples: set };
+        const next = set === undefined ? one : { ...recordOf(one), examples: set.map(lifted) };
         const noted = marked.has(name) ? { ...recordOf(next), deprecated: true } : next;
         return unmarked.has(name) ? { ...recordOf(noted), unmarked: true } : noted;
       }),

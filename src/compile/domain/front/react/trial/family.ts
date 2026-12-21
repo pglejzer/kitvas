@@ -34,14 +34,38 @@ export function pluralTwin(name: string, names: readonly string[]): string | und
   return names.includes(twin) ? twin : undefined;
 }
 
+/** The name whose level `name` stands at: `P` for a `<P>Root` whose `P` is a kit name, else itself. */
+function levelOf(name: string, names: readonly string[]): string {
+  const base = name.replace(/Root$/, () => '');
+  return names.includes(base) ? base : name;
+}
+
+/**
+ * The chains of the parts named after `name` (for a `<P>Root` whose `P` is a kit name, after `P`):
+ * each part's name chain and the part, without `name` and `P`, inside the plural twin's chain when
+ * there is one. A list is often named after the item it holds.
+ */
+export function childChains(name: string, names: readonly string[]): string[][] {
+  const own = levelOf(name, names);
+  const twin = pluralTwin(own, names);
+  const around = twin === undefined ? [] : [...nameChain(twin, names), twin];
+  return names
+    .filter((n) => n !== name && n.startsWith(own) && /^[A-Z]/.test(n.slice(own.length)))
+    .map((child) => [
+      ...around,
+      ...nameChain(child, names).filter((n) => n !== own && n !== name),
+      child,
+    ]);
+}
+
 /**
  * The parents of `name`, outermost first, after the outermost one's `<R>Provider` when it exists
  * (`name`'s own when it has no parent). A `<P>Root` whose `P` is a kit name stands at `P`'s level:
  * `P`'s chain, without `P`.
  */
 export function nameChain(name: string, names: readonly string[]): string[] {
-  const base = name.endsWith('Root') ? name.slice(0, -'Root'.length) : '';
-  if (base !== '' && names.includes(base)) return nameChain(base, names);
+  const level = levelOf(name, names);
+  if (level !== name) return nameChain(level, names);
   const chain: string[] = [];
   for (
     let parent = nameParent(name, names);

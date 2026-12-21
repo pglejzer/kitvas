@@ -6,8 +6,12 @@ import type {
   DescribedComponent,
   DescribedExample,
 } from '../../../src/compile/domain/described.ts';
-import type { Drawing, Trial, Variant } from '../../../src/compile/domain/front/react/trial.ts';
-import { firstRound, nextRound } from '../../../src/compile/domain/front/react/trial.ts';
+import type {
+  Drawing,
+  Trial,
+  Variant,
+} from '../../../src/compile/domain/front/react/trial/trial.ts';
+import { firstRound, nextRound } from '../../../src/compile/domain/front/react/trial/trial.ts';
 import { inWords } from '../../../src/compile/domain/front/react/words.ts';
 
 export const ex = (code: string, imports: string[], title = 'Default'): DescribedExample => ({
@@ -35,6 +39,7 @@ export function unit(name: string, over: Partial<DescribedComponent> = {}): Desc
     alone,
     bare: ex(`<${name} />`, [name]),
     full: null,
+    fullOpening: null,
     open: [],
     ...over,
   };
@@ -44,11 +49,19 @@ export function unit(name: string, over: Partial<DescribedComponent> = {}): Desc
 export const drawing = (over: Partial<Drawing> = {}): Drawing => ({
   shown: false,
   clean: false,
+  errors: [],
   tags: {},
   classed: [],
   missing: [],
   provides: {},
   inner: {},
+  // A mark given has a box, unless `drawn` says otherwise.
+  drawn: Object.keys(over.tags ?? {}),
+  rendered: {},
+  effects: {},
+  silent: [],
+  hosts: {},
+  expands: false,
   content: false,
   text: '',
   ...over,

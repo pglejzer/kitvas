@@ -1,0 +1,306 @@
+// The trial's variants of one component's example: its opening holding a button, its optional
+// strings and booleans written, its values sampled, its initial state, one item pushed.
+
+import type { DescribedComponent, DescribedExample, DescribedProp } from '../../../described.ts';
+import type { Push } from '../../../type-facts.ts';
+import { COLOR_SAMPLE, SRC_SAMPLE } from '../example.ts';
+import { inWords } from '../words.ts';
+import { tagOf } from './elements.ts';
+
+/** The element child: one focusable element holding the name in words, for a component that takes one element; the imports its opening needs. Null when it holds no element, or when its children are an array: one element child is never a list. */
+export const withButton = (c: DescribedComponent): DescribedExample | null =>
+  c.opening === null ||
+  c.alone === null ||
+  c.props.some((p) => p.name === 'children' && (p.type === 'array' || p.type === 'callback'))
+    ? null
+    : {
+        title: 'Default',
+        code: `${c.opening}<button type="button">${inWords(c.name)}</button></${c.name}>`,
+        imports: c.alone.imports,
+      };
+
+/** `code` with `attrs` written right after the first element named `name`, never one whose longer name starts with it. */
+export const withAttrs = (name: string, code: string, attrs: string): string =>
+  code.replace(new RegExp(`<${name}(?=[\\s>/])`), (start) => `${start}${attrs}`);
+
+/** The names of the optional props of a kind, in the order declared. */
+const optionalOf = (c: DescribedComponent, type: DescribedProp['type']): string[] =>
+  c.props.filter((p) => p.type === type && p.required !== true).map((p) => p.name);
+
+/** Each name as an attribute: ` a b`. */
+const attrsOf = (names: string[]): string => names.map((name) => ` ${name}`).join('');
+
+/** `alone` with every optional string and node prop but `children` written by its name in words, a `src` the sample source (words would be a failed request). */
+export const withStrings = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+  ...alone,
+  code: withAttrs(
+    c.name,
+    alone.code,
+    attrsOf(
+      c.props
+        .filter(
+          (p) =>
+            (p.type === 'string' || p.type === 'node') &&
+            p.required !== true &&
+            p.name !== 'children',
+        )
+        .map((p) => `${p.name}="${p.name === 'src' ? SRC_SAMPLE : inWords(p.name)}"`),
+    ),
+  ),
+});
+
+/** HTML's global attributes that hide, block or disable whatever carries them. */
+const HIDES = new Set(['hidden', 'inert', 'disabled']);
+
+/** Whether the tag of `c` in `code` writes the attribute `name`. */
+const writes = (c: DescribedComponent, code: string, name: string): boolean =>
+  new RegExp(` ${name}(?=[\\s>/=])`).test(tagOf(c.name, code));
+
+/** `code` with every optional boolean prop of `c` it does not write on, as its bare name, but those HTML hides with: code may require a prop its type leaves optional. */
+const flagged = (c: DescribedComponent, code: string): string =>
+  withAttrs(
+    c.name,
+    code,
+    attrsOf(optionalOf(c, 'boolean').filter((n) => !HIDES.has(n) && !writes(c, code, n))),
+  );
+
+/** `c` with its optional booleans on in its opening. */
+export const withOwnFlags = (c: DescribedComponent): DescribedComponent =>
+  c.opening === null ? c : { ...c, opening: flagged(c, c.opening) };
+
+/** `alone` with its flags on. */
+export const withFlags = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+  ...alone,
+  code: flagged(c, alone.code),
+});
+
+/**
+ * `code` with each required number of `c` written 1, each required string the sample source and
+ * each required boolean true: the last resort for a package that refuses 0, fetches what a string
+ * names, or draws only once a required flag is on.
+ */
+function sampled(c: DescribedComponent, code: string): string {
+  let out = withAttrs(
+    c.name,
+    code,
+    attrsOf(
+      c.props
+        .filter((p) => p.type === 'number' && p.required !== true && !writes(c, code, p.name))
+        .map((p) => `${p.name}={1}`),
+    ),
+  );
+  for (const p of c.props) {
+    if (p.required !== true) continue;
+    const swap: [string, string] | undefined =
+      p.type === 'number'
+        ? ['{0}', '{1}']
+        : p.type === 'string'
+          ? [`"${inWords(p.name)}"`, `"${SRC_SAMPLE}"`]
+          : p.type === 'boolean'
+            ? ['{false}', '{true}']
+            : undefined;
+    if (swap === undefined) continue;
+    const [from, to] = swap;
+    out = out.replace(` ${p.name}=${from}`, () => ` ${p.name}=${to}`);
+  }
+  return out;
+}
+
+/** `alone` with its samples. */
+export const withSamples = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+  ...alone,
+  code: sampled(c, alone.code),
+});
+
+/** `c` with its samples in its opening. */
+export const withOwnSamples = (c: DescribedComponent): DescribedComponent =>
+  c.opening === null ? c : { ...c, opening: sampled(c, c.opening) };
+
+/** `code` with every number prop of `c` written 0: the optional ones too, one written 1 swapped. */
+function zeroed(c: DescribedComponent, code: string): string {
+  let out = code;
+  const added: string[] = [];
+  for (const p of c.props) {
+    if (p.type !== 'number') continue;
+    if (writes(c, out, p.name)) {
+      out = out.replace(new RegExp(` ${p.name}=\\{\\d+\\}`), () => ` ${p.name}={0}`);
+    } else if (p.required !== true) {
+      added.push(`${p.name}={0}`);
+    }
+  }
+  return withAttrs(c.name, out, attrsOf(added));
+}
+
+/** `alone` with its numbers 0. */
+export const withZeros = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+  ...alone,
+  code: zeroed(c, alone.code),
+});
+
+/** `c` with its numbers 0 in its opening. */
+export const withOwnZeros = (c: DescribedComponent): DescribedComponent =>
+  c.opening === null ? c : { ...c, opening: zeroed(c, c.opening) };
+
+/**
+ * `code` with each required string, and each state default of `c` that holds a string (a prop of
+ * type string or union) and that its tag does not write, `COLOR_SAMPLE`. A state whose value is no
+ * string is not covered.
+ */
+function coloured(c: DescribedComponent, code: string): string {
+  let out = code;
+  for (const p of c.props) {
+    if (p.required !== true || p.type !== 'string') continue;
+    out = out.replace(` ${p.name}="${inWords(p.name)}"`, () => ` ${p.name}="${COLOR_SAMPLE}"`);
+  }
+  const defaults = c.pairs.flatMap((pair) => {
+    const p = c.props.find((q) => q.name === pair.default);
+    return p !== undefined && (p.type === 'string' || p.type === 'union') && !writes(c, out, p.name)
+      ? [` ${p.name}="${COLOR_SAMPLE}"`]
+      : [];
+  });
+  return withAttrs(c.name, out, defaults.join(''));
+}
+
+/** `alone` with its colours. */
+export const withColors = (c: DescribedComponent, alone: DescribedExample): DescribedExample => ({
+  ...alone,
+  code: coloured(c, alone.code),
+});
+
+/** `c` with its colours in its opening. */
+export const withOwnColors = (c: DescribedComponent): DescribedComponent =>
+  c.opening === null ? c : { ...c, opening: coloured(c, c.opening) };
+
+/** `code` with the enum prop `prop` of `c` written `value`, in place of what its tag writes. */
+export function withValue(
+  c: DescribedComponent,
+  code: string,
+  prop: string,
+  value: string,
+): string {
+  const tag = tagOf(c.name, code);
+  const without = tag.replace(new RegExp(` ${prop}="[^"]*"`), () => '');
+  return code.replace(tag, () => withAttrs(c.name, without, ` ${prop}="${value}"`));
+}
+
+/** The `{...}` value of the attribute `name` in `code`: where it starts and ends, and what it holds. */
+function braceValue(code: string, name: string): { from: number; to: number; expr: string } {
+  const from = code.indexOf(` ${name}={`) + name.length + 2;
+  let depth = 0;
+  let to = from;
+  do {
+    if (code[to] === '{') depth++;
+    if (code[to] === '}') depth--;
+    to++;
+  } while (depth > 0);
+  return { from, to, expr: code.slice(from + 1, to - 1) };
+}
+
+/**
+ * `code` beside a hidden element whose `ref` pushes one item with `push` once mounted (the timer
+ * lets the holder subscribe first). A push of a prop's value hoists the value the code writes for
+ * that prop into a name both share; one of an export calls it by its path, and its import joins.
+ * Every member of an object it takes is the name of `c` in words: whichever it draws, they show.
+ * A callee that is no member path of a prop or an export is not covered.
+ */
+export function pushed(c: DescribedComponent, code: string, push: Push): DescribedExample {
+  const words = `"${inWords(c.name)}"`;
+  const argument =
+    push.argument === 'words'
+      ? words
+      : `{ ${push.argument.map((m) => `${m}: ${words}`).join(', ')} }`;
+  const callee = `${push.of === '' ? '' : 's.'}${push.path.join('.')}`;
+  const span = `<span hidden ref={(e) => { if (e) setTimeout(() => { ${callee}(${argument}); }); }} />`;
+  const imports = c.alone?.imports ?? [c.name];
+  if (push.of === '') {
+    return {
+      title: 'Default',
+      code: `<>${code}${span}</>`,
+      imports: [...imports, push.path[0] ?? ''],
+    };
+  }
+  const { from, to, expr } = braceValue(code, push.of);
+  return {
+    title: 'Default',
+    code: `{((s) => <>${code.slice(0, from)}{s}${code.slice(to)}${span}</>)(${expr})}`,
+    imports,
+  };
+}
+
+/** One part of a selector: `#id`, `.class` or `[attr]` or `[attr="v"]`. */
+const SELECTOR_PART = /#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:="([^"]*)")?\]/g;
+
+/**
+ * An element a selector matches, holding `Target`, written as JSX: a tag, `#id`, `.class`,
+ * `[attr]`, `[attr="v"]`, compound (a `span` when it names no tag). A combinator, a list or a
+ * pseudo class gives null.
+ */
+export function elementFor(selector: string): string | null {
+  const parsed = /^([a-z][a-z0-9]*)?((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:="[^"]*")?\])*)$/.exec(
+    selector,
+  );
+  if (parsed === null || selector === '') return null;
+  const tag = parsed[1] ?? 'span';
+  let id = '';
+  const classes: string[] = [];
+  let attrs = '';
+  for (const [, i, k, name, value] of (parsed[2] ?? '').matchAll(SELECTOR_PART)) {
+    if (i !== undefined) id = ` id="${i}"`;
+    else if (k !== undefined) classes.push(k);
+    else attrs += value === undefined ? ` ${name}` : ` ${name}="${value}"`;
+  }
+  const className = classes.length === 0 ? '' : ` className="${classes.join(' ')}"`;
+  return `<${tag}${id}${className}${attrs}>Target</${tag}>`;
+}
+
+/** `c` drawn through a subclass that gives its base class the `render` React asks for. */
+export const asBase = (c: DescribedComponent): DescribedExample => ({
+  title: 'Default',
+  code: `{(() => { class Drawn extends ${c.name} { render() { return <span>${inWords(c.name)}</span>; } } return <Drawn />; })()}`,
+  imports: [c.name],
+});
+
+/** What the opened variant writes for the optional prop `p` of `c`, or null: the initial state by kind. */
+function initialOf(c: DescribedComponent, p: DescribedProp): string | null {
+  const state = c.pairs.find((pair) => pair.value === p.name);
+  if (p.name === 'value')
+    return p.type === 'string' && state === undefined ? 'value="value"' : null;
+  if (state !== undefined && p.type === 'boolean') {
+    // A controlled flag with no default prop of its own: on.
+    return c.props.some((q) => q.name === state.default) ? null : p.name;
+  }
+  if (!/^default[A-Z]/.test(p.name)) return null;
+  if (p.type === 'boolean') return p.name;
+  if (p.type === 'number') return `${p.name}={0}`;
+  if (p.type === 'string') return `${p.name}="value"`;
+  // An array of strings only, and only as `full` writes it, so a parent and its part match.
+  const array = new RegExp(` ${p.name}=(\\{\\["[^"]*"\\]\\})`).exec(c.full?.code ?? '');
+  return p.type === 'array' && array !== null ? `${p.name}=${array[1]}` : null;
+}
+
+/**
+ * `code` with the initial state of `c` written, each one its tag does not write yet: every optional
+ * `default<X>` by its kind (a boolean on, a number 0, a string and an array of strings the text a
+ * required `value` gets), a `value` that is no state of `c` the same text, and a controlled boolean
+ * with no default prop on. Other booleans stay off: one may keep the component closed.
+ */
+export const withDefaults = (c: DescribedComponent, code: string): string =>
+  withAttrs(
+    c.name,
+    code,
+    c.props
+      .filter((p) => p.required !== true && !writes(c, code, p.name))
+      .map((p) => initialOf(c, p))
+      .filter((attr) => attr !== null)
+      .map((attr) => ` ${attr}`)
+      .join(''),
+  );
+
+/** `example` opened: the initial state of each of `members` written on it. */
+export const opened = (
+  members: DescribedComponent[],
+  example: DescribedExample,
+): DescribedExample => ({
+  ...example,
+  code: members.reduce((code, m) => withDefaults(m, code), example.code),
+});
