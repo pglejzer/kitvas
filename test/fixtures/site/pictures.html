@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pictures</title>
+    <style>
+      body { margin: 0; font: 16px sans-serif; }
+      section { padding: 16px; }
+      .banner { width: 600px; height: 200px; background-image: url(/banner.png); }
+      .gap { height: 1600px; }
+    </style>
+  </head>
+  <body>
+    <section>
+      <h2>Fresh bread</h2>
+      <img src="/photo.png" alt="A loaf on a board" width="300" height="200" />
+      <img src="/photo.png" alt="The same loaf again" width="300" height="200" />
+      <img src="/icon.png" alt="" width="24" height="24" />
+    </section>
+    <section>
+      <h2>Our bakers</h2>
+      <picture>
+        <source media="(min-width: 800px)" srcset="/wide.png" />
+        <img src="/narrow.png" alt="The bakers at work" width="320" height="180" />
+      </picture>
+      <img src="/moved.png" alt="Moved aside" width="200" height="100" />
+      <img src="/logo.svg" alt="Vector mark" width="120" height="60" />
+    </section>
+    <div class="gap"></div>
+    <section>
+      <h2>Visit us</h2>
+      <img src="/lazy.png" alt="The shop front" loading="lazy" width="400" height="250" />
+      <div class="banner"></div>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Inline" width="200" height="200" />
+    </section>
+  </body>
+</html>

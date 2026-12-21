@@ -35,6 +35,8 @@ A control is judged in use, not at rest: under the pointer, with keyboard focus,
 - R-CONTROL-18: A column head that shows a sort mark is a button inside its `th`. Pressing it sorts the rows and turns the mark. `aria-sort` stands on the one sorted column. A column that cannot be sorted shows no mark.
 - R-CONTROL-19: A select is the kit's `Select` (R-COMPOSE-7). Its list is the kit's and the browser's to draw: do not style the options and do not build a list of your own. Choosing a value changes what the section shows.
 - R-CONTROL-20: A search field has a visible label that names what it searches (R-COMPOSE-31) and filters that list as the person types. No match: R-CONTROL-15.
+- R-CONTROL-30: A field for an email address, a code or a user name takes no spelling check: `spellCheck={false}`, when the kit's component passes it on.
+- R-CONTROL-31: What scrolls above the page (the list of a drawer, a panel) gets `overscroll-behavior: contain`, so the page under it stays where it is.
 - R-CONTROL-21: A link goes somewhere, a button does something. A card that opens a page is one link, not a card with a second target hidden in it.
 
 ## The brief and the layout

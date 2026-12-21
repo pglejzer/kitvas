@@ -179,6 +179,20 @@ test('cut away: a slide past the edge of an overflow: hidden track is hidden, on
   assert.equal(facts.scrollWidth, 390);
 });
 
+test('an element with no box hides nothing: links in a display: contents row show', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const result = await withPage('no-box.html', async (page) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    return measureFacts(page, { root: 'page' });
+  });
+  if (result === undefined) return t.skip(NO_BROWSER);
+  const hidden = (id: string): boolean => find(result, id).node.hidden;
+  assert.deepEqual(['top', 'new'].map(hidden), [false, false]);
+  // A real box of no height that cuts its overflow still hides what it holds.
+  assert.equal(hidden('inside'), true);
+});
+
 test('the draft walk is unchanged: the same nodes by default and with root draft', {
   timeout: TEST_MS,
 }, async (t) => {

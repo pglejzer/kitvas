@@ -164,6 +164,8 @@ export type FactNode = {
   field: FieldFacts | null;
   action: ActionFacts | null;
   image: ImageFacts | null;
+  /** An inline svg's own accessible name (aria-label, aria-labelledby, title); '' when it has none, null for any other element. */
+  svgName: string | null;
   /** aria-busy=true. */
   busy: boolean;
   /** role status, alert or progressbar, or an aria-live value; null when none. */

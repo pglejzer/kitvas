@@ -51,7 +51,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted (owner decision, plan 10) |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
-| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0155 |
+| [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0163 |
 | [0046](0046-project-additions-layer.md) | Project additions layer | 2026-11-23 | accepted, changed in part by ADR 0155 |
 | [0047](0047-facts-on-live-pages.md) | Facts on live pages | 2026-11-23 | accepted |
 | [0048](0048-edit-operations.md) | Edit operations | 2026-11-23 | accepted |
@@ -167,3 +167,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0160](0160-a-kept-page-draws-the-examples-and-one-browser-serves-the-whole-trial.md) | A kept page draws the examples, and one browser serves the whole trial | 2026-12-20 | accepted |
 | [0161](0161-a-compiled-example-may-hold-hook-lines-open-itself-and-render-on-the-server.md) | A compiled example may hold hook lines, open itself at mount, render on the server, and the page gives back `findDOMNode` | 2026-12-21 | accepted |
 | [0162](0162-a-kit-may-be-made-from-a-project-outside-the-working-folder.md) | A kit may be made from a project outside the folder kitvas runs in | 2026-12-21 | accepted |
+| [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |

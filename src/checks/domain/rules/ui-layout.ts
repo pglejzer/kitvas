@@ -14,7 +14,7 @@ import {
   UI_STRAY_EDGE,
   UI_TRIPLE_FRAME,
 } from '../guidelines/ui-layout.ts';
-import type { Box } from '../page/facts.ts';
+import type { Box, FactNode } from '../page/facts.ts';
 import {
   ancestorsOf,
   childrenOf,
@@ -344,13 +344,10 @@ const nestedFrame: VisitRule = {
     // is one whose only content is drawn outside its box (a bar's callout).
     const { markMaxHeight, markMaxChars } = UI_NESTED_FRAME.thresholds;
     const held: number[][] = facts.nodes.map(() => []);
+    const isPicture = (node: FactNode): boolean =>
+      node.image !== null || MEDIA_TAGS.has(node.tag) || Boolean(node.style.backgroundImage);
     facts.nodes.forEach((node, index) => {
-      const content =
-        node.text !== null ||
-        node.image !== null ||
-        MEDIA_TAGS.has(node.tag) ||
-        node.style.backgroundImage ||
-        isControl(node);
+      const content = node.text !== null || isPicture(node) || isControl(node);
       if (node.hidden || !content) return;
       const [x, y, width, height] = node.box;
       const middle: [number, number] = [x + width / 2, y + height / 2];
@@ -365,12 +362,19 @@ const nestedFrame: VisitRule = {
       const only = items.length === 1 ? facts.nodes[items[0] ?? -1] : undefined;
       if (!only || (facts.nodes[index]?.box[3] ?? 0) > markMaxHeight) return false;
       if (only.text !== null) return only.text.lines === 1 && only.text.chars <= markMaxChars;
-      return only.image !== null || MEDIA_TAGS.has(only.tag);
+      return isPicture(only);
     };
+    // A frame that holds only pictures is a picture's frame, and a control's frame is the control's
+    // own look: neither is a card inside a card.
+    const framesPicture = (index: number): boolean =>
+      (held[index] ?? []).every((item) => {
+        const node = facts.nodes[item];
+        return node !== undefined && isPicture(node);
+      });
     const found: RawFinding[] = [];
-    facts.nodes.forEach((_node, index) => {
-      if (frameOf(facts, index) === null || (held[index]?.length ?? 0) === 0 || isMark(index))
-        return;
+    facts.nodes.forEach((node, index) => {
+      if (frameOf(facts, index) === null || (held[index]?.length ?? 0) === 0) return;
+      if (isMark(index) || isControl(node) || framesPicture(index)) return;
       const outer = ancestorsOf(facts, index).find((parent) => frameOf(facts, parent) !== null);
       if (outer === undefined) return;
       // Both frames are one kit component's own markup (the chosen segment in its track): the

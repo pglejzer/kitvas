@@ -111,9 +111,16 @@ export function isDeprecation(text: string): boolean {
   return /\bis (?:deprecated|legacy)\b/i.test(text);
 }
 
-/** A console line the browser writes about the page's permissions policy: not an error of the example. */
-export function isPolicyViolation(text: string): boolean {
-  return /\bpermissions policy violation\b/i.test(text);
+/**
+ * A console line that is no error of the example: a deprecation, the browser's line about the
+ * page's permissions policy, and React's line that a script it renders in the browser never runs.
+ */
+export function isNotice(text: string): boolean {
+  return (
+    isDeprecation(text) ||
+    /\bpermissions policy violation\b/i.test(text) ||
+    text.includes('Encountered a script tag while rendering React component')
+  );
 }
 
 /**

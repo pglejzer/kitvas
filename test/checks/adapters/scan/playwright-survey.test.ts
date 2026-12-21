@@ -2,8 +2,8 @@
 // served on 127.0.0.1. Skips when this machine has no browser.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import type { BrowserSession, Survey, SurveyReport } from '../../../../src/checks/ports/browser.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
@@ -58,6 +58,22 @@ test('a survey writes the screenshot and returns facts, an inventory and the vie
   const [width, height] = pngSize(readFileSync(shot));
   assert.equal(width, 1280);
   assert.ok((height ?? 0) >= 1, 'a screenshot with a height');
+});
+
+test('a tall page is shot whole, with its parts beside the shot', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const result = await survey('/tall.html');
+  if (result === undefined) return t.skip(NO_BROWSER);
+  assert.equal(result.report.state, 'surveyed', JSON.stringify(result.report));
+  assert.deepEqual(pngSize(readFileSync(result.shot)), [1280, 9000]);
+  assert.deepEqual(readdirSync(join(dirname(result.shot), 'parts')), [
+    '1280.part01.png',
+    '1280.part02.png',
+    '1280.part03.png',
+    '1280.part04.png',
+    '1280.part05.png',
+  ]);
 });
 
 test('a page with no viewport meta says so', { timeout: TEST_MS }, async (t) => {

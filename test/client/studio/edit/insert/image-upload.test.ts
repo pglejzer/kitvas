@@ -15,7 +15,7 @@ import {
 import {
   MAX_IMAGE_BYTES as SERVER_MAX,
   IMAGE_TYPES as SERVER_TYPES,
-} from '../../../../../src/studio/api/images/image-schemas.ts';
+} from '../../../../../src/drafts/index.ts';
 
 const file = (name: string, type: string, size = 1000) => ({ name, type, size });
 

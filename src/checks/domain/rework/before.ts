@@ -4,7 +4,9 @@
 
 import { type Zod, z } from '../../../shared/index.ts';
 import { CHECKS } from '../findings/finding.ts';
-import { INVENTORY_KINDS, InventoryItemSchema } from './inventory.ts';
+import type { StyleCounts } from '../scan/style-counts.ts';
+import { INVENTORY_KINDS, InventoryItemSchema, PagePictureSchema } from './inventory.ts';
+import type { PageModule } from './modules.ts';
 
 export const BEFORE_DIR = 'before';
 export const REFERENCE_DIR = 'reference';
@@ -22,7 +24,11 @@ export const SourceRecordSchema = z.strictObject({
 });
 export type SourceRecord = Zod.infer<typeof SourceRecordSchema>;
 
-export const InventorySchema = z.strictObject({ items: z.array(InventoryItemSchema) });
+export const InventorySchema = z.strictObject({
+  items: z.array(InventoryItemSchema),
+  /** The pictures the original shows; absent in a draft made before they were read. */
+  pictures: z.array(PagePictureSchema).optional(),
+});
 export type Inventory = Zod.infer<typeof InventorySchema>;
 
 const MessageSchema = z.strictObject({
@@ -56,6 +62,8 @@ export const ProtectedItemSchema = z.strictObject({
   kind: z.enum(INVENTORY_KINDS),
   /** The text, name, label or price to find in every version. */
   find: z.string().min(1),
+  /** The widths it is asked for; absent, every width. */
+  widths: z.array(z.number().int()).min(1).optional(),
   note: z.string().optional(),
 });
 export type ProtectedItem = Zod.infer<typeof ProtectedItemSchema>;
@@ -72,4 +80,8 @@ export type Before = {
   inventory: Inventory;
   problems: Problems | null;
   protected: Protected | null;
+  /** What the original uses of spacing, radii and shadows at 1280 px; null for a draft with no file. */
+  counts: StyleCounts | null;
+  /** The cards, list rows and panels of the original at 1280 px; [] for a draft with no file. */
+  modules: PageModule[];
 };

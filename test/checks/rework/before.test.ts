@@ -14,6 +14,7 @@ import {
 import { createDraft } from '../../../src/drafts/index.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
 import { NOW, TINY, tempDrafts } from '../../helpers/draft/drafts.ts';
+import { CARD_MODULE } from '../../helpers/draft/module.ts';
 import { node, page, text, visit } from '../rules/facts.ts';
 
 const SOURCE: SourceRecord = {
@@ -61,6 +62,8 @@ test('what writeBefore writes, readBefore reads back', () => {
     inventory: { items: [{ kind: 'price', text: '$1,299.00', width: 390, read: 'measured' }] },
     problems: problemsOf(findings),
     protected: { confirmed: true, items: [{ id: 'price-1', kind: 'price', find: '$1,299.00' }] },
+    counts: { spacing: [{ value: '8px', count: 4 }], radii: [], shadows: [] },
+    modules: [CARD_MODULE],
   };
   writeBefore(store, 'page', before);
   assert.deepEqual(readBefore(store, 'page'), before);
@@ -79,6 +82,8 @@ test('a draft with no before/ reads as null; missing parts read as empty or null
     inventory: { items: [] },
     problems: null,
     protected: null,
+    counts: null,
+    modules: [],
   });
 });
 

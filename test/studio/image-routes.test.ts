@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { MAX_IMAGE_BYTES } from '../../src/drafts/index.ts';
 import { createImageStore } from '../../src/edit/adapters/image-files.ts';
-import { MAX_IMAGE_BYTES } from '../../src/studio/api/images/image-schemas.ts';
 import { shopDraft } from '../helpers/draft/drafts.ts';
 import { call, studioOver, writeFakeBuild } from '../helpers/studio/studio.ts';
 

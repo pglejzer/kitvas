@@ -15,6 +15,7 @@ export type ControlFacts = {
   field: FieldFacts | null;
   action: ActionFacts | null;
   image: ImageFacts | null;
+  svgName: string | null;
 };
 
 export function readControls(): ControlFacts[] {
@@ -307,14 +308,24 @@ export function readControls(): ControlFacts[] {
     vector: /^data:image\/svg\+xml|\.svg([?#]|$)/i.test(element.currentSrc || element.src),
   });
 
+  /** An inline svg's own name: aria-label, aria-labelledby, its title element, its title attribute. */
+  const svgNameOf = (element: Element): string | null =>
+    element instanceof SVGSVGElement
+      ? clean(element.getAttribute('aria-label') ?? '') ||
+        referenced(element, 'aria-labelledby') ||
+        clean(element.querySelector('title')?.textContent ?? '') ||
+        clean(element.getAttribute('title') ?? '')
+      : null;
+
   const controls: ControlFacts[] = [];
   nodes.forEach((element, node) => {
     try {
       const field = fieldOf(element);
       const action = field === null ? actionOf(element, roleOf(element)) : null;
       const image = element instanceof HTMLImageElement ? imageOf(element) : null;
-      if (field !== null || action !== null || image !== null) {
-        controls.push({ node, field, action, image });
+      const svgName = svgNameOf(element);
+      if (field !== null || action !== null || image !== null || svgName !== null) {
+        controls.push({ node, field, action, image, svgName });
       }
     } catch {
       // A control that cannot be read keeps the walk's nulls.

@@ -128,6 +128,17 @@
       }
     },
     {
+      "includes": ["test/fixtures/site/responsive.html"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "noSvgWithoutTitle": "off",
+            "useAnchorContent": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": ["test/fixtures/drafts/sweep/v1/src/tsx/sections/Filters.tsx"],
       "assist": {
         "actions": {

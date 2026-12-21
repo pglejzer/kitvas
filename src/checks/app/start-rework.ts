@@ -18,6 +18,8 @@ import { UI_NO_VIEWPORT } from '../domain/guidelines/rework.ts';
 import type { PageFacts } from '../domain/page/facts.ts';
 import { VIEWPORTS } from '../domain/page/page.ts';
 import { BEFORE_DIR } from '../domain/rework/before.ts';
+import { type InventoryItem, joinPictures } from '../domain/rework/inventory.ts';
+import { countedProblems, onPage } from '../domain/rework/rework.ts';
 import type { VisitInput } from '../domain/rules/index.ts';
 import { scanPolicy } from '../domain/scan/addresses.ts';
 import type { Browser, SurveyReport } from '../ports/browser.ts';
@@ -65,11 +67,15 @@ export type StartReworkResult = {
     problems: number;
     /** Items of the inventory; 0 for images until the skill writes it. */
     inventory: number;
+    /** Pictures the original shows, by address; 0 for images. */
+    pictures: number;
+    /** The cards, list rows and panels found on the original; 0 for images. */
+    modules: number;
   };
 };
 
 type Image = { name: string; bytes: Uint8Array };
-type Surveyed = { width: number; report: Extract<SurveyReport, { state: 'surveyed' }> };
+export type Surveyed = { width: number; report: Extract<SurveyReport, { state: 'surveyed' }> };
 
 /** What is captured once the draft exists; everything in it was read and checked before. */
 type Capture =
@@ -77,7 +83,7 @@ type Capture =
   | { type: 'image' | 'figma'; images: Image[]; note: string | null };
 
 const EXTENSIONS = { png: 'png', jpeg: 'jpg', webp: 'webp' } as const;
-const [PHONE] = VIEWPORTS;
+const [PHONE, DESKTOP] = VIEWPORTS;
 /** A live page shows its content: it is taken as the baseline state a draft calls `filled`. */
 const SURVEY_STATE = 'filled';
 
@@ -178,7 +184,31 @@ export function originalProblems(surveyed: Surveyed[]): RawFinding[] {
   );
 }
 
-/** The page at both widths in one browser, closed whatever happens. Shots go to `before/shots/`. */
+/**
+ * The inventory of every width, each item with the widths at which the check finds it on this page.
+ * A survey whose walk was cut short holds every item: what it did not reach is not missing.
+ */
+export function heldItems(surveyed: Surveyed[]): InventoryItem[] {
+  const checks = surveyed.map(({ width, report }) => ({
+    width,
+    truncated: report.facts.truncated,
+    present: onPage(surveyVisit(report.facts, width)),
+  }));
+  return surveyed.flatMap(({ report }) =>
+    report.inventory.map((item) => {
+      const find = { kind: item.kind, find: item.text.trim() };
+      const held = checks
+        .filter((check) => check.truncated || check.present(find))
+        .map((check) => check.width);
+      return { ...item, held };
+    }),
+  );
+}
+
+/**
+ * The page at both widths in one browser, closed whatever happens. Shots go to `before/shots/`, the
+ * pictures of the modules, read at the desktop width only, to `before/modules/`.
+ */
 async function surveyAll(
   deps: StartReworkDeps,
   slug: string,
@@ -186,15 +216,21 @@ async function surveyAll(
   allowPrivate: boolean,
 ): Promise<Surveyed[]> {
   const policy = scanPolicy(deps.lookup, allowPrivate);
-  const shots = join(deps.drafts.dir(slug), BEFORE_DIR, 'shots');
+  const folder = join(deps.drafts.dir(slug), BEFORE_DIR);
   const surveyed: Surveyed[] = [];
   const session = await deps.browser.open();
   try {
     const { survey } = session;
     if (!survey) throw new KitvasError('BROWSER_MISSING');
     for (const { width, height } of VIEWPORTS) {
-      const shot = join(shots, `${width}.png`);
-      const report = await survey.call(session, { url, width, height, shot, policy });
+      const report = await survey.call(session, {
+        url,
+        width,
+        height,
+        shot: join(folder, 'shots', `${width}.png`),
+        ...(width === DESKTOP.width ? { modules: join(folder, 'modules') } : {}),
+        policy,
+      });
       if (report.state === 'blocked') throw new KitvasError('SCAN_BLOCKED', { url: report.url });
       if (report.state === 'failed') {
         throw new KitvasError('SCAN_FAILED', { url, detail: report.error });
@@ -215,8 +251,12 @@ async function capture(
   const capturedAt = deps.now().toISOString();
   if (plan.type === 'url') {
     const surveyed = await surveyAll(deps, slug, plan.url, plan.allowPrivate);
-    const items = surveyed.flatMap(({ report }) => report.inventory);
+    const items = heldItems(surveyed);
+    const pictures = joinPictures(
+      surveyed.map(({ width, report }) => ({ width, pictures: report.pictures })),
+    );
     const problems = problemsOf(originalProblems(surveyed));
+    const modules = surveyed.flatMap(({ report }) => report.modules);
     writeBefore(deps.drafts, slug, {
       source: {
         schemaVersion: 1,
@@ -227,10 +267,18 @@ async function capture(
         widths: surveyed.map(({ width }) => width),
         measured: true,
       },
-      inventory: { items },
+      inventory: { items, pictures },
       problems,
+      counts: surveyed.find(({ width }) => width === DESKTOP.width)?.report.counts ?? null,
+      modules,
     });
-    return { measured: true, problems: problems.findings.length, inventory: items.length };
+    return {
+      measured: true,
+      problems: countedProblems(problems),
+      inventory: items.length,
+      pictures: pictures.length,
+      modules: modules.length,
+    };
   }
   const images = join(deps.drafts.dir(slug), BEFORE_DIR, 'images');
   for (const image of plan.images) deps.writeFile(join(images, image.name), image.bytes);
@@ -248,7 +296,7 @@ async function capture(
     // The skill reads the images and writes the inventory.
     inventory: { items: [] },
   });
-  return { measured: false, problems: 0, inventory: 0 };
+  return { measured: false, problems: 0, inventory: 0, pictures: 0, modules: 0 };
 }
 
 /**

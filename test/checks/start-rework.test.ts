@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import {
   type FactNode,
   type InventoryItem,
+  type PageModule,
+  type PagePicture,
   type ReworkSourceInput,
   readBefore,
   type StartReworkDeps,
@@ -17,6 +19,7 @@ import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { KitvasError } from '../../src/shared/index.ts';
 import { fakeBrowser, t } from '../helpers/draft/checks.ts';
 import { NOW, tempDrafts } from '../helpers/draft/drafts.ts';
+import { CARD_MODULE } from '../helpers/draft/module.ts';
 import { FIXTURE_KITS } from '../helpers/kit/kits.ts';
 import { tempDir } from '../helpers/tmp.ts';
 import { node, page, text } from './rules/facts.ts';
@@ -38,7 +41,15 @@ const inventoryAt = (width: number): InventoryItem[] => [
 ];
 
 /** A survey that writes its shot as the adapter does and measures these nodes. */
-function surveyed(options: { nodes?: FactNode[]; viewportMeta?: boolean } = {}) {
+function surveyed(
+  options: {
+    nodes?: FactNode[];
+    viewportMeta?: boolean;
+    pictures?: (width: number) => PagePicture[];
+    /** Answered only when the survey is asked for them. */
+    modules?: PageModule[];
+  } = {},
+) {
   return (input: Survey): SurveyReport => {
     mkdirSync(dirname(input.shot), { recursive: true });
     writeFileSync(input.shot, PNG);
@@ -49,8 +60,25 @@ function surveyed(options: { nodes?: FactNode[]; viewportMeta?: boolean } = {}) 
         scrollWidth: input.width,
       }),
       inventory: inventoryAt(input.width),
+      pictures: options.pictures?.(input.width) ?? [],
+      counts: {
+        spacing: [{ value: '8px', count: input.width === 1280 ? 5 : 2 }],
+        radii: [],
+        shadows: [],
+      },
+      modules: input.modules === undefined ? [] : (options.modules ?? []),
       viewportMeta: options.viewportMeta ?? true,
     };
+  };
+}
+
+/** The survey of `surveyed`, with other nodes at each width and the walk cut short or not. */
+function surveyedBy(nodesAt: (width: number) => FactNode[], truncated: boolean) {
+  return (input: Survey): SurveyReport => {
+    const report = surveyed({ nodes: nodesAt(input.width) })(input);
+    return report.state === 'surveyed'
+      ? { ...report, facts: { ...report.facts, truncated } }
+      : report;
   };
 }
 
@@ -131,8 +159,18 @@ test('a page is surveyed at 390 and 1280: shots, inventory and every problem, un
     widths: [390, 1280],
     measured: true,
   });
-  assert.deepEqual(before?.inventory.items, [...inventoryAt(390), ...inventoryAt(1280)]);
+  // The page has neither the heading nor the price, so the check finds them at no width.
+  assert.deepEqual(
+    before?.inventory.items,
+    [...inventoryAt(390), ...inventoryAt(1280)].map((item) => ({ ...item, held: [] })),
+  );
   assert.equal(before?.protected, null);
+  // The counts kept are those of the 1280 px visit.
+  assert.deepEqual(before?.counts, {
+    spacing: [{ value: '8px', count: 5 }],
+    radii: [],
+    shadows: [],
+  });
   // Seven at each width: the per-rule cap of a draft's check does not apply to the original.
   assert.equal(before?.problems?.counts['ux/placeholder-text'], 14);
   const findings = before?.problems?.findings ?? [];
@@ -144,11 +182,102 @@ test('a page is surveyed at 390 and 1280: shots, inventory and every problem, un
     ['fix', ['filled'], [390], null, null],
   );
 
-  assert.deepEqual(result.before, { measured: true, problems: total, inventory: 4 });
+  // Of these, four say how the page is composed: kept in the file, not counted as broken.
+  assert.deepEqual(result.before, {
+    measured: true,
+    problems: total - 4,
+    inventory: 4,
+    pictures: 0,
+    modules: 0,
+  });
   assert.equal(result.path, s.store.dir('shop'));
   assert.equal(result.draft.kind, 'rework');
   assert.deepEqual(result.draft.rework, { source: 'url' });
   assert.equal(result.draft.kit.id, 'tiny');
+});
+
+const loaf = (width: number, drawn: [number, number]): PagePicture => ({
+  src: 'https://example.com/loaf.png',
+  natural: [800, 600],
+  drawn,
+  alt: 'A loaf',
+  near: 'Fresh bread',
+  widths: [width],
+});
+
+test('the pictures of both widths are joined by address into the inventory', async () => {
+  const s = setup(
+    surveyed({
+      pictures: (width) =>
+        width === 390
+          ? [loaf(390, [300, 225])]
+          : [
+              loaf(1280, [600, 450]),
+              { ...loaf(1280, [90, 90]), src: 'https://example.com/other.png', natural: null },
+            ],
+    }),
+  );
+  const result = await startRework(s.deps, fromPage());
+  assert.equal(result.before.pictures, 2);
+  assert.deepEqual(readBefore(s.store, 'shop')?.inventory.pictures, [
+    { ...loaf(390, [600, 450]), widths: [390, 1280] },
+    { ...loaf(1280, [90, 90]), src: 'https://example.com/other.png', natural: null },
+  ]);
+});
+
+test('the modules are asked for at 1280 px only, stored and counted', async () => {
+  const s = setup(surveyed({ modules: [CARD_MODULE] }));
+  const result = await startRework(s.deps, fromPage());
+  assert.equal(result.before.modules, 1);
+  assert.deepEqual(readBefore(s.store, 'shop')?.modules, [CARD_MODULE]);
+  assert.deepEqual(
+    s.fake.surveys.map((survey) => survey.modules),
+    [undefined, join(s.store.dir('shop'), 'before', 'modules')],
+  );
+});
+
+test('an inventory.json written before pictures were read still loads, with none', async () => {
+  const s = setup(surveyed());
+  await startRework(s.deps, fromPage());
+  s.store.writeText('shop', 'before/inventory.json', '{"items":[]}');
+  assert.deepEqual(readBefore(s.store, 'shop')?.inventory, { items: [] });
+});
+
+/** The inventory items of `before/` by text, with the widths the check finds them at. */
+const heldOf = (items: InventoryItem[] | undefined): [string, number[] | undefined][] =>
+  (items ?? []).map((item) => [`${item.text}@${item.width}`, item.held]);
+
+test('each inventory item keeps the widths at which the check finds it on the page itself', async () => {
+  const s = setup(
+    surveyedBy(
+      (width) => [
+        node({ tag: 'h1', heading: 1, text: text('Shop') }),
+        ...(width === 1280 ? [node({ tag: 'p', text: text('Only $1,299.00 today') })] : []),
+      ],
+      false,
+    ),
+  );
+  await startRework(s.deps, fromPage());
+  assert.deepEqual(heldOf(readBefore(s.store, 'shop')?.inventory.items), [
+    ['Shop@390', [390, 1280]],
+    ['$1,299.00@390', [1280]],
+    ['Shop@1280', [390, 1280]],
+    ['$1,299.00@1280', [1280]],
+  ]);
+});
+
+test('a survey whose walk was cut short holds every item', async () => {
+  const s = setup(surveyedBy(() => [], true));
+  await startRework(s.deps, fromPage());
+  assert.deepEqual(
+    heldOf(readBefore(s.store, 'shop')?.inventory.items).map(([, held]) => held),
+    [
+      [390, 1280],
+      [390, 1280],
+      [390, 1280],
+      [390, 1280],
+    ],
+  );
 });
 
 test('the policy refuses private addresses unless the person allows them', async () => {
@@ -206,7 +335,13 @@ test('images are copied as 1.png, 2.jpg; the original is not measured and no bro
   const s = setup();
   const images = [s.file('home.png', PNG), s.file('menu.jpeg', JPEG)];
   const result = await startRework(s.deps, input({ type: 'image', images }));
-  assert.deepEqual(result.before, { measured: false, problems: 0, inventory: 0 });
+  assert.deepEqual(result.before, {
+    measured: false,
+    problems: 0,
+    inventory: 0,
+    pictures: 0,
+    modules: 0,
+  });
   assert.deepEqual(result.draft.rework, { source: 'image' });
   const dir = join(result.path, 'before');
   assert.deepEqual([...readFileSync(join(dir, 'images', '1.png'))], [...PNG]);
@@ -224,6 +359,8 @@ test('images are copied as 1.png, 2.jpg; the original is not measured and no bro
     inventory: { items: [] },
     problems: null,
     protected: null,
+    counts: null,
+    modules: [],
   });
   assert.equal(existsSync(join(dir, 'note.md')), false);
   assert.equal(s.fake.closed(), 0);

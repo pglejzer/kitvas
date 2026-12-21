@@ -1,12 +1,16 @@
 # kitvas: the critic
 
-Read by compose (step 11) and rework (step 9) at the end of a version. `KITVAS` is as in the skill that sent you here. The agent `kitvas:critic` reads only the finished page, the brief, kitvas's design rules and the project's decisions, and writes notes.
+Read by compose (step 11) and rework (step 6) at the end of a version. `KITVAS` is as in the skill that sent you here. The agent `kitvas:critic` reads only the finished page (in a rework the original too), the brief, kitvas's design rules and the project's decisions, and writes notes.
 
 ## When to ask
 
 - Never without shots: with none in the version's `build/json/checks.json` (no browser), do not ask; a person who asks for the critic gets that reason.
 - A project decision in `Checks` about the critic ("always", "never", a model, an effort) answers instead of the question: follow it as written. Step 1 named it to the person.
 - Otherwise ask on the first version of a draft; on a later version only when the person said yes to the critic earlier in this draft. A "no" keeps it quiet for the draft. Never twice on one version, so not after the critic's own fix round. The person may ask for it any time on the latest version.
+
+## A rework
+
+The critic is required: no question, on every version, and no version of a rework reaches the person without it. Only a project decision "never" or no shots stops it: then the report says that nobody compared the look. The run is as below, with these changes: pass `model` as the model this session runs on, and add the original's shots to the paths, `before/shots/<width>.png` with its parts in `before/shots/parts/`, or the images of `before/images/`. The notes open with `## Against the original` and its six lines, then `Largest:`, `Remembered:` and `Same build twice:`. A `worse` is handled by step 6 of the rework skill; the numbered notes are listed as below, after its report.
 
 ## The question
 
@@ -16,7 +20,7 @@ One line, in the person's language: run the critic on this version; it reads onl
 
 1. Fresh shots: when `find <version>/src -newer <version>/build/json/checks.json -print -quit` prints a file, run `KITVAS check <slug> --json` first.
 2. Take the shots from `shots` of `build/json/checks.json`: every state at both widths, never `card.webp`, each followed by its parts (`build/shots/parts/<stem>.part*.png`), option shots too, and the `start` and `end` of each entry of `scenes`. Delete the old notes. When the person asked for the option values, each value off its default gets its own critic in step 3, all in one message: its shots `build/shots/<state>-<width>.<id>-<value>.png`, a first line `Option values the shots show: <Option> = <Value>; …` (the other options at their defaults) and the notes `md/critic-<id>-<value>.md`.
-3. Run `mkdir -p .kitvas/critic && KITVAS guidelines --mode manual --json > .kitvas/critic/guidelines.json`. Start one `kitvas:critic` with only these absolute paths: the shots, `v<N>/md/brief.md`, `${CLAUDE_PLUGIN_ROOT}/reference/critic.md`, `${CLAUDE_PLUGIN_ROOT}/reference/anti-slop.md`, `.kitvas/critic/guidelines.json`, `.kitvas/decisions.md` when it exists, `v<N>/md/critic.md`. Nothing else: no layout, contexts, reports or conversation. Always pass `effort` (`high` by default); pass `model` (`opus` or `fable`) only when the person named one.
+3. Run `mkdir -p .kitvas/critic && KITVAS guidelines --mode manual --json > .kitvas/critic/guidelines.json`. Start one `kitvas:critic` with only these absolute paths: the shots, `v<N>/md/brief.md`, `${CLAUDE_PLUGIN_ROOT}/reference/critic.md`, `${CLAUDE_PLUGIN_ROOT}/reference/anti-slop.md`, `.kitvas/critic/guidelines.json`, `.kitvas/decisions.md` when it exists, `v<N>/md/critic.md`, and the pictures of `.kitvas/references/<screen kind>/` when the folder holds any (the team's own references). Nothing else: no layout, contexts, reports or conversation. The notes open with the three lines `Largest:`, `Remembered:` and `Same build twice:`, answered from the shots before the brief is read; the critic reads the brief's `## Idea` after them. Always pass `effort` (`high` by default); pass `model` (`opus` or `fable`) only when the person named one.
 4. When it is `BLOCKED`, tell the person and do not run it again on another model.
 
 ## The list
@@ -25,7 +29,8 @@ Read `md/critic.md` (and each value's notes). Show the notes as a numbered list 
 
 ## The fix
 
-- Chosen `Kind: section` notes go to step 8's patcher as look notes, with `KITVAS map <slug> --json`; you name each note's section from what it describes. Then build, check and the studio link.
+- Chosen `Kind: section` notes go to the patcher of the fix step as look notes, with `KITVAS map <slug> --json`; you name each note's section from what it describes. Then build, check and the studio link.
+- A note on `Remembered` (nothing, or not what the Idea names) is `Kind: layout`: it goes to the layout and the maker of the section it names, never to the patcher.
 - Chosen `Kind: layout` notes go to a new version by the next-version step, after the section ones.
 
 ## A flow

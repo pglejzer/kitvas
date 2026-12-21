@@ -11,7 +11,7 @@ import {
 } from '../guidelines/ui-look.ts';
 import type { PageFacts } from '../page/facts.ts';
 import { hueBucket, isNeutral, parseColour } from './colour.ts';
-import { MEDIA_TAGS, subtreeHas, textNodes } from './geometry.ts';
+import { ancestorsOf, MEDIA_TAGS, subtreeHas, textNodes } from './geometry.ts';
 import type { VisitInput, VisitRule } from './types.ts';
 import {
   kitComponentOf,
@@ -55,8 +55,10 @@ function isFlat(facts: PageFacts): boolean {
 }
 
 /**
- * Boxes with a flat neutral fill and nothing in them: text, image, svg, video, picture or canvas.
+ * Boxes with a flat neutral fill and nothing in them: text, image, video, picture or canvas.
  * A box that paints a background image is a picture too: a draft shows its images that way.
+ * An svg is the box's picture only when it takes `iconShare` of the box's width or height: a small
+ * icon in a grey box is the placeholder's own icon, not the picture.
  */
 function placeholderBoxes(input: VisitInput): number[] {
   // A loading state shows skeletons on purpose: an empty box there is a stand-in, not a picture to come.
@@ -66,11 +68,25 @@ function placeholderBoxes(input: VisitInput): number[] {
   const hasText = subtreeHas(facts, (node) => node.text !== null);
   const hasMedia = subtreeHas(
     facts,
-    (node) => MEDIA_TAGS.has(node.tag) || node.image !== null || node.style.backgroundImage,
+    (node) =>
+      (node.tag !== 'svg' && MEDIA_TAGS.has(node.tag)) ||
+      node.image !== null ||
+      node.style.backgroundImage,
   );
+  const pictured = new Set<number>();
+  facts.nodes.forEach((node, index) => {
+    if (node.hidden || node.tag !== 'svg') return;
+    pictured.add(index);
+    for (const position of ancestorsOf(facts, index)) {
+      const [, , width, height] = facts.nodes[position]?.box ?? [0, 0, 0, 0];
+      if (node.box[2] >= t.iconShare * width || node.box[3] >= t.iconShare * height) {
+        pictured.add(position);
+      }
+    }
+  });
   const found: number[] = [];
   facts.nodes.forEach((node, index) => {
-    if (node.hidden || hasText[index] || hasMedia[index]) return;
+    if (node.hidden || hasText[index] || hasMedia[index] || pictured.has(index)) return;
     const fill = parseColour(node.style.background);
     if (!fill || fill.a <= 0 || !isNeutral(node.style.background)) return;
     const [, , width, height] = node.box;

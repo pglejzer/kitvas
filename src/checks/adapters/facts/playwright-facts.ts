@@ -80,6 +80,7 @@ export async function measureFacts(page: Page, options?: FactsOptions): Promise<
     node.field = control.field;
     node.action = control.action;
     node.image = control.image;
+    node.svgName = control.svgName;
   }
   // The bars, the escapes and the fonts are facts a page can do without; they never cost the rest.
   const fixed = await page.evaluate(readFixed).catch((): FixedBar[] => []);

@@ -7,7 +7,7 @@ import {
   consoleText,
   formatConsole,
   isDeprecation,
-  isPolicyViolation,
+  isNotice,
   type PageReport,
   runtimeFindings,
 } from '../../../src/checks/domain/page/page.ts';
@@ -240,15 +240,15 @@ test('a console line that says something is deprecated is a deprecation, any oth
   assert.equal(isDeprecation('Use of deprecatedThing is unsafe'), false);
 });
 
-test('a console line about a permissions policy violation is one, whatever the feature; any other is not', () => {
-  assert.equal(
-    isPolicyViolation('Permissions policy violation: unload is not allowed in this document.'),
-    true,
-  );
-  assert.equal(
-    isPolicyViolation('[Violation] Permissions policy violation: fullscreen is not allowed.'),
-    true,
-  );
-  assert.equal(isPolicyViolation('ReferenceError: value is not defined'), false);
-  assert.equal(isPolicyViolation('Warning: Old is deprecated.'), false);
+test('a deprecation, a permissions policy violation and a script tag React renders are notices; any other console line is not', () => {
+  for (const notice of [
+    'Warning: Old is deprecated.',
+    'Permissions policy violation: unload is not allowed in this document.',
+    '[Violation] Permissions policy violation: fullscreen is not allowed.',
+    'Encountered a script tag while rendering React component. Scripts inside React components are never executed when rendering on the client.',
+  ]) {
+    assert.equal(isNotice(notice), true, notice);
+  }
+  assert.equal(isNotice('ReferenceError: value is not defined'), false);
+  assert.equal(isNotice('In HTML, <script> cannot be a child of <tr>.'), false);
 });

@@ -17,7 +17,9 @@ import {
   type SourceRecord,
   SourceRecordSchema,
 } from '../domain/rework/before.ts';
+import { type PageModule, PageModulesSchema } from '../domain/rework/modules.ts';
 import { VISIT_RULES, type VisitInput, type VisitRule } from '../domain/rules/index.ts';
+import { type StyleCounts, StyleCountsSchema } from '../domain/scan/style-counts.ts';
 
 /** The files of `before/` that hold data, by the part of `Before` they hold. */
 export const BEFORE_FILES = {
@@ -25,6 +27,8 @@ export const BEFORE_FILES = {
   inventory: `${BEFORE_DIR}/inventory.json`,
   problems: `${BEFORE_DIR}/problems.json`,
   protected: `${BEFORE_DIR}/protected.json`,
+  counts: `${BEFORE_DIR}/counts.json`,
+  modules: `${BEFORE_DIR}/modules.json`,
 } as const;
 
 /** Any of the parts; only the given ones are written. */
@@ -34,6 +38,8 @@ export type BeforePart = {
   /** null or absent: not written. */
   problems?: Problems | null;
   protected?: Protected | null;
+  counts?: StyleCounts | null;
+  modules?: PageModule[];
 };
 
 type SchemaIssue = { path: readonly PropertyKey[]; message: string };
@@ -64,8 +70,8 @@ function readPart<T>(
 
 /**
  * The draft's `before/`, or null when the draft has none. `source.json` must be there once the
- * folder is; a missing inventory reads as empty (the skill writes it for images), a missing
- * problems or protected list as null.
+ * folder is; a missing inventory reads as empty (the skill writes it for images), and so does a
+ * missing modules list, a missing problems or protected list as null.
  */
 export function readBefore(store: DraftStore, slug: string): Before | null {
   if (!store.exists(slug, BEFORE_DIR)) return null;
@@ -78,6 +84,8 @@ export function readBefore(store: DraftStore, slug: string): Before | null {
     inventory: readPart(store, slug, BEFORE_FILES.inventory, InventorySchema) ?? { items: [] },
     problems: readPart(store, slug, BEFORE_FILES.problems, ProblemsSchema),
     protected: readPart(store, slug, BEFORE_FILES.protected, ProtectedSchema),
+    counts: readPart(store, slug, BEFORE_FILES.counts, StyleCountsSchema),
+    modules: readPart(store, slug, BEFORE_FILES.modules, PageModulesSchema)?.modules ?? [],
   };
 }
 
@@ -97,6 +105,8 @@ export function writeBefore(store: DraftStore, slug: string, part: BeforePart): 
   add(BEFORE_FILES.inventory, InventorySchema, part.inventory);
   add(BEFORE_FILES.problems, ProblemsSchema, part.problems);
   add(BEFORE_FILES.protected, ProtectedSchema, part.protected);
+  add(BEFORE_FILES.counts, StyleCountsSchema, part.counts);
+  add(BEFORE_FILES.modules, PageModulesSchema, part.modules && { modules: part.modules });
   for (const [file, text] of texts) store.writeText(slug, file, text);
 }
 

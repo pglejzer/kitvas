@@ -1,5 +1,6 @@
 // `kitvas rework …`: start a better version of a page from its address, screenshots or a Figma
-// frame (the original is captured into the draft's `before/`), and propose what it must keep.
+// frame (the original is captured into the draft's `before/`), propose what it must keep, save its
+// pictures and keep a module of it as a pattern of the project.
 
 import { resolve } from 'node:path';
 import {
@@ -7,6 +8,9 @@ import {
   proposeProtected,
   type ReworkSourceInput,
   reworkBefore,
+  type SavePatternInput,
+  type SavePicturesInput,
+  type SavePicturesResult,
   type StartReworkInput,
   type StartReworkResult,
 } from '../../../checks/index.ts';
@@ -23,11 +27,17 @@ export type ReworkCommandDeps = {
   kits: KitStore;
   /** `rework new`: the checks module's startRework, with its browser, files and address lookup. */
   start(project: string, input: StartReworkInput, t: Translate): Promise<StartReworkResult>;
+  /** `rework images`: the checks module's savePictures, with its browser and files. */
+  images(project: string, input: SavePicturesInput, t: Translate): Promise<SavePicturesResult>;
+  /** `rework pattern`: the checks module's savePattern, with its files. */
+  pattern(input: SavePatternInput, t: Translate): { name: string; path: string };
 };
 
 export type ReworkView =
   | ({ view: 'new' } & StartReworkResult)
-  | { view: 'propose'; slug: string; items: ProtectedItem[] };
+  | ({ view: 'images' } & SavePicturesResult)
+  | { view: 'pattern'; slug: string; name: string; path: string }
+  | { view: 'propose'; slug: string; items: ProtectedItem[]; unfound: ProtectedItem[] };
 
 const usage = (ctx: CommandContext, key: string, params: Record<string, string> = {}) =>
   new KitvasError('USAGE', { detail: ctx.t(key, params) });
@@ -55,16 +65,53 @@ function renderView(data: ReworkView, t: Translate): string {
       return [
         t('rework.new.created', { slug: data.draft.slug, path: data.path }),
         before.measured
-          ? t('rework.new.measured', { inventory: before.inventory, problems: before.problems })
+          ? t('rework.new.measured', {
+              inventory: before.inventory,
+              problems: before.problems,
+              pictures: before.pictures,
+              modules: before.modules,
+            })
           : t('rework.new.read', { slug: data.draft.slug }),
       ].join('\n');
     }
-    case 'propose':
-      if (data.items.length === 0) return t('rework.propose.empty', { slug: data.slug });
+    case 'images':
       return [
-        t('rework.propose.head', { slug: data.slug, count: data.items.length }),
-        ...columns(data.items.map((item) => [`  ${item.id}`, item.kind, item.find])),
+        t('rework.images.done', {
+          saved: data.saved.length,
+          slug: data.slug,
+          version: data.version,
+          left: data.left.length,
+        }),
+        ...data.saved.map((one) => t('rework.images.saved', one)),
+        ...data.left.map((one) => t('rework.images.left', one)),
       ].join('\n');
+    case 'pattern':
+      return t('rework.pattern.saved', { name: data.name, path: data.path });
+    case 'propose': {
+      const { items, unfound } = data;
+      if (items.length === 0 && unfound.length === 0) {
+        return t('rework.propose.empty', { slug: data.slug });
+      }
+      const rows = (list: ProtectedItem[]): string[] =>
+        columns(
+          list.map((item) => [
+            `  ${item.id}`,
+            item.kind,
+            item.find,
+            ...(item.widths
+              ? [t('rework.propose.widths', { widths: item.widths.join(', ') })]
+              : []),
+          ]),
+        );
+      return [
+        ...(items.length > 0
+          ? [t('rework.propose.head', { slug: data.slug, count: items.length }), ...rows(items)]
+          : []),
+        ...(unfound.length > 0
+          ? [t('rework.propose.unfound', { count: unfound.length }), ...rows(unfound)]
+          : []),
+      ].join('\n');
+    }
   }
 }
 
@@ -85,10 +132,27 @@ export function createReworkCommand(deps: ReworkCommandDeps): Command {
           markWriting(drafts, slug, 1);
           return { view: 'new', ...started };
         }
+        case 'images': {
+          const slug = slugAt(ctx, 1);
+          const saved = await deps.images(
+            ctx.cwd,
+            { slug, allowPrivate: ctx.flags.allowPrivate },
+            ctx.t,
+          );
+          return { view: 'images', ...saved };
+        }
+        case 'pattern': {
+          const slug = slugAt(ctx, 1);
+          const module = ctx.positionals[2];
+          const { name } = ctx.flags;
+          if (module === undefined || name === undefined) throw usage(ctx, 'rework.usage.pattern');
+          const saved = deps.pattern({ project: ctx.cwd, slug, module, name }, ctx.t);
+          return { view: 'pattern', slug, ...saved };
+        }
         case 'propose': {
           const slug = slugAt(ctx, 1);
           const { inventory } = reworkBefore(drafts, slug);
-          return { view: 'propose', slug, items: proposeProtected(inventory) };
+          return { view: 'propose', slug, ...proposeProtected(inventory) };
         }
         default:
           throw usage(ctx, 'rework.usage.unknown', { name: sub ?? '' });

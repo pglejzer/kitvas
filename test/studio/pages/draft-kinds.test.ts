@@ -195,9 +195,15 @@ test('the original picture is the shot nearest to the width, or the first image'
     measured: true,
   };
   const inventory = { items: [] };
-  const url = originalView({ source, inventory, problems: null, protected: null }, 768);
+  const url = originalView(
+    { source, inventory, problems: null, protected: null, counts: null, modules: [] },
+    768,
+  );
   assert.deepEqual(url, { problems: null, image: 'before/shots/390.png' });
-  const wide = originalView({ source, inventory, problems: null, protected: null }, 900);
+  const wide = originalView(
+    { source, inventory, problems: null, protected: null, counts: null, modules: [] },
+    900,
+  );
   assert.deepEqual(wide, { problems: null, image: 'before/shots/1280.png' });
   const figma = originalView(
     {
@@ -205,12 +211,21 @@ test('the original picture is the shot nearest to the width, or the first image'
       inventory,
       problems: { counts: {}, findings: [] },
       protected: null,
+      counts: null,
+      modules: [],
     },
     390,
   );
   assert.deepEqual(figma, { problems: 0, image: 'before/images/home.png' });
   const none = originalView(
-    { source: { ...source, widths: [] }, inventory, problems: null, protected: null },
+    {
+      source: { ...source, widths: [] },
+      inventory,
+      problems: null,
+      protected: null,
+      counts: null,
+      modules: [],
+    },
     390,
   );
   assert.equal(none.image, null);

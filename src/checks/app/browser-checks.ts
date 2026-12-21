@@ -246,6 +246,8 @@ function plannedVisits(input: BrowserInput): PlannedVisit[] {
     for (const { width, height, passes, shot } of plan) {
       const file = `build/shots/${state}-${width}.png`;
       const picture = state === input.defaultState && width === CARD_PICTURE.width && shot;
+      // A rework's makers compare each section with the original, in the state the page opens in.
+      const crops = input.kind === 'rework' && state === input.defaultState && shot;
       planned.push({
         file,
         option: null,
@@ -256,6 +258,7 @@ function plannedVisits(input: BrowserInput): PlannedVisit[] {
           height,
           screenshot: shot ? join(input.versionDir, ...file.split('/')) : null,
           card: picture ? join(input.versionDir, 'build', 'shots', CARD_PICTURE.file) : null,
+          ...(crops ? { sections: join(input.versionDir, 'build', 'shots', 'sections') } : {}),
           passes,
           options: {},
         },

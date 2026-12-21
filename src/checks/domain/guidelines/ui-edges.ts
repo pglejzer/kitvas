@@ -15,6 +15,7 @@ export const UI_SECTION_EDGES = {
   thresholds: { minSections: 3, minOffset: 5, slack: 4 },
   sources: [],
   screens: null,
+  composition: true,
   key: 'uiSectionEdges',
 } as const satisfies Guideline;
 

@@ -4,8 +4,7 @@
 // visually hidden. The root is a draft's #root, or the body of any page (`root: 'page'`, a live
 // page measured for `rework`). Text, controls and bars are read after it, over the same list. The
 // element list stays on the page as `window.__KITVAS_NODES__` and the helpers the later reads share
-// as `window.__KITVAS_TOOLS__`, so axe and every pass of the visit name the same node by the same
-// index.
+// as `window.__KITVAS_TOOLS__`, so axe and every pass name the same node by the same index.
 //
 // Everything here is serialized into the page: it uses no name from outside the function.
 
@@ -124,13 +123,13 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
     }
     return /^(circle|ellipse)\(\s*0(px|%)?[\s)]/.test(path);
   };
-  /** The element hides what it holds: clipped to nothing, or 1 px or less with its overflow cut. */
+  /** The element hides what it holds: clipped to nothing, or 1 px or less with its overflow cut. No box, no clip. */
   const hides = (element: Element): boolean => {
-    const rect = element.getBoundingClientRect();
     const style = getComputedStyle(element);
-    if (clippedAway(style, rect.width, rect.height)) return true;
-    const small = rect.width <= 1 || rect.height <= 1;
-    return small && (style.overflowX !== 'visible' || style.overflowY !== 'visible');
+    if (style.display === 'contents') return false;
+    const { width, height } = element.getBoundingClientRect();
+    const cut = style.overflowX !== 'visible' || style.overflowY !== 'visible';
+    return clippedAway(style, width, height) || (cut && (width <= 1 || height <= 1));
   };
   const inHider = (element: Element | null, memo: Map<Element, boolean>): boolean => {
     if (element === null || element === document.body || element === document.documentElement) {
@@ -451,6 +450,7 @@ export function walkNodes(options: { cap: number; root: FactsRoot }): Walked {
       field: null,
       action: null,
       image: null,
+      svgName: null,
       busy: element.getAttribute('aria-busy') === 'true',
       live: liveOf(element, tag, role),
       current: element.getAttribute('aria-current'),
