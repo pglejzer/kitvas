@@ -11,6 +11,13 @@ export function firstSentence(doc: string): string {
   return end < 0 ? text : text.slice(0, end + 1);
 }
 
+/** How many characters two names start with in common. */
+export const commonPrefix = (a: string, b: string): number => {
+  let length = 0;
+  while (length < a.length && a[length] === b[length]) length++;
+  return length;
+};
+
 export function inWords(name: string): string {
   const words: string[] = [];
   let start = 0;

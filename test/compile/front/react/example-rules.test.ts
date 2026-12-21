@@ -47,13 +47,6 @@ test('example: a required prop typed by an enum is written as never, a numeric e
   const named = typeFacts({ unknown: true, enumeration: true, literals: ['info', 'warn'] });
   const badge = byName([widget('Badge', [required('kind', named)])], 'Badge');
   assert.equal(badge.example?.code, '<Badge kind={undefined as never} />');
-
-  // A type that says nothing and is no enum still takes undefined.
-  const loose = byName(
-    [widget('Loose', [required('value', typeFacts({ unknown: true }))])],
-    'Loose',
-  );
-  assert.equal(loose.example?.code, '<Loose value={undefined} />');
 });
 
 // C3
@@ -113,11 +106,11 @@ test('full: an optional render prop is written as a function that returns its no
     [widget('Pane', [callback('onRenderBody', 'node'), callback('onClose', []), click])],
     'Pane',
   );
-  assert.equal(pane.full?.code, '<Pane onRenderBody={() => null} />');
+  assert.equal(pane.full?.code, '<Pane onRenderBody={() => <span>on render body</span>} />');
   assert.deepEqual(pane.full?.imports, ['Pane']);
 
   const sheet = byName([widget('Sheet', [callback('renderRow', 'element')])], 'Sheet');
-  assert.equal(sheet.full?.code, '<Sheet renderRow={() => <span />} />');
+  assert.equal(sheet.full?.code, '<Sheet renderRow={() => <span>render row</span>} />');
 });
 
 test('full: an optional prop that a function of the module with no required argument makes is written as that call, with its import', () => {
@@ -143,17 +136,23 @@ test('full: it adds to the alone example, children and required props included',
     type: typeFacts({ node: true, element: true, kinds: ['string'] }),
   });
   const card = byName([widget('Card', [label, children, callback('renderFoot', 'node')])], 'Card');
-  assert.equal(card.full?.code, '<Card label="label" renderFoot={() => null}>Card</Card>');
+  assert.equal(
+    card.full?.code,
+    '<Card label="label" renderFoot={() => <span>render foot</span>}>Card</Card>',
+  );
 });
 
-test('full: a maker with a required argument, a prop of no family and a component with nothing to add give null', () => {
-  const needs = maker('makeSkin', 'family:Skin', [required('name', TEXT)], {});
+test('full: an optional prop that a function of the module makes from required arguments is written as that call', () => {
+  const needs = maker('makeSkin', 'family:Skin', [required('name', TEXT)]);
   const surface = byName(
     [widget('Surface', [made('theme', 'family:Skin', true)]), needs],
     'Surface',
   );
-  assert.equal(surface.full, null);
+  assert.equal(surface.full?.code, '<Surface theme={makeSkin({ name: "name" })} />');
+  assert.deepEqual(surface.full?.imports, ['Surface', 'makeSkin']);
+});
 
+test('full: a prop of no family and a component with nothing to add give null', () => {
   const free = maker('makeSkin', 'family:Skin', []);
   const nameless = byName([widget('Panel', [made('theme', '', true)]), free], 'Panel');
   assert.equal(nameless.full, null);

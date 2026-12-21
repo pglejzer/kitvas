@@ -1,6 +1,8 @@
 // What the React front end reads from a package's or a project's types: one description per
 // component, with no copy and no view. The kit module maps it into kit.json.
 
+import type { Push } from './type-facts.ts';
+
 export type DescribedPropType =
   | 'enum'
   | 'boolean'
@@ -25,7 +27,15 @@ export type DescribedProp = {
   description?: string;
 };
 
-export type DescribedExample = { title: string; code: string; imports: string[] };
+export type DescribedExample = {
+  title: string;
+  code: string;
+  imports: string[];
+  /** The mount clicks its closed `button[aria-expanded="false"]` open right after it renders. */
+  opens?: true;
+  /** Drawn by React's server renderer, its scripts run. */
+  server?: true;
+};
 
 export type DescribedComponent = {
   /** The kit name: the export's, or `<Parent><Member>` for a static member part. */
@@ -44,14 +54,20 @@ export type DescribedComponent = {
   /** Of 'className', 'style', 'styleProps', in that order. */
   styling: string[];
   example: DescribedExample | null;
-  /** `<Name attrs>` with its required attributes: what wraps another example. Null when it holds no element (no `children`, `children` a render function, a void element's attributes) or a required prop has no value. */
+  /** `<Name attrs>` with its required attributes: what wraps another example. Null when it holds no element (no `children`, `children` an optional render function, a void element's attributes) or a required prop has no value. Where `children` is a required render function, what it wraps stands inside a function. */
   opening: string | null;
   /** Its example holding no part; equal to `example` for a component with no parts. */
   alone: DescribedExample | null;
   /** `<Name attrs />`: null when its `children` is required, or `alone` writes no content. */
   bare: DescribedExample | null;
-  /** `alone` with each optional render prop written as a function that returns its node or element, and each optional prop that a same-module function with no required argument makes written as that call; null when that adds nothing. */
+  /** `alone` with each optional render prop, each optional prop a same-module function makes (a hook only with no required argument), each optional array with one item, each optional object literal and each optional element of the page written, and the object such a function takes with its optional `default<X>` booleans on; null when that adds nothing. */
   full: DescribedExample | null;
+  /** `opening` with the attributes `full` writes; null when there is no opening or `full` is null. */
+  fullOpening: string | null;
+  /** The calls that add an item to what it holds. Omitted when none. */
+  pushes?: Push[];
+  /** React draws only its subclass: a class component with no `render`. */
+  base?: true;
   /** What was not read, of 'description', 'category', 'example', in that order. */
   open: string[];
 };
@@ -66,11 +82,11 @@ export type DescribedProvider = {
 export type Described = {
   source: { type: 'npm'; package: string; version: string } | { type: 'repo'; path: string };
   components: DescribedComponent[];
-  /** The hooks, then the functions an example calls to make a prop's value. */
+  /** The hooks, then the functions an example calls to make a prop's value or add an item, and the values it gives a prop. */
   helpers: {
     name: string;
     import: { from: string; name: string };
-    kind: 'hook' | 'function';
+    kind: 'hook' | 'function' | 'value';
     description: string;
   }[];
   styleProps: string[];

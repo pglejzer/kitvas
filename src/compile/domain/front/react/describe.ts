@@ -8,6 +8,7 @@ import { describeComponent, type Entry, isHook, lastProps, sharedStyleProps } fr
 import { exampleOf, nests, piecesOf } from './example.ts';
 import { itemExamples } from './items.ts';
 import { providerCandidates } from './providers.ts';
+import { takersOf } from './takers.ts';
 import { firstSentence, inWords } from './words.ts';
 
 /** A name the kit can hold; React reads a lower-case JSX tag as an HTML element, so one is no component. */
@@ -105,18 +106,19 @@ export function describeReact(
   const styleProps = sharedStyleProps(entries.map((entry) => lastProps(entry.facts)));
   const described = entries.map((entry) => describeComponent(entry, styleProps));
   const propsOf = new Map(entries.map((entry) => [entry.name, lastProps(entry.facts)]));
-  // A required prop no kind fills is made by a function of its component's module, no hook.
-  const makers = read.exports.filter((facts) => facts.makes !== '' && !isHook(facts));
+  // A prop no kind fills is made by a function or a class of its component's module.
+  const makers = read.exports.filter((facts) => facts.makes !== '' || facts.constructs);
   const makersOf = new Map(
     entries.map((entry) => [
       entry.name,
       makers.filter((maker) => maker.module === entry.facts.module),
     ]),
   );
+  const takers = takersOf(described, propsOf, makersOf);
   const pieces = new Map(
     described.map((c) => [
       c.name,
-      piecesOf(c, propsOf.get(c.name) ?? [], makersOf.get(c.name) ?? []),
+      piecesOf(c, propsOf.get(c.name) ?? [], makersOf.get(c.name) ?? [], takers),
     ]),
   );
   // Required children that must be the elements of kit components are written with their examples.
@@ -126,11 +128,12 @@ export function describeReact(
     new Map([...pieces].map(([name, piece]) => [name, piece.alone])),
     new Map(entries.map((entry) => [entry.name, entry.facts.propsFamilies])),
     makersOf,
+    takers,
   );
   for (const [name, alone] of items) {
     const own = pieces.get(name);
     // Its `full` was written from the alone example without these children: none now.
-    if (own !== undefined) pieces.set(name, { ...own, alone, full: null });
+    if (own !== undefined) pieces.set(name, { ...own, alone, full: null, fullOpening: null });
   }
   // A deprecated part is left out of its parent's whole, and keeps its own example.
   const deprecated = new Set(described.filter((c) => c.deprecated).map((c) => c.name));
@@ -145,6 +148,7 @@ export function describeReact(
         propsOf.get(c.name) ?? [],
         shown(c).flatMap((part) => pieces.get(part)?.alone ?? []),
         makersOf.get(c.name) ?? [],
+        takers,
       ),
     ]),
   );
@@ -159,6 +163,7 @@ export function describeReact(
       opening: null,
       bare: null,
       full: null,
+      fullOpening: null,
     };
     const holder = parentOf.get(component.name) ?? component.name;
     const example = wholes.has(holder) ? (wholes.get(holder) ?? null) : own.alone;
@@ -170,7 +175,10 @@ export function describeReact(
     };
   });
   const providers = providerCandidates(entries, read.exports);
-  // A maker an example or its piece calls is a helper the kit's entry exports, and no skip.
+  // What an example or its piece calls or gives a prop, and what the trial calls to add an item, is
+  // a helper the kit's entry exports, and no skip.
+  const pushes = components.flatMap((c) => c.pushes ?? []).filter((push) => push.of === '');
+  const pushed = new Set(pushes.map((push) => push.path[0]));
   const used = new Set(
     components.flatMap((c) => [
       ...(c.example?.imports ?? []),
@@ -179,14 +187,29 @@ export function describeReact(
     ]),
   );
   // A helper name is held once: the first module of the request keeps it, as a component's name.
-  const calls = makers.filter(
-    (maker, index) =>
-      used.has(maker.name) &&
-      makers.findIndex((first) => first.name === maker.name) === index &&
-      !helpers.some((helper) => helper.name === maker.name),
+  const given = read.exports.filter(
+    ({ name }, index) =>
+      (used.has(name) || pushed.has(name)) &&
+      !taken.has(name) &&
+      read.exports.findIndex((first) => first.name === name) === index,
   );
-  helpers.push(...calls.map((maker) => helperOf(maker, 'function')));
-  const kept = skipped.filter((one) => !calls.some((maker) => maker.name === one.name));
+  for (const facts of given) {
+    const calls = facts.callable || pushed.has(facts.name);
+    helpers.push(helperOf(facts, calls ? 'function' : 'value'));
+  }
+  // A function of another package, which no export of the read holds.
+  for (const { path, from: other } of pushes) {
+    const [name] = path;
+    if (other === undefined || name === undefined || taken.has(name)) continue;
+    if (helpers.some((helper) => helper.name === name)) continue;
+    helpers.push({
+      name,
+      import: { from: other, name },
+      kind: 'function',
+      description: inWords(name),
+    });
+  }
+  const kept = skipped.filter((one) => !given.some((facts) => facts.name === one.name));
 
   return { source, components, helpers, styleProps, skipped: kept, providers };
 }

@@ -4,6 +4,7 @@
 import type { DescribedComponent, DescribedExample } from '../../described.ts';
 import type { ExportFacts, PropFacts } from '../../type-facts.ts';
 import { exampleOf } from './example.ts';
+import type { Taker } from './takers.ts';
 
 type Alone = DescribedExample | null;
 
@@ -31,6 +32,7 @@ export function itemExamples(
   alones: Map<string, Alone>,
   familiesOf: Map<string, string[]>,
   makersOf: Map<string, ExportFacts[]>,
+  takers: Map<string, Taker[]>,
 ): Map<string, DescribedExample> {
   const slotOf = (name: string): PropFacts | undefined => itemSlot(propsOf.get(name) ?? []);
 
@@ -66,6 +68,7 @@ export function itemExamples(
       props,
       chosen.length === 1 && slot.type.kinds.includes('array') ? [...parts, ...parts] : parts,
       makersOf.get(name) ?? [],
+      takers,
     );
   };
 

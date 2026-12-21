@@ -206,6 +206,46 @@ test('helpers: a maker two components call in their full examples is one helper'
   assert.deepEqual(kit.skipped, []);
 });
 
+test('helpers: a function that adds an item is a helper once, from its own package when the kit holds none', () => {
+  const own = { of: '', path: ['notices', 'show'], argument: ['title'] };
+  const other = { of: '', path: ['addToast'], argument: 'words' as const, from: 'other-ui' };
+  // A call on a prop's value names no export.
+  const onProp = { of: 'store', path: ['add'], argument: 'words' as const };
+  const kit = describeAll([
+    widget('Notices', [], { pushes: [own, onProp] }),
+    widget('NoticeList', [], { pushes: [own] }),
+    widget('Toaster', [], { pushes: [other] }),
+    widget('ToastArea', [], { pushes: [other], base: true }),
+    widget('Badge'),
+    exported('notices', { component: false, callable: false }),
+  ]);
+  assert.deepEqual(kit.helpers, [
+    {
+      name: 'notices',
+      import: { from: 'fixture-ui', name: 'notices' },
+      kind: 'function',
+      description: 'notices',
+    },
+    {
+      name: 'addToast',
+      import: { from: 'other-ui', name: 'addToast' },
+      kind: 'function',
+      description: 'add toast',
+    },
+  ]);
+  assert.deepEqual(kit.skipped, []);
+  assert.deepEqual(
+    kit.components.map((c) => c.pushes),
+    [[own, onProp], [own], [other], [other], undefined],
+  );
+  assert.deepEqual(
+    kit.components.map((c) => c.base),
+    [undefined, undefined, undefined, true, undefined],
+  );
+  const badge = kit.components.find((c) => c.name === 'Badge');
+  assert.ok(badge && !('pushes' in badge) && !('base' in badge));
+});
+
 test('import: an npm export keeps its module; a repo export is its project path without the extension', () => {
   const npm = describeReact(
     readOf([widget('Button', [], { module: 'fixture-ui/forms' })]),
@@ -576,17 +616,17 @@ test('example: a required prop React declares and the description does not keep 
   assert.ok(unfilled.open.includes('example'));
 });
 
-test('example: children are words for a node; required ones an element for an element, none for a render function', () => {
+test('example: children are words for a node; required ones an element for an element, a function for a render function', () => {
   const needs = (type: typeof NODE, optional: boolean) =>
     byName([widget('Wrapper', [prop('children', { optional, type })])], 'Wrapper');
   const one = typeFacts({ element: true, kinds: ['object'] });
-  const render = typeFacts({ kinds: ['callable'] });
+  const render = typeFacts({ kinds: ['callable'], returns: 'element' });
 
   assert.equal(needs(NODE, false).example?.code, '<Wrapper>Wrapper</Wrapper>');
   assert.equal(needs(one, false).example?.code, '<Wrapper><span /></Wrapper>');
   const required = needs(render, false);
-  assert.equal(required.example, null);
-  assert.ok(required.open.includes('example'));
+  assert.equal(required.example?.code, '<Wrapper>{() => <span>Wrapper</span>}</Wrapper>');
+  assert.ok(!required.open.includes('example'));
   for (const type of [one, render]) {
     assert.equal(needs(type, true).example?.code, '<Wrapper />');
   }

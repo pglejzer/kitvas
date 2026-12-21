@@ -36,7 +36,7 @@ export const lastProps = (facts: ExportFacts): PropFacts[] =>
       : p,
   );
 
-const HOOK_NAME = /^use[A-Z]/;
+export const HOOK_NAME = /^use[A-Z]/;
 
 /** A callable named as React names a hook. */
 export const isHook = (facts: ExportFacts): boolean => facts.callable && HOOK_NAME.test(facts.name);
@@ -56,6 +56,7 @@ const CONTROLS: [string, string][] = [
   ['TextareaHTMLAttributes', 'textarea'],
 ];
 const BUTTON_KEEP = ['onClick', 'disabled', 'type'];
+const IMAGE_KEEP = ['src', 'alt'];
 const FIELD_KEEP = ['name', 'autoComplete', 'inputMode', 'required', 'placeholder', 'disabled'];
 
 const cap = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);
@@ -138,6 +139,7 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
   const controls = CONTROLS.filter(([type]) => declared.has(type)).map(([, tag]) => tag);
   const keeps = (name: string): boolean =>
     (declared.has('ButtonHTMLAttributes') && BUTTON_KEEP.includes(name)) ||
+    (declared.has('ImgHTMLAttributes') && IMAGE_KEEP.includes(name)) ||
     (controls.length > 0 && FIELD_KEEP.includes(name));
   const isShared = (p: PropFacts): boolean => !p.fromReact && styleProps.includes(p.name);
   const takesShared = props.some(isShared);
@@ -180,6 +182,9 @@ export function describeComponent(entry: Entry, styleProps: string[]): Described
     alone: null,
     bare: null,
     full: null,
+    fullOpening: null,
+    ...(facts.pushes.length === 0 ? {} : { pushes: facts.pushes }),
+    ...(facts.base ? { base: true as const } : {}),
     open,
   };
 }

@@ -32,10 +32,10 @@ function byName(exports: ExportFacts[], name: string) {
 const callback = (name: string, returns: TypeFacts['returns']) =>
   prop(name, { optional: false, type: typeFacts({ kinds: ['callable'], returns }) });
 
-test('example: a callback returns null for a node, an element for an element, the value of its first return kind that has one, else nothing', () => {
+test('example: a callback returns its name in a span for a node or an element, the value of its first return kind that has one, else nothing', () => {
   const cases: [TypeFacts['returns'], string][] = [
-    ['node', 'on={() => null}'],
-    ['element', 'on={() => <span />}'],
+    ['node', 'on={() => <span>on</span>}'],
+    ['element', 'on={() => <span>on</span>}'],
     [['string'], 'on={() => "on"}'],
     [['number'], 'on={() => 0}'],
     [['boolean'], 'on={() => false}'],
@@ -95,7 +95,7 @@ test('example: a template literal prop is a required union, not open, written by
   assert.equal(divider.example?.code, '<Divider id="pane:0" />');
 });
 
-test('example: every required prop is listed and written, styling names too; one whose type says nothing as undefined', () => {
+test('example: every required prop is listed and written, styling names too; one whose type says nothing by its name in words', () => {
   const nothing = typeFacts({ unknown: true });
   const snippet = byName(
     [
@@ -114,7 +114,7 @@ test('example: every required prop is listed and written, styling names too; one
     { name: 'kind', type: 'string' },
   ]);
   assert.ok(snippet.open.includes('props.className'));
-  assert.equal(snippet.example?.code, '<Snippet className={undefined} value={undefined} />');
+  assert.equal(snippet.example?.code, '<Snippet className="class name" value="value" />');
 });
 
 test('a shared style prop a component requires is listed by it, required', () => {
@@ -170,9 +170,11 @@ test('example: a required children whose type nothing declares is a node written
   assert.equal(wrap.example?.code, '<Wrap>Wrap</Wrap>');
 });
 
-test('example: a children that is only an element still holds no element of its own', () => {
+test('pieces: an optional children that is only an element gives an opening, and the example leaves it out', () => {
   const chip = kept('Chip', typeFacts({ element: true }));
-  assert.equal(chip.opening, null);
+  assert.equal(chip.opening, '<Chip>');
+  assert.equal(chip.example?.code, '<Chip />');
+  assert.equal(chip.bare, null);
 });
 
 test('example: each callback of a component takes its own return value, in props order', () => {
@@ -193,7 +195,7 @@ test('example: each callback of a component takes its own return value, in props
 });
 
 test('example: a parent whose children is a render function nests no part, and its parts keep their own examples', () => {
-  const render = typeFacts({ kinds: ['callable'] });
+  const render = typeFacts({ kinds: ['callable'], returns: 'node' });
   for (const optional of [true, false]) {
     const kit = describeAll([
       widget('Grid', [prop('children', { optional, type: render })], {
@@ -203,7 +205,10 @@ test('example: a parent whose children is a render function nests no part, and i
     const grid = kit.components.find((c) => c.name === 'Grid');
     const cell = kit.components.find((c) => c.name === 'GridCell');
     assert.deepEqual(grid?.parts, ['GridCell']);
-    assert.equal(grid?.example?.code ?? null, optional ? '<Grid />' : null);
+    assert.equal(
+      grid?.example?.code,
+      optional ? '<Grid />' : '<Grid>{() => <span>Grid</span>}</Grid>',
+    );
     assert.deepEqual(cell?.example, {
       title: 'Default',
       code: '<GridCell>Grid cell</GridCell>',
@@ -490,10 +495,7 @@ test('pieces: the opening, alone and bare all call the maker; alone holds its im
   assert.deepEqual(bin.bare?.imports, ['Bin', 'makeBag']);
 });
 
-test('example: no maker is used for a hook, a param with no value, an optional prop or another module', () => {
-  const useBag = maker('useBag', BAG, []);
-  assert.equal(byName([widget('Box', [made('bag', BAG)]), useBag], 'Box').example, null);
-
+test('example: no maker is used for a param with no value, an optional prop or another module', () => {
   const stuck = maker('makeBag', BAG, [prop('source', { optional: false, type: OBJECT })]);
   const box = byName([widget('Box', [made('bag', BAG)]), stuck], 'Box');
   assert.equal(box.example, null);
