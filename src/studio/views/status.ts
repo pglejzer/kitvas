@@ -7,7 +7,7 @@ export type DraftStatus =
   | { kind: 'unreadable' }
   | { kind: 'notBuilt' }
   | { kind: 'notChecked' }
-  | { kind: 'checked'; fix: number; review: number; away?: 'fix' | 'review' };
+  | { kind: 'checked'; fix: number; review: number; partly?: true; away?: 'fix' | 'review' };
 
 /** A message key and its values; the page puts it into words. */
 export type Line = { key: string; params: Record<string, string | number> };
@@ -15,10 +15,16 @@ export type Line = { key: string; params: Record<string, string | number> };
 /** `tone` is a class name; the words say the same, so colour is never the only sign. */
 export type StatusLine = Line & { tone: 'fix' | 'review' | 'quiet' };
 
+/** A skipped check has no findings, so the counts alone would pass for a clean version. */
+export function partlyChecked(checks: ChecksFile): boolean {
+  return Object.values(checks.checks).includes('skipped');
+}
+
 export function versionStatus(built: boolean, checks: ChecksFile | undefined): DraftStatus {
   if (!built) return { kind: 'notBuilt' };
   if (!checks) return { kind: 'notChecked' };
-  return { kind: 'checked', fix: checks.summary.fix, review: checks.summary.review };
+  const { fix, review } = checks.summary;
+  return { kind: 'checked', fix, review, ...(partlyChecked(checks) && { partly: true }) };
 }
 
 /** Something has to be done before the draft is any use: the gallery's "Needs attention". */
@@ -46,6 +52,7 @@ export function statusLine(status: DraftStatus): StatusLine {
       if (status.away === 'review') {
         return { key: 'studio.status.reviewAway', params: {}, tone: 'review' };
       }
+      if (status.partly) return { key: 'studio.status.partly', params: {}, tone: 'quiet' };
       return { key: 'studio.status.good', params: {}, tone: 'quiet' };
   }
 }
@@ -127,6 +134,7 @@ export function nextStep(status: DraftStatus, slug: string, latest: number): Lin
     case 'checked':
       if (status.fix > 0) return { key: 'studio.next.fix', params: { slug } };
       if (status.review > 0) return { key: 'studio.next.review', params: {} };
+      if (status.partly) return { key: 'studio.next.partly', params: { slug } };
       return { key: 'studio.next.good', params: { next: latest + 1 } };
   }
 }

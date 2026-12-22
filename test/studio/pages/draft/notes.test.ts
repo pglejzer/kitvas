@@ -181,6 +181,25 @@ test('the tiles carry each count; one with nothing to show cannot be chosen', ()
   assert.ok(!text.includes('data-checks-group="accepted"'));
 });
 
+test('a tile with fewer findings here than the version has says how many there are in all', () => {
+  const shown = [finding({ severity: 'fix' })];
+  const tiles = (total: { fix: number; review: number }): string =>
+    notesSection({ t, shown, elsewhere: [], link, next: NEXT, total }).text;
+  const counted = (count: number, all: number): string =>
+    `<span class="checks-tile-number"><b class="checks-tile-count">${count}</b> ` +
+    `<small class="checks-tile-of">of ${all}</small></span>`;
+  const some = tiles({ fix: 4, review: 3 });
+  assert.ok(some.includes(`data-count="1" data-away="3" aria-pressed="false">${counted(1, 4)}`));
+  // None here: still said, and the tile cannot be chosen.
+  assert.ok(
+    some.includes(`data-count="0" data-away="3" aria-pressed="false" disabled>${counted(0, 3)}`),
+  );
+  // All there is, is here: the bare number.
+  const all = tiles({ fix: 1, review: 0 });
+  assert.ok(all.includes('data-count="1" aria-pressed="false"><b class="checks-tile-count">1</b>'));
+  assert.ok(!all.includes('data-away') && !all.includes('checks-tile-of'));
+});
+
 test('the counts: every finding listed, those to fix, those to review, the accepted ones', () => {
   const shown = [finding({ severity: 'fix' }), finding({ severity: 'review' })];
   const waived = [{ ...finding({ rule: 'ds/raw-color' }), reason: 'brand' }];

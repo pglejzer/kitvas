@@ -60,10 +60,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **Rework, the original read right:** Links in a scrolling header, and parts shown only on a phone or only on a laptop, are no longer reported missing. A logo drawn in the page is recognised, and the picture of a tall page holds all of it.
 - **Checks:** A framed picture, a button or a field is no longer taken for a card inside a card. A grey box with only a small icon is now reported as a placeholder. A panel is no longer said to touch the edge of a band when the page has no band.
+- **Checks that could not run:** A draft no longer says "All good" when some of its checks were skipped, for example because no browser was found. It says "Partly checked".
+- **Counts of findings:** The Checks tab now says how many of all findings you see at this width and state, for example "163 of 166". The number matches the one on the draft's card.
 - **Kits, fewer false errors:** A closed dialog, a folded accordion, a value the component does allow or a colour written another way no longer counts as an error.
 - **Kits, what is left to learn:** The list no longer counts icons your kit already has, or parts you never use on their own.
 - **Kits, from a folder:** Learning no longer fails when a component uses another package, such as one that shows messages.
 - **Kits, large ones:** The check of a large kit is no longer stopped after a minute with an unclear error.
+- **Editor, a value you pick:** The page keeps showing it while the change is saved. It used to fall back to the old look for about two seconds.
 - **Install:** Installing kitvas no longer warns that some of its packages were not installed.
 
 ## [1.6.0] - 2026-12-18

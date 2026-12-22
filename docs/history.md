@@ -89,7 +89,7 @@ Each row is one version, "Now" first, then older ones newest first. A row has:
 
 - a thumbnail (the check's shot cropped to the top, or a neutral box);
 - the name ("Now" or "Version N");
-- a status line: "No changes", "N changes, not saved", or "Saved HH:MM" with "All good", "N to fix", "N to review" or "Not checked";
+- a status line: "No changes", "N changes, not saved", or "Saved HH:MM" with "All good", "Partly checked", "N to fix", "N to review" or "Not checked";
 - a chip for the selected element: "Changed", "May have changed" or "Not here yet".
 
 A version saved while the page is open slides in.

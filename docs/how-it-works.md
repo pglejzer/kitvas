@@ -7,7 +7,7 @@ One screen takes this path:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="readme/workflow-dark.svg">
-    <img src="readme/workflow.svg" alt="How a screen moves through kitvas: your request and your kit go into Compose, which shows quick sketches to pick from and then makes the page, Check and Studio run on your machine with no model and send fix rounds and next versions back to Compose, and a finished draft is handed off to your code or to Figma" width="900">
+    <img src="readme/workflow.svg" alt="How a screen moves through kitvas, in five steps: you ask in your own words with your project's own kit, pick a direction from two or three quick sketches, get a page built and checked in a real browser, edit it by hand in the local studio, and hand it off to your code or to Figma. Your feedback starts the next version. The checks and the studio run on your machine, with no model" width="776">
   </picture>
 </p>
 
@@ -26,7 +26,7 @@ One screen takes this path:
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="readme/how-it-talks-dark.svg">
-    <img src="readme/how-it-talks.svg" alt="How the parts of kitvas talk. In Claude Code the skills run kitvas commands and the agents write the draft's files. The studio page in your browser sends ops to the studio server on 127.0.0.1, which writes the TSX and SCSS, builds the draft into build/ and serves each build to the frames of the width cards and of the things on the board; events, the structure map and the findings of the checks go back to the page. Requests from the editor wait on the server until a listening /kitvas:edit session answers. A finished draft goes to your code or to Figma." width="900">
+    <img src="readme/how-it-talks.svg" alt="How the parts of kitvas talk. Claude Code is the one place where the model works: you ask in chat, a skill runs the kitvas commands and its agents write the draft's files. One edit takes a path of its own, on your machine and with no model: the studio in your browser sends it to the studio server on 127.0.0.1, which writes the code into your files and builds the page, and the new build shows in your browser. The full check runs when you save a version. Requests from the studio wait on the server until Claude answers. A finished page goes to your code or to Figma" width="780">
   </picture>
 </p>
 

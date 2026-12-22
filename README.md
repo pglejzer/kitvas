@@ -47,9 +47,9 @@ You pick a direction from quick sketches, and the finished screen is opened in a
 
 You need Claude Code with a Claude plan, Node 24.24.0 or later (on Node 26, 26.15.1 or later), and Chrome or Edge. kitvas is free and needs no account. There is nothing else to set up: the first screen uses the kitvas UI kit that comes with the plugin. [More on installing](docs/install.md).
 
-![A request typed in Claude Code, then the generated revenue dashboard in the local studio: its controls answer, the kit's dark themes switch in place, the Checks tab has nothing to fix, and at the phone width a kit button's variant is changed in the editor and written to the draft's file](docs/readme/demo.gif)
+![A request typed in Claude Code, then the finished revenue overview opened from the drafts in the local studio: it switches from the light theme to the dark one, its date range and grouping change the page, the Checks tab says 96 passed and 0 to fix, and at phone width the headline is made bold in the editor and the change is written to the draft's own file](docs/readme/demo.gif)
 
-The GIF is from version 1.6.0, before the sketches, and leaves out the wait for the build; the draft it shows is version 1.
+The GIF leaves out the sketches you pick from and the wait for the build. The draft it shows is version 3.
 
 ## Now in your design system
 

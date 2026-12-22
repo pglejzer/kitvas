@@ -176,12 +176,12 @@ function modeSwitch(input: BarInput): Html {
   return html`<div class="k-seg bar-modes" role="group" aria-label="${t('studio.edit.shell.mode')}"><button type="button" data-shell-mode="preview" aria-pressed="true">${t('studio.edit.shell.preview')}</button><button type="button" data-shell-mode="edit" aria-pressed="false"${off}>${t('studio.edit.shell.edit')}</button></div>`;
 }
 
-/** The state dot of the findings: a tone when there is one to say, green when all is good. */
+/** The state dot of the findings: a tone when there is one to say, green only when every check ran. */
 function findingsDot(status: DraftStatus): 'fix' | 'review' | 'good' | null {
   if (status.kind !== 'checked') return null;
   if (status.fix > 0 || status.away === 'fix') return 'fix';
   if (status.review > 0 || status.away === 'review') return 'review';
-  return 'good';
+  return status.partly ? null : 'good';
 }
 
 /** What the checks found, as the Checks pane shows it; a click opens that pane (C8). */

@@ -1,6 +1,7 @@
 // The stage of a recording, from Node: it moves the real pointer together with the drawn one, and
 // says where on the page an element is, also one inside the prototype's scaled frame.
 
+import type { Take, View } from './capture.ts';
 import { chance, handAim, handPath, handTime, type Point } from './hand.ts';
 import { install, type StageSetup } from './stage-page.ts';
 
@@ -13,20 +14,27 @@ export type Target = Point | Locator | { frame: Locator; inner: string };
 
 export type Stage = {
   point(target: Target): Promise<Point>;
-  move(target: Target, ms?: number): Promise<void>;
+  move(target: Target): Promise<void>;
+  /** The drawn press alone, where the pointer is. */
+  press(): Promise<void>;
   click(target: Target): Promise<void>;
-  wheel(delta: number, ms: number): Promise<void>;
+  /** Draws the pointer at `target` at once: at the start, and on a new page. */
+  put(target: Target): Promise<void>;
+  /** The camera glides to a part of the page; the words go, and the next ones stand at its foot. */
+  look(take: Take, view: View): Promise<void>;
   say(text: string, code?: string): Promise<void>;
   /** The opening card with the logo, `label` and a line to type into; `null` fades it out. */
   card(label: string | null): Promise<void>;
-  write(text: string, perLetter?: number): Promise<void>;
+  write(text: string): Promise<void>;
   rest(ms: number): Promise<void>;
 };
 
+/** How long the camera takes from one view to the next. */
+const LOOK_MS = 500;
+
 const rest = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-/** `pace` scales the waits, the default glides and the typing: under 1 is quicker. */
-export async function createStage(page: Page, setup: StageSetup, pace = 1): Promise<Stage> {
+export async function createStage(page: Page, setup: StageSetup): Promise<Stage> {
   await page.addInitScript(install, setup);
   const at: Point = { x: -80, y: -80 };
   // Every move and press takes its own numbers from here, the same ones in every take.
@@ -68,9 +76,9 @@ export async function createStage(page: Page, setup: StageSetup, pace = 1): Prom
 
   const stage: Stage = {
     point,
-    async move(target, ms) {
+    async move(target) {
       const to = await point(target);
-      const time = ms ?? pace * handTime(Math.hypot(to.x - at.x, to.y - at.y));
+      const time = handTime(Math.hypot(to.x - at.x, to.y - at.y));
       const path = handPath(at, to, time, next());
       await page.evaluate(install, setup);
       const glide = page.evaluate(({ flat, t }) => window.kitvasStage?.glide(flat, t), {
@@ -89,23 +97,29 @@ export async function createStage(page: Page, setup: StageSetup, pace = 1): Prom
       at.x = to.x;
       at.y = to.y;
     },
+    async press() {
+      // A hand rests on what it found before it presses.
+      await rest(160 + 90 * chance(next()));
+      await page.evaluate(() => window.kitvasStage?.press());
+    },
     async click(target) {
       await stage.move(target);
-      // A hand rests on what it found before it presses.
-      await rest(110 + 90 * chance(next()));
-      await page.evaluate(() => window.kitvasStage?.press());
+      await stage.press();
       await page.mouse.down();
       await rest(60 + 40 * chance(next()));
       await page.mouse.up();
     },
-    async wheel(delta, ms) {
-      const steps = Math.max(1, Math.round(ms / 16));
-      for (let step = 0; step < steps; step += 1) {
-        const t = (step + 0.5) / steps;
-        // More in the middle, less at both ends: the page starts and stops softly.
-        await page.mouse.wheel(0, (delta / steps) * (1 - Math.cos(2 * Math.PI * t)));
-        await rest(16);
-      }
+    async put(target) {
+      Object.assign(at, await point(target));
+      await page.evaluate(install, setup);
+      await page.evaluate(({ x, y }) => window.kitvasStage?.put(x, y), at);
+      await page.mouse.move(at.x, at.y);
+    },
+    async look(take, view) {
+      await stage.say('');
+      take.look(view, LOOK_MS);
+      await rest(LOOK_MS);
+      await page.evaluate(({ x, y, width }) => window.kitvasStage?.look(x, y, width), view);
     },
     async say(text, code = '') {
       await page.evaluate(install, setup);
@@ -118,13 +132,13 @@ export async function createStage(page: Page, setup: StageSetup, pace = 1): Prom
       await page.evaluate(install, setup);
       await page.evaluate((value) => window.kitvasStage?.card(value), label);
     },
-    async write(text, perLetter = 34) {
+    async write(text) {
       await page.evaluate(({ value, each }) => window.kitvasStage?.write(value, each), {
         value: text,
-        each: perLetter * pace,
+        each: 34,
       });
     },
-    rest: (ms) => rest(ms * pace),
+    rest,
   };
   return stage;
 }

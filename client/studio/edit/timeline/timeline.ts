@@ -42,6 +42,8 @@ function checkWords(check: CheckLine): string {
       return text('timeline.check.none');
     case 'good':
       return text('timeline.check.good');
+    case 'partly':
+      return text('timeline.check.partly');
     case 'fix':
       return text('timeline.check.fix', { count: check.count });
     case 'review':

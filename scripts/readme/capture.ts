@@ -1,5 +1,6 @@
 // Records what a page shows as pictures with their times (the browser's own screencast), and turns a
-// take into a GIF with ffmpeg. ffmpeg is the machine's own program, not a package.
+// take into a GIF with ffmpeg: what a cut hid is left out, and a camera moves over the pictures.
+// ffmpeg is the machine's own program, not a package.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,9 +8,19 @@ import { join } from 'node:path';
 
 type Page = import('playwright-core').Page;
 
-export type Film = { dir: string; list: string; seconds: number; pictures: number };
+/** The part of the page the camera shows, in page px; its height follows from the page's shape. */
+export type View = { x: number; y: number; width: number };
+/** The camera glides to `view` over `ms`, from the film's second `at`. */
+type Look = { at: number; ms: number; view: View };
 
-export type Take = { stop(): Promise<Film> };
+export type Film = { dir: string; list: string; seconds: number; pictures: number; looks: Look[] };
+
+export type Take = {
+  /** Leaves what happens in `hidden` out: the film goes on with what the page shows after it. */
+  cut(hidden: () => Promise<void>): Promise<void>;
+  look(view: View, ms: number): void;
+  stop(): Promise<Film>;
+};
 
 const LIST = 'pictures.txt';
 
@@ -18,11 +29,16 @@ export async function startTake(page: Page, dir: string): Promise<Take> {
   mkdirSync(dir, { recursive: true });
   const session = await page.context().newCDPSession(page);
   const pictures: { file: string; at: number }[] = [];
+  const looks: Look[] = [];
   const now = (): number => Date.now() / 1000;
   let first: number | null = null;
+  let hiddenSeconds = 0;
+  let hiding = false;
+  let shown: Buffer | null = null;
+  const filmTime = (at: number): number => at - (first ?? at) - hiddenSeconds;
 
   const keep = (data: Buffer, at: number): void => {
-    const file = `p${String(pictures.length).padStart(6, '0')}.png`;
+    const file = `p${String(pictures.length).padStart(6, '0')}.jpg`;
     writeFileSync(join(dir, file), data);
     pictures.push({ file, at: Math.max(at, pictures.at(-1)?.at ?? 0) });
   };
@@ -31,15 +47,27 @@ export async function startTake(page: Page, dir: string): Promise<Take> {
     void session.send('Page.screencastFrameAck', { sessionId: event.sessionId });
     const stamp = event.metadata.timestamp ?? now();
     first ??= stamp;
-    keep(Buffer.from(event.data, 'base64'), stamp - first);
+    shown = Buffer.from(event.data, 'base64');
+    if (!hiding) keep(shown, filmTime(stamp));
   });
-  await session.send('Page.startScreencast', { format: 'png', everyNthFrame: 1 });
+  await session.send('Page.startScreencast', { format: 'jpeg', quality: 96, everyNthFrame: 1 });
 
   return {
+    async cut(hidden) {
+      const from = now();
+      hiding = true;
+      await hidden();
+      hiding = false;
+      hiddenSeconds += now() - from;
+      if (shown) keep(shown, filmTime(now()));
+    },
+    look(view, ms) {
+      looks.push({ at: filmTime(now()), ms, view });
+    },
     async stop(): Promise<Film> {
       await session.send('Page.stopScreencast');
       await session.detach();
-      const seconds = first === null ? 0 : now() - first;
+      const seconds = filmTime(now());
       const lines = ['ffconcat version 1.0'];
       pictures.forEach(({ file, at }, index) => {
         const until = pictures[index + 1]?.at ?? seconds;
@@ -49,7 +77,7 @@ export async function startTake(page: Page, dir: string): Promise<Take> {
       const last = pictures.at(-1);
       if (last) lines.push(`file '${last.file}'`);
       writeFileSync(join(dir, LIST), `${lines.join('\n')}\n`);
-      return { dir, list: join(dir, LIST), seconds, pictures: pictures.length };
+      return { dir, list: join(dir, LIST), seconds, pictures: pictures.length, looks };
     },
   };
 }
@@ -66,20 +94,43 @@ const source = (film: Film): string[] => ['-f', 'concat', '-safe', '0', '-i', fi
 // The list names its last picture twice, and ffmpeg may show it twice as long: cut at the real end.
 const length = (film: Film): string[] => ['-t', film.seconds.toFixed(3)];
 
+/** What one side of the camera's view is at a time of the film, for ffmpeg: a soft glide per look. */
+function glide(looks: Look[], start: number, side: (view: View) => number): string {
+  let before = start;
+  const steps = looks.map(({ at, ms, view }) => {
+    const by = side(view) - before;
+    before = side(view);
+    const u = `clip((it-${at.toFixed(3)})/${(ms / 1000).toFixed(3)},0,1)`;
+    return `(${by.toFixed(2)})*(${u}*${u}*(3-2*${u}))`;
+  });
+  return [start, ...steps].join('+');
+}
+
 /** A GIF with a palette of its own, so the interface keeps its colours at a small size. */
 export function writeGif(
   program: string,
   film: Film,
   out: string,
-  options: { width: number; fps: number },
+  options: { width: number; fps: number; page: { width: number; height: number } },
 ): void {
-  const scaled = `fps=${options.fps},scale=${options.width}:-2:flags=lanczos`;
+  const { width, fps, page } = options;
+  const height = 2 * Math.round((width * page.height) / page.width / 2);
+  // The pictures may hold more px than the page: the camera's numbers are in page px.
+  const wide = glide(film.looks, page.width, (view) => view.width);
+  const left = glide(film.looks, 0, (view) => view.x);
+  const top = glide(film.looks, 0, (view) => view.y);
+  const camera = [
+    `zoompan=z='${page.width}/(${wide})'`,
+    `x='(${left})*iw/${page.width}'`,
+    `y='(${top})*iw/${page.width}'`,
+    `d=1:s=${width}x${height}:fps=${fps}`,
+  ].join(':');
   const palette = 'palettegen=max_colors=224:stats_mode=diff';
   const use = 'paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle';
   ffmpeg(program, [
     ...source(film),
     '-vf',
-    `${scaled},split[a][b];[a]${palette}[p];[b][p]${use}`,
+    `fps=${fps},format=yuv444p,${camera},split[a][b];[a]${palette}[p];[b][p]${use}`,
     '-loop',
     '0',
     ...length(film),

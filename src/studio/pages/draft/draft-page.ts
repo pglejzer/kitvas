@@ -32,6 +32,7 @@ import {
   findingsFor,
   nextStep,
   type Place,
+  partlyChecked,
   passedCount,
   versionStatus,
 } from '../../views/status.ts';
@@ -196,7 +197,12 @@ function shownStatus(
   if (!checks) return { kind: 'notChecked' };
   const fix = shown.filter((finding) => finding.severity === 'fix').length;
   const away = elsewhere.some((place) => place.fix > 0) ? 'fix' : 'review';
-  const status = { kind: 'checked', fix, review: shown.length - fix } as const;
+  const status = {
+    kind: 'checked',
+    fix,
+    review: shown.length - fix,
+    ...(partlyChecked(checks) && { partly: true as const }),
+  } as const;
   return elsewhere.length === 0 ? status : { ...status, away };
 }
 
@@ -276,7 +282,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const sides = {
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),
-    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], run: runInput(deps, slug, version, checks, editable) })}`,
+    checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], total: checks?.summary, run: runInput(deps, slug, version, checks, editable) })}`,
     drafts: draftsPane(t, draftRows(deps.drafts), slug),
     sketches: craftPick(t, draft),
     timeline: info.built && compare === null,

@@ -4,6 +4,7 @@
 
 import { readChecks } from '../../checks/index.ts';
 import { type DraftStore, versionFolder } from '../../drafts/index.ts';
+import { partlyChecked } from '../views/status.ts';
 
 type Listed = { state: string; width: number; file: string };
 
@@ -33,7 +34,7 @@ export function pickShot(
 
 export type VersionChecks = {
   shot: string | null;
-  check: { fix: number; review: number } | null;
+  check: { fix: number; review: number; partly: boolean } | null;
 };
 
 export function versionChecks(store: DraftStore, slug: string, number: number): VersionChecks {
@@ -42,6 +43,10 @@ export function versionChecks(store: DraftStore, slug: string, number: number): 
   const base = versionFolder(number);
   return {
     shot: pickShot(checks.shots, (path) => store.exists(slug, `${base}/${path}`)),
-    check: { fix: checks.summary.fix, review: checks.summary.review },
+    check: {
+      fix: checks.summary.fix,
+      review: checks.summary.review,
+      partly: partlyChecked(checks),
+    },
   };
 }

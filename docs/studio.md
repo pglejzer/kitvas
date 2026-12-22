@@ -192,7 +192,7 @@ Everything you see is in the address, so a link shows what you see.
 
 - The logo mark and "Drafts / `<title>`" link home. The version menu lists every version, newest first, "latest" on the newest and a tick on the one you see. A warning on it means the studio refuses a build of an editable version.
 - **Preview / Edit.** Edit is off, with the reason in its tooltip: "Stop comparing to edit.", "Only the latest version can be edited." or "This version is not built yet, so it cannot be edited."
-- **Findings.** A dot and the status of the state and width you see: "N to fix", "N to review", "All good", "Not checked", "Not built", "To fix elsewhere" or "To review elsewhere". Pressing it opens the Checks tab.
+- **Findings.** A dot and the status of the state and width you see: "N to fix", "N to review", "All good", "Partly checked", "Not checked", "Not built", "To fix elsewhere" or "To review elsewhere". "Partly checked" means that some checks did not run, for example because no browser was found; the Checks tab names them. Pressing it opens the Checks tab.
 - **Notes.** The count of open notes, hidden while there is none (a phone always shows it).
 - **Compare.** See [Compare](#compare).
 - **Play from here.** Opens the player on this screen. See [The player](#the-player-and-flows).
@@ -262,9 +262,9 @@ Defaults are 248 px on the left and 312 px on the right. The smallest panel is 2
 
 The Checks tab shows, for the state and width you see:
 
-- tiles "To fix N" and "To review N" (a press shows only that tone), "Passed N" and the chip "Dismissed N", and "Full check ran `<time>` ago";
+- tiles "To fix N" and "To review N" (a press shows only that tone; "N of M" where the version has more at other widths or states), "Passed N" and the chip "Dismissed N", and "Full check ran `<time>` ago";
 - a card per finding, numbered like the pin on the canvas: the message, where it is, "Details" with the hint, the guideline and its sources ("Based on published guidance. Read more:" or "A kitvas heuristic: a starting value, not a published rule."), and the rule. The eye button "Dismiss this finding" keeps it in `waivers.json`; dismissed findings are under "Dismissed (N)" with "Reason: …";
-- "Also in other states": up to 3 links to other states and widths with findings, then "and N more places.";
+- "Also at other widths and states": up to 3 links to other states and widths with findings, then "and N more places.";
 - "Built from the `<kit>` kit.", "Not run: `<checks>`." and "Nothing to fix or review." where they apply;
 - "Not checked yet." with "Run the full check", or for a version not built "Next: run "kitvas build `<slug>`"";
 - a next step: run build, run check, ask Claude to fix what is marked, look at what is marked to review, or show it to someone.

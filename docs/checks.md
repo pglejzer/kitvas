@@ -286,7 +286,7 @@ A finding holds `check`, `rule`, `severity`, `file`, `line`, `column`, `element`
 
 In the studio the Checks tab of a draft holds the findings of the last check. Marks on the canvas show where each one is; the Checks lens in the editor shows a pin for each finding ([editor.md](editor.md)). Live findings while you edit are also in [editor.md](editor.md).
 
-At the top, "Show findings" has four choices, each with a count: All, To fix, To review and Dismissed. The count on the tab is the count to fix. Below, the findings sit in groups: "N to fix", "N to review", "Dismissed (N)" and "Passed". Under the counts, "Also in other states" lines point to findings in other states and widths ("<state> at <width> px: N to fix, M to review", at most three links, then "and N more places").
+At the top, "Show findings" has four choices, each with a count: All, To fix, To review and Dismissed. The count on the tab is the count to fix. Below, the findings sit in groups: "N to fix", "N to review", "Dismissed (N)" and "Passed". Under the counts, "Also at other widths and states" lines point to findings in other states and widths ("<state> at <width> px: N to fix, M to review", at most three links, then "and N more places").
 
 ### Run again
 

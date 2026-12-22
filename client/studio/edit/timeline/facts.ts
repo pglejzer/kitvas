@@ -1,7 +1,8 @@
 // What a Versions row says of a version besides its number (plan 18f, task 1; spec 4.2): a
 // thumbnail (the check's screenshot, when the full check made it), and a status line: "N changes,
-// not saved" for now, "Saved HH:MM · All good | N to fix | Not checked" for a saved version. Pure,
-// so a version with no build, no shot or no check is tested without a DOM.
+// not saved" for now, "Saved HH:MM · All good | Partly checked | N to fix | N to review | Not
+// checked" for a saved version. Pure, so a version with no build, no shot or no check is tested
+// without a DOM.
 
 import { isRecord } from '../../../../src/shared/values/guards.ts';
 
@@ -11,8 +12,8 @@ export type VersionFacts = {
   createdAt: string;
   /** The screenshot below the version's `build/`: `shots/filled-1280.png`; `null` without one. */
   shot: string | null;
-  /** The last full check's counts; `null` when the version was never checked. */
-  check: { fix: number; review: number } | null;
+  /** The last full check's counts and whether it skipped a check; `null` when never checked. */
+  check: { fix: number; review: number; partly: boolean } | null;
 };
 
 const isCount = (value: unknown): value is number =>
@@ -37,14 +38,17 @@ export function factsOf(raw: unknown): VersionFacts | null {
 
 function countsOf(raw: unknown): VersionFacts['check'] {
   if (!isRecord(raw)) return null;
-  const { fix, review } = raw;
-  return isCount(fix) && isCount(review) ? { fix, review } : null;
+  const { fix, review, partly } = raw;
+  return isCount(fix) && isCount(review) && typeof partly === 'boolean'
+    ? { fix, review, partly }
+    : null;
 }
 
-/** How a saved version's check reads: nothing run, no findings, or what is left to do. */
+/** How a saved version's check reads: nothing run, no findings, a check skipped, or what is left. */
 export type CheckLine =
   | { kind: 'none' }
   | { kind: 'good' }
+  | { kind: 'partly' }
   | { kind: 'fix'; count: number }
   | { kind: 'review'; count: number };
 
@@ -56,7 +60,7 @@ export function checkLine(check: VersionFacts['check'] | undefined): CheckLine {
   if (check === null || check === undefined) return { kind: 'none' };
   if (check.fix > 0) return { kind: 'fix', count: check.fix };
   if (check.review > 0) return { kind: 'review', count: check.review };
-  return { kind: 'good' };
+  return { kind: check.partly ? 'partly' : 'good' };
 }
 
 /**

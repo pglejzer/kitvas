@@ -30,6 +30,7 @@ export const SKIN_EDITOR_CHECKS = `
 .checks-tile {
   position: relative;
   display: grid;
+  align-content: space-between;
   justify-items: start;
   gap: 1px;
   min-width: 0;
@@ -56,6 +57,15 @@ button.checks-tile:disabled:hover { background: none; }
   font-weight: var(--st-font-weight-bold);
   line-height: var(--st-line-height-tight);
 }
+/* The count and "of N" on one line, clear of the dot; in a narrow tile "of N" goes under it. */
+.checks-tile > .checks-tile-number {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--st-space-4);
+  padding-right: var(--st-space-8);
+}
+.checks-tile-of { color: var(--st-color-ink-mid); font-size: var(--st-font-size-sm); font-weight: var(--st-font-weight-regular); }
 .checks-accepted { justify-self: start; }
 .checks-run { display: flex; align-items: center; justify-content: space-between; gap: var(--st-space-8); min-width: 0; }
 .checks-ran { min-width: 0; overflow-wrap: anywhere; }

@@ -1,6 +1,6 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-22):** 10 open · 87 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-22):** 10 open · 88 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
@@ -156,6 +156,32 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-376 · The draft's card and its Checks tab say different numbers to fix, with no word why
+
+- Seen: 2026-12-22 by the owner on a draft. Its card on the Drafts page said "166 to fix"; its Checks tab said "163 To fix". The 3 others were seen only at other widths.
+- **Cause:** the card counts the whole version (`checks.summary`), the tab only the findings of the state and width shown (`findingsFor`, `src/studio/views/status.ts`). Nothing on the tab said so, and the line under its tiles said "Also in other states:" about places that were the same state at another width.
+- **Rule:** a count that shows part of the version says how many there are in all, and a text names what it counts.
+- **Fix:** a tile with fewer findings than the version says "163 of 166" (`src/studio/pages/draft/notes.ts`), a dismissal or a restore keeps the total right (`client/studio/edit/checks/dismissed-view.ts`), and the line says "Also at other widths and states:". The bar still counts the state and width shown.
+- **Closed:** by `test/studio/pages/draft/notes.test.ts` ("a tile with fewer findings here than the version has says how many there are in all") and `test/studio/pages/pages.test.ts` ("findings only in other states: the panel names each state by its label, the bar says so").
+- Confirm: open a draft with a finding seen only at another width: its tile says "N of M", with M the number on the draft's card. Dismiss a finding shown: both numbers go down by one.
+
+### KB-375 · The studio says "All good" about a version whose checks were mostly skipped
+
+- Seen: 2026-12-22, while the README's pictures were taken. No browser could start, so the check of a new version skipped accessibility, layout, usability and runtime. The draft's bar said "All good" with the green dot; the version before it, with the same page, had 3 to review.
+- **Cause:** `versionStatus` (`src/studio/views/status.ts`) read only `summary.fix` and `summary.review`. A skipped check has no findings, so it counted as a clean one.
+- **Rule:** "All good" is said only when every check of the version ran. Nothing to fix or review and a skipped check says "Partly checked"; findings still win.
+- **Fix:** `partlyChecked` (`src/studio/views/status.ts`), read by the status line and next step, the draft page's bar and its dot (`src/studio/pages/draft/draft-page.ts`, `src/studio/pages/editor/editor-bar.ts`), and the Versions list (`src/studio/api/version-checks.ts`, `src/studio/api/schemas.ts`, `client/studio/edit/timeline/facts.ts`, `timeline.ts`).
+- **Closed:** by `test/studio/views/status.test.ts` ("a skipped check and no finding: not everything was checked, never all good"), `test/studio/pages/editor/editor-bar.test.ts` ("the findings say what the checks found and open the Checks pane"), `test/studio/pages/pages.test.ts` ("skipped checks are named, and a version without findings says partly checked"), `test/client/studio/edit/timeline/facts.test.ts` ("a saved version says when it was saved and what its check found") and `test/studio/api/version-checks.test.ts` ("a version says its counts, and whether a check was skipped").
+- Confirm: check a draft with no browser, or edit its `build/json/checks.json` so that one check is `skipped` and the findings are empty: the bar and the Versions row say "Partly checked".
+
+### KB-374 · A picked value falls back to the old look until the build arrives
+
+- Seen: 2026-12-22, the editor's `weight` chips: pressed "bold" (h1 weight 600), at 840 ms the edit was saved and the h1 went back to 400 while the panel said bold, until the new build at 2674 ms.
+- **Cause:** the chip's `pointerleave` or `blur` (during the save, or when the redraw removed it) and the `pointerenter` of the redrawn chip sent `unpreview`, which clears every preview, the one the edit had put up included.
+- **Fix:** `hoverPreview` (`client/studio/edit/props/panel/hover-preview.ts`) takes back only a preview it put up itself, and a started edit takes that preview over.
+- **Closed:** by `test/client/studio/edit/props/panel/hover-preview.test.ts` ("leaving during the save keeps what the edit shows", "leaving after the answer keeps it too, also for the value in force").
+- Confirm: in the editor, press a chip and move the pointer away: the page keeps the picked look until the build.
 
 ### KB-373 · The start page and the kit pages read every kit again for each card
 

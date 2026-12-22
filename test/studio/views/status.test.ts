@@ -73,6 +73,30 @@ test('a draft needs attention when it cannot be read, is not built or has someth
   assert.equal(needsAttention({ kind: 'notChecked' }), false);
 });
 
+test('a skipped check and no finding: not everything was checked, never all good', () => {
+  // Before: with no browser four checks were skipped, and the version said "All good".
+  const checks = {
+    build: 'ran',
+    types: 'ran',
+    ds: 'ran',
+    a11y: 'skipped',
+    ui: 'ran',
+    ux: 'ran',
+    runtime: 'ran',
+  } as const;
+  const status = versionStatus(true, checksOf([], { checks }));
+  assert.deepEqual(status, { kind: 'checked', fix: 0, review: 0, partly: true });
+  assert.deepEqual(statusLine(status), { key: 'studio.status.partly', params: {}, tone: 'quiet' });
+  assert.deepEqual(nextStep(status, 'shop', 1), {
+    key: 'studio.next.partly',
+    params: { slug: 'shop' },
+  });
+  assert.equal(needsAttention(status), false);
+  // A finding still wins.
+  const found = versionStatus(true, checksOf([finding({ severity: 'review' })], { checks }));
+  assert.equal(statusLine(found).key, 'studio.status.review');
+});
+
 test('findings of this state and width, and of files, are shown in order; the rest are counted', () => {
   assert.deepEqual(findingsFor(undefined, 'filled', 390), { shown: [], elsewhere: [] });
   const file = finding({ severity: 'review', check: 'ds', line: 4 });

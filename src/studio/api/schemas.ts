@@ -56,8 +56,13 @@ export const VersionSchema = z.strictObject({
   states: StatesSchema,
   /** The full check's screenshot below the version's `build/` (`shots/filled-1280.png`); `null` without one. */
   shot: z.string().nullable(),
-  /** The last full check's counts; `null` when the version was never checked. */
-  check: z.strictObject({ fix: z.number().int(), review: z.number().int() }).nullable(),
+  /**
+   * The last full check's counts, and `partly` when it skipped a check; `null` when the version was
+   * never checked.
+   */
+  check: z
+    .strictObject({ fix: z.number().int(), review: z.number().int(), partly: z.boolean() })
+    .nullable(),
 });
 
 export const OpenApiSchema = z.record(z.string(), z.unknown());

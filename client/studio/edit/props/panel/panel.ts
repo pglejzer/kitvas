@@ -9,7 +9,6 @@
 
 import type { EditOp, StyleProperty } from '../../../../../src/edit/index.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
-import { MAX_PREVIEW, type PreviewChange } from '../../../../channel/edit-protocol.ts';
 import { choiceStoreOf } from '../../../options/choice.ts';
 import { inspect as readInspect } from '../../api.ts';
 import { boardEditing } from '../../board/board-edit.ts';
@@ -21,7 +20,6 @@ import { partTarget } from '../../structure/list-parts.ts';
 import { isBase } from '../../style/context-ops.ts';
 import { HANDLE_NOTE, readHandleNote } from '../../style/handle-writes.ts';
 import { MAX_OPS, refusalKey } from '../../style/ops.ts';
-import { previewContext, previewOf } from '../../style/preview-of.ts';
 import { text } from '../../texts.ts';
 import { showBase } from '../context/context-bar.ts';
 import {
@@ -38,6 +36,7 @@ import { BOX_START, type BoxState, ruleLink, pickSide as withSide } from '../gro
 import { readFolds, toggleFold, viewerStorage, writeFolds } from '../groups/groups.ts';
 import type { Env } from '../groups/rows.ts';
 import { createDrawScheduler } from './draw.ts';
+import { hoverPreview } from './hover-preview.ts';
 import { leadsToView } from './leads-to.ts';
 import {
   emptyView,
@@ -123,31 +122,7 @@ export function mountProps(ctx: EditorContext): void {
   // A drag in an open "Custom..." editor is never cut by a draw (`custom/hold-draws.ts`).
   holdDrawsWhileEditing(scrollBox, scheduler);
 
-  /**
-   * The hover preview: the ops' changes in the cards; `item` is the copy a list scope names. Ops
-   * that show nothing (the value in force, one too long to send) take the last preview back.
-   */
-  function sendPreview(ops: readonly EditOp[] | null, item?: number): void {
-    if (ops === null) {
-      bridge.send({ type: 'unpreview' });
-      return;
-    }
-    if (store.get().busy) return;
-    const changes: PreviewChange[] = ops
-      .flatMap((op) => {
-        const change = previewOf(op);
-        // `item` is a field of `PreviewChange` once the channel has it (plan 18e, task 5).
-        return change ? [{ ...change, ...(item === undefined ? {} : { item }) }] : [];
-      })
-      .slice(0, MAX_PREVIEW);
-    if (changes.length === 0) {
-      bridge.send({ type: 'unpreview' });
-      return;
-    }
-    const width = ops.map(previewContext).find((one) => one !== null)?.width ?? null;
-    if (bridge.sendPreview) bridge.sendPreview(changes, width);
-    else bridge.send({ type: 'preview', changes });
-  }
+  const sendPreview = hoverPreview(bridge, store);
 
   /** The copy "This item" writes for: set only in that mode, with one element and one copy. */
   const itemNow = (state: EditorState) =>

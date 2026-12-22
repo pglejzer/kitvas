@@ -13,7 +13,7 @@ const facts = (over: Record<string, unknown> = {}) =>
     number: 2,
     createdAt: '2026-11-25T11:40:00.000Z',
     shot: 'shots/filled-1280.png',
-    check: { fix: 0, review: 0 },
+    check: { fix: 0, review: 0, partly: false },
     ...over,
   });
 
@@ -54,8 +54,9 @@ test('a saved version says when it was saved and what its check found', () => {
     time: '11:40',
     check: { kind: 'good' },
   });
-  assert.deepEqual(checkLine({ fix: 2, review: 5 }), { kind: 'fix', count: 2 });
-  assert.deepEqual(checkLine({ fix: 0, review: 4 }), { kind: 'review', count: 4 });
+  assert.deepEqual(checkLine({ fix: 2, review: 5, partly: false }), { kind: 'fix', count: 2 });
+  assert.deepEqual(checkLine({ fix: 0, review: 4, partly: true }), { kind: 'review', count: 4 });
+  assert.deepEqual(checkLine({ fix: 0, review: 0, partly: true }), { kind: 'partly' });
   assert.deepEqual(checkLine(null), { kind: 'none' });
 });
 
@@ -70,7 +71,8 @@ test('the answer is read from unknown: a wrong shape is refused, a odd shot path
   assert.equal(factsOf({ number: 0, createdAt: 'x' }), null);
   assert.equal(facts({ shot: '../../etc/passwd.png' })?.shot, null);
   assert.equal(facts({ shot: 'shots/filled-1280.png' })?.shot, 'shots/filled-1280.png');
-  assert.equal(facts({ check: { fix: -1, review: 0 } })?.check, null);
+  assert.equal(facts({ check: { fix: -1, review: 0, partly: false } })?.check, null);
+  assert.equal(facts({ check: { fix: 0, review: 0 } })?.check, null);
 });
 
 test("a shot's address is the card's origin and key with the version's own folder", () => {
