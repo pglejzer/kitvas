@@ -1,0 +1,16 @@
+// The final text holds the width and is what assistive technology reads; the running digits lie on
+// it, right-aligned, while the number runs.
+.kit-countup {
+  display: inline-grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+
+  &__last,
+  &__run {
+    grid-area: 1 / 1;
+  }
+
+  &__last--running {
+    opacity: 0;
+  }
+}

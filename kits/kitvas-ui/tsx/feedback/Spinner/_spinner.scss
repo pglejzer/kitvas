@@ -1,0 +1,54 @@
+@use "../../../scss/core/mixins";
+
+// Something is on its way, or how full something is, as a ring. The arc is the accent (or a tone)
+// on a track of the quiet fill; both are drawn with `pathLength` 100, so a value is its own dash.
+
+.kit-spinner {
+  --_size: var(--kit-space-24);
+
+  display: inline-flex;
+  gap: var(--kit-space-8);
+  align-items: center;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+
+  &--sm {
+    --_size: var(--kit-space-16);
+  }
+
+  &--lg {
+    --_size: var(--kit-space-40);
+  }
+
+  &__ring {
+    flex: none;
+    width: var(--_size);
+    height: var(--_size);
+    fill: none;
+    stroke-width: 3;
+  }
+
+  &__track {
+    stroke: #{mixins.quiet-strong()};
+  }
+
+  &__arc {
+    stroke: var(--kit-color-accent);
+    stroke-dasharray: 25 75;
+    stroke-linecap: round;
+  }
+
+  // Under reduced motion the page's rule stops the turn: the arc stands still.
+  @media (prefers-reduced-motion: no-preference) {
+    &__ring {
+      animation: kit-spinner-turn 0.9s linear infinite;
+    }
+  }
+}
+
+@keyframes kit-spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}

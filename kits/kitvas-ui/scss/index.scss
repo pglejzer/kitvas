@@ -103,3 +103,11 @@
 @use "../tsx/layout/Kanban/kanban";
 @use "../tsx/navigation/ContextMenu/context-menu";
 @use "../tsx/overlay/CommandPalette/command-palette";
+@use "../tsx/feedback/Spinner/spinner";
+@use "../tsx/feedback/Ring/ring";
+@use "../tsx/display/AvatarGroup/avatar-group";
+@use "../tsx/display/Compare/compare";
+@use "../tsx/display/CountUp/count-up";
+@use "../tsx/display/Quote/quote";
+@use "../tsx/display/DonutChart/donut-chart";
+@use "../tsx/display/Heatmap/heatmap";

@@ -1,0 +1,102 @@
+@use "../../../scss/core/mixins";
+
+// The picture under is "after"; "before" lies on it, cut by the line. A range input over the whole
+// picture carries the line (keyboard, touch, assistive technology), so it is the only control.
+.kit-compare {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--kit-radius-lg);
+  touch-action: pan-y;
+
+  &__before {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 calc(100% - var(--_at) * 1%) 0 0);
+  }
+
+  &__sides {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: calc(var(--_at) * 1%) minmax(0, 1fr);
+    pointer-events: none;
+  }
+
+  &__side {
+    display: flex;
+    align-items: flex-end;
+    min-width: 0;
+    padding: var(--kit-space-8);
+    container-type: inline-size;
+
+    &--after {
+      justify-content: flex-end;
+    }
+  }
+
+  // A side narrower than its words has none.
+  &__tag {
+    padding: var(--kit-space-2) var(--kit-space-8);
+    border: 1px solid var(--kit-color-line);
+    border-radius: var(--kit-radius-sm);
+    background: var(--kit-color-panel);
+    color: var(--kit-color-ink);
+    font-family: var(--kit-font-body);
+    font-size: var(--kit-font-size-sm);
+    white-space: nowrap;
+
+    @container (max-width: 10ch) {
+      display: none;
+    }
+  }
+
+  &__range {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+    touch-action: pan-y;
+  }
+
+  &__handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--_at) * 1%);
+    display: grid;
+    place-items: center;
+    width: var(--kit-space-2);
+    background: var(--kit-color-panel);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  &__grip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--kit-space-40);
+    height: var(--kit-space-40);
+    border: 1px solid var(--kit-color-line);
+    border-radius: var(--kit-radius-full);
+    background: var(--kit-color-panel);
+    color: var(--kit-color-ink);
+  }
+
+  &__range:hover ~ &__handle &__grip {
+    background: #{mixins.quiet()};
+  }
+
+  &__range:active ~ &__handle &__grip {
+    background: #{mixins.quiet-strong()};
+  }
+
+  &__range:focus-visible ~ &__handle &__grip {
+    @include mixins.focus-ring;
+  }
+}

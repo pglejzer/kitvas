@@ -1,0 +1,118 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/chart-parts" as *;
+
+.kit-heatmap {
+  --_cell: var(--kit-space-16);
+
+  display: grid;
+  gap: var(--kit-space-8);
+  min-width: 0;
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+
+  // A cell that can be pressed is a press target of 24 px.
+  &--grid,
+  &--press {
+    --_cell: var(--kit-space-24);
+  }
+
+  // The room above holds the tooltip of the first row; the room around, the focus ring.
+  &__scroll {
+    padding: var(--kit-space-16) var(--kit-space-4) var(--kit-space-4);
+    overflow-x: auto;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: auto repeat(var(--_columns), var(--_cell));
+    gap: var(--kit-space-2);
+    align-items: center;
+    width: max-content;
+  }
+
+  &__head,
+  &__row {
+    display: contents;
+  }
+
+  &__name {
+    min-height: var(--kit-space-16);
+    white-space: nowrap;
+  }
+
+  &__side {
+    padding-inline-end: var(--kit-space-8);
+    white-space: nowrap;
+  }
+
+  &__cell {
+    position: relative;
+    box-sizing: border-box;
+    width: var(--_cell);
+    height: var(--_cell);
+    border: 1px solid transparent;
+    border-radius: var(--kit-space-2);
+    background: color-mix(
+      in srgb,
+      var(--kit-color-accent) var(--_level),
+      #{mixins.rest(mixins.quiet())}
+    );
+
+    &--none {
+      border-color: var(--kit-color-line);
+      background: #{mixins.rest(mixins.quiet())};
+    }
+
+    &:hover {
+      border-color: var(--kit-color-ink-mid);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      z-index: 1;
+    }
+  }
+
+  &--press &__cell {
+    cursor: pointer;
+  }
+
+  &__tip {
+    @include readout;
+  }
+
+  // Over its cell, not at the top of the plot.
+  &__tip {
+    --_x: 50%;
+
+    top: auto;
+    bottom: 100%;
+    z-index: 2;
+    margin-bottom: var(--kit-space-4);
+
+    &--start {
+      --_x: 0;
+    }
+
+    &--end {
+      --_x: 100%;
+    }
+  }
+
+  &__scale {
+    display: flex;
+    gap: var(--kit-space-2);
+    align-items: center;
+
+    > :first-child {
+      margin-inline-end: var(--kit-space-6);
+    }
+
+    > :last-child {
+      margin-inline-start: var(--kit-space-6);
+    }
+  }
+}

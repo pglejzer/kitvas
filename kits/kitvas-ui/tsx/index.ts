@@ -7,18 +7,23 @@ export { Button, type ButtonProps } from './action/Button/Button.tsx';
 export { IconButton, type IconButtonProps } from './action/IconButton/IconButton.tsx';
 export { Link, type LinkProps } from './action/Link/Link.tsx';
 export { Avatar, type AvatarProps } from './display/Avatar/Avatar.tsx';
+export { AvatarGroup, type AvatarGroupProps } from './display/AvatarGroup/AvatarGroup.tsx';
 export { Badge, type BadgeProps } from './display/Badge/Badge.tsx';
 export { BarChart, type BarChartProps } from './display/BarChart/BarChart.tsx';
 export { Chip, type ChipProps } from './display/Chip/Chip.tsx';
+export { Compare, type CompareProps } from './display/Compare/Compare.tsx';
 export { Count, type CountProps } from './display/Count/Count.tsx';
+export { CountUp, type CountUpProps } from './display/CountUp/CountUp.tsx';
 export {
   DescriptionList,
   type DescriptionListProps,
 } from './display/DescriptionList/DescriptionList.tsx';
 export { Disclosure, type DisclosureProps } from './display/Disclosure/Disclosure.tsx';
+export { DonutChart, type DonutChartProps } from './display/DonutChart/DonutChart.tsx';
 export { Dot, type DotProps } from './display/Dot/Dot.tsx';
 export { Figures, type FiguresProps } from './display/Figures/Figures.tsx';
 export { Gallery, type GalleryProps } from './display/Gallery/Gallery.tsx';
+export { Heatmap, type HeatmapProps } from './display/Heatmap/Heatmap.tsx';
 export { Icon, type IconProps } from './display/Icon/Icon.tsx';
 export {
   ICON_NAMES,
@@ -34,6 +39,7 @@ export { Meter, type MeterProps } from './display/Meter/Meter.tsx';
 export { Picture, type PictureProps } from './display/Picture/Picture.tsx';
 export { Pill, type PillProps } from './display/Pill/Pill.tsx';
 export { Price, type PriceProps } from './display/Price/Price.tsx';
+export { Quote, type QuoteProps } from './display/Quote/Quote.tsx';
 export { Reveal, type RevealProps } from './display/Reveal/Reveal.tsx';
 export { RevealText, type RevealTextProps } from './display/RevealText/RevealText.tsx';
 export { SplitBar, type SplitBarProps } from './display/SplitBar/SplitBar.tsx';
@@ -45,7 +51,9 @@ export { Tree, type TreeNode, type TreeProps } from './display/Tree/Tree.tsx';
 export { Alert, type AlertProps } from './feedback/Alert/Alert.tsx';
 export { EmptyState, type EmptyStateProps } from './feedback/EmptyState/EmptyState.tsx';
 export { Progress, type ProgressProps } from './feedback/Progress/Progress.tsx';
+export { Ring, type RingProps } from './feedback/Ring/Ring.tsx';
 export { Skeleton, type SkeletonProps } from './feedback/Skeleton/Skeleton.tsx';
+export { Spinner, type SpinnerProps } from './feedback/Spinner/Spinner.tsx';
 export { Calendar, type CalendarProps } from './input/Calendar/Calendar.tsx';
 export { Checkbox, type CheckboxProps } from './input/Checkbox/Checkbox.tsx';
 export {

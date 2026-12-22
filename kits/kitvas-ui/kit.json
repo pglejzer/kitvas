@@ -4379,6 +4379,120 @@
       ]
     },
     {
+      "name": "Spinner",
+      "category": "feedback",
+      "description": "Something is on its way and nobody knows how long it takes: an arc of the accent turning on a quiet ring. Take it beside a button's label or in a small box while data loads. For the shape of a page that is loading take Skeleton; for a length that is known take Progress or Ring.",
+      "import": {
+        "from": "@kit",
+        "name": "Spinner"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "default": "Loading",
+          "description": "What is on its way; assistive technology reads it."
+        },
+        {
+          "name": "showLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Shows the label beside the ring."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "16, 24 or 40 px."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Saving a report",
+          "code": "<Spinner label=\"Saving the April report\" showLabel />",
+          "imports": ["Spinner"]
+        },
+        {
+          "title": "Large, while a map loads",
+          "code": "<Spinner size=\"lg\" label=\"Loading 1,284 stops\" />",
+          "imports": ["Spinner"]
+        }
+      ],
+      "a11y": [
+        "The root is role=\"status\", so the label is announced when it appears; the ring is hidden from assistive technology. Under reduced motion the arc stands still."
+      ]
+    },
+    {
+      "name": "Ring",
+      "category": "feedback",
+      "description": "How full something is, as a ring with its value in the middle. Take it for a score, a quota or a share of a goal; for a line in a table cell take Meter, for a task that is under way take Progress.",
+      "import": {
+        "from": "@kit",
+        "name": "Ring"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label under the ring to the eye; assistive technology still reads it."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 100,
+          "description": "The value of a full ring."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "40, 72 or 128 px."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["neutral", "good", "review", "fix"],
+          "default": "neutral",
+          "description": "The colour of the arc."
+        },
+        {
+          "name": "valueText",
+          "type": "string",
+          "description": "Shown in the middle and announced in place of the rounded percentage."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Storage used",
+          "code": "<Ring label=\"Storage used\" value={64} max={80} valueText=\"64 GB\" tone=\"review\" />",
+          "imports": ["Ring"]
+        },
+        {
+          "title": "Large score",
+          "code": "<Ring size=\"lg\" label=\"Audit score\" value={92} tone=\"good\" />",
+          "imports": ["Ring"]
+        }
+      ],
+      "a11y": [
+        "A meter named by the label, with aria-valuetext; the drawn ring and its value are hidden from assistive technology so the value is read once. A change of value moves the arc, and not under reduced motion."
+      ]
+    },
+    {
       "name": "Icon",
       "category": "display",
       "description": "One of the kit's line icons, drawn on a 16 px grid.",
@@ -7371,6 +7485,433 @@
         "One Tab stop: the row last focused, else the selected one, else the first. Up, Down, Home and End move between the rows that show; a typed letter goes to the next row that starts with it.",
         "Right opens a closed node and then goes to its first child; Left closes an open node or goes to the parent. Enter or Space selects.",
         "The selected row has an accent bar and a soft fill, and aria-selected."
+      ]
+    },
+    {
+      "name": "AvatarGroup",
+      "category": "display",
+      "description": "The people of a thing, overlapping in a row, with the rest as a \"+3\" that names them in a tooltip. Take it for the members of a team or the people on a document; for one person take Avatar.",
+      "import": {
+        "from": "@kit",
+        "name": "AvatarGroup"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Whose people they are, for assistive technology."
+        },
+        {
+          "name": "people",
+          "type": "array",
+          "required": true,
+          "description": "Each person's name and, if there is one, a picture. Type: { name: string; src?: string }[]."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 4,
+          "description": "How many stand in the row before the rest becomes \"+n\"."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "sm",
+          "description": "As Avatar: 28, 36 or 44 px."
+        },
+        {
+          "name": "moreLabel",
+          "type": "callback",
+          "description": "The words of the \"+n\" for assistive technology; \"3 more\" by default. Type: (count: number) => string."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A team of seven",
+          "code": "<AvatarGroup label=\"Night shift, ward 4\" people={[{ name: 'Ada Lind' }, { name: 'Bo Marsh' }, { name: 'Cy Okoye' }, { name: 'Di Park' }, { name: 'Ev Roth' }, { name: 'Fay Stein' }, { name: 'Gus Tran' }]} />",
+          "imports": ["AvatarGroup"]
+        },
+        {
+          "title": "Three people, larger",
+          "code": "<AvatarGroup label=\"Reviewers\" size=\"md\" max={3} people={[{ name: 'Iris Vale' }, { name: 'Jon Weir' }, { name: 'Kit Yoon' }]} />",
+          "imports": ["AvatarGroup"]
+        }
+      ],
+      "a11y": [
+        "A list named by the label, one item per person. The \"+n\" takes focus and its tooltip lists the names it stands for. The ring that keeps people apart is the ground colour, so a surface that is not the panel sets --_ground (the kit's surfaces do)."
+      ]
+    },
+    {
+      "name": "Compare",
+      "category": "display",
+      "description": "Before and after: two pictures on each other with a line that is dragged. Take it to show what a change did to one screen or photo; for pictures side by side with no line take two Pictures in a Grid.",
+      "import": {
+        "from": "@kit",
+        "name": "Compare"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the two pictures show; names the slider."
+        },
+        {
+          "name": "before",
+          "type": "object",
+          "required": true,
+          "description": "The picture on the left of the line, with its alternative text. Type: { src: string; label: string }."
+        },
+        {
+          "name": "after",
+          "type": "object",
+          "required": true,
+          "description": "The picture on the right of the line, with its alternative text. Type: { src: string; label: string }."
+        },
+        {
+          "name": "ratio",
+          "type": "enum",
+          "values": ["16/9", "3/2", "4/3", "1/1", "3/4"],
+          "default": "3/2",
+          "description": "Width to height, as Picture."
+        },
+        {
+          "name": "at",
+          "type": "number",
+          "description": "Where the line stands, 0 to 100 from the left; with it the line is controlled."
+        },
+        {
+          "name": "defaultAt",
+          "type": "number",
+          "default": 50,
+          "description": "Where the line starts when it is not controlled."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new position. Type: (at: number) => void."
+        },
+        {
+          "name": "beforeText",
+          "type": "string",
+          "default": "Before",
+          "description": "The words in the lower left corner."
+        },
+        {
+          "name": "afterText",
+          "type": "string",
+          "default": "After",
+          "description": "The words in the lower right corner."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A kitchen before and after",
+          "code": "<Compare label=\"Kitchen renovation\" before={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23e8dcc4%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%239a6a3a%27%20d%3D%27M30%2040h90v70H30zM130%2040h90v70h-90zM30%20180h340v100H30z%27%2F%3E%3Cpath%20fill%3D%27%235b3b1d%27%20d%3D%27M20%20168h360v14H20z%27%2F%3E%3Cpath%20fill%3D%27%23cfe3ee%27%20d%3D%27M250%2040h110v90H250z%27%2F%3E%3Cpath%20stroke%3D%27%230003%27%20stroke-width%3D%273%27%20d%3D%27M143%20184v96M257%20184v96%27%2F%3E%3C%2Fsvg%3E', label: 'The kitchen in 1998 with oak cupboards' }} after={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23eef1f2%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%23ffffff%27%20d%3D%27M30%2040h90v70H30zM130%2040h90v70h-90zM30%20180h340v100H30z%27%2F%3E%3Cpath%20fill%3D%27%2339454b%27%20d%3D%27M20%20168h360v14H20z%27%2F%3E%3Cpath%20fill%3D%27%23cfe3ee%27%20d%3D%27M250%2040h110v90H250z%27%2F%3E%3Cpath%20stroke%3D%27%230003%27%20stroke-width%3D%273%27%20d%3D%27M143%20184v96M257%20184v96%27%2F%3E%3C%2Fsvg%3E', label: 'The same kitchen in 2026 with white units' }} />",
+          "imports": ["Compare"]
+        },
+        {
+          "title": "Starting at a third",
+          "code": "<Compare label=\"Invoice page redesign\" ratio=\"16/9\" defaultAt={33} before={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20640%20360%27%3E%3Cpath%20fill%3D%27%23f3f4f6%27%20d%3D%27M0%200h640v360H0z%27%2F%3E%3Cpath%20fill%3D%27%236b7280%27%20d%3D%27M40%2040h200v28H40zM40%20300h140v30H40z%27%2F%3E%3Cpath%20fill%3D%27%230002%27%20d%3D%27M40%20100h560v14H40zM40%20140h560v14H40zM40%20180h560v14H40zM40%20220h400v14H40z%27%2F%3E%3C%2Fsvg%3E', label: 'Invoice, version 1' }} after={{ src: 'data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20640%20360%27%3E%3Cpath%20fill%3D%27%23ffffff%27%20d%3D%27M0%200h640v360H0z%27%2F%3E%3Cpath%20fill%3D%27%231f6f5c%27%20d%3D%27M40%2040h200v28H40zM40%20300h140v30H40z%27%2F%3E%3Cpath%20fill%3D%27%230002%27%20d%3D%27M40%20100h560v14H40zM40%20140h560v14H40zM40%20180h560v14H40zM40%20220h400v14H40z%27%2F%3E%3C%2Fsvg%3E', label: 'Invoice, version 2' }} />",
+          "imports": ["Compare"]
+        }
+      ],
+      "a11y": [
+        "An input type=\"range\" over the whole picture carries the line, named by the label: arrow keys, Home, End, touch and screen readers work as they do on any slider. Vertical scrolling on touch still works. The words in the corners are hidden from assistive technology and leave when their side is narrower than they are."
+      ],
+      "state": [
+        {
+          "value": "at",
+          "default": "defaultAt",
+          "onChange": "onChange"
+        }
+      ]
+    },
+    {
+      "name": "CountUp",
+      "category": "display",
+      "description": "A number that runs to its value when it comes into view or changes. Take it for a figure on a page that a person weighs; for a figure with its name and change take Stat.",
+      "import": {
+        "from": "@kit",
+        "name": "CountUp"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "value",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "format",
+          "type": "object",
+          "description": "How the number is written, as the options of Intl.NumberFormat. Type: Intl.NumberFormatOptions."
+        },
+        {
+          "name": "locale",
+          "type": "string",
+          "default": "en-US",
+          "description": "The language of the digits and separators."
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "description": "Text before the number."
+        },
+        {
+          "name": "suffix",
+          "type": "string",
+          "description": "Text after the number."
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "default": 1,
+          "description": "How long the run takes."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Orders shipped",
+          "code": "<Text size=\"6xl\"><CountUp value={48210} suffix=\" orders\" /></Text>",
+          "imports": ["CountUp", "Text"]
+        },
+        {
+          "title": "A price, slower",
+          "code": "<CountUp value={1249.5} seconds={2} format={{ style: 'currency', currency: 'EUR' }} />",
+          "imports": ["CountUp"]
+        }
+      ],
+      "a11y": [
+        "Assistive technology reads only the last value; the running digits are hidden from it. The server's render and reduced motion show the last value. Figures are tabular and the last text holds the width, so nothing jumps."
+      ]
+    },
+    {
+      "name": "Quote",
+      "category": "display",
+      "description": "What somebody said, large, with who said it. Take it for one voice a page leans on; for several short opinions take a list of Quotes in a Grid.",
+      "import": {
+        "from": "@kit",
+        "name": "Quote"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "What was said, without quotation marks; the kit sets them."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "about",
+          "type": "string",
+          "description": "Their role or company."
+        },
+        {
+          "name": "avatar",
+          "type": "string",
+          "description": "A picture of them."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "lg",
+          "description": "The words are 2xl (md) or 4xl (lg), and one step smaller on a phone."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A label that marks the words, such as \"Sample\"."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A customer, marked as a sample",
+          "code": "<Quote name=\"Maja Kowal\" about=\"Head of operations, Brightway Freight\" note=\"Sample\">We moved 3,200 shipments in March and answered no email about where they were.</Quote>",
+          "imports": ["Quote"]
+        },
+        {
+          "title": "Smaller",
+          "code": "<Quote size=\"md\" name=\"Tomas Reyes\" about=\"Line cook\">The new rota fits on one page.</Quote>",
+          "imports": ["Quote"]
+        }
+      ],
+      "a11y": [
+        "A figure with a blockquote and a figcaption. The quotation marks come from CSS, so they are not read twice, and they hang outside the text's edge."
+      ]
+    },
+    {
+      "name": "DonutChart",
+      "category": "display",
+      "description": "How a total splits into at most five parts, when the total itself is the news: revenue by plan, traffic by source. The total stands in the middle; a list beside it (under it on a phone) names each part with its value and share, and pressing a row or a part of the ring picks it, the others step back and the middle shows its value. Colours follow the parts, largest first from the top, clockwise: four data colours, then a quiet one; more than five parts end in one part for the rest. It has no ground of its own: put it in a Card. For comparing parts exactly take SplitBar or BarChart.",
+      "import": {
+        "from": "@kit",
+        "name": "DonutChart"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart and of its list."
+        },
+        {
+          "name": "data",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, value: number }. The parts are sorted largest first; from the sixth on they become one part, the fifth, named by otherLabel."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written in the list, in the middle and in the table; default the plain number."
+        },
+        {
+          "name": "total",
+          "type": "node",
+          "description": "The middle of the ring; default the formatted sum of the parts."
+        },
+        {
+          "name": "totalLabel",
+          "type": "string",
+          "description": "The words under the total, such as 'revenue this month'."
+        },
+        {
+          "name": "otherLabel",
+          "type": "string",
+          "default": "Other",
+          "description": "The name of the part that gathers the parts after the fourth."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["md", "lg"],
+          "default": "md",
+          "description": "A ring of about 160 or 256 px."
+        },
+        {
+          "name": "selected",
+          "type": "string",
+          "description": "The id of the picked part; use with onSelect to control it."
+        },
+        {
+          "name": "defaultSelected",
+          "type": "string",
+          "description": "The id of the part picked at first."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "(id: string | undefined) => void. Called with the id of the part a press picks, and with undefined when the picked part is pressed again."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Revenue by plan",
+          "code": "<Card><DonutChart label=\"Revenue by plan\" totalLabel=\"this month\" format={(value) => `$${value}k`} data={[{ id: 'team', label: 'Team', value: 48 }, { id: 'solo', label: 'Solo', value: 21 }, { id: 'enterprise', label: 'Enterprise', value: 9 }]} /></Card>",
+          "imports": ["Card", "DonutChart"]
+        },
+        {
+          "title": "Six sources, one picked",
+          "code": "<DonutChart size=\"lg\" label=\"Visits by source\" totalLabel=\"visits\" defaultSelected=\"search\" data={[{ id: 'search', label: 'Search', value: 5400 }, { id: 'direct', label: 'Direct', value: 3100 }, { id: 'social', label: 'Social', value: 1700 }, { id: 'mail', label: 'Email', value: 900 }, { id: 'ads', label: 'Ads', value: 400 }, { id: 'other', label: 'Referrals', value: 250 }]} />",
+          "imports": ["DonutChart"]
+        }
+      ],
+      "a11y": [
+        "The ring is hidden from assistive technology; the label names the list of rows and a table that gives each part's name, value and share, so colour never carries a part alone.",
+        "Each row is a button with aria-pressed: Tab reaches every part and Enter or Space picks it. Hover shows the same in the middle without picking."
+      ],
+      "state": [
+        {
+          "value": "selected",
+          "default": "defaultSelected",
+          "onChange": "onSelect"
+        }
+      ]
+    },
+    {
+      "name": "Heatmap",
+      "category": "display",
+      "description": "How much, by day over weeks (a calendar of squares, a column a week) or by two lists such as weekday and hour (a grid). One hue, light to strong, in steps; zero is a quiet square with a thin line. Hover or focus shows the date and value; arrow keys move among the squares. Wider than its box it scrolls sideways inside it, the newest week in view. It has no ground of its own: put it in a Card. For one count per day as bars take BarChart.",
+      "import": {
+        "from": "@kit",
+        "name": "Heatmap"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The accessible name of the chart."
+        },
+        {
+          "name": "data",
+          "type": "object",
+          "description": "A calendar: array of { date: 'YYYY-MM-DD', value: number }; a day that is missing is 0, weeks start on Monday and the calendar ends at the latest date. Or a grid: { rows: string[], columns: string[], values: number[][] }, values[row][column].",
+          "required": true
+        },
+        {
+          "name": "weeks",
+          "type": "number",
+          "default": 26,
+          "description": "How many weeks a calendar shows."
+        },
+        {
+          "name": "format",
+          "type": "callback",
+          "description": "(value: number) => string. How a value is written under the pointer; default the plain number."
+        },
+        {
+          "name": "steps",
+          "type": "number",
+          "default": 5,
+          "description": "How many strengths there are above zero."
+        },
+        {
+          "name": "lessLabel",
+          "type": "string",
+          "default": "Less",
+          "description": "The word at the light end of the scale under the chart."
+        },
+        {
+          "name": "moreLabel",
+          "type": "string",
+          "default": "More",
+          "description": "The word at the strong end of the scale."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "({ label: string, value: number }) => void. Called when a square is pressed (Enter or Space on the keyboard); the squares are then 24 px."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Commits by day",
+          "code": "<Card><Heatmap label=\"Commits per day\" weeks={12} data={[{ date: '2026-04-06', value: 3 }, { date: '2026-04-07', value: 8 }, { date: '2026-04-15', value: 1 }, { date: '2026-05-02', value: 12 }, { date: '2026-05-20', value: 5 }, { date: '2026-06-03', value: 9 }]} format={(value) => `${value} commits`} /></Card>",
+          "imports": ["Card", "Heatmap"]
+        },
+        {
+          "title": "Busy hours by weekday",
+          "code": "<Heatmap label=\"Orders by weekday and hour\" data={{ rows: ['Mon', 'Tue', 'Wed'], columns: ['09', '12', '15', '18'], values: [[4, 22, 9, 15], [6, 30, 12, 20], [3, 18, 7, 11]] }} format={(value) => `${value} orders`} lessLabel=\"Quiet\" moreLabel=\"Busy\" />",
+          "imports": ["Heatmap"]
+        }
+      ],
+      "a11y": [
+        "The chart is a grid named by the label; each square is a cell whose name is its date or its two names and its value, so colour never carries a value alone. The labels along the edges repeat that and are hidden.",
+        "One Tab stop: the arrow keys move among the squares, and the tooltip shows on focus as on hover."
       ]
     }
   ],
