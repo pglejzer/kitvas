@@ -1,9 +1,9 @@
 // The values of the version's options the page shows (plan 25), one store per page. Setting it
 // tells every card's frame (they render in place and never reload), rewrites the address with
-// `history.replaceState` and tells the listeners: the row, the caption, the editor's panels. A
+// `history.replaceState` and tells the listeners: the menu, the caption, the editor's panels. A
 // value the version does not have is never sent. The frames' own answers (`frameReady`,
 // `frameShown`) keep it true: a frame that loaded again is told what to show, and a frame that
-// shows something else (an older build) is not a failure, the row shows what the frames show.
+// shows something else (an older build) is not a failure, the menu shows what the frames show.
 
 import {
   choiceToQuery,

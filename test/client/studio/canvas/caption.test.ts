@@ -39,7 +39,7 @@ test('the label names a preset by its name and width, any other width in pixels'
 
 test('the script names a width as the server does', () => {
   // The client's names of the presets are the server's (`studio.width.*`).
-  for (const width of [390, 768, 1280]) {
+  for (const width of [390, 768, 1280, 1920]) {
     assert.equal(t(`studio.edit.canvas.width.${width}`), t(`studio.width.${width}`), String(width));
   }
 });

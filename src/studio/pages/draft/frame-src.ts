@@ -42,11 +42,11 @@ export function catalogPreviewSrc(
   return catalogPreviewUrl({ hostname, port: frame.port, key: frame.key, ...target });
 }
 
-/** The address of a version's card picture, from the time its file was written. */
+/** The address of a picture the check wrote of a version, from the time its file was written. */
 export function pictureSrc(
   frame: FrameOrigin,
   host: string,
-  target: { slug: string; version: number; time: number },
+  target: { slug: string; version: number; file: string; time: number },
 ): string {
   const hostname = host.slice(0, host.lastIndexOf(':'));
   return pictureUrl({ hostname, port: frame.port, key: frame.key, ...target });

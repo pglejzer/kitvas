@@ -1,8 +1,7 @@
 // The views of the canvas (plan 31, goal 9). Back returns to the view before the last jump: Fit,
 // zoom to selection, Every width, a press on the minimap and a saved view are jumps; a pan, a
 // scroll and a zoom by the wheel are not. Saved views keep a place and a zoom by name, per draft,
-// in the browser (`kitvas.views.<slug>`), as the options row keeps its state: storage may be off
-// or throw, and then there are none. A view is its centre in world pixels and the zoom. The rules
+// in the browser (`kitvas.views.<slug>`): storage may be off or throw, and then there are none. A view is its centre in world pixels and the zoom. The rules
 // are pure; `createJumps` keeps the trail for the canvas.
 
 import { isRecord } from '../../../src/shared/values/guards.ts';

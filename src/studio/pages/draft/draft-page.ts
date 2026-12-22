@@ -53,7 +53,7 @@ import { choiceLink } from './draft-links.ts';
 import { canvasTools, pills, stage } from './draft-stage.ts';
 import { type FrameOrigin, frameSrc } from './frame-src.ts';
 import { notesSection, type RunInput } from './notes.ts';
-import type { OptionsInput } from './options-row.ts';
+import type { OptionsInput } from './options-menu.ts';
 import { originalPane } from './original-pane.ts';
 
 export type DraftPageDeps = {
@@ -283,13 +283,11 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
     t,
     locked: block === null ? null : lockedNote({ t, block, link, latest, slug }),
     checks: html`${checksLines(t, kit, info.built, checks)}${notesSection({ t, shown, elsewhere, link, next, waived: checks?.waived ?? [], total: checks?.summary, run: runInput(deps, slug, version, checks, editable) })}`,
-    drafts: draftsPane(t, draftRows(deps.drafts), slug),
+    drafts: draftsPane(t, draftRows(deps, request.host), slug, new Date()),
     sketches: craftPick(t, draft),
     timeline: info.built && compare === null,
   };
-  // The row is open until the script, which keeps it open or folded per browser, says otherwise.
-  const optioned = options.length > 0 && compare === null ? html` data-options="open"` : '';
-  const canvas = html`<section class="stage-canvas" data-shell="canvas"${optioned} aria-label="${t('studio.edit.shell.canvas')}">${cards(view, editable)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: additions })}${canvasTools(t)}</section>`;
+  const canvas = html`<section class="stage-canvas" data-shell="canvas" aria-label="${t('studio.edit.shell.canvas')}">${cards(view, editable)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: additions })}${canvasTools(t)}</section>`;
   const body = html`<main class="draft-page side-screen"${mainAttrs(view, editable)}>${openingMark(request.nonce)}${bar}<div class="side-body">${rail(t)}${leftSide(sides)}${grip(t, 'left')}${canvas}${grip(t, 'right')}${rightSide(sides)}${openingLayout(request.nonce)}</div>${editMenu(editable)}${editTexts({ t, nonce: request.nonce, kit, source: additions.source })}${trashTexts({ t, nonce: request.nonce })}<script type="module" src="/assets/draft.js"></script></main>`;
   return page({
     title: draft.title,

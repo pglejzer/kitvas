@@ -203,9 +203,15 @@ export const SKIN_EDITOR_STAGE = `
 .stage-canvas:is([data-fit="2"], [data-fit="3"], [data-fit="4"]) .pill-more .pill-word { display: none; }
 .stage-canvas:is([data-fit="3"], [data-fit="4"]) .pill-state > summary { max-width: 96px; }
 /* 4: nothing more fits on the Lens pill's line, so the row stands under it, from the left, and
-   wraps if it must. The canvas's room starts under it (\`--fit-line\`, \`options.ts\`). */
+   wraps if it must. The canvas's room starts under it (\`--pill-line\` is a pill's line). */
+.stage-canvas[data-fit="4"] {
+  --pill-line: calc(var(--st-size-control) + 2 * var(--st-space-2) + var(--st-space-6));
+}
+.stage-canvas[data-fit="4"] .stage-scroll {
+  top: calc(var(--st-space-12) + 2 * var(--pill-line));
+}
 .stage-canvas[data-fit="4"] [data-shell="dock"] {
-  top: calc(var(--st-space-12) + var(--opt-h) + var(--st-space-6));
+  top: calc(var(--st-space-12) + var(--pill-line));
   right: auto;
   left: var(--st-space-12);
   flex-wrap: wrap;
@@ -278,7 +284,7 @@ export const SKIN_EDITOR_STAGE = `
   left: var(--st-space-12);
   z-index: 3;
   display: grid;
-  grid-template-columns: 1fr minmax(0, 470px) 1fr;
+  grid-template-columns: 1fr minmax(0, 480px) 1fr;
   align-items: end;
   pointer-events: none;
 }

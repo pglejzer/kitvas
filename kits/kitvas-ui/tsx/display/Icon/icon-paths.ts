@@ -70,6 +70,11 @@ export const ICON_SHAPES = {
   'file': [
     { tag: 'path', d: 'M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5' },
   ],
+  'screens': [
+    { tag: 'rect', x: 2, y: 2.5, width: 6, height: 5, rx: 1 },
+    { tag: 'rect', x: 8, y: 8.5, width: 6, height: 5, rx: 1 },
+    { tag: 'path', d: 'M8 5h3v3.5' },
+  ],
   'why': [
     { tag: 'path', d: 'M3 3h10v8H7l-3 2.5V11H3z' },
   ],
@@ -217,6 +222,10 @@ export const ICON_SHAPES = {
   'laptop': [
     { tag: 'rect', x: 3, y: 3.5, width: 10, height: 7, rx: 1 },
     { tag: 'path', d: 'M1.5 13h13' },
+  ],
+  'desktop': [
+    { tag: 'rect', x: 1.5, y: 2.5, width: 13, height: 8.5, rx: 1 },
+    { tag: 'path', d: 'M8 11v2.5M5 13.5h6' },
   ],
   'align-start': [
     { tag: 'path', d: 'M2.5 2.5v11M5.5 5h7M5.5 9h4' },

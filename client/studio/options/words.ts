@@ -1,5 +1,5 @@
-// The words and the small decisions of the options row (plan 25), pure: what the caption above the
-// page adds, and which end of the row shows. The row's script (`row.ts`) only draws them.
+// The words and the small decisions of the options menu (plan 25), pure: what the caption above the
+// page adds, and which buttons end the menu. The menu's script (`menu.ts`) only draws them.
 
 import {
   type DraftOption,
@@ -29,13 +29,13 @@ export function captionWords(
   return pairs.join(', ');
 }
 
-/** Which of the row's end parts show. */
-export type EndParts = { note: boolean; reset: boolean; make: boolean };
+/** Which of the menu's end buttons show. */
+export type EndParts = { reset: boolean; make: boolean };
 
 /**
- * The row's end: "Default" while every value is the default; else Reset, and Make default too
- * where it can be made (Edit, the latest version).
+ * The menu's end: nothing while every value is the default; else Reset, and Make default too where
+ * it can be made (Edit, the latest version).
  */
 export function endParts(differs: number, canMake: boolean): EndParts {
-  return { note: differs === 0, reset: differs > 0, make: differs > 0 && canMake };
+  return { reset: differs > 0, make: differs > 0 && canMake };
 }

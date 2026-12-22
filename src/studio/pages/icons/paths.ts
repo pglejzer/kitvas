@@ -28,6 +28,8 @@ export const ICONS = {
   layers: '<path d="M8 2l6 3-6 3-6-3 6-3zM2 8l6 3 6-3M2 11l6 3 6-3"/>',
   insert: '<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M8 5.5v5M5.5 8h5"/>',
   file: '<path d="M3.5 2H9l3.5 3.5V14h-9zM9 2v3.5h3.5"/>',
+  screens:
+    '<rect x="2" y="2.5" width="6" height="5" rx="1"/><rect x="8" y="8.5" width="6" height="5" rx="1"/><path d="M8 5h3v3.5"/>',
   why: '<path d="M3 3h10v8H7l-3 2.5V11H3z"/>',
   note: '<path d="M3 2.5h10v8l-3 3H3zM10 13.5v-3h3"/>',
   // The right panel's tabs.
@@ -84,6 +86,7 @@ export const ICONS = {
   phone: '<rect x="5" y="2" width="6" height="12" rx="1.5"/><path d="M7 11.5h2"/>',
   tablet: '<rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M7 11.5h2"/>',
   laptop: '<rect x="3" y="3.5" width="10" height="7" rx="1"/><path d="M1.5 13h13"/>',
+  desktop: '<rect x="1.5" y="2.5" width="13" height="8.5" rx="1"/><path d="M8 11v2.5M5 13.5h6"/>',
   // Layout keywords in Properties.
   'align-start': '<path d="M2.5 2.5v11M5.5 5h7M5.5 9h4"/>',
   'align-center': '<path d="M8 2.5v11M4 5.5h8M5.5 10h5"/>',

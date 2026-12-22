@@ -1,5 +1,5 @@
 // The canvas width's rules (plan 15, task B), pure so they are tested without a DOM. A draft is
-// shown at one of three presets (the widths the checks run at, so their marks show) or at any
+// shown at one of four presets (the widths the checks run at, so their marks show) or at any
 // other width from 320 to 2560, where the marks are hidden. The presets, the range and the sizes
 // of the width pill's menu are the server's own (`src/studio/views/widths.ts`, ADR 0080).
 
@@ -7,7 +7,7 @@ import { MAX_VIEW, MIN_VIEW, SIZES, WIDTHS, type Width } from '../../../src/stud
 
 export { frameHeight, MAX_VIEW, MIN_VIEW, SIZES } from '../../../src/studio/views/widths.ts';
 
-/** The three presets, phone first: the widths the checks run at. */
+/** The presets, phone first: the widths the checks run at. */
 export const PRESETS: readonly Width[] = WIDTHS;
 
 /** The width a menu row stands for (`data-dock-size`); `null` for anything that is not a size. */

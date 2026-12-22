@@ -1,5 +1,5 @@
 // What the canvas's width pill holds (plan 18f, task 5; spec S4.10), pure so it is tested without a
-// DOM. The pill shows the three presets and "More"; More holds every size, the custom width and
+// DOM. The pill shows the presets and "More"; More holds every size, the custom width and
 // the cards (the presets' rows show only while the pill is narrowed to the width in use). A width that is not a preset shows in the pill as its own number, pressed.
 
 import type { CardCount } from './card-rules.ts';
@@ -17,7 +17,7 @@ export type PillView = {
 /** What the More menu holds and what its parts show. */
 export type PillMenu = {
   /**
-   * The sizes the menu lists: every size, the three presets too, so the pill can show only the
+   * The sizes the menu lists: every size, the presets too, so the pill can show only the
    * width in use when the canvas is narrow (`fit/`).
    */
   sizes: number[];

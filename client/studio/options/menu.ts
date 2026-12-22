@@ -1,10 +1,9 @@
-// The Options pill and its row on the canvas (plan 25), the script of `src/studio/pages/draft/
-// options-row.ts`. The page works without it: every value is a link. With it a click on a value
+// The Options pill and its menu on the canvas (plan 25), the script of `src/studio/pages/draft/
+// options-menu.ts`. The page works without it: every value is a link. With it a click on a value
 // switches the frames in place (`choice.ts`), the address and the page's own links follow, and the
-// row, the pill's dot and the caption above each card are drawn again. The row is open or folded
-// per browser (`localStorage`, guarded: storage may throw); opening it moves only the canvas's
-// room (the skin), so nothing else on the screen moves, and a switch never reloads a frame, so a
-// selection, a lock and a note stay.
+// menu, the pill's dot and the caption above each card are drawn again. The menu stays open after a
+// pick (`canvas/pill-menus.ts` gives it the keyboard), so values are tried one after another; a
+// switch never reloads a frame, so a selection, a lock and a note stay.
 
 import {
   choiceFromQuery,
@@ -30,40 +29,20 @@ import {
 import { mountMakeDefault } from './default.ts';
 import { captionWords, endParts } from './words.ts';
 
-/** Where the browser keeps whether the row is open: `1` or `0`. */
-const OPEN_KEY = 'kitvas.options.open';
-
-function remembered(): boolean | null {
-  try {
-    const value = localStorage.getItem(OPEN_KEY);
-    return value === null ? null : value === '1';
-  } catch {
-    return null;
-  }
-}
-
-function remember(open: boolean): void {
-  try {
-    localStorage.setItem(OPEN_KEY, open ? '1' : '0');
-  } catch {
-    // Storage is off: the row is open or folded for this visit only.
-  }
-}
-
-/** The options the server wrote into the row: ids, labels, defaults and values. */
-function optionsOfRow(row: HTMLElement): DraftOption[] {
+/** The options the server wrote into the menu: ids, labels, defaults and values. */
+function optionsOfMenu(menu: HTMLElement): DraftOption[] {
   const found: DraftOption[] = [];
-  for (const axis of row.querySelectorAll<HTMLElement>('.opt-axis[data-option]')) {
-    const id = axis.dataset.option;
-    const fallback = axis.dataset.default;
+  for (const block of menu.querySelectorAll<HTMLElement>('[data-option]')) {
+    const id = block.dataset.option;
+    const fallback = block.dataset.default;
     if (id === undefined || fallback === undefined) continue;
     if (!OPTION_ID.test(id) || !OPTION_VALUE.test(fallback)) continue;
-    const values = [...axis.querySelectorAll<HTMLElement>('[data-value]')].flatMap((link) => {
+    const values = [...block.querySelectorAll<HTMLElement>('[data-value]')].flatMap((link) => {
       const value = link.dataset.value;
       if (value === undefined || !OPTION_VALUE.test(value)) return [];
-      return [{ id: value, label: link.textContent?.trim() ?? value }];
+      return [{ id: value, label: link.querySelector('span')?.textContent?.trim() ?? value }];
     });
-    const label = axis.querySelector('.opt-name')?.textContent?.trim() ?? id;
+    const label = block.getAttribute('aria-label') ?? id;
     found.push({ id, label, default: fallback, values });
   }
   return found;
@@ -87,11 +66,9 @@ export type OptionsDeps = {
  * page's (`choiceStoreOf`), made before the editor starts so its panels find it.
  */
 export function mountOptions(main: HTMLElement, deps: OptionsDeps): OptionsPage | undefined {
-  const row = main.querySelector<HTMLElement>('#options-row');
-  const toggle = main.querySelector<HTMLButtonElement>('[data-options-toggle]');
-  const region = main.querySelector<HTMLElement>('[data-shell="canvas"]');
-  if (!row || !toggle || !region) return undefined;
-  const options = optionsOfRow(row);
+  const menu = main.querySelector<HTMLElement>('.pill-options');
+  if (!menu) return undefined;
+  const options = optionsOfMenu(menu);
   if (options.length === 0) return undefined;
 
   const control = createChoiceStore({
@@ -112,26 +89,12 @@ export function mountOptions(main: HTMLElement, deps: OptionsDeps): OptionsPage 
   });
   registerChoiceStore(main, control);
 
-  const axes = row.querySelector<HTMLElement>('[data-options-axes]');
-  const dot = toggle.querySelector<HTMLElement>('[data-options-off]');
-  const note = row.querySelector<HTMLElement>('[data-options-default-note]');
-  const reset = row.querySelector<HTMLButtonElement>('[data-options-reset]');
-  const make = row.querySelector<HTMLButtonElement>('[data-options-default]');
+  const dot = menu.querySelector<HTMLElement>('[data-options-off]');
+  const end = menu.querySelector<HTMLElement>('[data-options-end]');
+  const reset = menu.querySelector<HTMLButtonElement>('[data-options-reset]');
+  const make = menu.querySelector<HTMLButtonElement>('[data-options-default]');
   /** Set once the editor is here; it decides whether Make default shows. */
   let offered: (() => boolean) | null = null;
-
-  const setOpen = (open: boolean): void => {
-    region.dataset.options = open ? 'open' : 'closed';
-    toggle.setAttribute('aria-expanded', String(open));
-  };
-
-  /** The row's fade at its end says there is more to scroll to. */
-  function drawMore(): void {
-    if (!axes) return;
-    const more = axes.scrollLeft + axes.clientWidth < axes.scrollWidth - 1;
-    if (more) axes.setAttribute('data-more', '');
-    else axes.removeAttribute('data-more');
-  }
 
   /** The links of the page's controls and Play keep the values: the address says them all. */
   function drawLinks(): void {
@@ -177,41 +140,29 @@ export function mountOptions(main: HTMLElement, deps: OptionsDeps): OptionsPage 
   const draw = (): void => {
     const choice = control.get();
     const all = control.options();
-    for (const axis of row.querySelectorAll<HTMLElement>('.opt-axis[data-option]')) {
-      const id = axis.dataset.option ?? '';
-      for (const link of axis.querySelectorAll<HTMLAnchorElement>('a[data-value]')) {
+    for (const block of menu.querySelectorAll<HTMLElement>('[data-option]')) {
+      const id = block.dataset.option ?? '';
+      for (const link of block.querySelectorAll<HTMLAnchorElement>('a[data-value]')) {
         const value = link.dataset.value ?? '';
-        link.setAttribute('aria-pressed', String(choice[id] === value));
+        if (choice[id] === value) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
         link.href = optionsAddress(location.href, all, laidOver(all, choice, { [id]: value }));
       }
     }
     const differs = choiceToQuery(all, choice).length;
     if (dot) dot.hidden = differs === 0;
     const parts = endParts(differs, offered?.() ?? false);
-    if (note) note.hidden = !parts.note;
-    if (reset) reset.hidden = !parts.reset;
+    if (end) end.hidden = !parts.reset;
     if (make) make.hidden = !parts.make;
     drawLinks();
     drawCaption();
-    drawMore();
   };
 
-  // The first state: open unless this browser folded it. The glide is turned on only once that
-  // state is laid out (the read below), so a row this browser folded never glides shut on load:
-  // a mark set in the next frame came before that frame's layout, and the canvas moved with it.
-  setOpen(remembered() ?? true);
   control.subscribe(draw);
   deps.cards?.onChange(drawCaption);
   draw();
-  void region.offsetHeight;
-  region.setAttribute('data-options-live', '');
 
-  toggle.addEventListener('click', () => {
-    const open = region.dataset.options !== 'open';
-    setOpen(open);
-    remember(open);
-  });
-  row.addEventListener('click', (event) => {
+  menu.addEventListener('click', (event) => {
     const link =
       event.target instanceof Element
         ? event.target.closest<HTMLAnchorElement>('a[data-value]')
@@ -224,8 +175,6 @@ export function mountOptions(main: HTMLElement, deps: OptionsDeps): OptionsPage 
     control.set({ [id]: value });
   });
   reset?.addEventListener('click', () => control.set(defaultChoice(control.options())));
-  axes?.addEventListener('scroll', drawMore, { passive: true });
-  if (axes && typeof ResizeObserver === 'function') new ResizeObserver(drawMore).observe(axes);
 
   return {
     control,
@@ -235,7 +184,7 @@ export function mountOptions(main: HTMLElement, deps: OptionsDeps): OptionsPage 
       make?.addEventListener('click', () => {
         void made.run();
       });
-      // The editor's store speaks on every hover: the row is drawn again only when Make default
+      // The editor's store speaks on every hover: the menu is drawn again only when Make default
       // comes or goes.
       let shown = made.offered();
       store.subscribe(() => {

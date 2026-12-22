@@ -86,7 +86,7 @@ test('a view is any whole width from 320 to 2560 that is not a preset', () => {
 });
 
 test('a preset asked for as a view is no view: the width names it', () => {
-  for (const preset of [390, 768, 1280]) {
+  for (const preset of [390, 768, 1280, 1920]) {
     assert.equal(pickView(query(`view=${preset}`)), null, String(preset));
   }
 });
@@ -155,6 +155,9 @@ test('three cards add the presets the width shown does not stand for', () => {
   assert.deepEqual(extraWidths(3, 700), [390, 1280]);
   assert.deepEqual(extraWidths(3, 2400), [390, 768]);
   assert.deepEqual(extraWidths(1, 768), []);
+  // 1920 is a preset of the pill, never a card beside the width shown.
+  assert.deepEqual(extraWidths(2, 1920), [1280]);
+  assert.deepEqual(extraWidths(3, 1920), [390, 768]);
 });
 
 test('the nearest preset of a width; the narrower of two as near', () => {

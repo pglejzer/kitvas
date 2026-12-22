@@ -5,9 +5,9 @@
 
 import { addedMark } from '../added-mark.ts';
 import { icon } from '../icon.ts';
+import { floatAt } from './float.ts';
 import type { MoveKey, SelectItem } from './model.ts';
 import { filterItems, groupItems, moveActive, SEARCH_FROM } from './model.ts';
-import { placeList } from './place.ts';
 
 export type { SelectItem } from './model.ts';
 
@@ -175,15 +175,7 @@ export function studioSelect(options: StudioSelectOptions): StudioSelect {
   }
 
   function place(): void {
-    if (!list) return;
-    const rect = trigger.getBoundingClientRect();
-    const box = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-    const view = { width: document.documentElement.clientWidth, height: window.innerHeight };
-    const placed = placeList(box, view, list.scrollHeight);
-    list.style.left = `${placed.left}px`;
-    list.style.top = `${placed.top}px`;
-    list.style.width = `${placed.width}px`;
-    list.style.maxHeight = `${placed.maxHeight}px`;
+    if (list) floatAt(trigger, list);
   }
 
   function onScroll(event: Event): void {

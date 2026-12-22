@@ -38,7 +38,7 @@ import type { IconName } from '../icons/paths.ts';
 import { commandBox } from '../states/command.ts';
 import type { ChoiceLink } from './draft-links.ts';
 import { withChannel } from './frame-channel.ts';
-import { type OptionsInput, optionsPill, optionsRow } from './options-row.ts';
+import { type OptionsInput, optionsPill, pillHead } from './options-menu.ts';
 
 /**
  * The width a card's label names: "Desktop 1280" at a preset, "1000 px" at any other width. The
@@ -212,9 +212,9 @@ export type PillsInput = {
   link: ChoiceLink;
   /** The draft's kit's breakpoints (`kitBreakpoints`): the sizes menu ticks these widths. */
   breakpoints: readonly number[];
-  /** The version's options (`readOptions`); left out or empty: no Options pill and no row. */
+  /** The version's options (`readOptions`); left out or empty: no Options pill. */
   options?: readonly DraftOption[];
-  /** The kit's themes from the project's additions, and the mark's text (`options-row.ts`). */
+  /** The kit's themes from the project's additions, and the mark's text (`options-menu.ts`). */
   added?: OptionsInput['added'];
 };
 
@@ -228,15 +228,17 @@ const withCards = (href: string, choice: DraftChoice, cards = choice.cards): str
     ? href
     : `${href}&cards=${cards}`;
 
-const PRESET_ICONS = { 390: 'phone', 768: 'tablet', 1280: 'laptop' } as const satisfies Record<
-  Width,
-  IconName
->;
+const PRESET_ICONS = {
+  390: 'phone',
+  768: 'tablet',
+  1280: 'laptop',
+  1920: 'desktop',
+} as const satisfies Record<Width, IconName>;
 const SIZE_GROUPS: readonly SizeGroup[] = ['phone', 'tablet', 'desktop'];
 
 /**
  * One row of the sizes in More: its name, then the width, with a tick after it where the kit has a
- * breakpoint. A row links a view; the script sets it in place (`data-dock-size`). The three presets
+ * breakpoint. A row links a view; the script sets it in place (`data-dock-size`). The presets
  * are buttons of the pill itself too: their rows show only while the pill is narrowed to the width
  * in use (`data-fit` 2 to 4 on the canvas; the skin).
  */
@@ -254,10 +256,6 @@ function sizeRow({ t, choice, link, breakpoints }: PillsInput, size: (typeof SIZ
   return html`<a class="k-menu-item ${kind}" data-dock-size="${size.width}" href="${href}"${why}${mark}><span>${name}</span><span class="k-meta pill-width">${size.width}${tick}</span></a>`;
 }
 
-/** A section's label in More, above its rows; the group's name is the label for a screen reader. */
-const head = (label: string): Html =>
-  html`<p class="k-meta pill-head" aria-hidden="true">${label}</p>`;
-
 /** The sizes More lists, grouped by device. */
 function sizeGroups(input: PillsInput): Html {
   const { t } = input;
@@ -265,7 +263,7 @@ function sizeGroups(input: PillsInput): Html {
     const label = t(`studio.width.group.${group}`);
     const sizes = SIZES.filter((size) => size.group === group);
     const rows = sizes.map((size) => sizeRow(input, size));
-    return html`<div class="pill-block" role="group" aria-label="${label}">${head(label)}${rows}</div>`;
+    return html`<div class="pill-block" role="group" aria-label="${label}">${pillHead(label)}${rows}</div>`;
   });
   return html`<div class="pill-set" data-dock="sizes">${groups}</div>`;
 }
@@ -282,7 +280,7 @@ function cardsBlock({ t, choice, link }: PillsInput): Html {
     const items = CARD_COUNTS.map(
       (count) => html`<span class="k-btn pill-opt" aria-disabled="true">${count}</span>`,
     );
-    return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}" title="${off}" data-off>${head(label)}<div class="pill-count">${items}</div></div>`;
+    return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}" title="${off}" data-off>${pillHead(label)}<div class="pill-count">${items}</div></div>`;
   }
   const shown = choice.cards ?? 1;
   const links = CARD_COUNTS.map((count) => {
@@ -293,13 +291,13 @@ function cardsBlock({ t, choice, link }: PillsInput): Html {
   });
   const every = html`<button type="button" class="k-menu-item" data-dock-every title="${t('studio.edit.canvas.everyTitle')}" hidden>${t('studio.edit.canvas.every')}</button>`;
   const together = html`<button type="button" class="k-menu-item pill-together" data-dock-together aria-pressed="true" hidden>${icon('check')}<span>${t('studio.edit.canvas.together.on')}</span></button>`;
-  return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}">${head(label)}<div class="pill-count">${links}</div>${every}${together}</div>`;
+  return html`<div class="pill-block" data-dock="cards" role="group" aria-label="${label}">${pillHead(label)}<div class="pill-count">${links}</div>${every}${together}</div>`;
 }
 
 /** The custom width: a field, in its own section of More. */
 function customBlock(input: PillsInput): Html {
   const label = input.t('studio.edit.canvas.custom');
-  return html`<div class="pill-block" role="group" aria-label="${label}">${head(label)}${widthField(input)}</div>`;
+  return html`<div class="pill-block" role="group" aria-label="${label}">${pillHead(label)}${widthField(input)}</div>`;
 }
 
 /**
@@ -374,8 +372,8 @@ function statesPill({ t, choice, states, link }: PillsInput): Html {
 
 /**
  * The pills over the canvas: one row at the top right, the state pill (when the draft has more than
- * one state), the Options pill (when the version has options; its row follows the pills,
- * `options-row.ts`), then the width pill, `390 | 768 | 1280 | More`; More holds the other sizes, the custom
+ * one state), the Options pill (when the version has options, with its menu, `options-menu.ts`),
+ * then the width pill, `390 | 768 | 1280 | 1920 | More`; More holds the other sizes, the custom
  * width and the cards. At the end of the width pill a mark while the checks' marks are hidden, at a
  * width that is not a preset (its words on hover, as a toast on a press, and as a status). The top
  * left is the lens pill's (`canvasTools`); the row narrows itself when the room is short (the fit,
@@ -397,7 +395,7 @@ export function pills(input: PillsInput): Html {
   const said = t('studio.edit.canvas.marksHidden');
   const note = html`<button type="button" class="k-icon-btn pill-mark" data-dock-note aria-label="${said}" title="${said}"${hidden}>${icon('eye-off')}</button><span class="k-sr" role="status" data-dock-said>${choice.view === undefined ? '' : said}</span>`;
   const width = html`<div class="k-pop k-pill" data-dock="width">${widthLinks(input)}${moreMenu(input)}${note}</div>`;
-  return html`<div class="pill-row" data-shell="dock" role="group" aria-label="${t('studio.edit.canvas.controls')}">${statesPill(input)}${optionsPill(own)}${width}</div>${optionsRow(own)}`;
+  return html`<div class="pill-row" data-shell="dock" role="group" aria-label="${t('studio.edit.canvas.controls')}">${statesPill(input)}${optionsPill(own)}${width}</div>`;
 }
 
 /**
@@ -409,7 +407,9 @@ export function pills(input: PillsInput): Html {
  */
 export function canvasTools(t: Translate): Html {
   const lens = html`<div class="k-pop k-pill pill-lens" data-lens-pill role="toolbar" aria-label="${t('studio.edit.lens.label')}"></div>`;
-  const ask = html`<form class="k-pop ask-bar" data-ask-bar aria-label="${t('studio.edit.ask.label')}" hidden></form>`;
+  // The script sets the label again with the name of the tool that listens.
+  const label = t('studio.edit.ask.label', { ai: t('studio.edit.ai.nobody') });
+  const ask = html`<form class="k-pop ask-bar" data-ask-bar aria-label="${label}" hidden></form>`;
   const zoom = html`<div class="k-pop k-pill pill-zoom" data-dock="zoom" role="group" aria-label="${t('studio.edit.zoom.label')}"></div>`;
   const tools = html`<div class="sel-tools" data-sel-tools role="group" aria-label="${t('studio.edit.seltools.label')}"></div>`;
   return html`${lens}<div class="stage-foot">${ask}${zoom}</div>${tools}`;
