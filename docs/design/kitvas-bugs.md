@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-21):** 11 open · 80 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-21):** 11 open · 81 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-366); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-367); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -153,16 +153,24 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 - **Tried (round P, turned down in ADR 0125):** the copy's example standing in its parent's code. 82 of 103 passed against 92, with ten components lost and none won: the judge compares the copy's outermost element with the original's root, which is the component alone.
 - **Wanted:** the copy's example standing in its parent, with the judge comparing the component's own element, found by a mark as the original page finds its root. Not decided.
 
-### KB-363 · A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together (open)
-
-- **Seen:** 2026-12-21, reworking kitvas.com. `rework propose` named the theme switch, "Switch to light theme", as the page's main call to action (`cta`). The text beside a picture (`near` of `inventory.pictures`) joined the words of neighbouring elements with no space between them.
-- **Cause, the call to action:** `mainAction` (`src/checks/app/propose-protected.ts:46`) takes the first item of kind `action` at the laptop width. The inventory gives kind `action` to every button (`src/checks/adapters/facts/playwright-inventory.ts:236-241`), so a button that switches the theme comes first when it stands before the page's own action.
-- **Cause, the joined words:** `nearOf` (`src/checks/adapters/facts/playwright-pictures.ts:18-26`) reads `block.textContent` when the block has no heading (line 21). `textContent` joins the text of neighbouring elements with nothing between, and `clean` only collapses the whitespace that is there.
-- **Wanted:** a universal rule for each. Not decided.
-
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-368 · A shared value set through a small function of its section was reported as one no control sets
+
+- Seen: 2026-12-22, the draft `booking-idea` in kitvas-lab: `No control sets the shared value "day".` and the same for "towels", on a page whose day strip and towel stepper both work. The section clears its note and then calls `setShared(values)` in one function, which every control uses.
+- **Cause:** the rule read the keys only of an object written inside the call, `setShared({ … })`.
+- **Fix:** `src/checks/domain/shared-values/shared-values-rules.ts`: a file that hands `setShared` anything but such an object sets each shared value it names as a key.
+- **Closed:** by `test/checks/shared-values/shared-values-rules.test.ts` ("a value set through a function of the section gives nothing").
+
+### KB-367 · `kitvas layout` refused a `Components:` line whose names stand in backticks
+
+- Seen: 2026-12-22, a probe draft in kitvas-lab. The line ``Components: `Card`, `Dialog` `` gave ``Section "probe" uses "`Card`", which the kit does not have.`` The compose skill tells the agent to put kit component names in backticks, so an agent that writes them so in every `Components:` line made an invalid draft.
+- **Cause:** `parseLayout` split the line at commas and took each piece as the name, backticks included.
+- **Fix:** `parseLayout` (`src/drafts/domain/layout.ts`) takes the backticks out of a `Components:` value before it splits it, so a name in a backtick span is that name. What kitvas writes back into a layout stays without backticks.
+- **Closed:** by `test/drafts/domain/layout.test.ts` ("a component name in backticks is that name, and a wrong one is reported plain").
+- Confirmed 2026-12-22 in kitvas-lab: a layout with seven backticked names in `Components:` is valid.
 
 ### KB-365 · No check sees a hover fill that does not fit the lines beside it
 
@@ -179,6 +187,16 @@ Each entry is fixed in code with a named test and waits only for its case to be 
 - **Fix:** `hasFill` in `src/checks/domain/rules/geometry.ts` is the one decision (its own background has some opacity and its ground differs from the one around it); `cuesOf` and `frameOnEdge` (`src/checks/domain/rules/ui-edges.ts`) both call it, and `groundAround` is no longer exported.
 - **Closed:** by `test/checks/rules/ui-edges.test.ts` ("frame-on-edge: a section with no fill of its own on a grey page is no ground").
 - Confirmed 2026-12-21 in kitvas-lab: `check` on version 3 of the drafts `incidents-idea` and `revenue-idea` lists no `ui/frame-on-edge`.
+
+### KB-363 · A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together
+
+- Seen: 2026-12-21, reworking kitvas.com. `rework propose` named the theme switch, "Switch to light theme", as the page's main call to action (`cta`). The text beside a picture (`near` of `inventory.pictures`) joined the words of neighbouring elements with no space between them.
+- **Cause, the call to action:** `mainAction` took the first item of kind `action` at the laptop width, and the inventory gives that kind to every button, so a button that switches the theme came first when it stood before the page's own action. A call to action drawn as a link was never looked at.
+- **Cause, the joined words:** `nearOf` read `textContent`, which joins the text of neighbouring elements with nothing between.
+- **Rule:** the main action is the first control of the page, a button or a link, that has a fill of its own and shows words. The text beside a picture is the text as it is drawn.
+- **Fix:** `readInventory` (`src/checks/adapters/facts/playwright-inventory.ts`) marks a link or action `filled` (`InventoryItem.filled`, optional, `src/checks/domain/rework/inventory.ts`) when its own background is a colour that is not transparent or a gradient and it draws words of its own. `mainAction` (`src/checks/app/propose-protected.ts`) takes the first `filled` item at the laptop width, else at any width, else the first action with text as before; the `cta` may be a link, and the header's list leaves out the link that is `cta`. `nearOf` (`src/checks/adapters/facts/playwright-pictures.ts`) reads `innerText`.
+- **Closed:** by `test/checks/propose-protected.test.ts` ("the main action is the first control with a fill and words, a theme switch before it passes", "a filled control at another width counts when the laptop width has none", "with no filled control the first action with text at 1280 is the main one", "a filled link of the header is listed once, as cta"), `test/checks/adapters/facts/playwright-inventory.test.ts` ("a link or action is filled only with a fill of its own and words it draws") and `test/checks/adapters/facts/playwright-pictures.test.ts` ("a page lists each drawn picture once, …": the text beside a picture with no heading).
+- Confirmed 2026-12-22 on kitvas.com: `rework propose` names the link "Install" as `cta`, not the theme switch, and the words beside the pictures stand apart.
 
 ### KB-060 · A kit cannot hold compound parts that exist only as members (`ActionList.Item`)
 

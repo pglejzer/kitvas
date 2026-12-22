@@ -260,8 +260,9 @@ The owner's order (2026-12-01): this backlog, then the compiler (design, proof o
 | KB-360 | A page that shows different things on a phone and on a laptop failed its own protected list | bug | | protected; fixed in code (2026-12-21, plan 55); not committed |
 | KB-361 | A grey box with a small icon in it was no placeholder | bug | | fixed in code (2026-12-21, plan 58); not committed |
 | KB-362 | The original's screenshot of a tall page was only its first screen | bug | | fixed in code (2026-12-21, plan 58); not committed |
-| KB-363 | A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together | bug | | found while kitvas.com was reworked (2026-12-21) |
+| KB-363 | A rework's proposal took the theme switch for the main call to action, and the text beside a picture ran words together | bug · to confirm | | fixed in code (2026-12-21): the main action is the first filled control with words, the text beside a picture is read as drawn; not seen in the lab |
 | KB-364 | A false note on the last panel of almost every page whose ground is not white | bug · to confirm | | fixed in code (2026-12-21): a node with no fill of its own is no ground; not seen in the lab |
+| KB-368 | A shared value set through a small function of its section was reported as one no control sets | bug · to confirm | | fixed in code (2026-12-22): a file that hands `setShared` a value from elsewhere sets each shared value it names as a key; not seen in the lab |
 
 **Acceptance.**
 - Each rule change has a fixture built from the case it was seen in, and the paired test of "Narrowing a rule" above.

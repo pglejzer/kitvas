@@ -8,15 +8,15 @@ This page covers the built-in kit, learning a kit from each kind of source, chec
 
 `kitvas-ui` is the only built-in kit. It carries the studio's own look, is MIT-licensed, and uses the typeface Figtree (SIL OFL). It is the kit of a project that sets none, and the one used when no learned kit exists. `kitvas kit use <id>` changes it.
 
-- Components: 79, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
+- Components: 105, in the groups action, typography, layout, input, navigation, overlay, feedback and display.
   - action: Button, IconButton, Link.
   - typography: Text, Heading, Kbd, CodeBlock.
-  - layout: Stack, Grid, Card, Island, Group, Row, Separator, Bar, Inverse, Band, Container, PageHeader, AppShell, TimeGrid.
-  - input: Input, Textarea, Search, Select, DateField, Stepper, Checkbox, Radio, Switch, Slider, SegmentedControl, FieldGroup, DateRange, RangeSlider, Combobox, Calendar.
-  - navigation: Tabs, Nav, NavDrawer, Menu, Breadcrumbs, Pagination, Steps.
-  - overlay: Dialog, Popover, Tooltip, Toast, Drawer, Toaster.
-  - feedback: Alert, Skeleton, Progress, EmptyState.
-  - display: Icon, Badge, Price, List, Gallery, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Table, Meter, Stat, Figures, DescriptionList, LineChart, BarChart, SplitBar, Timeline, Message.
+  - layout: Stack, Grid, Card, Island, Group, Row, Separator, Bar, Inverse, Band, Container, PageHeader, AppShell, TimeGrid, Splitter, Kanban.
+  - input: Input, Textarea, Search, Select, DateField, Stepper, Checkbox, Radio, Switch, Slider, SegmentedControl, FieldGroup, DateRange, RangeSlider, Combobox, Calendar, SlotGrid, FileField, CodeField, TagsField, PasswordField, TimeField, Rating, ColorField, ChoiceCards.
+  - navigation: Tabs, Nav, NavDrawer, Menu, Breadcrumbs, Pagination, Steps, ContextMenu.
+  - overlay: Dialog, Popover, Tooltip, Toast, Drawer, Toaster, CommandPalette, HoverCard, Tour, Confirm.
+  - feedback: Alert, Skeleton, Progress, EmptyState, Spinner, Ring.
+  - display: Icon, Badge, Price, List, Gallery, Disclosure, Reveal, RevealText, Marquee, Chip, Pill, Count, Dot, Swatch, Avatar, Picture, Table, Timeline, Message, Meter, Stat, Figures, LineChart, BarChart, SplitBar, DescriptionList, Tree, AvatarGroup, Compare, CountUp, Quote, DonutChart, Heatmap.
 - Sizes and states: controls come in `sm` (28 px, the default), `md` (36 px) and `lg` (44 px). Every control has rest, hover, focus, pressed and disabled looks; a field also has an invalid look.
 - Display pages: for landing pages and hero sections the tokens go further, with text of 64, 80, 96 and 128 px (`--kit-font-size-6xl` to `-9xl`), weight 700 (`--kit-font-weight-heavy`), line height 1.05 (`--kit-line-height-display`), radii of 24 and 40 px, spaces of 128 and 160 px (`--kit-space-128`, `--kit-space-160`) and a 56 px control height (`--kit-size-control-xl`). A page lifts a part with the two public shadows, `--kit-shadow-pop` and `--kit-shadow-frame`.
 - Motion: durations of 720 and 1400 ms (`--kit-motion-reveal`, `--kit-motion-drift`) beside the 140, 240 and 560 ms ones, three easings (`--kit-ease-out`, `--kit-ease-emphasis`, `--kit-ease-in-out`), the keyframes `kit-fade-in`, `kit-rise-far`, `kit-scale-in`, `kit-marquee`, `kit-spin` and `kit-draw` (no timing in them), and `Marquee`, a looping strip with a pause button. A person who asks for reduced motion gets none of it.
@@ -110,14 +110,14 @@ A React package needs no copies, because a draft uses the package itself. There 
 | Material UI 9.6.0                   | 141 of 141                            |
 | Carbon 1.121.0                      | 309 of 309                            |
 | Radix Themes 3.3.0                  | 44 of 44                              |
-| Fluent UI 9.75.3                    | 220 of 221                            |
+| Fluent UI 9.75.3                    | 221 of 221                            |
 | Ant Design 6.7.2                    | 147 of 148                            |
-| Mantine 9.8.1                       | 291 of 295                            |
-| shadcn/ui, from a project's folder  | 350 of 356                            |
-| Primer 38.47.0                      | 236 of 241                            |
-| Chakra UI 3.38.0                    | 694 of 730                            |
+| Mantine 9.8.1                       | 294 of 295                            |
+| shadcn/ui, from a project's folder  | 356 of 356                            |
+| Primer 38.47.0                      | 241 of 241                            |
+| Chakra UI 3.38.0                    | 730 of 730                            |
 
-These are nine of the 18 React systems measured. The lowest of the 18 is React Spectrum, with 91 of 101. The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
+These are nine of the 18 React systems measured. In all 18, 4,010 of 4,015 components have an example that draws, and `kitvas kit verify` finds no problem in any of them. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
 
 ### An installed package of another technology
 
