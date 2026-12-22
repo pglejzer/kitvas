@@ -1,0 +1,58 @@
+@use "../../../scss/core/mixins";
+
+// One compact line: the label, a track as wide as the room allows, the value at the end.
+.kit-meter {
+  --_bar: var(--kit-color-accent);
+
+  position: relative;
+  display: flex;
+  gap: var(--kit-space-8);
+  align-items: center;
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+
+  &--good {
+    --_bar: var(--kit-color-good);
+  }
+
+  &--review {
+    --_bar: var(--kit-color-review);
+  }
+
+  &--fix {
+    --_bar: var(--kit-color-fix);
+  }
+
+  &__label {
+    flex: none;
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__track {
+    flex: 1;
+    box-sizing: border-box;
+    min-width: 48px;
+    height: var(--kit-space-8);
+    overflow: hidden;
+    border: 1px solid #{mixins.rim()};
+    border-radius: var(--kit-radius-full);
+    background: #{mixins.rest(mixins.quiet())};
+  }
+
+  &__bar {
+    display: block;
+    width: var(--_value, 0);
+    height: 100%;
+    border-radius: var(--kit-radius-full);
+    background: var(--_bar);
+  }
+
+  &__value {
+    flex: none;
+    color: var(--kit-color-ink-mid);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}

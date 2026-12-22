@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hourLabel, placeSlots, toHours } from '../../../kits/kitvas-ui/tsx/layout/time-grid.ts';
+import {
+  hourLabel,
+  placeSlots,
+  toHours,
+} from '../../../kits/kitvas-ui/tsx/shared/time-grid/time-grid.ts';
 
 test('a time becomes hours, minutes as a fraction', () => {
   assert.equal(toHours('08:00'), 8);

@@ -22,13 +22,13 @@ const kitDir = join(PLUGIN_ROOT, 'kits', 'kitvas-ui');
 const built = await esbuild.build({
   stdin: {
     contents: [
-      "export { Band } from './tsx/layout/Band.tsx';",
-      "export { Container } from './tsx/layout/Container.tsx';",
-      "export { Grid } from './tsx/layout/Grid.tsx';",
-      "export { Figures } from './tsx/display/stat/Figures.tsx';",
-      "export { Heading } from './tsx/typography/Heading.tsx';",
-      "export { LineChart } from './tsx/display/charts/LineChart.tsx';",
-      "export { SplitBar } from './tsx/display/charts/SplitBar.tsx';",
+      "export { Band } from './tsx/layout/Band/Band.tsx';",
+      "export { Container } from './tsx/layout/Container/Container.tsx';",
+      "export { Grid } from './tsx/layout/Grid/Grid.tsx';",
+      "export { Figures } from './tsx/display/Figures/Figures.tsx';",
+      "export { Heading } from './tsx/typography/Heading/Heading.tsx';",
+      "export { LineChart } from './tsx/display/LineChart/LineChart.tsx';",
+      "export { SplitBar } from './tsx/display/SplitBar/SplitBar.tsx';",
     ].join('\n'),
     resolveDir: kitDir,
     loader: 'ts',
@@ -100,9 +100,10 @@ test('a Band and a Container take the wide modifier on request and none by defau
 });
 
 test('a Band and a Container take their width from one local variable that the modifier sets again', () => {
-  const read = (file: string): string => readFileSync(join(kitDir, 'scss', 'layout', file), 'utf8');
-  const band = read('_band.scss');
-  const page = read('_page.scss');
+  const read = (component: string, file: string): string =>
+    readFileSync(join(kitDir, 'tsx', 'layout', component, file), 'utf8');
+  const band = read('Band', '_band.scss');
+  const page = read('Container', '_container.scss');
   for (const sheet of [band, page]) {
     assert.ok(sheet.includes('--_width: var(--kit-size-page)'));
     assert.ok(sheet.includes('--_width: var(--kit-size-page-wide)'));
@@ -112,7 +113,7 @@ test('a Band and a Container take their width from one local variable that the m
 });
 
 test('on a phone the room of a Band is at most 24 px, and a smaller room stays', () => {
-  const sheet = readFileSync(join(kitDir, 'scss', 'layout', '_band.scss'), 'utf8');
+  const sheet = readFileSync(join(kitDir, 'tsx', 'layout', 'Band', '_band.scss'), 'utf8');
   const phone = /@media \(max-width: 768px\) \{([^@]*?)\n {4}\}/.exec(sheet)?.[1] ?? '';
   assert.ok(phone.includes('min(var(--_band-pad, var(--kit-space-48)), var(--kit-space-24))'));
 });
@@ -193,13 +194,16 @@ test('a SplitBar while loading keeps its names and its height classes, holds a s
 });
 
 test('a skeleton line is as high as a line of the text around it, and its bar stands in the middle', () => {
-  const sheet = readFileSync(join(kitDir, 'scss', 'feedback', '_skeleton.scss'), 'utf8');
+  const sheet = readFileSync(join(kitDir, 'tsx', 'feedback', 'Skeleton', '_skeleton.scss'), 'utf8');
   assert.ok(sheet.includes('height: 1lh;'));
   assert.ok(!sheet.includes('gap: var(--kit-space-8)'));
 });
 
 test('a small SegmentedControl track is as high as the other small controls: its padding is one local', () => {
-  const sheet = readFileSync(join(kitDir, 'scss', 'input', '_segmented.scss'), 'utf8');
+  const sheet = readFileSync(
+    join(kitDir, 'tsx', 'input', 'SegmentedControl', '_segmented-control.scss'),
+    'utf8',
+  );
   assert.ok(!sheet.includes('- 6px'));
   assert.ok(/--_pad: 1px;/.test(sheet));
   assert.ok(sheet.includes('padding: var(--_pad);'));
@@ -259,7 +263,10 @@ test('a hero chart keeps up to seven labels when the chart is 56rem wide, and th
   assert.ok(first.includes('kit-line-chart__tick') && !first.includes('--inner'));
   const plain = chart(12, 'md');
   assert.equal(count(plain, 'wide-only') + count(plain, 'narrow-only'), 0);
-  const sheet = readFileSync(join(kitDir, 'scss', 'display', '_line-chart.scss'), 'utf8');
+  const sheet = readFileSync(
+    join(kitDir, 'tsx', 'display', 'LineChart', '_line-chart.scss'),
+    'utf8',
+  );
   const wideBlock = /@container \(min-width: 56rem\) \{[\s\S]*?\n {2}\}/.exec(sheet)?.[0] ?? '';
   assert.ok(wideBlock.includes('calc(1lh + var(--kit-space-8))'));
   assert.ok(!sheet.includes('@media (min-width: 48rem) {\n    &--hero &__axis'));

@@ -1,0 +1,104 @@
+@use "../../../scss/core/mixins";
+
+// A surface sets the steps of fill for what it holds (`on-raised`, `on-panel`), so a field inside
+// is one step above the surface, as in the studio. Only a surface carries a shadow.
+// A card is a white panel with a thin edge in a light theme, also inside another surface, and a
+// raised block with no edge in a dark one, except a card inside another card, which gets the thin
+// edge there too (same fill as the outer one, it would not show). `--_edge` is set on each card, so
+// a card inside a card does not take the outer one's.
+.kit-card {
+  @include mixins.on-raised;
+
+  --_edge: transparent;
+
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--_edge);
+  border-radius: var(--kit-radius-md);
+  background: var(--kit-color-raised);
+  color: var(--kit-color-ink);
+
+  // In a light theme every card is a panel with a thin edge. Only in a dark theme, and inside a
+  // dark Inverse, it stays raised. No weight of its own, so a page's class wins.
+  &:where(:not([data-opt-theme^="dark"] *, .kit-inverse *)) {
+    @include mixins.on-panel;
+
+    --_edge: var(--kit-color-line);
+
+    background: var(--kit-color-panel);
+  }
+
+  // In a dark theme, and inside a dark Inverse, a card in a card shows by a thin edge of ink (`line`
+  // is too faint on `raised` there; an Inverse sets ink again, so the edge follows). It comes
+  // before `--low` and `--island`, which keep their shadow as the edge.
+  &:where(.kit-card *):where([data-opt-theme^="dark"] *, .kit-inverse *) {
+    --_edge: color-mix(in srgb, var(--kit-color-ink) 16%, transparent);
+  }
+
+  &--md {
+    padding: var(--kit-space-16);
+  }
+
+  &--lg {
+    padding: var(--kit-space-24);
+  }
+
+  // A shadow is the edge, so these have no line.
+  &--low {
+    --_edge: transparent;
+
+    box-shadow: var(--_shadow-low);
+  }
+
+  &--island {
+    --_edge: transparent;
+
+    box-shadow: var(--_shadow-island);
+  }
+
+  // The whole card is one link: ink text, no underline, an edge that comes on hover.
+  &--link {
+    display: block;
+    text-decoration: none;
+
+    &:hover,
+    &:active {
+      border-color: var(--kit-color-line-strong);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    * {
+      text-decoration: none;
+    }
+  }
+
+  // A card with a `Link cover`: the link's `::after` fills the card, so the whole card opens it.
+  // Its other controls stand above that area (the rule under this one).
+  &:has(.kit-link--cover) {
+    position: relative;
+
+    &:hover {
+      border-color: var(--kit-color-line-strong);
+    }
+
+    &:has(.kit-link--cover:focus-visible) {
+      @include mixins.focus-ring;
+    }
+
+    .kit-link--cover:focus-visible {
+      outline: none;
+    }
+  }
+}
+
+// No weight of its own, so a class that places one of these controls (a heart over a photo) wins.
+:where(
+  .kit-card:has(.kit-link--cover)
+    :is(button, a, label, input, select, textarea):not(.kit-link--cover)
+) {
+  position: relative;
+  z-index: 1;
+}

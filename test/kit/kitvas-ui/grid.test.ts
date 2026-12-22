@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gridColumns } from '../../../kits/kitvas-ui/tsx/layout/grid.ts';
+import { gridColumns } from '../../../kits/kitvas-ui/tsx/layout/Grid/grid.ts';
 
 test('parts become columns of those proportions', () => {
   assert.equal(gridColumns([8, 4]), 'minmax(0, 8fr) minmax(0, 4fr)');

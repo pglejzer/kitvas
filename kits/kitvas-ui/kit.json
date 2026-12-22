@@ -102,7 +102,7 @@
           "name": "shape",
           "type": "enum",
           "values": ["pill"],
-          "description": "pill gives the button a full radius, for a page's main action."
+          "description": "pill gives the button a full radius; the kit's own look is the small one."
         },
         {
           "name": "type",
@@ -1121,7 +1121,7 @@
     {
       "name": "Bar",
       "category": "layout",
-      "description": "A bar of the kit's bar height with a start, a middle and an end slot.",
+      "description": "A bar of the kit's bar height with a start, a middle and an end slot. A page's top bar stands in a `Band as=\"header\"`, which gives its ground and its line.",
       "import": {
         "from": "@kit",
         "name": "Bar"

@@ -1,0 +1,30 @@
+@use "../../../scss/shared/toggle" as *;
+
+.kit-switch {
+  @include row;
+
+  &__input {
+    @include toggle(18px);
+
+    width: 32px;
+    border-radius: var(--kit-radius-full);
+
+    // The knob: `inkMid` when off, `onAccent` on the accent track when on.
+    &::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: var(--kit-radius-full);
+      background: var(--kit-color-ink-mid);
+      transition: translate var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    &:checked::before {
+      translate: 14px 0;
+      background: var(--kit-color-on-accent);
+    }
+  }
+}

@@ -1,0 +1,30 @@
+// The head of a screen: a way back, then the title and the actions on one line that wraps.
+.kit-page-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-8);
+  min-width: 0;
+
+  &__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--kit-space-12) var(--kit-space-16);
+  }
+
+  &__text {
+    display: flex;
+    flex: 1 1 var(--kit-size-left);
+    flex-direction: column;
+    gap: var(--kit-space-4);
+    min-width: 0;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kit-space-8);
+  }
+}

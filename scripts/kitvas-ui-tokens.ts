@@ -390,7 +390,7 @@ export function kitvasUiFiles(): GeneratedFile[] {
       text: json(tree(differing(sheetOf(entry), base))),
     })),
     { path: `${KIT}/scss/core/_studio.scss`, text: studioScss() },
-    { path: `${KIT}/tsx/display/icon-paths.ts`, text: iconPathsTs() },
+    { path: `${KIT}/tsx/display/Icon/icon-paths.ts`, text: iconPathsTs() },
   ];
 }
 

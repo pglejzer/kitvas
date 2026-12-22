@@ -1,0 +1,50 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/alert-tones" as *;
+
+// A message that sits in the page.
+.kit-alert {
+  @include tones;
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--kit-space-10);
+  box-sizing: border-box;
+  padding: var(--kit-space-10) var(--kit-space-12);
+  border: 1px solid transparent;
+  border-inline-start: 3px solid var(--_tone);
+  border-radius: var(--kit-radius-md);
+  background: var(--_fill);
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+
+  &__icon {
+    flex: none;
+    margin-top: var(--kit-space-2);
+    color: var(--_tone);
+  }
+
+  &__text {
+    display: grid;
+    flex: 1;
+    gap: var(--kit-space-2);
+    min-width: 0;
+  }
+
+  &__title {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__action {
+    flex: none;
+  }
+
+  // The tone's fill is the toast's too. In a light theme a neutral alert is white with a thin line
+  // on the three sides; the bar at the start stays.
+  &--neutral {
+    --_fill: #{mixins.rest(mixins.quiet())};
+
+    border-block-color: var(--_hairline, transparent);
+    border-inline-end-color: var(--_hairline, transparent);
+  }
+}

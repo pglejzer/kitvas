@@ -1,0 +1,67 @@
+@use "../../../scss/core/mixins";
+
+// One question row on the platform's `details`. Rows stacked in one surface are split by a line
+// between them, not around each.
+.kit-disclosure {
+  & + & {
+    border-top: 1px solid var(--kit-color-line);
+  }
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kit-space-16);
+    padding: var(--kit-space-12) 0;
+    border-radius: var(--kit-radius-sm);
+    color: var(--kit-color-ink);
+    font-family: var(--kit-font-body);
+    font-size: var(--kit-font-size-lg);
+    font-weight: var(--kit-font-weight-medium);
+    cursor: pointer;
+    list-style: none;
+    transition: color var(--kit-motion-fast) var(--_ease-out);
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    // A hover changes colour only: the icon, and the text never gets weaker.
+    &:hover .kit-disclosure__icon {
+      color: var(--kit-color-ink);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__question {
+    min-width: 0;
+  }
+
+  &__icon {
+    flex: none;
+    color: var(--kit-color-ink-mid);
+  }
+
+  &__answer {
+    padding: 0 0 var(--kit-space-12);
+    color: var(--kit-color-ink);
+    font-family: var(--kit-font-body);
+    font-size: var(--kit-font-size-lg);
+    line-height: var(--kit-line-height-normal);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &__icon {
+      transition:
+        rotate var(--kit-motion-fast) var(--_ease-out),
+        color var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    &[open] &__icon {
+      rotate: 45deg;
+    }
+  }
+}

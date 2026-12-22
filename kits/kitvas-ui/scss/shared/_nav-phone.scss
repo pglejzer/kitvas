@@ -1,0 +1,19 @@
+@media (max-width: 768px) {
+  .kit-icon-button.kit-nav-drawer {
+    display: inline-grid;
+  }
+
+  // A page with a NavDrawer folds the top bar's links into it.
+  :root:has(.kit-nav-drawer) .kit-nav--row {
+    display: none;
+  }
+
+  // What takes focus stops over the bar, not behind it.
+  :root:has(.kit-nav--bar) {
+    scroll-padding-block-end: var(--kit-size-control-xl);
+  }
+
+  .kit-nav--bar {
+    display: block;
+  }
+}

@@ -1,0 +1,47 @@
+@use "../../../scss/core/mixins";
+
+// A pill is a chip you may press. Rest and hover keep the text `ink`; the edge comes and goes.
+.kit-pill {
+  @include mixins.control;
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kit-space-6);
+  padding: 0 var(--kit-space-10);
+  border: 1px solid var(--_hairline, transparent);
+  border-radius: var(--kit-radius-full);
+  background: #{mixins.rest(mixins.quiet())};
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  font-weight: var(--kit-font-weight-medium);
+  line-height: var(--kit-line-height-normal);
+  white-space: nowrap;
+
+  &--action {
+    cursor: pointer;
+    user-select: none;
+    transition:
+      background-color var(--kit-motion-fast) var(--_ease-out),
+      border-color var(--kit-motion-fast) var(--_ease-out);
+
+    &:hover:not(:disabled) {
+      border-color: var(--kit-color-ink-mid);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &:disabled {
+      @include mixins.disabled;
+    }
+  }
+
+  &[aria-pressed="true"],
+  &[aria-pressed="true"]:hover:not(:disabled) {
+    border-color: var(--kit-color-accent);
+    background: var(--kit-color-accent-soft);
+    color: var(--kit-color-ink);
+  }
+}

@@ -82,7 +82,7 @@ export const PROP_FOR: Record<StyleProperty, readonly string[]> = {
   'margin-right': ['marginRight', 'mr'],
   'margin-bottom': ['marginBottom', 'mb'],
   'margin-left': ['marginLeft', 'ml'],
-  // The kit's Stack: `direction`, `wrap`, `justify` and `align` (kits/kitvas-ui/tsx/layout/Stack.tsx).
+  // The kit's Stack: `direction`, `wrap`, `justify` and `align` (kits/kitvas-ui/tsx/layout/Stack/Stack.tsx).
   display: ['display'],
   'flex-direction': ['flexDirection', 'direction'],
   'flex-wrap': ['flexWrap', 'wrap'],

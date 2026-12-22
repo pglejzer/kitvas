@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchOptions } from '../../../kits/kitvas-ui/tsx/input/options.ts';
+import { matchOptions } from '../../../kits/kitvas-ui/tsx/shared/options/options.ts';
 
 const options = [
   { value: 'a', label: 'Zürich', detail: 'Switzerland' },

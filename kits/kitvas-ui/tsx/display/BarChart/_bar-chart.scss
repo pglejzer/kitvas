@@ -1,0 +1,98 @@
+@use "../../../scss/shared/chart-parts" as *;
+
+// Charts: how one measure moved, a count for each of a few things, one whole cut into shares. None
+// has a ground of its own. Text is ink or ink-mid; the data colour shows only as a line, a fill or a dot.
+// Places come as `--_x` and `--_y` (fractions as percentages), so nothing is measured in a script.
+
+.kit-bar-chart {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: var(--_height);
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+
+  @include chart-tones;
+  @include chart-sizes;
+
+  &--md,
+  &--lg {
+    container-type: inline-size;
+  }
+
+  &__plot {
+    position: relative;
+    display: flex;
+    flex: 1;
+    gap: var(--kit-space-2);
+    min-height: 0;
+    padding-top: var(--kit-space-24);
+    border-bottom: 1px solid var(--kit-color-line-strong);
+    touch-action: pan-y;
+  }
+
+  &--sm &__plot {
+    padding-top: 0;
+    border-bottom: 0;
+  }
+
+  &__item {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__bar {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    width: min(100%, var(--kit-space-24));
+    height: var(--_height);
+    margin-inline: auto;
+    border-radius: var(--kit-space-4) var(--kit-space-4) 0 0;
+    background: var(--_tone);
+  }
+
+  &__item--quiet &__bar {
+    background: color-mix(in srgb, var(--kit-color-ink-mid) 50%, transparent);
+  }
+
+  &__value {
+    bottom: var(--_height);
+    margin-bottom: var(--kit-space-4);
+    color: var(--kit-color-ink);
+
+    @include held;
+  }
+
+  &__readout {
+    @include readout;
+  }
+
+  &__axis {
+    display: flex;
+    gap: var(--kit-space-2);
+    margin-top: var(--kit-space-4);
+  }
+
+  &__tick {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: var(--kit-space-16);
+
+    &--inner {
+      @include narrow-labels;
+    }
+  }
+
+  &__text {
+    top: 0;
+
+    @include held;
+  }
+}

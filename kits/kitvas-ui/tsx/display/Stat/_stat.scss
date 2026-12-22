@@ -1,0 +1,65 @@
+// One figure with its name. The tone colours the arrow, never the text.
+.kit-stat {
+  --_tone: var(--kit-color-ink-mid);
+
+  display: grid;
+  gap: var(--kit-space-4);
+  justify-items: start;
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  &--good {
+    --_tone: var(--kit-color-good);
+  }
+
+  &--review {
+    --_tone: var(--kit-color-review);
+  }
+
+  &--fix {
+    --_tone: var(--kit-color-fix);
+  }
+
+  &__label {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__value {
+    font-size: var(--kit-font-size-3xl);
+    font-weight: var(--kit-font-weight-medium);
+    line-height: var(--kit-line-height-tight);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__unit {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__change {
+    display: inline-flex;
+    gap: var(--kit-space-4);
+    align-items: center;
+    font-size: var(--kit-font-size-md);
+  }
+
+  &__trend {
+    color: var(--_tone);
+  }
+
+  &__note {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  // A skeleton in the place of a text, as wide as a short one.
+  &__hold {
+    width: 8ch;
+  }
+
+  &__value &__hold {
+    width: 6ch;
+  }
+}

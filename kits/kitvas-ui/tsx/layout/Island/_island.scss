@@ -1,0 +1,49 @@
+@use "../../../scss/core/mixins";
+
+// A panel on the page: ground `panel`, a large radius, and the island's shadow in a dark theme or
+// a thin edge in a light one.
+.kit-island {
+  @include mixins.on-panel;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-12);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--_pad, var(--kit-space-16));
+  border: 1px solid transparent;
+  border-radius: var(--kit-radius-lg);
+  background: var(--kit-color-panel);
+  box-shadow: var(--_shadow-island);
+  color: var(--kit-color-ink);
+
+  &:where(:not([data-opt-theme^="dark"] *)) {
+    border-color: var(--kit-color-line);
+    box-shadow: none;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--kit-space-8);
+    min-width: 0;
+  }
+
+  &__title {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--kit-font-body);
+    font-size: var(--kit-font-size-md);
+    font-weight: var(--kit-font-weight-bold);
+    line-height: var(--kit-line-height-tight);
+    text-overflow: ellipsis;
+  }
+
+  &__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--kit-space-4);
+  }
+}

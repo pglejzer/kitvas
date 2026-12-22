@@ -1,0 +1,68 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/toggle" as *;
+
+.kit-radio {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--kit-font-body);
+
+  &:disabled {
+    @include mixins.disabled;
+  }
+
+  &__legend {
+    padding: 0 0 var(--kit-space-2);
+    color: var(--kit-color-ink);
+    font-size: var(--kit-font-size-label);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__option {
+    @include row;
+
+    display: flex;
+  }
+
+  &__input {
+    @include toggle;
+
+    width: 16px;
+    border-radius: var(--kit-radius-full);
+
+    &:checked,
+    &:checked:hover:not(:disabled) {
+      background: mixins.rest(mixins.quiet());
+    }
+
+    // The dot.
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: var(--kit-radius-full);
+      background: var(--kit-color-accent);
+      opacity: 0;
+      scale: 0.5;
+      transition:
+        opacity var(--kit-motion-fast) var(--_ease-out),
+        scale var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    &:checked::after {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__hint {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+}

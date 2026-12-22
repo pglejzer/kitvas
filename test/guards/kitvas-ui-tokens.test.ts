@@ -138,7 +138,7 @@ test('the dark locals are set under every dark theme', () => {
 });
 
 test("the kit's icons are the studio's, then its product icons, each drawn once", () => {
-  const text = fileText(`${KIT}/tsx/display/icon-paths.ts`);
+  const text = fileText(`${KIT}/tsx/display/Icon/icon-paths.ts`);
   const names = [...text.matchAll(/^ {2}'([^']+)': \[$/gm)].map((match) => match[1]);
   assert.deepEqual(names, [...Object.keys(ICONS), ...Object.keys(PRODUCT_ICONS)]);
   assert.equal(new Set(names).size, names.length);

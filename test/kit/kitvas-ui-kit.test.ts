@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import type { IconShape } from '../../kits/kitvas-ui/tsx/display/icon-paths.ts';
+import type { IconShape } from '../../kits/kitvas-ui/tsx/display/Icon/icon-paths.ts';
 import { createFolderKitStore } from '../../src/kit/adapters/folder-store.ts';
 import { cssVarName, type FlatToken, requireKit } from '../../src/kit/index.ts';
 import { PLUGIN_ROOT, resolveDep } from '../../src/shared/index.ts';
@@ -90,11 +90,37 @@ const COMPONENTS = [
   'Toaster',
   'TimeGrid',
   'Calendar',
+  'SlotGrid',
+  'Picture',
   'LineChart',
   'BarChart',
   'SplitBar',
   'Timeline',
   'Message',
+  'FileField',
+  'CodeField',
+  'TagsField',
+  'PasswordField',
+  'TimeField',
+  'Rating',
+  'ColorField',
+  'ChoiceCards',
+  'Tree',
+  'Splitter',
+  'Kanban',
+  'ContextMenu',
+  'CommandPalette',
+  'HoverCard',
+  'Tour',
+  'Confirm',
+  'Spinner',
+  'Ring',
+  'AvatarGroup',
+  'Compare',
+  'CountUp',
+  'Quote',
+  'DonutChart',
+  'Heatmap',
 ];
 
 const THEMES = [
@@ -108,9 +134,9 @@ const THEMES = [
   'dark-rose',
 ];
 
-test('the kitvas UI kit is valid and has its 79 components', () => {
+test('the kitvas UI kit is valid and has its 105 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 79);
+  assert.equal(COMPONENTS.length, 105);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -127,17 +153,9 @@ test('every catalog component has a source file, an export and an example that u
   const problems: string[] = [];
   for (const component of ui.kit.components) {
     const { name, category } = component;
-    // A category that outgrows its folder keeps a group in a subfolder: `tsx/display/charts/`.
-    const file = `tsx/${category}/${name}.tsx`;
-    const grouped = readdirSync(join(dir, 'tsx', category), { withFileTypes: true })
-      .filter((item) => item.isDirectory())
-      .map((item) => `tsx/${category}/${item.name}/${name}.tsx`);
-    if (![file, ...grouped].some((path) => existsSync(join(dir, path)))) {
-      problems.push(`${name}: no ${file}, nor in a group folder of it`);
-    }
-    const exported = new RegExp(
-      `\\b${name}\\b[^;]*from './${category}/(?:[a-z-]+/)?${name}\\.tsx'`,
-    );
+    const file = `tsx/${category}/${name}/${name}.tsx`;
+    if (!existsSync(join(dir, file))) problems.push(`${name}: no ${file}`);
+    const exported = new RegExp(`\\b${name}\\b[^;]*from './${category}/${name}/${name}\\.tsx'`);
     if (!exported.test(index)) {
       problems.push(`${name}: not exported from tsx/index.ts`);
     }
@@ -155,12 +173,14 @@ test("styles use only custom properties that are tokens or the kit's locals", ()
   const tokens = new Set(ui.tokens.map((token) => cssVarName(token.path)));
   const studio = read('scss', 'core', '_studio.scss');
   const unknown = new Set<string>();
-  const files = readdirSync(join(dir, 'scss'), { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('.scss'))
-    .map((file) => file.replaceAll('\\', '/'));
+  const files = ['scss', 'tsx'].flatMap((folder) =>
+    readdirSync(join(dir, folder), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.scss'))
+      .map((file) => `${folder}/${file.replaceAll('\\', '/')}`),
+  );
   assert.ok(files.length > 1);
   for (const file of files) {
-    const text = read('scss', file);
+    const text = read(file);
     for (const match of text.matchAll(/--kit-[a-z0-9-]+/g)) {
       if (!tokens.has(match[0])) unknown.add(`${file}: ${match[0]}`);
     }
@@ -174,7 +194,7 @@ test("styles use only custom properties that are tokens or the kit's locals", ()
 
 test('the icon names of the catalog are the icons that are drawn, each inside the grid', async () => {
   const drawn = (await import(
-    pathToFileURL(join(dir, 'tsx', 'display', 'icon-paths.ts')).href
+    pathToFileURL(join(dir, 'tsx', 'display', 'Icon', 'icon-paths.ts')).href
   )) as {
     ICON_NAMES: string[];
     ICON_SHAPES: Record<string, readonly IconShape[]>;
@@ -209,17 +229,24 @@ test('the icon names of the catalog are the icons that are drawn, each inside th
   }
 });
 
-test('components and styles sit in a folder per category, never loose', () => {
+test('each component has its own folder under its category, and nothing else lies loose', () => {
   const categories = new Set<string>(ui.kit.components.map((component) => component.category));
+  const names = (...folder: string[]): string[] => readdirSync(join(dir, ...folder));
   const problems: string[] = [];
-  const entries = { tsx: 'index.ts', scss: 'index.scss' };
-  for (const [folder, entry] of Object.entries(entries)) {
-    for (const item of readdirSync(join(dir, folder), { withFileTypes: true })) {
-      if (item.isFile() && item.name !== entry) problems.push(`${folder}/${item.name} is loose`);
-      if (item.isDirectory() && item.name !== 'core' && !categories.has(item.name)) {
-        problems.push(`${folder}/${item.name}/ is not a category`);
+  for (const name of names('tsx')) {
+    if (!['index.ts', 'shared'].includes(name) && !categories.has(name)) {
+      problems.push(`tsx/${name} is not a category`);
+    }
+  }
+  for (const category of categories) {
+    for (const name of names('tsx', category)) {
+      if (!existsSync(join(dir, 'tsx', category, name, `${name}.tsx`))) {
+        problems.push(`tsx/${category}/${name} is not a component's folder`);
       }
     }
+  }
+  for (const name of names('scss')) {
+    if (!['index.scss', 'core', 'shared'].includes(name)) problems.push(`scss/${name} is loose`);
   }
   assert.deepEqual(problems, []);
 });
@@ -390,23 +417,23 @@ test('Alert takes live, true by default, and live={false} is the static callout'
 });
 
 test('Reveal and RevealText share one scroll helper that leaves content visible until a scroll and does nothing under reduced motion', () => {
-  const helper = read('tsx', 'core', 'reveal.ts');
+  const helper = read('tsx', 'shared', 'reveal', 'reveal.ts');
   assert.match(helper, /prefers-reduced-motion: reduce/);
   assert.match(helper, /addEventListener\('scroll', onScroll, \{ passive: true, once: true \}\)/);
   assert.match(helper, /kit-reveal--waiting/);
   assert.match(helper, /kit-reveal--in/);
   for (const name of ['Reveal', 'RevealText']) {
-    assert.match(read('tsx', 'display', `${name}.tsx`), /useRevealOnScroll\(ref\)/);
+    assert.match(read('tsx', 'display', name, `${name}.tsx`), /useRevealOnScroll\(ref\)/);
   }
   assert.equal(propOf('Reveal', 'effect')?.default, 'rise');
   assert.equal(propOf('RevealText', 'by')?.default, 'word');
-  const sheet = read('scss', 'display', '_reveal.scss');
+  const sheet = read('tsx', 'display', 'Reveal', '_reveal.scss');
   assert.match(sheet, /kit-reveal--waiting/);
   assert.doesNotMatch(sheet, /transition/);
 });
 
 test('Gallery names its slides and its controls, and starts paused under reduced motion', () => {
-  const source = read('tsx', 'display', 'Gallery.tsx');
+  const source = read('tsx', 'display', 'Gallery', 'Gallery.tsx');
   assert.match(source, /aria-roledescription="carousel"/);
   assert.match(source, /aria-roledescription="slide"/);
   assert.match(source, /`\$\{index \+ 1\} of \$\{count\}`/);
@@ -415,17 +442,20 @@ test('Gallery names its slides and its controls, and starts paused under reduced
   }
   assert.match(source, /if \(reduced\(\)\) setPlaying\(false\)/);
   assert.equal(propOf('Gallery', 'seconds')?.default, 5);
-  assert.match(read('scss', 'display', '_gallery.scss'), /scroll-snap-type: x mandatory/);
+  assert.match(read('tsx', 'display', 'Gallery', '_gallery.scss'), /scroll-snap-type: x mandatory/);
 });
 
 test('Marquee draws its content twice, hides and inerts the second copy, and names its button', () => {
-  const source = read('tsx', 'display', 'Marquee.tsx');
+  const source = read('tsx', 'display', 'Marquee', 'Marquee.tsx');
   assert.equal(source.match(/\{children\}/g)?.length, 2);
   assert.match(source, /aria-hidden="true" inert/);
   assert.match(source, /`Pause \$\{label\}`/);
   assert.match(source, /`Play \$\{label\}`/);
   assert.equal(propOf('Marquee', 'seconds')?.default, 40);
-  assert.match(read('scss', 'display', '_marquee.scss'), /prefers-reduced-motion: reduce/);
+  assert.match(
+    read('tsx', 'display', 'Marquee', '_marquee.scss'),
+    /prefers-reduced-motion: reduce/,
+  );
 });
 
 test('Text and Heading reach 9xl, and the display sizes take the display line height and a tighter tracking', () => {
@@ -434,30 +464,30 @@ test('Text and Heading reach 9xl, and the display sizes take the display line he
     const values = propOf(name, 'size')?.values ?? [];
     for (const size of sizes) {
       assert.ok(values.includes(size), `${name} lists ${size}`);
-      assert.ok(read('tsx', 'typography', `${name}.tsx`).includes(`'${size}'`));
+      assert.ok(read('tsx', 'typography', name, `${name}.tsx`).includes(`'${size}'`));
     }
   }
-  const sheet = read('scss', 'typography', '_text.scss');
+  const sheet = read('scss', 'shared', '_type-scale.scss');
   for (const size of sizes) assert.match(sheet, new RegExp(`--kit-font-size-${size}`));
   assert.match(sheet, /line-height: var\(--kit-line-height-display\);\s*letter-spacing: -/);
 });
 
 test('Button takes a pill shape for the button and the link form, with a full radius', () => {
   assert.deepEqual(propOf('Button', 'shape')?.values, ['pill']);
-  const source = read('tsx', 'action', 'Button.tsx');
+  const source = read('tsx', 'action', 'Button', 'Button.tsx');
   assert.equal(source.match(/classes\(variant, size, tone, shape, className\)/g)?.length, 2);
   assert.match(
-    read('scss', 'action', '_button.scss'),
+    read('tsx', 'action', 'Button', '_button.scss'),
     /&--pill \{\s*border-radius: var\(--kit-radius-full\)/,
   );
 });
 
 test('a trailing Link icon is hidden, kept with the last word, and slides only without reduced motion', () => {
   assert.deepEqual(propOf('Link', 'trailing')?.values, ['arrow', 'chevron']);
-  const source = read('tsx', 'action', 'Link.tsx');
+  const source = read('tsx', 'action', 'Link', 'Link.tsx');
   assert.match(source, /external\?: false;\s*[\s\S]*trailing: 'arrow' \| 'chevron'/);
   assert.match(source, /'arrow-right' : 'chevron-right'/);
-  const sheet = read('scss', 'action', '_link.scss');
+  const sheet = read('tsx', 'action', 'Link', '_link.scss');
   assert.match(sheet, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*translateX/);
   assert.doesNotMatch(sheet.replace(/@media[\s\S]*$/, ''), /translateX/);
 });
@@ -465,9 +495,9 @@ test('a trailing Link icon is hidden, kept with the last word, and slides only w
 test('Inverse stays dark in both themes with scheme dark, keyed on the dark theme attribute', () => {
   assert.equal(propOf('Inverse', 'scheme')?.default, 'flip');
   assert.deepEqual(propOf('Inverse', 'scheme')?.values, ['flip', 'dark']);
-  assert.match(read('tsx', 'layout', 'Inverse.tsx'), /kit-inverse--dark/);
+  assert.match(read('tsx', 'layout', 'Inverse', 'Inverse.tsx'), /kit-inverse--dark/);
   assert.match(
-    read('scss', 'layout', '_surface.scss'),
+    read('tsx', 'layout', 'Inverse', '_inverse.scss'),
     /\.kit-inverse--dark:not\(\[data-opt-theme\^="dark"\] \*\)/,
   );
 });
@@ -475,38 +505,41 @@ test('Inverse stays dark in both themes with scheme dark, keyed on the dark them
 test('RevealText keeps the characters of a word in one unbreakable wrapper and can play on load', () => {
   assert.equal(propOf('RevealText', 'on')?.default, 'scroll');
   assert.deepEqual(propOf('RevealText', 'on')?.values, ['scroll', 'load']);
-  assert.match(read('tsx', 'display', 'RevealText.tsx'), /kit-reveal-text__word/);
+  assert.match(read('tsx', 'display', 'RevealText', 'RevealText.tsx'), /kit-reveal-text__word/);
   // What played on load is never hidden again by the first scroll.
-  assert.match(read('tsx', 'core', 'reveal.ts'), /classList\.contains\('kit-reveal--in'\)/);
   assert.match(
-    read('scss', 'display', '_reveal.scss'),
+    read('tsx', 'shared', 'reveal', 'reveal.ts'),
+    /classList\.contains\('kit-reveal--in'\)/,
+  );
+  assert.match(
+    read('tsx', 'display', 'RevealText', '_reveal-text.scss'),
     /&__word \{\s*display: inline-block;\s*white-space: nowrap;/,
   );
 });
 
 test('Disclosure is a native details with a plus that turns only without reduced motion, and CodeBlock copies on request', () => {
-  const disclosure = read('tsx', 'display', 'Disclosure.tsx');
+  const disclosure = read('tsx', 'display', 'Disclosure', 'Disclosure.tsx');
   assert.match(disclosure, /<details \{\.\.\.rest\}/);
   assert.match(disclosure, /<summary/);
   assert.match(disclosure, /name="plus"/);
-  const sheet = read('scss', 'display', '_disclosure.scss');
+  const sheet = read('tsx', 'display', 'Disclosure', '_disclosure.scss');
   assert.match(sheet, /& \+ & \{\s*border-top: 1px solid var\(--kit-color-line\)/);
   assert.match(sheet, /mixins\.focus-ring/);
   assert.match(sheet, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*rotate: 45deg/);
-  const code = read('tsx', 'typography', 'CodeBlock.tsx');
+  const code = read('tsx', 'typography', 'CodeBlock', 'CodeBlock.tsx');
   assert.match(code, /navigator\.clipboard\.writeText\(code\)/);
   assert.match(code, /copyLabel \? \(/);
   assert.match(code, /'check' : 'copy'/);
   assert.match(code, /role="status"/);
   assert.match(code, /'Copied'/);
   assert.match(
-    read('scss', 'typography', '_code-block.scss'),
+    read('tsx', 'typography', 'CodeBlock', '_code-block.scss'),
     /border-left: 2px solid var\(--kit-color-line-strong\)/,
   );
 });
 
 test('the grid collapses at the widths kitvas checks, 768 and 1024 px', () => {
-  const sheet = read('scss', 'layout', '_layout.scss');
+  const sheet = read('tsx', 'layout', 'Grid', '_grid.scss');
   assert.match(sheet, /max-width:\s*768px/);
   assert.match(sheet, /max-width:\s*1024px/);
   assert.doesNotMatch(sheet, /max-width:\s*(640|960)px/);
@@ -538,7 +571,7 @@ test('the light line reads on canvas and on panel at least as well as the dark l
 });
 
 test('an external Link keeps its icon with the last word: a word joiner comes before the icon', () => {
-  const source = read('tsx', 'action', 'Link.tsx');
+  const source = read('tsx', 'action', 'Link', 'Link.tsx');
   const joiner = /\\u2060|⁠|&#8288;|&#x2060;|&NoBreak;/.exec(source);
   assert.ok(joiner, 'Link.tsx holds a word joiner');
   assert.ok(joiner.index < source.indexOf('<Icon'), 'the joiner comes before the Icon');
@@ -558,7 +591,7 @@ test('the accent as text would fail on a ground in some theme, so the kit never 
 });
 
 test('in a light theme every Card is a panel with a thin line, also inside another surface', () => {
-  const sheet = read('scss', 'layout', '_surface.scss');
+  const sheet = read('tsx', 'layout', 'Card', '_card.scss');
   const panel = /&:where\(\s*:not\(([^{]*?)\)\s*\)\s*\{([^}]*)\}/.exec(sheet);
   assert.ok(panel, 'a rule makes a Card in a light theme a panel');
   assert.match(panel[1] ?? '', /\[data-opt-theme\^="dark"\] \*/);
@@ -569,13 +602,46 @@ test('in a light theme every Card is a panel with a thin line, also inside anoth
   assert.match(sheet, /&--low \{\s*--_edge: transparent/);
 });
 
+test('in a dark theme and a dark Inverse a Card in a Card has an edge of ink, the outer one none', () => {
+  const sheet = read('tsx', 'layout', 'Card', '_card.scss');
+  const nested = /&:where\(\.kit-card \*\):where\(([^)]*)\)\s*\{([^}]*)\}/.exec(sheet);
+  assert.ok(nested, 'a rule gives a Card in a Card an edge');
+  assert.match(nested[1] ?? '', /\[data-opt-theme\^="dark"\] \*/);
+  assert.match(nested[1] ?? '', /\.kit-inverse \*/);
+  assert.match(
+    nested[2] ?? '',
+    /--_edge:\s*color-mix\(in srgb, var\(--kit-color-ink\) 16%, transparent\)/,
+  );
+  // The outer card keeps none: the base is transparent, and the rule needs a card around.
+  assert.match(sheet, /\.kit-card \{[^}]*--_edge: transparent/);
+  // It comes before the shadow cards, which keep their shadow as the edge, and has no weight.
+  assert.ok(sheet.indexOf(nested[0]) < sheet.indexOf('&--low {'));
+  assert.match(sheet, /&--island \{\s*--_edge: transparent/);
+  // The light rule is unchanged: it still excludes a dark theme and a dark Inverse.
+  assert.match(sheet, /&:where\(:not\(\[data-opt-theme\^="dark"\] \*, \.kit-inverse \*\)\)/);
+});
+
+test('a Bar in a Band has no line and no ground of its own, a Bar elsewhere keeps both', () => {
+  const sheet = read('tsx', 'layout', 'Bar', '_bar.scss');
+  const bar = /\.kit-bar \{([\s\S]*?)\n\}/.exec(sheet);
+  assert.ok(bar, 'the Bar rule exists');
+  assert.match(bar[1] ?? '', /\n {2}border-bottom: 1px solid var\(--kit-color-line\)/);
+  assert.match(bar[1] ?? '', /\n {2}background: var\(--kit-color-panel\)/);
+  const inBand = /&:where\(\.kit-band \*\) \{([^}]*)\}/.exec(bar[1] ?? '');
+  assert.ok(inBand, 'a rule for a Bar in a Band, with no weight');
+  assert.match(inBand[1] ?? '', /border-bottom:\s*0/);
+  assert.match(inBand[1] ?? '', /background:\s*transparent/);
+  assert.match(component('Bar').description, /Band as=.*header/);
+  assert.doesNotMatch(propOf('Button', 'shape')?.description ?? '', /main action/);
+});
+
 test('a field, a track and an avatar rest on the light theme white, never on a step of fill alone', () => {
-  for (const [folder, file] of [
-    ['input', '_field.scss'],
-    ['input', '_segmented.scss'],
-    ['display', '_avatar.scss'],
-  ] as const) {
-    const sheet = read('scss', folder, file);
+  for (const file of [
+    'scss/shared/_field.scss',
+    'tsx/input/SegmentedControl/_segmented-control.scss',
+    'tsx/display/Avatar/_avatar.scss',
+  ]) {
+    const sheet = read(file);
     assert.match(sheet, /mixins\.rest\(/, `${file} fills through rest()`);
     assert.doesNotMatch(
       sheet,
@@ -591,7 +657,7 @@ test('the measure holds about 66 characters of running text, and a Dialog keeps 
     (tokens as { size: Record<string, { $value: unknown }> }).size[name]?.$value;
   assert.deepEqual(size('measure'), { value: 448, unit: 'px' });
   assert.deepEqual(size('dialog'), { value: 640, unit: 'px' });
-  const sheet = read('scss', 'overlay', '_dialog.scss');
+  const sheet = read('tsx', 'overlay', 'Dialog', '_dialog.scss');
   assert.match(sheet, /width: min\(var\(--kit-size-dialog\),/);
   assert.doesNotMatch(sheet, /--kit-size-measure/);
 });

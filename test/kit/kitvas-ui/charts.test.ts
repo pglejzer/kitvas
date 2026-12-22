@@ -16,7 +16,7 @@ import {
   shares,
   showsValue,
   spread,
-} from '../../../kits/kitvas-ui/tsx/display/charts/chart.ts';
+} from '../../../kits/kitvas-ui/tsx/shared/chart/chart.ts';
 
 test('points stand evenly from the first edge to the last, and one point stands in the middle', () => {
   assert.equal(across(0, 5), 0);

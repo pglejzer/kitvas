@@ -1,0 +1,21 @@
+.kit-heading {
+  font-weight: var(--kit-font-weight-bold);
+  line-height: var(--kit-line-height-tight);
+
+  &--regular {
+    font-weight: var(--kit-font-weight-regular);
+  }
+
+  &--medium {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &--lead {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  &__lead {
+    color: var(--kit-color-ink-mid);
+  }
+}

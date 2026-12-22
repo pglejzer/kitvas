@@ -1,0 +1,357 @@
+@use "../../../scss/shared/chart-parts" as *;
+
+// The line chart: three columns (the scale, the plot, the last value), the labels under the plot in
+// the middle one. The `hero` size has one column, from edge to edge, and a woven area; the `ribbon`
+// tone runs the four swatches along the line and the area.
+
+.kit-line-chart {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--kit-space-8);
+  min-width: 0;
+  height: var(--_height);
+  color: var(--kit-color-ink-mid);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-sm);
+  font-variant-numeric: tabular-nums;
+
+  @include chart-tones;
+  @include chart-sizes;
+
+  --_fill: var(--_tone);
+
+  &--md,
+  &--lg,
+  &--hero {
+    container-type: inline-size;
+  }
+
+  &--sm {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--kit-space-8);
+  }
+
+  // The four swatches from start to end; the end dot takes the last.
+  &--ribbon {
+    --_tone: var(--kit-color-swatch-copper);
+    --_fill: linear-gradient(
+      to right,
+      var(--kit-color-swatch-teal),
+      var(--kit-color-swatch-rose) 33%,
+      var(--kit-color-swatch-coral) 66%,
+      var(--kit-color-swatch-copper)
+    );
+  }
+
+  // The room over the plot; a chart with marks sets more inline, a row of 16 px for each mark.
+  --_top: var(--kit-space-16);
+
+  &__scale,
+  &__plot,
+  &__end {
+    margin-block: var(--_top) var(--kit-space-8);
+  }
+
+  &__plot {
+    position: relative;
+    touch-action: pan-y;
+  }
+
+  &--sm &__plot {
+    margin-block: var(--kit-space-8);
+  }
+
+  // While it loads one skeleton fills the plot; the frame around it stays.
+  &__plot &__hold {
+    position: absolute;
+    inset: 0;
+    min-height: 0;
+    border-radius: var(--kit-radius-sm);
+  }
+
+  &--hero &__hold {
+    border-radius: 0;
+  }
+
+  // Lowest at the base: three labels spread along the plot, each centred on its line.
+  &__scale {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    justify-content: space-between;
+    white-space: nowrap;
+  }
+
+  &__scale-label {
+    display: flex;
+    align-items: center;
+    height: 0;
+  }
+
+  &__rule {
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--_at);
+    border-top: 1px solid color-mix(in srgb, var(--kit-color-ink-mid) 25%, transparent);
+  }
+
+  // The line reaches up over the plot to its words. Each mark has a row of its own (`--_row`, the
+  // first the highest), so no two words lie on one another; a later mark paints over the lines of
+  // the earlier ones.
+  &__mark {
+    position: absolute;
+    top: calc(var(--_row) * var(--kit-space-16) - var(--_top));
+    bottom: 0;
+    left: var(--_x);
+    border-left: 1px solid var(--kit-color-line-strong);
+  }
+
+  // The value to compare with: a dashed line under the chart's own, its words over it (under it in
+  // the upper half of the scale), so they stay in the plot.
+  &__level {
+    position: absolute;
+    inset-inline: 0;
+    bottom: var(--_at);
+    border-top: 1px dashed var(--kit-color-ink-mid);
+  }
+
+  &__level-label {
+    position: absolute;
+    bottom: var(--kit-space-2);
+    left: 0;
+    font-size: var(--kit-font-size-sm);
+    line-height: var(--kit-space-16);
+    white-space: nowrap;
+  }
+
+  &__level--under &__level-label {
+    top: var(--kit-space-2);
+    bottom: auto;
+  }
+
+  &__mark-label {
+    position: absolute;
+    top: 0;
+    left: var(--kit-space-4);
+    background: var(--_ground, var(--kit-color-canvas));
+    font-size: var(--kit-font-size-sm);
+    line-height: var(--kit-space-16);
+    white-space: nowrap;
+  }
+
+  &__mark--end &__mark-label {
+    right: var(--kit-space-4);
+    left: auto;
+  }
+
+  &__svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  &__line {
+    fill: none;
+    stroke: var(--_stroke, var(--_tone));
+    stroke-width: 2px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  &__stop {
+    &--teal {
+      stop-color: var(--kit-color-swatch-teal);
+    }
+
+    &--rose {
+      stop-color: var(--kit-color-swatch-rose);
+    }
+
+    &--coral {
+      stop-color: var(--kit-color-swatch-coral);
+    }
+
+    &--copper {
+      stop-color: var(--kit-color-swatch-copper);
+    }
+  }
+
+  &__area {
+    fill: var(--_tone);
+    fill-opacity: 0.1;
+    stroke: none;
+  }
+
+  // The woven area: fine streaks of the ground over the colour, fading to an eighth at the base. It is
+  // an element clipped to the area (`--_clip`) because the plot's drawing is stretched.
+  &__weave {
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(
+        115deg,
+        var(--_ground, var(--kit-color-canvas)) 0 1px,
+        transparent 1px var(--kit-space-6)
+      ),
+      var(--_fill);
+    clip-path: var(--_clip);
+    mask-image: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--kit-color-ink) 95%, transparent),
+      color-mix(in srgb, var(--kit-color-ink) 12%, transparent)
+    );
+    pointer-events: none;
+  }
+
+  &__dot {
+    position: absolute;
+    bottom: var(--_y);
+    left: var(--_x);
+    box-sizing: content-box;
+    width: var(--kit-space-8);
+    height: var(--kit-space-8);
+    border: var(--kit-space-2) solid var(--_ground, var(--kit-color-canvas));
+    border-radius: var(--kit-radius-full);
+    background: var(--_tone);
+    pointer-events: none;
+    transform: translate(-50%, 50%);
+  }
+
+  &__end {
+    position: relative;
+  }
+
+  // Centred on the height of the last point.
+  &__end-value {
+    position: relative;
+    top: calc(100% - var(--_y));
+    display: block;
+    color: var(--kit-color-ink);
+    font-weight: var(--kit-font-weight-medium);
+    white-space: nowrap;
+    transform: translateY(-50%);
+  }
+
+  &__readout {
+    @include readout;
+  }
+
+  &__axis {
+    position: relative;
+    grid-column: 2;
+    height: var(--kit-space-16);
+  }
+
+  // The first label starts at its point, the last ends at it; the others are centred.
+  &__tick {
+    position: absolute;
+    left: var(--_x);
+    white-space: nowrap;
+    transform: translateX(-50%);
+
+    &--start {
+      transform: none;
+    }
+
+    &--end {
+      transform: translateX(-100%);
+    }
+
+    &--inner {
+      @include narrow-labels;
+    }
+  }
+
+  &__tick-value {
+    display: block;
+    color: var(--kit-color-ink);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  // The page's one large chart. The plot and the labels share one box that reaches the lines of a
+  // Band (`--_inset` is the room inside them); the first and the last label and the readout step
+  // back in by that room, so words never touch a line.
+  &--hero {
+    --_height: calc(var(--kit-space-160) + var(--kit-space-48));
+
+    grid-template-rows: auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+
+    @media (min-width: 48rem) {
+      --_height: calc(var(--kit-space-160) + var(--kit-space-96) + var(--kit-space-48));
+    }
+  }
+
+  // No dot at rest, only the one under the pointer; the plot clips sideways (the end dot would hang
+  // out of the window), and its height stays open for the readout and the marks.
+  &--hero &__plot {
+    height: var(--_height);
+    overflow-x: clip;
+    margin-inline: calc(var(--_inset, 0px) * -1);
+  }
+
+  &--hero &__axis {
+    grid-column: 1;
+    height: var(--kit-space-48);
+    margin-inline: calc(var(--_inset, 0px) * -1);
+  }
+
+  &--hero &__tick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  // The labels of the wider set belong to a chart that is wide itself (the chart's own container,
+  // as `narrow-labels` asks): from 56rem the label and its value stand on one line and up to seven
+  // show; under it the narrower set stays, in two lines.
+  &--hero &__tick--wide-only {
+    display: none;
+  }
+
+  @container (min-width: 56rem) {
+    &--hero &__axis {
+      height: calc(1lh + var(--kit-space-8));
+    }
+
+    &--hero &__tick {
+      top: var(--kit-space-8);
+      flex-direction: row;
+      gap: var(--kit-space-6);
+    }
+
+    &--hero &__tick--wide-only {
+      display: flex;
+    }
+
+    &--hero &__tick--narrow-only {
+      display: none;
+    }
+  }
+
+  &--hero &__tick--start,
+  &--hero &__readout--start {
+    margin-left: var(--_inset, 0px);
+  }
+
+  &--hero &__tick--end,
+  &--hero &__readout--end {
+    margin-left: calc(var(--_inset, 0px) * -1);
+  }
+
+  &--hero &__tick--start {
+    align-items: flex-start;
+  }
+
+  &--hero &__tick--end {
+    align-items: flex-end;
+  }
+}
