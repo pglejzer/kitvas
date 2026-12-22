@@ -2,7 +2,8 @@
 // `data-claude` on `<html>`, which the logo's working sign reads (`skin/logo.ts`). One painter for
 // the page bar and the editor bar, so they cannot disagree. The state is the studio's one
 // listening session: `GET /api/v1/listening` and the `listening` event. The words are the page's,
-// on the slot (`[data-bar-listening]`, `data-text-listening`, `data-text-working`).
+// on the slot (`[data-bar-listening]`, `data-text-listening`, `data-text-working`); the script puts
+// the tool's name in them, or `data-text-ai` with no tool known.
 //
 // On mount the bar paints the state this tab knew last (session storage), so a reload does not
 // blink, then reads the state and paints that. It stays current from the events and, while a
@@ -39,10 +40,20 @@ export function readListening(value: unknown): Listening | null {
   if (!isObject(value)) return null;
   const state = STATES.find((each) => each === value.state);
   const { since } = value;
-  if (state === undefined) return null;
-  if (since === null) return { state, since: null };
+  const tool = readTool(value.tool);
+  if (state === undefined || tool === undefined) return null;
+  if (since === null) return { state, since: null, tool };
   if (typeof since !== 'string' || since.length > 64) return null;
-  return { state, since };
+  return { state, since, tool };
+}
+
+/** The AI tool a listening state names; `undefined` for another shape. */
+function readTool(value: unknown): Listening['tool'] | undefined {
+  if (value === null) return null;
+  if (!isObject(value)) return undefined;
+  const { name, picksModel } = value;
+  if (typeof name !== 'string' || name === '' || name.length > 40) return undefined;
+  return typeof picksModel === 'boolean' ? { name, picksModel } : undefined;
 }
 
 /** The state a `listening` event carries; `undefined` for another event or data of another shape. */
@@ -60,21 +71,20 @@ export function listeningOf(event: StreamEvent): Listening | undefined {
 /** The parts of a storage the bar uses; `sessionStorage` is one. */
 export type BarStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The state this tab knew last; `null` when it knew none, or the storage refuses. */
-export function recallBarState(storage: () => BarStorage): BarState {
+/** The state this tab knew last, with its tool; `null` when it knew none, or the storage refuses. */
+export function recallBarState(storage: () => BarStorage): Listening | null {
   try {
-    const kept = storage().getItem(BAR_STATE_KEY);
-    return kept === 'listening' || kept === 'working' ? kept : null;
+    return readListening(JSON.parse(storage().getItem(BAR_STATE_KEY) ?? 'null'));
   } catch {
     return null;
   }
 }
 
 /** Keeps the state for the tab's next page; a storage that refuses is ignored. */
-export function rememberBarState(storage: () => BarStorage, state: BarState): void {
+export function rememberBarState(storage: () => BarStorage, listening: Listening | null): void {
   try {
-    if (state === null) storage().removeItem(BAR_STATE_KEY);
-    else storage().setItem(BAR_STATE_KEY, state);
+    if (barStateOf(listening) === null) storage().removeItem(BAR_STATE_KEY);
+    else storage().setItem(BAR_STATE_KEY, JSON.stringify(listening));
   } catch {
     // Private windows and blocked storage: the next page paints from its read alone.
   }
@@ -163,14 +173,17 @@ function slotOf(): HTMLElement | null {
 const sessionStore = (): BarStorage => window.sessionStorage;
 
 /** The slot's dot and words, made once and changed in place. */
-function draw(slot: HTMLElement, state: BarState): void {
+function draw(slot: HTMLElement, listening: Listening | null): void {
+  const state = barStateOf(listening);
   if (state === null) {
     if (slot.firstChild) slot.replaceChildren();
     slot.removeAttribute('title');
     return;
   }
-  const said =
-    (state === 'listening' ? slot.dataset.textListening : slot.dataset.textWorking) ?? '';
+  const { textAi, textListening, textWorking } = slot.dataset;
+  const name = listening?.tool?.name ?? textAi ?? '';
+  const template = (state === 'listening' ? textListening : textWorking) ?? '';
+  const said = template.replace('{ai}', () => name);
   let dot = slot.querySelector<HTMLElement>(':scope > .k-dot');
   let words = slot.querySelector<HTMLElement>(':scope > .k-bar-status-words');
   if (!dot || !words) {
@@ -191,16 +204,16 @@ function draw(slot: HTMLElement, state: BarState): void {
 
 /**
  * Shows a state in the bar and on `<html>` (`data-claude`), and keeps it for the tab's next page.
- * The editor's Claude tab calls it with each state it reads.
+ * The editor's Chat tab calls it with each state it reads.
  */
 export function paintBarStatus(listening: Listening | null): void {
   const state = barStateOf(listening);
   const slot = slotOf();
-  if (slot) draw(slot, state);
+  if (slot) draw(slot, listening);
   const root = document.documentElement;
   if (state === null) delete root.dataset.claude;
   else root.dataset.claude = state;
-  rememberBarState(sessionStore, state);
+  rememberBarState(sessionStore, listening);
 }
 
 /** `GET /api/v1/listening`; `null` when the studio does not answer with a state. */
@@ -229,8 +242,7 @@ const REAL_TIMER: BarTimer = {
  */
 export function mountBarStatus(): void {
   if (!slotOf()) return;
-  const knew = recallBarState(sessionStore);
-  paintBarStatus(knew === null ? null : { state: knew, since: null });
+  paintBarStatus(recallBarState(sessionStore));
   const watch = watchBar({ paint: paintBarStatus, read: readNow, timer: REAL_TIMER });
   onStudioEvent((event) => watch.heard(event));
   onStudioHealth(watch);

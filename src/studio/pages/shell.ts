@@ -37,11 +37,12 @@ export function homeLink(t: Translate, kind: 'full' | 'mark'): Html {
 }
 
 /**
- * Claude's status in a bar: empty until the page's script paints the dot and the words it finds
- * here (`client/studio/shell/bar-status.ts`). The page bar and the editor bar both use it.
+ * The AI tool's status in a bar: empty until the page's script paints the dot and the words it finds
+ * here, with the tool's name in them (`client/studio/shell/bar-status.ts`). The page bar and the
+ * editor bar both use it.
  */
 export function barStatusSlot(t: Translate): Html {
-  return html`<span class="k-bar-status" data-bar-listening role="status" data-text-listening="${t('studio.edit.ai.bar.listening')}" data-text-working="${t('studio.edit.ai.bar.working')}"></span>`;
+  return html`<span class="k-bar-status" data-bar-listening role="status" data-text-ai="${t('studio.edit.ai.nobody')}" data-text-listening="${t('studio.edit.ai.bar.listening')}" data-text-working="${t('studio.edit.ai.bar.working')}"></span>`;
 }
 
 function navBar(nav: { t: Translate; current: NavCurrent }): Html {

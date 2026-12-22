@@ -38,7 +38,11 @@ export type Gesture = {
   /** ADR 0072: the copy a "This item" change is for; its previews go to that copy only. */
   item?: number;
   renames?: Readonly<Record<string, string>>;
-  /** On the redo stack: the change list's line the undo took out, which a redo puts back. */
+  /**
+   * The change list's line this step took out. On the redo stack: the one the undo took, which a
+   * redo puts back. On the undo stack, for a step that put a message's changes back: the
+   * message's line, which its undo brings back.
+   */
   line?: ChangeEntry;
   /**
    * Plan 31, CC2: one more request of the step on top, folded into it when that step is the last
@@ -52,6 +56,11 @@ export type Gesture = {
    * go to the links route (`before` back, `to` again), never the edits route.
    */
   link?: { element: string; to: LinkTarget | null; before: LinkTarget | null };
+  /**
+   * An AI tool's change for this message, not the person's own. `undone`: what the message is once
+   * the step stands (true for the step that put its changes back); its undo says the opposite.
+   */
+  message?: { id: string; undone: boolean };
 };
 
 /** What copy and cut keep (task D4): each element's source and the TSX file it came from. */
@@ -91,6 +100,8 @@ export type ChangeEntry = {
   /** The element; `null` for a change by Claude to a whole file. */
   id: string | null;
   label: string;
+  /** For `by: 'claude'`: the message it was made for, since two messages can have the same words. */
+  message?: string;
   /** For `by: 'claude'`: the files that changed. */
   files: string[];
   offKit: boolean;
@@ -177,8 +188,19 @@ export type EditorState = {
   live: LiveItem[];
   /** The draft's accepted findings (`waivers.json`). */
   waivers: Waiver[];
-  /** The last applied request (edit, undo or redo): the elements it touched, after renames. */
-  applied: { count: number; ids: string[]; live: LiveCodeFinding[] } | null;
+  /**
+   * The last applied request (edit, undo, redo or an AI tool's change): the elements it touched,
+   * after renames, the files it wrote and their code findings. `tool`: it was an AI tool's change.
+   */
+  applied: {
+    count: number;
+    ids: string[];
+    files: string[];
+    live: LiveCodeFinding[];
+    tool?: true;
+  } | null;
+  /** The `applied.count` whose elements every card has measured since. */
+  measured: number;
   /** Builds the edit frames loaded since the editor started: live checks measure after each. */
   builds: number;
   /** The accessibility card of `selection[0]` from the edit card's frame (task C). */
@@ -190,6 +212,8 @@ export type EditorState = {
   requests: RequestView[];
   /** Whether a Claude Code session takes requests now. */
   listening: Listening;
+  /** The next message goes to several agents; off again once it is sent. */
+  team: boolean;
   /** The draft's notes, with each element's id in the latest version (task C). */
   notes: NoteView[];
   /** Locked ids another writer changed since they were locked: `edit/locked-changed` (task C). */
@@ -259,11 +283,13 @@ export function initialState(slug: string): EditorState {
     live: [],
     waivers: [],
     applied: null,
+    measured: 0,
     builds: 0,
     a11y: null,
     stateHeld: null,
     requests: [],
-    listening: { state: 'off', since: null },
+    listening: { state: 'off', since: null, tool: null },
+    team: false,
     notes: [],
     lockChanged: [],
     viewing: null,

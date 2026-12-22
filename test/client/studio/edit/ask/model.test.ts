@@ -4,20 +4,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_REQUEST_TEXT } from '../../../../../client/studio/edit/ai/requests.ts';
-import { askModel, isSendKey, wordsToSend } from '../../../../../client/studio/edit/ask/model.ts';
+import {
+  askModel,
+  gateAsk,
+  isSendKey,
+  wordsToSend,
+} from '../../../../../client/studio/edit/ask/model.ts';
 import { initialState } from '../../../../../client/studio/edit/store.ts';
+import type {
+  Listening,
+  RequestView,
+} from '../../../../../src/studio/api/requests/request-schemas.ts';
+import { heard, message, nobody } from '../ai/talk/message-setup.ts';
 
 const say = (key: string, params?: Record<string, string | number>): string =>
   params ? `${key}:${JSON.stringify(params)}` : key;
 
 const tree = [
   { id: 'hero', parent: null, name: 'Hero', count: 1 },
-  { id: 'hero/btn', parent: 'hero', name: 'Button', count: 1 },
+  { id: 'hero/btn', parent: 'hero', name: 'Buy now', count: 1, cls: 'button' },
   { id: 'hero/h1', parent: 'hero', name: '', count: 1 },
 ];
 
 function state(patch: Partial<ReturnType<typeof initialState>>) {
-  return { ...initialState('shop'), tree, ...patch };
+  return { ...initialState('shop'), listening: heard, tree, ...patch };
 }
 
 test('outside Edit the bar is off', () => {
@@ -35,6 +45,18 @@ test('nothing selected: select mode, no chip, and the placeholder says to select
   assert.equal(model.placeholder, 'ask.placeholder.select');
 });
 
+test('several agents need no selection: ready, about the whole page', () => {
+  const whole = askModel(state({ on: true, team: true }), say);
+  assert.deepEqual(whole, {
+    mode: 'ready',
+    chip: 'ai.team.whole',
+    placeholder: 'ask.placeholder.team',
+  });
+  const picked = askModel(state({ on: true, team: true, selection: ['hero/btn'] }), say);
+  assert.equal(picked.chip, 'Button');
+  assert.equal(picked.placeholder, 'ask.placeholder.ready');
+});
+
 test('one selected element: ready, the chip is its layer name', () => {
   const model = askModel(state({ on: true, selection: ['hero/btn'] }), say);
   assert.equal(model.mode, 'ready');
@@ -48,12 +70,54 @@ test('several selected elements: the chip counts them', () => {
   assert.equal(model.chip, 'ask.chip.many:{"n":3}');
 });
 
-test('listening is any state but off', () => {
-  const on = (listening: { state: 'off' | 'listening' | 'working'; since: string | null }) =>
-    askModel(state({ on: true, listening }), say).listening;
-  assert.equal(on({ state: 'off', since: null }), false);
-  assert.equal(on({ state: 'listening', since: 'x' }), true);
-  assert.equal(on({ state: 'working', since: 'x' }), true);
+test('nobody listens: the bar is closed whatever is selected, with no chip', () => {
+  for (const goesOn of [false, true]) {
+    const model = askModel(
+      state({ on: true, selection: ['hero'], listening: nobody }),
+      say,
+      goesOn,
+    );
+    assert.deepEqual(model, {
+      mode: 'closed',
+      chip: null,
+      placeholder: 'ask.placeholder.closed',
+    });
+  }
+  assert.equal(askModel(state({ on: true, listening: nobody }), say).mode, 'closed');
+});
+
+test('a message at work: working, also when its tool was not heard since', () => {
+  const requests = [message()];
+  const model = askModel(state({ on: true, selection: ['hero/btn'], requests }), say);
+  assert.equal(model.mode, 'working');
+  assert.equal(model.placeholder, 'ask.placeholder.working');
+  assert.equal(askModel(state({ on: true, requests, listening: nobody }), say).mode, 'working');
+});
+
+test('Preview and an older version come before what the tool does', () => {
+  const requests = [message()];
+  assert.equal(askModel(state({ on: false, requests }), say).mode, 'off');
+  assert.equal(askModel(state({ on: true, viewing: 2, requests }), say).mode, 'viewing');
+  assert.equal(askModel(state({ on: true, viewing: 2, listening: nobody }), say).mode, 'viewing');
+});
+
+test('a button that asks is off with its reason while nothing can be sent, and comes back', () => {
+  const after = (requests: RequestView[], listening: Listening) => {
+    const button = { disabled: false, title: 'Ask' };
+    gateAsk(button as HTMLButtonElement, { requests, listening });
+    return button;
+  };
+  assert.deepEqual(after([], nobody), { disabled: true, title: 'ai.status.connect' });
+  assert.deepEqual(after([message()], heard), { disabled: true, title: 'ai.atWork' });
+  assert.deepEqual(after([message()], nobody), { disabled: true, title: 'ai.atWork' });
+  const over = [message({ status: 'answered' })];
+  assert.deepEqual(after(over, heard), { disabled: false, title: 'Ask' });
+});
+
+test('while a talk goes on, the chip and the placeholder say so', () => {
+  const model = askModel(state({ on: true, selection: ['hero/btn'] }), say, true);
+  assert.equal(model.chip, 'ask.chip.goesOn:{"name":"Button"}');
+  assert.equal(model.placeholder, 'ask.placeholder.fix');
 });
 
 test('only spaces sends nothing', () => {

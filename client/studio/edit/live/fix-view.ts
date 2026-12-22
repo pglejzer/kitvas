@@ -7,6 +7,7 @@
 import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import { postRequest } from '../ai/api.ts';
 import { inspect } from '../api.ts';
+import { askShut, gateAsk } from '../ask/model.ts';
 import type { EditorContext } from '../context.ts';
 import { el } from '../props/controls/controls.ts';
 import type { EditorState } from '../store.ts';
@@ -102,9 +103,10 @@ export function createFixes(ctx: Pick<EditorContext, 'slug' | 'store'>): Fixes {
   };
 }
 
-/** What a finding's control redraws for: the request, the kit, locks, the files, the timeline. */
+/** What a finding's control redraws for: a request, whether one can be sent, the kit, locks, the files, the timeline. */
 const touches = (state: EditorState, previous: EditorState): boolean =>
   state.busy !== previous.busy ||
+  askShut(state) !== askShut(previous) ||
   state.edit !== previous.edit ||
   state.etags !== previous.etags ||
   state.locked !== previous.locked ||
@@ -141,13 +143,14 @@ export function fixControl(
     const ask = button(text('ask.button'), lead ? 'k-btn k-btn-sm k-btn-soft' : 'k-btn k-btn-sm');
     const sent = fixes.asked(key);
     if (sent !== undefined) line.textContent = text(sent ? 'ask.sent' : 'ask.requestFailed');
-    ask.disabled = sent === true;
+    if (sent === true) ask.disabled = true;
+    else gateAsk(ask, ctx.store.get());
     ask.addEventListener('click', () => {
       ask.disabled = true;
       const { rule, message, widths } = row;
       const request = findingRequest({ element, rule, message, widths, why });
       void postRequest(ctx.slug, request).then((done) => {
-        // The answer comes in the Claude tab, where the request shows with its status.
+        // The answer comes in the Chat tab, where the request shows with its status.
         if (done) toast(ctx.main, text('ask.sentAi'));
         fixes.markAsked(key, done);
       });

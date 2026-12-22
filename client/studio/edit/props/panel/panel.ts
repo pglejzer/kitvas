@@ -11,10 +11,11 @@ import type { EditOp, StyleProperty } from '../../../../../src/edit/index.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
 import { choiceStoreOf } from '../../../options/choice.ts';
 import { inspect as readInspect } from '../../api.ts';
+import { askShut } from '../../ask/model.ts';
 import { boardEditing } from '../../board/board-edit.ts';
 import { codeChanged } from '../../board/board-sync.ts';
 import type { EditorContext } from '../../context.ts';
-import { uploadControl } from '../../insert/image-upload.ts';
+import { uploadControl } from '../../insert/images/image-upload.ts';
 import { type EditorState, elementOf } from '../../store.ts';
 import { partTarget } from '../../structure/list-parts.ts';
 import { isBase } from '../../style/context-ops.ts';
@@ -438,7 +439,9 @@ export function mountProps(ctx: EditorContext): void {
       state.context !== previous.context ||
       state.a11y !== previous.a11y ||
       // ADR 0055: the rows the kit's own state rule holds warn.
-      state.stateHeld !== previous.stateHeld;
+      state.stateHeld !== previous.stateHeld ||
+      // A covered row's Ask Claude is off while nothing can be sent.
+      askShut(state) !== askShut(previous);
     if (changed) render();
   });
 

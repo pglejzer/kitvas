@@ -9,6 +9,7 @@
 
 import { frameMessage } from '../../frames.ts';
 import { dropRequest, postRequest } from '../ai/api.ts';
+import { askShut } from '../ask/model.ts';
 import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
 import { elementName } from '../history/changes.ts';
@@ -119,7 +120,7 @@ export function mountNotes(ctx: EditorContext): void {
   function create(id: string | null): void {
     const click = clicked !== null && clicked.id === id ? clicked : null;
     clicked = null;
-    openNoteForm(main, {
+    openNoteForm(main, store, {
       place: id === null ? null : elementName(id),
       text: '',
       for: 'me',
@@ -137,7 +138,7 @@ export function mountNotes(ctx: EditorContext): void {
     },
     edit(row) {
       const { note } = row;
-      openNoteForm(main, {
+      openNoteForm(main, store, {
         place: row.place?.name ?? null,
         text: note.text,
         for: null,
@@ -183,6 +184,7 @@ export function mountNotes(ctx: EditorContext): void {
     rows = noteRows(state.notes);
     const selected = state.selection[0] ?? null;
     pane.target(selected === null ? null : elementName(selected));
+    pane.gate(state);
     pane.draw(rows, handlers, selected, loaded, (row) => noteStatus(row.note, state.requests));
     syncBar();
   }
@@ -202,7 +204,12 @@ export function mountNotes(ctx: EditorContext): void {
   store.subscribe((state, previous) => {
     if (state.menu !== null && state.menu !== previous.menu) clicked = state.menu;
     const asked = noteRequestKey(state.requests) !== noteRequestKey(previous.requests);
-    if (state.notes !== previous.notes || state.selection !== previous.selection || asked) {
+    if (
+      state.notes !== previous.notes ||
+      state.selection !== previous.selection ||
+      askShut(state) !== askShut(previous) ||
+      asked
+    ) {
       render();
     }
     if (state.notes !== previous.notes || state.on !== previous.on) sendPins();

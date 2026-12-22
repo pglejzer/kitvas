@@ -91,6 +91,7 @@ export const SKIN_EDITOR_PROPS = `
 .props-leads-picks { display: flex; gap: var(--st-space-4); min-width: 0; }
 .props-leads > .props-error { grid-column: 2; margin: 0; }
 .props-leads-picks > .k-select { flex: 1 1 0; min-width: 0; }
+.props-leads-picks > .k-btn { flex: none; }
 
 /* Under the head, before the groups: the suggestion and the notes that hold for every row. */
 .props-lead {

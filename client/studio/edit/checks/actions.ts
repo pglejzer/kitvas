@@ -8,6 +8,7 @@ import { choiceStoreOf } from '../../options/choice.ts';
 import { iconButton } from '../../ui/icon.ts';
 import { postRequest } from '../ai/api.ts';
 import { inspect } from '../api.ts';
+import { gateAsk } from '../ask/model.ts';
 import type { EditorContext } from '../context.ts';
 import { fixOps, reasonKey } from '../live/fix.ts';
 import { el } from '../props/controls/controls.ts';
@@ -104,12 +105,13 @@ export function actionsOf(
   function askButton(node: HTMLButtonElement): HTMLButtonElement {
     const key = keyOf(facts);
     const sent = asked.get(key);
-    node.disabled = sent === true;
     if (sent !== undefined) node.title = text(sent ? 'ask.sent' : 'ask.requestFailed');
+    if (sent === true) node.disabled = true;
+    else gateAsk(node, state);
     node.addEventListener('click', () => {
       node.disabled = true;
       void postRequest(ctx.slug, askRequest(facts)).then((done) => {
-        // The answer comes in the Claude tab, where the request shows with its status.
+        // The answer comes in the Chat tab, where the request shows with its status.
         toast(ctx.main, text(done ? 'ask.sentAi' : 'ask.requestFailed'));
         asked.set(key, done);
         redraw();

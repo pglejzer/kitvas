@@ -1,6 +1,5 @@
 // The editor's text keys of plan 18f (the panes as mock v10 drew them): the left panel's versions,
-// sections and notes, the Changes filter and times, the Claude tab's open count, variants and
-// earlier requests. Listed apart so `edit-texts.ts` stays under the size limit; see that file for
+// sections and notes, the Changes filter and times, the state of a variant's card. Listed apart so `edit-texts.ts` stays under the size limit; see that file for
 // how the keys reach the script.
 
 export const FIDELITY_TEXT_KEYS = [
@@ -27,15 +26,8 @@ export const FIDELITY_TEXT_KEYS = [
   'changes.ago.min',
   'changes.ago.hour',
   'changes.ago.day',
-  'ai.status.open',
-  'ai.status.openOne',
-  'ai.status.openNone',
   'ai.variant.onCanvas',
   'ai.variant.hover',
-  'ai.earlier',
-  'ai.end.inVersion',
-  'ai.end.applied',
-  'ai.end.answered',
   'checks.name.colour',
   'checks.name.levels',
   'checks.name.rawColor',

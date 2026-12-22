@@ -24,7 +24,6 @@ import {
   swapChecks,
 } from './check.ts';
 import {
-  changedFiles,
   coveredIds,
   expectations,
   joinExpectations,
@@ -54,14 +53,14 @@ export function mountLive(ctx: EditorContext): void {
   let frameItems: LiveItem[] = [];
   /** The code findings of each file, as the latest request that wrote it answered them. */
   let code = new Map<string, LiveItem[]>();
-  /** The stacks and ETags when the request on its way started. */
+  /** The stacks and the build count when the request on its way started. */
   let tops = topsOf(store.get());
-  let etags = store.get().etags;
   let startedAt = store.get().builds;
   /** What waits for the next build: the elements to measure, what the editor showed for them. */
   let waiting: string[] = [];
   let expect: Expected[] = [];
-  let round: { request: number; named: string[] } | null = null;
+  /** `left`: the cards that have not answered; `count`: the applied count this round covers. */
+  let round: { request: number; named: string[]; left: number; count: number } | null = null;
   let cardRequest = -1;
   let status: FullCheckStatus = 'idle';
   /** The applied count when "Save version" asked for the full check. */
@@ -89,10 +88,15 @@ export function mountLive(ctx: EditorContext): void {
     const shown = expect;
     waiting = [];
     expect = [];
-    if (named.length === 0) return;
+    const count = store.get().applied?.count ?? 0;
+    if (named.length === 0) {
+      store.set({ measured: count });
+      return;
+    }
     const request = bridge.nextRequest();
-    round = { request, named };
-    const [edit, ...others] = bridge.frames();
+    const frames = bridge.frames();
+    round = { request, named, left: frames.filter((frame) => frame.ready).length, count };
+    const [edit, ...others] = frames;
     // Only the edit card is in the context the edits were made in (`expectations`).
     if (edit) bridge.sendLive({ type: 'measure-live', request, ids: named, expect: shown }, edit);
     for (const frame of others) {
@@ -107,6 +111,8 @@ export function mountLive(ctx: EditorContext): void {
     const covered = coveredIds(round.named, store.get().tree, message.facts);
     frameItems = withFrameAnswer(frameItems, message, covered);
     publish();
+    round.left -= 1;
+    if (round.left === 0) store.set({ measured: round.count });
   }
 
   function hearCard(message: Card): void {
@@ -139,7 +145,7 @@ export function mountLive(ctx: EditorContext): void {
     const ops = sentOps(tops, topsOf(state));
     waiting = [...new Set([...waiting, ...note.ids])].slice(0, MAX_LIVE_IDS);
     expect = joinExpectations(expect, expectations(ops, state.context.width, state.context.state));
-    code = withCodeAnswer(code, changedFiles(etags, state.etags), note.live);
+    code = withCodeAnswer(code, note.files, note.live);
     // A new change makes the last full check's word old.
     if (status !== 'running') status = 'idle';
     publish();
@@ -163,7 +169,6 @@ export function mountLive(ctx: EditorContext): void {
   store.subscribe((state, previous) => {
     if (state.busy && !previous.busy) {
       tops = topsOf(state);
-      etags = state.etags;
       startedAt = state.builds;
     }
     if (state.applied !== previous.applied) onApplied(state);

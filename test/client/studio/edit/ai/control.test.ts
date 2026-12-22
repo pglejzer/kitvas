@@ -1,4 +1,4 @@
-// The ports of the tools on the canvas (plan 19, task 0): the Claude tab's control, the way to the
+// The ports of the tools on the canvas (plan 19, task 0): the Chat tab's control, the way to the
 // ask bar and the variant pill's step. Each is off until its owner says how.
 
 import assert from 'node:assert/strict';
@@ -11,11 +11,17 @@ import {
 import { focusAsk, setAskFocus } from '../../../../../client/studio/edit/ask/focus.ts';
 import { setVariantStep, stepVariant } from '../../../../../client/studio/edit/seltools/step.ts';
 
-test('there is no control until the Claude tab sets one, and none again once it is taken away', () => {
+test('there is no control until the Chat tab sets one, and none again once it is taken away', () => {
   assert.equal(aiControl(), null);
   const control: AiControl = {
     send: async () => true,
     improve: async () => false,
+    talks: () => [],
+    following: () => null,
+    fix: () => {},
+    stop: async () => false,
+    keep: async () => false,
+    undo: async () => false,
     variantsFor: () => [],
     show: () => {},
     apply: async () => false,

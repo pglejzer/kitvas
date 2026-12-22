@@ -17,6 +17,7 @@ import type {
 } from '../../../../../src/edit/index.ts';
 import type { DraftOption, OptionChoice } from '../../../../../src/shared/values/options.ts';
 import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+import { ADDRESS_LIST } from '../../screens/held.ts';
 import type { EditorState, Gesture } from '../../store.ts';
 import { isBase } from '../../style/context-ops.ts';
 import { type Format, opsForPropAll, PROP_NAME } from '../../style/ops.ts';
@@ -265,7 +266,10 @@ function choiceControl(prop: PropRow, control: PropControl): HTMLElement {
     case 'field': {
       if (control.type === 'string') {
         const onCommit = (value: string): void => set({ kind: 'string', value });
-        return textControl({ label, value: String(raw ?? ''), onCommit });
+        const input = textControl({ label, value: String(raw ?? ''), onCommit });
+        // An address: the field offers those of the draft's flows.
+        if (label === 'href') input.setAttribute('list', ADDRESS_LIST);
+        return input;
       }
       const onCommit = (value: number): void => set({ kind: 'number', value });
       return numberControl({ label, value: typeof raw === 'number' ? raw : null, onCommit });

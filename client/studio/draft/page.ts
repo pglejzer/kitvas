@@ -39,7 +39,7 @@ import {
 } from '../frames.ts';
 import { type LensPage, mountLens } from '../lens/mount.ts';
 import { reloadWhenJobsEnd } from '../live/live.ts';
-import { mountOptions } from '../options/row.ts';
+import { mountOptions } from '../options/menu.ts';
 import { mountDraftBoard } from './board-mount.ts';
 import { diffElements, type ElementDiff, removedMarks } from './diff.ts';
 import { markStateOption, sameOriginHref, stateLinkOf, swapSections, writeSummary } from './dom.ts';
@@ -98,7 +98,7 @@ function loadPlainly(page: Page, href: string): void {
 }
 
 /**
- * The findings were seen at the three preset widths: at any other width, and while the notes of a
+ * The findings were seen at the preset widths: at any other width, and while the notes of a
  * new width are on their way, the Checks lens shows none of them.
  */
 const findingsHidden = (page: Page): boolean =>
@@ -237,7 +237,7 @@ async function switchState(page: Page, state: string, href: string): Promise<voi
   markStateOption(page.main, state);
   history.replaceState(history.state, '', href);
   // "Play from here" (a draft with links, or a flow's start) starts at the state shown, with the
-  // option values the options row keeps on it.
+  // option values the options menu keeps on it.
   const play = page.main.querySelector<HTMLAnchorElement>('[data-bar-play]');
   if (play) {
     const address = new URL(play.href);
@@ -370,7 +370,7 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
     frames: () => list?.frames() ?? (current ? [current] : []),
     cards: list,
   });
-  const editor = current && !page.compare ? startEditor(main, current) : undefined;
+  const editor = current && !page.compare ? startEditor(main, current, opening) : undefined;
   if (canvas && editor) joinEditor(canvas, editor);
   if (editor) options?.joinEditor(editor.store);
   // Plans 30 and 31: the board beside the cards, where the server wrote one, and its carry.

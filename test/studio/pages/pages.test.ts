@@ -220,7 +220,7 @@ test('both panels have their tabs and panes, a grip and a rail; Preview shows Ch
   const body = region(text, '<div class="side-body">', 'div');
   // The rail names the left panel's panes; the panel starts folded, so none is pressed.
   const rail = region(body, '<nav class="k-island rail-nav"', 'nav');
-  for (const pane of ['drafts', 'layers', 'insert', 'why', 'notes']) {
+  for (const pane of ['drafts', 'screens', 'layers', 'insert', 'why', 'notes']) {
     assert.ok(
       rail.includes(
         `data-rail-tab="${pane}" id="editor-rail-${pane}" aria-controls="editor-pane-${pane}" aria-pressed="false"`,

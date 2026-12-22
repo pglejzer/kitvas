@@ -13,6 +13,7 @@ import { SKIN_EDITOR_DRAFTS } from './left/drafts.ts';
 import { SKIN_EDITOR_INSERT } from './left/insert.ts';
 import { SKIN_EDITOR_LAYERS } from './left/layers.ts';
 import { SKIN_EDITOR_NOTES } from './left/notes.ts';
+import { SKIN_EDITOR_SCREENS } from './left/screens.ts';
 import { SKIN_EDITOR_VERSIONS } from './left/versions.ts';
 import { SKIN_EDITOR_WHY } from './left/why.ts';
 import { SKIN_EDITOR_ARRANGE } from './right/arrange.ts';
@@ -22,6 +23,7 @@ import { SKIN_EDITOR_CLAUDE } from './right/claude.ts';
 import { SKIN_EDITOR_PROPS } from './right/props.ts';
 import { SKIN_EDITOR_PROPS_CONTROLS } from './right/props-controls.ts';
 import { SKIN_EDITOR_SKETCHES } from './right/sketches.ts';
+import { SKIN_EDITOR_WORK } from './right/work.ts';
 import { SKIN_EDITOR_BAR } from './shell/bar.ts';
 import { SKIN_EDITOR_BODY } from './shell/body.ts';
 import { SKIN_EDITOR_OVERLAYS } from './shell/overlays.ts';
@@ -41,6 +43,7 @@ export const EDITOR_PARTS = {
   navigation: SKIN_EDITOR_NAVIGATION,
   carry: SKIN_EDITOR_CARRY,
   drafts: SKIN_EDITOR_DRAFTS,
+  screens: SKIN_EDITOR_SCREENS,
   layers: SKIN_EDITOR_LAYERS,
   versions: SKIN_EDITOR_VERSIONS,
   insert: SKIN_EDITOR_INSERT,
@@ -52,6 +55,7 @@ export const EDITOR_PARTS = {
   changes: SKIN_EDITOR_CHANGES,
   checks: SKIN_EDITOR_CHECKS,
   claude: SKIN_EDITOR_CLAUDE,
+  work: SKIN_EDITOR_WORK,
   sketches: SKIN_EDITOR_SKETCHES,
   overlays: SKIN_EDITOR_OVERLAYS,
   // Last, so the phone's rules come after every rule they change.

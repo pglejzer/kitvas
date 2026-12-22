@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import type { TreeNode } from '../../../../../client/channel/edit-protocol.ts';
 import type { LiveFact } from '../../../../../client/channel/live-protocol.ts';
 import {
-  changedFiles,
   codeItem,
   coveredIds,
   expectations,
@@ -128,11 +127,6 @@ test('a code finding is an item of its element, with no width', () => {
   assert.equal(one.width, null);
   assert.equal(one.source, 'code');
   assert.equal(one.rule, 'ds/raw-color');
-});
-
-test('the files an edit wrote are the ones whose ETag is new or changed', () => {
-  const before = { [TSX]: 'a', [SCSS]: 'b' };
-  assert.deepEqual(changedFiles(before, { [TSX]: 'a', [SCSS]: 'c', x: 'd' }), [SCSS, 'x']);
 });
 
 test("a request's code findings replace those of each file it wrote; a clean file drops out", () => {

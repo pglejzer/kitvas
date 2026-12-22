@@ -1,14 +1,13 @@
-// The Claude tab's foot (plan 18, task D; spec goal 6): Discard and Apply, always in view, for the
+// The row under a message's variants (plan 18, task D; spec goal 6): Discard and Apply for the
 // variant the person chose (a click on its card, or Enter or Space on it; its card is ringed).
-// Apply is the card's Apply of before: one gesture and one undo step. Discard lets the choice go.
-// Previews stay as they are: pointing at a card or focusing it shows it on the canvas.
+// Apply is one gesture and one undo step. Discard lets the choice go. Previews stay as they are:
+// pointing at a card or focusing it shows it on the canvas.
 
-import { sayFor, saying } from '../history/said.ts';
 import { el } from '../props/controls/controls.ts';
 import { text } from '../texts.ts';
 import type { CardModel } from './tab.ts';
 
-/** The chosen variant as the foot shows it. */
+/** The chosen variant as the row shows it. */
 export type Chosen = {
   key: string;
   /** Its place in its request's answer, from 1. */
@@ -31,58 +30,43 @@ export function chosenOf(
   return { key: chosen, number: drawn.index + 1, label: model.label, ready };
 }
 
-export type FootState = {
-  chosen: Chosen | null;
-  /** An edit is on its way, or a variant is being applied. */
-  busy: boolean;
-  /** Some request has variants: without one, the foot is not shown. */
-  some: boolean;
-};
-
 export type Foot = {
   element: HTMLElement;
-  render(state: FootState): void;
-  /** The chosen variant was applied: Apply says so for a moment. */
-  applied(): void;
+  /** `busy`: an edit is on its way, or a variant is being applied. */
+  render(chosen: Chosen | null, busy: boolean): void;
 };
 
-export function createFoot(handlers: { apply(key: string): void; discard(): void }): Foot {
-  const element = el('div', 'k-actions claude-foot');
+/** The row of the message `id`. */
+export function createFoot(
+  id: string,
+  handlers: { apply(key: string): void; discard(): void },
+): Foot {
+  const element = el('div', 'claude-foot');
   const note = el('span', 'k-meta claude-foot-note');
-  const discard = el('button', 'k-btn', text('ai.foot.discard'));
+  const discard = el('button', 'k-btn k-btn-sm', text('ai.foot.discard'));
   discard.type = 'button';
-  const apply = el('button', 'k-btn k-btn-primary', text('ai.variant.apply'));
+  discard.dataset.aiFocus = `discard:${id}`;
+  const apply = el('button', 'k-btn k-btn-sm k-btn-primary');
   apply.type = 'button';
+  apply.dataset.aiFocus = `apply:${id}`;
   element.append(note, discard, apply);
-  let last: FootState = { chosen: null, busy: false, some: false };
-
-  function draw(): void {
-    const { chosen, busy, some } = last;
-    element.hidden = !some;
-    note.textContent = text(chosen === null ? 'ai.foot.none' : 'ai.foot.note');
-    discard.disabled = chosen === null;
-    apply.disabled = chosen === null || !chosen.ready || busy;
-    apply.title = chosen?.label ?? '';
-    // "Applied" stays its moment; the words come back after it.
-    if (saying(apply)) return;
-    apply.textContent =
-      chosen === null ? text('ai.variant.apply') : text('ai.foot.apply', { n: chosen.number });
-  }
+  let shown: Chosen | null = null;
 
   discard.addEventListener('click', () => handlers.discard());
   apply.addEventListener('click', () => {
-    const { chosen } = last;
-    if (chosen?.ready && !last.busy) handlers.apply(chosen.key);
+    if (shown !== null) handlers.apply(shown.key);
   });
 
   return {
     element,
-    render(state) {
-      last = state;
-      draw();
-    },
-    applied() {
-      sayFor(apply, text('ai.variant.applied'), draw);
+    render(chosen, busy) {
+      shown = chosen;
+      note.textContent = text(chosen === null ? 'ai.foot.none' : 'ai.foot.note');
+      discard.disabled = chosen === null;
+      apply.disabled = chosen === null || !chosen.ready || busy;
+      apply.title = chosen?.label ?? '';
+      apply.textContent =
+        chosen === null ? text('ai.variant.apply') : text('ai.foot.apply', { n: chosen.number });
     },
   };
 }

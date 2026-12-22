@@ -30,6 +30,9 @@ body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hi
 .side-screen > .side-body { grid-area: body; }
 .side-screen[data-gripping] { cursor: col-resize; user-select: none; }
 .side-screen[data-gripping] iframe { pointer-events: none; }
+/* Held while a message is at work (client/studio/edit/ai/talk/hold.ts): what rests is fainter, one
+   step however deep it lies. The board's things keep their look: they are what is being worked on. */
+.side-screen[data-held] [inert]:not(.stage-board, [inert] *) { opacity: 0.45; }
 
 /* The rail, the left panel, the canvas and the right panel, each in its own column. The gaps are
    the canvas's and the left panel's margins, not the grid's, so a folded left panel leaves one

@@ -14,6 +14,7 @@ import { isMac, shortcutHint } from '../../shell/shortcuts.ts';
 import { icon } from '../../ui/icon.ts';
 import { namesOf } from '../ai/names.ts';
 import { focusAsk } from '../ask/focus.ts';
+import { gateAsk } from '../ask/model.ts';
 import { boardEditing } from '../board/board-edit.ts';
 import { allThingRoots } from '../board/board-ops.ts';
 import type { EditorContext } from '../context.ts';
@@ -61,7 +62,7 @@ export type BarModel = {
   lock: BarAction;
 };
 
-/** The name the bar shows: a kit component's name, else the layer's (`namesOf`). */
+/** The name the bar shows: a kit component's name, else what `namesOf` says. */
 export function selectionName(state: Pick<EditorState, 'selection' | 'tree' | 'structure'>): {
   name: string;
   component: boolean;
@@ -74,7 +75,7 @@ export function selectionName(state: Pick<EditorState, 'selection' | 'tree' | 's
   }
   const component = state.structure?.elements.find((entry) => entry.id === first)?.component;
   if (component) return { name: component, component: true, count: 1 };
-  return { name: namesOf(state.tree)(first), component: false, count: 1 };
+  return { name: namesOf(state)(first), component: false, count: 1 };
 }
 
 const asAction = (item: MenuItem | undefined, id: BarAction['id']): BarAction => ({
@@ -139,11 +140,11 @@ export function roveIndex(count: number, from: number, key: string): number | nu
 
 /**
  * A toolbar with one tab stop (`roving tabindex`): the arrows, Home and End move between the
- * buttons shown and are kept from the page, so the variant keys and the canvas never hear them.
+ * buttons that take the focus and are kept from the page, so the variant keys and the canvas never hear them.
  */
 export function roveButtons(toolbar: HTMLElement, buttons: () => HTMLButtonElement[]): void {
   toolbar.addEventListener('keydown', (event) => {
-    const shown = buttons().filter((button) => !button.hidden);
+    const shown = buttons().filter((button) => !button.hidden && !button.disabled);
     const from = shown.findIndex((button) => button === document.activeElement);
     const to = roveIndex(shown.length, Math.max(0, from), event.key);
     if (to === null || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -201,9 +202,8 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
   const mark = el('span', 'sel-mark');
   const name = el('span', 'k-clip sel-name');
   who.append(mark, name);
-  const ask = el('button', 'k-btn sel-ask', text('seltools.ask'));
+  const ask = el('button', 'k-btn sel-ask');
   ask.type = 'button';
-  ask.title = titleOf(text('seltools.ask'), shortcutHint('ask', mac, say));
   const duplicate = el('button', 'k-icon-btn');
   duplicate.type = 'button';
   duplicate.append(icon('duplicate'));
@@ -267,6 +267,15 @@ export function createActionBar(ctx: EditorContext, opened: () => void): ActionB
       if (key !== actsKey) {
         actsKey = key;
         acts.replaceChildren(...model.thing.map(thingButton));
+      }
+      // Set on each draw: the AI's name may have changed.
+      ask.textContent = text('seltools.ask');
+      ask.title = titleOf(text('seltools.ask'), shortcutHint('ask', mac, say));
+      gateAsk(ask, ctx.store.get());
+      // The bar's one tab stop is never on a button that takes no focus.
+      if (ask.disabled && ask.tabIndex === 0) {
+        ask.tabIndex = -1;
+        duplicate.tabIndex = 0;
       }
       name.textContent = model.name;
       who.title = model.name;

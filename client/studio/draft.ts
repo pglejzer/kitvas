@@ -15,7 +15,7 @@ mountViewSettings();
 mountCopyButtons();
 mountFrameTones();
 mountTrash();
-// Claude's status in the editor bar, on every version; the Claude tab paints it too when it reads.
+// Claude's status in the editor bar, on every version; the Chat tab paints it too when it reads.
 mountBarStatus();
 const main = document.querySelector('main.draft-page');
 if (main instanceof HTMLElement) {
