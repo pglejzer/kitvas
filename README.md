@@ -47,9 +47,9 @@ You pick a direction from quick sketches, and the finished screen is opened in a
 
 You need Claude Code with a Claude plan, Node 24.24.0 or later (on Node 26, 26.15.1 or later), and Chrome or Edge. kitvas is free and needs no account. There is nothing else to set up: the first screen uses the kitvas UI kit that comes with the plugin. [More on installing](docs/install.md).
 
-![A request typed in Claude Code, then the finished revenue overview opened from the drafts in the local studio: it switches from the light theme to the dark one, its date range and grouping change the page, the Checks tab says 96 passed and 0 to fix, and at phone width the headline is made bold in the editor and the change is written to the draft's own file](docs/readme/demo.gif)
+![A request typed in Claude Code, then the finished revenue overview opened from the drafts in the local studio: it switches from the light theme to the dark one, the Checks tab says 96 passed and 0 to fix, and in the editor the line chart is selected and Claude is asked to draw the months as bars. The bars appear on the page, and Keep accepts them](docs/readme/demo.gif)
 
-The GIF leaves out the sketches you pick from and the wait for the build. The draft it shows is version 3.
+The GIF leaves out the sketches you pick from, the wait for the build and most of the time Claude worked on the chart. The draft it shows is version 3.
 
 ## Now in your design system
 
@@ -80,6 +80,8 @@ A generated screen that looks right but breaks at phone width, or has a button t
 ![The editor: layers on the left, the dashboard on the canvas with one element selected, its properties on the right](docs/readme/editor.png)
 
 Select an element and change it, as in a design tool. The change goes into the draft's own TSX and SCSS, or Tailwind classes, with your kit's tokens first and no model involved. Every step can be undone, and two versions can be compared side by side. [The studio editor](docs/editor.md).
+
+You can also select an element, write what to change, and [Claude changes it on the page while you watch](docs/ask-claude.md). For a bigger change, several agents can share out the page between them.
 
 ## Then into your project
 

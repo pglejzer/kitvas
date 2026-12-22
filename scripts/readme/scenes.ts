@@ -1,10 +1,10 @@
 // The takes of the README's media, played on a real studio, each on the draft it names. `shots` is
-// written for `revenue-overview` (an "Export CSV" button), `demo` for `revenue-idea` (the controls
-// "Range" and "Group by", a level 1 `Heading` and an option `theme` with the value `dark`). Another draft
-// needs scenes of its own. Every number a caption shows is read from the page or from the draft's
-// files.
+// written for `revenue-overview` (an "Export CSV" button), `demo` for `revenue-idea` (a `LineChart` and
+// an option `theme` with the value `dark`). Another draft needs scenes of its own. `demo` and `chat`
+// ask Claude for a change, so a Claude Code session with kitvas must be open on the computer. Every number a
+// caption shows is read from the page or measured.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { type Film, startTake, type Take, type View } from './capture.ts';
@@ -53,55 +53,6 @@ function versions(draftDir: string): string[] {
     .map((name) => join(draftDir, name));
 }
 
-const SOURCES = [join('src', 'scss', 'sections'), join('src', 'tsx', 'sections')];
-
-/** The lines of the latest version's own files, by file name. */
-function sources(draftDir: string): Map<string, string[]> {
-  const latest = versions(draftDir).at(-1) ?? draftDir;
-  const found = new Map<string, string[]>();
-  for (const folder of SOURCES) {
-    const entries = readdirSync(join(latest, folder), { recursive: true, withFileTypes: true });
-    for (const file of entries.filter((entry) => entry.isFile())) {
-      const text = readFileSync(join(file.parentPath, file.name), 'utf8');
-      found.set(
-        file.name,
-        text.split('\n').map((line) => line.trim()),
-      );
-    }
-  }
-  return found;
-}
-
-/**
- * A long line cut to what it adds after the start it shares with a line of the earlier file, from
- * the start of the word the change is in.
- */
-function short(line: string, old: string[]): string {
-  if (line.length <= 46) return line;
-  let shared = 0;
-  for (const other of old) {
-    let at = 0;
-    while (at < line.length && line[at] === other[at]) at += 1;
-    shared = Math.max(shared, at);
-  }
-  const head = line.split(' ')[0] ?? '';
-  const from = line.lastIndexOf(' ', shared) + 1;
-  return from > head.length + 1 ? `${head} … ${line.slice(from)}` : line;
-}
-
-/** A line the take's edit added to the draft's own files since `before`, after its file's name. */
-function written(draftDir: string, before: Map<string, string[]>): string {
-  const added: string[] = [];
-  for (const [file, now] of sources(draftDir)) {
-    const old = before.get(file) ?? [];
-    for (const line of now) {
-      if (line && !old.includes(line)) added.push(`${file}   ${short(line, old)}`);
-    }
-  }
-  const pick = added.find((line) => line.includes('--kit-')) ?? added[0] ?? '';
-  return pick.length > 62 ? `${pick.slice(0, 61)}…` : pick;
-}
-
 async function open(ctx: Ctx, url: string, withPrototype = true): Promise<void> {
   await ctx.page.goto(url);
   await ctx.page.waitForLoadState('load');
@@ -119,7 +70,7 @@ async function intro(ctx: Ctx): Promise<Take> {
   const take = await startTake(page, ctx.filmDir);
   await stage.rest(300);
   await stage.write(REQUEST);
-  await stage.rest(700);
+  await stage.rest(400);
   await stage.card(null);
   return take;
 }
@@ -141,27 +92,18 @@ async function library(ctx: Ctx, take: Take): Promise<void> {
 }
 
 const themeValue = (ctx: Ctx, id: string): Locator =>
-  ctx.page.locator(`[data-options-row] [data-option="theme"] [data-value="${id}"]`);
+  ctx.page.locator(`.pill-options [data-option="theme"] [data-value="${id}"]`);
 
 async function theme(ctx: Ctx): Promise<void> {
   const { stage } = ctx;
   await stage.say('Built from a design system, in its light theme and its dark one');
-  await stage.rest(1100);
+  await stage.rest(700);
+  const pill = ctx.page.locator('.pill-options > summary');
+  await stage.click(pill);
   await stage.click(themeValue(ctx, 'dark'));
+  await stage.click(pill);
   await prototype(ctx).waitFor({ state: 'visible' });
-  await stage.rest(1000);
-}
-
-const segment = (label: string): string => `.kit-segmented__face:has-text("${label}")`;
-
-/** The prototype's own controls: the sentence and the numbers change, then the chart. */
-async function live(ctx: Ctx): Promise<void> {
-  const { stage } = ctx;
-  await stage.say('A prototype that works: every control answers');
-  await stage.click(inside(ctx, segment('90 days')));
-  await stage.rest(1100);
-  await stage.click(inside(ctx, segment('Weekly')));
-  await stage.rest(1200);
+  await stage.rest(700);
 }
 
 /**
@@ -208,15 +150,8 @@ async function checks(ctx: Ctx, take: Take): Promise<void> {
   const count = (await passed.textContent())?.match(/\d+/)?.[0] ?? '';
   const left = await page.locator('[data-checks-filter="fix"]').getAttribute('data-count');
   await stage.say(`Checked in a real browser: ${count} passed, ${left} to fix`);
-  await stage.rest(1800);
+  await stage.rest(1500);
   await stage.look(take, PAGE);
-}
-
-async function phone(ctx: Ctx): Promise<void> {
-  const { page, stage } = ctx;
-  await stage.say('At phone width too');
-  await stage.click(page.locator('a[data-dock-width="390"]'));
-  await stage.rest(1200);
 }
 
 /** The value `accent` of a selected kit component's prop `tone`, in the Properties panel. */
@@ -229,24 +164,42 @@ async function press(ctx: Ctx, inner: string): Promise<void> {
   await ctx.stage.rest(900);
 }
 
-/** In the phone's card an edit applies to all widths, so a kit component's props can be set. */
-async function edit(ctx: Ctx, take: Take): Promise<void> {
+const ASKED = 'Draw the months as bars and mark the last one';
+
+/** The chart with the pill over it, down to the bar the request is typed in. */
+const ASKING: View = { x: 246, y: 290, width: 800 };
+/** The changed chart with the pill's buttons. */
+const ANSWERED: View = { x: 326, y: 300, width: 640 };
+
+/**
+ * A real message to Claude, answered by the Claude Code session open on this computer. What it
+ * waits for is left out of the film, which says how long the whole change took.
+ */
+async function ask(ctx: Ctx, take: Take): Promise<void> {
   const { page, stage } = ctx;
-  const before = sources(ctx.draftDir);
   await stage.click(page.locator('[data-shell-mode="edit"]'));
-  await stage.say('Then change it by hand, with no prompt');
-  await fit(ctx);
+  await stage.say('Want it different? Select it and ask Claude');
+  await stage.click(inside(ctx, '.kit-line-chart'));
   await stage.rest(500);
-  await stage.click(inside(ctx, 'h1'));
-  await stage.look(take, { x: 440, y: 200, width: 840 });
-  const bold = page.locator(
-    '[data-edit="props"] [data-row="prop:weight"] [data-control="opt-bold"]',
-  );
-  await stage.click(bold);
-  // Pressed in the panel means written in the file.
-  await bold.and(page.locator('[aria-pressed="true"]')).waitFor();
-  await stage.say("Written into the draft's own files", written(ctx.draftDir, before));
-  await stage.rest(2300);
+  await stage.look(take, ASKING);
+  await stage.click(page.locator('.ask-field'));
+  await page.keyboard.type(ASKED, { delay: 30 });
+  await stage.rest(350);
+  await page.keyboard.press('Enter');
+  const sent = take.now();
+  await prototype(ctx).contentFrame().locator('.kit-bar-chart').waitFor({ timeout: 120_000 });
+  const changed = take.now();
+  const keep = page.locator('.talk-pill .k-btn-primary');
+  await keep.waitFor({ timeout: 120_000 });
+  const done = take.now();
+  // The later wait first: the times before it stay as they were read.
+  take.drop(changed + 1.2, done);
+  take.drop(sent + 2, changed);
+  await stage.look(take, ANSWERED);
+  await stage.say(`Done in ${Math.round(done - sent)} s. Keep it, undo it, or say what to fix`);
+  await stage.rest(1300);
+  await stage.click(keep);
+  await stage.rest(1300);
 }
 
 const demo: Spec = {
@@ -259,10 +212,8 @@ const demo: Spec = {
     const take = await intro(ctx);
     await library(ctx, take);
     await theme(ctx);
-    await live(ctx);
     await checks(ctx, take);
-    await phone(ctx);
-    await edit(ctx, take);
+    await ask(ctx, take);
     return take.stop();
   },
 };
@@ -275,6 +226,27 @@ const start: Spec = {
   async run(ctx) {
     await open(ctx, `${ctx.studio}/`, false);
     await ctx.page.screenshot({ path: join(ctx.outDir, 'start.png') });
+    return null;
+  },
+};
+
+/** A change by Claude that waits for Keep or Undo, with its message in the Chat tab. */
+const chat: Spec = {
+  draft: 'revenue-idea',
+  view: { width: 1440, height: 900, scale: 1 },
+  unit: 1,
+  async run(ctx) {
+    const { page, stage } = ctx;
+    await open(ctx, draftUrl(ctx));
+    await page.locator('[data-shell-mode="edit"]').click();
+    await stage.rest(1000);
+    await press(ctx, '.kit-line-chart');
+    await page.locator('.ask-field').fill(ASKED);
+    await page.keyboard.press('Enter');
+    await page.getByRole('tab', { name: 'Chat' }).click();
+    await page.locator('.talk-pill .k-btn-primary').waitFor({ timeout: 120_000 });
+    await stage.rest(1500);
+    await page.screenshot({ path: join(ctx.outDir, 'chat.png') });
     return null;
   },
 };
@@ -332,4 +304,4 @@ const shots: Spec = {
   },
 };
 
-export const TAKES: Record<string, Spec> = { demo, start, shots };
+export const TAKES: Record<string, Spec> = { demo, start, chat, shots };

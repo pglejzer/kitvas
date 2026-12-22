@@ -1,6 +1,6 @@
 // Records the README's GIF and screenshots from a real studio:
 //
-//   node scripts/readme/record.ts --project <folder with .kitvas> [--only demo,start,shots]
+//   node scripts/readme/record.ts --project <folder with .kitvas> [--only demo,start,chat,shots]
 //     [--out docs/readme] [--ffmpeg <program>] [--work <folder>]
 //
 // The project's `.kitvas` is copied for each take, so a take changes nothing in the project. The

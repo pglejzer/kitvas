@@ -19,6 +19,10 @@ export type Take = {
   /** Leaves what happens in `hidden` out: the film goes on with what the page shows after it. */
   cut(hidden: () => Promise<void>): Promise<void>;
   look(view: View, ms: number): void;
+  /** The film's time now, in seconds. */
+  now(): number;
+  /** Leaves out what was shown between two times of the film: a wait whose end nobody knew. */
+  drop(from: number, to: number): void;
   stop(): Promise<Film>;
 };
 
@@ -63,6 +67,16 @@ export async function startTake(page: Page, dir: string): Promise<Take> {
     },
     look(view, ms) {
       looks.push({ at: filmTime(now()), ms, view });
+    },
+    now: () => filmTime(now()),
+    drop(from, to) {
+      if (to <= from) return;
+      const left = pictures.flatMap(({ file, at }) => {
+        if (at > from && at < to) return [];
+        return [{ file, at: at < to ? at : at - (to - from) }];
+      });
+      pictures.splice(0, pictures.length, ...left);
+      hiddenSeconds += to - from;
     },
     async stop(): Promise<Film> {
       await session.send('Page.stopScreencast');
