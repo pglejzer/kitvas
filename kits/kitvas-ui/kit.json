@@ -5185,6 +5185,64 @@
       "a11y": ["The name is read out; the initials themselves are hidden."]
     },
     {
+      "name": "Picture",
+      "category": "display",
+      "description": "A picture in a box of fixed proportions, and the place for it when there is no picture yet: a quiet box with an image icon and the label under it. Take it for a photo, a screenshot or a product shot in a card or a grid. For a person's face take Avatar; for several pictures that play or slide take Gallery.",
+      "import": {
+        "from": "@kit",
+        "name": "Picture"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the picture shows: the alternative text, and the words under the icon where there is no picture yet."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture; without it a box of the same proportions stands in its place."
+        },
+        {
+          "name": "ratio",
+          "type": "enum",
+          "values": ["16/9", "3/2", "4/3", "1/1", "3/4"],
+          "default": "3/2",
+          "description": "Width to height: 16/9 for a wide shot, 1/1 for a square, 3/4 for a portrait."
+        },
+        {
+          "name": "print",
+          "type": "boolean",
+          "default": false,
+          "description": "Shows the picture as black ink on white paper: grayscale with more contrast, in both themes."
+        },
+        {
+          "name": "radius",
+          "type": "enum",
+          "values": ["none", "lg"],
+          "default": "lg",
+          "description": "The corners: round (lg) or square (none), for a picture that runs edge to edge."
+        }
+      ],
+      "examples": [
+        {
+          "title": "The place for a picture",
+          "code": "<Picture label=\"The harbour sauna from the pier\" ratio=\"16/9\" />",
+          "imports": ["Picture"]
+        },
+        {
+          "title": "A picture as ink on paper",
+          "code": "<Picture label=\"A fishing boat at the pier\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23dfe6ea%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%238fa3ad%27%20d%3D%27M0%20190h400v110H0z%27%2F%3E%3Cpath%20fill%3D%27%2326343b%27%20d%3D%27M90%20190h220l-34%2046H124zM196%2060h6v130h-6z%27%2F%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M206%2066l80%20110h-80z%27%2F%3E%3C%2Fsvg%3E\" ratio=\"4/3\" print radius=\"none\" />",
+          "imports": ["Picture"]
+        }
+      ],
+      "a11y": [
+        "label is the alternative text; without a picture the box is an image named by it. Say what the picture shows, not that it is a picture."
+      ]
+    },
+    {
       "name": "Table",
       "category": "display",
       "description": "A data table with sortable columns, a row selection and a sticky head; it scrolls sideways inside its own box.",
@@ -5526,6 +5584,92 @@
         "A table of day buttons: one day takes the Tab stop; arrows move a day or a week, Home and End go to the week's ends, Page Up and Page Down a month, Enter or Space chooses.",
         "Each day is named by its full date, with \", has items\" when marked; the chosen day is pressed (aria-pressed) and today aria-current=\"date\".",
         "The month and year are announced politely when they change."
+      ]
+    },
+    {
+      "name": "SlotGrid",
+      "category": "input",
+      "description": "The free places of one day, to pick an hour from: a row for each thing that can be booked (a sauna, a court, a room), the hours across, and in every hour one mark for each place, filled when it is free. Pressing an hour picks it. It can paint the day's light behind the hours and set words and the line of now on it. On a phone (up to 768 px) it turns and the hours go down. It draws no legend and no price: put those beside it. For meetings placed by their times take TimeGrid; for choosing a day take Calendar.",
+      "import": {
+        "from": "@kit",
+        "name": "SlotGrid"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the region for assistive technology, such as \"Free places today\"."
+        },
+        {
+          "name": "rows",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, note?: string, places: number }, one row each; `places` is how many marks each hour of that row has, in two lines. `note` stands under the label, such as \"8 places, 85 °C\"."
+        },
+        {
+          "name": "slots",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, row: the id of a row, at: 'HH:MM' (a full hour), left: places still free, name: string }. `name` is what assistive technology reads, such as \"20:00 in Lofoten, 8 places left\". An hour of a row with no slot is an empty cell, for an hour that has gone or is closed."
+        },
+        {
+          "name": "from",
+          "type": "number",
+          "required": true,
+          "description": "The first hour shown, such as 7."
+        },
+        {
+          "name": "to",
+          "type": "number",
+          "required": true,
+          "description": "The hour where the grid ends, such as 22; the last hour shown is the one before."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The id of the picked slot. The grid is controlled: keep it in your own state and set it in onChange."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the id of the slot that was pressed."
+        },
+        {
+          "name": "need",
+          "type": "number",
+          "default": 1,
+          "description": "How many places are wanted. A slot with fewer left cannot be pressed, and in the picked slot that many marks are the person's own."
+        },
+        {
+          "name": "grounds",
+          "type": "object",
+          "description": "Array of { from: 'HH:MM', to: 'HH:MM', tone: 'light' | 'dusk' | 'dark' }: the ground behind those hours, to show the light of the day. The marks of an hour take the pair of colours that reads on the ground under its middle. Without it the whole day is light."
+        },
+        {
+          "name": "flags",
+          "type": "object",
+          "description": "Array of { at: 'HH:MM', label: string, current?: boolean }: words on the ground from that time, such as \"Sunrise 09:18\". Each stands on the side of its time that has more room, so close flags do not cover each other; keep them short. The flag marked `current` is set in medium weight and draws the accent line of now through all rows."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A short day on two courts",
+          "code": "<SlotGrid label=\"Free courts today\" from={16} to={21} value=\"b18\" need={1} rows={[{ id: 'a', label: 'Court 1', note: '4 places', places: 4 }, { id: 'b', label: 'Court 2', note: '4 places', places: 4 }]} slots={[{ id: 'a16', row: 'a', at: '16:00', left: 0, name: '16:00 on Court 1, full' }, { id: 'a17', row: 'a', at: '17:00', left: 2, name: '17:00 on Court 1, 2 places left' }, { id: 'a18', row: 'a', at: '18:00', left: 4, name: '18:00 on Court 1, 4 places left' }, { id: 'a19', row: 'a', at: '19:00', left: 4, name: '19:00 on Court 1, 4 places left' }, { id: 'b17', row: 'b', at: '17:00', left: 1, name: '17:00 on Court 2, 1 place left' }, { id: 'b18', row: 'b', at: '18:00', left: 3, name: '18:00 on Court 2, 3 places left' }, { id: 'b19', row: 'b', at: '19:00', left: 4, name: '19:00 on Court 2, 4 places left' }]} style={{ blockSize: 240 }} />",
+          "imports": ["SlotGrid"]
+        },
+        {
+          "title": "Three rows by the light of the day, two places picked",
+          "code": "<SlotGrid label=\"Free places by sauna and hour\" from={7} to={22} need={2} value=\"lo20\" rows={[{ id: 'lo', label: 'Lofoten', note: '8 places', places: 8 }, { id: 'sk', label: 'Skute', note: '6 places', places: 6 }, { id: 'li', label: 'Liten', note: '4 places', places: 4 }]} grounds={[{ from: '07:00', to: '09:18', tone: 'dark' }, { from: '09:18', to: '15:12', tone: 'light' }, { from: '15:12', to: '16:05', tone: 'dusk' }, { from: '16:05', to: '22:00', tone: 'dark' }]} flags={[{ at: '09:18', label: 'Sunrise' }, { at: '13:40', label: 'Now 13:40', current: true }, { at: '16:05', label: 'Dark' }]} slots={[{ id: 'lo19', row: 'lo', at: '19:00', left: 2, name: '19:00 in Lofoten, 2 places left' }, { id: 'lo20', row: 'lo', at: '20:00', left: 8, name: '20:00 in Lofoten, 8 places left' }, { id: 'lo21', row: 'lo', at: '21:00', left: 8, name: '21:00 in Lofoten, 8 places left' }, { id: 'sk20', row: 'sk', at: '20:00', left: 6, name: '20:00 in Skute, 6 places left' }, { id: 'sk21', row: 'sk', at: '21:00', left: 5, name: '21:00 in Skute, 5 places left' }, { id: 'li20', row: 'li', at: '20:00', left: 4, name: '20:00 in Liten, 4 places left' }, { id: 'li21', row: 'li', at: '21:00', left: 1, name: '21:00 in Liten, 1 place left' }]} style={{ blockSize: 360 }} />",
+          "imports": ["SlotGrid"]
+        }
+      ],
+      "a11y": [
+        "label names the region. Every hour is a button named by its slot's name, so put the time, the row and the places left into it; it is pressed (aria-pressed) when picked and disabled when fewer than `need` places are left.",
+        "One Tab stop for the whole grid: the picked slot, else the first that can be pressed. Arrow keys move to the next slot that can be pressed and only focus it; Enter or Space picks. Home and End go to the first and last of the row. On a phone the grid is turned, and the keys follow what is seen: Down is the next hour.",
+        "The marks, the grounds and the line of now are hidden from assistive technology; the flags are plain text.",
+        "The picked slot has an accent ring and a soft fill, and aria-pressed; it does not rest on the colour of the marks."
       ]
     },
     {

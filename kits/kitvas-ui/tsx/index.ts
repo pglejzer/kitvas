@@ -31,6 +31,7 @@ export { List, type ListProps } from './display/List/List.tsx';
 export { Marquee, type MarqueeProps } from './display/Marquee/Marquee.tsx';
 export { Message, type MessageProps } from './display/Message/Message.tsx';
 export { Meter, type MeterProps } from './display/Meter/Meter.tsx';
+export { Picture, type PictureProps } from './display/Picture/Picture.tsx';
 export { Pill, type PillProps } from './display/Pill/Pill.tsx';
 export { Price, type PriceProps } from './display/Price/Price.tsx';
 export { Reveal, type RevealProps } from './display/Reveal/Reveal.tsx';
@@ -61,6 +62,14 @@ export {
 } from './input/SegmentedControl/SegmentedControl.tsx';
 export { Select, type SelectOption, type SelectProps } from './input/Select/Select.tsx';
 export { Slider, type SliderProps } from './input/Slider/Slider.tsx';
+export {
+  SlotGrid,
+  type SlotGridFlag,
+  type SlotGridGround,
+  type SlotGridProps,
+  type SlotGridRow,
+  type SlotGridSlot,
+} from './input/SlotGrid/SlotGrid.tsx';
 export { Stepper, type StepperProps } from './input/Stepper/Stepper.tsx';
 export { Switch, type SwitchProps } from './input/Switch/Switch.tsx';
 export { Textarea, type TextareaProps } from './input/Textarea/Textarea.tsx';

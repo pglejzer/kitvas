@@ -43,6 +43,7 @@
 @use "../tsx/overlay/Tooltip/tooltip";
 @use "../tsx/input/Combobox/combobox";
 @use "../tsx/input/Calendar/calendar";
+@use "../tsx/input/SlotGrid/slot-grid";
 @use "../tsx/navigation/Tabs/tabs";
 @use "../tsx/navigation/Nav/nav";
 @use "../tsx/navigation/NavDrawer/nav-drawer";
@@ -69,6 +70,7 @@
 @use "../tsx/display/Dot/dot";
 @use "../tsx/display/Swatch/swatch";
 @use "../tsx/display/Avatar/avatar";
+@use "../tsx/display/Picture/picture";
 @use "../tsx/display/Table/table";
 @use "../tsx/display/Timeline/timeline";
 @use "../tsx/display/Message/message";

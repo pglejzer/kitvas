@@ -1,0 +1,382 @@
+@use "../../../scss/core/mixins";
+
+// The free places of a day: a row for each thing that can be booked, the hours across, one mark
+// for each place in every hour. Everything stands in one grid, by `--_row` and `--_h` (the index of
+// its row and of its hour) and `--_pos` (per cent along the day); up to 768 px the media rule at
+// the end maps the same variables to the other axis, so the hours go down and the rows are columns.
+// The height comes from the page through `block-size`.
+.kit-slots {
+  --_who: calc(var(--kit-space-96) + var(--kit-space-24));
+  --_flag-h: var(--kit-space-32);
+  --_axis-h: var(--kit-space-24);
+  --_row-min: var(--kit-space-48);
+
+  display: grid;
+  grid-template-columns: var(--_who) repeat(var(--_hours), minmax(0, 1fr));
+  grid-template-rows: var(--_flag-h) repeat(var(--_rows), minmax(var(--_row-min), 1fr)) var(
+      --_axis-h
+    );
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-block-size: calc(var(--_flag-h) + var(--_axis-h) + max(var(--_rows), 3) * var(--_row-min));
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+
+  // The light of the day, night the darkest ground in every theme, and what reads on dusk and night.
+  // A light theme takes both from the inverse set, which is light in a dark theme, so a dark theme
+  // takes them from its own colours.
+  --_day: var(--kit-color-raised-strong);
+  --_dusk: var(--kit-inverse-pressed);
+  --_night: var(--kit-inverse-canvas);
+  --_night-ink: var(--kit-inverse-ink);
+  --_night-ink-mid: var(--kit-inverse-ink-mid);
+  --_night-accent: var(--kit-inverse-accent);
+  --_night-accent-soft: var(--kit-inverse-accent-soft);
+  --_night-hair: var(--kit-inverse-line);
+
+  &:where([data-opt-theme^="dark"] *) {
+    --_day: var(--kit-color-pressed);
+    --_dusk: var(--kit-color-raised);
+    --_night: var(--kit-color-canvas);
+    --_night-ink: var(--kit-color-ink);
+    --_night-ink-mid: var(--kit-color-ink-mid);
+    --_night-accent: var(--kit-color-accent);
+    --_night-accent-soft: var(--kit-color-accent-soft);
+    // `line` is too faint on `raised`.
+    --_night-hair: color-mix(in srgb, var(--kit-color-ink) 16%, transparent);
+  }
+
+  // The grounds. The edge is drawn over them, so the dark one is told from the page in both themes.
+  &__ground,
+  &__now {
+    position: relative;
+    grid-column: 2 / -1;
+    grid-row: 1 / calc(var(--_rows) + 2);
+  }
+
+  &__ground {
+    overflow: hidden;
+    border-radius: var(--kit-radius-sm);
+    background: var(--_day);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--kit-color-line);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+  }
+
+  &__sky {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--_at) * 1%);
+    inline-size: calc(var(--_len) * 1%);
+
+    &--light {
+      background: var(--_day);
+    }
+
+    &--dusk {
+      background: var(--_dusk);
+    }
+
+    &--dark {
+      background: var(--_night);
+    }
+  }
+
+  &__name {
+    position: relative;
+    grid-column: 1;
+    grid-row: calc(var(--_row) + 2);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--kit-space-2);
+    min-inline-size: 0;
+    padding-inline-end: var(--kit-space-16);
+  }
+
+  &__label {
+    font-size: var(--kit-font-size-lg);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__note {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  // A cell is the container of its marks: their size comes from the width of the hour. Its locals
+  // are the pairs that read on the ground under the middle of the hour.
+  &__cell {
+    --_free: var(--kit-color-accent);
+    --_taken: var(--kit-color-ink-mid);
+    --_yours: var(--kit-color-ink);
+    --_hair: var(--kit-color-line);
+    --_ring: var(--kit-color-ink-mid);
+    --_hover: color-mix(in srgb, var(--kit-color-ink) 10%, transparent);
+    --_press: color-mix(in srgb, var(--kit-color-ink) 18%, transparent);
+    --_pick: var(--kit-color-accent);
+    --_pick-soft: var(--kit-color-accent-soft);
+
+    position: relative;
+    grid-column: calc(var(--_h) + 2);
+    grid-row: calc(var(--_row) + 2);
+    display: grid;
+    min-inline-size: 0;
+    container-type: inline-size;
+    border-inline-start: 1px solid var(--_hair);
+
+    &--dusk,
+    &--dark {
+      --_free: var(--_night-accent);
+      --_taken: var(--_night-ink-mid);
+      --_yours: var(--_night-ink);
+      --_hair: var(--_night-hair);
+      --_ring: var(--_night-ink-mid);
+      --_hover: color-mix(in srgb, var(--_night-ink) 14%, transparent);
+      --_press: color-mix(in srgb, var(--_night-ink) 24%, transparent);
+      --_pick: var(--_night-accent);
+      --_pick-soft: var(--_night-accent-soft);
+    }
+
+    &--first {
+      border-inline-start: 0;
+    }
+  }
+
+  &__slot {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    padding: 0;
+    border: var(--kit-space-2) solid transparent;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition:
+        background-color var(--kit-motion-fast) var(--_ease-out),
+        border-color var(--kit-motion-fast) var(--_ease-out);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--_ring);
+      background: var(--_hover);
+    }
+
+    &:active:not(:disabled) {
+      background: var(--_press);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+
+    &:disabled {
+      @include mixins.disabled;
+    }
+
+    &--picked,
+    &--picked:hover:not(:disabled),
+    &--picked:active:not(:disabled) {
+      border-color: var(--_pick);
+      background: var(--_pick-soft);
+    }
+
+    // Under the pointer the picked slot takes one more step of fill and keeps its ring.
+    &--picked:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--_pick) 22%, var(--_pick-soft));
+    }
+  }
+
+  &__marks {
+    display: grid;
+    grid-template-columns: repeat(var(--_row-cols), auto);
+    gap: var(--kit-space-4);
+  }
+
+  // One mark size for all rows: the widest row (`--_cols` marks across, with their gaps) stands in
+  // its hour with eight px of air on each side.
+  &__mark {
+    box-sizing: border-box;
+    display: block;
+    inline-size: clamp(
+      var(--kit-space-6),
+      calc(
+        (100cqi - var(--kit-space-8) * 2 - var(--kit-space-4) * (var(--_cols) - 1)) / var(--_cols)
+      ),
+      var(--kit-space-16)
+    );
+    aspect-ratio: 1;
+    border: var(--kit-space-2) solid var(--_free);
+    border-radius: var(--kit-radius-full);
+
+    &--free {
+      background: var(--_free);
+    }
+
+    &--taken {
+      border-color: var(--_taken);
+    }
+
+    &--yours {
+      border-color: var(--_yours);
+      background: var(--_yours);
+    }
+  }
+
+  // The line of now, over all rows.
+  &__now {
+    pointer-events: none;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(var(--_pos) * 1%);
+      border-inline-start: var(--kit-space-2) solid var(--kit-color-accent);
+    }
+  }
+
+  // Words on the ground at a time: each stands on the side of its time with more room.
+  &__flags {
+    position: relative;
+    grid-column: 2 / -1;
+    grid-row: 1;
+  }
+
+  &__flag {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--_pos) * 1%);
+    display: flex;
+    align-items: center;
+    padding-inline: var(--kit-space-6);
+    color: var(--kit-color-ink);
+    font-size: var(--kit-font-size-sm);
+    line-height: var(--kit-line-height-tight);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    &--dusk,
+    &--dark {
+      color: var(--_night-ink);
+    }
+
+    &--before {
+      inset-inline-start: auto;
+      inset-inline-end: calc((100 - var(--_pos)) * 1%);
+    }
+
+    &--current {
+      font-weight: var(--kit-font-weight-medium);
+    }
+  }
+
+  &__hour {
+    position: relative;
+    grid-column: calc(var(--_h) + 2);
+    grid-row: calc(var(--_rows) + 2);
+    min-inline-size: 0;
+    overflow: hidden;
+    padding: var(--kit-space-4) 0 0 var(--kit-space-2);
+    border-inline-start: 1px solid var(--kit-color-line);
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+}
+
+// Turned: the hours go down, a row of the grid is a column with its label on top, and the words
+// stand in a column at the right. A row is at least 44 px tall.
+@media (max-width: 768px) {
+  .kit-slots {
+    --_axis-w: var(--kit-space-48);
+    --_flag-w: var(--kit-space-64);
+
+    grid-template-columns: var(--_axis-w) repeat(var(--_rows), minmax(0, 1fr)) var(--_flag-w);
+    grid-template-rows: auto repeat(var(--_hours), minmax(var(--kit-size-control-lg), 1fr));
+    block-size: auto;
+    min-block-size: 0;
+
+    &__ground,
+    &__now {
+      grid-column: 2 / calc(var(--_rows) + 2);
+      grid-row: 2 / -1;
+    }
+
+    &__sky {
+      inset-block: auto;
+      inset-block-start: calc(var(--_at) * 1%);
+      inset-inline: 0;
+      inline-size: auto;
+      block-size: calc(var(--_len) * 1%);
+    }
+
+    &__name {
+      grid-column: calc(var(--_row) + 2);
+      grid-row: 1;
+      justify-content: flex-end;
+      padding: 0 var(--kit-space-4) var(--kit-space-8) 0;
+    }
+
+    &__cell {
+      grid-column: calc(var(--_row) + 2);
+      grid-row: calc(var(--_h) + 2);
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--_hair);
+
+      &--first {
+        border-block-start: 0;
+      }
+    }
+
+    &__now::before {
+      inset-block: auto;
+      inset-block-start: calc(var(--_pos) * 1%);
+      inset-inline: 0;
+      border-inline-start: 0;
+      border-block-start: var(--kit-space-2) solid var(--kit-color-accent);
+    }
+
+    &__flags {
+      grid-column: calc(var(--_rows) + 2);
+      grid-row: 2 / -1;
+    }
+
+    // The words stand beside the ground, on the page.
+    &__flag {
+      inset-block: auto;
+      inset-block-start: calc(var(--_pos) * 1%);
+      inset-inline: 0;
+      color: var(--kit-color-ink);
+      white-space: normal;
+    }
+
+    // Ending at its time, upwards, so two close words do not cover each other.
+    &__flag--before {
+      inset-block-start: auto;
+      inset-block-end: calc((100 - var(--_pos)) * 1%);
+    }
+
+    &__hour {
+      grid-column: 1;
+      grid-row: calc(var(--_h) + 2);
+      padding: var(--kit-space-4) 0 0;
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--kit-color-line);
+    }
+  }
+}
