@@ -117,7 +117,9 @@ export function parseLayout(text: string): Layout {
     if ((field[1] ?? '').toLowerCase() === 'purpose') {
       current.purpose = value;
     } else {
+      // A name may stand in a backtick span.
       current.components = value
+        .replaceAll('`', '')
         .split(',')
         .map((name) => name.trim())
         .filter(Boolean);
