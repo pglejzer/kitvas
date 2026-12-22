@@ -95,7 +95,7 @@ test('the left side has the search, the tokens and the components under their ti
   assert.ok(components < input && input < icons);
   assert.ok(
     side.includes(
-      '<a class="kit-link" href="?view=kit-cat-input" data-view-link="kit-cat-input" aria-current="true"><span class="k-clip">Input</span><span class="k-meta">16</span></a>',
+      '<a class="kit-link" href="?view=kit-cat-input" data-view-link="kit-cat-input" aria-current="true"><span class="k-clip">Input</span><span class="k-meta">25</span></a>',
     ),
   );
   assert.equal(side.split('aria-current="true"').length - 1, 1, 'one part is the current one');

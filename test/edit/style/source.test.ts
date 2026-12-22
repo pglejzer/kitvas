@@ -420,6 +420,7 @@ test('tokenGroupsOf groups tokens by their path without the last part', () => {
     '24',
     '32',
     '4',
+    '40',
     '48',
     '6',
     '64',

@@ -71,7 +71,7 @@ test('the other values are every value but the default, in the options order', (
 test('a version without options makes the visits it always made', async () => {
   const fake = fakeBrowser();
   const result = await browserChecks(fake.browser, input(), NO_RULES);
-  assert.equal(fake.visits.length, 6);
+  assert.equal(fake.visits.length, 8);
   assert.ok(fake.visits.every((visit) => Object.keys(visit.options).length === 0));
   assert.deepEqual(result.optionShots, []);
 });
@@ -106,8 +106,8 @@ test('two options of two values add the four single visits, then the pair, at bo
   const options: DraftOption[] = [two, THEME];
   const fake = fakeBrowser();
   const result = await browserChecks(fake.browser, input({ options }), NO_RULES);
-  const added = fake.visits.slice(6);
-  assert.equal(fake.visits.length, 6 + 6);
+  const added = fake.visits.slice(8);
+  assert.equal(fake.visits.length, 8 + 6);
   assert.deepEqual(
     added.map((visit) => [visit.state, visit.width, visit.options, visit.passes.length > 0]),
     [
@@ -136,7 +136,7 @@ test('two options of two values add the four single visits, then the pair, at bo
   );
   assert.equal(result.optionShots[0]?.base, 'build/shots/filled-390.png');
   // The shots of the states stay the states'.
-  assert.equal(result.shots.length, 4);
+  assert.equal(result.shots.length, 6);
 });
 
 test('a finding seen only with columns=2 carries that option; one seen by default carries none', async () => {
