@@ -78,9 +78,13 @@ The page and a frame talk only by messages, each frame on a channel of its own. 
 
 Moving a thing on the board writes only `board/things.json`, so it builds nothing.
 
-### Claude listening in the editor
+### A message from the editor
 
-The editor needs no model. When you ask Claude from it (the ask bar, Improve, a note for Claude, the reasons of a section), the studio keeps the request in `requests.json` and shows that it waits. A Claude Code session started with `/kitvas:edit <draft>` waits for requests with `kitvas inbox`, in the background, and reads each one with `kitvas request show`. It answers with one to three variants (`kitvas request answer`), which the studio previews and checks before you apply one, or it changes the draft's files itself and says so with `kitvas request done`. The watcher sees those files as it sees any change, and the studio builds and shows them. Without a listening session, requests wait on disk until one starts.
+The editor needs no model, and kitvas calls no model API. In Claude Code, kitvas's hooks module (`hooks/`) asks every studio that runs on your computer for the next message, whatever folder the session is open in, and hands it to an agent of its own. That agent has only kitvas's four tools: read the kit, change, variants and cannot. Your chat is not used.
+
+The studio applies the change as an edit of the draft, keeps its inverse, builds it and shows it. The page then measures it and tells the tool what it found. While nobody listens, the editor sends no message; a request for the reasons of a section waits in `requests.json`.
+
+Other tools and the reasons of a section go through `/kitvas:edit <draft>`, with `kitvas inbox` and `kitvas request`.
 
 ### Checks
 

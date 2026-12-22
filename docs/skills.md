@@ -10,7 +10,7 @@ A skill is what you type in Claude Code, for example `/kitvas:compose a pricing 
 | [`/kitvas:craft`](#kitvascraft) | Sketch one component, icon or logo: three ideas, you pick one. |
 | [`/kitvas:learn`](#kitvaslearn) | Teach kitvas a design system or an app's look (a kit). |
 | [`/kitvas:kit`](#kitvaskit) | Ask what a kit has: components, tokens, icons. |
-| [`/kitvas:edit`](#kitvasedit) | Start the listening session, so the studio's ask bar, Improve and notes get answers. |
+| [`/kitvas:edit`](#kitvasedit) | Open a draft in the editor and answer the reasons of a section. |
 | [`/kitvas:handoff figma`](#kitvashandoff-figma) | Send a draft to Figma as editable layers. |
 | [`/kitvas:handoff code`](#kitvashandoff-code) | Write a draft into your project, or a new one, in its own technology. |
 
@@ -20,7 +20,7 @@ Which one to use:
 - A page that exists and looks bad: rework.
 - One piece, such as a button, an icon or a logo: craft.
 - Your design system is not known to kitvas yet: learn.
-- Small changes by hand, or by asking Claude from the studio: [the editor](editor.md) with edit running.
+- Small changes by hand, or by asking Claude from the studio: [the editor](editor.md), while Claude Code is open.
 - The result leaves kitvas: handoff.
 
 Every skill talks to you in your language. The files it writes, such as briefs and notes, are in English. Every skill reads the project's decisions first, see [the project's decisions](#the-projects-decisions).
@@ -347,29 +347,12 @@ Ask about a kit in plain words: which kits exist, which components, tokens or ic
 /kitvas:edit pricing
 ```
 
-Run this once and leave it. It opens the studio for the draft (the link works once), reads the decisions and the kit, and starts listening in the background. Your chat stays free. After 10 minutes of nothing it listens again, with no error. The studio side, the ask bar, Improve and notes, is in [ask-claude.md](ask-claude.md).
+It opens the draft in the editor (the link works once) and listens in the background, so your chat stays free. In a current Claude Code, messages from the editor need no command. The skill is for:
 
-Without it running, the studio's requests wait on disk for the next time.
+- the reasons of a section;
+- the messages in an older Claude Code, or in another AI tool (experimental).
 
-What it answers:
-
-| Request | What it does |
-| --- | --- |
-| A sentence about elements | Offers one to three variants. |
-| Improve, no sentence | One to three variants, by the kit and the manual guidelines. |
-| An edit the editor refused | Changes the code, then marks the request done. |
-| A note for Claude | Changes the code and marks it done. |
-| Why | Writes the reasons for a component to its `why` file, then marks it done. |
-
-Rules it keeps:
-
-- Locked elements are never changed, in a variant or in the code.
-- A variant has a label of at most 60 characters and at most 40 changes. A change sets a style (from the kit's tokens, or a raw value that shows as off the kit), a prop the kit lists, an element's one text, or a utility class in a Tailwind draft. Style changes apply in the width, state and option value of the request.
-- The studio previews each variant, runs its checks and applies it as one undoable step.
-- A request that needs a new option or shared value is refused with the reason "add an option <name> with <values>": do it through `/kitvas:compose` as a new version.
-- A request you dropped, or that waited too long, is skipped.
-
-It stops when you say so, or when the studio stops. A line says what was answered.
+It stops when you say so, or when the studio stops. A line says what was answered. Asking from the editor is in [ask-claude.md](ask-claude.md).
 
 ## /kitvas:handoff figma
 

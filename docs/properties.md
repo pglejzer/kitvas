@@ -27,7 +27,7 @@ The row under the header decides where a change is written.
 | --- | --- |
 | Edits apply to | "All widths" or "{width} and up". The card you last clicked in sets it: the largest kit breakpoint at or below that card's width. A thing on the board edits every width. Click an element in a wider card to edit from that width up. |
 | State bar | Default, Hover, Focus, Active. It forces the state on the selected elements in every card and sends your edits to it. It is only a preview and ends with another selection or when you leave Edit. Written as `&:hover`, `&:focus-visible`, `&:active`, or a `hover:` utility in a Tailwind draft. |
-| Option target | "All options", or "Only {Option}: {Value}" for each shown value that is not its option's default. It is off, with the hint "Switch an option in the Options row to edit one value alone.", when every value is a default. See [Options and themes](studio.md#options-and-themes). |
+| Option target | "All options", or "Only {Option}: {Value}" for each shown value that is not its option's default. It is off, with the hint "Switch an option in the Options menu to edit one value alone.", when every value is a default. See [Options and themes](studio.md#options-and-themes). |
 | List scope | "All {count} items" or "This item" (and "Item n"). With no copy chosen it says "Click one item on the canvas first." |
 
 ## Where a row's value comes from
@@ -247,4 +247,4 @@ Some changes are refused with Ask Claude, which sends the element, the change yo
 
 If another writer changed a locked element, the editor says "Another writer changed this locked element since it was locked." with the buttons Restore and Unlock. Restore puts the locked source back. Unlock keeps the change. If the element is gone: "The locked element is not there any more." The buttons "Lock again" (select the element first; it must not be locked yet) and "Forget" are offered. After a change by another writer, "{count} locked elements were not found after another writer's change."
 
-If locks or hidden elements could not be saved: "Locks and hidden elements were not saved. They are saved with the next change." Ask Claude from a lock says "Sent to Claude. See the Claude tab." or "The request to Claude was not sent."
+If locks or hidden elements could not be saved: "Locks and hidden elements were not saved. They are saved with the next change." Ask Claude from a lock shows a toast that starts "Sent to Claude.", and the answer shows in the Chat tab; if it was not sent, "The request to Claude was not sent."

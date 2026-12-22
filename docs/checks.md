@@ -300,7 +300,7 @@ The foot has two buttons: **Use <token>** when a kit colour is near (then **Ask 
 
 - **Show on canvas** selects the element, scrolls to it and flashes it. For a finding seen with option values, it first sets those options.
 - **Use <token>** appears in Edit on the latest version, when the finding has an element and a kit colour is near. It sets the colour to the token as one undo step. If it cannot, it says "Could not read the element. Try again." or "The studio cannot find where this colour is written. Ask Claude."
-- **Ask Claude** sends a request about the element and says "Sent to Claude. The answer shows in the Claude tab." The button is off for that finding afterwards. See [ask-claude.md](ask-claude.md).
+- **Ask Claude** sends a message about the element. The toast starts "Sent to Claude." and the answer shows in the Chat tab. The button is off for that finding afterwards. See [ask-claude.md](ask-claude.md).
 
 ### Dismiss a finding
 

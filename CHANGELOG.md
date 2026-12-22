@@ -10,10 +10,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **React components with no agent:** kitvas now writes the components of a React design system by itself, and tries each one in a browser. An agent is needed only for the colours, sizes, themes and icons.
 - **Sketches before the whole page:** For a new screen you first see two or three quick directions in your own design system. The page is made only after you pick one.
-- **Themes your design system does not have:** Design a dark, high contrast or brand theme as a proposal of your project.
+- **Say it on the page:** Select something in the editor and write what to change. Claude changes it while you watch, and you keep it, undo it or say what to fix. A bigger change can be shared out among several agents at once.
 
 ### Added
 
+- **Editor, talk to Claude:** Select an element or a section and write what you want: another colour, an icon, a picture behind it, other words. The part Claude works on is marked on the page, the editor holds still until it is done or you stop it, and the change shows as soon as it is made.
+  - **Keep, undo or go on:** One press keeps the change or takes it back, and your next message can correct it. Ask for three looks and pick the one you like. Clear the chat when you want to start fresh.
+  - **Nothing to start:** Claude Code only has to be open, in any folder. The work runs beside your main chat, within your Claude plan, and you need no API key.
+  - **The model is yours to pick:** Choose from Haiku to Fable, and how hard it thinks. It starts at Sonnet with medium effort.
+  - **Other AI tools:** Codex, Cursor and Gemini can answer the editor too, once you start them for it. This is experimental.
+  - **Several agents at once:** Turn on the switch and one message can change the whole page, with several agents each taking a part and a lead checking the result. You keep, undo or stop it all together. It uses more of your Claude plan, and it needs Claude Code.
+  - **See how they work:** While Claude works, and after, open the view under your message to see who does what, what changed, how long it took and each agent's share of the tokens. It works for one agent too, and it stays while the studio runs.
+- **Flows, an address for every screen:** Menus, breadcrumbs and rows of a list now open the right screen when you click through a flow, because each screen has its own address, such as "/orders". A new Screens list in the editor shows every address and the links that lead nowhere yet. When you hand the screens off, your project gets the same addresses.
 - **Compose, quick sketches:** Compose shows the directions in the studio, with your words and your design system's components, and you switch between them. Pick one, a mix or none. Forms, sign-in, checkout and settings go straight to the page, and so does a request that says not to ask.
 - **Compose, pages you like:** Show compose a page you like, as a link or a picture. It learns how that page is built, and never takes its words or pictures.
 - **Themes your design system lacks:** You see each old colour beside its new one, and what is hard to read in the new theme. The design system itself stays as it was. When you hand a page off, your project is told which colours change.
@@ -48,6 +56,11 @@ All notable changes to this project are documented here. The format follows [Kee
   - **Drafts by day:** Today's work comes first, then yesterday's and older. A card marks only what is wrong.
   - **Kits you can recognise:** A design system shows pictures of the pages made with it, and its own page opens straight on what it holds.
   - **Faster:** With 126 drafts the page took over 3 seconds to open, and now takes under one.
+- **The studio, the page of a draft:** Trying a page's choices and reusing what you already made take less hunting.
+  - **Options in one menu:** A theme, a number of columns and the like are picked in one menu on the canvas, where a row of buttons used to sit. Its button shows a dot when you are not looking at the default.
+  - **A wide screen:** You can look at the page at 1920 px, beside the phone, tablet and desktop widths. Pages side by side stay at those three.
+  - **Drafts at a glance:** The Drafts panel lists your drafts by the day they changed, each with a small picture of its page.
+  - **Sections you can see:** Insert shows the sections of your other drafts as pictures, grouped by draft, so you no longer choose one by its name. A section gets its picture when its draft is checked.
 - **Compose, less of the same page:** Before the layout, compose settles what leads the page and what a person will remember of it. A large figure or cards of different sizes stay when they carry that idea, where a rule used to remove them. Compose then looks at the finished page, and builds again what misses the idea.
 - **Critic, what is remembered:** The critic says first what it remembers of the page, also when that is nothing. When you showed pages you like, it says how close yours comes to them.
 - **Rework, closer to the original:** The agents that write the new page now see the original, where they used to get only its text. What people remember of it, such as its art, gets a place on the new page. A dark page starts dark when your design system has a dark theme.

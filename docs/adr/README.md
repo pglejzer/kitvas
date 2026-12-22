@@ -62,7 +62,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0053](0053-canvas-tools.md) | Canvas tools | 2026-11-23 | accepted, changed in part by ADR 0059 |
 | [0054](0054-editor-screen.md) | The editor screen | 2026-11-24 | accepted, changed in part by ADR 0105 |
 | [0055](0055-editor-widths-states-live.md) | The editor at every width and state, live checks, waivers, lists and uploads | 2026-11-24 | accepted, changed in part by ADR 0082 |
-| [0056](0056-editor-claude-notes-locks-time.md) | The editor with Claude: requests, variants, notes, locks, time, suggestions and reasons | 2026-11-24 | accepted |
+| [0056](0056-editor-claude-notes-locks-time.md) | The editor with Claude: requests, variants, notes, locks, time, suggestions and reasons | 2026-11-24 | accepted, changed in part by ADR 0173 |
 | [0057](0057-studio-theme.md) | The studio's own theme | 2026-11-24 | accepted, changed in part by ADR 0068 |
 | [0058](0058-live-swap.md) | A build is taken into the frame in place | 2026-11-24 | accepted, changed in part by ADR 0103 |
 | [0059](0059-pointer-gestures.md) | Pointer gestures in the frame | 2026-11-24 | accepted, changed in part by ADR 0066 |
@@ -155,7 +155,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0148](0148-state-contrast-follows-the-control-s-own-component.md) | State contrast follows the control's own component | 2026-12-08 | accepted |
 | [0149](0149-a-board-thing-stands-on-the-ground-it-stood-on.md) | A board thing stands on the ground it stood on | 2026-12-08 | accepted (owner decision) |
 | [0150](0150-an-element-is-carried-with-what-its-parent-gave-it.md) | An element is carried with what its parent gave it | 2026-12-09 | accepted (owner decision) |
-| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted (owner decision) |
+| [0151](0151-links-between-drafts-are-data-beside-the-drafts.md) | Links between drafts are data beside the drafts | 2026-12-09 | accepted, changed in part by ADR 0174 |
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
@@ -170,9 +170,12 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0163](0163-a-rework-sees-its-original-and-is-judged-against-it.md) | A rework sees its original, keeps its pictures with a yes, and is judged against it | 2026-12-21 | accepted |
 | [0164](0164-a-project-may-propose-a-theme-its-design-system-lacks.md) | A project may propose a theme its design system lacks, as a list of colour swaps | 2026-12-21 | accepted |
 | [0165](0165-learning-a-react-system-runs-the-compiler-first.md) | Learning a React design system runs the component compiler first, and an agent fills only what it leaves | 2026-12-21 | accepted |
-| [0166](0166-a-screen-starts-from-an-idea-and-a-quick-sketch.md) | A screen starts from an Idea and a quick sketch of directions, before the layout | 2026-12-21 | accepted |
+| [0166](0166-a-screen-starts-from-an-idea-and-a-quick-sketch.md) | A screen starts from an Idea and a quick sketch of directions, before the layout | 2026-12-21 | accepted, changed in part by ADR 0172 |
 | [0167](0167-the-kits-light-page-has-a-ground-of-its-own.md) | The built-in kit's light page has a ground of its own, with lined panels | 2026-12-21 | accepted |
 | [0168](0168-the-kit-carries-the-moves-of-a-bold-page.md) | The built-in kit carries the moves of a bold page, and a draft holds both themes | 2026-12-21 | accepted |
 | [0169](0169-a-wide-screen-in-every-check-and-two-page-widths.md) | A wide screen in every check, and two page widths | 2026-12-21 | accepted |
 | [0170](0170-the-letters-of-a-word-mark-may-be-set-in-a-typeface.md) | The letters of a word mark may be set in a typeface | 2026-12-22 | accepted |
 | [0171](0171-filters-of-drafts-and-kits-on-the-side.md) | The filters of drafts and kits stand on the side | 2026-12-22 | accepted |
+| [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted |
+| [0173](0173-a-talk-with-the-ai-in-the-editor.md) | A talk with the AI in the editor, through the session the person has open | 2026-12-22 | accepted (owner decision) |
+| [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |

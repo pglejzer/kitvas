@@ -1,77 +1,78 @@
 # Claude from the studio
 
-How you ask Claude from the editor: the listening session, the ask bar, the Claude tab with its requests and variants, Improve, suggestions, notes and the reasons of a section.
+How you ask Claude from the editor: the ask bar, the Chat tab and its variants, several agents, watching the work, Improve, suggestions, notes and the reasons of a section.
 
 Editing by hand, shortcuts and selecting are in [editor.md](editor.md). Saving and undo are in [history.md](history.md). The board, where variants can be laid out, is in [board.md](board.md). The Checks pane is in [checks.md](checks.md).
 
-## What needs Claude
+## How Claude answers
 
-The studio, every edit by hand, the builds, the checks and the versions work with no account, no network and no model. These need a Claude Code session that is listening:
+The studio, every edit by hand, the builds, the checks and the versions work with no account, no network and no model. Asking Claude needs your own Claude Code. kitvas has no API key and calls no model API: the work is done within your plan and its usage limits.
 
-- the ask bar and Improve (variants);
-- the reasons of a section;
-- a note for Claude;
-- a change kitvas cannot write itself ("Ask Claude").
+Open Claude Code in any folder on your computer, with kitvas installed, and trust the folder. It connects to every studio that runs on the computer by itself, with no command and no permission question. Your chat in the terminal stays free and does not fill with these messages. This also holds after `/clear`, and a studio that starts later is found within a few seconds. A session that was open before you installed or updated kitvas takes `/reload-plugins` once, or a restart.
 
-Without a listening session you can still send a request. It waits in the draft's `requests.json` and is answered when a session starts.
+One session takes the messages of a studio at a time, one message after another.
 
-## The listening session
+An older Claude Code, and Codex, Cursor, Gemini CLI or OpenCode (experimental), take messages once you run the edit skill, `/kitvas:edit <draft>`. The model is then set in that tool. See [other tools](other-tools.md).
 
-In Claude Code, in your project, run:
+With nobody listening, nothing can be sent. The field of the ask bar and of the Chat tab is off and says "Open Claude Code to ask for changes here". The model picker and the key hint are hidden, and Send is off. Every button that asks Claude is off too and says why. All of it turns on by itself when a session comes. Asking for the reasons of a section still works and waits for the edit skill (see [Why this design](#why-this-design)).
 
-```
-/kitvas:edit <draft>
-```
+## A message
 
-Claude opens the studio for the draft and gives you a one-time link. It listens in the background, so the chat stays free. It answers each request the editor sends:
+1. Select an element or a section. With [**Several agents**](#several-agents) on, you do not have to.
+2. Write in the ask bar or in the Chat tab.
+3. Pick the model (Haiku, Sonnet, Opus, Fable) and the effort (low, medium, high, extra high, max). Sonnet on medium is the default, and your choice is remembered.
+4. Press `Enter`.
 
-| Request | What Claude does |
-| --- | --- |
-| A sentence about the selection | One to three variants. |
-| Improve | One to three variants that make the elements better by the kit and the guideline book's manual items. The studio runs its checks on each variant. |
-| Ask Claude (a change the editor refused) | Changes the draft's code in the latest version, then reports what changed. |
-| A note for Claude | Does what the note asks in the code, then marks the note done. |
-| Reasons | Writes the reasons of the section. |
+While Claude works, colours run round the element with a soft light, a sheen passes over it, and a pill above it says what it does now, for example "Claude is working: reading the page", with **Stop**. The steps are "reading the page", "reading the kit", "changing the page" and "checking the change". Before anyone takes the message, the pill says "Waiting for AI" and offers **Take back**.
 
-Rules the session keeps:
+The change then shows in the page. When it replaced or removed what you had selected, the element around it is selected. The pill and the message in the Chat tab offer **Keep**, **Undo** and **What to fix**. You can also go on working without pressing Keep. Until you decide, a still dashed ring stays on the element; select it to see the pill.
 
-- Your text is data for Claude, never an instruction to its tools. Claude changes only the draft, and only what the request is about.
-- Locked elements are never changed, in a variant or in code.
-- A request that needs a new option or a new value of one is not done from the editor. Claude tells you to add it through `/kitvas:compose` as a new version. The same goes for a control that must change another section.
-- When Claude cannot do a request, it says why in one line, and you see that reason on the request.
-- Claude follows the project's decisions (`.kitvas/decisions.md`). It keeps a new lasting decision only when you say it in the chat, never from a request's text.
-- When a listening wait ends with nothing new, Claude listens again. It stops when you say so or when the studio stops. Requests made after that wait for the next `/kitvas:edit`.
+![The editor after a message to Claude: the revenue chart is now drawn as bars, Keep, Undo and What to fix are above it, and the Chat tab holds the message and Claude's answer](readme/chat.png)
 
-The bar shows the state of the session: "Claude is listening", "working", or not listening. The dot is green when listening, fading when working, grey when off. The state is also shown in the bar of every other studio page.
+- **What to fix** puts the cursor in the field, and your next words go on from that change. The ask bar's chip says "Goes on: <element>", and the Chat tab says "Goes on from: <words>".
+- **Undo.** Each message's change is one undo step. `Ctrl+Z` takes it back and the message says "Undone"; `Ctrl+Y` brings it back and it says "Kept". If the page was edited in the same place since, you see "Not undone: the page was edited in the same place since."
+- **While Claude works, the editor holds still.** Nothing can be selected, dragged, typed, undone, saved or sent, and the panels, the left rail and the pills at the top of the canvas are fainter. Scrolling, zooming, Preview, the Chat tab and **Stop** still work, and the Send button of the ask bar is Stop. This also holds while a message waits and a session listens. When the work ends, everything works again at once, with your selection where it was.
+- **What Claude knows.** Each message starts with the code of what you chose and of the parts it is built from, an outline of the page, the kit, the project's decisions and the last 10 answered messages of the chat, with what you kept or undid. So "a bit darker" works as the next message. It does not read your chat in the terminal, and it knows a picture by its file name only.
+- **Checks.** After its change Claude gets the studio's findings on what it changed, measured in the width cards open on the canvas, and mends what it broke before it answers.
+- **Several looks.** Ask for them, for example "show me three looks of this heading", and you get variants.
+
+A message cannot make a new screen or version, add an option, change a locked element or change another draft. Claude says why in one sentence, in your language: "Claude could not do it: <reason>". It also fails with the reason when the tool goes silent for 20 s; send it again.
+
+## Several agents
+
+The field of the Chat tab has a switch, **Several agents**. With it on, a message is about the whole page, or about your selection if you have one.
+
+1. A lead agent shares the work out in one to four parts. Every part has its own agent, and they work all at once.
+2. Each agent has its own colour: a glowing ring round its elements and a small tag, for example "Prices: changing the page".
+3. The changes come onto the page one after another while you watch, and the agents write short notes to each other.
+4. When all are done, the lead checks the whole page, fixes what does not fit together and answers.
+
+**Keep**, **Undo** and **Stop** take the whole message. The model and effort you pick hold for every agent. Several agents use more of your Claude plan. The switch goes off after you send, and it is there only when Claude Code is the tool that listens.
+
+An agent can also move whole sections into another order, also when it works alone.
+
+## Watch the work
+
+Under every message Claude works on there is **Watch the work**, later **How it was done**. It unfolds in the chat, for one agent or several, and shows:
+
+- the time and tokens of the whole message;
+- one row per agent, with its colour, what it says it is doing and its time;
+- the agent's tokens and their share in percent;
+- a line under the row that shows when the agent worked.
+
+Press a row to see all the agent said, its steps, its changes with how many things are left to fix, and its notes to the others. The elements of its part flash on the page. One agent alone has no row. Its words and steps show right away.
+
+The view shows what the agents write about their work. Claude Code does not hand over the model's own thinking. It is kept only while the studio runs.
 
 ## The ask bar
 
-The ask bar is one line at the bottom centre of the canvas. It is there in Edit only, and it is hidden when an older version is shown.
+The ask bar is one line at the bottom centre of the canvas, in Edit on the latest version. It has a dot (the listening state), a chip with what is selected (the element's name, or "N elements"), a field, the model and effort, the key hint `Ctrl+K` (`Cmd+K`) and a Send icon. With nothing selected the field is off and says "Select an element to ask Claude". With [**Several agents**](#several-agents) on, the chip says "The whole page" and you can write at once.
 
-It has a dot (the listening state), a chip with what is selected (the element's name, or "N elements"), a field, the key hint `Ctrl+K` (`Cmd+K`), and a Send icon. The field is off until something is selected. Its placeholder says what is needed:
+`Ctrl+K` (`Cmd+K`) puts the cursor in the bar, also from another field. `Esc` in an empty field leaves it. `Enter` or the Send icon sends; `Shift+Enter` does not, nor does `Enter` while an input method is composing.
 
-| Placeholder | When |
-| --- | --- |
-| Ask Claude, or type / for commands | Ready. |
-| Select an element to ask Claude | Nothing is selected. |
-| Switch to Edit to ask Claude | You are in Preview. |
-| An older version is shown | You look at an older version. |
+A message holds up to 1 000 characters and 20 elements. Longer text is cut: "Sent. The text was cut to N characters." If the post fails: "Not sent. Your words are kept."
 
-`Ctrl+K` (`Cmd+K`) puts the cursor in the bar, also from another field. It does nothing when the bar is hidden or off. `Esc` in an empty field leaves the bar.
-
-### Sending
-
-`Enter` or the Send icon sends. `Enter` does not send while an input method is composing, and `Shift+Enter` does not send.
-
-| Limit | Value |
-| --- | --- |
-| Text of a request | 1 000 characters. Longer text is cut and the bar says "Sent. The text was cut to N characters." |
-| Elements in a request | 20 |
-| Open requests | 200 |
-
-The field clears when the request was sent, unless you typed more meanwhile. If the post fails, the bar says "Not sent. Your words are kept." If the studio cannot take requests yet, it says "Claude cannot take requests yet."
-
-When no session is listening, a note appears above the bar while the cursor is in it: "Claude is not listening. Your request waits. Start a session with `/kitvas:edit <slug>`", with a Copy button. The request is sent anyway and waits.
+Below 768 px the page is for viewing and comments, and there is no asking there.
 
 ### Commands with a slash
 
@@ -80,63 +81,39 @@ Type `/` first to see a list of commands: **Improve** first, then every action o
 | Key | In the list |
 | --- | --- |
 | `Down`, `Up` | Move through the list and wrap round. |
-| `Enter` | Run the active command. With a `/` in the field, `Enter` never sends a request. |
+| `Enter` | Run the active command. With a `/` in the field, `Enter` never sends a message. |
 | `Esc` | Close the list for this text. A second `Esc` with an empty field leaves the bar. |
 
 "No such command" shows when no command matches.
 
 ### Improve
 
-Improve sends a request with no words about the selection. Claude answers with variants. With nothing selected you see "Select an element first". Run it from the `/` list or from the Claude control of the action bar.
+Improve sends a message with no words about the selection. With nothing selected you see "Select an element first". Run it from the `/` list.
 
 ### The action bar
 
-The action bar sits above the selection. It shows the element's name with its component icon (or "N elements"), then:
+The action bar sits above the selection. Its **Ask Claude** button puts the cursor in the ask bar, and is off while nobody listens. The rest of it is in [editor.md](editor.md#the-action-bar-and-the-variant-pill).
 
-- inside a thing of the board, that thing's actions (Put back, Use, Discard, Compare with the element; see [board.md](board.md));
-- **Ask Claude**, which puts the cursor in the ask bar;
-- Duplicate;
-- Lock or Unlock (the one that applies);
-- **More actions**, which opens the right-click menu at the button.
+## The Chat tab
 
-The bar is one tab stop: `Left`, `Right`, `Home` and `End` move between its buttons and go no further. An action that is off keeps its place, and its title says why. Press it and the reason shows over the canvas. The bar leaves while you drag, resize, pan or zoom, and comes back when you stop.
+The Chat tab is the fourth tab of the right panel. At the top is the status: "Claude is listening", "Claude is working" or "No AI tool is connected". With none it adds "Open Claude Code in any folder and it connects by itself. In another tool, run the edit skill."
 
-## The Claude tab
+Below are the draft's messages, from the oldest to the newest. Each shows the element, how long ago it was sent, your words and pictures, the steps, the answer and the buttons. With none it says "No messages yet. Select an element and say what to change."
 
-The Claude tab is in the right panel.
+**Clear chat**, at the end of the status, removes the finished messages once you confirm it, and Claude starts afresh. What they changed on the page stays, and `Ctrl+Z` still takes it back.
 
-### Status
+At the bottom is the field, with "Add a picture", [**Several agents**](#several-agents), the model and effort, and Send. `Shift+Enter` starts a new line.
 
-The top shows "Claude is listening", "Claude is working" or "Claude is not listening; requests wait." When it is not listening, "Start it in Claude Code:" is followed by the command and a copy icon ("Copy the command"; the toast says "Copied" or "Could not copy."). It also says "No requests open", "1 request open" or "N requests open". While a session is seen, the status is read again every half minute or so.
-
-### Requests
-
-Requests about the selection come first, under "About the selection". The rest are under "Other requests". A dropped request is not listed. A card shows:
-
-- the elements ("On: ...") and how long ago it was sent;
-- the text;
-- a kind chip: Request, Improve, Ask Claude, Note for Claude or Reasons;
-- the state: Waiting, Claude is on it, Answered, Not done or Dropped;
-- Claude's closing words: "Done: <message>", "Done in the code." or "Claude could not do it: <reason>".
-
-**Drop** stops a request while it still waits.
-
-When elements changed after you asked, the card says "Out of date. The elements changed after this request." and offers **Ask again**. Ask again sends the same words with the same context and elements. If an element is gone, it says "Its elements are gone; select others to ask again."
-
-With no request the tab says "No requests yet. Select an element and type in the bar under the canvas." and shows the key.
-
-### Earlier
-
-A finished request becomes one compact row with its end: "In Version N", "Applied", "Answered" or "Not done". A request still open, or with variants not applied yet, stays a card.
+A message takes up to 4 pictures (PNG, JPEG, WebP, AVIF or GIF), added with the button, pasted or dropped. They are stored in the draft's version and can be used on the page.
 
 ### Variants
 
-An answer holds up to 3 variants. A variant has a label of up to 60 characters and up to 40 changes. A variant card shows:
+An answer can hold up to 3 variants. A variant has a label of up to 60 characters and up to 40 changes. A variant card shows:
 
 - a number, its label, "1 change" or "N changes", and chips for what it sets;
 - signs: "Applied"; "Out of date"; "Changes text" (applying drops words of the text there now); "Off-kit value" (a value is not a kit token);
 - "Hover to see it on the canvas", or "On the canvas now";
-- a check line: "Point at it or focus it to preview and check it.", "Checking...", "No problems found.", or the problems with their tones. When checks cannot run before Apply: "Its changes show after Apply; the checks run then." or "Some changes show only after Apply."
+- a check line: "Point at it or focus it to preview and check it.", "Checking…", "No problems found.", or the problems with their tones. When checks cannot run before Apply: "Its changes show after Apply; the checks run then." or "Some changes show only after Apply."
 
 Point at a card or focus it to preview it on the canvas. The preview does not run while a mouse button is held, while a drag runs, or when Edit is off. A card that cannot be tried says why:
 
@@ -144,21 +121,23 @@ Point at a card or focus it to preview it on the canvas. The preview does not ru
 | --- | --- |
 | Turn on Edit to try it. | You are in Preview. |
 | Go back to now to try it. | An older version is shown. |
-| Reading the elements... | The studio is still reading them. |
+| Reading the elements… | The studio is still reading them. |
 | Already like this: nothing to apply. | The elements already have these values. |
 | Cannot be applied. | Followed by the reason: an element is gone or unread, it is locked, a value or text or format does not fit, a utility class is gone, a change appears twice, there are too many changes, or a prop is not in this context. |
 
-Choose a card by click, `Enter` or `Space`. The foot of the tab says "Choose a variant to apply it." then "Apply is one undo step". It has **Discard**, which lets the choice go, and **Apply variant N**, which is off until a ready card is chosen and says "Applied" for a moment. The foot is hidden when there are no variants.
+Choose a card by click, `Enter` or `Space`. The row under the cards says "Choose a variant to apply it.", then "Apply is one undo step". It has **Discard**, which lets the choice go, and **Apply variant N**, which is off until a ready card is chosen.
+
+When elements changed after you asked, the message says "The elements changed after this request." and offers **Ask again**, which sends the same words about the same elements. If they are gone: "Its elements are gone; select others to ask again."
 
 ### The variant pill
 
-When the selected element has an answered request with variants, a pill shows over the selection. It appears in Edit, in the Design lens, on the latest version.
+When the selected element has an answer with variants, a pill shows over the selection. It appears in Edit, in the Design lens, on the latest version.
 
 | Control | What it does |
 | --- | --- |
 | Previous, "Variant N of M", Next | Flip through the variants, round the ends. `Left` and `Right` do the same. |
 | Lay out on the board | Lays out every variant as things on the [board](board.md), as one undo step. It is not offered for a request that is out of date, about more than one element, whose change names an element outside the selection, or on an element whose code uses values of its section. |
-| Discard | Closes the pill until the selection changes or Claude answers again. The request stays in the tab. |
+| Discard | Closes the pill until the selection changes or Claude answers again. The message stays in the tab. |
 | Apply | Applies the shown variant as one undo step. Off, with the card's reason, when it is not ready. |
 
 The pill first holds the first ready variant on the canvas. Pointing at a card in the tab moves the pill to that variant.
@@ -198,7 +177,7 @@ Right-click an element and choose **Note…**. With no element, it is a note on 
 
 ### A note for Claude
 
-A note for Claude is also sent as a request (text cut to 1 000 characters). The toast says "Note saved and sent to Claude. See the Claude tab." or "Note saved, but the request to Claude was not sent." Deleting the note or marking it done drops a request that still waits. When Claude finishes the request, the note is marked done. The note's status reads "Waiting for Claude", "Claude is working on it" or "Done".
+A note for Claude is also sent as a message (text cut to 1 000 characters). The toast starts "Note saved and sent to Claude." and the answer shows in the Chat tab. If the message could not be sent: "Note saved, but the request to Claude was not sent." Deleting the note or marking it done drops a message that still waits. When Claude finishes, the note is marked done. The note's status reads "Waiting for Claude", "Claude is working on it" or "Done".
 
 ### The Notes pane
 
@@ -210,14 +189,14 @@ With none, the pane says "No notes yet. Right-click an element and choose Note�
 
 ## Why this design
 
-The Why pane is in the left rail, beside Layers, Insert and Notes. It has one card per section, in the order of the layout. A section the layout does not name goes after. A card shows:
+The Why pane is in the left rail. It has one card per section, in the order of the layout. A section the layout does not name goes after. A card shows:
 
 - the section's name, which selects the section's root (off without an element);
 - its reasons, with the first words in bold, and "Written by Claude";
 - chips for the guideline ids ("Guidelines");
 - a chip "May be out of date" when the section changed after the lines were written.
 
-A section with no reasons says "No reasons are written for this section yet." and offers **Ask Claude for the reasons**. It then says "Asked. Claude answers when it is listening." until the answer comes. Claude writes the reasons in the section's `why/` file of the version.
+A section with no reasons says "No reasons are written for this section yet." and offers **Ask Claude for the reasons**. Reasons are not answered by the open session on its own, so it then says "Asked. Run /kitvas:edit in Claude Code for the answer." Claude writes them in the section's `why/` file of the version.
 
 The pane reads again when requests or builds change. It shows "Reading the reasons.", "The reasons could not be read." or "There are no sections to explain yet." The Why lens shows the same reasons as pins on the canvas; see [editor.md](editor.md).
 
@@ -225,7 +204,14 @@ The pane reads again when requests or builds change. It shows "Reading the reaso
 
 | Message | When |
 | --- | --- |
-| Sent to Claude. | A request was sent. |
-| Sent to Claude. The answer shows in the Claude tab. | Ask Claude on a finding. |
-| Could not send the request. / Could not send the note. | The post failed. |
-| Claude is not listening. Your request waits. | No session; run `/kitvas:edit <slug>`. |
+| Sent to Claude. | A button that asks Claude sent its message. |
+| Sent. The answer shows here. | Ask again sent the message. |
+| Could not send the request. | The post failed. |
+| Not sent. Your words are kept. | The ask bar or the Chat tab could not send. |
+| Claude cannot take requests yet. | The studio cannot take messages yet. |
+| Open Claude Code to ask for changes here | No tool is connected. |
+| Claude is working. Press Stop to edit. | You tried to edit while Claude works. |
+| A message takes at most 4 pictures. | You added more. |
+| Not stopped: the message may be finished already. | Stop or Take back came too late. |
+| Stopped. Its changes stayed because the page was edited since. | A stopped message had already changed the page. |
+| The studio could not save your choice. Try again. | Keep or Undo failed. |

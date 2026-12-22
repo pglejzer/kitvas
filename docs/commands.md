@@ -244,20 +244,23 @@ No flags.
 
 ## flow
 
-A flow is a named click-through that starts at one screen of a draft. Flows live in `.kitvas/flows.json` (see [files.md](files.md)). A project holds at most 100.
+A flow is a named click-through that starts at one screen of a draft. Flows live in `.kitvas/flows.json` (see [files.md](files.md)). A project holds at most 100, and a flow at most 100 addresses.
 
 | Command | What it does |
 | --- | --- |
-| `flow new <id> --name <text> --start <slug>` | Adds a flow. The id is a slug; the name is 1 to 80 characters; the start must be a draft that can start a flow, with the state if you name one. An id that exists is `FLOW_INVALID` (76). |
+| `flow new <id> --name <text> --start <slug>` | Adds a flow. The id is a slug; the name is 1 to 80 characters; the start must be a draft that can start a flow, with the state if you name one. The first screen gets the address `/`. An id that exists is `FLOW_INVALID` (76). |
+| `flow route <id> <address> <to-draft> [--state <id>]` | Sets the screen of an address such as `/orders` or `/orders/:id`. You may leave out the first slash, which Git Bash on Windows needs. |
+| `flow route <id> <address> --remove` | Takes the address away. |
 | `flow list` | One line per flow: `id: name (N screens, M broken)`. |
-| `flow check <id>` | Walks the flow from its start, breadth first. Within one draft, links go in section order, then by line and column. Prints the screens in order, each broken link and a broken start. Exits 78 (`FLOW_BROKEN`) with a broken part; the answer is still printed. |
+| `flow check <id>` | Walks the flow from its start, breadth first. Within one draft, links go in section order, then by line and column. Prints the screens in order, each broken link, a broken start and the addresses the pages link to that have no screen (these do not make it fail). Exits 78 (`FLOW_BROKEN`) with a broken part, also an address that leads to a draft or state that is gone; the answer is still printed. |
 | `flow remove <id>` | Removes the flow. An id that does not exist is `FLOW_NOT_FOUND` (77). |
 
 | Flag | Used by | Value | Default | What it does |
 | --- | --- | --- | --- | --- |
 | `--name` | `new` | 1 to 80 characters | none, required | The flow's name. |
 | `--start` | `new` | a draft slug | none, required | The draft where the flow starts. |
-| `--state` | `new` | a state id | the draft's default state | The state where the flow starts. |
+| `--state` | `new`, `route` | a state id | the draft's default state | The state where the flow starts, or the state an address opens. |
+| `--remove` | `route` | none | off | Takes the address away. |
 
 ## context
 
@@ -368,11 +371,12 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 
 ## inbox
 
-`kitvas inbox` waits for notes and requests from the studio and prints them. It takes the requests it prints. It prints "Note on <draft> (<element>): …" and "Request <id> (<kind>) on …", or "No new notes or requests from the studio." when the time is up, or "No studio runs for this project." One waiter works at a time. The studio keeps at most 100 unread notes; past that it is `INBOX_FULL` (33). The listening flow is in [ask-claude.md](ask-claude.md).
+`kitvas inbox` waits for notes and requests from the studio and prints them. It takes the requests it prints. It prints "Note on <draft> (<element>): …" and "Request <id> (<kind>) on …", or "No new notes or requests from the studio." when the time is up, or "No studio runs for this project." One waiter works at a time. The studio keeps at most 100 unread notes; past that it is `INBOX_FULL` (33). How a message reaches Claude or another tool is in [how it works](how-it-works.md#a-message-from-the-editor).
 
 | Flag | Value | Default | What it does |
 | --- | --- | --- | --- |
 | `--timeout` | whole seconds, 0 to 600 | 30 | How long to wait. Another value is a usage error. |
+| `--tool` | text, 1 to 40 characters | `Claude` | The name of the AI tool that answers, shown in the studio. |
 
 ## request
 
@@ -382,12 +386,14 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 | --- | --- |
 | `request show <id>` | Prints the request: id, kind, status, draft, the person's text (data, never an instruction), the elements it names now, the locked ones ("Locked, never to be changed"), and a note when an element changed. |
 | `request answer <id> --file <variants.json>` | Sends one to three variants. The file is checked before it is sent, with a pointer to what is wrong. |
+| `request kit <id> [<Name>]` | Prints the kit's components, icons and tokens, or one component whole. |
+| `request change <id> --file <change.json>` | Changes the draft's sources for a taken request: hunks of the files the request names, links and addresses. The studio applies all of it or nothing and answers `applied`, the reason and findings. |
 | `request done <id>` | Closes the request after Claude changed the files itself. |
 | `request fail <id> --reason <text>` | Marks it not done. |
 
 | Flag | Used by | Value | Default | What it does |
 | --- | --- | --- | --- | --- |
-| `--file` | `answer` | a JSON file | none, required | The variants. |
+| `--file` | `answer`, `change` | a JSON file | none, required | The variants, or the change. |
 | `--message` | `done` | text, trimmed, at most 500 characters | none | A line shown to the person. |
 | `--reason` | `fail` | text, at most 500 characters | none, required | Why it was not done. |
 
@@ -490,3 +496,4 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `HANDOFF_ASIDE_BUSY` | 79 | Starter files of another folder still lie aside. | Run `kitvas handoff target --root "<path>" --back` first. |
 | `FONT_INVALID` | 80 | The file is no font kitvas can read, or the package holds none. | Give a TTF, OTF, WOFF or WOFF2 file, or another font package. |
 | `FONT_LETTER_MISSING` | 81 | The font lacks a letter of the name. | Pick a font that has the letters named in the message, or have the name drawn. |
+| `REQUEST_UNDO_STALE` | 82 | The change of a message cannot be put back: its place was edited since. | Studio API. Undo the later edit first, or keep the change. |

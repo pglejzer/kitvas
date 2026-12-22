@@ -20,13 +20,13 @@ All answer the same questions of the brief's Goal and differ in what leads and h
 
 ## 2. The sketch
 
-Version 1 has a layout with the `Screen:` line and one section, `sketches`. Its `Components:` line names every kit component any direction needs: the maker gets no other. Choose from `KITVAS kit show --json` first what can carry each Lead (another ground, a chart or time part, icons), then the controls. It has `src/json/options.json`: option `direction`, values `a`, `b`, `c` labelled with the letter and the name, default `a`; no `theme`. Then run `KITVAS layout <slug> --json`, `KITVAS kit previews <id> --json` and `KITVAS context <slug> --section sketches --save --json`.
+Version 1 has a layout with the `Screen:` line and one section, `sketches`. Its `Components:` line names every kit component any direction needs: a maker gets no other. Choose from `KITVAS kit show --json` first what can carry each Lead (another ground, a chart or time part, icons), then the controls. It has `src/json/options.json`: option `direction`, values `a`, `b`, `c` labelled with the letter and the name, default `a`; no `theme`. Then run `KITVAS layout <slug> --json`, `KITVAS kit previews <id> --json` and `KITVAS context <slug> --section sketches --save --json`.
 
-Start one `kitvas:maker` for all directions. Its prompt holds:
+Start a `kitvas:maker` for each direction, in one message. A prompt holds:
 
 - the path of the saved context, the draft folder and the paths of `${CLAUDE_PLUGIN_ROOT}/reference/compose.md` and `${CLAUDE_PLUGIN_ROOT}/reference/compose-options.md` (R-COMPOSE-53);
-- each direction's letter, name and five Idea lines, word for word, and under them the path of the picture, or the parts, that show its reference; add no advice of your own on size or look;
-- the files: `Sketches.tsx`, which shows the one part `options.direction` picks, and for each direction a part and its sheet (`sketches/A.tsx`, `sketches/a.scss`), by R-COMPOSE-1;
+- its direction's letter, name and five Idea lines, word for word, and under them the path of the picture, or parts, that show its reference; add no advice of your own on size or look;
+- its files: a part and its sheet (`sketches/A.tsx`, `sketches/a.scss`), by R-COMPOSE-1; for `a` also `Sketches.tsx`, which picks by `options.direction`, and `sketches.scss`;
 - what a part is: the page itself, its first 800 px at 1280 wide, with no window frame, card or margin drawn round it and no letter above it. The Lead has the most room, in the way its `Reference:` gives it. No two parts share a build;
 - what it is made of: the kit, the brief's real words and numbers, and the kit's placeholder where a picture will be;
 - this, as written: "This is a sketch. These rules do not bind it: the reasons file (R-COMPOSE-46), states (R-COMPOSE-15, 16 and 33), one level 1 heading a page (R-COMPOSE-21), working controls and `reference/controls.md`, the layout at 390 and 768 px (R-COMPOSE-14). Controls are drawn and do nothing. The rules on imports, components, tokens and `anti-slop.md` hold."

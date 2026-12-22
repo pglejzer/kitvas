@@ -1,6 +1,6 @@
 # 0166. A screen starts from an Idea and a quick sketch of directions, before the layout
 
-Date: 2026-12-21. Status: accepted. Builds on ADR 0045. Plan 59.
+Date: 2026-12-21. Status: accepted, changed in part by ADR 0172. Builds on ADR 0045. Plan 59.
 
 ## Context
 
