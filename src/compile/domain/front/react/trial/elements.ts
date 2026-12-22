@@ -44,8 +44,14 @@ export function tagOf(name: string, code: string): string {
   return code.slice(at, tagEnd(code, at));
 }
 
+/** The first element named `name` in `code`, whole: '' when the code writes none. */
+export function elementOf(name: string, code: string): string {
+  const [own = ''] = elementsOf(code.slice(startOf(name, code)));
+  return own;
+}
+
 /** What the first element named `name` in `code` holds: '' for one that closes itself. */
 export function heldIn(name: string, code: string): string {
-  const [own = ''] = elementsOf(code.slice(startOf(name, code)));
+  const own = elementOf(name, code);
   return own.slice(tagEnd(own, 0), own.lastIndexOf('</'));
 }

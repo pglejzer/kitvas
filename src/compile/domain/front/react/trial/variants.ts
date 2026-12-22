@@ -53,7 +53,7 @@ export const withStrings = (c: DescribedComponent, alone: DescribedExample): Des
 const HIDES = new Set(['hidden', 'inert', 'disabled']);
 
 /** Whether the tag of `c` in `code` writes the attribute `name`. */
-const writes = (c: DescribedComponent, code: string, name: string): boolean =>
+export const writes = (c: DescribedComponent, code: string, name: string): boolean =>
   new RegExp(` ${name}(?=[\\s>/=])`).test(tagOf(c.name, code));
 
 /** `code` with every optional boolean prop of `c` it does not write on, as its bare name, but those HTML hides with: code may require a prop its type leaves optional. */

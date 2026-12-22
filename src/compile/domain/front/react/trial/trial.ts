@@ -91,7 +91,7 @@ export type Shape = {
 /** A component as its chosen example opens it; `closing` is what closes its opening when that is more than its own end (one kept with an item pushed). */
 export type Holder = DescribedComponent & { closing?: string };
 
-/** What `nextRound` computes about the kit before the phases offer variants. */
+/** What `roundOf` computes about the kit before a round's variants are made. */
 export type Round = {
   trial: Trial;
   kit: Holder[];
@@ -123,13 +123,12 @@ export function firstRound(components: DescribedComponent[]): Map<string, Varian
   return round;
 }
 
-/** The variants to draw next, per component, in the order tried: only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
-export function nextRound(
+/** What the trial so far says of the kit (`unmarked`: the components written with no mark). */
+export function roundOf(
   components: DescribedComponent[],
   trial: Trial,
   unmarked: ReadonlySet<string>,
-  taking: ReadonlySet<string> = new Set(components.map((c) => c.name)),
-): Map<string, Variant[]> {
+): Round {
   const names = components.map((c) => c.name);
   const chosen = chosenVariants(components, trial, unmarked);
   const kit = components.map((c) => asChosen(c, chosen.get(c.name)?.example));
@@ -163,7 +162,7 @@ export function nextRound(
   };
   // Phase two comes only to a component no chosen chain holds.
   const inChains = new Set([...chosen.values()].flatMap((t) => t.chain));
-  const round: Round = {
+  return {
     trial,
     kit,
     names,
@@ -177,6 +176,16 @@ export function nextRound(
     shownOf,
     shapeOf,
   };
+}
+
+/** The variants to draw next, per component, in the order tried: only for components none of whose variants is chosen (`unmarked`: the components written with no mark), each variant at most once; phase one's while it offers any, else phase two's. Empty when the trial is done. Only `taking` is offered any: one never drawn would keep phase one going for ever. */
+export function nextRound(
+  components: DescribedComponent[],
+  trial: Trial,
+  unmarked: ReadonlySet<string>,
+  taking: ReadonlySet<string> = new Set(components.map((c) => c.name)),
+): Map<string, Variant[]> {
+  const round = roundOf(components, trial, unmarked);
   const first = offered(round, taking, firstPhase);
   return first.size > 0 ? first : offered(round, taking, secondPhase);
 }

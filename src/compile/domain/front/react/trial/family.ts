@@ -35,7 +35,7 @@ export function pluralTwin(name: string, names: readonly string[]): string | und
 }
 
 /** The name whose level `name` stands at: `P` for a `<P>Root` whose `P` is a kit name, else itself. */
-function levelOf(name: string, names: readonly string[]): string {
+export function levelOf(name: string, names: readonly string[]): string {
   const base = name.replace(/Root$/, () => '');
   return names.includes(base) ? base : name;
 }

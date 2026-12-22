@@ -1,7 +1,8 @@
 // Use case: the trial of `kit compile` for an `npm` or `repo` kit. The examples read from the types
 // are drawn in the kit's catalog round after round, by the compiler's rules (`nextRound`), and
 // kit.json is written with what drew: a page provider when the kit has none, each component's
-// example, and the page sheet with the system's fonts when the page has no font and the kit no base.
+// example, and the page sheet with the system's fonts when the page of an example kit.json ends with
+// has no font and the kit no base.
 // After a compile with names only what takes part is drawn and written, and no provider is tried and
 // no sheet written.
 
@@ -23,8 +24,10 @@ import {
   openOf,
   outerHelpers,
   providerSample,
+  putFirst,
   shownIn,
   type Trial,
+  tidyRound,
   unmarkedCandidates,
   type Variant,
   wholeFamily,
@@ -96,8 +99,8 @@ const MISSED: Drawing = {
 /** Component `name` drew in `one`: shown, clean, and it landed. */
 const drew = (one: Drawing, name: string): boolean => one.shown && one.clean && landed(one, name);
 
-/** Some shown example's page keeps no font of its own, which verify's render step fails. */
-const lacksFont = (drawn: DrawnExample[]): boolean => drawn.some((one) => one.shown && !one.font);
+/** This example's page is shown and keeps no font of its own, which verify's render step fails. */
+const lacksFont = (one: DrawnExample): boolean => one.shown && !one.font;
 
 /** A dotted name as a line of text writes it, whatever quotes or marks stand around it. */
 const NAME = /[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*/g;
@@ -311,6 +314,8 @@ export async function trialKit(
     // The families: each round draws only the variants it tries.
     const trial: Trial = new Map();
     const notices: string[] = [];
+    /** The drawings kept in the trial whose page is shown and keeps no font. */
+    const fontless = new Set<Drawing>();
     const record = (round: Map<string, Variant[]>, answer: DrawnExample[]): void => {
       for (const one of answer) notices.push(...one.deprecations);
       const byKey = new Map(answer.map((one): [string, DrawnExample] => [one.key, one]));
@@ -322,7 +327,9 @@ export async function trialKit(
           // A page that warns of another component deprecated is no drawing for this one.
           const marked = deprecatedBy(components, seen?.deprecations ?? []);
           const spoiled = [...marked].some((other) => other !== name);
-          tried.push({ ...variant, drawing: spoiled ? { ...one, clean: false } : one });
+          const drawing = spoiled ? { ...one, clean: false } : one;
+          if (seen !== undefined && lacksFont(seen)) fontless.add(drawing);
+          tried.push({ ...variant, drawing });
         });
         trial.set(name, tried);
       }
@@ -393,6 +400,14 @@ export async function trialKit(
       const ending = taken(last(components, trial, unmarked));
       if (ending.size > 0) await play(ending);
     }
+    // Then the tidy rounds: an example kept in a component of another family gives way to a plainer
+    // one. A part follows once its holder is tidy; three passes are enough for it.
+    for (let pass = 0; pass < 3; pass++) {
+      const tidier = tidyRound(components, trial, unmarked);
+      if (tidier.size === 0) break;
+      await play(tidier);
+      putFirst(trial, tidier);
+    }
     // Then an open component React rendered something of, or whose words the page shows, is
     // written unmarked.
     for (const name of lateUnmarked(components, trial, unmarked)) unmarked.add(name);
@@ -422,7 +437,20 @@ export async function trialKit(
       }
     }
     const based = recordOf(raw.tokens).cssVars !== undefined || sheets.includes(PAGE);
-    const system = named === undefined && !based && lacksFont(drawn);
+    // As verify draws it: the examples kit.json ends with, a component's written one, else its
+    // compiled one (one written with another's example is that example's code).
+    const codes = new Set(
+      components.flatMap((c) => {
+        const code = (examples.get(c.name)?.[0] ?? c.example)?.code;
+        return code === undefined ? [] : [code];
+      }),
+    );
+    const system =
+      named === undefined &&
+      !based &&
+      [...trial.values()].some((all) =>
+        all.some((t) => codes.has(t.example.code) && fontless.has(t.drawing)),
+      );
     if (system) deps.kitWriter.writeText(id, PAGE, pageSheet(undefined));
     write(
       providers,

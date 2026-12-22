@@ -458,6 +458,31 @@ test('one shown example whose page has no font is enough for the page sheet, as 
   assert.deepEqual(kitOf(project).runtime.styles.files, ['styles/page.css']);
 });
 
+test('a page sheet is written when the page of a kept example drawn after round 0 has no font', async () => {
+  const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
+  // Round 0 shows only FoldRoot, with a font; FoldItem draws only inside FoldRoot, with none.
+  const { draw } = drawing(({ code }) => {
+    if (!code.includes('<FoldItem')) return {};
+    return code.includes('<FoldRoot') ? { font: false } : THREW;
+  });
+  const report = await trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), draw);
+  assert.equal(report.base, 'system');
+  assert.equal(kitText(project, 'styles/page.css'), SYSTEM_PAGE);
+  assert.deepEqual(kitOf(project).runtime.styles.files, ['styles/page.css']);
+});
+
+test('a page with no font of an example the trial does not keep writes no page sheet', async () => {
+  const project = npmProject([FOLD_ROOT, FOLD_ITEM]);
+  // Every FoldItem example outside FoldRoot is shown with no font and not clean; inside it draws.
+  const { draw } = drawing(({ code }) =>
+    code.includes('<FoldItem') && !code.includes('<FoldRoot') ? { clean: false, font: false } : {},
+  );
+  const report = await trial(project, describedOf([FOLD_ROOT, FOLD_ITEM]), draw);
+  assert.equal(report.base, 'kept');
+  assert.equal(existsSync(join(kitDir(project), 'styles', 'page.css')), false);
+  assert.deepEqual(kitOf(project).runtime.styles.files, []);
+});
+
 /** Card throws bare; under DropProvider the page shows and its own mark never lands; PaintProvider draws it. */
 const dropOrPaint = ({ code, providers }: Page): Partial<DrawnExample> => {
   if (!code.includes('<Card') || providers.includes('PaintProvider')) return {};
