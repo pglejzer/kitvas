@@ -18,9 +18,11 @@ export type CarouselProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   children: ReactNode;
   /** What the row shows, e.g. "New arrivals": names the region. */
   label: string;
+  /** What stands over the row, such as its Heading. */
+  head?: ReactNode;
   /** About 144, 224 or 288 px. */
   itemWidth?: 'sm' | 'md' | 'lg';
-  /** From 1280 px exactly this many whole items fill the row. */
+  /** From 1280 px this many whole items fill the row, with the edge of the next one. */
   columns?: 3 | 4 | 5 | 6 | undefined;
   previousLabel?: string;
   nextLabel?: string;
@@ -29,6 +31,7 @@ export type CarouselProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
 export function Carousel({
   children,
   label,
+  head,
   itemWidth = 'md',
   columns,
   previousLabel = 'Previous',
@@ -95,33 +98,38 @@ export function Carousel({
       )}
       style={columns ? withVars(style, { '--_columns': columns }) : style}
     >
+      {head || behind || ahead ? (
+        <div className="kit-carousel__line">
+          {head ? <div className="kit-carousel__head">{head}</div> : null}
+          {behind ? (
+            <IconButton
+              ref={previous}
+              icon="chevron-left"
+              label={previousLabel}
+              size="md"
+              variant="outline"
+              className="kit-carousel__arrow kit-carousel__arrow--previous"
+              onClick={() => move(-1)}
+            />
+          ) : null}
+          {ahead ? (
+            <IconButton
+              ref={next}
+              icon="chevron-right"
+              label={nextLabel}
+              size="md"
+              variant="outline"
+              className="kit-carousel__arrow kit-carousel__arrow--next"
+              onClick={() => move(1)}
+            />
+          ) : null}
+        </div>
+      ) : null}
       <ul className="kit-carousel__track" ref={track} onScroll={measure}>
         {Children.map(children, (child) => (
           <li className="kit-carousel__item">{child}</li>
         ))}
       </ul>
-      {behind ? (
-        <IconButton
-          ref={previous}
-          icon="chevron-left"
-          label={previousLabel}
-          size="md"
-          variant="outline"
-          className="kit-carousel__arrow kit-carousel__arrow--previous"
-          onClick={() => move(-1)}
-        />
-      ) : null}
-      {ahead ? (
-        <IconButton
-          ref={next}
-          icon="chevron-right"
-          label={nextLabel}
-          size="md"
-          variant="outline"
-          className="kit-carousel__arrow kit-carousel__arrow--next"
-          onClick={() => move(1)}
-        />
-      ) : null}
     </section>
   );
 }

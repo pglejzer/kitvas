@@ -60,7 +60,7 @@ export function ProductCard({
       {badges ? (
         <div className="kit-product-card__badges">
           {badges.map((badge) => (
-            <Badge key={badge.label} tone={badge.tone ?? 'neutral'}>
+            <Badge key={badge.label} tone={badge.tone ?? 'neutral'} solid>
               {badge.label}
             </Badge>
           ))}

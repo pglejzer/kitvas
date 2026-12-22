@@ -132,6 +132,9 @@ export const LIGHT_CANVAS = '#f6f7f9';
 /** The filled stars of a rating. */
 const GOLD: Record<Theme, string> = { light: '#f2b01e', dark: '#f4c244' };
 
+/** The text on a gold fill, the same in every theme. */
+const ON_GOLD = '#1d2025';
+
 /** The token type of each scale group of the studio. */
 const SCALE_TYPES = {
   space: 'dimension',
@@ -209,6 +212,7 @@ function colorSheet(theme: Theme, accent: Accent, own?: OwnColors): Sheet {
     );
   }
   tokens.swatchGold = color(GOLD[theme]);
+  tokens.onGold = color(ON_GOLD);
   tokens.focus = '{color.accent}';
   // The inverted scope: the other theme's accent reads on this ground.
   const inverse: Record<string, unknown> = {};
@@ -230,6 +234,7 @@ function colorSheet(theme: Theme, accent: Accent, own?: OwnColors): Sheet {
     );
   }
   inverse.swatchGold = color(GOLD[other]);
+  inverse.onGold = color(ON_GOLD);
   for (const [name, hex] of Object.entries(own?.color ?? {})) tokens[name] = color(hex);
   for (const [name, hex] of Object.entries(own?.inverse ?? {})) inverse[name] = color(hex);
   return { color: { type: 'color', tokens }, inverse: { type: 'color', tokens: inverse } };

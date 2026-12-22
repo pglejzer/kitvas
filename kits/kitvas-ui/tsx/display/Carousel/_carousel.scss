@@ -1,13 +1,13 @@
-// A row of equal items, several in view, that scrolls sideways, with its arrows under the
-// row's end, each there while there is more that way. The track's padding, taken back by a negative margin, keeps a hover edge and
-// a focus ring of an item from being clipped; the gap is twice the padding, so a step of whole
-// items fills the view.
+// A row of equal items, several in view, that scrolls sideways. A line over it holds its head at
+// the start and its arrows at the end, each arrow there while there is more that way. The track's
+// padding, taken back by a negative margin, keeps a hover edge and a focus ring of an item from
+// being clipped; the gap is twice the padding, so a step of whole items fills the view.
 .kit-carousel {
   --_item: calc(var(--kit-space-32) * 7);
 
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(2, var(--kit-size-control-md));
-  gap: var(--kit-space-16) var(--kit-space-8);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--kit-space-16);
   min-width: 0;
 
   &--sm {
@@ -18,10 +18,28 @@
     --_item: calc(var(--kit-space-48) * 6);
   }
 
+  &__line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, var(--kit-size-control-md));
+    align-items: center;
+    gap: var(--kit-space-8);
+
+    // A finger scrolls a phone: the line is there for its head alone.
+    @media (max-width: 767px) {
+      &:not(:has(> .kit-carousel__head)) {
+        display: none;
+      }
+    }
+  }
+
+  &__head {
+    grid-column: 1;
+    min-width: 0;
+  }
+
   &__track {
     position: relative;
     display: flex;
-    grid-column: 1 / -1;
     gap: var(--kit-space-16);
     margin: calc(var(--kit-space-8) * -1);
     padding: var(--kit-space-8);
@@ -44,10 +62,13 @@
     scroll-snap-align: start;
   }
 
-  // A share of the track's content box, less the gaps between the items.
+  // A share of the track's content box, less the gaps, with a fifth of an item left for the edge of
+  // the next one. A row with no next one grows to fill the track, each item at most its whole share.
   @media (min-width: 1280px) {
     &--columns &__item {
-      flex-basis: calc((100% - (var(--_columns) - 1) * var(--kit-space-16)) / var(--_columns));
+      flex-basis: calc((100% - var(--_columns) * var(--kit-space-16)) / (var(--_columns) + 0.2));
+      flex-grow: 1;
+      max-width: calc((100% - (var(--_columns) - 1) * var(--kit-space-16)) / var(--_columns));
     }
   }
 

@@ -197,14 +197,14 @@ test('the added steps add no colour', () => {
   const colors = [
     'canvas panel raised raisedStrong pressed pop line lineStrong ink inkMid inkSoft fix review good',
     'fixSoft reviewSoft goodSoft accent onAccent accentSoft onTone select onSelect frameEdge veil',
-    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold focus',
+    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold onGold focus',
   ]
     .join(' ')
     .split(' ');
   const inverse = [
     'canvas ink inkMid inkSoft panel raised raisedStrong pressed line',
     'accent onAccent accentSoft fix review good fixSoft reviewSoft goodSoft onTone',
-    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold',
+    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold onGold',
   ]
     .join(' ')
     .split(' ');

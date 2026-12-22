@@ -14,13 +14,20 @@ export type BadgeProps = HTMLAttributes<HTMLSpanElement> & {
     | 'coral'
     | 'rose'
     | 'teal';
+  /** Filled, to be told apart at a glance: a state or the accent in its colour, any other in ink. */
+  solid?: boolean;
 };
 
-export function Badge({ tone = 'neutral', className, ...rest }: BadgeProps) {
+export function Badge({ tone = 'neutral', solid, className, ...rest }: BadgeProps) {
   return (
     <span
       {...rest}
-      className={cx('kit-badge', tone !== 'neutral' && `kit-badge--${tone}`, className)}
+      className={cx(
+        'kit-badge',
+        tone !== 'neutral' && `kit-badge--${tone}`,
+        solid && 'kit-badge--solid',
+        className,
+      )}
     />
   );
 }

@@ -13,6 +13,7 @@
     font-variant-numeric: tabular-nums;
     font-weight: var(--kit-font-weight-regular);
     line-height: var(--kit-line-height-display);
+    white-space: nowrap;
   }
 
   &__period {
@@ -26,6 +27,11 @@
     color: var(--kit-color-ink-mid);
     font-size: var(--kit-font-size-sm);
     font-variant-numeric: tabular-nums;
+
+    // The first of them stands off the amount.
+    :not(.kit-price__was) + & {
+      margin-top: var(--kit-space-4);
+    }
   }
 
   &__saved {
@@ -34,7 +40,7 @@
   }
 
   &--sm {
-    --_amount-size: var(--kit-font-size-xl);
+    --_amount-size: var(--kit-font-size-2xl);
   }
 
   &--sm &__amount {

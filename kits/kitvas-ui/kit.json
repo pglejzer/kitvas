@@ -4922,7 +4922,7 @@
     {
       "name": "Badge",
       "category": "display",
-      "description": "A short label: a status on a soft fill, a quiet outlined label, or a label with a dot of a swatch colour.",
+      "description": "A short label: a status on a soft fill, a quiet outlined label, or a label with a dot of a swatch colour. With solid it is filled and told apart at a glance.",
       "import": {
         "from": "@kit",
         "name": "Badge"
@@ -4948,6 +4948,12 @@
           "description": "fix, review and good are states. quiet has a line and no fill, accent has its soft fill. copper, coral, rose and teal are labels that are not a state: a neutral label (white with a thin line in a light theme) with a dot of the colour before the text."
         },
         {
+          "name": "solid",
+          "type": "boolean",
+          "default": false,
+          "description": "A filled badge with no line: fix, good and accent in their solid colour, review in gold, every other tone in ink without the swatch dot."
+        },
+        {
           "name": "children",
           "type": "node",
           "required": true
@@ -4963,6 +4969,11 @@
           "title": "Quiet",
           "code": "<Badge>Draft</Badge>",
           "imports": ["Badge"]
+        },
+        {
+          "title": "Solid",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Badge tone=\"fix\" solid>-20%</Badge><Badge solid>New</Badge></Stack>",
+          "imports": ["Stack", "Badge"]
         },
         {
           "title": "Labels that are not a state",
@@ -5001,12 +5012,12 @@
           "type": "enum",
           "values": ["sm", "md", "lg", "xl"],
           "default": "md",
-          "description": "The amount's size: xl in bold, 3xl, 4xl or 5xl."
+          "description": "The amount's size: 2xl in bold, 3xl, 4xl or 5xl."
         },
         {
           "name": "was",
           "type": "array",
-          "description": "Earlier prices under the amount, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
+          "description": "Earlier prices under the amount, a small gap below it, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
         }
       ],
       "examples": [
@@ -5170,7 +5181,7 @@
     {
       "name": "Carousel",
       "category": "display",
-      "description": "A row of many equal items, several in view, that scrolls sideways by touch, wheel or its two arrows. It does not move by itself and has no dots. Take it for products or round picture links; for one large slide at a time take Gallery.",
+      "description": "A row of many equal items, several in view, that scrolls sideways by touch, wheel or the two arrows over its end. It does not move by itself and has no dots. Take it for products or round picture links; for one large slide at a time take Gallery.",
       "import": {
         "from": "@kit",
         "name": "Carousel"
@@ -5190,6 +5201,11 @@
           "description": "What the row shows, e.g. New arrivals. Names the region."
         },
         {
+          "name": "head",
+          "type": "node",
+          "description": "What stands over the row, such as its Heading; the arrows stand at the end of the same line."
+        },
+        {
           "name": "itemWidth",
           "type": "enum",
           "values": ["sm", "md", "lg"],
@@ -5199,7 +5215,7 @@
         {
           "name": "columns",
           "type": "number",
-          "description": "3, 4, 5 or 6: from 1280 px wide exactly this many whole items fill the row; narrower, itemWidth rules."
+          "description": "3, 4, 5 or 6: from 1280 px wide this many whole items fill the row, with the edge of the next one; narrower, itemWidth rules."
         },
         {
           "name": "previousLabel",
@@ -5227,12 +5243,12 @@
         },
         {
           "title": "Four to a row on a wide screen",
-          "code": "<Carousel label=\"Bestsellers\" columns={4}><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /></Carousel>",
-          "imports": ["Carousel", "ProductCard"]
+          "code": "<Carousel label=\"Bestsellers\" head={<Heading level={2}>Bestsellers</Heading>} columns={4}><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /></Carousel>",
+          "imports": ["Carousel", "ProductCard", "Heading"]
         }
       ],
       "a11y": [
-        "label names the region. An arrow shows only while there is more that way; below 768 px a finger scrolls and there are none."
+        "label names the region. An arrow shows only while there is more that way; below 768 px a finger scrolls and there are none, and only head stands over the row."
       ]
     },
     {
@@ -5281,7 +5297,7 @@
         {
           "name": "badges",
           "type": "array",
-          "description": "Objects with a label and an optional tone of Badge, above the picture. An empty list keeps the line, so a row of cards lines up."
+          "description": "Objects with a label and an optional tone of Badge, drawn solid, above the picture. An empty list keeps the line, so a row of cards lines up; a card narrower than 16rem keeps two lines."
         },
         {
           "name": "rating",
@@ -5405,7 +5421,7 @@
           "name": "cutout",
           "type": "boolean",
           "default": false,
-          "description": "The photo is a cut-out with no ground of its own: it stands large at the tile's end and runs past its edges, over the kit's hatching."
+          "description": "The photo is a cut-out with no ground of its own: it stands large at the tile's end and runs past its edges, over the kit's hatching. Below 768 px such a tile is low: less room and a smaller title."
         },
         {
           "name": "level",

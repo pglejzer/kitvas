@@ -1,9 +1,11 @@
 // One product: a Card whose title is its one link and covers it. The title takes two lines whatever
 // its length, so the prices of a row start on one line, and the free room is above the action.
+// In a narrow card the badges may take two lines, so their row always keeps the height of two.
 .kit-product-card {
   display: flex;
   flex-direction: column;
   gap: var(--kit-space-8);
+  container-type: inline-size;
   font-family: var(--kit-font-body);
 
   &__badges {
@@ -11,6 +13,11 @@
     flex-wrap: wrap;
     gap: var(--kit-space-4);
     min-height: var(--kit-space-24);
+
+    @container (max-width: 16rem) {
+      align-content: flex-end;
+      min-height: calc(var(--kit-size-chip) * 2 + var(--kit-space-4));
+    }
   }
 
   &__title {

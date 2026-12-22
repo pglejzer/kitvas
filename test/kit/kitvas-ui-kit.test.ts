@@ -345,6 +345,7 @@ test("the kit's colour pairs read in every theme: text 4.5 to 1, a mark 3 to 1",
       check(TEXT, `good as text on ${ground}`, hex('good'), hex(ground));
     }
     check(TEXT, 'onAccent on accent', hex('onAccent'), hex('accent'));
+    check(TEXT, 'onGold on swatchGold', hex('onGold'), hex('swatchGold'));
     for (const tone of TONES) check(TEXT, `onTone on ${tone}`, hex('onTone'), hex(tone));
     check(TEXT, 'inverse ink on its canvas', hex('inverse.ink'), hex('inverse.canvas'));
     check(TEXT, 'inverse inkMid on its canvas', hex('inverse.inkMid'), hex('inverse.canvas'));
@@ -461,21 +462,53 @@ test('Gallery peeks by default; without the peek one whole slide fills the track
   assert.match(sheet, /&--full &__slide \{\s*flex-basis: 100%;/);
 });
 
-test('Carousel with columns fills the row with that many items from 1280 px', () => {
+test('Carousel with columns shows that many items and the edge of the next from 1280 px', () => {
   assert.ok(propOf('Carousel', 'columns'), 'Carousel lists columns');
   const source = read('tsx', 'display', 'Carousel', 'Carousel.tsx');
   assert.match(source, /columns\?: 3 \| 4 \| 5 \| 6/);
   assert.match(source, /'--_columns': columns/);
   assert.match(
     read('tsx', 'display', 'Carousel', '_carousel.scss'),
-    /@media \(min-width: 1280px\) \{\s*&--columns &__item \{\s*flex-basis: calc\(\(100% - \(var\(--_columns\) - 1\) \* var\(--kit-space-16\)\) \/ var\(--_columns\)\);/,
+    /@media \(min-width: 1280px\) \{\s*&--columns &__item \{\s*flex-basis: calc\(\(100% - var\(--_columns\) \* var\(--kit-space-16\)\) \/ \(var\(--_columns\) \+ 0\.2\)\);/,
   );
+});
+
+test('Carousel has a line over its track: the head, then the arrows', () => {
+  const source = read('tsx', 'display', 'Carousel', 'Carousel.tsx');
+  assert.match(source, /head \|\| behind \|\| ahead/);
+  assert.ok(source.indexOf('kit-carousel__line') < source.indexOf('kit-carousel__track'));
+  assert.equal(propOf('Carousel', 'head')?.type, 'node');
+  const sheet = read('tsx', 'display', 'Carousel', '_carousel.scss');
+  assert.match(sheet, /&:not\(:has\(> \.kit-carousel__head\)\) \{\s*display: none;/);
+});
+
+test('a solid Badge is a filled tone without a line or a dot, and ProductCard draws its badges so', () => {
+  assert.equal(propOf('Badge', 'solid')?.default, false);
+  const sheet = read('tsx', 'display', 'Badge', '_badge.scss');
+  assert.match(sheet, /swatch-gold\);\s*color: var\(--kit-color-on-gold\);/);
+  assert.match(sheet, /&::before \{\s*content: none;/);
+  const card = read('tsx', 'display', 'ProductCard', 'ProductCard.tsx');
+  assert.match(card, /<Badge\b[^>]* solid>/);
+});
+
+test('Price stands its first earlier price off the amount, and the small amount is 2xl', () => {
+  const sheet = read('tsx', 'display', 'Price', '_price.scss');
+  assert.match(sheet, /:not\(\.kit-price__was\) \+ & \{\s*margin-top: var\(--kit-space-4\);/);
+  assert.match(sheet, /&--sm \{\s*--_amount-size: var\(--kit-font-size-2xl\);/);
+});
+
+test('PromoTile with a cut-out is a low tile on a phone', () => {
+  const sheet = read('tsx', 'display', 'PromoTile', '_promo-tile.scss');
+  assert.match(sheet, /gap: var\(--kit-space-8\);\s*padding: var\(--kit-space-16\);/);
+  assert.match(sheet, /max-inline-size: 62%;/);
 });
 
 test("ProductCard's title takes two lines whatever its length, so the prices of a row line up", () => {
   const sheet = read('tsx', 'display', 'ProductCard', '_product-card.scss');
   assert.match(sheet, /min-height: 2lh;/);
   assert.match(sheet, /-webkit-line-clamp: 2;/);
+  // A narrow card keeps two lines for its badges, at the bottom.
+  assert.match(sheet, /@container \(max-width: 16rem\) \{\s*align-content: flex-end;/);
 });
 
 test('a grid split by lines draws every edge of a cell, so a last row that is not full is closed', () => {

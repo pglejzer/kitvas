@@ -131,9 +131,21 @@
       );
   }
 
+  // A low tile on a phone.
+  @media (max-width: 767px) {
+    &--cutout {
+      gap: var(--kit-space-8);
+      padding: var(--kit-space-16);
+    }
+  }
+
   &--cutout &__words,
   &--cutout &__action {
     max-inline-size: 54%;
+
+    @media (max-width: 767px) {
+      max-inline-size: 62%;
+    }
   }
 
   // Without a figure the title is what is loud.
@@ -141,6 +153,10 @@
     font-size: var(--kit-font-size-2xl);
     line-height: var(--kit-line-height-tight);
     text-wrap: balance;
+
+    @media (max-width: 767px) {
+      font-size: var(--kit-font-size-xl);
+    }
   }
 
   // One line beside the cut-out, however narrow the tile is.
