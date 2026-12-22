@@ -192,7 +192,7 @@ function createBoardEditing(ctx: EditorContext): BoardEditing {
   }
 
   let hearing = false;
-  /** The Claude tab tells when a variant can no longer be used. */
+  /** The Chat tab tells when a variant can no longer be used. */
   function hear(): void {
     const control = aiControl();
     if (hearing || control === null) return;

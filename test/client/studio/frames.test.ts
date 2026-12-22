@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type LensPin, readLensStudio } from '../../../client/channel/lens-protocol.ts';
 import { parseStudioMessage } from '../../../client/channel/protocol.ts';
-import { type Frame, lensMessage, sendLens, sendSwap } from '../../../client/studio/frames.ts';
+import {
+  type Frame,
+  lensMessage,
+  sendLeave,
+  sendLens,
+  sendSwap,
+} from '../../../client/studio/frames.ts';
 
 const CHANNEL = 'c'.repeat(20);
 
@@ -43,6 +49,14 @@ test("a swap names the build's draft script when the build named one", () => {
     live: 8,
     script: '0123456789abcdef',
   };
+  assert.deepEqual(posted, [[message, '*']]);
+  assert.deepEqual(parseStudioMessage(posted[0]?.[0], CHANNEL), message, 'a frame takes it');
+});
+
+test('a frame about to be loaded again is asked to leave, with the number of the build', () => {
+  const { frame, posted } = fakeFrame();
+  sendLeave(frame, 9);
+  const message = { kitvas: 1, channel: CHANNEL, type: 'leave', live: 9 };
   assert.deepEqual(posted, [[message, '*']]);
   assert.deepEqual(parseStudioMessage(posted[0]?.[0], CHANNEL), message, 'a frame takes it');
 });

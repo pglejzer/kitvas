@@ -3,16 +3,15 @@
 
 import type { EditState } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { ChangeEntry, Gesture } from '../store.ts';
+import { lineOf } from './line.ts';
 
 /**
  * The step (an index of the newest-first list) whose undo is the bar's undo: the newest line,
- * when the person made it and the top of the undo stack is that very step. `-1` for none: a
- * change by Claude is not what undo takes back next.
+ * when it is the line of the step on top of the undo stack. `-1` for none: a change another
+ * writer made in the files is not what undo takes back next.
  */
 export function undoableIndex(newest: readonly ChangeEntry[], top: Gesture | undefined): number {
-  const [first] = newest;
-  if (first === undefined || top === undefined) return -1;
-  return first.by === 'person' && first.label === top.label ? 0 : -1;
+  return top === undefined ? -1 : lineOf(newest.slice(0, 1), top);
 }
 
 /**
@@ -25,13 +24,13 @@ export function savedVersion(edit: Pick<EditState, 'version' | 'session'> | null
   return version >= 1 ? version : null;
 }
 
-/** What the foot says beside Save version: how many steps are not in a version yet. */
+/** What the foot says beside Save version: how many changes are not in a version yet. */
 export function footNote(
-  undo: readonly Gesture[],
+  changes: readonly ChangeEntry[],
   open: boolean,
 ): { key: string; params: Record<string, number> } | null {
-  if (!open || undo.length === 0) return null;
-  const count = undo.length;
+  if (!open || changes.length === 0) return null;
+  const count = changes.length;
   return { key: count === 1 ? 'changes.unsavedOne' : 'changes.unsaved', params: { count } };
 }
 

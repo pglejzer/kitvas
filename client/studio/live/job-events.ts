@@ -10,7 +10,7 @@ import type { StreamEvent } from './sse.ts';
 const ENDED = new Set(['succeeded', 'failed']);
 
 /** The data of an event of `type` as a plain object; `undefined` for another event or bad data. */
-function dataOf(event: StreamEvent, type: string): Record<string, unknown> | undefined {
+export function dataOf(event: StreamEvent, type: string): Record<string, unknown> | undefined {
   if (event.event !== type) return undefined;
   let data: unknown;
   try {
@@ -27,7 +27,7 @@ export function jobOf(event: StreamEvent): Record<string, unknown> | undefined {
   return dataOf(event, 'job');
 }
 
-const isVersion = (value: unknown): value is number =>
+export const isVersion = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1;
 
 /** A `source` event: files of a draft changed on disk; `undefined` for another event or bad data. */

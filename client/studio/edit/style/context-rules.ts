@@ -91,7 +91,7 @@ export function keptOption(
   return offDefault(options, choice).some((one) => sameOption(one, option)) ? option : null;
 }
 
-/** The labels of an option's value, as the options row says them; the ids for one not known. */
+/** The labels of an option's value, as the options menu says them; the ids for one not known. */
 export function optionWords(
   options: readonly DraftOption[],
   option: ContextOption,

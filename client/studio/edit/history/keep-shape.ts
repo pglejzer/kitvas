@@ -193,8 +193,8 @@ export function readOps(value: unknown): EditOp[] | null {
   return list.every(isOp) ? [...list] : null;
 }
 
-/** Old id → new id, each a string; `null` otherwise. */
-function readRenames(value: unknown): Record<string, string> | null {
+/** A record of strings (old id → new id, path → ETag); `null` otherwise. */
+export function readStrings(value: unknown): Record<string, string> | null {
   if (!isObject(value)) return null;
   const entries = Object.entries(value);
   const pairs = entries.flatMap(([from, to]): [string, string][] =>
@@ -244,7 +244,7 @@ export function readGesture(value: unknown): Gesture | null {
     gesture.flash = flash;
   }
   if (value.renames !== undefined) {
-    const renames = readRenames(value.renames);
+    const renames = readStrings(value.renames);
     if (renames === null) return null;
     gesture.renames = renames;
   }
@@ -253,7 +253,7 @@ export function readGesture(value: unknown): Gesture | null {
     if (typeof value.item !== 'number' || !index(value.item)) return null;
     gesture.item = value.item;
   }
-  // A redo step: the change list's line its undo took out.
+  // The change list's line the step took out.
   if (value.line !== undefined) {
     const line = readChange(value.line);
     if (line === null) return null;
@@ -267,6 +267,12 @@ export function readGesture(value: unknown): Gesture | null {
     });
     if (parts === null || parts.length < 2) return null;
     gesture.parts = parts;
+  }
+  if (value.message !== undefined) {
+    if (!isObject(value.message)) return null;
+    const { id, undone } = value.message;
+    if (typeof id !== 'string' || typeof undone !== 'boolean') return null;
+    gesture.message = { id, undone };
   }
   return gesture;
 }
@@ -296,7 +302,8 @@ export function readChange(value: unknown): StepEntry | null {
   if (typeof at !== 'number' || !Number.isFinite(at)) return null;
   const names: unknown[] = files;
   if (!names.every((file): file is string => typeof file === 'string')) return null;
-  const { before, after } = value;
+  const { before, after, message } = value;
+  if (message !== undefined && typeof message !== 'string') return null;
   if (before !== undefined && typeof before !== 'string') return null;
   if (after !== undefined && typeof after !== 'string') return null;
   const entry: StepEntry = {
@@ -306,6 +313,7 @@ export function readChange(value: unknown): StepEntry | null {
     files: [...names],
     offKit,
     at,
+    ...(message === undefined ? {} : { message }),
     ...(before === undefined ? {} : { before }),
     ...(after === undefined ? {} : { after }),
   };

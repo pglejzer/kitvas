@@ -7,7 +7,7 @@ import type { EditState } from '../../../../src/studio/api/edit/edit-schemas.ts'
 import { endSession, getEditState, reopenSession } from '../api.ts';
 import type { EditorContext } from '../context.ts';
 import { requestFullCheck } from '../live/check.ts';
-import type { EditorState, Gesture } from '../store.ts';
+import type { ChangeEntry, EditorState, Gesture } from '../store.ts';
 import { hideNote, showNote } from '../structure/refusal-note.ts';
 import { text } from '../texts.ts';
 import { sayFor } from './said.ts';
@@ -19,11 +19,12 @@ export const NOTE_MS = 5000;
 
 type OpenSession = NonNullable<EditState['session']>;
 
-/** What a save leaves for "Undo save": the session and both stacks as they were. */
+/** What a save leaves for "Undo save": the session, both stacks and the change list as they were. */
 export type KeptSession = {
   session: OpenSession;
   undo: Gesture[];
   redo: Gesture[];
+  changes: ChangeEntry[];
   savedAt: number;
 };
 
@@ -197,14 +198,15 @@ export function mountSession(ctx: EditorContext): void {
     if (open === null || before.busy) return;
     for (const save of saveButtons()) save.disabled = true;
     const ended = await endSession(before.slug);
-    const stacks = { undo: before.undo, redo: before.redo };
-    const read = await refresh({ undo: [], redo: [] });
+    const lists = { undo: before.undo, redo: before.redo, changes: before.changes };
+    // The saved version holds it all: nothing differs from it, so the list empties too.
+    const read = await refresh({ undo: [], redo: [], changes: [] });
     if (!read) {
       render();
       return;
     }
     if (ended.ok && ended.body.ended) {
-      kept = { session: open, ...stacks, savedAt: Date.now() };
+      kept = { session: open, ...lists, savedAt: Date.now() };
       clearTimeout(hideTimer);
       hideTimer = setTimeout(forget, UNDO_SAVE_MS);
       // Smart validation (spec 4c): only now does the full check run, in the background.
@@ -223,7 +225,10 @@ export function mountSession(ctx: EditorContext): void {
     forget();
     if (unsaveButton) unsaveButton.disabled = false;
     const outcome = reopenOutcome(answer);
-    if (outcome === 'reopened' && (await refresh({ undo: keep.undo, redo: keep.redo }))) return;
+    // A line that came since the save (a file changed outside) stays after the ones put back.
+    const changes = [...keep.changes, ...store.get().changes];
+    const patch = { undo: keep.undo, redo: keep.redo, changes };
+    if (outcome === 'reopened' && (await refresh(patch))) return;
     say(outcome === 'refused' ? 'unsave.refused' : 'unsave.failed');
   }
 

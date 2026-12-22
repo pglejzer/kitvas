@@ -17,6 +17,7 @@ import { onStudioEvent } from '../../live/live.ts';
 import { type Answer, getStructure } from '../api.ts';
 import { codeChanged } from '../board/board-sync.ts';
 import type { EditorContext } from '../context.ts';
+import { stillIn } from '../select/selection.ts';
 import { afterOtherChange } from '../sync/match.ts';
 import { ownWrite } from '../sync/tab.ts';
 import { text } from '../texts.ts';
@@ -83,14 +84,15 @@ export function createStructureSync(
     const other = from ? afterOtherChange(held, from.elements, next.elements) : undefined;
     const { selection, hovered, copies } = { ...held, ...other?.patch };
     // An element the editor's own edit removed (a delete, the undo of an insert) leaves the
-    // selection here, so the panels never ask the server about it.
+    // selection here, so the panels never ask the server about it. One an AI tool's change
+    // removed is stood for by the element around it.
     const ids = new Set(next.elements.map((entry) => entry.id));
-    const kept = selection.filter((id) => ids.has(id));
+    const kept = stillIn(selection, (id) => ids.has(id), held.applied?.tool === true);
     store.set({
       ...other?.patch,
       structure: next,
       // What stays selected stays on its copies.
-      ...(kept.length === selection.length ? {} : { selection: kept, copies }),
+      ...(kept === selection ? {} : { selection: kept, copies }),
       ...(hovered !== null && !ids.has(hovered) ? { hovered: null } : {}),
     });
     send(next);

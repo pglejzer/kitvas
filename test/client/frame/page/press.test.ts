@@ -64,7 +64,14 @@ test("the catch stops a keyboard click and a link's own navigation", () => {
       super();
       this.inner = new Stand(id);
     }
+    href: string | null = null;
     closest(selector: string): PressTarget | null {
+      if (selector !== '[data-ks]') {
+        const { href } = this;
+        return href === null
+          ? null
+          : { getAttribute: () => href, closest: () => null, parentElement: null };
+      }
       return this.inner.closest(selector);
     }
     getAttribute(name: string): string | null {
@@ -73,14 +80,19 @@ test("the catch stops a keyboard click and a link's own navigation", () => {
     parentElement = null;
   }
   standing({ window, Element: FakeElement }, () => {
-    const posted: string[] = [];
-    const catcher = catchLinked((id) => posted.push(id));
+    const posted: unknown[] = [];
+    const catcher = catchLinked((press) => posted.push(press));
     catcher.set(['index:link']);
     assert.deepEqual(captured, [true]);
-    const click = (target: Link) => {
+    const click = (target: Link, keys: Record<string, unknown> = {}) => {
       const event = {
         target,
         detail: 0,
+        button: 0,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        ...keys,
         prevented: false,
         stopped: false,
         preventDefault() {
@@ -96,10 +108,53 @@ test("the catch stops a keyboard click and a link's own navigation", () => {
     const linkedEvent = click(new Link('index:link'));
     assert.equal(linkedEvent.prevented, true);
     assert.equal(linkedEvent.stopped, true);
-    assert.deepEqual(posted, ['index:link']);
+    assert.deepEqual(posted, [{ id: 'index:link' }]);
     const plain = click(new Link('index:other'));
     assert.equal(plain.prevented, false);
     assert.equal(plain.stopped, false);
-    assert.deepEqual(posted, ['index:link']);
+    assert.deepEqual(posted, [{ id: 'index:link' }]);
+
+    // A link to an address is told by its `href`; the page's own handlers still hear the press.
+    const to = (href: string) => Object.assign(new Link('index:other'), { href });
+    const address = click(to('/orders/7'));
+    assert.equal(address.prevented, true);
+    assert.equal(address.stopped, false);
+    assert.deepEqual(posted.at(-1), { href: '/orders/7' });
+    for (const event of [
+      click(to('//elsewhere.example')),
+      click(to('https://elsewhere.example/')),
+      click(to('mailto:a@elsewhere.example')),
+      click(to('#top')),
+      click(to('/a'), { ctrlKey: true }),
+      click(to('/a'), { metaKey: true }),
+      click(to('/a'), { shiftKey: true }),
+      click(to('/a'), { button: 1 }),
+    ]) {
+      assert.equal(event.prevented, false);
+    }
+    assert.equal(posted.length, 2);
+
+    // A linked element wins over the address of a link around it.
+    click(Object.assign(new Link('index:link'), { href: '/a' }));
+    assert.deepEqual(posted.at(-1), { id: 'index:link' });
+  });
+});
+
+test('an address is not caught before the studio named the links, as in the editor', () => {
+  const listeners: ((event: unknown) => void)[] = [];
+  const window = {
+    addEventListener: (_type: string, listener: (event: unknown) => void) =>
+      listeners.push(listener),
+  };
+  class FakeElement {
+    closest(selector: string) {
+      return selector === '[data-ks]' ? null : { getAttribute: () => '/a' };
+    }
+  }
+  standing({ window, Element: FakeElement }, () => {
+    const posted: unknown[] = [];
+    catchLinked((press) => posted.push(press));
+    listeners[0]?.({ target: new FakeElement(), button: 0 });
+    assert.deepEqual(posted, []);
   });
 });

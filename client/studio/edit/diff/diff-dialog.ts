@@ -5,6 +5,7 @@
 // `line-diff.ts`; this file only draws them.
 
 import { iconButton } from '../../ui/icon.ts';
+import { gateAsk } from '../ask/model.ts';
 import type { EditorContext } from '../context.ts';
 import { text } from '../texts.ts';
 import { diffRows } from './line-diff.ts';
@@ -105,12 +106,17 @@ export function showDiff(ctx: EditorContext, input: DiffInput): void {
   foot.append(cancel);
   const ask = input.askClaude;
   if (blocked && ask !== undefined) {
-    foot.append(
-      button('k-btn k-btn-line', text('diff.ask'), () => {
-        close();
-        ask();
-      }),
-    );
+    const asks = button('k-btn k-btn-line', text('diff.ask'), () => {
+      close();
+      ask();
+    });
+    const gate = (): void => {
+      asks.title = '';
+      gateAsk(asks, ctx.store.get());
+    };
+    gate();
+    dialog.addEventListener('close', ctx.store.subscribe(gate));
+    foot.append(asks);
   }
   const accept = button('k-btn k-btn-primary', text('diff.accept'), () => {
     if (blocked) return;

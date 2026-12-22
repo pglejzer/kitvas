@@ -1,5 +1,5 @@
 // What a change did, as short chips (`size md → lg`; plan 18, task D): the Changes rail shows one
-// row of them per step, and a variant card of the Claude tab its changes. Pure: no DOM, and no
+// row of them per step, and a variant card of the Chat tab its changes. Pure: no DOM, and no
 // text for people; `chip-view.ts` draws them and words what has no name of its own.
 
 import type { EditOp, PropValue, StyleValue } from '../../../../src/edit/index.ts';
@@ -17,7 +17,7 @@ export type ChangeChip = {
   after: string | null;
 };
 
-/** A change list line that knows its chips: `history.ts` writes them, the rail reads them. */
+/** A change list line that knows its chips: `line.ts` writes them, the rail reads them. */
 export type StepEntry = ChangeEntry & { chips?: readonly ChangeChip[] };
 
 /** At most this many chips per step; the step's label says the rest. */
@@ -25,7 +25,7 @@ export const MAX_CHIPS = 3;
 /** A text or a value longer than this is cut short, with an ellipsis. */
 export const MAX_CHIP_TEXT = 24;
 
-const clip = (value: string): string =>
+export const clip = (value: string): string =>
   value.length <= MAX_CHIP_TEXT ? value : `${value.slice(0, MAX_CHIP_TEXT - 1)}…`;
 
 /** `space.12` for `var(--kit-space-12)`; a raw value as it is written. */

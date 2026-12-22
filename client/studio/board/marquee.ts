@@ -60,8 +60,11 @@ export function mountMarquee(deps: MarqueeDeps): () => void {
   const on = { signal: stop.signal };
   let press: Press | null = null;
 
-  const editing = (): boolean =>
-    scroll.closest<HTMLElement>('[data-mode]')?.dataset.mode === 'edit';
+  /** In Edit, and the editor is not held (`edit/ai/talk/hold.ts`). */
+  const editing = (): boolean => {
+    const screen = scroll.closest<HTMLElement>('[data-mode]')?.dataset;
+    return screen?.mode === 'edit' && screen.held === undefined;
+  };
 
   /** The rectangle in the layer's own pixels. */
   function inLayer(now: Press): ScreenBox {

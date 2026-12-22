@@ -228,6 +228,26 @@ test('while a drag runs the handles are off the page, and what else is drawn hea
   assert.deepEqual(calls.quieted, [true, false]);
 });
 
+test('a held page has no drag, no handles and no menu, and gets them back for what is selected', () => {
+  const calls = setup();
+  send(calls, { ...head, type: 'edit', on: true });
+  send(calls, { ...head, type: 'handles', on: true, ...open });
+  send(calls, { ...head, type: 'select', ids: ['a'] });
+  calls.log.length = 0;
+  send(calls, { ...head, type: 'held', on: true });
+  assert.deepEqual(calls.log, ['drag.enable false', 'handles.enable false', 'handles.show null']);
+  let prevented = 0;
+  const menu = { target: 'a', clientX: 1, clientY: 2, preventDefault: () => void prevented++ };
+  calls.menu?.(menu);
+  assert.equal(prevented, 1, "the browser's own menu stays away too");
+  assert.deepEqual(calls.posted, []);
+  calls.log.length = 0;
+  send(calls, { ...head, type: 'held', on: false });
+  assert.deepEqual(calls.log, ['drag.enable true', 'handles.enable true', 'handles.show a']);
+  calls.menu?.(menu);
+  assert.equal(calls.posted.length, 1);
+});
+
 test('a drag that ends after edit mode went off places no handles', () => {
   const calls = setup();
   send(calls, { ...head, type: 'edit', on: true });

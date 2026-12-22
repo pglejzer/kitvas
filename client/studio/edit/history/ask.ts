@@ -1,7 +1,7 @@
 // The "Ask Claude" button on an edit kitvas cannot write itself (plan 13, task K): a refused edit,
 // or a conflict where the place is gone. Since stage 4d (plan 17, task B) it sends an `ask`
 // request of the draft, with the edit the person wanted (its ops) and its words: the request is
-// kept on disk until a listening Claude Code session takes it, and the Claude tab shows its status
+// kept on disk until a listening Claude Code session takes it, and the Chat tab shows its status
 // and answer. The words are written for Claude, in English, so they are constants here and not
 // page texts; the button and its status lines come from `text()`.
 
@@ -10,6 +10,7 @@ import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
 import type { NewRequest } from '../../../../src/studio/api/requests/request-schemas.ts';
 import { postRequest } from '../ai/api.ts';
 import { MAX_REQUEST_ELEMENTS, MAX_REQUEST_TEXT, MAX_VARIANT_CHANGES } from '../ai/requests.ts';
+import { gateAsk } from '../ask/model.ts';
 import type { EditorContext } from '../context.ts';
 import type { Conflict, Gesture, Refused } from '../store.ts';
 import { elementOf as opElement } from '../store.ts';
@@ -287,7 +288,14 @@ export function mountAsk(ctx: EditorContext): void {
   else ctx.panel.append(box);
 
   let current: AskSubject | null = null;
+  /** The gesture on its way to the AI, or there already: it is not asked twice. */
+  let asked: Gesture | null = null;
 
+  const drawButton = (): void => {
+    button.title = '';
+    if (current !== null && current.gesture === asked) button.disabled = true;
+    else gateAsk(button, ctx.store.get());
+  };
   const render = (): void => {
     const { refused, conflict } = ctx.store.get();
     const next = subjectOf(refused, conflict);
@@ -295,25 +303,28 @@ export function mountAsk(ctx: EditorContext): void {
     current = next;
     box.hidden = next === null;
     hint.textContent = next ? text(hintKey(next)) : '';
-    button.disabled = false;
+    drawButton();
   };
 
   button.addEventListener('click', () => {
     const subject = current;
     if (!subject) return;
-    button.disabled = true;
+    asked = subject.gesture;
+    drawButton();
     status.textContent = '';
     const { inspected, context } = ctx.store.get();
     void postRequest(ctx.slug, askRequestOf(subject, inspected, context)).then((sent) => {
       status.textContent = text(sent ? 'ask.sent' : 'ask.requestFailed');
-      button.disabled = sent;
-      // The answer comes in the Claude tab, where the request shows with its status.
+      if (!sent) asked = null;
+      drawButton();
+      // The answer comes in the Chat tab, where the request shows with its status.
       if (sent) toast(ctx.main, text('ask.sentAi'));
     });
   });
 
   ctx.store.subscribe((state, previous) => {
     if (state.refused !== previous.refused || state.conflict !== previous.conflict) render();
+    else drawButton();
   });
   render();
 }

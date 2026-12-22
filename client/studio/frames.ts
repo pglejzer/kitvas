@@ -124,6 +124,14 @@ export function sendSwap(frame: Frame, live: number, script: string | undefined)
   });
 }
 
+/**
+ * Asks a frame where it is scrolled before it is loaded again for build `live`. It answers `swap`
+ * with `failed`.
+ */
+export function sendLeave(frame: Frame, live: number): void {
+  post(frame, { kitvas: 1, channel: frame.channel, type: 'leave', live });
+}
+
 /** One of the editor's messages (client/channel/edit-protocol.ts). */
 export function sendEdit(frame: Frame, body: EditStudioBody): void {
   post(frame, { kitvas: 1, channel: frame.channel, ...body } as StudioMessage);

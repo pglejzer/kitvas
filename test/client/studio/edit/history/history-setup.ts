@@ -96,6 +96,8 @@ export function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']
   const requests: EditRequest[] = [];
   /** What the links route was sent. */
   const links: SetLinkRequest[] = [];
+  /** What the studio was told of each message: its id, and keep. */
+  const decisions: [string, boolean][] = [];
   const sent: EditStudioBody[] = [];
   let clock = 1_000;
   const io: HistoryIo = {
@@ -109,6 +111,10 @@ export function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']
       links.push(body);
       return { ok: true, status: 200, body: { before: null, links: [] } };
     },
+    decide: async (message, keep) => {
+      decisions.push([message, keep]);
+      return 'done';
+    },
     ...(state ? { state } : {}),
   };
   const stub = {} as unknown as HTMLElement;
@@ -118,5 +124,6 @@ export function setup(answers: Answer<EditOutcome>[], state?: HistoryIo['state']
     flash: (ids: readonly string[]) => flashed.push([...ids]),
   } as unknown as Bridge;
   const history = createHistory({ slug: 'demo', main: stub, panel: stub, store, bridge }, io);
-  return { store, history, requests, links, sent, flashed, tick: (ms: number) => (clock += ms) };
+  const tick = (ms: number) => (clock += ms);
+  return { store, history, requests, links, decisions, sent, flashed, tick };
 }

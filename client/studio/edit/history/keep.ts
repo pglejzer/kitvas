@@ -146,8 +146,9 @@ export function saveKept(
 /**
  * Reads the kept lists once the edit state is known, and writes them after every change of the
  * stacks, the change list or the session. Only the open session's lines of the change list are
- * kept: those from its first edit on (or all of a session read back). "Undo save" reopens the
- * same session, so its lines are its own again.
+ * kept: those from its first edit on (or all of a session read back). Save version empties the
+ * list, but a file changed outside adds a line with no session open, which is not the next
+ * session's. "Undo save" puts the list back as it was.
  */
 export function mountKeep(
   ctx: Pick<EditorContext, 'slug' | 'store'>,

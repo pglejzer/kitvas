@@ -1,6 +1,6 @@
 // A change drawn as the studio's `.k-change` (plan 18f): `size  md -> lg`, the old value struck,
 // the new one in a chip, the arrow drawn by the style. The text and a utility class have no name
-// of their own, so their names come from the page's texts. The Changes pane and the Claude tab's
+// of their own, so their names come from the page's texts. The Changes pane and the Chat tab's
 // variant cards both draw their chips here.
 
 import { el } from '../props/controls/controls.ts';

@@ -53,6 +53,7 @@ function setup() {
     servedFrame: async () => undefined,
     claudeLabel: () => 'Edited the code',
     swap: () => undefined,
+    leave: () => undefined,
   };
   const bridge = { frames: () => [] } as unknown as Bridge;
   const main: { dataset: DOMStringMap } = { dataset: { state: 'default', version: '2' } };

@@ -194,6 +194,7 @@ export function withPage(log: Step[], marked: readonly Marked[], run: (page: Pag
       createElementNS: make,
       querySelectorAll: () => marked,
       documentElement: { clientWidth: PAGE.width, scrollHeight: PAGE.height },
+      head: { append: () => undefined },
       body: { append: () => undefined, scrollHeight: PAGE.height },
       addEventListener: listen,
       removeEventListener: () => undefined,

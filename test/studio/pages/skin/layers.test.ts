@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SKIN_EDITOR_LAYERS } from '../../../../src/studio/pages/skin/editor/left/layers.ts';
+import { SKIN_EDITOR_VERSIONS } from '../../../../src/studio/pages/skin/editor/left/versions.ts';
 
 const ruleOf = (selector: string): string => {
   const start = SKIN_EDITOR_LAYERS.indexOf(`\n${selector} {`);
@@ -14,6 +15,12 @@ test('in a narrow pane a layer name gives way to the lock and the eye, which nev
   assert.match(ruleOf('.layers-name'), /min-width: 0;/);
   // What cannot shrink (the kit mark, a badge) is cut at the row's edge, not drawn past it.
   assert.match(ruleOf('.layers-row'), /overflow: hidden;/);
+});
+
+test("a version's name and chip share a line, and its status line has the whole column", () => {
+  assert.match(SKIN_EDITOR_VERSIONS, /grid-template-columns: minmax\(0, 1fr\) auto;/);
+  assert.match(SKIN_EDITOR_VERSIONS, /\.versions-name \{[^}]*white-space: nowrap;/);
+  assert.match(SKIN_EDITOR_VERSIONS, /\.versions-line \{ grid-column: 1 \/ -1;/);
 });
 
 test('the lock and the eye show on hover, when on and for the keyboard, not after a click', () => {

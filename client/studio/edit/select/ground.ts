@@ -6,6 +6,7 @@
 
 import { addsToSelection, type ClickKeys } from '../../../channel/edit-protocol.ts';
 import { isGround } from '../../canvas/pan.ts';
+import { isHeld } from '../ai/talk/hold.ts';
 import type { EditorContext } from '../context.ts';
 import { type Chosen, pickSelection, sameChosen } from './copies.ts';
 
@@ -32,7 +33,7 @@ export function mountGround(ctx: EditorContext): void {
   });
   scroll?.addEventListener('click', (event) => {
     const state = store.get();
-    if (!state.on || !(event instanceof MouseEvent)) return;
+    if (!state.on || isHeld(state) || !(event instanceof MouseEvent)) return;
     const next = groundSelection(state, { press, target: event.target }, event);
     if (next !== null && !sameChosen(next, state)) store.set(next);
   });

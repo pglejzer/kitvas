@@ -57,10 +57,16 @@ export const SKIN_EDITOR_VERSIONS = `
 .versions-thumb[data-empty]::before { top: var(--st-space-6); width: 50%; }
 .versions-thumb[data-empty]::after { top: calc(var(--st-space-6) + 6px); width: 80%; }
 .versions-row[aria-current] .versions-thumb { box-shadow: 0 0 0 1px var(--st-color-raised), 0 0 0 3px var(--st-color-accent); }
-.versions-text { display: grid; flex: 1; min-width: 0; }
-.versions-name { font-weight: var(--st-font-weight-medium); }
-.versions-line { color: var(--st-color-ink-mid); font-size: var(--st-font-size-xs); }
-.versions-mark { flex: none; margin-left: auto; }
+/* The name and the chip on one line, the status line under both. */
+.versions-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--st-space-4);
+  flex: 1;
+  min-width: 0;
+}
+.versions-name { font-weight: var(--st-font-weight-medium); white-space: nowrap; }
+.versions-line { grid-column: 1 / -1; color: var(--st-color-ink-mid); font-size: var(--st-font-size-xs); }
 /* Bring back and Back to now, at the end of the head while an older version is shown. */
 .versions-actions { display: flex; flex: none; align-items: center; gap: var(--st-space-2); }
 `;

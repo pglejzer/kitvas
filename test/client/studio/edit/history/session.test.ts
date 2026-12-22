@@ -30,7 +30,13 @@ const step = (raw: boolean): Gesture => ({
   ],
 });
 
-const kept = (savedAt: number): KeptSession => ({ session: OPEN, undo: [], redo: [], savedAt });
+const kept = (savedAt: number): KeptSession => ({
+  session: OPEN,
+  undo: [],
+  redo: [],
+  changes: [],
+  savedAt,
+});
 
 test('only a refusal because a skill still writes the version brings the canvas note and its button', () => {
   const failed = (code: string | null) => ({

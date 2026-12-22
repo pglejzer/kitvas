@@ -32,6 +32,8 @@ type Drawn = {
 };
 
 let mode = 'edit';
+/** The screen's `data-held` while a message is at work. */
+let held: string | undefined;
 /** The layer's `--canvas-zoom`; none is 1. */
 let zoom = '';
 let picked: string[][] = [];
@@ -44,8 +46,8 @@ let touched = new Set<string>();
 class Scroller extends EventTarget {
   dataset = { canvas: 'scroll' };
   attrs = new Set<string>();
-  closest(): { dataset: { mode: string } } {
-    return { dataset: { mode } };
+  closest(): { dataset: { mode: string; held: string | undefined } } {
+    return { dataset: { mode, held } };
   }
   setPointerCapture(): void {}
   setAttribute(name: string): void {
@@ -170,13 +172,16 @@ test('a Shift press that does not move stays a click, and nothing is picked', ()
   assert.equal(click(), true);
 });
 
-test('no rectangle without Shift, in Preview, off the empty board, or once cancelled', () => {
+test('no rectangle without Shift, in Preview, while held, off the empty board, or cancelled', () => {
   assert.equal(pointer('pointerdown', 90, 90, { shiftKey: false }), true);
   pointer('pointermove', 300, 300, { shiftKey: false });
   pointer('pointerup', 300, 300, { shiftKey: false, buttons: 0 });
   mode = 'preview';
   assert.equal(pointer('pointerdown', 90, 90), true);
   mode = 'edit';
+  held = '';
+  assert.equal(pointer('pointerdown', 90, 90), true);
+  held = undefined;
   const label = { dataset: {} };
   const onLabel = new Event('pointerdown', { cancelable: true });
   Object.assign(onLabel, { pointerId: 1, button: 0, shiftKey: true, clientX: 90, clientY: 90 });

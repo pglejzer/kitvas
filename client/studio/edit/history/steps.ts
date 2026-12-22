@@ -7,7 +7,8 @@
 
 import { inverseAll, isSimpleOp } from '../../../../src/edit/domain/op-kinds.ts';
 import type { EditOp, SimpleOp } from '../../../../src/edit/index.ts';
-import type { Gesture } from '../store.ts';
+import { thingOfId } from '../board/board-ops.ts';
+import { elementOf, type Gesture } from '../store.ts';
 import { type Renames, renamed } from '../sync/remap.ts';
 
 /** The client inverse of a gesture of 4a ops; `null` when only the server knows one op's. */
@@ -92,5 +93,29 @@ export function joinSteps(top: Gesture, next: Gesture): Gesture {
   if (first !== null && second !== null) step.undoOps = [...second, ...first];
   const renames = thenRenames(top.renames ?? {}, next.renames ?? {});
   if (Object.keys(renames).length > 0) step.renames = renames;
+  if (next.message) step.message = next.message;
   return step;
+}
+
+/**
+ * A person's own edit of an element inside one of Claude's variant things makes it theirs (plan 31,
+ * CC4): the same request carries the `unmarkThing`, so the mark is gone after a reload too. Laying
+ * out (`join`) writes the variants' changes on the copies and keeps the marks.
+ */
+export function withUnmarks(gesture: Gesture, marked: ReadonlySet<string>): Gesture {
+  if (gesture.join) return gesture;
+  const done = new Set(
+    gesture.ops.flatMap((op) =>
+      op.op === 'removeThing' || op.op === 'unmarkThing' ? [op.name] : [],
+    ),
+  );
+  const names = new Set<string>();
+  for (const op of gesture.ops) {
+    const id = elementOf(op);
+    const name = id === null ? null : thingOfId(id);
+    if (name !== null && marked.has(name) && !done.has(name)) names.add(name);
+  }
+  if (names.size === 0) return gesture;
+  const unmarks = [...names].map((name): EditOp => ({ op: 'unmarkThing', name }));
+  return { ...gesture, ops: [...gesture.ops, ...unmarks] };
 }

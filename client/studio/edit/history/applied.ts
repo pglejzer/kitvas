@@ -9,19 +9,21 @@ import type { EditorState } from '../store.ts';
 type Applied = Extract<EditOutcome, { outcome: 'applied' }>;
 
 /** The element ids an op names (its element, an anchor, the ends of a wrap). */
-function idsOfOp(op: EditOp): string[] {
+export function idsOfOp(op: EditOp): string[] {
   if ('id' in op) return [op.id];
   if ('anchor' in op) return [op.anchor];
   if ('first' in op) return [op.first, op.last];
   return [];
 }
 
+/** `named`: the elements the request was about, as they were before it. */
 export function appliedNote(
   previous: EditorState['applied'],
-  ops: readonly EditOp[],
+  named: readonly string[],
   outcome: Applied,
 ): NonNullable<EditorState['applied']> {
-  const named = [...ops.flatMap(idsOfOp), ...outcome.created];
-  const ids = [...new Set(named.map((id) => outcome.renames[id] ?? id))];
-  return { count: (previous?.count ?? 0) + 1, ids, live: outcome.live ?? [] };
+  const all = [...named, ...outcome.created];
+  const ids = [...new Set(all.map((id) => outcome.renames[id] ?? id))];
+  const files = Object.keys(outcome.etags);
+  return { count: (previous?.count ?? 0) + 1, ids, files, live: outcome.live ?? [] };
 }
