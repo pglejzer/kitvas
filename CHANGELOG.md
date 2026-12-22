@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-22
+
 ### Highlights
 
 - **React components with no agent:** kitvas now writes the components of a React design system by itself, and tries each one in a browser. An agent is needed only for the colours, sizes, themes and icons.
@@ -17,7 +19,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Themes your design system lacks:** You see each old colour beside its new one, and what is hard to read in the new theme. The design system itself stays as it was. When you hand a page off, your project is told which colours change.
 - **Kits, missing steps:** When a design system has too few spacings, corner sizes or shadows, kitvas proposes the missing ones, measured from its own components. They are added only with your yes.
 - **Kits, React with no agent:** Learning a React design system used to take an agent for every component. Now kitvas writes them itself and spends no tokens on it.
-  - **Examples that work:** In the 18 design systems measured, 4,010 of 4,015 components come with an example you can see.
+  - **Examples that work:** In the 18 design systems measured, 4,105 of 4,110 components come with an example you can see.
   - **Your own components:** A folder of your own components works too, and they look as they do in your app.
   - **What it cannot read:** kitvas names it, and an agent fills it in only when you ask.
   - **Only some components:** You can have chosen components written again, and the rest stays as it was.

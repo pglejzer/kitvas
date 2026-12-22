@@ -17,7 +17,7 @@ function kitPage(query = '', kits: KitStore = builtinKits(), id = 'kitvas-ui'): 
     t,
     skin: '/* skin */',
     frame: { port: 5001, key: 'k3y' },
-    version: '1.6.0',
+    version: '1.7.0',
     projectKit: () => 'kitvas-ui',
   });
   const route = routes.find((candidate) => candidate.id === 'kit');

@@ -111,15 +111,15 @@ A React package needs no copies, because a draft uses the package itself. There 
 | ----------------------------------- | ------------------------------------- |
 | Material UI 9.6.0                   | 141 of 141                            |
 | Carbon 1.121.0                      | 309 of 309                            |
-| Radix Themes 3.3.0                  | 44 of 44                              |
+| Radix Themes 3.3.0                  | 130 of 130                            |
 | Fluent UI 9.75.3                    | 221 of 221                            |
 | Ant Design 6.7.2                    | 147 of 148                            |
 | Mantine 9.8.1                       | 294 of 295                            |
 | shadcn/ui, from a project's folder  | 356 of 356                            |
 | Primer 38.47.0                      | 241 of 241                            |
-| Chakra UI 3.38.0                    | 730 of 730                            |
+| Chakra UI 3.38.0                    | 739 of 739                            |
 
-These are nine of the 18 React systems measured. In all 18, 4,010 of 4,015 components have an example that draws, and `kitvas kit verify` finds no problem in any of them. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
+These are nine of the 18 React systems measured. In all 18, 4,105 of 4,110 components have an example that draws, and `kitvas kit verify` finds no problem in any of these components. The other five are one each in five kits: three draw nothing by themselves (a theme setting and two that only describe an option), one works only on a server, and one needs its page drawn twice. A React compile took from 48 seconds (Headless UI, 66 components) to 9 minutes (HeroUI, 466 components). The compiler does not write a React kit's tokens, themes and icons yet: `/kitvas:learn` does that with an agent.
 
 ### An installed package of another technology
 

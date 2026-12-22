@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.6.0-b4571a" alt="Version 1.6.0">
+  <img src="https://img.shields.io/badge/version-1.7.0-b4571a" alt="Version 1.7.0">
   <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-b4571a" alt="License: PolyForm Shield 1.0.0"></a>
   <img src="https://img.shields.io/badge/node-24.24.0%2B%20%7C%2026.15.1%2B-b4571a" alt="Node 24.24.0 or later, or 26.15.1 or later">
   <a href="https://github.com/sponsors/pglejzer"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-b4571a" alt="Sponsor kitvas on GitHub Sponsors"></a>
@@ -67,7 +67,7 @@ Point it at an npm package, a folder of components in any technology, a Figma fi
 
 Material UI is green here because that project has its own theme, and the kit takes it. [kitvas.com/compare](https://kitvas.com/compare) has more screens in nine design systems.
 
-The components of a React or Angular package, or of your own React folder, are read with no AI, so they take nothing from your Claude plan, however many there are. In the 18 React packages measured, 4,010 of 4,015 components have an example that draws in a browser. An Angular copy is compared with the running package: all 181 components of Angular Material and all 302 of PrimeNG match. An agent still writes a React kit's tokens, themes and icons. [How to learn a kit, and every number](docs/kits.md).
+The components of a React or Angular package, or of your own React folder, are read with no AI, so they take nothing from your Claude plan, however many there are. In the 18 React packages measured, 4,105 of 4,110 components have an example that draws in a browser. An Angular copy is compared with the running package: all 181 components of Angular Material and all 302 of PrimeNG match. An agent still writes a React kit's tokens, themes and icons. [How to learn a kit, and every number](docs/kits.md).
 
 No dark, high contrast or brand theme in your design system? Ask for one. kitvas designs it as your project's proposal and shows each old colour beside the new one.
 
@@ -120,7 +120,7 @@ Claude Code sends what a session reads, such as kit files, draft files, screensh
 - The studio: [The studio](docs/studio.md), [The editor](docs/editor.md), [Properties](docs/properties.md), [The board](docs/board.md), [Versions and history](docs/history.md), [Claude in the studio](docs/ask-claude.md).
 - Reference: [Checks](docs/checks.md), [Commands](docs/commands.md), [Files](docs/files.md), [Security](docs/security.md), [Other tools and local models](docs/other-tools.md) (experimental).
 
-This is version 1.6.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
+This is version 1.7.0. Ideas for later are in [IDEAS.md](IDEAS.md), and changes in [CHANGELOG.md](CHANGELOG.md).
 
 ## Contribute and support
 
