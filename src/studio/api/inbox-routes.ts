@@ -1,7 +1,8 @@
 // The inbox: studio pages leave notes for Claude; `kitvas inbox` waits for them and takes them.
 // Since stage 4d the take is also how a Claude session listens for the editor's requests: it
 // hands over every waiting request of every draft too, marking them taken, and a request that
-// comes while it waits ends the wait at once.
+// comes while it waits ends the wait at once. While a tool answers the talk through
+// `requests/next`, the take leaves the messages of the talk to it.
 
 import { jsonReply, send } from '../http/reply.ts';
 import { type ApiRoute, apiRoute } from '../http/router.ts';
@@ -9,6 +10,9 @@ import { InboxItemSchema, NewNoteSchema } from '../inbox/inbox.ts';
 import { type InboxRequest, InboxTakeSchema } from '../requests/inbox-take.ts';
 import { type RequestHost, requestsOf } from '../requests/requests.ts';
 import { NoParams, TakeNotesSchema } from './schemas.ts';
+
+/** Who takes when the caller gives no name. */
+const DEFAULT_TOOL = 'Claude';
 
 export function inboxRoutes(deps: RequestHost): ApiRoute[] {
   const requests = requestsOf(deps);
@@ -36,6 +40,7 @@ export function inboxRoutes(deps: RequestHost): ApiRoute[] {
       response: { status: 200, schema: InboxTakeSchema },
       handle: ({ body }) => {
         const seconds = body.timeout ?? 0;
+        const tool = body.tool ?? DEFAULT_TOOL;
         return {
           status: 200,
           body: null,
@@ -49,13 +54,13 @@ export function inboxRoutes(deps: RequestHost): ApiRoute[] {
               left = true;
               waiting.cancel();
             });
-            requests.began();
+            requests.began(tool);
             waiting.items.then((items) => {
               // Requests go only to a take that ended for its caller: never to one that was
               // replaced or left, so none is marked taken for nobody.
               let handed: InboxRequest[] = [];
               try {
-                handed = requests.ended(waiting.given() && !left);
+                handed = requests.ended(waiting.given() && !left, tool);
               } catch {
                 // They stay waiting for the next take.
               }

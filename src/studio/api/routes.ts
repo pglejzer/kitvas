@@ -31,7 +31,9 @@ import { jobRoutes } from './job-routes.ts';
 import { linkRoutes } from './link-routes.ts';
 import { noteRoutes } from './notes/note-routes.ts';
 import { openApi } from './openapi.ts';
+import { changeRoutes } from './requests/change-routes.ts';
 import { requestRoutes } from './requests/request-routes.ts';
+import { teamRoutes } from './requests/team-routes.ts';
 import {
   DraftListSchema,
   EmptyBody,
@@ -53,6 +55,8 @@ import { whyRoutes } from './why/why-routes.ts';
 
 export type ApiDeps = {
   drafts: DraftStore;
+  /** The project folder: a message's context holds its decisions. */
+  project?: string | undefined;
   /** The kits: a catalog job needs one that exists. */
   kits: KitStore;
   /** The plugin's version; the CLI restarts a studio that runs an older one. */
@@ -77,6 +81,8 @@ export type ApiDeps = {
   view: ViewStore;
   /** The project's flows (`.kitvas/flows.json`), read on each request. */
   flows(): FlowsFile;
+  /** Writes the flows file whole. */
+  saveFlows(file: FlowsFile): void;
   /** The live loop: a delete waits for the draft's running build to end (`live-loop.ts`). */
   live?: { settle(slug: string): Promise<void> };
   /** The Insert pane's kit previews and where they are served (ADR 0075); none without them. */
@@ -202,6 +208,8 @@ export function apiRoutes(deps: ApiDeps): ApiRoute[] {
     ...waiverRoutes(deps),
     // Stage 4d (plan 17).
     ...requestRoutes(deps),
+    ...changeRoutes(deps),
+    ...teamRoutes(deps),
     ...noteRoutes(deps),
     // Links to other drafts and flows (plan 49).
     ...flowRoutes(deps),

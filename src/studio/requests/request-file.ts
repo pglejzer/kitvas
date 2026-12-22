@@ -7,14 +7,20 @@
 
 import type { DraftStore } from '../../drafts/index.ts';
 import { EditOpSchema, ELEMENT_ID, StyleContextSchema } from '../../edit/index.ts';
-import { type Zod, z } from '../../shared/index.ts';
+import { LinkTargetSchema, type Zod, z } from '../../shared/index.ts';
 import {
+  AiSchema,
+  AiStepSchema,
+  DecisionSchema,
   MAX_REQUEST_ELEMENTS,
   MAX_REQUEST_TEXT,
   MAX_VARIANT_CHANGES,
+  PartViewSchema,
   REQUEST_KINDS,
   REQUEST_STATUSES,
   RequestAnswerSchema,
+  RequestImagesSchema,
+  TabSchema,
 } from '../api/requests/request-schemas.ts';
 
 export const REQUESTS_FILE = 'requests.json';
@@ -25,6 +31,21 @@ export const STAMP = /^[0-9a-f]{64}$/;
 
 const Element = z.string().max(200).regex(ELEMENT_ID);
 const Time = z.string().min(1).max(40);
+
+const Target = LinkTargetSchema.nullable();
+
+/** A change the studio made for a message, with what puts it back. */
+export const StoredChangeSchema = z.strictObject({
+  at: Time,
+  version: z.number().int().min(1),
+  ops: z.array(EditOpSchema),
+  inverse: z.array(EditOpSchema),
+  links: z.array(z.strictObject({ element: Element, to: Target, before: Target })),
+  routes: z.array(
+    z.strictObject({ flow: z.string(), path: z.string(), to: Target, before: Target }),
+  ),
+});
+export type StoredChange = Zod.infer<typeof StoredChangeSchema>;
 
 export const StoredRequestSchema = z.strictObject({
   id: z.uuid(),
@@ -49,6 +70,25 @@ export const StoredRequestSchema = z.strictObject({
   /** When the answer came, and the version whose element ids the answer uses. */
   answeredAt: Time.nullable(),
   answeredVersion: z.number().int().min(1).nullable(),
+  // The talk. An entry written before it reads with these empty.
+  ai: AiSchema.nullable().default(null),
+  tab: TabSchema.nullable().default(null),
+  follows: z.uuid().nullable().default(null),
+  images: RequestImagesSchema.default([]),
+  steps: z.array(AiStepSchema).default([]),
+  changes: z.array(StoredChangeSchema).default([]),
+  decision: DecisionSchema.default(null),
+  /** The name of the tool that took it. */
+  by: z.string().nullable().default(null),
+  /**
+   * The id of the tool that took it through `next` and has it in work. A dropped one keeps the id
+   * until the tool was told to stop.
+   */
+  heldBy: z.string().nullable().default(null),
+  /** Several agents share it out. */
+  team: z.boolean().default(false),
+  /** What the lead shared out, in the parts' order; `task`: what it wrote for the part's agent. */
+  parts: z.array(PartViewSchema.extend({ task: z.string() })).default([]),
 });
 export type StoredRequest = Zod.infer<typeof StoredRequestSchema>;
 
@@ -99,3 +139,13 @@ export function writeRequests(
 ): void {
   drafts.replaceAll(slug, [{ relPath: REQUESTS_FILE, text: requestsText(requests) }]);
 }
+
+/** The list with `next` in the place of the request it was. */
+export const replaced = (
+  requests: readonly StoredRequest[],
+  next: StoredRequest,
+): StoredRequest[] => requests.map((request) => (request.id === next.id ? next : request));
+
+/** Writes one request into the draft's list as it is on disk now. */
+export const saveRequest = (drafts: DraftStore, slug: string, request: StoredRequest): void =>
+  writeRequests(drafts, slug, replaced(readRequests(drafts, slug), request));

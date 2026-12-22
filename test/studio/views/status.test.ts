@@ -153,8 +153,8 @@ test('nothing seen elsewhere is an empty list: a file finding holds everywhere',
 
 test('a width the studio does not show maps to the nearest one, a tie to the wider', () => {
   assert.deepEqual(
-    [320, 390, 500, 600, 768, 1024, 1100, 1280, 1440].map(studioWidth),
-    [390, 390, 390, 768, 768, 1280, 1280, 1280, 1280],
+    [320, 390, 500, 600, 768, 1024, 1100, 1280, 1440, 1600, 1920, 2560].map(studioWidth),
+    [390, 390, 390, 768, 768, 1280, 1280, 1280, 1280, 1920, 1920, 1920],
   );
 });
 

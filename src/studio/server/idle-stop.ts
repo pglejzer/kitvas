@@ -1,8 +1,10 @@
 // The idle stop (ADR 0042): a studio nobody has used for the set minutes stops itself, the same
 // way the shutdown route stops it. Use is a request to the studio origin other than the events
-// stream, or a job that runs; an open tab alone never keeps a studio up for days.
+// stream and a tool's wait for a message, or a job that runs; an open tab or an open Claude Code
+// session alone never keeps a studio up for days.
 
 import { EVENTS_PATH } from '../api/event-routes.ts';
+import { NEXT_PATH } from '../api/requests/request-routes.ts';
 
 /** Time and one-shot timers; tests pass their own, so nothing waits for minutes. */
 export type IdleClock = {
@@ -47,13 +49,13 @@ export type IdleStop = {
 const MINUTE_MS = 60_000;
 
 /**
- * Whether a request to the studio origin is use. The events stream is not: a tab opens it by
- * itself and opens it again after every drop, so counting it would keep a forgotten tab's studio
- * running forever.
+ * Whether a request to the studio origin is use. The events stream and a tool's wait for a message
+ * are not: a tab and a Claude Code session ask again by themselves for ever, so counting them would
+ * keep a forgotten studio running.
  */
 export function isUse(url: string | undefined): boolean {
   const path = (url ?? '').split('?', 1)[0];
-  return path !== EVENTS_PATH;
+  return path !== EVENTS_PATH && path !== NEXT_PATH;
 }
 
 /** Starts counting now. One timer at a time: use only moves the time the next check reads. */

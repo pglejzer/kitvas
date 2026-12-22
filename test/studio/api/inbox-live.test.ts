@@ -74,6 +74,8 @@ test('a waiting take gets the next note; bad input is refused', async () => {
       assert.equal(json<{ code: string }>(bad.text).code, 'BODY_INVALID');
     }
     assert.equal((await take({ extra: true })).status, 422);
+    assert.equal((await take({ tool: 'x'.repeat(41) })).status, 422);
+    assert.equal((await take({ tool: 'Some tool' })).status, 200);
     assert.equal((await add({ ...NOTE, text: '   ' })).status, 422);
     assert.equal((await add({ ...NOTE, extra: true })).status, 422);
     assert.equal((await add({ ...NOTE, slug: 'Not A Slug' })).status, 422);

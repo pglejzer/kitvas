@@ -8,6 +8,8 @@ export type Flags = {
   title: string | undefined;
   section: string | undefined;
   timeout: string | undefined;
+  /** `inbox --tool <name>`: the AI tool that reads the notes and requests. */
+  tool: string | undefined;
   /** `kit new --from npm:<package>|repo:<folder>`. */
   from: string | undefined;
   /** `kit scan --url <page>`, repeatable; empty when absent. */
@@ -136,6 +138,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         title: { type: 'string' },
         section: { type: 'string' },
         timeout: { type: 'string' },
+        tool: { type: 'string' },
         from: { type: 'string' },
         url: { type: 'string', multiple: true },
         'allow-private': { type: 'boolean' },
@@ -201,6 +204,7 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         title: values.title,
         section: values.section,
         timeout: values.timeout,
+        tool: values.tool,
         from: values.from,
         url: values.url ?? [],
         allowPrivate: values['allow-private'] === true,

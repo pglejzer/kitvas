@@ -13,6 +13,8 @@ import { RequestError } from '../http/problem.ts';
  * `drafts` (ADR 0064): a draft was deleted, restored or removed for good, data `{slug, change}`.
  * `flows` (plan 49): a draft's links or the project's flows changed, data `{slug}` (`null` for the
  *   flows file).
+ * `change`: an AI tool changed a draft's files for a message, or that was put back, data
+ *   `ChangeEvent` (`api/requests/change-schemas.ts`).
  */
 export type EventType =
   | 'job'
@@ -23,7 +25,8 @@ export type EventType =
   | 'listening'
   | 'locks'
   | 'drafts'
-  | 'flows';
+  | 'flows'
+  | 'change';
 
 export type StudioEvent = { id: number; type: EventType | 'reset'; data: unknown };
 

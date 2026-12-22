@@ -84,14 +84,20 @@ function insertAt(edit: Brought, at: number, inserted: string): Brought {
 
 const folderOf = (file: string): string[] => file.split('/').slice(0, -1);
 
-/** A relative specifier of the file `from` as the file `to` writes it; others stay as written. */
-export function relocate(specifier: string, from: string, to: string): string {
-  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return specifier;
+/** Where a relative specifier of the file `from` leads, folder by folder. */
+export function pathOf(specifier: string, from: string): string[] {
   const path: string[] = [];
   for (const part of [...folderOf(from), ...specifier.split('/')]) {
     if (part === '..') path.pop();
     else if (part !== '.' && part !== '') path.push(part);
   }
+  return path;
+}
+
+/** A relative specifier of the file `from` as the file `to` writes it; others stay as written. */
+export function relocate(specifier: string, from: string, to: string): string {
+  if (!specifier.startsWith('./') && !specifier.startsWith('../')) return specifier;
+  const path = pathOf(specifier, from);
   const base = folderOf(to);
   let common = 0;
   while (common < base.length && common < path.length - 1 && base[common] === path[common]) {

@@ -1,9 +1,18 @@
 // The CLI's side of the requests (spec 4d, goal 1): `kitvas inbox` takes notes and requests, and
-// `kitvas request show | answer | done | fail` read and answer one, all through the running
+// `kitvas request show | kit | change | answer | done | fail` work on one, all through the running
 // studio's API, which is the only writer of `requests.json`. No studio running is the usual
 // `STUDIO_NOT_RUNNING`; a refusal of the studio keeps its code where the CLI can word it.
 
 import { KitvasError, type Zod, z } from '../../shared/index.ts';
+import {
+  type ChangeAnswer,
+  ChangeAnswerSchema,
+  type ChangeRequest,
+  ChangeRequestSchema,
+  MAX_CHANGE_BYTES,
+  type RequestKit,
+  RequestKitSchema,
+} from '../api/requests/change-schemas.ts';
 import {
   MAX_ANSWER_BYTES,
   type RequestContext,
@@ -18,6 +27,7 @@ import type { StudioState } from '../run/state-file.ts';
 import { callStudio, type StudioAnswer, type StudioCall } from '../run/studio-client.ts';
 import { type InboxRequest, InboxRequestSchema } from './inbox-take.ts';
 
+export type { ChangeAnswer, ChangeRequest, RequestKit } from '../api/requests/change-schemas.ts';
 export type {
   RequestContext,
   RequestView,
@@ -96,15 +106,22 @@ export type InboxTakeView = {
   requests: InboxRequest[];
 };
 
-/** Notes and requests of this project's studio; waits up to `seconds` for the next one. */
-export async function takeInbox(deps: RequestClientDeps, seconds: number): Promise<InboxTakeView> {
+/**
+ * Notes and requests of this project's studio; waits up to `seconds` for the next one. `tool` names
+ * the AI tool that reads them.
+ */
+export async function takeInbox(
+  deps: RequestClientDeps,
+  seconds: number,
+  tool?: string,
+): Promise<InboxTakeView> {
   const state = await runningState(deps.lifecycle);
   // `kitvas inbox` with no studio is no error: there is simply nothing to take.
   if (!state) return { running: false, items: [], requests: [] };
   const answer = await (deps.call ?? callStudio)(state, {
     method: 'POST',
     path: '/api/v1/inbox/take',
-    body: { timeout: seconds },
+    body: { timeout: seconds, tool },
     // The studio answers by the end of the wait; the extra time covers a slow machine.
     timeoutMs: (seconds + 10) * 1_000,
   });
@@ -148,15 +165,38 @@ export const requestFail = (
   reason: string,
 ): Promise<RequestView> => ask(deps, post(id, 'fail', { reason }), RequestViewSchema, id);
 
-/**
- * A variants file as Claude wrote it: `{ "variants": [...] }`, at most `MAX_ANSWER_BYTES`. The
- * problems are `pointer: message` lines, so Claude can fix the file before anything is sent.
- */
-export function readVariantsFile(
-  text: string,
-): { ok: true; answer: VariantsAnswer } | { ok: false; problems: string[] } {
-  if (Buffer.byteLength(text, 'utf8') > MAX_ANSWER_BYTES) {
-    return { ok: false, problems: [`/: more than ${MAX_ANSWER_BYTES} bytes`] };
+/** A change of the draft; the studio may wait for the page to measure it before it answers. */
+export const requestChange = (
+  deps: RequestClientDeps,
+  id: string,
+  change: ChangeRequest,
+): Promise<ChangeAnswer> => ask(deps, post(id, 'change', change), ChangeAnswerSchema, id);
+
+/** The draft's kit in short, or its component `name` whole. */
+export const requestKit = (
+  deps: RequestClientDeps,
+  id: string,
+  name: string | undefined,
+): Promise<RequestKit> => {
+  const query = name === undefined ? '' : `?name=${encodeURIComponent(name)}`;
+  const path = `/api/v1/requests/${id}/kit${query}`;
+  return ask(deps, { method: 'GET', path, timeoutMs: CALL_TIMEOUT_MS }, RequestKitSchema, id);
+};
+
+export type FileRead<T> = { ok: true; value: T } | { ok: false; problems: string[] };
+
+/** A variants file as the tool wrote it: `{ "variants": [...] }`. */
+export const readVariantsFile = (text: string): FileRead<VariantsAnswer> =>
+  readFileText(text, VariantsAnswerSchema, MAX_ANSWER_BYTES);
+
+/** A change file: `{ "files": [...], "links": [...], "routes": [...] }`, at least one of them. */
+export const readChangeFile = (text: string): FileRead<ChangeRequest> =>
+  readFileText(text, ChangeRequestSchema, MAX_CHANGE_BYTES);
+
+/** The problems are `pointer: message` lines, so the tool can fix the file before it is sent. */
+function readFileText<T>(text: string, schema: Zod.ZodType<T>, limit: number): FileRead<T> {
+  if (Buffer.byteLength(text, 'utf8') > limit) {
+    return { ok: false, problems: [`/: more than ${limit} bytes`] };
   }
   let raw: unknown;
   try {
@@ -164,8 +204,8 @@ export function readVariantsFile(
   } catch {
     return { ok: false, problems: ['/: not JSON'] };
   }
-  const parsed = VariantsAnswerSchema.safeParse(raw);
-  if (parsed.success) return { ok: true, answer: parsed.data };
+  const parsed = schema.safeParse(raw);
+  if (parsed.success) return { ok: true, value: parsed.data };
   return {
     ok: false,
     problems: parsed.error.issues.map(

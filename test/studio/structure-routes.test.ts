@@ -130,7 +130,13 @@ test("the palette route answers the kit's components, icons and sections", async
     assert.equal(button?.accepts, true);
     assert.equal(palette.icons?.component, 'Icon');
     assert.deepEqual(palette.sections, [
-      { slug: 'landing', section: 'hero', purpose: 'Say hello.' },
+      {
+        slug: 'landing',
+        title: 'Landing',
+        section: 'hero',
+        purpose: 'Say hello.',
+        picture: null,
+      },
     ]);
   } finally {
     await studio.close();

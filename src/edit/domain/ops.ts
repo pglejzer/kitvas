@@ -115,7 +115,7 @@ const place = { anchor: ElementIdSchema, place: z.enum(PLACES) };
 const ImportedSchema = z.array(z.string().regex(HOME_NAME)).min(1).max(MAX_HOME_NAMES);
 /** The subtree as the editor last saw it (`Inspect.hash`); another one there is a conflict. */
 const seen = { hash: HashSchema.optional() };
-const SectionSchema = z.string().max(48).regex(SECTION);
+export const SectionSchema = z.string().max(48).regex(SECTION);
 const ThingNameSchema = z.string().regex(THING_NAME);
 /** A whole world pixel of the board, and a width in pixels (`src/shared/values/board.ts`). */
 const WorldSchema = z.number().int().min(-MAX_PLACE).max(MAX_PLACE);

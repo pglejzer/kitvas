@@ -1,19 +1,30 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDraft, type DraftStore } from '../../../../src/drafts/index.ts';
+import {
+  createDraft,
+  type DraftStore,
+  latestVersion,
+  loadDraft,
+} from '../../../../src/drafts/index.ts';
 import { createEsbuildCompiler } from '../../../../src/edit/adapters/esbuild-compiler.ts';
 import { PLUGIN_ROOT } from '../../../../src/shared/index.ts';
 import type { EditDeps } from '../../../../src/studio/api/edit/edit-routes.ts';
-import type {
-  Listening,
-  RequestContext,
-  Requests,
-  RequestView,
+import {
+  type Listening,
+  NextAnswerSchema,
+  type RequestContext,
+  type Requests,
+  type RequestView,
 } from '../../../../src/studio/api/requests/request-schemas.ts';
 import type { InboxTake } from '../../../../src/studio/requests/inbox-take.ts';
 import { NOW, tempDrafts } from '../../../helpers/draft/drafts.ts';
 import { openEvents } from '../../../helpers/studio/events.ts';
 import { call, studioOver } from '../../../helpers/studio/studio.ts';
+import { t } from '../../../helpers/translate.ts';
+
+const TOOL = { id: 'some-tool-1', name: 'Some tool', picksModel: true };
+const AI = { model: 'sonnet', effort: 'medium' };
+type NextAnswer = { held: boolean; request: RequestContext | null; stopped: string[] };
 
 const BASE = { id: 'kitvas-ui', version: '1.7.0', hash: 'b'.repeat(64) };
 const TSX_FILE = 'src/tsx/sections/Pricing.tsx';
@@ -49,12 +60,16 @@ function pricingDrafts(): DraftStore {
   return store;
 }
 
-/** A studio over the pricing draft with the real compiler, so elements can be read. */
-async function requestStudio() {
-  const drafts = pricingDrafts();
+/** The real compiler, so elements can be read. */
+function editor(): EditDeps {
   const compiler = createEsbuildCompiler([PLUGIN_ROOT]);
-  const edit: EditDeps = { compiler, dispose: () => compiler.dispose() };
-  const { studio, errors } = await studioOver(drafts, {}, { edit });
+  return { compiler, dispose: () => compiler.dispose() };
+}
+
+/** A studio over the pricing draft. */
+async function requestStudio(extra: { edit?: EditDeps } = { edit: editor() }) {
+  const drafts = pricingDrafts();
+  const { studio, errors } = await studioOver(drafts, {}, extra);
   const auth = { authorization: `Bearer ${studio.token}` };
   const write = { ...auth, origin: studio.url, 'content-type': 'application/json' };
   const get = (path: string) => call(studio.port, { path, headers: auth });
@@ -100,7 +115,7 @@ test('a request is kept and told to the pages; a bad one is refused at its field
       listed.requests.map((one) => one.id),
       [view.id],
     );
-    assert.deepEqual(listed.listening, { state: 'off', since: null });
+    assert.deepEqual(listed.listening, { state: 'off', since: null, tool: null });
 
     const bad = async (body: unknown, pointer: string) => {
       const answer = await post(REQUESTS, body);
@@ -119,6 +134,9 @@ test('a request is kept and told to the pages; a bad one is refused at its field
     await bad({ ...SAY, note: '00000000-0000-4000-8000-000000000001' }, '/note');
     await bad({ ...SAY, text: 'x'.repeat(1_001) }, '/text');
     await bad({ ...SAY, extra: true }, '/extra');
+    await bad({ ...SAY, ai: { model: 'gigantic', effort: 'low' } }, '/ai/model');
+    await bad({ ...SAY, tab: 'not a tab' }, '/tab');
+    await bad({ ...SAY, images: ['../secret.png'] }, '/images/0');
     const noOrigin = { ...auth, 'content-type': 'application/json' };
     assert.equal((await post(REQUESTS, SAY, noOrigin)).status, 403);
     const missing = await get('/api/v1/drafts/nope/requests');
@@ -168,6 +186,69 @@ test('the take hands requests over with the notes; only a taken one takes an ans
     assert.equal(lost.status, 404);
     assert.equal(json<Problem>(lost.text).code, 'REQUEST_NOT_FOUND');
     assert.equal((await post('/api/v1/requests/not-a-uuid/done', { message: '' })).status, 404);
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('a tool that waits is handed a message in full, and hears that the person stopped it', async () => {
+  const { drafts, studio, errors, get, post } = await requestStudio();
+  const next = (timeout: number) => post('/api/v1/requests/next', { tool: TOOL, timeout });
+  try {
+    const waiting = next(5);
+    await pause(100);
+    const other = { id: 'other-tool-1', name: 'Other tool', picksModel: false };
+    const held = await post('/api/v1/requests/next', { tool: other, timeout: 5 });
+    assert.deepEqual(json<NextAnswer>(held.text), { held: true, request: null, stopped: [] });
+
+    const view = json<RequestView>((await post(REQUESTS, { ...SAY, ai: AI })).text);
+    const answer = await waiting;
+    assert.equal(answer.status, 200, answer.text);
+    const handed = NextAnswerSchema.parse(json<unknown>(answer.text));
+    assert.equal(handed.held, false);
+    assert.equal(handed.request?.request.id, view.id);
+    assert.equal(handed.request?.request.by, 'Some tool');
+    assert.deepEqual(handed.request?.request.ai, AI);
+    assert.deepEqual(handed.request?.request.steps, ['reading']);
+
+    // The first change of a session starts a version, so the file is read in the latest one.
+    const now = () =>
+      drafts.readText('shop', `v${latestVersion(loadDraft(drafts, 'shop'))}/${TSX_FILE}`);
+    const hunks = [{ find: 'Plans', replace: 'Prices' }];
+    const changed = await post(`/api/v1/requests/${view.id}/change`, {
+      files: [{ file: TSX_FILE, hunks }],
+    });
+    assert.equal(changed.status, 200, changed.text);
+    assert.equal(now(), pricing('Prices'), changed.text);
+
+    const again = next(5);
+    await pause(100);
+    const dropped = await post(`${REQUESTS}/${view.id}/drop`, {});
+    assert.equal(json<RequestView>(dropped.text).status, 'dropped', dropped.text);
+    assert.equal(json<RequestView>(dropped.text).decision, 'undone');
+    assert.equal(now(), pricing('Plans'), 'its change went back');
+    assert.deepEqual(json<NextAnswer>((await again).text), {
+      held: false,
+      request: null,
+      stopped: [view.id],
+    });
+    assert.equal((await get(`/api/v1/requests/${view.id}`)).status, 409, 'it is not taken now');
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('a message handed over that cannot be read fails with words', async () => {
+  const { studio, post, get, errors } = await requestStudio({});
+  try {
+    const view = json<RequestView>((await post(REQUESTS, { ...SAY, ai: AI })).text);
+    const answer = json<NextAnswer>((await post('/api/v1/requests/next', { tool: TOOL })).text);
+    assert.deepEqual(answer, { held: false, request: null, stopped: [] });
+    const one = json<Requests>((await get(REQUESTS)).text).requests[0];
+    assert.equal(one?.id, view.id);
+    assert.deepEqual(one?.answer, { kind: 'failed', reason: t('studio.requests.unreadable') });
   } finally {
     await studio.close();
   }
@@ -252,7 +333,7 @@ test('the listening read answers the state, and with no drafts a change is told 
   try {
     const before = await read();
     assert.equal(before.status, 200, before.text);
-    assert.deepEqual(json<Listening>(before.text), { state: 'off', since: null });
+    assert.deepEqual(json<Listening>(before.text), { state: 'off', since: null, tool: null });
     assert.equal(
       (await call(studio.port, { path: '/api/v1/listening' })).status,
       401,
@@ -276,6 +357,7 @@ test('the listening read answers the state, and with no drafts a change is told 
     const state = json<Listening>(told[0]?.data ?? '');
     assert.equal(state.state, 'listening');
     assert.equal(typeof state.since, 'string');
+    assert.deepEqual(state.tool, { name: 'Claude', picksModel: false }, 'a take without a name');
     assert.ok(!heard.some((event) => event.event === 'requests'), 'no draft to tell');
 
     const after = await read();
@@ -297,6 +379,41 @@ test('the person drops a request; an unknown one is not found', async () => {
     const unknown = `${REQUESTS}/00000000-0000-4000-8000-000000000009/drop`;
     assert.equal(json<Problem>((await post(unknown, {})).text).code, 'REQUEST_NOT_FOUND');
     assert.equal(json<Requests>((await get(REQUESTS)).text).requests[0]?.status, 'dropped');
+  } finally {
+    await studio.close();
+  }
+  assert.deepEqual(errors, []);
+});
+
+test('clearing the chat removes the closed messages and keeps a waiting one', async () => {
+  const { studio, errors, auth, get, post } = await requestStudio();
+  const clear = (path: string) =>
+    call(studio.port, {
+      method: 'DELETE',
+      path,
+      headers: { ...auth, origin: studio.url, 'content-type': 'application/json' },
+      body: '{}',
+    });
+  try {
+    const view = json<RequestView>((await post(REQUESTS, SAY)).text);
+    await post(`${REQUESTS}/${view.id}/drop`, {});
+    const emptied = await clear(REQUESTS);
+    assert.equal(emptied.status, 200, emptied.text);
+    assert.deepEqual(json<Requests>(emptied.text).requests, []);
+
+    const waiting = json<RequestView>((await post(REQUESTS, SAY)).text);
+    await clear(REQUESTS);
+    const left = json<Requests>((await get(REQUESTS)).text).requests;
+    assert.deepEqual(
+      left.map((one) => one.id),
+      [waiting.id],
+    );
+
+    const unknown = '/api/v1/drafts/nothing/requests';
+    const refused = await clear(unknown);
+    const listed = await get(unknown);
+    assert.equal(refused.status, listed.status, refused.text);
+    assert.equal(json<Problem>(refused.text).code, json<Problem>(listed.text).code);
   } finally {
     await studio.close();
   }

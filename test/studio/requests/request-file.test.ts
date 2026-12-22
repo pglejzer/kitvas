@@ -9,6 +9,7 @@ import {
   writeRequests,
 } from '../../../src/studio/requests/request-file.ts';
 import { shopDraft } from '../../helpers/draft/drafts.ts';
+import { EMPTY_TALK } from '../../helpers/studio/requests.ts';
 
 const idOf = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -36,6 +37,7 @@ function stored(n: number, over: Partial<StoredRequest> = {}): StoredRequest {
     answer: null,
     answeredAt: null,
     answeredVersion: null,
+    ...EMPTY_TALK,
     ...over,
   };
 }
@@ -76,6 +78,14 @@ test('a request written before options reads its context as one for every option
   const odd = { ...stored(2), context: { ...older, option: { id: 'Columns', value: '2' } } };
   store.writeText('shop', REQUESTS_FILE, JSON.stringify({ schemaVersion: 1, requests: [odd] }));
   assert.deepEqual(readRequests(store, 'shop'), []);
+});
+
+test('a request written before the talk reads with its fields empty', () => {
+  const { store } = shopDraft();
+  const empty = new Set(Object.keys(EMPTY_TALK));
+  const written = Object.fromEntries(Object.entries(stored(1)).filter(([key]) => !empty.has(key)));
+  store.writeText('shop', REQUESTS_FILE, JSON.stringify({ schemaVersion: 1, requests: [written] }));
+  assert.deepEqual(readRequests(store, 'shop'), [stored(1)]);
 });
 
 test('every open request is kept, and only the newest closed ones', () => {

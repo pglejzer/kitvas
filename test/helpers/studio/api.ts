@@ -31,6 +31,7 @@ export function apiDeps(overrides: Partial<ApiDeps> = {}): ApiDeps {
     links: createOpenLinks(),
     view: memoryViewStore(),
     flows: () => ({ schemaVersion: 1, flows: [] }),
+    saveFlows: () => undefined,
     ...overrides,
   };
 }

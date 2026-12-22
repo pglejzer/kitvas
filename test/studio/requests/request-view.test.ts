@@ -4,6 +4,7 @@ import { addVersion, appendRenames } from '../../../src/drafts/index.ts';
 import type { StoredRequest } from '../../../src/studio/requests/request-file.ts';
 import { carrierFor, viewOf } from '../../../src/studio/requests/request-view.ts';
 import { NOW, shopDraft } from '../../helpers/draft/drafts.ts';
+import { EMPTY_TALK } from '../../helpers/studio/requests.ts';
 
 const BUTTON = 'sections/Hero:section/Button';
 const MOVED = 'sections/Hero:section/Stack/Button';
@@ -29,6 +30,7 @@ function stored(over: Partial<StoredRequest> = {}): StoredRequest {
     },
     answeredAt: NOW.toISOString(),
     answeredVersion: 1,
+    ...EMPTY_TALK,
     ...over,
   };
 }
@@ -56,6 +58,9 @@ test('a request and its variants follow their elements through the rename logs',
   assert.equal(view.version, 1);
   assert.equal('stamps' in view, false);
   assert.equal('takenAt' in view, false);
+  assert.equal('heldBy' in view, false);
+  assert.equal('tab' in view, false);
+  assert.equal(view.changed, false);
 });
 
 test('an answer that is no variants, or a request with no rename since, stays as it is', () => {

@@ -95,6 +95,8 @@ export const ERROR_TABLE = {
   // Plan 61 (ADR 0170): the name of a logo set in a typeface.
   FONT_INVALID: { exit: 80, http: 422 },
   FONT_LETTER_MISSING: { exit: 81, http: 422 },
+  // Undo of a message to an AI tool: the place it changed was edited since.
+  REQUEST_UNDO_STALE: { exit: 82, http: 409 },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_TABLE;

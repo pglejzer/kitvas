@@ -7,6 +7,7 @@ import {
 import {
   createListening,
   graceLeft,
+  type ListeningDeps,
   listeningState,
   type Timers,
 } from '../../../src/studio/requests/listening.ts';
@@ -28,10 +29,12 @@ test('a waiting take is listening, a taken request is working, else off after th
   assert.equal(graceLeft({ waiting: false, taken: false, seen: long }, now), null);
 });
 
+const TOOL = { name: 'Some tool', picksModel: true };
+
 function tracker(start: { waiting: boolean; taken: boolean }) {
   const clock = fakeClock(START);
   const timers: Timers = { set: (run, ms) => clock.after(ms, run) };
-  const facts = { ...start };
+  const facts: ReturnType<ListeningDeps['facts']> = { ...start, tool: null };
   const heard: Listening[] = [];
   const listening = createListening({
     now: () => new Date(clock.now()),
@@ -44,17 +47,27 @@ function tracker(start: { waiting: boolean; taken: boolean }) {
 
 test('the first state has no start time; each change is told once with its time', () => {
   const { clock, facts, heard, listening } = tracker({ waiting: false, taken: true });
-  assert.deepEqual(listening.current(), { state: 'working', since: null });
+  assert.deepEqual(listening.current(), { state: 'working', since: null, tool: null });
   assert.equal(listening.refresh(), false);
   clock.advance(1_000);
   facts.taken = false;
   facts.waiting = true;
   assert.equal(listening.refresh(), true);
   const since = new Date(START + 1_000).toISOString();
-  assert.deepEqual(listening.current(), { state: 'listening', since });
-  assert.deepEqual(heard, [{ state: 'listening', since }]);
+  assert.deepEqual(listening.current(), { state: 'listening', since, tool: null });
+  assert.deepEqual(heard, [{ state: 'listening', since, tool: null }]);
   assert.equal(listening.refresh(), false, 'the same state is not told again');
   assert.equal(heard.length, 1);
+});
+
+test('another tool in the same state is told, and the state keeps its start', () => {
+  const { clock, facts, heard, listening } = tracker({ waiting: true, taken: false });
+  clock.advance(1_000);
+  facts.tool = TOOL;
+  assert.equal(listening.refresh(), true);
+  assert.deepEqual(heard, [{ state: 'listening', since: null, tool: TOOL }]);
+  facts.tool = { ...TOOL };
+  assert.equal(listening.refresh(), false);
 });
 
 test('a take that ended stays listening for the grace, then a timer tells off', () => {
@@ -66,7 +79,7 @@ test('a take that ended stays listening for the grace, then a timer tells off', 
   assert.deepEqual(heard, []);
   clock.advance(2);
   const since = new Date(START + LISTEN_GRACE_MS + 1).toISOString();
-  assert.deepEqual(heard, [{ state: 'off', since }]);
+  assert.deepEqual(heard, [{ state: 'off', since, tool: null }]);
   assert.equal(clock.pending(), 0);
 });
 
@@ -102,12 +115,13 @@ test('a store that cannot be read while the studio starts counts as off, and is 
     now: () => new Date(clock.now()),
     facts: () => {
       if (broken) throw new Error('unreadable');
-      return { waiting: true, taken: false };
+      return { waiting: true, taken: false, tool: null };
     },
     onChange: (state) => heard.push(state),
     timers: { set: (run, ms) => clock.after(ms, run) },
   });
   broken = false;
   assert.equal(listening.refresh(), true);
-  assert.deepEqual(heard, [{ state: 'listening', since: new Date(START).toISOString() }]);
+  const since = new Date(START).toISOString();
+  assert.deepEqual(heard, [{ state: 'listening', since, tool: null }]);
 });

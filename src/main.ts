@@ -98,6 +98,7 @@ import {
   resolveDataDir,
   type Translate,
   workspaceDir,
+  writeFlows,
 } from './shared/index.ts';
 import { createEsbuildAssets } from './studio/adapters/esbuild-assets.ts';
 import { createSystemBrowser } from './studio/adapters/system-browser.ts';
@@ -332,6 +333,11 @@ export function main(argv: string[]): Promise<number> {
       warm.fs = keepBuildFiles(warm.fs, buildMemory);
       const projectDrafts = drafts.draftsAt(project);
       const projectKits = kitsAt(project);
+      const installed = {
+        kits: projectKits,
+        kitWriter: createFolderKitWriter(projectKitsDir(project)),
+        projectFiles: createProjectFiles,
+      };
       return serveProject({
         dataDir,
         home: homedir(),
@@ -352,23 +358,17 @@ export function main(argv: string[]): Promise<number> {
         },
         imageStore: createImageStore(projectDrafts),
         // Read on each request; the watch is over `.kitvas/`, for the links files and flows.json.
-        flows: { read: () => readFlows(project), watch: fsWatchPort(workspaceDir(project)) },
+        flows: {
+          read: () => readFlows(project),
+          save: (file) => writeFlows(project, file),
+          watch: fsWatchPort(workspaceDir(project)),
+        },
         buildMemory,
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
-        previews: {
-          read: (kitId) => readPreviews({ kits: projectKits, ...warm }, kitId, project),
-        },
+        previews: { read: (kitId) => readPreviews({ kits: projectKits, ...warm }, kitId, project) },
         doctor: () => doctorReport(doctorDeps, { cwd: project, home: homedir(), t }),
         // Read on each kit page: the project's files may change while the studio runs.
-        outdated: (kitId) =>
-          outdatedComponents(
-            {
-              kits: projectKits,
-              kitWriter: createFolderKitWriter(projectKitsDir(project)),
-              projectFiles: createProjectFiles,
-            },
-            kitId,
-          ),
+        outdated: (kitId) => outdatedComponents(installed, kitId),
         live: {
           watch: fsWatchPort(join(workspaceDir(project), 'drafts')),
           build: async (slug) => {
@@ -474,6 +474,7 @@ export function main(argv: string[]): Promise<number> {
             here: createProjectFiles(project),
             projectFiles: createProjectFiles,
             decisions: () => readDecisionsText(project),
+            flows: () => readFlows(project),
             rules: join(PLUGIN_ROOT, 'reference', 'handoff-code.md'),
           },
           input,

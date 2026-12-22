@@ -86,6 +86,11 @@ test('kitvas inbox prints the notes and the requests the studio handed over', as
   assert.equal(await h.run('inbox', '--timeout', '5', '--json'), 0);
   assert.deepEqual(h.data(), { running: true, items: NOTES, requests: REQUESTS });
   assert.equal(studio.calls.at(-1), `POST /api/v1/inbox/take {"timeout":5} ${SAMPLE_STATE.pid}`);
+  assert.equal(await h.run('inbox', '--tool', 'Some tool'), 0);
+  assert.equal(
+    studio.calls.at(-1),
+    `POST /api/v1/inbox/take {"timeout":30,"tool":"Some tool"} ${SAMPLE_STATE.pid}`,
+  );
 });
 
 test('a studio of an older version hands notes only', async () => {

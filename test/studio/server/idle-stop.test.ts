@@ -93,10 +93,11 @@ test('close ends the watch: no stop comes after it', () => {
   assert.equal(state.stops, 0);
 });
 
-test('every request is use except the events stream', () => {
+test("every request is use except the events stream and a tool's wait for a message", () => {
   const used = ['/', '/drafts/shop', '/api/v1/status', '/api/v1/inbox/take', '/assets/kit.js'];
   for (const url of used) assert.equal(isUse(url), true, url);
-  for (const url of ['/api/v1/events', '/api/v1/events?x=1']) assert.equal(isUse(url), false, url);
+  const waits = ['/api/v1/events', '/api/v1/events?x=1', '/api/v1/requests/next'];
+  for (const url of waits) assert.equal(isUse(url), false, url);
   assert.equal(isUse('/api/v1/events/more'), true);
   assert.equal(isUse(undefined), true);
 });
