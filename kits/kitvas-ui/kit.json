@@ -3371,6 +3371,59 @@
       ]
     },
     {
+      "name": "ContextMenu",
+      "category": "navigation",
+      "description": "The actions of a thing at the pointer: wrap a row, a card or a picture, and the right button, a long press, the Menu key or Shift and F10 open the list of a Menu there. Nobody sees that it is there, so it only repeats actions that also have a visible way, such as a Menu behind an icon on the same row.",
+      "import": {
+        "from": "@kit",
+        "name": "ContextMenu"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the list for assistive technology, such as \"Actions for invoice 2041\"."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "The same as in Menu: array of { id: string, label: string, icon?: icon name, danger?: boolean, disabled?: boolean, href?: string, current?: boolean } or { separator: true }."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "Called with the id of the chosen item."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "The area the actions belong to. It holds something that takes focus, such as a link or a button, so the keyboard can open the menu there."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Actions of a file",
+          "code": "<ContextMenu label=\"Actions for contract.pdf\" items={[{ id: 'open', label: 'Open', icon: 'external' }, { id: 'rename', label: 'Rename', icon: 'edit' }, { id: 'download', label: 'Download', icon: 'download' }, { separator: true }, { id: 'delete', label: 'Delete', icon: 'trash', danger: true }]} onSelect={() => {}}>\n  <Card>\n    <Stack gap=\"4\">\n      <Link href=\"#contract\">contract.pdf</Link>\n      <Text>1.2 MB, changed on 4 November</Text>\n    </Stack>\n  </Card>\n</ContextMenu>",
+          "imports": ["ContextMenu", "Card", "Stack", "Link", "Text"]
+        },
+        {
+          "title": "The same actions behind a visible button",
+          "code": "<ContextMenu label=\"Actions for Maria Costa\" items={[{ id: 'message', label: 'Send a message', icon: 'send' }, { id: 'archive', label: 'Archive', disabled: true }]} onSelect={() => {}}>\n  <Card>\n    <Stack direction=\"row\" justify=\"between\" align=\"center\">\n      <Text weight=\"medium\">Maria Costa</Text>\n      <Menu label=\"Actions for Maria Costa\" variant=\"plain\" trigger={<Icon name=\"more\" />} items={[{ id: 'message', label: 'Send a message', icon: 'send' }, { id: 'archive', label: 'Archive', disabled: true }]} onSelect={() => {}} />\n    </Stack>\n  </Card>\n</ContextMenu>",
+          "imports": ["ContextMenu", "Card", "Stack", "Text", "Menu", "Icon"]
+        }
+      ],
+      "a11y": [
+        "The Menu key and Shift and F10 open it at the element that has the focus in the area.",
+        "The first item takes the focus; arrow keys, Home and End move between items; Escape and a choice close the menu and give the focus back to where it was.",
+        "A press anywhere outside the list closes it, in the area too.",
+        "On a touch screen a press of half a second opens it, so the text of the area cannot be selected there."
+      ]
+    },
+    {
       "name": "Dialog",
       "category": "overlay",
       "description": "A modal dialog with a title and a close button.",
@@ -3911,6 +3964,99 @@
       ],
       "a11y": [
         "The region is aria-live=\"polite\", so a message is read when it appears without moving the focus; the Toasts inside have no role of their own."
+      ]
+    },
+    {
+      "name": "CommandPalette",
+      "category": "overlay",
+      "description": "A dialog near the top of the window where a person finds anything they can do by typing, and runs it with Enter. Take it for an app with many commands or pages; for choosing one value of a field take Combobox, for a plain menu of a few actions take Menu.",
+      "import": {
+        "from": "@kit",
+        "name": "CommandPalette"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the palette is shown."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called when the person closes it (Esc, a press outside, the close button on a phone) and after an item is picked. Set open to false here."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the palette and its list, such as Search commands."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "Hint in the field, such as Type a command or a page."
+        },
+        {
+          "name": "groups",
+          "type": "object",
+          "required": true,
+          "description": "Array of { label: string, items: { id: string, label: string, icon?: IconName, hint?: string, keys?: string[], words?: string }[] }. words are more words the item is found by, not shown; keys are the item's own shortcut, one per key cap."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "required": true,
+          "description": "Called with the id of the picked item."
+        },
+        {
+          "name": "emptyText",
+          "type": "string",
+          "default": "No matches",
+          "description": "Shown, and announced, when nothing matches."
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "Close",
+          "description": "The accessible name of the close button, which shows only on a phone."
+        },
+        {
+          "name": "hotkey",
+          "type": "string",
+          "description": "Keys that open it, such as mod+k: Cmd on a Mac, Ctrl elsewhere. Works with onOpen. Without mod it does not fire while the person types in another field."
+        },
+        {
+          "name": "onOpen",
+          "type": "callback",
+          "description": "Called when the hotkey is pressed; set open to true here."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "onChange": "onClose"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Pages and actions, opened with Ctrl or Cmd and K",
+          "code": "<CommandPalette open hotkey=\"mod+k\" label=\"Search commands\" placeholder=\"Type a command or a page\" onClose={() => {}} onOpen={() => {}} onSelect={() => {}} groups={[{ label: 'Pages', items: [{ id: 'orders', label: 'Orders', icon: 'inbox', hint: '248 open' }, { id: 'invoices', label: 'Invoices', icon: 'file', words: 'billing payments' }] }, { label: 'Actions', items: [{ id: 'new-invoice', label: 'New invoice', icon: 'plus', keys: ['N'] }] }]} />",
+          "imports": ["CommandPalette"]
+        },
+        {
+          "title": "Open, with its own empty text",
+          "code": "<CommandPalette open label=\"Go to\" emptyText=\"No page by that name\" onClose={() => {}} onSelect={() => {}} groups={[{ label: 'Projects', items: [{ id: 'harbor', label: 'Harbor redesign' }, { id: 'ledger', label: 'Ledger app', hint: 'Updated 3 days ago' }] }]} />",
+          "imports": ["CommandPalette"]
+        }
+      ],
+      "a11y": [
+        "A combobox with a listbox: the focus stays in the field and the arrows move aria-activedescendant. Arrows wrap, Home and End go to the first and last item, Enter picks, Esc closes.",
+        "The best match comes first: the start of the label, then the start of a word, then letters inside, then the extra words. The matched letters are medium weight.",
+        "Opens as a modal dialog and gives the focus back to what had it. An empty result is announced through a status region.",
+        "The list has a fixed most height and scrolls inside, so the dialog does not jump while the person types."
       ]
     },
     {
@@ -5514,6 +5660,155 @@
       ]
     },
     {
+      "name": "Splitter",
+      "category": "layout",
+      "description": "Two panes with a line between them that a person drags: a list beside what it opens, an editor over its output. Take it when the person decides how much room each side gets; for columns of fixed proportions take Grid. Splitters nest: a pane can hold another one. Up to 768 px wide a row stands as one column and the line cannot be moved.",
+      "import": {
+        "from": "@kit",
+        "name": "Splitter"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the line for assistive technology, by what it resizes, such as \"Width of the message list\"."
+        },
+        {
+          "name": "children",
+          "type": "object",
+          "required": true,
+          "description": "Exactly two elements, the first and the second pane. Each pane scrolls on its own and has no padding."
+        },
+        {
+          "name": "direction",
+          "type": "enum",
+          "values": ["row", "column"],
+          "default": "row",
+          "description": "row stands the panes side by side, column one over the other. A column needs a height, such as style={{ blockSize: 480 }}."
+        },
+        {
+          "name": "size",
+          "type": "number",
+          "description": "The first pane in per cent, held by the parent. Set it in onChange."
+        },
+        {
+          "name": "defaultSize",
+          "type": "number",
+          "default": 50,
+          "description": "The first pane in per cent at first, and what a double press on the line goes back to."
+        },
+        {
+          "name": "min",
+          "type": "number",
+          "default": 10,
+          "description": "The least per cent of the first pane."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 90,
+          "description": "The most per cent of the first pane."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new per cent of the first pane, to a tenth, while the line moves."
+        }
+      ],
+      "state": [
+        {
+          "value": "size",
+          "default": "defaultSize",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A message list beside the open message",
+          "code": "<Splitter label=\"Width of the message list\" defaultSize={36} min={24} max={60} style={{ blockSize: 280 }}>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-16)' }}>\n    <Text weight=\"medium\">Maria Costa</Text>\n    <Text>Invoice 2041 is ready</Text>\n    <Text weight=\"medium\">Jonas Weber</Text>\n    <Text>Delivery moved to Friday</Text>\n  </Stack>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-24)' }}>\n    <Text weight=\"medium\">Invoice 2041 is ready</Text>\n    <Text>The invoice for October is attached. It covers 14 orders and is due on 30 November.</Text>\n  </Stack>\n</Splitter>",
+          "imports": ["Splitter", "Stack", "Text"]
+        },
+        {
+          "title": "A query over its result",
+          "code": "<Splitter label=\"Height of the query\" direction=\"column\" defaultSize={40} min={20} max={80} style={{ blockSize: 320 }}>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-16)' }}>\n    <Text weight=\"medium\">Query</Text>\n    <Text>Orders of the last 7 days over 200 EUR</Text>\n  </Stack>\n  <Stack gap=\"8\" style={{ padding: 'var(--kit-space-16)' }}>\n    <Text weight=\"medium\">38 orders</Text>\n    <Text>The largest is order 5512, 1,240 EUR, sent on Tuesday.</Text>\n  </Stack>\n</Splitter>",
+          "imports": ["Splitter", "Stack", "Text"]
+        }
+      ],
+      "a11y": [
+        "The WAI-ARIA window splitter: the line is a focusable separator named by label, with the per cent of the first pane as its value.",
+        "The arrow keys along the split move the line by 2 per cent, with Shift by 10; Home and End go to min and max.",
+        "The line is 1 px wide, and the pointer takes hold of it in a strip of 24 px, most of it over the second pane: keep controls 24 px away from that pane's edge.",
+        "Up to 768 px wide a row is one column in reading order and the handle leaves the Tab order."
+      ]
+    },
+    {
+      "name": "Kanban",
+      "category": "layout",
+      "description": "Work in columns that a person moves along: tasks, orders, candidates. Cards are dragged with the mouse or, after a short hold, with a finger, and moved with the keyboard. It is controlled: it only says where a card landed, and the page changes the items. To show stages with nothing to move take Steps; for rows to compare take Table.",
+      "import": {
+        "from": "@kit",
+        "name": "Kanban"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the board for assistive technology, such as \"Orders by stage\"."
+        },
+        {
+          "name": "columns",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, note?: node }, from left to right. `note` stands at the end of the column's head, such as a count or \"3 of 5\"."
+        },
+        {
+          "name": "items",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, column: the id of a column, label: string, content: node }, every card in its order. `label` is the card's name for assistive technology and in what is announced; `content` is drawn inside the kit's card. Keep it in state."
+        },
+        {
+          "name": "onMove",
+          "type": "callback",
+          "required": true,
+          "description": "Called with (id, column, before) when a card lands somewhere new: before the item with the id `before`, or at the column's end when it is null. The kit's moveItem gives the new items: onMove={(id, column, before) => setItems((now) => moveItem(now, id, column, before))}."
+        },
+        {
+          "name": "empty",
+          "type": "node",
+          "description": "Shown in a column with no card, such as \"No orders here\"."
+        },
+        {
+          "name": "words",
+          "type": "object",
+          "description": "The words the board says, when they are not English: { hint?: string, taken?, moved?, dropped?, givenUp?: (card, column, place, count) => string }. `hint` tells how a card is moved with the keyboard."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Orders by stage",
+          "code": "<Kanban label=\"Orders by stage\" onMove={() => {}} columns={[{ id: 'new', label: 'New', note: '2' }, { id: 'packing', label: 'Packing', note: '1' }, { id: 'sent', label: 'Sent', note: '1' }]} items={[{ id: '5512', column: 'new', label: 'Order 5512', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5512</Text><Text>3 items, 184 EUR</Text></Stack> }, { id: '5513', column: 'new', label: 'Order 5513', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5513</Text><Text>1 item, 49 EUR</Text></Stack> }, { id: '5508', column: 'packing', label: 'Order 5508', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5508</Text><Text>6 items, 312 EUR</Text></Stack> }, { id: '5499', column: 'sent', label: 'Order 5499', content: <Stack gap=\"4\"><Text weight=\"medium\">Order 5499</Text><Text>2 items, 96 EUR</Text></Stack> }]} />",
+          "imports": ["Kanban", "Stack", "Text"]
+        },
+        {
+          "title": "Tasks of a week, with a height of its own and an empty column",
+          "code": "<Kanban label=\"Tasks of this week\" onMove={() => {}} empty=\"Nothing finished yet\" columns={[{ id: 'todo', label: 'To do' }, { id: 'doing', label: 'Doing', note: '1 of 2' }, { id: 'done', label: 'Done' }]} items={[{ id: 'menu', column: 'todo', label: 'Print the winter menu', content: 'Print the winter menu' }, { id: 'photos', column: 'todo', label: 'Choose 12 photos', content: 'Choose 12 photos' }, { id: 'oven', column: 'todo', label: 'Book the oven service', content: 'Book the oven service' }, { id: 'prices', column: 'doing', label: 'Check the prices of flour', content: 'Check the prices of flour' }]} style={{ blockSize: 260 }} />",
+          "imports": ["Kanban"]
+        }
+      ],
+      "a11y": [
+        "Every card is a Tab stop named by its label. Space picks it up, the arrow keys move it, Space drops it, Escape or leaving the card gives up.",
+        "Each step is announced through role=\"status\", such as \"Moved to Doing, 2 of 5\", and the hint is read with each card.",
+        "The card stays in its place while it is on its way and an accent line shows where it lands; after the drop it has the focus in its new place.",
+        "A finger holds a card for a quarter of a second before it lifts, so a swipe still scrolls. The board and its columns scroll when a card is dragged to their edge.",
+        "Links and buttons in a card work as usual: a press opens them, a drag moves the card."
+      ]
+    },
+    {
       "name": "Calendar",
       "category": "input",
       "description": "A month to choose one day from, always six weeks tall, with arrows to change the month and a dot under days that hold something. For typing or picking a date in a form take DateField; for a range take DateRange.",
@@ -6986,6 +7281,97 @@
         }
       ],
       "a11y": ["A native dl with dt and dd, grouped in a div for each pair."]
+    },
+    {
+      "name": "Tree",
+      "category": "display",
+      "description": "Things inside things, to open and pick from: files in folders, categories of a shop, a team under its leads. One flat list of the rows that show, with thin guide lines for the levels, so a thousand nodes stay quick. For a flat list take List, for the places of an app take Nav, and for one folded block of text take Disclosure.",
+      "import": {
+        "from": "@kit",
+        "name": "Tree"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the tree for assistive technology, such as \"Project files\"."
+        },
+        {
+          "name": "nodes",
+          "type": "object",
+          "required": true,
+          "description": "Array of { id: string, label: string, icon?: icon name, note?: node, children?: the same array, disabled?: boolean }. Every id is unique in the whole tree. `note` is quiet text or a Badge at the end of the row, never a control. A disabled node can be reached and opened, not selected."
+        },
+        {
+          "name": "open",
+          "type": "object",
+          "description": "Array of the ids of the open nodes, held by the parent. Set it in onOpenChange."
+        },
+        {
+          "name": "defaultOpen",
+          "type": "object",
+          "description": "The ids that are open at first, when the tree holds its own state."
+        },
+        {
+          "name": "onOpenChange",
+          "type": "callback",
+          "description": "Called with the ids of all open nodes after one opens or closes."
+        },
+        {
+          "name": "selected",
+          "type": "string",
+          "description": "The id of the selected node, held by the parent. Set it in onSelect."
+        },
+        {
+          "name": "defaultSelected",
+          "type": "string",
+          "description": "The id that is selected at first, when the tree holds its own state."
+        },
+        {
+          "name": "onSelect",
+          "type": "callback",
+          "description": "Called with the id of the node that was pressed, or chosen with Enter or Space. A press on the chevron only opens or closes."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "touch"],
+          "default": "sm",
+          "description": "The row height: 28 px, or with touch 36 px, and 44 px up to 768 px wide."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "default": "defaultOpen",
+          "onChange": "onOpenChange"
+        },
+        {
+          "value": "selected",
+          "default": "defaultSelected",
+          "onChange": "onSelect"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Files of a project",
+          "code": "<Tree label=\"Project files\" defaultOpen={['src', 'pages']} defaultSelected=\"pricing\" nodes={[{ id: 'src', label: 'src', icon: 'folder', children: [{ id: 'pages', label: 'pages', icon: 'folder', children: [{ id: 'home', label: 'home.tsx', icon: 'file' }, { id: 'pricing', label: 'pricing.tsx', icon: 'file', note: 'Edited' }] }, { id: 'styles', label: 'styles', icon: 'folder', children: [{ id: 'main', label: 'main.scss', icon: 'file' }] }] }, { id: 'readme', label: 'README.md', icon: 'file' }, { id: 'env', label: 'secrets.json', icon: 'lock', disabled: true }]} style={{ maxInlineSize: 320 }} />",
+          "imports": ["Tree"]
+        },
+        {
+          "title": "Categories with counts at touch size",
+          "code": "<Tree label=\"Categories\" size=\"touch\" defaultOpen={['shoes']} defaultSelected=\"boots\" nodes={[{ id: 'shoes', label: 'Shoes', note: '214', children: [{ id: 'boots', label: 'Boots', note: '86' }, { id: 'sandals', label: 'Sandals', note: '41' }, { id: 'trainers', label: 'Trainers', note: '87' }] }, { id: 'bags', label: 'Bags', note: '63', children: [{ id: 'backpacks', label: 'Backpacks', note: '28' }, { id: 'totes', label: 'Totes', note: '35' }] }, { id: 'socks', label: 'Socks', note: '19' }]} style={{ maxInlineSize: 360 }} />",
+          "imports": ["Tree"]
+        }
+      ],
+      "a11y": [
+        "The WAI-ARIA tree view: label names it, and each row carries its level, its place among its siblings, whether it is open and whether it is selected.",
+        "One Tab stop: the row last focused, else the selected one, else the first. Up, Down, Home and End move between the rows that show; a typed letter goes to the next row that starts with it.",
+        "Right opens a closed node and then goes to its first child; Left closes an open node or goes to the parent. Enter or Space selects.",
+        "The selected row has an accent bar and a soft fill, and aria-selected."
+      ]
     }
   ],
   "icons": {

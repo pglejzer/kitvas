@@ -1,0 +1,118 @@
+@use "../../../scss/core/mixins";
+
+// Things inside things, one row each. Every level above a row draws one thin line, under the chevron
+// of the node it stands for; the rows touch, so the lines join.
+.kit-tree {
+  min-width: 0;
+  color: var(--kit-color-ink);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+
+  &__row {
+    @include mixins.control;
+
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding-inline-end: var(--kit-space-8);
+    border-inline-start: 3px solid transparent;
+    border-radius: var(--kit-radius-sm);
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      background: mixins.quiet();
+    }
+
+    &:active {
+      background: mixins.quiet-strong();
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      outline-offset: -2px;
+    }
+
+    &[aria-selected="true"],
+    &[aria-selected="true"]:hover {
+      border-inline-start-color: var(--kit-color-accent);
+      background: var(--kit-color-accent-soft);
+    }
+  }
+
+  &__guide {
+    flex: none;
+    align-self: stretch;
+    box-sizing: border-box;
+    width: var(--kit-size-target);
+    border-inline-end: calc(var(--kit-size-target) / 2) solid transparent;
+
+    &::after {
+      content: "";
+      display: block;
+      height: 100%;
+      border-inline-end: 1px solid var(--kit-color-line);
+    }
+  }
+
+  // As wide as the row is high, the chevron in the first step of it.
+  &__toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: stretch;
+    box-sizing: border-box;
+    width: var(--kit-size-target);
+    padding-inline-start: var(--kit-space-4);
+    color: var(--kit-color-ink-mid);
+
+    .kit-icon {
+      transition: rotate var(--kit-motion-fast) var(--_ease-out);
+    }
+  }
+
+  &__row--touch &__toggle {
+    width: var(--_control);
+  }
+
+  &__row[aria-expanded="true"] &__toggle .kit-icon {
+    rotate: 90deg;
+  }
+
+  &__row[aria-expanded] &__toggle:hover {
+    color: var(--kit-color-ink);
+  }
+
+  &__icon {
+    flex: none;
+    margin-inline-end: var(--kit-space-8);
+  }
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__note {
+    flex: none;
+    margin-inline-start: var(--kit-space-8);
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__row[aria-selected="true"] &__note,
+  &__row[aria-selected="true"] &__toggle {
+    color: var(--kit-color-ink);
+  }
+
+  // A disabled node still opens, so only its words are weak.
+  &__row[aria-disabled="true"] &__icon,
+  &__row[aria-disabled="true"] &__label,
+  &__row[aria-disabled="true"] &__note {
+    @include mixins.disabled;
+  }
+}

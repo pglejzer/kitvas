@@ -1,0 +1,120 @@
+@use "../../../scss/core/mixins";
+
+// The command palette is the kit's Dialog moved to the top of the window: its ground, shadow, veil
+// and motion are the Dialog's. The field has no box of its own, only a line under it; the list keeps
+// a fixed most height and scrolls inside, so the dialog never jumps while the person types.
+.kit-dialog.kit-palette {
+  inset: 0 0 auto;
+  margin: var(--kit-space-48) auto 0;
+  padding: 0;
+  overflow: hidden;
+
+  @media (max-width: 768px) {
+    width: calc(100vw - 2 * var(--kit-space-8));
+    margin-top: var(--kit-space-8);
+  }
+
+  .kit-palette__field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+    padding: var(--kit-space-4) var(--kit-space-12);
+    border-bottom: 1px solid var(--kit-color-line);
+  }
+
+  .kit-palette__icon {
+    flex: none;
+    color: var(--kit-color-ink-mid);
+  }
+
+  // No ring: the field is where the focus is while the palette is open, and its caret says so.
+  .kit-palette__input {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--kit-size-control-lg);
+    padding: 0 var(--kit-space-4);
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--kit-color-ink);
+    font: inherit;
+    font-size: var(--kit-font-size-lg);
+
+    &::placeholder {
+      color: var(--kit-color-ink-mid);
+    }
+  }
+
+  // Only a phone has no Escape key.
+  .kit-palette__close {
+    @media (min-width: 769px) {
+      display: none;
+    }
+  }
+
+  .kit-palette__list {
+    box-sizing: border-box;
+    max-height: min(60dvh, calc(var(--kit-size-measure) * 1.25));
+    padding: var(--kit-space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    font-size: var(--kit-font-size-md);
+  }
+
+  .kit-palette__group-label {
+    margin: 0;
+    padding: var(--kit-space-8) var(--kit-space-8) var(--kit-space-4);
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  .kit-palette__option {
+    display: flex;
+    align-items: center;
+    gap: var(--kit-space-8);
+    min-height: var(--kit-size-control-md);
+    padding: var(--kit-space-4) var(--kit-space-8);
+    border-radius: var(--kit-radius-sm);
+    color: var(--kit-color-ink);
+    cursor: pointer;
+
+    @media (max-width: 768px) {
+      min-height: var(--kit-size-control-lg);
+    }
+
+    &--active {
+      background: mixins.quiet();
+    }
+
+    &:active {
+      background: mixins.quiet-strong();
+    }
+  }
+
+  .kit-palette__text {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .kit-palette__hit {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  .kit-palette__hint {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  .kit-palette__keys {
+    display: inline-flex;
+    gap: var(--kit-space-4);
+  }
+
+  .kit-palette__empty {
+    margin: 0;
+    padding: var(--kit-space-16);
+    color: var(--kit-color-ink-mid);
+  }
+}

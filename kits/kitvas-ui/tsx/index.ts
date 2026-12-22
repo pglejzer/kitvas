@@ -41,6 +41,7 @@ export { Stat, type StatProps } from './display/Stat/Stat.tsx';
 export { Swatch, type SwatchProps } from './display/Swatch/Swatch.tsx';
 export { Table, type TableColumn, type TableProps } from './display/Table/Table.tsx';
 export { Timeline, type TimelineItem, type TimelineProps } from './display/Timeline/Timeline.tsx';
+export { Tree, type TreeNode, type TreeProps } from './display/Tree/Tree.tsx';
 export { Alert, type AlertProps } from './feedback/Alert/Alert.tsx';
 export { EmptyState, type EmptyStateProps } from './feedback/EmptyState/EmptyState.tsx';
 export { Progress, type ProgressProps } from './feedback/Progress/Progress.tsx';
@@ -102,9 +103,18 @@ export { Grid, type GridProps } from './layout/Grid/Grid.tsx';
 export { Group, type GroupProps } from './layout/Group/Group.tsx';
 export { Inverse, type InverseProps } from './layout/Inverse/Inverse.tsx';
 export { Island, type IslandProps } from './layout/Island/Island.tsx';
+export {
+  Kanban,
+  type KanbanColumn,
+  type KanbanItem,
+  type KanbanProps,
+  type KanbanWords,
+  moveItem,
+} from './layout/Kanban/Kanban.tsx';
 export { PageHeader, type PageHeaderProps } from './layout/PageHeader/PageHeader.tsx';
 export { Row, type RowProps } from './layout/Row/Row.tsx';
 export { Separator, type SeparatorProps } from './layout/Separator/Separator.tsx';
+export { Splitter, type SplitterProps } from './layout/Splitter/Splitter.tsx';
 export { Stack, type StackProps } from './layout/Stack/Stack.tsx';
 export {
   TimeGrid,
@@ -117,12 +127,19 @@ export {
   type BreadcrumbsProps,
   type Crumb,
 } from './navigation/Breadcrumbs/Breadcrumbs.tsx';
+export { ContextMenu, type ContextMenuProps } from './navigation/ContextMenu/ContextMenu.tsx';
 export { Menu, type MenuItem, type MenuProps } from './navigation/Menu/Menu.tsx';
 export { Nav, type NavItem, type NavProps } from './navigation/Nav/Nav.tsx';
 export { NavDrawer, type NavDrawerProps } from './navigation/NavDrawer/NavDrawer.tsx';
 export { Pagination, type PaginationProps } from './navigation/Pagination/Pagination.tsx';
 export { type Step, Steps, type StepsProps } from './navigation/Steps/Steps.tsx';
 export { type TabItem, Tabs, type TabsProps } from './navigation/Tabs/Tabs.tsx';
+export {
+  type CommandGroup,
+  type CommandItem,
+  CommandPalette,
+  type CommandPaletteProps,
+} from './overlay/CommandPalette/CommandPalette.tsx';
 export { Dialog, type DialogProps } from './overlay/Dialog/Dialog.tsx';
 export { Drawer, type DrawerProps } from './overlay/Drawer/Drawer.tsx';
 export { Popover, type PopoverProps } from './overlay/Popover/Popover.tsx';

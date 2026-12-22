@@ -98,3 +98,8 @@
 @use "../tsx/input/Rating/rating";
 @use "../tsx/input/ColorField/color-field";
 @use "../tsx/input/ChoiceCards/choice-cards";
+@use "../tsx/display/Tree/tree";
+@use "../tsx/layout/Splitter/splitter";
+@use "../tsx/layout/Kanban/kanban";
+@use "../tsx/navigation/ContextMenu/context-menu";
+@use "../tsx/overlay/CommandPalette/command-palette";
