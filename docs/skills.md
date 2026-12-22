@@ -260,6 +260,10 @@ For a logo or icon whose subject is unknown, one research helper on Sonnet looks
 
 For a logo or an icon, the helper first writes a list of ideas in words and then draws the best of them as rough black shapes: 12 for a logo, 6 for an icon. `craft rough <slug>` puts them on one picture at 128, 32 and 16 px. Claude looks at all of them, keeps the three strongest and tells you which, with the path of the picture, so you can name another. Without a browser nobody sees the rough shapes drawn, and craft says so.
 
+### The name of a logo
+
+For a logo with its name, craft asks once whether the letters are drawn new, which is the default, or set in a typeface. You name the typeface, or craft offers two or three open ones that fit. It must be a font file or a font package of your project: kitvas installs none. The letters become outlines, so the logo needs no font. Craft tells you the font's licence, and goes on with a font whose licence it cannot tell only after your yes.
+
 ### The three sketches
 
 One helper on Sonnet draws A, B and C, each with one clear idea, so they stay distinct. A logo or icon that is a stock pictogram or a common trope, or differs from its nearest mark only in a detail, goes back once.

@@ -50,7 +50,7 @@ const BUDGETS: Record<string, number> = {
   'skills/compose/showpiece.md': 6700,
   'skills/compose/theme-proposal.md': 1294,
   'skills/craft/SKILL.md': 18521,
-  'skills/craft/marks.md': 3700,
+  'skills/craft/marks.md': 4200,
   'skills/edit/SKILL.md': 7677,
   'skills/handoff/SKILL.md': 2397,
   'skills/handoff/code.md': 9051,
