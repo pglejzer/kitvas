@@ -1,10 +1,10 @@
 // The "Upload image" tile: the last cell of the Images grid. It opens the file picker and stores
 // the picked file through the one upload path (`uploadImage`); `onStored` gets the stored name.
 
-import { icon } from '../../ui/icon.ts';
-import type { EditorContext } from '../context.ts';
-import { text } from '../texts.ts';
-import { toast } from '../toast.ts';
+import { icon } from '../../../ui/icon.ts';
+import type { EditorContext } from '../../context.ts';
+import { text } from '../../texts.ts';
+import { toast } from '../../toast.ts';
 import { duplicateMessage } from './image-stored.ts';
 import { IMAGE_TYPES, uploadImage } from './image-upload.ts';
 

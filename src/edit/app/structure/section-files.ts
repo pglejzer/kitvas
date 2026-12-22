@@ -15,6 +15,11 @@ import {
   versionFolder,
 } from '../../../drafts/index.ts';
 import { isRecord, kebab } from '../../../shared/index.ts';
+import { pathOf } from '../../domain/carry/bring.ts';
+import { readNeeds } from '../../domain/carry/reads.ts';
+import { importNames } from '../../domain/tsx/import-edit.ts';
+import { importStatements } from '../../domain/tsx/kit-imports.ts';
+import type { Span } from '../../domain/types.ts';
 
 const SECTION_TSX = /^src\/tsx\/sections\/([A-Za-z0-9]+)\.tsx$/;
 /** A component in a folder of `src/tsx/sections/`: the folder, then the component. */
@@ -129,6 +134,33 @@ export function sourceFiles(drafts: DraftStore, slug: string, version: number): 
     }),
   ];
   return [...new Set(named)].filter((file) => drafts.exists(slug, `${base}/${file}`)).sort();
+}
+
+/**
+ * The files of the draft that the element at `span` of the file `file` draws, its whole text being
+ * `text`: those of `files` among the imports it needs, itself or through what its file declares,
+ * as a carry reads them. All that the file imports for a `null` span (the file drawn whole) and for
+ * an element whose needs cannot be told. The file's component counts as drawn with the draft's
+ * props, as only the imports matter here, not what it is given. An import may leave out `.tsx`.
+ */
+export function drawnFiles(
+  text: string,
+  span: Span | null,
+  file: string,
+  files: ReadonlySet<string>,
+): string[] {
+  const component = file.slice(file.lastIndexOf('/') + 1, -'.tsx'.length);
+  const needs =
+    span === null
+      ? null
+      : readNeeds({ text, span, path: undefined, kitNames: new Set(), drawnWith: [component] });
+  const imports =
+    needs === null || 'refused' in needs ? importNames(importStatements(text)) : needs.imports;
+  return imports.flatMap(({ source }) => {
+    if (!source.startsWith('.')) return [];
+    const path = pathOf(source, file).join('/');
+    return [path, `${path}.tsx`].filter((found) => files.has(found));
+  });
 }
 
 /** The TSX files in the order the page shows them: the layout's sections, then the rest. */

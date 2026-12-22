@@ -25,3 +25,6 @@ export function groupTitle(category: string): string {
   const name = category.trim();
   return name.slice(0, 1).toUpperCase() + name.slice(1);
 }
+
+/** A section's name for people: `top-bar` is "Top bar". */
+export const sectionName = (id: string): string => groupTitle(id.replaceAll('-', ' '));

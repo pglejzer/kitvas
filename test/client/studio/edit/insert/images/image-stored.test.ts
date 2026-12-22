@@ -5,13 +5,13 @@ import { test } from 'node:test';
 import {
   deleteResult,
   withoutImage,
-} from '../../../../../client/studio/edit/insert/image-delete.ts';
+} from '../../../../../../client/studio/edit/insert/images/image-delete.ts';
 import {
   duplicateMessage,
   type Stored,
   storedMessage,
   storedOf,
-} from '../../../../../client/studio/edit/insert/image-stored.ts';
+} from '../../../../../../client/studio/edit/insert/images/image-stored.ts';
 
 const added = (file: string): Stored => ({ file, duplicate: false });
 const same = (file: string): Stored => ({ file, duplicate: true });

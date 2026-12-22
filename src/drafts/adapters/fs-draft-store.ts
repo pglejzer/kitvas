@@ -11,7 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { KitvasError } from '../../shared/index.ts';
 import { isSlug } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
@@ -167,6 +167,14 @@ export function createFsDraftStore(
       } catch {
         throw new KitvasError('DRAFT_INVALID', { slug, detail: relPath });
       }
+    },
+    files(slug, relPath) {
+      const target = inside(slug, relPath);
+      if (!target || !existsSync(target)) return [];
+      return readdirSync(target, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => relative(target, join(entry.parentPath, entry.name)).split(sep).join('/'))
+        .sort();
     },
     modifiedAt(slug, relPath) {
       const target = inside(slug, relPath);

@@ -3,6 +3,7 @@
 
 import {
   type DraftStore,
+  draftChangedAt,
   latestVersion,
   loadDraft,
   parseLayout,
@@ -21,14 +22,26 @@ export type PaletteComponent = {
   examples: { title: string; code: string; imports: string[] }[];
 };
 
+/** A section of another draft's latest version. */
+export type OfferedSection = {
+  slug: string;
+  /** The draft's title. */
+  title: string;
+  version: number;
+  /** When the draft last changed. */
+  changed: Date;
+  section: string;
+  purpose: string;
+};
+
 /**
- * The studio's `PaletteSchema` (`src/studio/api/edit/structure-schemas.ts`) but `previews`, which
- * the studio's route adds from the kit's rendered previews (ADR 0075).
+ * What the studio's route answers as `PaletteSchema` (`src/studio/api/edit/structure-schemas.ts`):
+ * it adds the kit's rendered previews (ADR 0075), and orders the sections and gives each its picture.
  */
 export type PaletteView = {
   components: PaletteComponent[];
   icons: { component: string; names: string[] } | null;
-  sections: { slug: string; section: string; purpose: string }[];
+  sections: OfferedSection[];
 };
 
 export type PaletteDeps = { drafts: DraftStore; kits: KitStore };
@@ -71,21 +84,23 @@ function partEntries(component: KitComponent): PaletteComponent[] {
 }
 
 /** Sections of the other drafts that use `kitId`, from each one's latest layout. */
-function otherSections(deps: PaletteDeps, slug: string, kitId: string): PaletteView['sections'] {
-  const found: PaletteView['sections'] = [];
+function otherSections(deps: PaletteDeps, slug: string, kitId: string): OfferedSection[] {
+  const found: OfferedSection[] = [];
   for (const other of deps.drafts.list()) {
     if (other === slug) continue;
     try {
       const draft = loadDraft(deps.drafts, other);
       // A craft draft has no layout, so it has no sections to offer.
       if (draft.kit.id !== kitId || draft.kind === 'craft') continue;
-      const layout = deps.drafts.readText(
-        other,
-        `${versionFolder(latestVersion(draft))}/md/layout.md`,
-      );
+      const version = latestVersion(draft);
+      const layout = deps.drafts.readText(other, `${versionFolder(version)}/md/layout.md`);
       if (layout === undefined) continue;
-      for (const section of parseLayout(layout).sections) {
-        found.push({ slug: other, section: section.id, purpose: section.purpose });
+      const { title } = draft;
+      const changed = draftChangedAt(deps.drafts, other, draft);
+      for (const { id, purpose } of parseLayout(layout).sections) {
+        // The quick sketch of directions: a switch between whole pages, no part of a screen.
+        if (id === 'sketches') continue;
+        found.push({ slug: other, title, version, changed, section: id, purpose });
       }
     } catch (error) {
       // A draft that cannot be read offers nothing; it does not break the palette.

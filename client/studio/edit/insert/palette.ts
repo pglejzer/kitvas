@@ -1,7 +1,7 @@
 // The insert pane (spec 4b, R6; plan 14, task D5; redesign plan 18e, task H7b, mock v10): a search
 // field, a tab row (Components, Sections, Icons, Images) and one panel at a time: the kit's
-// components by category with a preview of each, sections of other drafts, icons as glyphs, and the
-// draft's images (`images.ts` fills that panel). A click inserts at the chosen place, a drag goes to
+// components by category with a preview of each, sections of other drafts in a group per draft
+// (`section-groups.ts`), icons as glyphs, and the draft's images (`images.ts` fills that panel). A click inserts at the chosen place, a drag goes to
 // the frame. The decisions are in `rules.ts` and `previews.ts`; `mountPalette` only draws and wires.
 
 import type { EditOp } from '../../../../src/edit/index.ts';
@@ -12,7 +12,7 @@ import type { EditorContext } from '../context.ts';
 import type { Gesture } from '../store.ts';
 import { text } from '../texts.ts';
 import { categoryHead, listOf } from './group-view.ts';
-import { groupByCategory, groupTitle } from './groups.ts';
+import { groupByCategory, groupTitle, sectionName } from './groups.ts';
 import { iconBody } from './icon-grid.ts';
 import { createItemDrag } from './item-drag.ts';
 import {
@@ -36,10 +36,12 @@ import {
   labelOf,
   opFor,
   type PaletteComponent,
+  type PaletteSection,
   partName,
   WHERES,
   type Where,
 } from './rules.ts';
+import { sectionGroups } from './section-groups.ts';
 import { createTabs, panelId } from './tabs.ts';
 import { applyPreview, type TileOptions, tileView } from './tile.ts';
 
@@ -70,6 +72,9 @@ export function mountPalette(ctx: EditorContext): void {
 
   let palette: Palette | null = null;
   let query = '';
+  const searching = (): boolean => query.trim() !== '';
+  /** The groups of sections the person opened or folded, by draft. */
+  const opened = new Map<string, boolean>();
   let loading = false;
   let picked: TabId = readTab(tabStorage());
   const drag = createItemDrag(ctx);
@@ -213,6 +218,15 @@ export function mountPalette(ctx: EditorContext): void {
     return li;
   }
 
+  function sectionTile({ slug, section, purpose, picture }: PaletteSection): HTMLLIElement {
+    return row({ kind: 'section', slug, section, purpose }, sectionName(section), {
+      hint: `${purpose} (${text('palette.from', { slug })})`,
+      disabled: false,
+      part: false,
+      preview: picture === null ? { kind: 'none' } : { kind: 'image', src: picture },
+    });
+  }
+
   /** The kit page's colour behind previews and glyphs; none leaves the studio's own surface. */
   function setBackdrop(): void {
     if (!(section instanceof HTMLElement)) return;
@@ -248,11 +262,10 @@ export function mountPalette(ctx: EditorContext): void {
 
   /** Shows the panel of `shownTab`; while the search has text the tab row carries the counts. */
   function showTab(): void {
-    const searching = query.trim() !== '';
     const all = counts();
-    const tab = shownTab(picked, all, searching);
+    const tab = shownTab(picked, all, searching());
     tabRow.show(tab);
-    tabRow.setCounts(searching ? all : null);
+    tabRow.setCounts(searching() ? all : null);
     for (const [id, one] of panels) one.hidden = id !== tab;
   }
 
@@ -273,30 +286,8 @@ export function mountPalette(ctx: EditorContext): void {
       components.append(listOf('insert-tiles', group.items.map(componentRow)));
     }
     if (shown.components.length === 0) components.append(empty());
-    sections.replaceChildren(
-      shown.sections.length === 0
-        ? empty()
-        : listOf(
-            'insert-rows',
-            shown.sections.map((entry) =>
-              row(
-                {
-                  kind: 'section',
-                  slug: entry.slug,
-                  section: entry.section,
-                  purpose: entry.purpose,
-                },
-                entry.section,
-                {
-                  hint: `${entry.purpose} (${text('palette.from', { slug: entry.slug })})`,
-                  disabled: false,
-                  part: false,
-                  detail: entry.purpose,
-                },
-              ),
-            ),
-          ),
-    );
+    sections.replaceChildren(...sectionGroups(shown.sections, opened, searching(), sectionTile));
+    if (shown.sections.length === 0) sections.append(empty());
     drawIcons(icons, shown.icons);
     showTab();
   }

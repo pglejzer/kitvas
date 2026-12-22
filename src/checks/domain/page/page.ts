@@ -19,6 +19,18 @@ export const VIEWPORTS = [
  */
 export const CARD_PICTURE = { file: 'card.webp', width: 1280, height: 1050, scale: 0.5 } as const;
 
+/**
+ * The Insert pane's picture of each section (`build/shots/<folder>/<Component>.webp`), from the same
+ * visit: the section's top, at most `maxHeight` page px of it (2 to 1 at the full 1280), drawn at
+ * most `width` px wide. A section lower than `minHeight` gets none.
+ */
+export const SECTION_PICTURE = {
+  folder: 'cards',
+  width: 448,
+  maxHeight: 640,
+  minHeight: 24,
+} as const;
+
 /** The rules axe runs: WCAG 2.0, 2.1 and 2.2, levels A and AA. */
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 

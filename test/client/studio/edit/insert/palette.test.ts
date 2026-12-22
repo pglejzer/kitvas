@@ -89,8 +89,20 @@ const palette: Palette = {
   icons: { component: 'Icon', names: ['check', 'close', 'search'] },
   previews: { state: 'none', backdrop: null, components: {}, icons: null },
   sections: [
-    { slug: 'landing', section: 'pricing', purpose: 'Show the plans.' },
-    { slug: 'landing', section: 'faq', purpose: 'Answer questions.' },
+    {
+      slug: 'landing',
+      title: 'Landing',
+      section: 'pricing',
+      purpose: 'Show the plans.',
+      picture: null,
+    },
+    {
+      slug: 'landing',
+      title: 'Landing',
+      section: 'common-questions',
+      purpose: 'Answer them.',
+      picture: null,
+    },
   ],
 };
 
@@ -115,6 +127,13 @@ test('search matches names, categories, icon names and section purposes in every
     filterPalette(palette, 'plans').sections.map((s) => s.section),
     ['pricing'],
   );
+  // The name as the tile writes it, and the id.
+  for (const words of ['Common q', 'common-q']) {
+    assert.deepEqual(
+      filterPalette(palette, words).sections.map((s) => s.section),
+      ['common-questions'],
+    );
+  }
 });
 
 test('a part shows when its root matches, and a part alone shows without its root', () => {

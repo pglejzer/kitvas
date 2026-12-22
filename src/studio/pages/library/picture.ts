@@ -1,24 +1,46 @@
-// The still on a library card: the top of the draft's page, written by the full check.
+// The stills the full check writes of a version: the top of its page on a library card, and the top
+// of each section in the Insert pane.
 
-import { CARD_PICTURE } from '../../../checks/index.ts';
+import { CARD_PICTURE, SECTION_PICTURE } from '../../../checks/index.ts';
 import { type DraftStore, versionFolder } from '../../../drafts/index.ts';
 import { type FrameOrigin, pictureSrc } from '../draft/frame-src.ts';
 import { type Html, html } from '../html.ts';
 
 export type CardPicture = { src: string; time: number };
+type PictureDeps = { drafts: DraftStore; frame: FrameOrigin };
 
-/** The card picture of a version; `null` when that version has none. One `stat` a draft. */
-export function cardPicture(
-  deps: { drafts: DraftStore; frame: FrameOrigin },
+/** A picture of `build/shots/` by its `file` there; `null` when there is none. One `stat`. */
+function shotPicture(
+  deps: PictureDeps,
   host: string,
   slug: string,
   version: number,
+  file: string,
 ): CardPicture | null {
-  const file = `${versionFolder(version)}/build/shots/${CARD_PICTURE.file}`;
-  const time = deps.drafts.modifiedAt(slug, file)?.getTime();
+  const path = `${versionFolder(version)}/build/shots/${file}`;
+  const time = deps.drafts.modifiedAt(slug, path)?.getTime();
   if (time === undefined) return null;
-  return { src: pictureSrc(deps.frame, host, { slug, version, time }), time };
+  return { src: pictureSrc(deps.frame, host, { slug, version, file, time }), time };
 }
+
+/** The card picture of a version; `null` when that version has none. */
+export const cardPicture = (
+  deps: PictureDeps,
+  host: string,
+  slug: string,
+  version: number,
+): CardPicture | null => shotPicture(deps, host, slug, version, CARD_PICTURE.file);
+
+/** The address of a section's picture, by the section's component; `null` when it has none. */
+export const sectionPicture = (
+  deps: PictureDeps,
+  host: string,
+  slug: string,
+  version: number,
+  component: string,
+): string | null =>
+  shotPicture(deps, host, slug, version, `${SECTION_PICTURE.folder}/${component}.webp`)?.src ??
+  null;
 
 export function pictureImage(src: string): Html {
   const width = CARD_PICTURE.width * CARD_PICTURE.scale;

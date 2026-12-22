@@ -11,11 +11,11 @@ import {
   MAX_IMAGE_BYTES,
   toBase64,
   uploadRefusalKey,
-} from '../../../../../client/studio/edit/insert/image-upload.ts';
+} from '../../../../../../client/studio/edit/insert/images/image-upload.ts';
 import {
   MAX_IMAGE_BYTES as SERVER_MAX,
   IMAGE_TYPES as SERVER_TYPES,
-} from '../../../../../src/drafts/index.ts';
+} from '../../../../../../src/drafts/index.ts';
 
 const file = (name: string, type: string, size = 1000) => ({ name, type, size });
 

@@ -437,7 +437,7 @@ test('a flows view holds the flow cards only, and only it reads the screens of a
   const { store } = shopDraft();
   const flows: FlowsFile = {
     schemaVersion: 1,
-    flows: [{ id: 'buy', name: 'Buy a bike', start: { draft: 'shop' } }],
+    flows: [{ id: 'buy', name: 'Buy a bike', start: { draft: 'shop' }, routes: [] }],
   };
   const read: string[] = [];
   const counted: DraftStore = {

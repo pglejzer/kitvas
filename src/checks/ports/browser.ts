@@ -27,6 +27,11 @@ export type Visit = {
    */
   card: string | null;
   /**
+   * Absolute folder a small picture of each section is written to beside the card,
+   * `<Component>.webp` (`SECTION_PICTURE`); absent: none.
+   */
+  cards?: string;
+  /**
    * Absolute folder each section is cut out to, `<Component>-<width>.png`, a section taller than a
    * part leaving the rest of its parts in `parts/` beside it; absent: none.
    */

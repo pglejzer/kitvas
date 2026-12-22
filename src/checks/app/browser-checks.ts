@@ -14,6 +14,7 @@ import {
   componentsOf,
   type PageReport,
   runtimeFindings,
+  SECTION_PICTURE,
   type Seen,
   VIEWPORTS,
 } from '../domain/page/page.ts';
@@ -49,7 +50,7 @@ export type BrowserInput = {
   screen: string | null;
   /** The state the others are compared with: `filled` when the draft has it, else its default. */
   baseline: string;
-  /** The version's default state: the one whose visit at 1280 px writes the start page's picture. */
+  /** The version's default state: its visit at 1280 px writes the pictures of the card and the sections. */
   defaultState: string;
   /** The draft's kind; `'screen'` when not given. A craft board is visited with the `craft` pass. */
   kind?: 'screen' | 'rework' | 'craft';
@@ -260,6 +261,10 @@ function plannedVisits(input: BrowserInput): PlannedVisit[] {
           height,
           screenshot: shot ? join(input.versionDir, ...file.split('/')) : null,
           card: picture ? join(input.versionDir, 'build', 'shots', CARD_PICTURE.file) : null,
+          // A craft board has no sections.
+          ...(picture && input.kind !== 'craft'
+            ? { cards: join(input.versionDir, 'build', 'shots', SECTION_PICTURE.folder) }
+            : {}),
           ...(crops ? { sections: join(input.versionDir, 'build', 'shots', 'sections') } : {}),
           passes,
           options: {},

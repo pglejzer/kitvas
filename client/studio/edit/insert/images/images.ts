@@ -3,9 +3,9 @@
 // picker's Upload button is `uploadControl`, which the properties panel places. Here the Upload
 // image tile is the last cell of the Images tab's grid (`upload-tile.ts`).
 
-import type { EditorContext } from '../context.ts';
-import { text } from '../texts.ts';
-import { toast } from '../toast.ts';
+import type { EditorContext } from '../../context.ts';
+import { text } from '../../texts.ts';
+import { toast } from '../../toast.ts';
 import { carriesFiles } from './image-drop.ts';
 import { mountImageGrid } from './image-grid.ts';
 import { storedMessage } from './image-stored.ts';

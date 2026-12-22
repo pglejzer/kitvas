@@ -1,9 +1,9 @@
 // The draft's images in the Insert tab (pure, no DOM): the order they are listed in, where a
 // thumbnail is loaded from, and what a click on one writes.
 
-import type { EditOp } from '../../../../src/edit/index.ts';
-import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
-import type { Format } from '../style/ops.ts';
+import type { EditOp } from '../../../../../src/edit/index.ts';
+import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+import type { Format } from '../../style/ops.ts';
 import { imageDropOps } from './image-drop.ts';
 
 /** By name, as the server lists them (lower case, so a plain code-unit sort is the order). */

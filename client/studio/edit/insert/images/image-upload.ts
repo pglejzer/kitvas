@@ -3,11 +3,11 @@
 // canvas, a drop on the Insert tab). The rules are the server's (`src/studio/api/images/image-rules.ts`);
 // the page checks them first so a refusal needs no round trip, and shows the reason.
 
-import type { ImageUpload } from '../../../../src/studio/api/images/image-schemas.ts';
-import { type Answer, postImage } from '../api.ts';
-import type { EditorContext } from '../context.ts';
-import { text } from '../texts.ts';
-import { toast } from '../toast.ts';
+import type { ImageUpload } from '../../../../../src/studio/api/images/image-schemas.ts';
+import { type Answer, postImage } from '../../api.ts';
+import type { EditorContext } from '../../context.ts';
+import { text } from '../../texts.ts';
+import { toast } from '../../toast.ts';
 import { announceStored } from './image-events.ts';
 import { duplicateMessage, type Stored, storedOf } from './image-stored.ts';
 

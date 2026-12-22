@@ -1,7 +1,7 @@
 // Deleting an image from the Insert grid (pure, no DOM): what an answer of the delete route means
 // for the grid and for the note the person sees.
 
-import type { Answer } from '../api.ts';
+import type { Answer } from '../../api.ts';
 import type { Message } from './image-stored.ts';
 
 export type DeleteResult = {

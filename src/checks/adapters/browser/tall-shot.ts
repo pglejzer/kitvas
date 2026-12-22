@@ -32,10 +32,21 @@ async function partsOf(page: Page, height: number, options: ShotOptions): Promis
 }
 
 /**
- * Each section of the facts cut out of the page as `<Component>-<width>.png` in `folder`: the
- * outermost element whose id starts `sections/<Component>:` (the first in document order; a part in a
- * folder of its section is none) that is
- * not hidden: one off the page or with no room has no clip, and a clip outside the page throws. A
+ * The box of each section by its component: the outermost element whose id starts
+ * `sections/<Component>:` (the first in document order; a part in a folder of its section is none)
+ * that is not hidden: one off the page or with no room has no clip, and a clip outside the page throws.
+ */
+export function sectionBoxes(nodes: readonly FactNode[]): Map<string, Box> {
+  const boxes = new Map<string, Box>();
+  for (const { ks, box, hidden } of nodes) {
+    const name = ks?.match(/^sections\/([^:/]+):/)?.[1];
+    if (name !== undefined && !hidden && !boxes.has(name)) boxes.set(name, box);
+  }
+  return boxes;
+}
+
+/**
+ * Each section of the facts cut out of the page as `<Component>-<width>.png` in `folder`. A
  * section taller than PART_HEIGHT keeps the first part's height; its other parts go to `parts/`
  * beside `folder`, as `<Component>-<width>.partNN.png`.
  */
@@ -45,13 +56,8 @@ export async function takeSectionShots(
   folder: string,
   width: number,
 ): Promise<void> {
-  const boxes = new Map<string, Box>();
-  for (const { ks, box, hidden } of nodes) {
-    const name = ks?.match(/^sections\/([^:/]+):/)?.[1];
-    if (name !== undefined && !hidden && !boxes.has(name)) boxes.set(name, box);
-  }
   const parts = join(folder, '..', 'parts');
-  for (const [name, [x, y, w, h]] of boxes) {
+  for (const [name, [x, y, w, h]] of sectionBoxes(nodes)) {
     const stem = `${name}-${width}`;
     mkdirSync(folder, { recursive: true });
     for (let top = 0, number = 1; top < h; top += PART_HEIGHT, number += 1) {

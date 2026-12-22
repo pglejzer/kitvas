@@ -2,10 +2,10 @@
 // component with a `src` prop, gets its `src`; any other element gets its background image. Both
 // are ordinary edits, so they have undo. Pure: no DOM; the canvas drop (`file-drop.ts`) calls it.
 
-import type { EditOp } from '../../../../src/edit/index.ts';
-import type { Inspect } from '../../../../src/studio/api/edit/edit-schemas.ts';
-import { imageUrl, plainValue } from '../props/values/kinds.ts';
-import { type Format, opsForProp, opsForStyle } from '../style/ops.ts';
+import type { EditOp } from '../../../../../src/edit/index.ts';
+import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+import { imageUrl, plainValue } from '../../props/values/kinds.ts';
+import { type Format, opsForProp, opsForStyle } from '../../style/ops.ts';
 
 /** The prop an image file goes into. */
 export const SRC_PROP = 'src';

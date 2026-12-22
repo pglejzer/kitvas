@@ -3,17 +3,17 @@
 // when an image is stored, when Edit turns on and when a build is loaded (a stored file reaches
 // the build, and so its thumbnail, with the next build).
 
-import { iconButton } from '../../ui/icon.ts';
-import { deleteImage, getImages, inspect } from '../api.ts';
-import type { EditorContext } from '../context.ts';
-import { text } from '../texts.ts';
-import { toast } from '../toast.ts';
+import { iconButton } from '../../../ui/icon.ts';
+import { deleteImage, getImages, inspect } from '../../api.ts';
+import type { EditorContext } from '../../context.ts';
+import { text } from '../../texts.ts';
+import { toast } from '../../toast.ts';
 import { deleteResult, withoutImage } from './image-delete.ts';
 import { onImageStored } from './image-events.ts';
 import { orderImages, pickOps, thumbnailUrl } from './image-list.ts';
 
 /** The address of the lead frame; `''` while there is none. */
-function leadAddress(main: HTMLElement): string {
+export function leadAddress(main: HTMLElement): string {
   return main.querySelector<HTMLIFrameElement>('iframe[data-frame="current"]')?.src ?? '';
 }
 

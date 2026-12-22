@@ -6,9 +6,9 @@ import {
   orderImages,
   pickOps,
   thumbnailUrl,
-} from '../../../../../client/studio/edit/insert/image-list.ts';
-import { STYLE_PROPERTIES } from '../../../../../src/edit/index.ts';
-import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+} from '../../../../../../client/studio/edit/insert/images/image-list.ts';
+import { STYLE_PROPERTIES } from '../../../../../../src/edit/index.ts';
+import type { Inspect } from '../../../../../../src/studio/api/edit/edit-schemas.ts';
 
 const ID = 'sections/Hero:section/div';
 const ETAG = `"${'a'.repeat(27)}"`;

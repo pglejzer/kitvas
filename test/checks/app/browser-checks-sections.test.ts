@@ -1,4 +1,5 @@
-// The visits of a rework ask for each section's crop; a screen draft's visits do not.
+// The visits of a rework ask for each section's crop; a screen draft's visits do not. Both ask for
+// the Insert pane's small picture of each section.
 
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -35,6 +36,19 @@ test('a rework crops its sections at both main widths, in the default state only
       ['filled', 1280, join(DIR, 'build', 'shots', 'sections')],
     ],
   );
+});
+
+test('a screen and a rework ask for the section pictures once, a craft board never', async () => {
+  for (const kind of ['screen', 'rework', 'craft'] as const) {
+    const fake = fakeBrowser();
+    await browserChecks(fake.browser, input({ kind }), NO_RULES);
+    const asked = fake.visits.filter((one) => one.cards !== undefined);
+    assert.deepEqual(
+      asked.map((one) => [one.state, one.width, one.cards]),
+      kind === 'craft' ? [] : [['filled', 1280, join(DIR, 'build', 'shots', 'cards')]],
+      kind,
+    );
+  }
 });
 
 test('a screen draft asks for no crop', async () => {

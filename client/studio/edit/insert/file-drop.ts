@@ -6,14 +6,15 @@
 
 import type { DragPhase, DragSource } from '../../../channel/structure-protocol.ts';
 import { type Frame, sendEdit } from '../../frames.ts';
+import { isHeld } from '../ai/talk/hold.ts';
 import { inspect } from '../api.ts';
 import type { EditorContext } from '../context.ts';
 import { toFramePoint } from '../select/forward.ts';
 import { text } from '../texts.ts';
 import { toast } from '../toast.ts';
-import { carriesFiles, imageDropOps } from './image-drop.ts';
-import { duplicateMessage, type Stored } from './image-stored.ts';
-import { firstImage, uploadImage } from './image-upload.ts';
+import { carriesFiles, imageDropOps } from './images/image-drop.ts';
+import { duplicateMessage, type Stored } from './images/image-stored.ts';
+import { firstImage, uploadImage } from './images/image-upload.ts';
 
 /** The label of a file drag: the frame hands it back on `drop`, so it is told from a palette drag. */
 export const FILE_LABEL = 'image-file';
@@ -145,6 +146,12 @@ export function mountFileDrop(ctx: EditorContext): void {
     const at = firstImage(files);
     const file = at === -1 ? undefined : files[at];
     const frame = over;
+    // Nothing is stored for an element that cannot take it now.
+    if (isHeld(store.get())) {
+      toast(main, text('ai.atWork'));
+      cancel(point);
+      return;
+    }
     if (!file || !frame) {
       if (files.length > 0 && !file) toast(main, text('upload.err.type'));
       cancel(point);

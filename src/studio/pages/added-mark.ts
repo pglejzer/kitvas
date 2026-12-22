@@ -1,7 +1,7 @@
 // The mark of what a project added to its kit (plan 25, C8): a small sign whose tooltip and
 // accessible name say that it is not part of the design system. One class (`.k-added`, in the skin's
 // controls), one text (`studio.edit.props.added`, which the editor's script reads too), used on a
-// theme's value in the Options row and on the kit page's added tokens.
+// theme's value in the Options menu and on the kit page's added tokens.
 
 import type { Translate } from '../../shared/index.ts';
 import { type Html, html } from './html.ts';

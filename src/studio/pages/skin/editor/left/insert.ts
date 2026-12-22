@@ -1,6 +1,6 @@
 // The Insert pane (mock v10): search, a tab row (Components, Sections, Icons, Images), one panel at
-// a time (components by category with a preview box each, sections as rows, icons as glyphs, the
-// draft's images) and where to put it. Plan 18 task B; redesign plan 18e task H7b. Studio tokens
+// a time (components by category with a preview box each, sections by draft with a picture each,
+// icons as glyphs, the draft's images) and where to put it. Plan 18 task B; redesign plan 18e task H7b. Studio tokens
 // only (`--st-*`); shared classes are `../` (`k-`). `--insert-backdrop` is the kit page's colour,
 // set on the pane by the script.
 
@@ -159,24 +159,31 @@ export const SKIN_EDITOR_INSERT = `
   height: 24px;
   background: var(--glyph-img) var(--glyph-x) var(--glyph-y) / var(--glyph-w) auto no-repeat;
 }
-.insert-rows {
-  display: grid;
-  gap: var(--st-space-8);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.insert-rows > li { display: flex; min-width: 0; }
-.insert-tile-row { gap: var(--st-space-2); padding: var(--st-space-6) var(--st-space-8); background: var(--st-color-raised); }
-.insert-tile-row .insert-name { color: var(--st-color-ink); }
-.insert-detail {
-  display: -webkit-box;
-  overflow: hidden;
+/* The sections of one draft: its line folds the group. */
+.insert-group > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-6);
+  min-height: 32px;
+  padding: 0 var(--st-space-4);
+  border-radius: var(--st-radius-md);
   color: var(--st-color-ink-mid);
-  font-size: var(--st-font-size-xs);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  font-size: var(--st-font-size-sm);
+  font-weight: var(--st-font-weight-bold);
+  list-style: none;
+  cursor: pointer;
 }
+.insert-group > summary::-webkit-details-marker { display: none; }
+.insert-group > summary:hover { background: var(--st-color-raised); color: var(--st-color-ink); }
+.insert-group > summary > .k-count { flex: none; }
+.insert-group > summary > .k-icon { flex: none; margin-left: auto; }
+.insert-group[open] > summary { color: var(--st-color-ink); }
+.insert-group[open] > summary > .k-icon { rotate: 180deg; }
+.insert-group[open] { padding-bottom: var(--st-space-8); }
+/* One section a row, whole in its box; the line shows a white section on a white pane. */
+.insert-sections { grid-template-columns: minmax(0, 1fr); }
+.insert-sections .insert-tv { height: auto; aspect-ratio: 2 / 1; border: 1px solid var(--st-color-line); background: var(--st-color-panel); }
+.insert-sections .insert-tv-img { inset: 0; width: 100%; height: 100%; }
 .insert-empty { padding: var(--st-space-16) 0; }
 .insert-note { padding: var(--st-space-6) var(--st-space-12) 0; }
 .insert-where {

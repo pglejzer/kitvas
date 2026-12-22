@@ -7,9 +7,9 @@ import {
   imageDropOps,
   srcOf,
   takesSrc,
-} from '../../../../../client/studio/edit/insert/image-drop.ts';
-import { STYLE_PROPERTIES } from '../../../../../src/edit/index.ts';
-import type { Inspect } from '../../../../../src/studio/api/edit/edit-schemas.ts';
+} from '../../../../../../client/studio/edit/insert/images/image-drop.ts';
+import { STYLE_PROPERTIES } from '../../../../../../src/edit/index.ts';
+import type { Inspect } from '../../../../../../src/studio/api/edit/edit-schemas.ts';
 
 const ID = 'sections/Hero:section/div';
 const ETAG = `"${'a'.repeat(27)}"`;
