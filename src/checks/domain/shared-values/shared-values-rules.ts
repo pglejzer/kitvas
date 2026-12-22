@@ -2,7 +2,7 @@
 // TSX. `ux/shared-unused` (fix): a shared value that no section sets, so no control can change it,
 // or that no section reads, so changing it shows nothing. A value is read as `shared.<id>`,
 // `shared['<id>']` or `const { <id> } = shared`, and set with `setShared({ … })`: those are the
-// forms it looks for. `sharedUses` says which files set and read each value: the rule and the code
+// forms it looks for. A file that hands `setShared` anything else sets each value it names as a key. `sharedUses` says which files set and read each value: the rule and the code
 // hand-off's brief (ADR 0088) both take it from there.
 
 import { SHARED_FILE, type SharedValue } from '../../../shared/index.ts';
@@ -16,8 +16,10 @@ export const SHARED_RULE_IDS: readonly string[] = [SHARED_UNUSED];
 /** The entry and the generated type are not sections: they only pass the values along. */
 const NOT_A_SECTION = /^(?:src\/tsx\/)?(?:index\.tsx|shared\.ts)$/;
 
-/** The text of every `setShared({ … })` object, braces included, of one file. */
+/** The text of every `setShared({ … })` object, braces included, of one file; the whole file when a
+ * call takes its object from elsewhere (`setShared(values)`). */
 function setSharedObjects(code: string): string[] {
+  if (/\bsetShared\s*\(\s*[^\s{]/.test(code)) return [code];
   const found: string[] = [];
   for (const call of code.matchAll(/\bsetShared\s*\(\s*\{/g)) {
     const start = call.index + call[0].length - 1;
