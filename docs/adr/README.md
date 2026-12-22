@@ -159,7 +159,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0152](0152-a-new-project-keeps-a-new-repositorys-starter-files.md) | A new project keeps a new repository's starter files | 2026-12-09 | accepted (owner decision) |
 | [0153](0153-fit-fills-the-width.md) | Fit fills the width | 2026-12-10 | accepted (owner decision) |
 | [0154](0154-the-check-visits-pairs-of-option-values.md) | The check visits pairs of option values | 2026-12-10 | accepted |
-| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted |
+| [0155](0155-a-logo-has-the-look-the-person-chooses.md) | A logo has the look the person chooses, and starts from rough shapes | 2026-12-17 | accepted, changed in part by ADR 0170 |
 | [0156](0156-a-showpiece-is-a-mode-a-file-turns-on.md) | A showpiece is a mode a file turns on | 2026-12-17 | accepted |
 | [0157](0157-a-react-kits-examples-are-tried-in-a-browser-by-kit-compile.md) | A React kit's examples are tried in a browser by `kit compile` | 2026-12-19 | accepted, changed in part by ADR 0159 |
 | [0158](0158-a-browser-kitvas-launches-gets-its-pages-from-a-local-server.md) | A browser kitvas launches gets its pages from a local server | 2026-12-20 | accepted, changed in part by ADR 0160 |
@@ -174,3 +174,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0167](0167-the-kits-light-page-has-a-ground-of-its-own.md) | The built-in kit's light page has a ground of its own, with lined panels | 2026-12-21 | accepted |
 | [0168](0168-the-kit-carries-the-moves-of-a-bold-page.md) | The built-in kit carries the moves of a bold page, and a draft holds both themes | 2026-12-21 | accepted |
 | [0169](0169-a-wide-screen-in-every-check-and-two-page-widths.md) | A wide screen in every check, and two page widths | 2026-12-21 | accepted |
+| [0170](0170-the-letters-of-a-word-mark-may-be-set-in-a-typeface.md) | The letters of a word mark may be set in a typeface | 2026-12-22 | accepted |

@@ -178,6 +178,7 @@ The files of a draft and their shapes are in [files.md](files.md).
 | --- | --- |
 | `craft new <slug>` | Starts a craft draft with the sketches A, B and C. |
 | `craft rough <slug>` | Draws the rough shapes of the latest version (`v<N>/rough/1.svg`, `2.svg`, …) on one picture, each at 128, 32 and 16 px. Needs a browser. |
+| `craft letters <slug>` | Sets the name of a logo in a font and writes its letters as outlines, `v<N>/letters/<font>-<weight>.json`, with a picture of the word beside it (`.svg`). Answers the font, its weight and its licence, with a warning when kitvas cannot tell the licence. |
 | `craft pick <slug> <A\|B\|C>` | Picks a sketch. The next version holds it alone. Another letter is `SKETCH_UNKNOWN` (44). |
 | `craft add <slug>` | Adds the picked final to `.kitvas/additions/<kit>/`. `SKETCH_NOT_PICKED` (46) before a pick. |
 | `craft export <slug> --to <folder>` | Writes the picked final and a README into a folder, relative to where you run it; for an icon also `<Name>.svg`, for a logo `<Name>.svg` and `<Name>-mono.svg`, when there is a browser to draw them. `EXPORT_EXISTS` (45) when a file is already there. |
@@ -195,6 +196,9 @@ The files of a draft and their shapes are in [files.md](files.md).
 | `--replace` | `add` | none | off | Replaces an earlier addition of the same name. Without it that is `ADDITION_EXISTS` (41). |
 | `--category` | `add` | a component category | `display` | The category of the new component. |
 | `--to` | `export` | a folder | none, required | Where the files go. |
+| `--text` | `letters` | text | none, required | The name as it is written. |
+| `--font` | `letters` | a font file, or `npm:<package>` | none, required | A TTF, OTF, WOFF or WOFF2 file, or a font package installed in the project (`@fontsource/…`, `@fontsource-variable/…`). |
+| `--weight` | `letters` | 1 to 1000 | `700` | The weight of a variable font, or the nearest one a package has. A single file with one weight keeps its own. |
 
 ## rework
 
@@ -484,3 +488,5 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `FLOW_NOT_FOUND` | 77 | No flow has that id. | Run `kitvas flow list`. |
 | `FLOW_BROKEN` | 78 | `flow check` found broken parts. The answer is still printed. | Run `kitvas flow check <id>` and mend the links. |
 | `HANDOFF_ASIDE_BUSY` | 79 | Starter files of another folder still lie aside. | Run `kitvas handoff target --root "<path>" --back` first. |
+| `FONT_INVALID` | 80 | The file is no font kitvas can read, or the package holds none. | Give a TTF, OTF, WOFF or WOFF2 file, or another font package. |
+| `FONT_LETTER_MISSING` | 81 | The font lacks a letter of the name. | Pick a font that has the letters named in the message, or have the name drawn. |

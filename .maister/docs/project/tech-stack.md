@@ -76,6 +76,7 @@ Biome 2.6.6 (`biome.json`): the recommended rules, `noExplicitAny` as an error, 
 | react, react-dom               | 19.3.1  | the prototypes and the kit runtime                                     |
 | esbuild                        | 0.28.2  | bundling drafts                                                        |
 | sass-embedded                  | 1.108.1 | SCSS                                                                   |
+| fontkit                        | 3.0.0   | the outlines of a font, for the name of a logo                         |
 | playwright-core                | 1.65.0  | the checks in a real browser                                           |
 | axe-core                       | 4.14.0  | accessibility findings                                                 |
 | zod                            | 4.6.7   | validation, loaded only through `src/shared/deps/`                     |

@@ -58,7 +58,7 @@ export type Flags = {
   deleted: boolean;
   /** `draft purge --all`: every deleted draft, for good. */
   all: boolean;
-  /** `decisions add|replace --text <one line>`: the decision to keep. */
+  /** `decisions add|replace --text <one line>`: the decision to keep; `craft letters --text <name>`: the name to set. */
   text: string | undefined;
   /** `decisions replace --old <line>`: the decision it swaps. */
   old: string | undefined;
@@ -110,6 +110,10 @@ export type Flags = {
   draft: string | undefined;
   /** `kit colors --theme <theme>`: judge this theme of the kit on its examples. */
   theme: string | undefined;
+  /** `craft letters --font <file or npm:package>`: the font the name is set in. */
+  font: string | undefined;
+  /** `craft letters --weight 700`. */
+  weight: string | undefined;
 };
 
 export type ParsedArgs = {
@@ -183,6 +187,8 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         start: { type: 'string' },
         draft: { type: 'string' },
         theme: { type: 'string' },
+        font: { type: 'string' },
+        weight: { type: 'string' },
       },
     });
     const [command, ...rest] = positionals;
@@ -246,6 +252,8 @@ export function parseCliArgs(argv: string[]): ParsedArgs {
         start: values.start,
         draft: values.draft,
         theme: values.theme,
+        font: values.font,
+        weight: values.weight,
       },
     };
   } catch (cause) {

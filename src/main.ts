@@ -62,7 +62,9 @@ import {
   statusCommand,
 } from './cli/index.ts';
 import { createNodeMachine } from './doctor/adapters/node-machine.ts';
+import { createFontReader } from './drafts/adapters/fontkit-reader.ts';
 import { createFsDraftStore } from './drafts/adapters/fs-draft-store.ts';
+import { writeLetters } from './drafts/index.ts';
 import { createEsbuildCompiler } from './edit/adapters/esbuild-compiler.ts';
 import { createImageFiles, createImageStore } from './edit/adapters/image-files.ts';
 import { createNodeHandoffFiles } from './handoff/adapters/node-handoff-files.ts';
@@ -285,8 +287,7 @@ export function main(argv: string[]): Promise<number> {
     now: () => new Date(),
     t,
   });
-  const craftRough = (project: string, slug: string, t: Translate) =>
-    roughSheet({ drafts: drafts.draftsAt(project), browser: browser(), t }, slug);
+  const fontsOf = (project: string) => createFontReader({ roots: defaultDepRoots(), project });
   // `craft export` draws the picked icon or logo from its built board.
   const craftSvg = (project: string, final: Parameters<typeof craftSvgs>[1]) =>
     withTools((tools) =>
@@ -420,7 +421,10 @@ export function main(argv: string[]): Promise<number> {
       ...drafts,
       kitWriter,
       start: (project, input, t) => startCraft(startDeps(project, t), input),
-      rough: craftRough,
+      rough: (project, slug, t) =>
+        roughSheet({ drafts: drafts.draftsAt(project), browser: browser(), t }, slug),
+      letters: (project, input, t) =>
+        writeLetters({ drafts: drafts.draftsAt(project), read: fontsOf(project), t }, input),
       svgs: craftSvg,
     }),
     createReworkCommand({
