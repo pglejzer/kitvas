@@ -73,6 +73,124 @@ test('example: a maker with a later parameter no kind fills makes no call', () =
   assert.equal(desk.example, null);
 });
 
+// A hook's required values, and a maker's required object with no required member
+
+const makeList = maker('makeList', 'family:List', [items]);
+const alone = (exports: ExportFacts[], name: string) => byName(exports, name).alone?.code;
+
+test('hook: one whose every required value the module makes is called with them, in an object, whole or later', () => {
+  const provider = widget('PickProvider', [made('value', 'family:Pick')]);
+  const inObject = maker('usePick', 'family:Pick', [
+    made('list', 'family:List'),
+    prop('note', { type: TEXT }),
+  ]);
+  const root = byName([provider, inObject, makeList], 'PickProvider');
+  assert.equal(
+    root.alone?.code,
+    '<PickProvider value={usePick({ list: makeList({ items: [] }) })} />',
+  );
+  assert.deepEqual(root.alone?.imports, ['PickProvider', 'usePick', 'makeList']);
+
+  const whole = maker('usePick', 'family:Pick', [], {
+    argument: made('list', 'family:List'),
+    rest: [made('spare', 'family:List')],
+  });
+  assert.equal(
+    alone([provider, whole, makeList], 'PickProvider'),
+    '<PickProvider value={usePick(makeList({ items: [] }), makeList({ items: [] }))} />',
+  );
+});
+
+test('hook: one that also needs words or a number is not called', () => {
+  const provider = widget('PickProvider', [made('value', 'family:Pick')]);
+  const list = made('list', 'family:List');
+  const words = maker('usePick', 'family:Pick', [list, required('id', TEXT)]);
+  assert.equal(alone([provider, words, makeList], 'PickProvider'), undefined);
+  const later = maker('usePick', 'family:Pick', [list], { rest: [size] });
+  assert.equal(alone([provider, later, makeList], 'PickProvider'), undefined);
+});
+
+test('hook: one whose required value the module makes is not called in a callback', () => {
+  const gives = typeFacts({
+    kinds: ['callable'],
+    returns: ['object'],
+    result: typeFacts({ kinds: ['object'], family: 'family:Pick' }),
+  });
+  const usePick = maker('usePick', 'family:Pick', [made('list', 'family:List')]);
+  assert.equal(
+    alone([widget('Desk', [required('onPick', gives)]), usePick, makeList], 'Desk'),
+    '<Desk onPick={() => ({})} />',
+  );
+});
+
+test('maker: a required object with no required member is empty, a generic maker given it not asserted; an optional one is left out', () => {
+  const shelf = widget('Shelf', [made('store', 'family:Store')]);
+  const max = prop('max', { type: size.type });
+  const makeStore = maker('makeStore', 'family:Store', [max], { takesObject: true });
+  assert.equal(alone([shelf, makeStore], 'Shelf'), '<Shelf store={makeStore({})} />');
+  assert.equal(
+    alone([shelf, { ...makeStore, generic: true }], 'Shelf'),
+    '<Shelf store={makeStore({})} />',
+  );
+  const options = typeFacts({ kinds: ['object'], takesEmpty: true, members: [max] });
+  const free = maker('makeStore', 'family:Store', [], {
+    argument: prop('options', { type: options }),
+  });
+  assert.equal(alone([shelf, free], 'Shelf'), '<Shelf store={makeStore()} />');
+});
+
+test('full: a hook is given each optional member the module makes, that one with its required values alone', () => {
+  const useBoard = maker(
+    'useBoard',
+    'family:Board',
+    [made('list', 'family:List', true), prop('note', { type: TEXT })],
+    { takesObject: true },
+  );
+  const makeOpenList = maker('makeOpenList', 'family:List', [
+    items,
+    prop('defaultOpen', { type: flag.type }),
+  ]);
+  const board = byName(
+    [widget('Board', [made('value', 'family:Board')]), useBoard, makeOpenList],
+    'Board',
+  );
+  assert.equal(board.alone?.code, '<Board value={useBoard({})} />');
+  assert.equal(
+    board.full?.code,
+    '<Board value={useBoard({ list: makeOpenList({ items: [] }) })} />',
+  );
+  assert.deepEqual(board.full?.imports, ['Board', 'useBoard', 'makeOpenList']);
+});
+
+test('full: the optional members a generic hook is given are asserted never, a required one and those of a hook that is not generic are plain', () => {
+  const useBoard = maker(
+    'useBoard',
+    'family:Board',
+    [
+      made('base', 'family:Base'),
+      made('list', 'family:List', true),
+      made('spare', 'family:Spare', true),
+      prop('defaultDense', { type: flag.type }),
+    ],
+    { takesObject: true },
+  );
+  const makeBase = maker('makeBase', 'family:Base', [items]);
+  const makeSpare = maker('makeSpare', 'family:Spare', [items]);
+  const board = (hook: ExportFacts) =>
+    byName(
+      [widget('Board', [made('value', 'family:Board')]), hook, makeBase, makeList, makeSpare],
+      'Board',
+    ).full?.code;
+  assert.equal(
+    board({ ...useBoard, generic: true }),
+    '<Board value={useBoard({ base: makeBase({ items: [] }), list: makeList({ items: [] }) as never, spare: makeSpare({ items: [] }) as never, defaultDense: true })} />',
+  );
+  assert.equal(
+    board(useBoard),
+    '<Board value={useBoard({ base: makeBase({ items: [] }), list: makeList({ items: [] }), spare: makeSpare({ items: [] }), defaultDense: true })} />',
+  );
+});
+
 // C4
 
 test('example: a required string named color is a neutral CSS colour, any other string its name in words', () => {

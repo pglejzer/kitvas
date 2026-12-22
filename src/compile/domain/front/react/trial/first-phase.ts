@@ -46,7 +46,7 @@ function namedIn(errors: string[], names: string[]): string[] {
  * when it showed, each one `c` itself read with its default, or every one of the page when React never
  * mounted `c`: what holds it may leave it out for want of one.
  */
-function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
+export function missedBy(c: DescribedComponent, { drawing }: Tried): number[] {
   const { shown, missing, misses, rendered } = drawing;
   if (!shown) return missing.slice(-1);
   return c.name in rendered ? (misses[c.name] ?? []) : missing;
@@ -282,11 +282,11 @@ export function firstPhase(round: Round, c: DescribedComponent, tried: Tried[]):
     ...[parent, ...others].flatMap((p) => siblingsOf(round, c, p).map((s) => s.name)),
   ]);
   rest.push(
-    ...outsideInteractive(of([...holders]), tag, tags).flatMap(({ name }) => {
-      const drew = chosen.get(name);
+    ...outsideInteractive(of([...holders]), tag, tags).flatMap((h) => {
+      const drew = chosen.get(h.name);
       return drew === undefined || drew.example.imports.includes(c.name)
         ? []
-        : inDrawn(name, drew, held);
+        : inDrawn(h, drew, held);
     }),
     ...replaced,
     // One passed on from another package, inside each component of that package that holds an

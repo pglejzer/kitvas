@@ -110,13 +110,14 @@ const RENDERS = / render=\{\([^()]*\) =>/;
  * `held` in the element of `name` in the variant `name` drew as, whole, so what one holder needs of
  * another stays: without a `render` function, which hides what the element holds; and, when that
  * element holds one plain host element, in that one too, as a holder may give its only child what
- * `held` looks for.
+ * `held` looks for. A holder with no `opening` holds nothing: none.
  */
 export function inDrawn(
-  name: string,
+  { name, opening }: Pick<DescribedComponent, 'name' | 'opening'>,
   { example, chain }: Variant,
   held: DescribedExample,
 ): Variant[] {
+  if (opening === null) return [];
   const written = tagOf(name, example.code);
   let tag = written;
   if (RENDERS.test(written)) {

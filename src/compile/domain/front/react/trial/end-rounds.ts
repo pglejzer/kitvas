@@ -374,7 +374,9 @@ export function endRound(
         ? [{ example: wired.example, chain: wired.chain, act: { fire: true as const } }]
         : []),
       ...(holder !== undefined && held !== null && hosts.length === 0 && quiet
-        ? inDrawn(parent, holder, held).map((one) => ({ ...one, act: { fire: true as const } }))
+        ? inDrawn(kit.byName.get(parent) ?? { name: parent, opening: null }, holder, held).map(
+            (one) => ({ ...one, act: { fire: true as const } }),
+          )
         : []),
       ...(first !== undefined &&
       quiet &&

@@ -76,6 +76,26 @@ test('a part named after a sibling is tried under a shorter prefix, and in what 
   assert.equal(codes.includes('<Rack><RackMoreItem>Rack more item</RackMoreItem></Rack>'), true);
 });
 
+// A holder with no opening holds nothing: its component is never put in it, but a holder that renders it keeps its own example.
+
+test('a component is not put inside a holder with no opening, and that holder that renders it keeps its example (MenuBase)', () => {
+  const menu = ex('<Menu items={[]} />', ['Menu']);
+  const kit = [
+    unit('Menu', { opening: null, example: menu, alone: menu, bare: null }),
+    unit('MenuBase'),
+  ];
+  const draw: Draw = (name) =>
+    name === 'Menu'
+      ? drawing({ shown: true, clean: true, tags: { Menu: 'ul' }, rendered: { MenuBase: 'ul' } })
+      : THREW;
+  const codes = triedOf(kit, draw, 'MenuBase').map((one) => one.example.code);
+  assert.equal(
+    codes.some((code) => code.startsWith('<Menu ') && code.includes('<MenuBase')),
+    false,
+  );
+  assert.deepEqual(keptBy(kit, draw, 'MenuBase'), menu);
+});
+
 // What one holder needs of another stays only in the holder's own drawn example.
 
 test('a part is tried inside its sibling as that one drew, in the flags of the root and without its render function, then the next part in it (DrawerSheet, DrawerBox)', () => {

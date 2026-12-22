@@ -241,6 +241,23 @@ test("maker: a class of the prop's family is made with new, after a function tha
   );
 });
 
+test('maker: a generic class or function called with no argument is asserted, one given an argument and a plain class are not', () => {
+  const need = [required('rack', named('Rack'))];
+  assert.equal(
+    boxCode(need, [classOf('Rack', 'Rack', { generic: true })]),
+    '<Box rack={new Rack() as never} />',
+  );
+  assert.equal(
+    boxCode(need, [maker('makeRack', 'Rack', { generic: true })]),
+    '<Box rack={makeRack() as never} />',
+  );
+  assert.equal(
+    boxCode(need, [maker('makeRack', 'Rack', { generic: true, argument: required('seed', TEXT) })]),
+    '<Box rack={makeRack("seed")} />',
+  );
+  assert.equal(boxCode(need, [classOf('Rack', 'Rack')]), '<Box rack={new Rack()} />');
+});
+
 test('maker: a member typed by a class of the module is made too, and imported; a class that takes itself ends', () => {
   const rack = typeFacts({ kinds: ['object'], named: 'type:Rack', family: 'family:Rack' });
   const options = objectOf([required('rack', rack), required('label', TEXT)]);

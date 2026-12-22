@@ -8,17 +8,22 @@ import { ex } from '../../../fixtures/react-trial.ts';
 const PIN = ex('<Pin />', ['Pin']);
 
 /** The codes of `Pin` held by `name`, which drew as `code`. */
-const held = (name: string, code: string): string[] =>
-  inDrawn(name, { example: ex(code, ['Rack', 'Slot']), chain: [] }, PIN).map(
+const held = (name: string, code: string, opening: string | null = `<${name}>`): string[] =>
+  inDrawn({ name, opening }, { example: ex(code, ['Rack', 'Slot']), chain: [] }, PIN).map(
     (one) => one.example.code,
   );
+
+test('inDrawn: a holder with no opening holds nothing', () => {
+  assert.deepEqual(held('Slot', '<Slot side="a" />', null), []);
+  assert.deepEqual(held('Slot', '<Slot>Slot</Slot>', null), []);
+});
 
 test('inDrawn: the words of the holder give way, what stands around it stays, its imports and its chain come first', () => {
   const drew = {
     example: ex('<Rack open><Slot side="a">Slot</Slot></Rack>', ['Rack', 'Slot']),
     chain: ['Rack'],
   };
-  assert.deepEqual(inDrawn('Slot', drew, PIN), [
+  assert.deepEqual(inDrawn({ name: 'Slot', opening: '<Slot>' }, drew, PIN), [
     {
       example: ex('<Rack open><Slot side="a"><Pin /></Slot></Rack>', ['Rack', 'Slot', 'Pin']),
       chain: ['Rack', 'Slot'],

@@ -170,10 +170,20 @@ export function literalOf(type: TypeFacts, means: Means): Written | undefined {
     return args && { ...args, code: `new ${type.constructs.name}(${args.code})` };
   }
   const adds = (param: PropFacts): boolean =>
+    means.full &&
     !isInitial(param) &&
     !isChoice(param) &&
     (type.family === '' || param.type.item?.family !== type.family);
-  const given = paramsGiven(type.members ?? [], means, adds, '{}');
+  const given = paramsGiven(
+    type.members ?? [],
+    (param) => {
+      if (param.nullable) return plain('null');
+      // An object whose members are not read.
+      const unread = param.type.kinds.includes('object') ? plain('{}') : undefined;
+      return valueFor(param, means) ?? unread;
+    },
+    (param) => (adds(param) ? valueFor(param, means) : undefined),
+  );
   return given?.code === '' ? undefined : given;
 }
 
@@ -224,33 +234,20 @@ const isInitial = (param: PropFacts): boolean =>
 /** A name an object literal takes with no quotes. */
 const PLAIN_KEY = /^[A-Za-z_$][\w$]*$/;
 
+/** What writes one param's value, undefined when it has none. */
+type Giver = (param: PropFacts) => Written | undefined;
+
 /**
- * The object of the required params, by their kinds, one that holds null as null:
- * `{ items: [] }`, '' with none; undefined when one has no value. In the full example each optional
- * one `adds` takes too, a `default<X>` flag on. `unread` is what an object whose members are not
- * read gets.
+ * The object of the params: `{ items: [] }`, '' with none. Each required one as `required` writes
+ * it, undefined when it writes none, and each optional one `optional` writes a value for.
  */
-function paramsGiven(
-  params: PropFacts[],
-  means: Means,
-  adds: (param: PropFacts) => boolean,
-  unread?: '{}',
-): Written | undefined {
-  const args = params
-    .filter((param) => !param.optional || (means.full && adds(param)))
-    .map((param) => {
-      const rest =
-        unread !== undefined && param.type.kinds.includes('object') ? plain(unread) : undefined;
-      const value = param.optional
-        ? isInitial(param)
-          ? plain('true')
-          : valueFor(param, means)
-        : param.nullable
-          ? plain('null')
-          : (valueFor(param, means) ?? rest);
-      const key = PLAIN_KEY.test(param.name) ? param.name : JSON.stringify(param.name);
-      return value && { ...value, code: `${key}: ${value.code}` };
-    });
+function paramsGiven(params: PropFacts[], required: Giver, optional: Giver): Written | undefined {
+  const args = params.flatMap((param) => {
+    const value = (param.optional ? optional : required)(param);
+    if (value === undefined && param.optional) return [];
+    const key = PLAIN_KEY.test(param.name) ? param.name : JSON.stringify(param.name);
+    return [value && { ...value, code: `${key}: ${value.code}` }];
+  });
   const all = inRow(args);
   return all && (args.length === 0 ? all : { ...all, code: `{ ${all.code} }` });
 }
@@ -259,37 +256,45 @@ function paramsGiven(
  * The call of a function (`maker`, a class with `new`): given its required params
  * (`maker({ items: [] })`), or its argument by its kind (`maker([])`), or nothing (`maker()`) when
  * there are none or the argument is optional, then each later required parameter by its kind;
- * undefined when a value is missing. The full example turns the `default<X>` flags of the object it
- * takes on, an optional one too.
+ * undefined when a value is missing. A hook's required values are only what the module makes: it
+ * may look up a name or an id, and one made up here would throw. The full example turns the
+ * `default<X>` flags of the object it takes on, an optional one too, and writes its optional params
+ * the module makes, each asserted `never` in a generic maker, as a value must not decide its type
+ * parameters.
  */
 function callOf(maker: ExportFacts, means: Means): Written | undefined {
   const { argument } = maker;
   // A maker is given nothing it makes itself, which ends a class that takes its own instance.
   const others = { ...means, makers: means.makers.filter((one) => one !== maker) };
+  const needed: Giver = (param) => (isHook(maker) ? madeBy : valueFor)(param, others);
+  const added: Giver = (param) => {
+    if (!means.full) return undefined;
+    if (isInitial(param)) return plain('true');
+    // With its required values alone, or makers that take each other's would nest in every order.
+    const value = madeBy(param, { ...others, full: false });
+    // An optional value must not fix the type parameters of the call: `never` leaves them their defaults.
+    return value && maker.generic === true ? { ...value, code: `${value.code} as never` } : value;
+  };
   const options = (means.full && argument?.type.members) || [];
   const given =
     argument === null
-      ? paramsGiven(maker.params, others, isInitial)
+      ? paramsGiven(maker.params, needed, added)
       : argument.optional
-        ? (paramsGiven(options, others, isInitial) ?? plain(''))
-        : valueFor(argument, others);
-  const later = maker.rest.map((param) => valueFor(param, others));
-  // A later parameter needs the first one written: an object with no required key is `{}`.
-  const args = inRow([given?.code === '' && later.length > 0 ? plain('{}') : given, ...later]);
+        ? (paramsGiven(options, (param) => valueFor(param, others), added) ?? plain(''))
+        : needed(argument);
+  const later = maker.rest.map(needed);
+  // A required object, and a first parameter a later one follows, is written with no key too.
+  const empty = maker.takesObject || later.length > 0;
+  const args = inRow([given?.code === '' && empty ? plain('{}') : given, ...later]);
+  // A generic maker called with nothing infers `unknown` for its type parameters: assert, as for a page's value.
+  const unsure = maker.generic === true && args?.code === '' && !isHook(maker);
   return (
     args && {
-      code: `${maker.constructs ? 'new ' : ''}${maker.name}(${args.code})`,
+      code: `${maker.constructs ? 'new ' : ''}${maker.name}(${args.code})${unsure ? ' as never' : ''}`,
       imports: [maker.name, ...args.imports],
     }
   );
 }
-
-/** React names it a hook, and it takes a required argument, which no rule here gives a hook. */
-const isAskingHook = (maker: ExportFacts): boolean =>
-  isHook(maker) &&
-  (maker.params.some((param) => !param.optional) ||
-    maker.argument?.optional === false ||
-    maker.rest.length > 0);
 
 /**
  * What the module makes a value with: a class whose instance fits, else a function that returns the
@@ -300,9 +305,7 @@ export function madeBy(
   means: Means,
 ): Written | undefined {
   const { makers } = means;
-  const making = makers.filter(
-    (one) => family !== '' && one.makes === family && !isAskingHook(one),
-  );
+  const making = makers.filter((one) => family !== '' && one.makes === family);
   for (const one of [
     ...makers.filter((maker) => instances?.includes(maker.name)),
     ...making.filter((maker) => !maker.constructs),
