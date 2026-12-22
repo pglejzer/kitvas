@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { flowsChanged, pressAnswer, readPlayLinks } from '../../../../client/studio/play/answer.ts';
+import {
+  addressAnswer,
+  flowsChanged,
+  pressAnswer,
+  readPlayLinks,
+  readPlayRoutes,
+} from '../../../../client/studio/play/answer.ts';
 
 const BUTTON = 'sections/Cart:section/Button';
 const LINK = 'sections/Cart:section/Link';
@@ -32,6 +38,29 @@ test('the links of the page are read from its markup, and anything else is no li
   // An address outside the player, or a value of another shape, is left out.
   const odd = { a: { href: 'https://elsewhere.example/' }, b: { href: 7 }, c: 'x', d: null };
   assert.deepEqual(readPlayLinks(JSON.stringify(odd)), {});
+});
+
+test('a press on an address goes to its screen, says it is gone, or that none has it', () => {
+  const routes = readPlayRoutes(
+    JSON.stringify([
+      { path: '/orders/:id', href: '/play/order?state=default&flow=buy' },
+      { path: '/old', gone: true },
+      { path: '/out', href: 'https://elsewhere.example/' },
+      { href: '/play/nameless' },
+    ]),
+  );
+  assert.ok(routes !== null);
+  assert.deepEqual(addressAnswer(routes, '/orders/7?tab=1'), {
+    go: '/play/order?state=default&flow=buy',
+  });
+  assert.deepEqual(addressAnswer(routes, '/old'), { gone: true });
+  assert.deepEqual(addressAnswer(routes, '/out#top'), { missing: '/out' });
+});
+
+test('a page with no flow has no routes, and broken ones read as none', () => {
+  assert.equal(readPlayRoutes(undefined), null);
+  assert.deepEqual(readPlayRoutes('not json'), []);
+  assert.deepEqual(readPlayRoutes('{}'), []);
 });
 
 test('a flows event is news for the draft it names, and for every page when it names none', () => {

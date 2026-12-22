@@ -1,6 +1,6 @@
 # 0151. Links between drafts are data beside the drafts
 
-Date: 2026-12-09. Status: accepted (owner decision). Plan 49.
+Date: 2026-12-09. Status: accepted, changed in part by ADR 0174. Owner decision. Plan 49.
 
 ## Context
 

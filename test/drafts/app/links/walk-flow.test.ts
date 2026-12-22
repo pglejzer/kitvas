@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDraft, type DraftStore, setLink, walkFlow } from '../../../../src/drafts/index.ts';
+import {
+  createDraft,
+  type DraftStore,
+  setLink,
+  walkFlow as walk,
+} from '../../../../src/drafts/index.ts';
+import type { LinkTarget, Route } from '../../../../src/shared/index.ts';
 import {
   GOOD_LAYOUT,
   NOW,
@@ -45,6 +51,38 @@ function setup(): DraftStore {
   return store;
 }
 
+const walkFlow = (store: DraftStore, start: LinkTarget, routes: Route[] = []) =>
+  walk(store, { start, routes });
+
+test('walkFlow follows the addresses a page links to, then takes the other routes', () => {
+  const store = setup();
+  createDraft(store, { slug: 'help', title: 'Help', kit: TINY, now: NOW });
+  writeVersionFiles(store, 'shop', 1, {
+    'src/tsx/sections/Hero.tsx': [
+      '<a href="/pay?from=hero">Pay</a>;',
+      'const items = [{ href: \'/cart#top\' }, { href: "//elsewhere.example" }];',
+      "<a href={'/help/' + id}>Help</a>;",
+    ].join('\n'),
+  });
+  const routes = [
+    { path: '/help/:id', to: { draft: 'help' } },
+    { path: '/cart', to: { draft: 'cart' } },
+    { path: '/pay', to: { draft: 'pay' } },
+    { path: '/old', to: { draft: 'gone' } },
+  ];
+  assert.deepEqual(walkFlow(store, { draft: 'shop' }, routes), {
+    screens: [
+      { draft: 'shop', state: 'filled' },
+      { draft: 'pay', state: 'filled' },
+      { draft: 'cart', state: 'filled' },
+      { draft: 'help', state: 'filled' },
+    ],
+    broken: [],
+    gone: [{ path: '/old', to: { draft: 'gone' }, problem: 'draft' }],
+    start: null,
+  });
+});
+
 test('walkFlow orders screens by section order, then position', () => {
   const store = setup();
   // The summary's button stands on an earlier line than the hero's, but its section comes later.
@@ -58,6 +96,7 @@ test('walkFlow orders screens by section order, then position', () => {
       { draft: 'pay', state: 'filled' },
     ],
     broken: [],
+    gone: [],
     start: null,
   });
 });
@@ -86,6 +125,7 @@ test('walkFlow lists a broken link once and does not follow it', () => {
   assert.deepEqual(walkFlow(store, { draft: 'shop', state: 'empty' }), {
     screens: [{ draft: 'shop', state: 'empty' }],
     broken: [{ draft: 'shop', element: HERO, to: { draft: 'pay' }, problem: 'element' }],
+    gone: [],
     start: null,
   });
 });
@@ -95,6 +135,7 @@ test('walkFlow names a missing start', () => {
   assert.deepEqual(walkFlow(store, { draft: 'nowhere' }), {
     screens: [],
     broken: [],
+    gone: [],
     start: 'draft',
   });
   assert.equal(walkFlow(store, { draft: 'shop', state: 'loading' }).start, 'state');

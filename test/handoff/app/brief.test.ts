@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { createDraft, pickSketch } from '../../../src/drafts/index.ts';
+import { createDraft, pickSketch, setLink } from '../../../src/drafts/index.ts';
 import { handoffDecisions, writeBrief } from '../../../src/handoff/app/code/brief.ts';
 import { splitAddedTokens } from '../../../src/handoff/domain/code/brief.ts';
 import { KitvasError } from '../../../src/shared/index.ts';
@@ -682,6 +682,53 @@ test('the board beside the page stays out of the brief: it hands off the page on
     base: '',
   });
   assert.equal(JSON.stringify(brief).includes('board'), false);
+});
+
+test('a flow gives the brief the addresses of its screens and what the draft leads to', () => {
+  const links = "const links = [{ href: '/orders/12' }, { href: '/nowhere' }];";
+  const store = screen({ hero: `${HERO}\n${links}` });
+  createDraft(store, { slug: 'cart', title: 'Cart', kit: TINY, now: NOW });
+  setLink(store, 'shop', 'sections/Hero:section/Button', { draft: 'cart' }, NOW);
+  const flow = {
+    id: 'buy',
+    name: 'Buy',
+    start: { draft: 'shop' },
+    routes: [
+      { path: '/', to: { draft: 'shop' } },
+      { path: '/orders/:id', to: { draft: 'cart' } },
+    ],
+  };
+  const deps = depsFor(store, tiny());
+  const { brief } = writeBrief(
+    { ...deps, flows: () => ({ schemaVersion: 1, flows: [flow] }) },
+    { slug: 'shop', write: { to: 'src/app', scope: 'new', files: [] }, base: '' },
+  );
+  assert.deepEqual(brief.flows, [
+    {
+      id: 'buy',
+      name: 'Buy',
+      screens: [
+        { draft: 'shop', title: 'Shop', paths: ['/'], start: true, current: true },
+        { draft: 'cart', title: 'Cart', paths: ['/orders/:id'], start: false, current: false },
+      ],
+      leads: [
+        { by: 'link', at: 'sections/Hero:section/Button', to: 'cart', path: '/orders/:id' },
+        { by: 'address', at: '/orders/12', to: 'cart', path: '/orders/:id' },
+      ],
+      missing: ['/nowhere'],
+    },
+  ]);
+});
+
+test('a draft that no flow holds has no flows in its brief', () => {
+  const store = screen({});
+  createDraft(store, { slug: 'cart', title: 'Cart', kit: TINY, now: NOW });
+  const other = { id: 'buy', name: 'Buy', start: { draft: 'cart' }, routes: [] };
+  const { brief } = writeBrief(
+    { ...depsFor(store, tiny()), flows: () => ({ schemaVersion: 1, flows: [other] }) },
+    { slug: 'shop', write: { to: 'src/app', scope: 'new', files: [] }, base: '' },
+  );
+  assert.equal('flows' in brief, false);
 });
 
 test('the decisions are the bullets under Handoff, without their dates', () => {

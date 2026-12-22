@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { type FlowsFile, readFlows, workspaceDir, writeFlows } from '../../../src/shared/index.ts';
+import {
+  type FlowsFile,
+  matchRoute,
+  ROUTE_PATH,
+  readFlows,
+  workspaceDir,
+  writeFlows,
+} from '../../../src/shared/index.ts';
 import { tempDir } from '../../helpers/tmp.ts';
 
 const EMPTY: FlowsFile = { schemaVersion: 1, flows: [] };
@@ -25,10 +32,57 @@ test('writeFlows then readFlows round-trips', () => {
   const file: FlowsFile = {
     schemaVersion: 1,
     flows: [
-      { id: 'onboarding', name: 'Onboarding', start: { draft: 'sign-up' } },
-      { id: 'checkout', name: 'Checkout', start: { draft: 'cart', state: 'empty' } },
+      { id: 'onboarding', name: 'Onboarding', start: { draft: 'sign-up' }, routes: [] },
+      {
+        id: 'checkout',
+        name: 'Checkout',
+        start: { draft: 'cart', state: 'empty' },
+        routes: [{ path: '/orders/:id', to: { draft: 'order' } }],
+      },
     ],
   };
   writeFlows(cwd, file);
   assert.deepEqual(readFlows(cwd), file);
+});
+
+const written = (routes?: unknown): string => {
+  const cwd = tempDir();
+  mkdirSync(workspaceDir(cwd), { recursive: true });
+  const flow = { id: 'shop', name: 'Shop', start: { draft: 'shop' }, routes };
+  writeFileSync(
+    join(workspaceDir(cwd), 'flows.json'),
+    JSON.stringify({ schemaVersion: 1, flows: [flow] }),
+  );
+  return cwd;
+};
+
+test('a flow written before routes reads with none', () => {
+  assert.deepEqual(readFlows(written()).flows[0]?.routes, []);
+});
+
+test('a path stands once in a flow, and only an address is a path', () => {
+  const route = (path: string) => ({ path, to: { draft: 'shop' } });
+  assert.deepEqual(readFlows(written([route('/a'), route('/a')])), EMPTY);
+  for (const path of ['', 'a', '//a', '/a/', '/a?x=1', '/a#b', '/:', '/a b']) {
+    assert.equal(ROUTE_PATH.test(path), false, path);
+  }
+  for (const path of ['/', '/orders', '/orders/:id', '/sign-up/step_2']) {
+    assert.equal(ROUTE_PATH.test(path), true, path);
+  }
+});
+
+test('matchRoute leaves out the query and the hash, and a fixed part wins over a name', () => {
+  const routes = ['/', '/orders/:id', '/orders/new', '/:area/new'].map((path) => ({
+    path,
+    to: { draft: 'shop' },
+  }));
+  const path = (href: string) => matchRoute(routes, href)?.path ?? null;
+  assert.equal(path('/'), '/');
+  assert.equal(path('/?tab=2#top'), '/');
+  assert.equal(path('/orders/17?x=/a'), '/orders/:id');
+  assert.equal(path('/orders/new'), '/orders/new');
+  assert.equal(path('/people/new'), '/:area/new');
+  assert.equal(path('/orders'), null);
+  assert.equal(path('/orders/17/lines'), null);
+  assert.equal(path('orders/17'), null);
 });

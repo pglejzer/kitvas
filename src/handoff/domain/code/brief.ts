@@ -105,6 +105,25 @@ export type CodeBrief = {
     setIn: string[];
     readIn: string[];
   }[];
+  /** The flows that hold the draft: the address of each screen and what this one leads to. */
+  flows?: {
+    id: string;
+    name: string;
+    screens: {
+      draft: string;
+      title: string;
+      paths: string[];
+      start: boolean;
+      current: boolean;
+    }[];
+    /**
+     * `at`: an element's id (`by: 'link'`) or the address in the code (`by: 'address'`); `path`:
+     * the first address of the screen it leads to, null when it has none.
+     */
+    leads: { by: 'link' | 'address'; at: string; to: string; path: string | null }[];
+    /** Addresses this draft links to that no screen has. */
+    missing: string[];
+  }[];
   /**
    * The project's Tailwind, when the kit has it: the draft's classes are of this version and start
    * with this prefix (`tw-` in 3, `tw:` in 4). Absent for a kit without Tailwind.

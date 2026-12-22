@@ -157,6 +157,7 @@ export function depsFor(
     files: fakeProject(paths),
     projectFiles: NO_FILES,
     decisions: () => DECISIONS,
+    flows: () => ({ schemaVersion: 1, flows: [] }),
     rules: RULES,
     target: () => TARGET,
     listing: (): ProjectListing => {

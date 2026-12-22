@@ -27,12 +27,13 @@ import {
   type ProjectSetup,
 } from '../../../kit/index.ts';
 import type { IdsFile } from '../../../render/index.ts';
-import { KitvasError, sameFolder } from '../../../shared/index.ts';
+import { type FlowsFile, KitvasError, sameFolder } from '../../../shared/index.ts';
 import { absoluteBrief, type CodeBrief, splitAddedTokens } from '../../domain/code/brief.ts';
 import type { ProjectListing, WriteSet } from '../../domain/code/listing.ts';
 import { isInsideProject, isProtectedPath, normalizeFolder } from '../../domain/code/scope.ts';
 import type { TargetFacts } from '../../domain/code/target.ts';
 import { componentUses, tokenUsesOf, type UseSource } from '../../domain/code/uses.ts';
+import { briefFlows } from './flows.ts';
 import { listProject } from './list-project.ts';
 import { proposalOf } from './proposal.ts';
 import { readTarget } from './read-target.ts';
@@ -48,6 +49,8 @@ export type BriefDeps = {
   projectFiles: TailwindFiles;
   /** The text of `.kitvas/decisions.md`; undefined when there is none. */
   decisions(): string | undefined;
+  /** The flows of the folder kitvas runs in, where the drafts are. */
+  flows(): FlowsFile;
   /** Absolute path of the plugin's `reference/handoff-code.md`; `kitCode` too may point outside the project. */
   rules: string;
   /** The facts and the listing of the project; the real ones unless a test hands in its own. */
@@ -323,6 +326,8 @@ export function writeBrief(
     return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
   });
 
+  const flows = own.kind === 'craft' ? [] : briefFlows(deps.drafts, deps.flows(), slug);
+
   const plain: CodeBrief = {
     schemaVersion: 1,
     slug,
@@ -348,6 +353,7 @@ export function writeBrief(
       ? {}
       : { options: options.map((option) => ({ id: option.id, default: option.default })) }),
     ...(shared.length === 0 ? {} : { shared }),
+    ...(flows.length === 0 ? {} : { flows }),
     ...(loaded.kit.runtime.styles.tailwind === undefined
       ? {}
       : {

@@ -41,6 +41,12 @@ export function shownLink(data: DraftLinks, element: string): ShownLink | null {
   };
 }
 
+/** The page of the draft a link leads to, in its state; `null` when that draft is gone. */
+export function openHref({ draft, state, problem }: ShownLink): string | null {
+  if (problem === 'draft') return null;
+  return `/drafts/${draft}?${new URLSearchParams({ state }).toString()}`;
+}
+
 /** The states of a target for the picker, its default first. */
 export function stateChoices(target: Target): { value: string; label: string }[] {
   const first = target.states.filter((state) => state.id === target.default);
@@ -153,6 +159,12 @@ export function leadsToView(env: Env, ctx: EditorContext): HTMLElement | null {
     });
     states.root.classList.add('props-select');
     picks.append(states.root);
+  }
+  const href = shown === null ? null : openHref(shown);
+  if (href !== null) {
+    const open = el('a', 'k-btn', text('leadsTo.open'));
+    open.href = href;
+    picks.append(open);
   }
   row.append(el('span', 'k-label', text('leadsTo.label')), picks);
   if (shown !== null && shown.problem !== null) {

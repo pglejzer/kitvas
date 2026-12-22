@@ -1,25 +1,31 @@
 // `/play/<slug>?version=&state=&flow=&opt-<id>=`: the player (flows design, "The player"). One screen of a
 // draft in one frame under a slim bar, with the option values asked for; every address it writes
-// keeps them, and a screen whose version lacks one shows its default. A press of a linked element is caught in the frame and the page goes to
-// the target's address (`client/studio/play.ts`), so the browser's back works. The markup is the
-// contract with that script: `data-play`, `data-links` (the elements that lead somewhere, by their
-// ids in the version played (the latest unless `version` names another), each to an address or `gone`), `data-frame`, `data-channel`,
-// `data-play-back`, `data-play-restart`, `data-play-close`, `data-play-note` with its `data-gone`
-// text. No editor marks, outlines or panels.
+// keeps them, and a screen whose version lacks one shows its default. With no `flow` asked, the
+// first flow that holds the draft is played. A press of a linked element, or of a link to an
+// address, is caught in the frame and the page goes to the target's address (`client/studio/play/`),
+// so the browser's back works. The markup is the contract with that script: `data-play`,
+// `data-links` (the elements that lead somewhere, by their ids in the version played (the latest
+// unless `version` names another), each to an address or `gone`), `data-routes` (in a flow: each
+// address of it, the same way), `data-frame`, `data-channel`, `data-play-back`,
+// `data-play-restart`, `data-play-close`, `data-play-note` with its `data-gone` and `data-missing`
+// texts. No editor marks, outlines or panels.
 
 import {
   builtIds,
   type DraftStore,
+  flowsWith,
   latestVersion,
   linkProblem,
   linksNow,
   loadDraft,
   readOptions,
+  targetProblem,
   versionFolder,
   versionInfo,
   walkFlow,
 } from '../../../drafts/index.ts';
 import {
+  type Flow,
   type FlowsFile,
   KitvasError,
   type LinkTarget,
@@ -82,6 +88,23 @@ function playLinks(
   return links;
 }
 
+/** Each address of the flow with the player address it leads to; `held` as in `playLinks`. */
+function playRoutes(drafts: DraftStore, flow: Flow, slug: string, kept: string, held: string) {
+  return flow.routes.map(({ path, to }) => {
+    if (targetProblem(drafts, to) !== null) return { path, gone: true };
+    const stay = to.draft === slug ? held : '';
+    return { path, href: `${playHref(drafts, to, kept)}${stay}` };
+  });
+}
+
+/** The address of a screen: the route to this state, else the one to its draft with no state. */
+function addressOf(flow: Flow, slug: string, state: string): string | null {
+  const own = flow.routes.filter((route) => route.to.draft === slug);
+  const route =
+    own.find((one) => one.to.state === state) ?? own.find((one) => one.to.state === undefined);
+  return route?.path ?? null;
+}
+
 function bar(
   t: Translate,
   parts: {
@@ -91,19 +114,24 @@ function bar(
     state: string;
     flow: Html | '';
     step: string | null;
+    address: string | null;
     restart: string | null;
   },
 ): Html {
   const word = (key: string): Html => html`<span class="k-bar-word">${t(key)}</span>`;
   const back = html`<button type="button" class="k-btn" data-play-back aria-label="${t('studio.play.back')}">${icon('arrow-left')}${word('studio.play.back')}</button>`;
   const step = parts.step === null ? '' : html`<span class="play-step k-meta">${parts.step}</span>`;
+  const address =
+    parts.address === null
+      ? ''
+      : html`<span class="play-address k-mono k-clip">${parts.address}</span>`;
   const restart =
     parts.restart === null
       ? ''
       : html`<a class="k-btn" data-play-restart href="${parts.restart}" aria-label="${t('studio.play.restart')}">${icon('refresh')}${word('studio.play.restart')}</a>`;
   const close = html`<a class="k-btn" data-play-close href="${parts.close}" aria-label="${t('studio.play.close')}">${icon('close')}${word('studio.play.close')}</a>`;
-  const note = html`<p class="k-pop play-note" role="status" data-play-note data-gone="${t('studio.play.gone')}"></p>`;
-  return html`<header class="k-bar play-bar"><div class="k-bar-start">${homeLink(t, 'mark')}${back}${parts.flow}</div><div class="k-bar-mid"><span class="play-screen k-clip">${parts.title}<span class="k-meta">${parts.state}</span></span>${step}</div><div class="k-bar-end">${barStatusSlot(t)}${restart}${close}</div>${note}</header>`;
+  const note = html`<p class="k-pop play-note" role="status" data-play-note data-gone="${t('studio.play.gone')}" data-missing="${t('studio.play.noScreen')}"></p>`;
+  return html`<header class="k-bar play-bar"><div class="k-bar-start">${homeLink(t, 'mark')}${back}${parts.flow}</div><div class="k-bar-mid"><span class="play-screen k-clip">${parts.title}<span class="k-meta">${parts.state}</span></span>${step}${address}</div><div class="k-bar-end">${barStatusSlot(t)}${restart}${close}</div>${note}</header>`;
 }
 
 export function playPage(deps: PlayPageDeps, slug: string, request: PageRequest): string {
@@ -118,7 +146,8 @@ export function playPage(deps: PlayPageDeps, slug: string, request: PageRequest)
   const state = pickState(request.query, info.states);
   const stateLabel = info.states.states.find((one) => one.id === state)?.label ?? state;
   const asked = request.query.get('flow');
-  const flow = deps.flows().flows.find((one) => one.id === asked);
+  const flows = deps.flows();
+  const flow = flows.flows.find((one) => one.id === asked) ?? flowsWith(drafts, flows, slug)[0];
   const flowId = flow?.id ?? null;
   const values = new URLSearchParams(
     [...request.query].filter(([name]) => name.startsWith(OPTION_PARAM)),
@@ -126,7 +155,7 @@ export function playPage(deps: PlayPageDeps, slug: string, request: PageRequest)
   const kept = `${flowId === null ? '' : `&flow=${flowId}`}${values === '' ? '' : `&${values}`}`;
   const choice = pickOptions(request.query, readOptions(drafts, slug, versionFolder(version)));
 
-  const walk = flow === undefined ? null : walkFlow(drafts, flow.start);
+  const walk = flow === undefined ? null : walkFlow(drafts, flow);
   const at = walk?.screens.findIndex((stop) => stop.draft === slug && stop.state === state) ?? -1;
   const step =
     walk !== null && at >= 0
@@ -146,11 +175,15 @@ export function playPage(deps: PlayPageDeps, slug: string, request: PageRequest)
     : html`<div class="k-empty play-empty"><p role="status">${t('studio.play.waiting')}</p></div>`;
   const flowName =
     flow === undefined ? '' : html`<span class="play-flow k-clip">${flow.name}</span>`;
-  const links = JSON.stringify(
-    playLinks(drafts, slug, version, kept, older ? `&version=${version}` : ''),
-  );
+  const held = older ? `&version=${version}` : '';
+  const links = JSON.stringify(playLinks(drafts, slug, version, kept, held));
+  const routes =
+    flow === undefined
+      ? ''
+      : html` data-routes="${JSON.stringify(playRoutes(drafts, flow, slug, kept, held))}"`;
+  const address = flow === undefined ? null : addressOf(flow, slug, state);
   const close = older ? `/drafts/${slug}?version=${version}` : `/drafts/${slug}`;
-  const body = html`<main class="play" data-play data-links="${links}">${bar(t, { slug, close, title: draft.title, state: stateLabel, flow: flowName, step, restart })}<div class="play-stage">${stage}</div><script type="module" src="/assets/play.js"></script></main>`;
+  const body = html`<main class="play" data-play data-links="${links}"${routes}>${bar(t, { slug, close, title: draft.title, state: stateLabel, flow: flowName, step, address, restart })}<div class="play-stage">${stage}</div><script type="module" src="/assets/play.js"></script></main>`;
   return page({
     title: draft.title,
     nonce: request.nonce,

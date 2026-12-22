@@ -8,15 +8,20 @@ The description names several screens in order, or says "a flow".
 
 ## The screens
 
-Say the screens you will make, in order, one line each, and ask once whether to confirm or change the list. Then end your turn.
+Say the screens you will make, in order, one line each with its address ("Orders, `/orders`"; one item of a kind: `/orders/:id`; the first is `/`), and ask once whether to confirm or change the list. Then end your turn.
 
 ## Each screen
 
-One draft per screen, by steps 2 to 9 of the skill. In the brief, each control that leads to another screen of the flow gets the line "Leads to <screen>, <state>" (R-CONTROL-13). Ask no critic question per screen.
+One draft per screen, by steps 2 to 9 of the skill. A control that leads to another screen of the flow gets a line in the brief (R-CONTROL-13). A link (a menu, breadcrumbs, a table row, a card): "Leads to <screen>, <state>, at <address>", and its `href` is that address, a changing part filled from the content (`/orders/1042`). A button: "Leads to <screen>, <state>", linked afterwards. An address never holds a draft's name. Ask no critic question per screen.
 
 ## Links
 
-When every screen is built, for each such control run `KITVAS link <slug> <element> <to-draft> [--state <id>] --json`; the element id is in `v<N>/build/json/ids.json` of that screen's latest version. Then run `KITVAS flow new <id> --name "<name>" --start <first-slug> --json` and `KITVAS flow check <id> --json`; link again what it lists as broken.
+When every screen is built:
+
+1. `KITVAS flow new <id> --name "<name>" --start <first-slug> --json` (the first screen gets the address `/`).
+2. For each other screen, `KITVAS flow route <id> <address> <to-draft> [--state <id>] --json`, the address without its first slash (`orders/:id`): Git Bash on Windows rewrites an argument that starts with one.
+3. For each button only, `KITVAS link <slug> <element> <to-draft> [--state <id>] --json`; the element id is in `v<N>/build/json/ids.json` of that screen's latest version.
+4. `KITVAS flow check <id> --json`: link again what is `broken`. Each address under `missing` gets a route, or its `href` is corrected, or the report names it as a page that does not exist yet.
 
 ## Report
 
