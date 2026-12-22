@@ -48,7 +48,15 @@ test('a page lists each drawn picture once, by its address, with its sizes and t
   // The icon is under 48 px, the inline image has no address to fetch: neither is listed.
   assert.deepEqual(
     pictures.map((picture) => picture.src.replace(site.origin, '')),
-    ['/photo.png', '/wide.png', '/moved.png', '/logo.svg', '/lazy.png', '/banner.png'],
+    [
+      '/photo.png',
+      '/wide.png',
+      '/moved.png',
+      '/logo.svg',
+      '/lazy.png',
+      '/cover.png',
+      '/banner.png',
+    ],
   );
   // Two images of one address make one entry; the alt is the first one's.
   assert.deepEqual(at('/photo.png'), {
@@ -65,6 +73,8 @@ test('a page lists each drawn picture once, by its address, with its sizes and t
   // A lazy image far down was loaded by the walk down the page.
   assert.deepEqual(at('/lazy.png')?.natural, [1, 1]);
   assert.deepEqual(at('/lazy.png')?.drawn, [400, 250]);
+  // With no heading the text beside it is read as drawn: two flex items are two words.
+  assert.equal(at('/cover.png')?.near, 'Baked daily from rye flour');
   // A background has no alt and no size of its own.
   assert.deepEqual(at('/banner.png'), {
     src: `${site.origin}/banner.png`,

@@ -17,8 +17,9 @@ export function readPictures(options: { width: number }): PagePicture[] {
   /** The nearest heading, else the first text, of the closest block that has one. */
   const nearOf = (element: Element): string => {
     for (let block = element.parentElement; block && block !== document.body; ) {
-      const heading = block.querySelector('h1, h2, h3, h4, h5, h6');
-      const label = clean(heading?.textContent ?? block.textContent ?? '');
+      const heading = block.querySelector<HTMLElement>('h1, h2, h3, h4, h5, h6');
+      // biome-ignore lint/performance/useDomNodeTextContent: innerText parts neighbouring blocks, textContent would run their words together
+      const label = clean((heading ?? block).innerText);
       if (label !== '') return label.slice(0, 120);
       block = block.parentElement;
     }

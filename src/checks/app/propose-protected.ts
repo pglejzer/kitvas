@@ -42,10 +42,18 @@ function headerLinks(items: readonly InventoryItem[]): InventoryItem[] {
   });
 }
 
-/** The main action: the first one seen at the laptop width, else the first one at all. */
+/**
+ * The main action: the first control with a fill of its own and words (a button or a link), at the
+ * laptop width, else at any width; else the first action with text, at the laptop width, else at all.
+ */
 function mainAction(items: readonly InventoryItem[]): InventoryItem | undefined {
-  const actions = items.filter((item) => item.kind === 'action' && item.text.trim() !== '');
-  return actions.find((item) => item.width === LAPTOP.width) ?? actions[0];
+  const withText = items.filter(
+    (item) => (item.kind === 'action' || item.kind === 'link') && item.text.trim() !== '',
+  );
+  const filled = withText.filter((item) => item.filled === true);
+  const actions = withText.filter((item) => item.kind === 'action');
+  const atLaptop = (list: InventoryItem[]) => list.find((item) => item.width === LAPTOP.width);
+  return atLaptop(filled) ?? filled[0] ?? atLaptop(actions) ?? actions[0];
 }
 
 /** An item the check finds at some of the widths is asked for there only; a link is asked for at every width. */
@@ -73,9 +81,9 @@ const numbered = (prefix: string, items: InventoryItem[]): Candidate[] =>
 
 /**
  * The proposal: the brand mark (`brand`), the main action (`cta`), every price (`price-1`, …),
- * every field (`field-1`, …) and the header's links (`nav-1`, …). Repeats across the widths are
- * dropped by kind and normalised text. `unfound` holds the items the check finds at no width of
- * the original itself.
+ * every field (`field-1`, …) and the header's links (`nav-1`, …), without the one that is the main
+ * action. Repeats across the widths are dropped by kind and normalised text. `unfound` holds the
+ * items the check finds at no width of the original itself.
  */
 export function proposeProtected(inventory: Inventory): {
   items: ProtectedItem[];
@@ -89,7 +97,10 @@ export function proposeProtected(inventory: Inventory): {
   if (action) all.push(candidate('cta', action));
   all.push(...numbered('price', distinct(items.filter((item) => item.kind === 'price'))));
   all.push(...numbered('field', distinct(items.filter((item) => item.kind === 'field'))));
-  all.push(...numbered('nav', distinct(headerLinks(items))));
+  const nav = distinct(headerLinks(items)).filter(
+    (link) => action === undefined || sameKey(link) !== sameKey(action),
+  );
+  all.push(...numbered('nav', nav));
   return {
     items: all.filter((entry) => entry.found).map((entry) => entry.item),
     unfound: all.filter((entry) => !entry.found).map((entry) => entry.item),

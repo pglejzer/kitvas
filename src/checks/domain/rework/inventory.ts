@@ -24,6 +24,8 @@ export const InventoryItemSchema = z.strictObject({
   level: z.number().int().min(1).max(6).optional(),
   /** The width it was seen at. */
   width: z.number().int(),
+  /** A link or action with a fill of its own that draws words; absent when it has none. */
+  filled: z.boolean().optional(),
   /** The widths at which the check finds this item on the original itself; only for a measured page. */
   held: z.array(z.number().int()).optional(),
   /** `measured` from a live page; `read` by the skill from an image. */

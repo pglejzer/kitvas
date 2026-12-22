@@ -38,6 +38,7 @@ const PIXELS = [
   '/narrow.png',
   '/lazy.png',
   '/banner.png',
+  '/cover.png',
 ];
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>';
 

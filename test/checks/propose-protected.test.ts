@@ -45,6 +45,53 @@ test('the proposal: brand, the first action at 1280, prices, fields and header l
   ]);
 });
 
+test('the main action is the first control with a fill and words, a theme switch before it passes', () => {
+  const items = at(1280, [
+    { kind: 'action', text: 'Switch to light theme' },
+    { kind: 'heading', text: 'Plans', level: 1 },
+    { kind: 'link', text: 'Read the docs', href: '/docs' },
+    { kind: 'link', text: 'Start free trial', href: '/start', filled: true },
+    { kind: 'action', text: 'Talk to sales', filled: true },
+  ]);
+  const { items: proposed } = proposeProtected({ items });
+  assert.deepEqual(proposed, [{ id: 'cta', kind: 'link', find: 'Start free trial' }]);
+});
+
+test('a filled control at another width counts when the laptop width has none', () => {
+  const items = [
+    ...at(1280, [{ kind: 'action', text: 'Switch to light theme' }]),
+    ...at(390, [{ kind: 'action', text: 'Book a demo', filled: true }]),
+  ];
+  assert.deepEqual(proposeProtected({ items }).items, [
+    { id: 'cta', kind: 'action', find: 'Book a demo' },
+  ]);
+});
+
+test('with no filled control the first action with text at 1280 is the main one', () => {
+  const items = at(1280, [
+    { kind: 'link', text: 'Read the docs', href: '/docs' },
+    { kind: 'action', text: 'Switch to light theme' },
+    { kind: 'action', text: 'Talk to sales' },
+  ]);
+  assert.deepEqual(proposeProtected({ items }).items, [
+    { id: 'cta', kind: 'action', find: 'Switch to light theme' },
+  ]);
+});
+
+test('a filled link of the header is listed once, as cta', () => {
+  const items = at(1280, [
+    { kind: 'link', text: 'Pricing', href: '/pricing' },
+    { kind: 'link', text: 'Install', href: '/install', filled: true },
+    { kind: 'link', text: 'Docs', href: '/docs' },
+    { kind: 'heading', text: 'Plans', level: 1 },
+  ]);
+  assert.deepEqual(proposeProtected({ items }).items, [
+    { id: 'cta', kind: 'link', find: 'Install' },
+    { id: 'nav-1', kind: 'link', find: 'Pricing' },
+    { id: 'nav-2', kind: 'link', find: 'Docs' },
+  ]);
+});
+
 test('an empty inventory proposes nothing', () => {
   assert.deepEqual(proposeProtected({ items: [] }), { items: [], unfound: [] });
 });

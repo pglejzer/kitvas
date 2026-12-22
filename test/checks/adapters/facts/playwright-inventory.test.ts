@@ -52,7 +52,7 @@ async function read(setup: (page: Page) => Promise<void>): Promise<InventoryItem
 const item = (
   kind: InventoryItem['kind'],
   text: string,
-  extra: { href?: string; level?: number } = {},
+  extra: { href?: string; level?: number; filled?: boolean } = {},
 ): InventoryItem => ({ kind, text, ...extra, width: WIDTH, read: 'measured' });
 
 test('the fixture page lists what a person sees, in document order, and nothing hidden', {
@@ -76,7 +76,7 @@ test('the fixture page lists what a person sees, in document order, and nothing 
     item('action', 'Close dialog'),
     item('field', 'Work email'),
     item('field', 'Search plans'),
-    item('action', 'Start free'),
+    item('action', 'Start free', { filled: true }),
     item('link', 'Contact sales', { href: '/contact' }),
   ]);
 });
@@ -85,6 +85,32 @@ test('an empty page lists nothing', { timeout: TEST_MS }, async (t) => {
   const items = await read((page) => page.setContent('<!doctype html><body></body>'));
   if (items === undefined) return t.skip(NO_BROWSER);
   assert.deepEqual(items, []);
+});
+
+test('a link or action is filled only with a fill of its own and words it draws', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const items = await read((page) =>
+    page.setContent(
+      `<!doctype html><body>
+        <button type="button" aria-label="Switch theme" style="background: #123456"><svg width="16" height="16"></svg></button>
+        <button type="button" style="background: none">Plain words</button>
+        <button type="button" aria-label="Close" style="background: #123456">×</button>
+        <a href="/start" style="background: #0f7a52; color: #fff">Start free</a>
+        <a href="/docs" style="background-image: linear-gradient(#000, #222); color: #fff">Read docs</a>
+        <a href="/about" style="background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)">About us</a>
+      </body>`,
+    ),
+  );
+  if (items === undefined) return t.skip(NO_BROWSER);
+  assert.deepEqual(items, [
+    item('action', 'Switch theme'),
+    item('action', 'Plain words'),
+    item('action', 'Close'),
+    item('link', 'Start free', { href: '/start', filled: true }),
+    item('link', 'Read docs', { href: '/docs', filled: true }),
+    item('link', 'About us', { href: '/about' }),
+  ]);
 });
 
 test('the same text twice is one item, and a list is cut at 400 items', {

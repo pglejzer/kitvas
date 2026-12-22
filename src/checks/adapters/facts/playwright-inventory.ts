@@ -53,11 +53,12 @@ export function readInventory(options: { width: number }): InventoryItem[] {
   const make = (
     kind: Kind,
     text: string,
-    extra: { href?: string; level?: number } = {},
+    extra: { href?: string; level?: number; filled?: boolean } = {},
   ): InventoryItem => {
     const item: InventoryItem = { kind, text, width: options.width, read: 'measured' };
     if (extra.href !== undefined) item.href = extra.href;
     if (extra.level !== undefined) item.level = extra.level;
+    if (extra.filled === true) item.filled = true;
     return item;
   };
   const add = (item: InventoryItem, at?: number): void => {
@@ -85,6 +86,15 @@ export function readInventory(options: { width: number }): InventoryItem[] {
     return !/inset\(\s*(?:50|100)%/.test(style.clipPath);
   };
   const textOf = (el: Element): string => squash(el.textContent);
+  /** A fill of its own (a colour that is not transparent, or a gradient) under words it draws itself. */
+  const filledWithWords = (el: Element): boolean => {
+    const style = getComputedStyle(el);
+    const colour = style.backgroundColor;
+    const colourFill = colour !== 'transparent' && !/(?:,|\/)\s*0\s*\)$/.test(colour);
+    const imageFill = style.backgroundImage !== 'none' && !style.backgroundImage.includes('url(');
+    const words = hasWord(el instanceof HTMLInputElement ? el.value : textOf(el));
+    return (colourFill || imageFill) && words;
+  };
   const byIds = (el: Element): string =>
     squash(
       (el.getAttribute('aria-labelledby') ?? '')
@@ -238,13 +248,14 @@ export function readInventory(options: { width: number }): InventoryItem[] {
       role === 'button' ||
       (tag === 'input' && ACTION_INPUTS.has(inputType))
     ) {
-      add(make('action', actionName(el)));
+      add(make('action', actionName(el), { filled: filledWithWords(el) }));
       if (tag !== 'input') walkChildren(el, { ...ctx, button: true }, false);
       return;
     }
     if ((tag === 'a' && el.hasAttribute('href')) || role === 'link') {
       const href = el.getAttribute('href');
-      add(make('link', linkName(el), href === null ? {} : { href }));
+      const filled = filledWithWords(el);
+      add(make('link', linkName(el), href === null ? { filled } : { href, filled }));
       walkChildren(el, { ...ctx, link: true }, false);
       return;
     }
