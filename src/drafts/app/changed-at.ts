@@ -1,17 +1,14 @@
 // Use case: when a draft last changed, for the order of the studio's start page.
 
-import { latestVersion } from '../domain/draft.ts';
+import { type Draft, latestVersion } from '../domain/draft.ts';
 import { versionFolder } from '../domain/names.ts';
 import type { DraftStore } from '../ports/draft-store.ts';
-import { loadDraft } from './load-draft.ts';
 
 /**
  * When a draft last changed: the later of its latest version's creation and the newest file under
- * that version's `src/` (a saved edit rewrites a file there). A draft that cannot be read throws,
- * as `loadDraft` does.
+ * that version's `src/` (a saved edit rewrites a file there). `slug` is the draft's folder.
  */
-export function draftChangedAt(store: DraftStore, slug: string): Date {
-  const draft = loadDraft(store, slug);
+export function draftChangedAt(store: DraftStore, slug: string, draft: Draft): Date {
   const number = latestVersion(draft);
   const entry = draft.versions.find((version) => version.number === number);
   const times = [

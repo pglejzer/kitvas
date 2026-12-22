@@ -1,12 +1,14 @@
-// The left side of a kit's page: the search, the kits, and the parts of the kit. One part shows at
-// a time. A part's link is a real address (`?view=<id>`), so the page works without the script;
-// `client/studio/kit/views.ts` switches the part in place and works the search. The markup
-// (`data-kit-search`, `data-view-link`) is the contract with it: change both together.
+// The left side of a kit's page, in the library's look: the menu of kits, the search and the parts
+// of the kit. One part shows at a time. A part's link is a real address (`?view=<id>`), so the page
+// works without the script; `client/studio/kit/views.ts` switches the part in place and works the
+// search. The markup (`data-kit-search`, `data-view-link`) is the contract with it: change both
+// together.
 
 import type { Translate } from '../../../shared/index.ts';
-import { type Html, html, trusted } from '../html.ts';
+import { type Html, html } from '../html.ts';
 import { icon } from '../icons/icon.ts';
-import { type Entry, kitPicker } from './kit-list.ts';
+import { type SideLink, sideGroup } from '../library/side.ts';
+import { type Entry, kitSwitch } from './kit-list.ts';
 import type { Anchor } from './kit-token-view.ts';
 
 export type SideParts = {
@@ -19,38 +21,32 @@ export type SideParts = {
   shown: string | undefined;
 };
 
-const words = (anchor: Anchor): Html =>
-  html`<span class="k-clip">${anchor.label}</span><span class="k-meta">${anchor.count}</span>`;
-
-function partLinks(parts: Anchor[], shown: string | undefined): Html {
-  const items = parts.map((part) => {
-    const here = part.id === shown ? trusted(' aria-current="true"') : '';
-    return html`<li><a class="kit-link" href="?view=${part.id}" data-view-link="${part.id}"${here}>${words(part)}</a></li>`;
-  });
-  return html`<ul class="kit-links" role="list">${items}</ul>`;
-}
-
-/** The parts under one title; nothing when the kit has none of them. */
-function group(title: string, parts: Anchor[], shown: string | undefined): Html | '' {
-  if (parts.length === 0) return '';
-  return html`<h2 class="kit-side-title">${title}</h2>${partLinks(parts, shown)}`;
-}
-
-function searchField(t: Translate): Html {
-  const label = t('studio.kit.search');
-  return html`<label class="k-search kit-search">${icon('search')}<input class="k-field" type="search" data-kit-search placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false"></label>`;
-}
-
-export function kitSide(t: Translate, rows: Entry[], current: string, parts: SideParts): Html {
+export function kitSide(
+  t: Translate,
+  rows: Entry[],
+  current: { id: string; name: string },
+  parts: SideParts,
+): Html {
   const { problems, shown } = parts;
-  const problemsLink =
-    problems === undefined
-      ? ''
-      : html`<ul class="kit-links kit-links-alone" role="list"><li><a class="kit-link" href="#${problems.id}">${words(problems)}</a></li></ul>`;
-  // The icons are one part: a link of their own under a line, with no title above it.
-  const icons =
-    parts.icons.length === 0
-      ? ''
-      : html`<div class="kit-links-alone">${partLinks(parts.icons, shown)}</div>`;
-  return html`<aside class="kit-side">${searchField(t)}${kitPicker(t, rows, current)}<nav class="kit-parts" aria-label="${t('studio.kit.parts')}">${problemsLink}${group(t('studio.kit.tokens'), parts.tokens, shown)}${group(t('studio.kit.components'), parts.components, shown)}${icons}</nav></aside>`;
+  const link = ({ label, count }: Anchor, href: string): SideLink => ({
+    href,
+    label,
+    count,
+    current: false,
+  });
+  const views = (anchors: Anchor[]): SideLink[] =>
+    anchors.map((part) => ({
+      ...link(part, `?view=${part.id}`),
+      view: part.id,
+      current: part.id === shown,
+    }));
+  // The problems show above every part, and the icons are one part: a group of their own each.
+  const groups = [
+    { title: null, links: problems === undefined ? [] : [link(problems, `#${problems.id}`)] },
+    { title: t('studio.kit.tokens'), links: views(parts.tokens) },
+    { title: t('studio.kit.components'), links: views(parts.components) },
+    { title: null, links: views(parts.icons) },
+  ];
+  const label = t('studio.kit.search');
+  return html`<aside class="lib-side kit-side">${kitSwitch(t, rows, current)}<label class="k-search lib-search">${icon('search')}<input class="k-field" type="search" data-kit-search placeholder="${label}" aria-label="${label}" autocomplete="off" spellcheck="false"></label><nav class="lib-nav kit-parts" aria-label="${t('studio.kit.parts')}">${groups.map(sideGroup)}</nav></aside>`;
 }

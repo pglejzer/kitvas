@@ -169,10 +169,12 @@ export function createFsDraftStore(
       }
     },
     modifiedAt(slug, relPath) {
-      const folder = inside(slug, relPath);
-      if (!folder || !existsSync(folder)) return undefined;
+      const target = inside(slug, relPath);
+      const found = target ? statSync(target, { throwIfNoEntry: false }) : undefined;
+      if (!target || !found) return undefined;
+      if (found.isFile()) return new Date(found.mtimeMs);
       let newest: number | undefined;
-      for (const entry of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+      for (const entry of readdirSync(target, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile()) continue;
         try {
           const time = statSync(join(entry.parentPath, entry.name)).mtimeMs;

@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-22):** 10 open · 86 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-22):** 10 open · 87 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-372); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-373); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -156,6 +156,15 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-373 · The start page and the kit pages read every kit again for each card
+
+- Seen: 2026-12-22, a project with 126 drafts and 38 kits: `/` took 3.2 to 3.5 s on the server on every load, `/kit` 1.6 to 2 s and `/kit/<id>` 1.65 s.
+- **Cause:** `/` loaded a card's kit twice for each card, only for its name, and each draft's `draft.json` four times; the kit pages loaded every kit with its hash, which reads a written kit's components and originals whole.
+- **Rule:** a page reads each kit and each `draft.json` once, and reads a written kit's files only for a hash it uses.
+- **Fix:** `readKit` (`src/kit/app/load-kit.ts`) reads a kit without its hash; `kitNames` (`src/studio/pages/start/kit-menu.ts`) keeps one page's names; `/` and the Drafts pane take the drafts from `readDrafts` (`src/drafts/app/load-draft.ts`).
+- **Closed:** by `test/kit/load-kit.test.ts` ("readKit leaves a written kit's files unread, and loadKit hashes them as before") and `test/studio/pages/gallery-page.test.ts` ("one page reads each kit and each draft.json once, and no states.json").
+- Confirm: in that project `/` and `/kit` load in a fraction of the time, with the same cards.
 
 ### KB-372 · `kit verify` reported a shadow token as wrong when its colour is mixed or in another colour space
 

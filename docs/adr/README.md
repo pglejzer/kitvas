@@ -111,7 +111,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0104](0104-a-file-s-roots-are-what-its-component-returns.md) | A file's roots are what its component returns | 2026-11-29 | accepted |
 | [0105](0105-the-studio-at-phone-width.md) | The studio at phone width | 2026-11-29 | accepted |
 | [0106](0106-a-theme-may-set-its-provider-s-props.md) | A theme may set its provider's props | 2026-11-30 | accepted |
-| [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted |
+| [0107](0107-the-start-page-shows-pictures-in-one-grid.md) | The start page shows pictures in one grid | 2026-12-01 | accepted, changed in part by ADR 0171 |
 | [0108](0108-how-original-compares.md) | How `original` compares: no text smoothing, no state a script sets, a fixed root in the page | 2026-12-01 | accepted, changed in part by ADR 0129 |
 | [0109](0109-a-check-uses-forms-and-follows-links.md) | A check uses forms and follows the links a page handles | 2026-12-01 | accepted |
 | [0110](0110-kitvas-learns-from-its-own-fixes.md) | kitvas learns from its own fixes | 2026-12-01 | accepted |
@@ -175,3 +175,4 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0168](0168-the-kit-carries-the-moves-of-a-bold-page.md) | The built-in kit carries the moves of a bold page, and a draft holds both themes | 2026-12-21 | accepted |
 | [0169](0169-a-wide-screen-in-every-check-and-two-page-widths.md) | A wide screen in every check, and two page widths | 2026-12-21 | accepted |
 | [0170](0170-the-letters-of-a-word-mark-may-be-set-in-a-typeface.md) | The letters of a word mark may be set in a typeface | 2026-12-22 | accepted |
+| [0171](0171-filters-of-drafts-and-kits-on-the-side.md) | The filters of drafts and kits stand on the side | 2026-12-22 | accepted |

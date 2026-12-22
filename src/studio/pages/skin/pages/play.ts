@@ -1,5 +1,5 @@
-// The player and the start page's flows (flows design): `/play/<slug>` is one frame under a slim
-// bar, and the window never scrolls; the flows' section on the start page is the drafts' grid.
+// The player (flows design): `/play/<slug>` is one frame under a slim bar, and the window never
+// scrolls.
 // Studio tokens only (`--st-*`); shared classes are `../` (`k-`). The bar is the shared `.k-bar`.
 
 export const SKIN_PLAY = `
@@ -34,6 +34,4 @@ export const SKIN_PLAY = `
 @media (max-width: 767.98px) {
   .play-bar .k-bar-word, .play-step, .play-flow { display: none; }
 }
-.flow-list { display: grid; gap: var(--st-space-12); min-width: 0; }
-.flow-list .gallery-head { margin-bottom: 0; }
 `;

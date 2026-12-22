@@ -7,6 +7,7 @@ import {
   ACCENTS,
   ON_SELECT,
   ON_TONE,
+  PAGE_GROUND,
   SOFT_ALPHA,
   THEME_COLORS,
   THEMES,
@@ -37,6 +38,10 @@ test('text reads on every surface of both themes', () => {
         const value = ratio(colors[ink], colors[surface]);
         assert.ok(value >= 4.5, `${theme}: ${ink} on ${surface} is ${value.toFixed(2)}`);
       }
+    }
+    for (const ink of ['ink', 'ink-mid'] as const) {
+      const value = ratio(colors[ink], PAGE_GROUND[theme]);
+      assert.ok(value >= 4.5, `${theme}: ${ink} on the page's ground is ${value.toFixed(2)}`);
     }
   }
 });

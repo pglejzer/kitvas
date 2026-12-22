@@ -302,19 +302,19 @@ test('a picked sketch is named and marked', async () => {
   assert.ok(!text.includes(escapeHtml(t('studio.craft.pickHint'))));
 });
 
-test('the gallery labels every draft with its kind', async () => {
+test('a card names its kind only when it is not a screen', async () => {
   const { store, root } = tempDrafts();
   createDraft(store, { slug: 'shop', title: 'Shop', kit: TINY, now: NOW });
   reworkDraft(root, store, true);
   craftDraft(store);
   store.writeText('bad', 'draft.json', '{ "schemaVersion": 2 }');
   const text = await pages(store)('home');
-  assert.ok(text.includes('<span data-kind="screen">Screen</span>'));
+  assert.ok(!text.includes('data-kind="screen"'));
   assert.ok(text.includes('<span data-kind="rework">Rework</span>'));
   assert.ok(text.includes('<span data-kind="craft">Craft</span>'));
   assert.equal(
     text.match(/<span data-kind="[a-z]+">/g)?.length,
-    3,
+    2,
     'an unreadable draft has no kind',
   );
 });

@@ -43,6 +43,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- **The studio, Drafts and Kits pages:** Your drafts and design systems are now easy to find, however many you have.
+  - **Filters on the left:** Search and narrow the list beside the cards. The big dark welcome block shows only before your first draft.
+  - **Drafts by day:** Today's work comes first, then yesterday's and older. A card marks only what is wrong.
+  - **Kits you can recognise:** A design system shows pictures of the pages made with it, and its own page opens straight on what it holds.
+  - **Faster:** With 126 drafts the page took over 3 seconds to open, and now takes under one.
 - **Compose, less of the same page:** Before the layout, compose settles what leads the page and what a person will remember of it. A large figure or cards of different sizes stay when they carry that idea, where a rule used to remove them. Compose then looks at the finished page, and builds again what misses the idea.
 - **Critic, what is remembered:** The critic says first what it remembers of the page, also when that is nothing. When you showed pages you like, it says how close yours comes to them.
 - **Rework, closer to the original:** The agents that write the new page now see the original, where they used to get only its text. What people remember of it, such as its art, gets a place on the new page. A dark page starts dark when your design system has a dark theme.

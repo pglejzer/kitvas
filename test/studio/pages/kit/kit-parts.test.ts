@@ -78,16 +78,21 @@ test('the address picks the part, and a part the kit lacks leaves the first', ()
 
 test('the left side has the search, the tokens and the components under their titles, then the icons', () => {
   const text = kitPage('view=kit-cat-input');
-  const side = text.slice(text.indexOf('<aside class="kit-side">'), text.indexOf('</aside>'));
+  const side = text.slice(
+    text.indexOf('<aside class="lib-side kit-side">'),
+    text.indexOf('</aside>'),
+  );
   assert.ok(
     side.includes(
       '<input class="k-field" type="search" data-kit-search placeholder="Search this kit" aria-label="Search this kit" autocomplete="off" spellcheck="false">',
     ),
   );
-  assert.ok(side.indexOf('data-kit-search') < side.indexOf('class="kit-picks"'));
-  assert.ok(side.includes('<nav class="kit-parts" aria-label="Parts of this kit">'));
-  const tokens = side.indexOf('<h2 class="kit-side-title">Tokens</h2>');
-  const components = side.indexOf('<h2 class="kit-side-title">Components</h2>');
+  // The menu of kits stands above the search, the search above the parts.
+  assert.ok(side.indexOf('kit-menu') < side.indexOf('data-kit-search'));
+  assert.ok(side.indexOf('data-kit-search') < side.indexOf('<nav'));
+  assert.ok(side.includes('<nav class="lib-nav kit-parts" aria-label="Parts of this kit">'));
+  const tokens = side.indexOf('<h2 class="lib-nav-title">Tokens</h2>');
+  const components = side.indexOf('<h2 class="lib-nav-title">Components</h2>');
   const colors = side.indexOf('data-view-link="kit-colors"');
   const input = side.indexOf('data-view-link="kit-cat-input"');
   const icons = side.indexOf('data-view-link="kit-icons"');
@@ -95,7 +100,7 @@ test('the left side has the search, the tokens and the components under their ti
   assert.ok(components < input && input < icons);
   assert.ok(
     side.includes(
-      '<a class="kit-link" href="?view=kit-cat-input" data-view-link="kit-cat-input" aria-current="true"><span class="k-clip">Input</span><span class="k-meta">25</span></a>',
+      '<a class="lib-link" href="?view=kit-cat-input" data-view-link="kit-cat-input" aria-current="true"><span class="k-clip">Input</span><span class="k-meta">25</span></a>',
     ),
   );
   assert.equal(side.split('aria-current="true"').length - 1, 1, 'one part is the current one');
@@ -144,7 +149,7 @@ test('the problems show above every part and have a link of their own', () => {
   const text = kitPage('view=kit-spacing', createFolderKitStore(root), 'tiny');
   assert.ok(
     text.includes(
-      '<ul class="kit-links kit-links-alone" role="list"><li><a class="kit-link" href="#kit-problems"><span class="k-clip">Problems</span><span class="k-meta">1</span></a></li></ul>',
+      '<div class="lib-nav-group"><ul role="list"><li><a class="lib-link" href="#kit-problems"><span class="k-clip">Problems</span><span class="k-meta">1</span></a></li></ul></div>',
     ),
   );
   assert.ok(text.indexOf('id="kit-problems"') < text.indexOf('<div class="kit-view"'));

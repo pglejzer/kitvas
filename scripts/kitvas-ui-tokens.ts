@@ -16,6 +16,7 @@ import {
   type Accent,
   ON_SELECT,
   ON_TONE,
+  PAGE_GROUND,
   SCALES,
   SOFT_ALPHA,
   THEME_COLORS,
@@ -126,8 +127,8 @@ export const ADDED = {
   },
 } as const satisfies Record<string, Record<string, string>>;
 
-/** The page ground of the kit's light themes: near white. The studio's own is a darker table. */
-export const LIGHT_CANVAS = '#f6f7f9';
+/** The page ground of the kit's light themes: the studio's own page ground, near white. */
+export const LIGHT_CANVAS = PAGE_GROUND.light;
 
 /** The filled stars of a rating. */
 const GOLD: Record<Theme, string> = { light: '#f2b01e', dark: '#f4c244' };

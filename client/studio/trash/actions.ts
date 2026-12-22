@@ -24,11 +24,9 @@ const NOTE_MS = 5000;
 
 type Kind = 'delete' | 'restore' | 'forever';
 
-const cardsLeft = (): number => document.querySelectorAll('.gallery-card').length;
-
 /** The focus goes to the page's heading when what held it is gone. */
 function focusHeading(): void {
-  const heading = document.querySelector<HTMLElement>('.gallery-head h2');
+  const heading = document.querySelector<HTMLElement>('.lib-head h1');
   if (!heading) return;
   heading.tabIndex = -1;
   heading.focus();
@@ -79,7 +77,7 @@ export async function restoreFlow(ctx: Context, slug: string, title: string): Pr
   if (!(await make(ctx, { slug, change: 'restored' }, 'restore', title, call))) return;
   if (ctx.where.kind === 'gallery') {
     showMessage({ text: text('undone', { title }), ms: NOTE_MS });
-    await swapGallery(true);
+    await swapGallery();
     return;
   }
   location.reload();
@@ -112,8 +110,8 @@ export async function deleteFlow(ctx: Context, slug: string, title: string): Pro
   }
   removeFrom('.gallery-card', slug);
   offerUndo(ctx, slug, title, UNDO_MS);
-  await swapGallery(cardsLeft() === 0);
-  // After the swap: it replaces the heading the focus would have gone to.
+  await swapGallery();
+  // After the swap: it replaces what held the focus.
   focusHeading();
 }
 
@@ -129,6 +127,6 @@ export async function purgeFlow(ctx: Context, slug: string, title: string): Prom
   if (!(await make(ctx, { slug, change: 'purged' }, 'forever', title, call))) return;
   removeFrom('.trash-row', slug);
   showMessage({ text: text('forever.done', { title }), ms: NOTE_MS });
-  await swapGallery(true);
+  await swapGallery();
   focusHeading();
 }

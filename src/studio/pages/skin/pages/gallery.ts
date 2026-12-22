@@ -1,44 +1,26 @@
-// The Drafts list: the head row, the one grid of cards and its fold. The block above it is `start.ts`.
-// Studio tokens only (`--st-*`); shared classes are `../` (`k-`).
+// A card of the start page: the picture, its tag and menu, and the text under it. The library it
+// stands in is `library.ts`. Studio tokens only (`--st-*`); shared classes are `../` (`k-`).
 //
-// A card is one surface: the panel colour, a large radius and a low shadow. Nothing inside it has a
-// fill and a border of its own; the picture sits on the canvas ground and the text is set apart
-// by space alone. The picture is a still the check wrote (`card.webp`), the top of the draft's page.
+// A card has no surface of its own: the picture has a thin edge and the text stands on the page's
+// ground. The picture is a still the check wrote (`card.webp`), the top of the draft's page.
 
 export const SKIN_GALLERY = `
-.gallery-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--st-space-12);
-  margin-bottom: var(--st-space-16);
-}
-.gallery-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--st-space-16);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .gallery-card {
   position: relative;
   display: grid;
   align-content: start;
-  gap: var(--st-space-4);
+  gap: var(--st-space-2);
   min-width: 0;
-  padding: var(--st-space-8) var(--st-space-8) var(--st-space-12);
+}
+/* The picture's box keeps one proportion whatever the column's width, with a thin edge. */
+.gallery-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+  border: 1px solid var(--st-color-line);
   border-radius: var(--st-radius-lg);
   background: var(--st-color-panel);
-  box-shadow: var(--st-shadow-low);
-}
-/* The picture's box keeps the proportion of what it shows (1280 by 1050), whatever the column's width. */
-.gallery-thumb {
-  width: 100%;
-  aspect-ratio: 1280 / 1050;
-  overflow: hidden;
-  border-radius: var(--st-radius-md);
-  background: var(--st-color-canvas);
 }
 .gallery-picture {
   display: block;
@@ -54,9 +36,32 @@ export const SKIN_GALLERY = `
   padding: var(--st-space-16);
   text-align: center;
 }
-.gallery-nopicture { margin: 0; }
-.gallery-head > h2 { display: flex; align-items: center; gap: var(--st-space-8); font-size: var(--st-font-size-xl); }
-.gallery-card > h3 { margin: var(--st-space-8) var(--st-space-4) 0; }
+.gallery-nopicture { margin: 0; font-size: var(--st-font-size-sm); }
+/* Something is wrong: a small tag on the picture's lower left corner. */
+.card-tag {
+  position: absolute;
+  bottom: var(--st-space-8);
+  left: var(--st-space-8);
+  max-width: calc(100% - 2 * var(--st-space-8));
+  overflow: hidden;
+  padding: var(--st-space-2) var(--st-space-8);
+  border-radius: var(--st-radius-sm);
+  background: var(--st-color-pop);
+  box-shadow: var(--st-shadow-low);
+  color: var(--st-color-fix);
+  font-size: var(--st-font-size-sm);
+  font-weight: var(--st-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gallery-card > h3 {
+  overflow: hidden;
+  margin-top: var(--st-space-8);
+  font-size: var(--st-font-size-lg);
+  font-weight: var(--st-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .gallery-name { text-decoration: none; }
 /* The whole card is the link. */
 .gallery-name::after { content: ""; position: absolute; inset: 0; border-radius: var(--st-radius-lg); }
@@ -65,51 +70,66 @@ export const SKIN_GALLERY = `
   outline-offset: 2px;
 }
 .gallery-name:focus-visible { outline: none; }
-.gallery-meta, .gallery-status { margin: 0 var(--st-space-4); }
-.gallery-meta { display: flex; flex-wrap: wrap; }
+/* One line that never wraps: the kit's name gives way, with an ellipsis. */
+.gallery-card > .gallery-meta {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--st-font-size-sm);
+  line-height: var(--st-size-target);
+  white-space: nowrap;
+}
+.gallery-meta > * { flex: none; }
 .gallery-meta > * + *::before { content: "\\00b7"; margin: 0 var(--st-space-6); }
-/* The kit's name is a link to that kit's drafts, lifted over the link that covers the card, as the
-   delete button is. */
-.gallery-kit {
+/* The kit's name is a link to that kit's drafts, lifted over the link that covers the card. */
+.gallery-meta > .gallery-kit {
   position: relative;
   z-index: 1;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--st-color-ink-mid);
   text-decoration: none;
+  text-overflow: ellipsis;
 }
-.gallery-kit:hover, .gallery-kit:focus-visible { color: var(--st-color-ink); text-decoration: underline; }
-.gallery-status { display: flex; align-items: center; gap: var(--st-space-6); }
-/* The fold (\`pages/start/fold.ts\`): the list shows two rows, the rows after them have no height and
-   are cut off. The cards' own bottom margin stands in for the row gap, so a cut row leaves no gap.
-   The grid's edge is moved out by what the cards' shadow and focus ring need. Without the page's
-   script (no \`data-fold\` on the root) nothing is cut. */
-.gallery-grid[data-fold] { gap: 0 var(--st-space-16); }
-.gallery-grid[data-fold] > .gallery-card { margin-bottom: var(--st-space-16); }
-:root[data-fold="shut"] .gallery-grid[data-fold] {
-  grid-template-rows: auto auto;
-  grid-auto-rows: 0;
-  margin: -6px -6px 0;
-  padding: 6px 6px 0;
-  overflow: hidden;
+.gallery-meta > .gallery-kit:hover, .gallery-meta > .gallery-kit:focus-visible {
+  color: var(--st-color-ink);
+  text-decoration: underline;
 }
-/* A card cut off is also out of the tab order (the script marks it \`inert\`) and out of sight. */
-:root[data-fold="shut"] .gallery-card[inert] { visibility: hidden; }
-/* The search hides cards; a hidden card keeps no place in the grid. */
-.gallery-card[hidden] { display: none; }
-/* The search field, the kit menu and the filter share the head row's right end. The kit menu's list
-   is the bar's (\`.bar-list\`): it opens under its button, inside the window. */
-.gallery-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--st-space-12); }
-.gallery-search { width: 220px; max-width: 100%; }
-/* While a search is typed the fold's cut is lifted (\`client/studio/start/fold.ts\`). */
-:root[data-fold] [data-searching] .gallery-grid[data-fold] {
-  grid-template-rows: none;
-  grid-auto-rows: auto;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
+.gallery-meta > .gallery-kit:focus-visible { outline-offset: -2px; }
+/* The menu on the picture's corner: it shows with the pointer or the focus on the card, and always
+   where there is no hover. Its list is the bar's and lies over the cards after it. */
+.bar-menu.card-menu {
+  position: absolute;
+  top: var(--st-space-8);
+  right: var(--st-space-8);
+  z-index: 1;
 }
+.bar-menu.card-menu[open] { z-index: 2; }
+.card-menu > summary {
+  background: var(--st-color-pop);
+  box-shadow: var(--st-shadow-low);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--st-motion-fast) var(--st-ease-out);
+}
+.gallery-card:hover > .card-menu > summary,
+.gallery-card:focus-within > .card-menu > summary,
+.card-menu[open] > summary { opacity: 1; }
+@media (hover: none) {
+  .card-menu > summary { opacity: 1; }
+}
+/* The copy entry is a command box for the script's sake only: the command is never shown. */
+.card-menu .card-copy { display: contents; }
+.card-menu .card-copy > code { display: none; }
+/* A phone-wide card says when, and what it is when it is no screen. */
 @media (max-width: 40rem) {
-  .gallery-grid { grid-template-columns: minmax(0, 1fr); }
-  .gallery-tools, .gallery-search { width: 100%; }
-  .gallery-kits > .bar-list { max-width: calc(100vw - 2 * var(--st-space-16)); }
+  .gallery-meta > .gallery-kit, .gallery-meta > .card-version { display: none; }
+  .gallery-meta > .gallery-kit + *::before,
+  .gallery-meta > .gallery-kit + .card-version + *::before { content: none; }
+  /* The first of two columns: the list reaches past the card's edge, not out of the window. */
+  .lib-grid > li:nth-child(odd) > .card-menu > .bar-list {
+    right: calc(-2 * var(--st-space-32));
+  }
 }
 `;

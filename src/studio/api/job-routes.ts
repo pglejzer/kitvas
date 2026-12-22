@@ -1,7 +1,7 @@
 // Routes of jobs: build a draft or a kit's examples as a job, read jobs, cancel one.
 
 import { type DraftStore, loadDraft } from '../../drafts/index.ts';
-import { type KitStore, loadKit } from '../../kit/index.ts';
+import { type KitStore, readKit } from '../../kit/index.ts';
 import { type ApiRoute, apiRoute } from '../http/router.ts';
 import { JobSchema } from '../jobs/job.ts';
 import type { Jobs } from '../jobs/jobs.ts';
@@ -55,7 +55,7 @@ export function jobRoutes(deps: JobRouteDeps): ApiRoute[] {
       request: EmptyBody,
       response: { status: 202, schema: JobSchema },
       handle: ({ params }) => {
-        loadKit(deps.kits, params.id);
+        readKit(deps.kits, params.id);
         const job = deps.jobs.start('catalog', params.id);
         return { status: 202, body: job, headers: { location: jobPath(job.id) } };
       },

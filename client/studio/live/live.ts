@@ -112,11 +112,13 @@ export function openStudioStream(): AbortController {
 
 /**
  * Listens to the studio's events; `shows` says whether the page shows a draft, `editing` whether
- * the person is editing on it now (then the page stays as it is).
+ * the person is editing on it now (then the page stays as it is). A page that can take what
+ * changed in place gives `update`, called instead of loading the page again.
  */
 export function reloadWhenJobsEnd(
   shows: (slug: string) => boolean,
   editing: () => boolean = () => false,
+  update?: () => void,
 ): void {
   const stream = openStudioStream();
   /** Counts the calls; only the timer of the last one reloads. */
@@ -127,6 +129,7 @@ export function reloadWhenJobsEnd(
     setTimeout(() => {
       // Edit mode may have been turned on meanwhile: then the editor carries on instead.
       if (call !== calls || editing()) return;
+      if (update) return update();
       // Closing the stream first: nothing more arrives, so the page reloads only once.
       stream.abort();
       location.reload();

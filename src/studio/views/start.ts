@@ -1,5 +1,9 @@
 // What the start page decides: how long ago a draft changed, which commands the start switch
-// offers, the order of the cards, the kits of the menu and the address of a kit's view. Pure; `pages/start/` renders it.
+// offers, the order and time groups of the cards, the kits of the side, and the view an address
+// asks for. Pure; `pages/gallery.ts` and `pages/start/` render it.
+
+import { DRAFT_KINDS, type DraftKind } from '../../drafts/index.ts';
+import { type DraftStatus, needsAttention } from './status.ts';
 
 /** A message key and its values; the page puts it into words. */
 export type Ago = { key: string; params?: Record<string, number | string> };
@@ -48,23 +52,13 @@ export function agoOf(then: Date, now: Date): Ago {
   return { key: 'studio.start.ago.date', params: { date: dateText(then) } };
 }
 
-export type StartChoice = {
-  id: 'compose' | 'rework' | 'craft' | 'learn' | 'edit';
-  command: string;
-};
-
-/** The commands of the start switch; `edit` names `lastSlug` and is left out when it is `null`. */
-export function startChoices(lastSlug: string | null): StartChoice[] {
-  const choices: StartChoice[] = [
-    { id: 'compose', command: '/kitvas:compose a pricing page with three plans' },
-    { id: 'rework', command: '/kitvas:rework https://your-app.example/billing' },
-    { id: 'craft', command: '/kitvas:craft a date range picker' },
-    { id: 'learn', command: '/kitvas:learn' },
-  ];
-  return lastSlug === null
-    ? choices
-    : [...choices, { id: 'edit', command: `/kitvas:edit ${lastSlug}` }];
-}
+/** The commands of the start switch. */
+export const START_CHOICES = [
+  { id: 'compose', command: '/kitvas:compose a pricing page with three plans' },
+  { id: 'rework', command: '/kitvas:rework https://your-app.example/billing' },
+  { id: 'craft', command: '/kitvas:craft a date range picker' },
+  { id: 'learn', command: '/kitvas:learn' },
+] as const;
 
 /** The drafts that share one kit; `id` is `null` for drafts that cannot be read, so have no kit. */
 export type KitGroup<T> = { id: string | null; items: T[]; changed: Date | null };
@@ -125,17 +119,91 @@ export function kitChoices<T extends { kitId: string | null; changed: Date | nul
   return choices;
 }
 
-/** The kit the address asked for when a draft names it; `null` shows every kit. */
-export function chosenKit(asked: string | null, choices: readonly KitChoice[]): string | null {
-  return asked !== null && choices.some((choice) => choice.id === asked) ? asked : null;
+/** What the address of the start page asks for. `flows` and `deleted` carry no kind and no kit. */
+export type DraftsView = {
+  show: 'all' | 'attention' | 'flows' | 'deleted';
+  kind: DraftKind | null;
+  kit: string | null;
+  sort: 'changed' | 'name';
+};
+
+/** The view an address asks for. What the project does not have reads as not given. */
+export function readView(
+  query: URLSearchParams,
+  has: {
+    drafts: readonly { kind: DraftKind | null; kitId: string | null }[];
+    flows: boolean;
+    deleted: boolean;
+  },
+): DraftsView {
+  const asked = query.get('show');
+  const sort = query.get('sort') === 'name' ? 'name' : 'changed';
+  if ((asked === 'flows' && has.flows) || (asked === 'deleted' && has.deleted)) {
+    return { show: asked, kind: null, kit: null, sort };
+  }
+  const kind = DRAFT_KINDS.find((item) => item === query.get('kind')) ?? null;
+  const kit = query.get('kit');
+  return {
+    show: asked === 'attention' ? 'attention' : 'all',
+    kind: has.drafts.some((draft) => draft.kind === kind) ? kind : null,
+    kit: has.drafts.some((draft) => draft.kitId === kit) ? kit : null,
+    sort,
+  };
 }
 
-/** The address of a view of the start page narrowed to a kit (`null`: every kit). */
-export function kitHref(show: 'all' | 'attention', kit: string | null): string {
-  const params: string[] = [];
-  if (show === 'attention') params.push('show=attention');
-  if (kit !== null) params.push(`kit=${encodeURIComponent(kit)}`);
-  return params.length === 0 ? '/' : `/?${params.join('&')}`;
+/** The address of a view of the start page. */
+export function viewHref({ show, kind, kit, sort }: DraftsView): string {
+  const params = new URLSearchParams();
+  if (show !== 'all') params.set('show', show);
+  if (kind !== null) params.set('kind', kind);
+  if (kit !== null) params.set('kit', kit);
+  if (sort === 'name') params.set('sort', sort);
+  const query = params.toString();
+  return query === '' ? '/' : `/?${query}`;
+}
+
+/** The drafts the filters of a view leave. */
+export function inView<
+  T extends { kind: DraftKind | null; kitId: string | null; status: DraftStatus },
+>(items: readonly T[], view: Pick<DraftsView, 'show' | 'kind' | 'kit'>): T[] {
+  return items.filter(
+    (item) =>
+      (view.show !== 'attention' || needsAttention(item.status)) &&
+      (view.kind === null || item.kind === view.kind) &&
+      (view.kit === null || item.kitId === view.kit),
+  );
+}
+
+export const TIME_GROUPS = ['today', 'yesterday', 'week', 'month', 'earlier'] as const;
+export type TimeGroup = (typeof TIME_GROUPS)[number];
+
+/** By calendar days in the person's zone; a time in the future is today. */
+function timeGroup(changed: Date | null, now: Date): TimeGroup {
+  if (changed === null) return 'earlier';
+  const days = dayNumber(now) - dayNumber(changed);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days <= 7) return 'week';
+  return days <= 30 ? 'month' : 'earlier';
+}
+
+/** Every time group, newest first, each with its items in the order given. */
+export function groupByTime<T extends { changed: Date | null }>(
+  items: readonly T[],
+  now: Date,
+): { id: TimeGroup; items: T[] }[] {
+  return TIME_GROUPS.map((id) => ({
+    id,
+    items: items.filter((item) => timeGroup(item.changed, now) === id),
+  }));
+}
+
+/** By title, case aside; equal titles by slug. */
+export function byName<T extends { slug: string; title: string }>(items: readonly T[]): T[] {
+  return [...items].sort(
+    (a, b) =>
+      a.title.localeCompare(b.title, 'en', { sensitivity: 'base' }) || a.slug.localeCompare(b.slug),
+  );
 }
 
 /** Newest change first; an entry with no time (an unreadable draft) last, by slug. */

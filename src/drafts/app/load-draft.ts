@@ -1,4 +1,4 @@
-// Use cases: read one draft, list all drafts.
+// Use cases: read one draft, read or list all drafts.
 
 import { KitvasError } from '../../shared/index.ts';
 import { type Draft, latestVersion, parseDraft } from '../domain/draft.ts';
@@ -21,22 +21,30 @@ export function loadDraft(store: DraftStore, slug: string): Draft {
   return parseDraft(raw, slug);
 }
 
-/** Every draft of the store. A draft that cannot be read is listed as not valid. */
-export function listDrafts(store: DraftStore): DraftListItem[] {
+/** Every draft of the store, read once each; `draft` is `null` for one that cannot be read. */
+export function readDrafts(store: DraftStore): { slug: string; draft: Draft | null }[] {
   return store.list().map((slug) => {
     try {
-      const draft = loadDraft(store, slug);
-      return {
-        slug,
-        title: draft.title,
-        kit: draft.kit.id,
-        kind: draft.kind,
-        version: latestVersion(draft),
-        valid: true,
-      };
+      return { slug, draft: loadDraft(store, slug) };
     } catch (error) {
       if (!(error instanceof KitvasError)) throw error;
-      return { slug, title: null, kit: null, kind: null, version: 0, valid: false };
+      return { slug, draft: null };
     }
   });
+}
+
+/** Every draft of the store. A draft that cannot be read is listed as not valid. */
+export function listDrafts(store: DraftStore): DraftListItem[] {
+  return readDrafts(store).map(({ slug, draft }) =>
+    draft === null
+      ? { slug, title: null, kit: null, kind: null, version: 0, valid: false }
+      : {
+          slug,
+          title: draft.title,
+          kit: draft.kit.id,
+          kind: draft.kind,
+          version: latestVersion(draft),
+          valid: true,
+        },
+  );
 }

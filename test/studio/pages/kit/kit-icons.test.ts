@@ -127,7 +127,7 @@ test('the kit page draws the icons of the sheet and names the rest', () => {
   );
   assert.ok(
     text.includes(
-      '<a class="kit-link" href="?view=kit-icons" data-view-link="kit-icons"><span class="k-clip">Icons</span><span class="k-meta">124</span></a>',
+      '<a class="lib-link" href="?view=kit-icons" data-view-link="kit-icons"><span class="k-clip">Icons</span><span class="k-meta">124</span></a>',
     ),
   );
   assert.ok(
@@ -151,7 +151,7 @@ test('while the sheet is being made the page waits for it', () => {
   });
   assert.ok(
     text.includes(
-      '<main class="k-page start kit-page" data-kit="kitvas-ui" data-catalog="ready" data-icons="making">',
+      '<main class="k-page start library kit-page" data-kit="kitvas-ui" data-catalog="ready" data-icons="making">',
     ),
   );
   assert.ok(text.includes('data-icons-note>The pictures of the icons are being made.</p>'));

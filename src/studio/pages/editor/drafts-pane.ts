@@ -3,7 +3,7 @@
 // Preview, Edit and while comparing. `client/studio/shell/drafts.ts` filters the rows as the person
 // types (`data-drafts-search`, the rows' `data-search`, `data-drafts-empty`); change both together.
 
-import { type DraftStore, listDrafts } from '../../../drafts/index.ts';
+import { type DraftStore, latestVersion, readDrafts } from '../../../drafts/index.ts';
 import type { Translate } from '../../../shared/index.ts';
 import { byChange } from '../../views/start.ts';
 import { changedOf } from '../gallery.ts';
@@ -14,12 +14,16 @@ export type DraftRow = { slug: string; title: string; version: number; changed: 
 
 export function draftRows(store: DraftStore): DraftRow[] {
   return byChange(
-    listDrafts(store).map((item) => ({
-      slug: item.slug,
-      title: item.title ?? item.slug,
-      version: item.version,
-      changed: changedOf(store, item.slug),
-    })),
+    readDrafts(store).map(({ slug, draft }) =>
+      draft === null
+        ? { slug, title: slug, version: 0, changed: null }
+        : {
+            slug,
+            title: draft.title,
+            version: latestVersion(draft),
+            changed: changedOf(store, slug, draft),
+          },
+    ),
   );
 }
 

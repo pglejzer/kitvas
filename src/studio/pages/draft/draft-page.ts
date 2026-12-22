@@ -14,7 +14,7 @@ import {
   versionFolder,
   versionInfo,
 } from '../../../drafts/index.ts';
-import { DEFAULT_BREAKPOINTS, type KitStore, kitBreakpoints, loadKit } from '../../../kit/index.ts';
+import { DEFAULT_BREAKPOINTS, type KitStore, kitBreakpoints, readKit } from '../../../kit/index.ts';
 import { KitvasError, type Translate } from '../../../shared/index.ts';
 import {
   type DraftChoice,
@@ -45,7 +45,7 @@ import type { PageRequest } from '../gallery.ts';
 import { type Html, html } from '../html.ts';
 import { page } from '../shell.ts';
 import type { Skin } from '../skin.ts';
-import { kitLabel } from '../start/block.ts';
+import { kitName } from '../start/kit-name.ts';
 import { trashTexts } from '../trash/trash-texts.ts';
 import { craftPick } from './craft-board.ts';
 import { choiceLink } from './draft-links.ts';
@@ -73,7 +73,7 @@ function additionsOf(
   id: string,
 ): NonNullable<OptionsInput['added']> & { source: string } {
   try {
-    const loaded = loadKit(kits, id);
+    const loaded = readKit(kits, id);
     const source = sourceNoun(t, loaded.kit.source);
     const themes = loaded.themes.list.filter((theme) => theme.added).map((theme) => theme.id);
     return {
@@ -93,7 +93,7 @@ function additionsOf(
 /** The kit's breakpoints for the sizes menu; the default ones when the kit is gone or unreadable. */
 function breakpointsOf(kits: KitStore, id: string): readonly number[] {
   try {
-    return kitBreakpoints(loadKit(kits, id).kit);
+    return kitBreakpoints(readKit(kits, id).kit);
   } catch (error) {
     if (error instanceof KitvasError) return DEFAULT_BREAKPOINTS;
     throw error;
@@ -268,7 +268,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
   const link = choiceLink(draft, choice);
   const block = editBlock({ built: info.built, version, latest, compare });
   const editable = block === null;
-  const kit = kitLabel(deps.kits, draft.kit.id);
+  const kit = kitName(deps.kits, draft.kit.id).name;
   const additions = additionsOf(t, deps.kits, draft.kit.id);
 
   const status = shownStatus(info.built, checks, shown, places);

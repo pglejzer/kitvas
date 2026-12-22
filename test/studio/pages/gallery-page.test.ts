@@ -11,27 +11,31 @@ import {
   serializeJson,
 } from '../../../src/drafts/index.ts';
 import { createFolderKitStore } from '../../../src/kit/adapters/folder-store.ts';
-import { dotOf, galleryPage } from '../../../src/studio/pages/gallery.ts';
+import type { KitStore } from '../../../src/kit/index.ts';
+import type { FlowsFile } from '../../../src/shared/index.ts';
+import { galleryPage } from '../../../src/studio/pages/gallery.ts';
 import { escapeHtml } from '../../../src/studio/pages/html.ts';
 import { NOW, shopDraft, TINY, tempDrafts } from '../../helpers/draft/drafts.ts';
 import { FIXTURE_KITS } from '../../helpers/kit/kits.ts';
 import { checksOf, finding } from '../../helpers/studio/findings.ts';
 import { t } from '../../helpers/translate.ts';
 
-type Options = { query?: string; kit?: string; now?: Date };
+type Options = { query?: string; kit?: string; now?: Date; kits?: KitStore; flows?: FlowsFile };
 
 /** The home page of a store, with a clock, a version and a project kit of its own. */
 function home(store: DraftStore, options: Options = {}): string {
   const { query = '', kit = 'tiny', now = NOW } = options;
+  const { kits = createFolderKitStore(FIXTURE_KITS) } = options;
   return galleryPage(
     {
       drafts: store,
-      kits: createFolderKitStore(FIXTURE_KITS),
+      kits,
       t,
       skin: '/* skin */',
       frame: { port: 5001, key: 'k3y' },
       version: '1.7.0',
       projectKit: () => kit,
+      flows: () => options.flows ?? { schemaVersion: 1, flows: [] },
       now: () => now,
     },
     { query: new URLSearchParams(query), host: '127.0.0.1:5000', nonce: 'N0nce' },
@@ -48,9 +52,6 @@ const check = (store: DraftStore, file: ChecksFile): void =>
 const picture = (store: DraftStore, slug = 'shop', version = 1): void =>
   store.writeText(slug, `v${version}/build/shots/card.webp`, 'RIFF');
 
-/** How many times `needle` is in `text`. */
-const count = (text: string, needle: string): number => text.split(needle).length - 1;
-
 /** The page's main element, so the hidden paused view's own heading is not counted. */
 const mainOf = (text: string): string => /<main[\s\S]*<\/main>/.exec(text)?.[0] ?? '';
 
@@ -61,23 +62,16 @@ function at(text: string, needle: string): number {
   return index;
 }
 
-test('the dot beside a status says what its words say, and stays grey before there is a check', () => {
-  assert.equal(dotOf({ kind: 'unreadable' }), 'fix');
-  assert.equal(dotOf({ kind: 'notBuilt' }), null);
-  assert.equal(dotOf({ kind: 'notChecked' }), null);
-  assert.equal(dotOf({ kind: 'checked', fix: 2, review: 1 }), 'fix');
-  assert.equal(dotOf({ kind: 'checked', fix: 0, review: 1 }), 'review');
-  assert.equal(dotOf({ kind: 'checked', fix: 0, review: 0 }), 'good');
-});
-
-test('a card is a link, a picture, the version and a status with its dot', () => {
+test('a card is a link, a picture, the version and a tag only when something is wrong', () => {
   const { store } = shopDraft();
   createDraft(store, { slug: 'evil', title: '<script>alert(1)</script>', kit: TINY, now: NOW });
   let text = home(store);
-  assert.ok(text.includes('<main class="k-page start">'));
-  assert.ok(text.includes('<h3><a class="gallery-name" href="/drafts/shop">Shop</a></h3>'));
-  assert.ok(text.includes('<span>Version 1</span>'));
-  assert.ok(text.includes('<span class="k-dot"></span><span class="k-quiet">Not built</span>'));
+  assert.ok(text.includes('<main class="k-page start library">'));
+  assert.ok(
+    text.includes('<h3 title="Shop"><a class="gallery-name" href="/drafts/shop">Shop</a></h3>'),
+  );
+  assert.ok(text.includes('<span class="card-version">v1</span>'));
+  assert.ok(!text.includes('card-tag'), '"not built" is not said');
   assert.ok(text.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(!text.includes('<script>alert'));
   assert.ok(!text.includes('<iframe'));
@@ -88,83 +82,35 @@ test('a card is a link, a picture, the version and a status with its dot', () =>
     text,
     /<div class="gallery-thumb"><img class="gallery-picture" src="http:\/\/127\.0\.0\.1:5001\/f\/k3y\/shop\/v1\/shots\/card\.webp\?t=\d+" alt="" width="640" height="525" loading="lazy" decoding="async"><\/div>/,
   );
-  assert.ok(text.includes('<span class="k-quiet">Not checked</span>'));
+  assert.ok(!text.includes('card-tag'), '"not checked" is not said');
   check(store, checksOf([finding()]));
-  assert.ok(
-    home(store).includes(
-      '<span class="k-dot" data-state="fix"></span><span class="k-fix">1 to fix</span>',
-    ),
-  );
+  assert.ok(home(store).includes('<span class="card-tag">1 to fix</span></div>'));
   assert.ok(!/ style="/.test(text), 'no style attribute');
 });
 
-test('the page has one h1, the logo block, and the drafts under an h2 with their count', () => {
+test('the library has one h1, "Drafts", and no block', () => {
   const { store } = shopDraft();
   const text = home(store);
   assert.equal(mainOf(text).match(/<h1/g)?.length, 1);
-  assert.ok(text.includes('<section class="start-block k-inverse">'));
-  assert.ok(
-    text.includes(`<h2>${escapeHtml(t('studio.page.title'))}<span class="k-count">1</span></h2>`),
-  );
+  assert.ok(text.includes(`<h1>${escapeHtml(t('studio.page.title'))}</h1>`));
+  assert.ok(!text.includes('start-block'));
 });
 
-test('the block is there in every view of the page', () => {
-  const { store } = shopDraft();
-  build(store);
-  check(store, checksOf([finding()]));
-  const gone = createDraft(store, { slug: 'gone', title: 'Gone', kit: TINY, now: NOW });
-  deleteDraft(store, gone.slug, NOW);
-  for (const query of ['', 'show=attention', 'show=deleted']) {
-    assert.ok(home(store, { query }).includes('<section class="start-block k-inverse">'), query);
-  }
-});
-
-test('the start switch has five commands, and four when there is no draft to edit', () => {
-  const { store } = shopDraft();
-  const text = home(store);
+test('the first run has the four commands of the start switch and names the kit', () => {
+  const empty = home(tempDrafts().store);
   for (const command of [
     '/kitvas:compose a pricing page with three plans',
     '/kitvas:rework https://your-app.example/billing',
     '/kitvas:craft a date range picker',
     '/kitvas:learn',
-    '/kitvas:edit shop',
   ]) {
-    assert.ok(text.includes(`<code>${command}</code>`), command);
+    assert.ok(empty.includes(`<code>${command}</code>`), command);
   }
-  assert.equal(text.match(/class="start-choice"/g)?.length, 5);
-  assert.ok(text.includes('<div class="start-choice" data-panel="compose" data-on>'));
-  assert.ok(text.includes('data-choice="edit"'));
-  const empty = home(tempDrafts().store);
+  assert.ok(empty.includes('<section class="start-block k-inverse">'));
   assert.equal(empty.match(/class="start-choice"/g)?.length, 4);
-  assert.ok(!empty.includes('/kitvas:edit'));
-  assert.ok(!empty.includes('data-choice="edit"'));
+  assert.ok(empty.includes('<div class="start-choice" data-panel="compose" data-on>'));
   assert.ok(empty.includes('data-copy'), 'each command has a copy button');
-});
-
-test('the edit command names the draft changed last', () => {
-  const { store } = tempDrafts();
-  const older = new Date('2097-01-01T00:00:00Z');
-  const newer = new Date('2098-01-01T00:00:00Z');
-  createDraft(store, { slug: 'older', title: 'Older', kit: TINY, now: older });
-  createDraft(store, { slug: 'newer', title: 'Newer', kit: TINY, now: newer });
-  assert.ok(home(store).includes('<code>/kitvas:edit newer</code>'));
-});
-
-test('the facts line names the kit, counts the drafts and links those that need attention', () => {
-  const { store } = shopDraft();
-  build(store);
-  check(store, checksOf([finding()]));
-  const text = home(store);
-  assert.ok(text.includes('href="/kit" title="Tiny">Kit Tiny</a>'));
-  assert.ok(text.includes('<span>1 draft</span>'));
-  assert.ok(text.includes('<a href="/?show=attention">1 needs attention</a>'));
-  check(store, checksOf([]));
-  const calm = home(store);
-  assert.ok(calm.includes('<span>1 draft</span>'));
-  assert.ok(!calm.includes('needs attention'), 'nothing to say at zero');
-  assert.ok(!calm.includes('need attention'));
-  createDraft(store, { slug: 'second', title: 'Second', kit: TINY, now: NOW });
-  assert.ok(home(store).includes('<span>2 drafts</span>'));
+  assert.ok(empty.includes('href="/kit" title="Tiny">Kit Tiny</a>'));
 });
 
 test('a kit that does not load is named by its id, and no draft says so', () => {
@@ -198,14 +144,10 @@ test('a draft that cannot be read has no link or time, still renders, and comes 
   const { store } = shopDraft();
   store.writeText('aaa-bad', 'draft.json', '{ "schemaVersion": 2 }');
   const text = home(store);
-  assert.ok(text.includes('<h3>aaa-bad</h3>'));
-  assert.ok(
-    text.includes(
-      '<span class="k-dot" data-state="fix"></span><span class="k-fix">Cannot be read</span>',
-    ),
-  );
-  assert.ok(at(text, 'href="/drafts/shop"') < at(text, '<h3>aaa-bad</h3>'));
-  const bad = text.slice(at(text, '<h3>aaa-bad</h3>'));
+  const heading = '<h3 title="aaa-bad">aaa-bad</h3>';
+  assert.ok(text.includes('<span class="card-tag">Cannot be read</span>'));
+  assert.ok(at(text, 'href="/drafts/shop"') < at(text, heading));
+  const bad = text.slice(at(text, heading));
   assert.ok(!bad.slice(0, bad.indexOf('</li>')).includes('<time'));
 });
 
@@ -235,58 +177,26 @@ test('a draft whose time cannot be read still renders, and comes last', () => {
   assert.ok(at(text, 'href="/drafts/fine"') < at(text, 'href="/drafts/zzz"'));
 });
 
-test('the list folds in the All view only, and its button holds the count', () => {
-  const { store } = shopDraft();
-  build(store);
-  check(store, checksOf([finding()]));
-  createDraft(store, { slug: 'calm', title: 'Calm', kit: TINY, now: NOW });
-  const all = home(store);
-  assert.ok(all.includes('<ul class="gallery-grid" data-fold role="list">'));
-  assert.ok(all.includes('data-text-all="Show all 2 drafts"'));
-  assert.ok(all.includes('data-text-fewer="Show fewer"'));
-  assert.ok(
-    all.includes(
-      '<p class="start-more" hidden><button type="button" class="k-btn" data-fold-toggle',
-    ),
-  );
-  assert.ok(all.includes('aria-expanded="false"'));
-  const attention = home(store, { query: 'show=attention' });
-  assert.ok(attention.includes('<ul class="gallery-grid" role="list">'));
-  assert.ok(!attention.includes('<ul class="gallery-grid" data-fold'));
-  assert.ok(!attention.includes('data-fold-toggle'));
-});
-
-test('the fold is set before the first paint in every view, on the response nonce', () => {
-  const { store } = shopDraft();
-  const pages = [home(store), home(tempDrafts().store), home(store, { query: 'show=attention' })];
-  for (const text of pages) {
-    const script = '<script nonce="N0nce">(function(){var v=';
-    assert.ok(text.indexOf(script) > 0);
-    assert.ok(text.indexOf(script) < at(text, 'class="start-block'), 'before the block');
-  }
-});
-
-test('with no draft the first steps stand in place of the list', () => {
+test('the first run is the block and the first steps, with no left side', () => {
   const text = home(tempDrafts().store);
+  assert.ok(text.includes('<main class="k-page start">'));
   const steps = /<ol class="start-steps">([\s\S]*?)<\/ol>/.exec(text)?.[1] ?? '';
   assert.equal(steps.match(/<li>/g)?.length, 3);
   for (const title of ['Ask for a screen', 'See what is off', 'Change it here']) {
     assert.ok(steps.includes(`<h3>${title}</h3>`), title);
   }
   assert.ok(text.includes('<h2>How it goes</h2>'));
-  assert.ok(!text.includes('class="gallery-grid"'));
-  assert.ok(!text.includes('data-fold-toggle'));
+  assert.ok(!text.includes('lib-side'));
   assert.ok(!text.includes('k-empty'));
-  // The filter has nothing to filter, so it is not drawn.
-  assert.ok(!text.includes(`aria-label="${escapeHtml(t('studio.gallery.filter'))}"`));
 });
 
-test('first run keeps the filter when some draft is in the trash', () => {
+test('with only deleted drafts the library stands, its body the first steps', () => {
   const { store } = shopDraft();
   deleteDraft(store, 'shop', NOW);
   const text = home(store);
+  assert.ok(text.includes('<main class="k-page start library">'));
+  assert.ok(!text.includes('start-block'));
   assert.ok(text.includes('<h2>How it goes</h2>'));
-  assert.ok(text.includes(`aria-label="${escapeHtml(t('studio.gallery.filter'))}"`));
   assert.ok(text.includes('href="/?show=deleted"'));
 });
 
@@ -300,44 +210,20 @@ test('the foot line holds the version, the address and the three small pages', (
   assert.ok(foot.includes('<a href="/doctor">Doctor report</a>'));
 });
 
-test('the filter is a segmented control of links; the chosen one is current', () => {
+test('the attention view shows what has something wrong, and says so when nothing has', () => {
   const { store } = shopDraft();
   createDraft(store, { slug: 'calm', title: 'Calm', kit: TINY, now: NOW });
   build(store);
   build(store, 'calm');
   check(store, checksOf([finding()]));
   check(store, checksOf([finding({ severity: 'review' })], { slug: 'calm' }));
-  const all = home(store);
-  assert.ok(
-    all.includes(
-      `<nav class="k-seg" aria-label="${escapeHtml(t('studio.gallery.filter'))}"><a href="/" aria-current="true">All 2</a><a href="/?show=attention">Needs attention 1</a></nav>`,
-    ),
-  );
-  assert.ok(
-    all.includes(
-      '<span class="k-dot" data-state="review"></span><span class="k-review">1 to review</span>',
-    ),
-  );
+  assert.ok(!home(store).includes('to review'), 'only what is wrong is said');
   const attention = home(store, { query: 'show=attention' });
-  assert.ok(
-    attention.includes('<a href="/?show=attention" aria-current="true">Needs attention 1</a>'),
-  );
   assert.ok(attention.includes('href="/drafts/shop"'));
   assert.ok(!attention.includes('href="/drafts/calm"'));
   check(store, checksOf([]));
   const calm = home(store, { query: 'show=attention' });
   assert.ok(calm.includes(escapeHtml(t('studio.gallery.calm'))));
-});
-
-test('a draft that cannot be read has no link, and a page with no drafts has no filter', () => {
-  const { store } = shopDraft();
-  store.writeText('bad', 'draft.json', '{ "schemaVersion": 2 }');
-  const text = home(store);
-  assert.ok(text.includes('<h3>bad</h3>'));
-  // The View popover has segments too: the filter is known by its name.
-  const filter = `aria-label="${escapeHtml(t('studio.gallery.filter'))}"`;
-  assert.ok(text.includes(filter));
-  assert.ok(!home(tempDrafts().store).includes(filter), 'no filter without drafts');
 });
 
 const GHOST = { id: 'ghost', version: '2.1.0', hash: 'b'.repeat(64) };
@@ -356,16 +242,28 @@ function twoKits(): DraftStore {
   return store;
 }
 
-/** The kit menu of a page; empty when there is none. */
-const menuOf = (text: string): string =>
-  /<details class="bar-menu gallery-kits">[\s\S]*?<\/details>/.exec(text)?.[0] ?? '';
+/** One link of the left side. */
+const side = (href: string, label: string, count: number, marks = ''): string =>
+  `<a class="lib-link" href="${href}"${marks}><span class="k-clip">${label}</span><span class="k-meta">${count}</span></a>`;
 
-test('the drafts stand in one grid, newest first, with no group headings', () => {
-  const store = twoKits();
-  const text = home(store);
-  assert.equal(count(text, '<ul class="gallery-grid"'), 1);
-  assert.doesNotMatch(text, /gallery-group/);
-  assert.ok(at(text, 'href="/drafts/shop"') < at(text, 'href="/drafts/old-ghost"'));
+test('the drafts stand in groups by when they changed, or by name in one grid', () => {
+  const { store } = tempDrafts();
+  const old = new Date('2097-06-15T12:00:00Z');
+  const now = new Date('2099-01-01T12:00:00Z');
+  createDraft(store, { slug: 'b-old', title: 'B old', kit: TINY, now: old });
+  createDraft(store, { slug: 'c-new', title: 'C new', kit: TINY, now });
+  const text = home(store, { now });
+  assert.ok(text.includes('<h2 id="group-today">Today<span class="k-count">1</span></h2>'));
+  assert.ok(text.includes('<h2 id="group-earlier">Earlier<span class="k-count">1</span></h2>'));
+  assert.ok(!text.includes('group-yesterday'), 'an empty group is left out');
+  assert.ok(text.includes('href="/?sort=name">Name</a>'));
+  const named = home(store, { now, query: 'sort=name' });
+  assert.ok(!named.includes('lib-group'));
+  assert.ok(named.includes('<ul class="lib-grid" role="list">'));
+  assert.ok(at(named, 'href="/drafts/b-old"') < at(named, 'href="/drafts/c-new"'));
+  assert.ok(
+    named.includes('<a class="k-menu-item" href="/?sort=name" aria-current="true">Name</a>'),
+  );
 });
 
 test('the start page holds no iframe', () => {
@@ -403,8 +301,12 @@ test('a draft that cannot be read shows an empty box with no words, and no kit l
   const { store } = shopDraft();
   store.writeText('aaa-bad', 'draft.json', '{ "schemaVersion": 2 }');
   const text = home(store);
-  assert.ok(text.includes('<div class="gallery-thumb" data-empty></div>'));
-  const bad = text.slice(at(text, '<h3>aaa-bad</h3>'));
+  assert.ok(
+    text.includes(
+      '<div class="gallery-thumb" data-empty><span class="card-tag">Cannot be read</span></div>',
+    ),
+  );
+  const bad = text.slice(at(text, '<h3 title="aaa-bad">'));
   assert.ok(!bad.slice(0, bad.indexOf('</li>')).includes('gallery-kit'));
 });
 
@@ -417,100 +319,168 @@ test('each card names its kit as a link to that kit', () => {
   );
 });
 
-test('the kit menu shows with two kits or more, the chosen one current, counts beside each', () => {
+/** Three drafts of the project's kit (two screens, one craft) and a screen of a kit that is gone. */
+function mixed(): DraftStore {
   const store = twoKits();
-  const all = menuOf(home(store));
-  assert.ok(all.includes('<summary class="k-btn">Kit: All kits<svg'));
-  assert.ok(all.includes('aria-label="Which kit"'));
-  assert.ok(
-    all.includes(
-      '<a class="k-menu-item" href="/" aria-current="true"><span>All kits</span><span class="k-meta">2</span></a>',
-    ),
-  );
-  assert.ok(all.includes('href="/?kit=tiny"><span>Tiny</span><span class="k-meta">1</span>'));
-  const chosen = menuOf(home(store, { query: 'kit=tiny' }));
-  assert.ok(chosen.includes('Kit: Tiny'));
-  assert.ok(chosen.includes('href="/?kit=tiny" aria-current="true"'));
-  assert.ok(!chosen.includes('href="/" aria-current'));
-  const text = home(store);
-  assert.ok(text.indexOf('data-gallery-search') < text.indexOf('gallery-kits'));
-  assert.ok(text.indexOf('gallery-kits') < text.indexOf('<nav class="k-seg"'));
+  createDraft(store, { slug: 'calm', title: 'Calm', kit: TINY, now: NOW });
+  createDraft(store, {
+    slug: 'mark',
+    title: 'Mark',
+    kit: TINY,
+    now: NOW,
+    kind: 'craft',
+    craft: { subject: 'logo', name: 'Mark', description: 'A mark.' },
+  });
+  // Built and not checked: nothing is wrong. The two others are not built.
+  build(store, 'calm');
+  build(store, 'mark');
+  return store;
+}
+
+test('the side counts every draft beside a view, and marks the plain one', () => {
+  const text = home(mixed());
+  assert.ok(text.includes(side('/', 'All drafts', 4, ' aria-current="true"')));
+  assert.ok(text.includes(side('/?show=attention', 'Needs attention', 2)));
+  assert.ok(text.includes(side('/?kind=screen', 'Screens', 3)));
+  assert.ok(text.includes(side('/?kind=craft', 'Crafts', 1)));
+  assert.ok(!text.includes('Reworks'), 'a type no draft has is left out');
+  assert.ok(text.includes(side('/?kit=tiny', 'Tiny', 3)));
+  assert.ok(text.includes(side('/?kit=ghost', 'ghost', 1, ' title="Not in this project"')));
 });
 
-test('one kit only: no kit menu', () => {
+test('with a type and a kit chosen each counts over the other, and the chosen leads back', () => {
+  const text = home(mixed(), { query: 'kind=screen&kit=tiny' });
+  const every = (note: string): string => ` aria-current="true" title="${note}"`;
+  assert.ok(text.includes(side('/?kit=tiny', 'Screens', 2, every('Show every type'))));
+  // The html template writes `&` in an attribute as `&amp;`.
+  assert.ok(text.includes(side('/?kind=craft&amp;kit=tiny', 'Crafts', 1)));
+  assert.ok(text.includes(side('/?kind=screen', 'Tiny', 2, every('Show every kit'))));
+  assert.ok(
+    text.includes(side('/?kind=screen&amp;kit=ghost', 'ghost', 1, ' title="Not in this project"')),
+  );
+  assert.ok(text.includes(side('/', 'All drafts', 4)), 'not current with a filter');
+  assert.ok(!text.includes('href="/drafts/mark"'));
+  assert.ok(!text.includes('href="/drafts/old-ghost"'));
+});
+
+test('type and kit links keep "needs attention", and one that would show nothing is left out', () => {
+  const text = home(mixed(), { query: 'show=attention&kit=tiny' });
+  assert.ok(text.includes(side('/?show=attention&amp;kind=screen&amp;kit=tiny', 'Screens', 1)));
+  assert.ok(!text.includes('Crafts'));
+  assert.ok(text.includes(side('/?show=attention', 'Needs attention', 2, ' aria-current="true"')));
+  assert.ok(text.includes(side('/', 'All drafts', 4)), 'a view drops the kit');
+});
+
+test('one kit and one type only: the side has neither group', () => {
   const { store } = shopDraft();
   createDraft(store, { slug: 'second', title: 'Second', kit: TINY, now: NOW });
-  assert.equal(menuOf(home(store)), '');
+  const text = home(store);
+  assert.ok(!text.includes('lib-nav-title'));
 });
 
-test('a kit in the address narrows the grid and the counts, and the block keeps the whole project', () => {
-  const store = twoKits();
-  const text = home(store, { query: 'kit=tiny' });
-  assert.ok(text.includes('href="/drafts/shop"'));
-  assert.ok(!text.includes('href="/drafts/old-ghost"'));
-  assert.ok(text.includes('<h2>Drafts<span class="k-count">1</span></h2>'));
-  assert.ok(text.includes('>All 1</a>'));
-  assert.ok(text.includes('<span>2 drafts</span>'), 'the block counts every draft');
-});
-
-test("the segments and the menu keep each other's choice", () => {
-  const store = twoKits();
-  build(store);
-  check(store, checksOf([finding()]));
-  const gone = createDraft(store, { slug: 'gone', title: 'Gone', kit: TINY, now: NOW });
-  deleteDraft(store, gone.slug, NOW);
-  const text = home(store, { query: 'show=attention&kit=tiny' });
-  assert.ok(text.includes('<a href="/?kit=tiny">All 1</a>'));
-  // The html template writes `&` in an attribute as `&amp;`.
-  assert.ok(
-    text.includes(
-      '<a href="/?show=attention&amp;kit=tiny" aria-current="true">Needs attention 1</a>',
-    ),
-  );
-  assert.ok(text.includes('<a href="/?show=deleted">'), 'Deleted drops the kit');
-  const menu = menuOf(text);
-  assert.ok(menu.includes('href="/?show=attention"><span>All kits</span>'), 'All kits keeps show');
-  assert.ok(menu.includes('href="/?show=attention&amp;kit=tiny" aria-current="true"'));
-  assert.ok(menu.includes('href="/?show=attention&amp;kit=ghost"'));
-});
-
-test('a kit that no draft names shows every draft, and the menu says All kits', () => {
-  const store = twoKits();
-  const text = home(store, { query: 'kit=nobody' });
+test('a kit that no draft names shows every draft', () => {
+  const text = home(twoKits(), { query: 'kit=nobody' });
   assert.ok(text.includes('href="/drafts/shop"') && text.includes('href="/drafts/old-ghost"'));
-  assert.ok(menuOf(text).includes('Kit: All kits'));
-  assert.ok(text.includes('>All 2</a>'));
+  assert.ok(text.includes(side('/', 'All drafts', 2, ' aria-current="true"')));
 });
 
-test("a kit that is gone is named by its id, with the note as the link's title", () => {
-  const text = home(twoKits());
+test("a kit that is gone is named by its id on the card, with the note as the link's title", () => {
   assert.ok(
-    text.includes(
+    home(twoKits()).includes(
       '<a class="gallery-kit" href="/?kit=ghost" title="Not in this project">ghost</a>',
     ),
   );
-  assert.ok(menuOf(text).includes('title="Not in this project"'));
 });
 
 test('the search field has its label, and a card carries the words the search reads', () => {
   const text = home(shopDraft().store);
-  assert.ok(text.includes('<label class="k-search gallery-search"><svg class="k-icon"'));
-  assert.ok(text.includes('<input class="k-field" type="search" data-gallery-search'));
+  assert.ok(text.includes('<input class="k-field" type="search" data-library-search'));
   assert.ok(text.includes('aria-label="Search drafts"'));
-  assert.ok(text.indexOf('data-gallery-search') < text.indexOf('<nav class="k-seg"'));
   const words = 'Shop shop Tiny tiny screen Screen';
   assert.ok(text.includes(`<li class="gallery-card" data-search="${words}">`));
   const none = '<p class="k-quiet" data-search-empty hidden>No draft matches your search.</p>';
   assert.ok(text.includes(none));
 });
 
-test('there is no search with no draft or on the Deleted list', () => {
-  assert.ok(!home(tempDrafts().store).includes('data-gallery-search'));
+test('one page reads each kit and each draft.json once, and no states.json', () => {
+  const store = twoKits();
+  createDraft(store, { slug: 'second', title: 'Second', kit: TINY, now: NOW });
+  build(store);
+  const files: string[] = [];
+  const drafts: DraftStore = {
+    ...store,
+    readJson: (slug, relPath) => {
+      files.push(`${slug}/${relPath}`);
+      return store.readJson(slug, relPath);
+    },
+  };
+  const folder = createFolderKitStore(FIXTURE_KITS);
+  const read: string[] = [];
+  const kits: KitStore = {
+    ...folder,
+    read: (id) => {
+      read.push(id);
+      return folder.read(id);
+    },
+  };
+  home(drafts, { kits, query: 'kit=tiny' });
+  assert.deepEqual(read.sort(), ['ghost', 'tiny']);
+  assert.deepEqual(files.filter((file) => file.endsWith('/draft.json')).sort(), [
+    'old-ghost/draft.json',
+    'second/draft.json',
+    'shop/draft.json',
+  ]);
+  assert.ok(!files.some((file) => file.endsWith('states.json')));
+});
+
+test('a flows view holds the flow cards only, and only it reads the screens of a flow', () => {
+  const { store } = shopDraft();
+  const flows: FlowsFile = {
+    schemaVersion: 1,
+    flows: [{ id: 'buy', name: 'Buy a bike', start: { draft: 'shop' } }],
+  };
+  const read: string[] = [];
+  const counted: DraftStore = {
+    ...store,
+    readText: (slug, relPath) => {
+      read.push(relPath);
+      return store.readText(slug, relPath);
+    },
+    readJson: (slug, relPath) => {
+      read.push(relPath);
+      return store.readJson(slug, relPath);
+    },
+  };
+  const all = home(counted, { flows });
+  assert.ok(all.includes(side('/?show=flows', 'Flows', 1)));
+  assert.ok(!all.includes('Buy a bike'));
+  assert.ok(!read.includes('links.json'));
+  const view = home(counted, { flows, query: 'show=flows' });
+  assert.ok(read.includes('links.json'));
+  assert.ok(view.includes(side('/?show=flows', 'Flows', 1, ' aria-current="true"')));
+  assert.ok(view.includes('<li class="gallery-card" data-search="Buy a bike">'));
+  assert.ok(view.includes('href="/play/shop?flow=buy"'));
+  assert.ok(!view.includes('href="/drafts/shop"'));
+  assert.ok(!view.includes('lib-group'));
+  assert.ok(!home(store, { query: 'show=flows' }).includes('show=flows'), 'no flows, no view');
+});
+
+test('the search is there with a library, on every view, and not on the first run', () => {
+  assert.ok(!home(tempDrafts().store).includes('data-library-search'));
   const { store } = shopDraft();
   createDraft(store, { slug: 'gone', title: 'Gone', kit: TINY, now: NOW });
   deleteDraft(store, 'gone', NOW);
-  assert.ok(home(store).includes('data-gallery-search'));
+  assert.ok(home(store).includes('data-library-search'));
   const deleted = home(store, { query: 'show=deleted' });
-  assert.ok(!deleted.includes('data-gallery-search'));
-  assert.ok(!deleted.includes('data-group'));
+  assert.ok(deleted.includes('data-library-search'));
+  assert.ok(deleted.includes('data-search="Gone gone"'));
+});
+
+test('New draft opens the start switch in a popover', () => {
+  const text = home(shopDraft().store);
+  const menu = /<details class="bar-menu lib-menu lib-new">[\s\S]*?<\/details>/.exec(text)?.[0];
+  assert.ok(menu?.includes('<summary class="k-btn k-btn-primary">'));
+  assert.ok(menu?.includes('New draft</summary>'));
+  assert.ok(menu?.includes('data-start'));
+  assert.equal(menu?.match(/class="start-choice"/g)?.length, 4);
 });

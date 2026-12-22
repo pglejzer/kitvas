@@ -1,9 +1,9 @@
-// The search of the start page's drafts (markup: `src/studio/pages/start/search.ts` and the grid
-// of `src/studio/pages/gallery.ts`). Typing filters the cards as it goes, with no request: a card
-// stays when every typed word is in its `data-search` words, case and accents aside, and one line
-// says when nothing matches. Escape in the field clears it. The page's head row and list are swapped after a delete or a restore
+// The search of a library page (markup: `src/studio/pages/library/`). Typing filters as it goes,
+// with no request: everything in the body with `data-search` words stays when every typed word is
+// in them, case and accents aside, the folded rest of a group with a hit is opened, and one line
+// says when nothing matches. Escape in the field clears it. The page's body is swapped in place
 // (`trash/gallery-swap.ts`), so the work is looked at again whenever the page's nodes change.
-// Without the script the field does nothing and every card shows.
+// Without the script the field does nothing and everything shows.
 
 /** Lower case, accents taken off: `Café` and `cafe` are the same word. */
 export function normalise(text: string): string {
@@ -25,10 +25,35 @@ export function matches(query: string, haystack: string): boolean {
   return words.every((word) => text.includes(word));
 }
 
-const FIELD = '[data-gallery-search]';
-const BODY = '[data-gallery-body]';
+const FIELD = '[data-library-search]';
+const BODY = '[data-library-body]';
+/** Marks a folded rest the search opened, so that only that one is shut again. */
+const OPENED = 'data-search-opened';
 
-/** Shows the cards the field's words match and hides the rest; every write is made only on a change. */
+/** What the search needs of a group's folded rest (`details.lib-more`). */
+export type Folded = {
+  open: boolean;
+  querySelector(selector: string): unknown;
+  hasAttribute(name: string): boolean;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+};
+
+/** A folded rest opens while it holds a hit, and shuts again after unless the person had it open. */
+export function openFolded(rests: Iterable<Folded>, searching: boolean): void {
+  for (const rest of rests) {
+    const hit = searching && rest.querySelector('[data-search]:not([hidden])') !== null;
+    if (hit && !rest.open) {
+      rest.open = true;
+      rest.setAttribute(OPENED, '');
+    } else if (!hit && rest.hasAttribute(OPENED)) {
+      rest.open = false;
+      rest.removeAttribute(OPENED);
+    }
+  }
+}
+
+/** Shows what the field's words match and hides the rest; every write is made only on a change. */
 function apply(): void {
   const body = document.querySelector<HTMLElement>(BODY);
   if (!body) return;
@@ -39,11 +64,12 @@ function apply(): void {
     body.toggleAttribute('data-searching', searching);
   }
   let shown = 0;
-  for (const card of body.querySelectorAll<HTMLElement>('.gallery-card')) {
+  for (const card of body.querySelectorAll<HTMLElement>('[data-search]')) {
     const hit = matches(query, card.dataset.search ?? '');
     if (card.hidden === hit) card.hidden = !hit;
     if (hit) shown += 1;
   }
+  openFolded(body.querySelectorAll<HTMLDetailsElement>('.lib-more'), searching);
   const none = body.querySelector<HTMLElement>('[data-search-empty]');
   const nothing = searching && shown === 0;
   if (none && none.hidden === nothing) none.hidden = !nothing;

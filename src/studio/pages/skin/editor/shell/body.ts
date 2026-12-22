@@ -12,7 +12,7 @@
 export const SKIN_EDITOR_BODY = `
 /* The window holds the screen: only the panes and the canvas scroll, each on its own. */
 html:has(> body.screen) { height: 100%; overflow: hidden; }
-body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hidden; }
+body.screen { height: 100vh; height: 100dvh; margin: 0; padding: 0; overflow: hidden; background: var(--st-color-canvas); }
 .side-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

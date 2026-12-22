@@ -48,6 +48,15 @@ export const THEME_COLORS = {
 } as const satisfies Record<Theme, Record<string, string>>;
 
 /**
+ * The ground of a page that is no editor screen (`--st-color-ground`): near white in the light
+ * theme, where the editor's canvas is a darker table, and the canvas in the dark one.
+ */
+export const PAGE_GROUND = {
+  dark: THEME_COLORS.dark.canvas,
+  light: '#f6f7f9',
+} as const satisfies Record<Theme, string>;
+
+/**
  * An accent in each theme (`accent`, and `on`: text on it), and `select`: the one colour the
  * selection is drawn in over a draft, picked to show on a white page and on a dark one, and
  * to carry white text (the tag with an element's name or size).
