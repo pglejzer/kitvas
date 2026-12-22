@@ -4,7 +4,7 @@
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-367); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-370); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -156,6 +156,14 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-369 · A rework's check failed when a section keeps a part in its own folder
+
+- Seen: 2026-12-22, the check of the rework `empik-home` v1 (kitvas-lab) ended with `INTERNAL`, `ENOENT … build/shots/sections/site-header/Bar-390.png`, and gave no findings.
+- **Cause:** `takeSectionShots` (`src/checks/adapters/browser/tall-shot.ts`) took every id `sections/<name>:` for a section, so a part file `sections/site-header/Bar` was cut too, into a folder nobody made.
+- **Fix:** a name with a `/` is a part of a section, not a section.
+- **Closed:** by `test/checks/adapters/browser/section-shots.test.ts` ("each section is cut out at its own size, …", with a part in its section's folder).
+- Confirmed 2026-12-22 in kitvas-lab: `check` of `empik-home` ends with its findings.
 
 ### KB-368 · A shared value set through a small function of its section was reported as one no control sets
 

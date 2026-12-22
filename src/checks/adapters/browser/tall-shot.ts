@@ -33,7 +33,8 @@ async function partsOf(page: Page, height: number, options: ShotOptions): Promis
 
 /**
  * Each section of the facts cut out of the page as `<Component>-<width>.png` in `folder`: the
- * outermost element whose id starts `sections/<Component>:` (the first in document order) that is
+ * outermost element whose id starts `sections/<Component>:` (the first in document order; a part in a
+ * folder of its section is none) that is
  * not hidden: one off the page or with no room has no clip, and a clip outside the page throws. A
  * section taller than PART_HEIGHT keeps the first part's height; its other parts go to `parts/`
  * beside `folder`, as `<Component>-<width>.partNN.png`.
@@ -46,7 +47,7 @@ export async function takeSectionShots(
 ): Promise<void> {
   const boxes = new Map<string, Box>();
   for (const { ks, box, hidden } of nodes) {
-    const name = ks?.match(/^sections\/([^:]+):/)?.[1];
+    const name = ks?.match(/^sections\/([^:/]+):/)?.[1];
     if (name !== undefined && !hidden && !boxes.has(name)) boxes.set(name, box);
   }
   const parts = join(folder, '..', 'parts');

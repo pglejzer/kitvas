@@ -25,7 +25,7 @@ after(async () => {
   await session?.close();
 });
 
-/** Two sections, 300 and 2000 px tall, the second with an inner part that is not a section. */
+/** Two sections, 300 and 2000 px tall, the second with an inner element and a part from its own folder. */
 function pageFile(draft: string): string {
   const file = join(dir, draft, 'build', 'html', 'index.html');
   mkdirSync(join(dir, draft, 'build', 'html'), { recursive: true });
@@ -34,7 +34,8 @@ function pageFile(draft: string): string {
     `<!doctype html><html><body style="margin:0"><div id="root">
 <section data-ks="sections/Hero:section" style="height:300px;background:#f00"></section>
 <section data-ks="sections/Pricing:section" style="height:2000px;background:#0f0">
-<div data-ks="sections/Pricing:section/div" style="height:100px;background:#00f"></div></section>
+<div data-ks="sections/Pricing:section/div" style="height:100px;background:#00f"></div>
+<div data-ks="sections/pricing/Tier:div" style="height:100px;background:#ff0"></div></section>
 </div></body></html>`,
   );
   return file;
