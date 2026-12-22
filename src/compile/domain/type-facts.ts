@@ -34,7 +34,7 @@ export type TypeFacts = {
   enumeration: boolean;
   /** The key of the type's own declaration (its alias's symbol, else its symbol), equal wherever that type is used; '' for a primitive, a literal, an anonymous type or a union. */
   named: string;
-  /** The key of that declaration whatever its type arguments: equal for `Bag<string>` and `Bag<T>`; '' where `named` is, and for a declaration only TypeScript's lib or React's types hold. */
+  /** The key of that declaration whatever its type arguments: equal for `Bag<string>` and `Bag<T>`, and for an interface that extends `Bag<T>` alone and adds no member; '' where `named` is, and for a declaration only TypeScript's lib or React's types hold. */
   family: string;
   /** An empty object literal is assignable to it. */
   takesEmpty: boolean;
@@ -122,10 +122,14 @@ export type ExportFacts = {
   makes: string;
   /** Where it `makes` a family or `constructs`: the props of that signature's first parameter when that is a required plain object (kinds `object` alone); [] otherwise. */
   params: PropFacts[];
+  /** That first parameter is a required plain object, whose props `params` holds: the call gives one even where each prop is optional. Omitted otherwise. */
+  takesObject?: true;
   /** Where it `makes` a family or `constructs`: that first parameter itself when it is no required plain object, passed whole; optional when marked so, given a default or a rest. null otherwise. */
   argument: PropFacts | null;
   /** Where it `makes` a family or `constructs`: its other required parameters after the first, in order; [] otherwise. */
   rest: PropFacts[];
+  /** Where it `makes` a family or `constructs`: that signature has type parameters of its own. Omitted otherwise. */
+  generic?: true;
   /** The `family` of its last signature's props type, then of every interface it extends, nearest first; [] for an export that is no component, a props type that is anonymous, and a script module. */
   propsFamilies: string[];
   /** For a component export that is another package's component passed on: that package, as an import names it. It is one when that package declares it (a re-export), or when its declaration is initialised with a name, or a member path of one, imported from that package (`const Part = Other.Part`). Omitted otherwise, for a static member, in a declaration file that types it `typeof Other.Part`, and for React's own. */

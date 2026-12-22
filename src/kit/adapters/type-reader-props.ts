@@ -6,7 +6,7 @@ import type { DocTag, ExportFacts, PropFacts, TypeFacts } from '../../compile/in
 import type { JsReading } from './js-props.ts';
 import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import { typesOf } from './type-reader-checker.ts';
-import { withElements } from './type-reader-elements.ts';
+import { familyKey, withElements } from './type-reader-elements.ts';
 import { type ValueFacts, withValues } from './type-reader-values.ts';
 
 type TypeKind = TypeFacts['kinds'][number];
@@ -156,21 +156,6 @@ export function namedKey(type: TsType): string {
   const name = (type.getAliasSymbol() ?? type.getSymbol())?.name;
   if (name === undefined || name.startsWith('__') || type.isUnionType()) return '';
   return String(type.id);
-}
-
-/**
- * The key of the declaration `namedKey` keys, whatever its type arguments: its alias's or its
- * symbol's id. '' where `namedKey` is '', and for a declaration only TypeScript's lib or React's
- * types hold, so a function returning a date binds to no date prop.
- */
-export function familyKey(reading: Reading, type: TsType): string {
-  const symbol = type.getAliasSymbol() ?? type.getSymbol();
-  if (symbol === undefined || namedKey(type) === '') return '';
-  const outside = symbol.declarations.every((handle) => {
-    const path = handle.path.toLowerCase();
-    return path.startsWith(reading.libDir) || path.startsWith(reading.reactDir);
-  });
-  return outside ? '' : String(symbol.id);
 }
 
 /** An object with a required member that the empty array is assignable to (an iterable). */
@@ -484,7 +469,7 @@ export const requiredParams = (
 export function takenBy(
   reading: Reading,
   signature: TsSignature,
-): Pick<ExportFacts, 'params' | 'argument' | 'rest'> {
+): Pick<ExportFacts, 'params' | 'takesObject' | 'argument' | 'rest'> {
   const [first] = signature.getParameters();
   const type = reading.checker.getParameterType(signature, 0);
   if (first === undefined || type === undefined) return { params: [], argument: null, rest: [] };
@@ -493,7 +478,7 @@ export function takenBy(
   const facts = propFacts(reading, first, type);
   const { kinds } = facts.type;
   if (!optional && kinds.length === 1 && kinds[0] === 'object') {
-    return { params: propsOf(reading, signature), argument: null, rest };
+    return { params: propsOf(reading, signature), takesObject: true, argument: null, rest };
   }
   return { params: [], argument: { ...facts, optional }, rest };
 }

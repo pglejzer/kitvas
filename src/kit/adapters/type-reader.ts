@@ -30,10 +30,9 @@ import {
 } from './js-props.ts';
 import type { SyncModule, TsChecker, TsSignature, TsSymbol, TsType } from './type-reader-api.ts';
 import { rememberingChecker } from './type-reader-checker.ts';
-import { propsFamiliesOf } from './type-reader-elements.ts';
+import { familyKey, propsFamiliesOf } from './type-reader-elements.ts';
 import { addFits, type ExportedValue } from './type-reader-fits.ts';
 import {
-  familyKey,
   genericProps,
   isGeneric,
   namedKey,
@@ -265,6 +264,7 @@ function exportFacts(
     valueType: component ? '' : namedKey(type),
     makes,
     ...(maker === undefined ? { params: [], argument: null, rest: [] } : takenBy(reading, maker)),
+    ...(maker !== undefined && isGeneric(maker) ? { generic: true as const } : {}),
     propsFamilies: last === undefined ? [] : propsFamiliesOf(reading, last),
     ...(component && withMembers ? passedOn(reading, symbol, module) : {}),
   };

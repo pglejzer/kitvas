@@ -1,10 +1,36 @@
-// What a type says about the elements it takes, for the type reader: the families of the props the
-// elements of a `children` type name, and the families a component's own props type has.
+// The family of a type, and what a type says about the elements it takes, for the type reader: the
+// families of the props the elements of a `children` type name, and the families a component's own
+// props type has.
 
 import type { TypeFacts } from '../../compile/index.ts';
 import type { TsSignature, TsType } from './type-reader-api.ts';
 import { basesOf, typesOf } from './type-reader-checker.ts';
-import { branches, familyKey, type Reading } from './type-reader-props.ts';
+import { branches, namedKey, type Reading } from './type-reader-props.ts';
+
+/**
+ * The key of the declaration `namedKey` keys, whatever its type arguments: its alias's or its
+ * symbol's id. '' where `namedKey` is '', and for a declaration only TypeScript's lib or React's
+ * types hold, so a function returning a date binds to no date prop. An interface that extends one
+ * type and declares no member is that type under another name: it has that type's key, its own
+ * where that is ''.
+ */
+export function familyKey(reading: Reading, type: TsType): string {
+  const { Interface, Class } = reading.ts.SymbolFlags;
+  const symbol = type.getAliasSymbol() ?? type.getSymbol();
+  if (symbol === undefined || namedKey(type) === '') return '';
+  const outside = symbol.declarations.every((handle) => {
+    const path = handle.path.toLowerCase();
+    return path.startsWith(reading.libDir) || path.startsWith(reading.reactDir);
+  });
+  if (outside) return '';
+  const own = String(symbol.id);
+  // Read off the syntax, which is held already: a question to the checker is a round trip.
+  const isEmpty =
+    (symbol.flags & (Interface | Class)) === Interface &&
+    symbol.declarations.every((handle) => handle.resolve()?.members?.length === 0);
+  const [base, ...others] = isEmpty ? basesOf(type) : [];
+  return base === undefined || others.length > 0 ? own : familyKey(reading, base) || own;
+}
 
 /** The type arguments of a type, none where it is no reference. */
 const argumentsOf = (reading: Reading, type: TsType): readonly TsType[] =>
@@ -67,11 +93,10 @@ export function propsFamiliesOf(reading: Reading, signature: TsSignature): strin
       return;
     }
     const key = familyKey(reading, type);
-    if (key === '' || families.includes(key)) return;
-    families.push(key);
-    // A use of a generic interface is a reference to it: the bases are the interface's own.
-    const declared = type.isTypeReference() ? type.getTarget() : type;
-    for (const base of basesOf(declared)) visit(base);
+    if (key === '') return;
+    // An interface that only renames its base has the base's family, whose own bases follow.
+    if (!families.includes(key)) families.push(key);
+    for (const base of basesOf(type)) visit(base);
   };
   const props = reading.checker.getParameterType(signature, 0);
   if (props !== undefined) visit(props);

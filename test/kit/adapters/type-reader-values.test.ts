@@ -260,6 +260,44 @@ test('a class `new` makes says so, with what its constructor takes', async () =>
   }
 });
 
+test('a class or function with type parameters of its own says so; a plain class does not', async () => {
+  const read = await readPackage('values-ui');
+  assert.equal(exported(read, 'RowLayout').generic, true);
+  assert.equal(exported(read, 'gather').generic, true);
+  assert.equal(exported(read, 'Chosen').generic, undefined);
+});
+
+test('a function whose object parameter is required says so; one that may be left out, or is no object, does not', async () => {
+  const read = await readPackage('values-ui');
+  const makeNotices = exported(read, 'makeNotices');
+  assert.equal(makeNotices.takesObject, true);
+  assert.deepEqual(
+    makeNotices.params.map((param) => [param.name, param.optional]),
+    [['max', true]],
+  );
+  for (const name of ['useLedger', 'gather', 'RowLayout']) {
+    assert.equal(exported(read, name).takesObject, undefined, name);
+  }
+});
+
+test('an interface that only extends one type has the family of that type; one that adds a member has its own', async () => {
+  const { makes } = exported(await readPackage('values-ui'), 'useShelving');
+  assert.notEqual(makes, '');
+  // Generic, and through two names.
+  assert.equal((await typeOf('ShelfView', 'source')).family, makes);
+  assert.equal((await typeOf('ShelfView', 'model')).family, makes);
+  const wide = (await typeOf('ShelfView', 'wide')).family;
+  assert.notEqual(wide, '');
+  assert.notEqual(wide, makes);
+});
+
+test('props under another name have the families of the props they name, each once', async () => {
+  const read = await readPackage('values-ui');
+  const board = exported(read, 'Board').propsFamilies;
+  assert.equal(new Set(board).size, 2);
+  assert.deepEqual(exported(read, 'Panel').propsFamilies, board);
+});
+
 test("a type the page's elements fill says so only where TypeScript's DOM lib declares it", async () => {
   assert.equal((await typeOf('Spot', 'target')).global, 'ref');
   assert.equal((await typeOf('Spot', 'anchor')).global, 'element');

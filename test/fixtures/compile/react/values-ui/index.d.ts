@@ -43,6 +43,39 @@ export declare function useLedger(options?: {
   color?: string;
 }): Ledger;
 
+/** What a function makes from an object it requires, whose every member may be left out. */
+export interface Notices {
+  readonly shown: number;
+}
+export declare function makeNotices(options: { max?: number }): Notices;
+
+/** What a hook gives, under two more names, and with a member more. */
+export interface Shelving<T> {
+  readonly rows: T[];
+}
+export interface ShelfSource<T> extends Shelving<T> {}
+export interface ShelfModel extends ShelfSource<string> {}
+export interface WideShelving<T> extends Shelving<T> {
+  readonly wide: boolean;
+}
+export declare function useShelving<T>(options: { rows?: T[] }): Shelving<T>;
+export declare function ShelfView<T>(props: {
+  source: ShelfSource<T>;
+  model: ShelfModel;
+  wide: WideShelving<T>;
+}): React.ReactElement;
+
+/** Props that extend others, and the same props under another name. */
+export interface PlankProps {
+  grain?: string;
+}
+export interface BoardProps extends PlankProps {
+  knots?: number;
+}
+export interface PanelProps extends BoardProps {}
+export declare function Board(props: BoardProps): React.ReactElement;
+export declare function Panel(props: PanelProps): React.ReactElement;
+
 /** What a frame's ref holds: nothing the page gives. */
 export interface FrameHandle {
   focus(): void;
@@ -105,6 +138,8 @@ export declare class Chosen implements Choice {
   readonly limit: number;
   toggle(key: string): void;
 }
+/** A function with a type parameter of its own that makes a choice. */
+export declare function gather<T>(first: T): Choice;
 
 export declare function Rows(props: { choice?: Choice }): React.ReactElement;
 export declare function Bin(props: { choice: Choice }): React.ReactElement;

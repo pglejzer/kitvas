@@ -25,9 +25,11 @@ const bases = new WeakMap<TsType, readonly TsType[]>();
 export const typesOf = (type: TsType): readonly TsType[] =>
   once(members, type, () => type.getTypes() ?? []);
 
-/** The types a class or interface extends, asked for once. */
-export const basesOf = (type: TsType): readonly TsType[] =>
-  once(bases, type, () => type.getBaseTypes() ?? []);
+/** The types a class or interface extends, asked for once: a use of a generic one is a reference to it, and the bases are its own. */
+export function basesOf(type: TsType): readonly TsType[] {
+  const declared = type.isTypeReference() ? type.getTarget() : type;
+  return once(bases, declared, () => declared.getBaseTypes() ?? []);
+}
 
 /** `ask`, asked once for each type, symbol or signature. */
 function byId<T extends { readonly id: number }, R>(ask: (of: T) => R): (of: T) => R {
