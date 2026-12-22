@@ -1,6 +1,6 @@
 # 0056. The editor with Claude: requests, variants, notes, locks, time, suggestions and reasons
 
-Date: 2026-11-24. Status: accepted. Spec: `docs/specs/2026-11-24-kitvas-stage-4d-editor-design.md`. Builds on ADRs 0048 to 0055. Adds to the notes of ADR 0022 (the studio's inbox) and to the identity rules of ADR 0052.
+Date: 2026-11-24. Status: accepted, changed in part by ADR 0173. Spec: `docs/specs/2026-11-24-kitvas-stage-4d-editor-design.md`. Builds on ADRs 0048 to 0055. Adds to the notes of ADR 0022 (the studio's inbox) and to the identity rules of ADR 0052.
 
 ## Context
 

@@ -14,3 +14,4 @@ evals/results/
 *.log
 docs/spikes/
 evals-picked/
+.claude-plugin/types/

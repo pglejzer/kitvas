@@ -17,6 +17,10 @@ Run `node "<plugin folder>/scripts/ensure-deps.ts"` once after the install and a
 - AskUserQuestion means asking the person in the chat and waiting for the answer.
 - Read, Write, Edit, Glob, Grep and Bash mean your tool's file and shell tools.
 
+## Messages from the studio's editor
+
+Claude Code answers them by itself. In your tool, `skills/edit/SKILL.md` answers them through the commands: listen with your tool's own name, `kitvas inbox --tool "Codex"`, so the studio shows who answers. The model and its effort are chosen in your tool, not in the studio.
+
 ## Problems
 
 Report a problem with `kitvas doctor --report` and the GitHub form "kitvas in another tool or on another model". The report holds nothing private.
