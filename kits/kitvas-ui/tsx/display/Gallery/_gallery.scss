@@ -31,6 +31,15 @@
     scroll-snap-align: center;
   }
 
+  // Without a peek one whole slide fills the track.
+  &--full &__track {
+    padding-inline: 0;
+  }
+
+  &--full &__slide {
+    flex-basis: 100%;
+  }
+
   &__controls {
     display: flex;
     align-items: center;

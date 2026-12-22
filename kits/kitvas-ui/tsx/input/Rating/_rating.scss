@@ -56,10 +56,11 @@
     stroke: var(--kit-color-ink-mid);
   }
 
-  // The part of the star that is filled: ink, cut from the right at the share of the value.
+  // The part of the star that is filled: gold with a darker edge that reads on a light ground, cut
+  // from the right at the share of the value.
   &__solid {
-    fill: var(--kit-color-ink);
-    stroke: var(--kit-color-ink);
+    fill: var(--kit-color-swatch-gold);
+    stroke: var(--kit-color-review);
     clip-path: inset(0 calc(100% - var(--_fill)) 0 0);
   }
 

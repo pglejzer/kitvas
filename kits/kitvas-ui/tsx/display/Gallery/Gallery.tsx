@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { IconButton } from '../../action/IconButton/IconButton.tsx';
 import { cx } from '../../shared/cx/cx.ts';
+import { reducedMotion } from '../../shared/motion/motion.ts';
 import { withVars } from '../../shared/style/style.ts';
 
 export type GalleryProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
@@ -18,11 +19,33 @@ export type GalleryProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   label: string;
   /** Seconds each slide stays before the next one comes. */
   seconds?: number;
+  /** The neighbours show at the sides; without it one whole slide fills the track. */
+  peek?: boolean;
+  previousLabel?: string;
+  nextLabel?: string;
+  playLabel?: string;
+  pauseLabel?: string;
+  /** The name of a slide's dot. */
+  slideLabel?: (number: number, count: number) => string;
+  /** The name of a slide: where it stands among them. */
+  positionLabel?: (number: number, count: number) => string;
 };
 
-const reduced = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-export function Gallery({ children, label, seconds = 5, className, style, ...rest }: GalleryProps) {
+export function Gallery({
+  children,
+  label,
+  seconds = 5,
+  peek = true,
+  previousLabel = 'Previous slide',
+  nextLabel = 'Next slide',
+  playLabel = `Play ${label}`,
+  pauseLabel = `Pause ${label}`,
+  slideLabel = (number) => `Show slide ${number}`,
+  positionLabel = (number, count) => `${number} of ${count}`,
+  className,
+  style,
+  ...rest
+}: GalleryProps) {
   const count = Children.count(children);
   const track = useRef<HTMLUListElement>(null);
   const [current, setCurrent] = useState(0);
@@ -35,7 +58,7 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
     if (!track.current || !(slide instanceof HTMLElement)) return;
     track.current.scrollTo({
       left: slide.offsetLeft - (track.current.clientWidth - slide.offsetWidth) / 2,
-      behavior: reduced() ? 'auto' : 'smooth',
+      behavior: reducedMotion() ? 'auto' : 'smooth',
     });
   };
 
@@ -58,7 +81,7 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
   };
 
   useEffect(() => {
-    if (reduced()) setPlaying(false);
+    if (reducedMotion()) setPlaying(false);
   }, []);
 
   useEffect(() => {
@@ -77,7 +100,12 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
       {...rest}
       aria-label={label}
       aria-roledescription="carousel"
-      className={cx('kit-gallery', running && 'kit-gallery--running', className)}
+      className={cx(
+        'kit-gallery',
+        !peek && 'kit-gallery--full',
+        running && 'kit-gallery--running',
+        className,
+      )}
       style={withVars(style, { '--_seconds': `${seconds}s` })}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
@@ -89,7 +117,7 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
           <li
             className="kit-gallery__slide"
             aria-roledescription="slide"
-            aria-label={`${index + 1} of ${count}`}
+            aria-label={positionLabel(index + 1, count)}
           >
             {child}
           </li>
@@ -98,7 +126,7 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
       <div className="kit-gallery__controls">
         <IconButton
           icon="chevron-left"
-          label="Previous slide"
+          label={previousLabel}
           onClick={() => show((current + count - 1) % count)}
         />
         <div className="kit-gallery__dots">
@@ -107,7 +135,7 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
               key={number}
               type="button"
               className="kit-gallery__dot"
-              aria-label={`Show slide ${number}`}
+              aria-label={slideLabel(number, count)}
               aria-current={number - 1 === current ? 'true' : undefined}
               onClick={() => show(number - 1)}
             >
@@ -119,12 +147,12 @@ export function Gallery({ children, label, seconds = 5, className, style, ...res
         </div>
         <IconButton
           icon="chevron-right"
-          label="Next slide"
+          label={nextLabel}
           onClick={() => show((current + 1) % count)}
         />
         <IconButton
           icon={playing ? 'pause' : 'play'}
-          label={playing ? `Pause ${label}` : `Play ${label}`}
+          label={playing ? pauseLabel : playLabel}
           onClick={() => setPlaying(!playing)}
         />
       </div>

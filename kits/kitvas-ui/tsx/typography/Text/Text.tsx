@@ -20,7 +20,7 @@ export type TextProps = HTMLAttributes<HTMLElement> & {
     | '8xl'
     | '9xl';
   /** `muted` and `danger` are for text on a ground, not on a soft fill. */
-  tone?: 'default' | 'muted' | 'danger';
+  tone?: 'default' | 'muted' | 'danger' | 'good';
   weight?: 'regular' | 'medium' | 'bold';
   /** The monospace face, for code, ids and numbers. */
   mono?: boolean;

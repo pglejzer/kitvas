@@ -1,0 +1,166 @@
+// One offer: a Card filled with its tone, whose title is its one link and covers it. The figure is
+// sized by the tile's own width.
+.kit-promo-tile {
+  --_edge: transparent;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--kit-space-16);
+  block-size: 100%;
+  padding: var(--kit-space-24);
+  container-type: inline-size;
+  border-radius: var(--kit-radius-lg);
+  font-family: var(--kit-font-body);
+
+  &--soft {
+    background: var(--kit-color-accent-soft);
+  }
+
+  // The ring is the words' colour here: the accent does not show on itself.
+  &--accent {
+    --kit-color-focus: var(--kit-color-on-accent);
+
+    background: var(--kit-color-accent);
+    color: var(--kit-color-on-accent);
+  }
+
+  // Inside the tile, so the ring reads on the tile's own ground in every tone.
+  &.kit-card:has(.kit-link--cover:focus-visible) {
+    outline-offset: -4px;
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--kit-space-16);
+  }
+
+  &--side &__body {
+    flex-direction: row;
+  }
+
+  &__words {
+    display: flex;
+    flex-direction: column;
+    gap: var(--kit-space-8);
+    min-width: 0;
+  }
+
+  &--side &__words {
+    flex: 1;
+  }
+
+  &__line {
+    margin: 0;
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__figure {
+    margin: 0;
+    font-size: var(--kit-font-size-5xl);
+    font-weight: var(--kit-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--kit-line-height-tight);
+
+    @container (max-width: 18rem) {
+      font-size: var(--kit-font-size-4xl);
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--kit-font-size-lg);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__link {
+    color: inherit;
+    text-decoration: none;
+
+    // Over the photo, which comes later; the tile's controls come later still and stay on top.
+    &::after {
+      z-index: 1;
+    }
+  }
+
+  &__picture {
+    flex: 1 0 auto;
+    border-radius: var(--kit-radius-md);
+  }
+
+  &--side &__picture {
+    flex: 0 0 45%;
+  }
+
+  &__action {
+    display: flex;
+  }
+
+  // The kit's hatching, from nothing at the words to full behind the cut-out.
+  &--cutout {
+    --_hatch: var(--kit-color-accent);
+
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+
+    &::before {
+      position: absolute;
+      z-index: -1;
+      background: repeating-linear-gradient(115deg, var(--_hatch) 0 2px, transparent 2px 7px);
+      content: "";
+      inset: 0;
+      mask-image: linear-gradient(to right, transparent 35%, black);
+    }
+  }
+
+  &--cutout.kit-promo-tile--accent {
+    --_hatch: color-mix(in srgb, var(--kit-color-on-accent) 45%, transparent);
+  }
+
+  // The dark tile is the loud one: the hatching runs through the swatches.
+  &--cutout.kit-promo-tile--dark::before {
+    background:
+      repeating-linear-gradient(115deg, var(--kit-color-canvas) 0 4px, transparent 4px 7px),
+      linear-gradient(
+        to right,
+        var(--kit-color-swatch-rose) 40%,
+        var(--kit-color-swatch-coral) 70%,
+        var(--kit-color-swatch-copper)
+      );
+  }
+
+  &--cutout &__words,
+  &--cutout &__action {
+    max-inline-size: 54%;
+  }
+
+  // Without a figure the title is what is loud.
+  &--cutout &__title:not(.kit-promo-tile__figure ~ *) {
+    font-size: var(--kit-font-size-2xl);
+    line-height: var(--kit-line-height-tight);
+    text-wrap: balance;
+  }
+
+  // One line beside the cut-out, however narrow the tile is.
+  &--cutout &__figure {
+    font-size: min(var(--kit-font-size-5xl), 11cqi);
+    white-space: nowrap;
+  }
+
+  &--cutout &__figure ~ &__title {
+    max-inline-size: 85%;
+    text-wrap: balance;
+  }
+
+  &__cutout {
+    position: absolute;
+    z-index: -1;
+    block-size: 118%;
+    inline-size: auto;
+    inset-block-start: -4%;
+    inset-inline-end: calc(var(--kit-space-40) * -1);
+    rotate: 6deg;
+  }
+}

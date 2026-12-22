@@ -116,24 +116,23 @@
   border: 1px solid #{rim()};
 }
 
-// The cells of a grid split by 1 px lines, at every column count and where the grid collapses: no
-// gap, each cell draws its start and top edge over its neighbour's, and the grid clips what falls
-// outside it. The grid publishes its `--_gap` as `--_cell`, which a cell's own component (a Stack
+// The cells of a grid split by 1 px lines, at every column count and where the grid collapses:
+// each cell draws all its edges into the 1 px gap, over its neighbour's, so the lines beside and
+// above the empty places of a last row are whole, and the grid clips what falls outside it. The grid publishes its `--_gap` as `--_cell`, which a cell's own component (a Stack
 // sets `--_gap` itself) never sets. A cell keeps the side room `--_inset` (set by a Band) or,
 // outside one, `--_cell`.
 @mixin lines {
   --_cell: var(--_gap, var(--kit-space-12));
 
-  gap: 0;
+  gap: 1px;
   overflow: clip;
 
   > * {
     box-sizing: border-box;
     min-width: 0;
-    margin: -1px 0 0 -1px;
+    margin: -1px;
     padding: var(--_cell) var(--_inset, var(--_cell));
-    border: solid var(--kit-color-line);
-    border-width: 1px 0 0 1px;
+    border: 1px solid var(--kit-color-line);
   }
 }
 

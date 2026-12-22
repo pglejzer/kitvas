@@ -71,6 +71,9 @@ const COMPONENTS = [
   'Reveal',
   'RevealText',
   'Gallery',
+  'Carousel',
+  'ProductCard',
+  'PromoTile',
   'Disclosure',
   'CodeBlock',
   'DescriptionList',
@@ -132,11 +135,13 @@ const THEMES = [
   'dark-coral',
   'light-rose',
   'dark-rose',
+  'light-festive',
+  'dark-festive',
 ];
 
-test('the kitvas UI kit is valid and has its 105 components', () => {
+test('the kitvas UI kit is valid and has its 108 components', () => {
   assert.deepEqual(ui.issues, []);
-  assert.equal(COMPONENTS.length, 105);
+  assert.equal(COMPONENTS.length, 108);
   assert.deepEqual(
     ui.kit.components.map((component) => component.name).sort(),
     [...COMPONENTS].sort(),
@@ -436,13 +441,108 @@ test('Gallery names its slides and its controls, and starts paused under reduced
   const source = read('tsx', 'display', 'Gallery', 'Gallery.tsx');
   assert.match(source, /aria-roledescription="carousel"/);
   assert.match(source, /aria-roledescription="slide"/);
-  assert.match(source, /`\$\{index \+ 1\} of \$\{count\}`/);
+  assert.match(source, /`\$\{number\} of \$\{count\}`/);
   for (const name of ['Previous slide', 'Next slide', 'Show slide', 'Pause', 'Play']) {
     assert.ok(source.includes(name), `no "${name}" name`);
   }
-  assert.match(source, /if \(reduced\(\)\) setPlaying\(false\)/);
+  assert.match(source, /if \(reducedMotion\(\)\) setPlaying\(false\)/);
   assert.equal(propOf('Gallery', 'seconds')?.default, 5);
   assert.match(read('tsx', 'display', 'Gallery', '_gallery.scss'), /scroll-snap-type: x mandatory/);
+  for (const prop of ['previousLabel', 'nextLabel', 'playLabel', 'pauseLabel', 'slideLabel']) {
+    assert.ok(propOf('Gallery', prop), `Gallery lists ${prop}`);
+  }
+});
+
+test('Gallery peeks by default; without the peek one whole slide fills the track', () => {
+  assert.equal(propOf('Gallery', 'peek')?.default, true);
+  assert.match(read('tsx', 'display', 'Gallery', 'Gallery.tsx'), /!peek && 'kit-gallery--full'/);
+  const sheet = read('tsx', 'display', 'Gallery', '_gallery.scss');
+  assert.match(sheet, /&--full &__track \{\s*padding-inline: 0;/);
+  assert.match(sheet, /&--full &__slide \{\s*flex-basis: 100%;/);
+});
+
+test('Carousel with columns fills the row with that many items from 1280 px', () => {
+  assert.ok(propOf('Carousel', 'columns'), 'Carousel lists columns');
+  const source = read('tsx', 'display', 'Carousel', 'Carousel.tsx');
+  assert.match(source, /columns\?: 3 \| 4 \| 5 \| 6/);
+  assert.match(source, /'--_columns': columns/);
+  assert.match(
+    read('tsx', 'display', 'Carousel', '_carousel.scss'),
+    /@media \(min-width: 1280px\) \{\s*&--columns &__item \{\s*flex-basis: calc\(\(100% - \(var\(--_columns\) - 1\) \* var\(--kit-space-16\)\) \/ var\(--_columns\)\);/,
+  );
+});
+
+test("ProductCard's title takes two lines whatever its length, so the prices of a row line up", () => {
+  const sheet = read('tsx', 'display', 'ProductCard', '_product-card.scss');
+  assert.match(sheet, /min-height: 2lh;/);
+  assert.match(sheet, /-webkit-line-clamp: 2;/);
+});
+
+test('a grid split by lines draws every edge of a cell, so a last row that is not full is closed', () => {
+  const mixin = read('scss', 'core', '_mixins.scss').split('@mixin lines')[1]?.split('@mixin')[0];
+  assert.match(mixin ?? '', /gap: 1px;/);
+  assert.match(mixin ?? '', /margin: -1px;/);
+  assert.match(mixin ?? '', /border: 1px solid var\(--kit-color-line\);/);
+});
+
+test('Carousel scrolls by whole items, hands the focus to the other arrow and has none on a phone', () => {
+  const source = read('tsx', 'display', 'Carousel', 'Carousel.tsx');
+  assert.match(source, /new ResizeObserver\(measure\)/);
+  assert.match(source, /behavior: reducedMotion\(\) \? 'auto' : 'smooth'/);
+  assert.match(source, /heir\.current = next/);
+  assert.match(source, /heir\.current = previous/);
+  assert.equal(propOf('Carousel', 'itemWidth')?.default, 'md');
+  const sheet = read('tsx', 'display', 'Carousel', '_carousel.scss');
+  assert.match(sheet, /scroll-snap-type: x proximity/);
+  assert.match(sheet, /@media \(max-width: 767px\) \{\s*display: none;/);
+});
+
+test('ProductCard holds one link that covers the card, and Price draws its earlier prices', () => {
+  const source = read('tsx', 'display', 'ProductCard', 'ProductCard.tsx');
+  assert.equal(source.match(/<Link\b/g)?.length, 1);
+  assert.match(source, /<Link href=\{href\} cover/);
+  assert.match(source, /<Price\b[^>]*was=\{was\}/);
+  assert.match(read('tsx', 'display', 'Price', 'Price.tsx'), /<s>\{earlier\.amount\}<\/s>/);
+  assert.match(read('tsx', 'display', 'Price', 'Price.tsx'), /kit-price__saved/);
+  assert.ok(propOf('Price', 'size')?.values?.includes('sm'), 'size lists sm');
+  assert.equal(propOf('Picture', 'fit')?.default, 'cover');
+});
+
+test("a photo made on white, and a print, stand on the theme's light ground in every theme", () => {
+  assert.equal(propOf('Picture', 'ground')?.default, 'none');
+  const sheet = read('tsx', 'display', 'Picture', '_picture.scss');
+  assert.match(
+    sheet,
+    /&--print:has\(\.kit-picture__image\),\s*&--white:has\(\.kit-picture__image\) \{\s*isolation: isolate;\s*background: var\(--kit-inverse-ink\);/,
+  );
+  assert.match(
+    sheet,
+    /&:where\(\[data-opt-theme\^="dark"\] \*\) \{\s*background: var\(--kit-inverse-canvas\);/,
+  );
+  assert.match(sheet, /mix-blend-mode: multiply;/);
+  const card = read('tsx', 'display', 'ProductCard', 'ProductCard.tsx');
+  assert.match(card, /<Picture\b[^>]*ground="white"/);
+});
+
+test('PromoTile is covered by its one link, rings inside itself, and ProductCard takes an action', () => {
+  const source = read('tsx', 'display', 'PromoTile', 'PromoTile.tsx');
+  assert.equal(source.match(/<Link\b/g)?.length, 1);
+  assert.match(source, /<Link href=\{href\} cover/);
+  assert.match(source, /tone === 'dark' && 'kit-inverse'/);
+  assert.match(source, /<Picture\b[^>]*ground="white"/);
+  assert.equal(propOf('PromoTile', 'tone')?.default, 'soft');
+  assert.equal(propOf('PromoTile', 'side')?.default, false);
+  assert.equal(propOf('PromoTile', 'level')?.default, 3);
+  assert.equal(propOf('PromoTile', 'cutout')?.default, false);
+  const sheet = read('tsx', 'display', 'PromoTile', '_promo-tile.scss');
+  assert.match(sheet, /container-type: inline-size;/);
+  assert.match(sheet, /outline-offset: -4px;/);
+  assert.match(sheet, /&::after \{\s*z-index: 1;/);
+  assert.match(
+    sheet,
+    /background: var\(--kit-color-accent\);\s*color: var\(--kit-color-on-accent\);/,
+  );
+  assert.equal(propOf('ProductCard', 'action')?.type, 'node');
 });
 
 test('Marquee draws its content twice, hides and inerts the second copy, and names its button', () => {

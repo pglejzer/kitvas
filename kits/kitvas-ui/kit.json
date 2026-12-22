@@ -63,6 +63,16 @@
           "id": "dark-rose",
           "label": "Dark, rose",
           "file": "json/tokens.dark-rose.json"
+        },
+        {
+          "id": "light-festive",
+          "label": "Light, festive",
+          "file": "json/tokens.light-festive.json"
+        },
+        {
+          "id": "dark-festive",
+          "label": "Dark, festive",
+          "file": "json/tokens.dark-festive.json"
         }
       ]
     }
@@ -506,9 +516,9 @@
         {
           "name": "tone",
           "type": "enum",
-          "values": ["default", "muted", "danger"],
+          "values": ["default", "muted", "danger", "good"],
           "default": "default",
-          "description": "muted and danger are for text on a ground, not on a soft fill."
+          "description": "muted, danger and good are for text on a ground, not on a soft fill."
         },
         {
           "name": "weight",
@@ -4989,9 +4999,14 @@
         {
           "name": "size",
           "type": "enum",
-          "values": ["md", "lg", "xl"],
+          "values": ["sm", "md", "lg", "xl"],
           "default": "md",
-          "description": "The amount's size: 3xl, 4xl or 5xl."
+          "description": "The amount's size: xl in bold, 3xl, 4xl or 5xl."
+        },
+        {
+          "name": "was",
+          "type": "array",
+          "description": "Earlier prices under the amount, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
         }
       ],
       "examples": [
@@ -5094,6 +5109,44 @@
           "type": "number",
           "default": 5,
           "description": "Seconds each slide stays before the next one comes."
+        },
+        {
+          "name": "peek",
+          "type": "boolean",
+          "default": true,
+          "description": "The neighbours show at the sides; false lets one whole slide fill the width."
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "Previous slide",
+          "description": "The name of the arrow back."
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next slide",
+          "description": "The name of the arrow on."
+        },
+        {
+          "name": "playLabel",
+          "type": "string",
+          "description": "The name of the button that starts the gallery; Play and the label by default."
+        },
+        {
+          "name": "pauseLabel",
+          "type": "string",
+          "description": "The name of the button that stops the gallery; Pause and the label by default."
+        },
+        {
+          "name": "slideLabel",
+          "type": "callback",
+          "description": "Gets a slide's number and the count and returns the name of its dot; Show slide N by default."
+        },
+        {
+          "name": "positionLabel",
+          "type": "callback",
+          "description": "Gets a slide's number and the count and returns the name of the slide; N of M by default."
         }
       ],
       "examples": [
@@ -5106,7 +5159,290 @@
           "title": "A slower change",
           "code": "<Gallery label=\"Quotes\" seconds={9}><Text>Fast</Text><Text>Local</Text></Gallery>",
           "imports": ["Gallery", "Text"]
+        },
+        {
+          "title": "One whole slide at a time",
+          "code": "<Gallery label=\"Offers\" peek={false}><Card>Spring sale</Card><Card>Free delivery</Card></Gallery>",
+          "imports": ["Gallery", "Card"]
         }
+      ]
+    },
+    {
+      "name": "Carousel",
+      "category": "display",
+      "description": "A row of many equal items, several in view, that scrolls sideways by touch, wheel or its two arrows. It does not move by itself and has no dots. Take it for products or round picture links; for one large slide at a time take Gallery.",
+      "import": {
+        "from": "@kit",
+        "name": "Carousel"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "One child per item."
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What the row shows, e.g. New arrivals. Names the region."
+        },
+        {
+          "name": "itemWidth",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md",
+          "description": "About 144, 224 or 288 px."
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "description": "3, 4, 5 or 6: from 1280 px wide exactly this many whole items fill the row; narrower, itemWidth rules."
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "Previous",
+          "description": "The name of the arrow back."
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next",
+          "description": "The name of the arrow on."
+        }
+      ],
+      "examples": [
+        {
+          "title": "Products in a row",
+          "code": "<Carousel label=\"New arrivals\"><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /><ProductCard title=\"Clay mug\" href=\"#mug\" price=\"18 EUR\" /></Carousel>",
+          "imports": ["Carousel", "ProductCard"]
+        },
+        {
+          "title": "Small links",
+          "code": "<Carousel label=\"Categories\" itemWidth=\"sm\"><Card href=\"#kitchen\">Kitchen</Card><Card href=\"#garden\">Garden</Card><Card href=\"#study\">Study</Card></Carousel>",
+          "imports": ["Carousel", "Card"]
+        },
+        {
+          "title": "Four to a row on a wide screen",
+          "code": "<Carousel label=\"Bestsellers\" columns={4}><ProductCard title=\"Linen apron\" href=\"#apron\" price=\"32 EUR\" /><ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" /></Carousel>",
+          "imports": ["Carousel", "ProductCard"]
+        }
+      ],
+      "a11y": [
+        "label names the region. An arrow shows only while there is more that way; below 768 px a finger scrolls and there are none."
+      ]
+    },
+    {
+      "name": "ProductCard",
+      "category": "display",
+      "description": "One product in a shop's list: its picture with badges, its title as the one link that covers the card, maker, stars, price with earlier prices, delivery and a short promise. Titles take two lines, so the prices of a row line up.",
+      "import": {
+        "from": "@kit",
+        "name": "ProductCard"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The product's name, at most two lines on the card."
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "required": true,
+          "description": "The product's page; the whole card opens it."
+        },
+        {
+          "name": "price",
+          "type": "string",
+          "required": true,
+          "description": "The figure with its currency."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture, shown whole in a square; without it an empty place."
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "What the picture adds to the title; without it the picture is left to the eye."
+        },
+        {
+          "name": "by",
+          "type": "string",
+          "description": "Who made it."
+        },
+        {
+          "name": "badges",
+          "type": "array",
+          "description": "Objects with a label and an optional tone of Badge, above the picture. An empty list keeps the line, so a row of cards lines up."
+        },
+        {
+          "name": "rating",
+          "type": "number",
+          "description": "Stars out of 5, halves and tenths included."
+        },
+        {
+          "name": "ratingLabel",
+          "type": "string",
+          "default": "Rating",
+          "description": "The name of the stars."
+        },
+        {
+          "name": "ratingText",
+          "type": "string",
+          "description": "The figure beside the stars, e.g. 4.7/5."
+        },
+        {
+          "name": "was",
+          "type": "array",
+          "description": "Earlier prices, objects with an amount, what is saved on it (optional, in red) and an optional note; each amount is struck through."
+        },
+        {
+          "name": "delivery",
+          "type": "string",
+          "description": "A delivery promise such as Free delivery, in green with the truck icon."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A short promise, in green with the tag icon."
+        },
+        {
+          "name": "action",
+          "type": "node",
+          "description": "What can be done with the product from the list, such as a button that puts it in the cart. It stands at the card's foot, full width, and is pressed by itself."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A product with a button",
+          "code": "<ProductCard title=\"Stoneware jug\" href=\"#jug\" price=\"24 EUR\" action={<Button>Add to cart</Button>} />",
+          "imports": ["ProductCard", "Button"]
+        },
+        {
+          "title": "A product",
+          "code": "<ProductCard title=\"Linen apron\" href=\"#apron\" by=\"North Weave\" price=\"32 EUR\" rating={4.7} ratingText=\"4.7/5\" delivery=\"Arrives in 2 days\" />",
+          "imports": ["ProductCard"]
+        },
+        {
+          "title": "A price that fell",
+          "code": "<ProductCard title=\"Oak tray\" href=\"#tray\" price=\"48 EUR\" badges={[{ label: '-20%', tone: 'good' }]} was={[{ amount: '60 EUR', note: 'last week' }]} note=\"Lowest price guarantee\" />",
+          "imports": ["ProductCard"]
+        }
+      ],
+      "a11y": [
+        "The title is the card's one link. Give alt only when the picture says more than the title."
+      ]
+    },
+    {
+      "name": "PromoTile",
+      "category": "display",
+      "description": "One offer as a filled tile whose loudest thing is its figure, such as -40%: a small line, the figure, the title as the one link that covers the tile, the dates and a product photo. Take it for a shop's deals, alone or several in a row; for one product take ProductCard.",
+      "import": {
+        "from": "@kit",
+        "name": "PromoTile"
+      },
+      "styling": ["className", "style"],
+      "props": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "What the offer is."
+        },
+        {
+          "name": "href",
+          "type": "string",
+          "required": true,
+          "description": "The offer's page; the whole tile opens it."
+        },
+        {
+          "name": "figure",
+          "type": "string",
+          "description": "The loud number, e.g. -40%."
+        },
+        {
+          "name": "kicker",
+          "type": "string",
+          "description": "A small line over the title."
+        },
+        {
+          "name": "note",
+          "type": "string",
+          "description": "A small line under the title, e.g. the dates."
+        },
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The product's photo, made on white; it keeps its own light ground in the tile."
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "What the picture adds to the title; without it the picture is left to the eye."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["accent", "dark", "soft"],
+          "default": "soft",
+          "description": "The fill: the solid accent, the inverse colours, or a quiet accent."
+        },
+        {
+          "name": "side",
+          "type": "boolean",
+          "default": false,
+          "description": "The photo stands beside the words instead of under them."
+        },
+        {
+          "name": "cutout",
+          "type": "boolean",
+          "default": false,
+          "description": "The photo is a cut-out with no ground of its own: it stands large at the tile's end and runs past its edges, over the kit's hatching."
+        },
+        {
+          "name": "level",
+          "type": "number",
+          "default": 3,
+          "description": "1, 2 or 3, the level of the title's heading."
+        },
+        {
+          "name": "action",
+          "type": "node",
+          "description": "A control at the tile's foot, pressed by itself."
+        }
+      ],
+      "examples": [
+        {
+          "title": "An offer on the accent",
+          "code": "<PromoTile tone=\"accent\" kicker=\"This week\" figure=\"-40%\" title=\"Enamel kitchenware\" href=\"#kitchen\" note=\"Until Sunday\" />",
+          "imports": ["PromoTile"]
+        },
+        {
+          "title": "A dark offer",
+          "code": "<PromoTile tone=\"dark\" figure=\"3 for 2\" title=\"Linen napkins\" href=\"#linen\" />",
+          "imports": ["PromoTile"]
+        },
+        {
+          "title": "A quiet offer with a button",
+          "code": "<PromoTile tone=\"soft\" figure=\"-15%\" title=\"Your first order\" href=\"#first\" action={<Button>Take the code</Button>} />",
+          "imports": ["PromoTile", "Button"]
+        },
+        {
+          "title": "A photo beside the words",
+          "code": "<PromoTile side figure=\"-25%\" title=\"Blue enamel mugs\" href=\"#mugs\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20400%27%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M0%200h400v400H0z%27%2F%3E%3Cpath%20fill%3D%27%232f5d8a%27%20d%3D%27M110%20130h150v150H110zM260%20160h50v80h-50v-20h28v-40h-28z%27%2F%3E%3C%2Fsvg%3E\" />",
+          "imports": ["PromoTile"]
+        }
+      ],
+      "a11y": [
+        "The title is the tile's one link. Give alt only when the picture says more than the title."
       ]
     },
     {
@@ -5719,11 +6055,25 @@
           "description": "Shows the picture as black ink on white paper: grayscale with more contrast, in both themes."
         },
         {
+          "name": "ground",
+          "type": "enum",
+          "values": ["none", "white"],
+          "default": "none",
+          "description": "white is for a photo made on white, such as a product's: the box is light in every theme and the photo is multiplied over it, with no seam."
+        },
+        {
           "name": "radius",
           "type": "enum",
           "values": ["none", "lg"],
           "default": "lg",
           "description": "The corners: round (lg) or square (none), for a picture that runs edge to edge."
+        },
+        {
+          "name": "fit",
+          "type": "enum",
+          "values": ["cover", "contain"],
+          "default": "cover",
+          "description": "cover fills the box and crops; contain shows the whole picture."
         }
       ],
       "examples": [
@@ -5735,6 +6085,11 @@
         {
           "title": "A picture as ink on paper",
           "code": "<Picture label=\"A fishing boat at the pier\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20300%27%3E%3Cpath%20fill%3D%27%23dfe6ea%27%20d%3D%27M0%200h400v300H0z%27%2F%3E%3Cpath%20fill%3D%27%238fa3ad%27%20d%3D%27M0%20190h400v110H0z%27%2F%3E%3Cpath%20fill%3D%27%2326343b%27%20d%3D%27M90%20190h220l-34%2046H124zM196%2060h6v130h-6z%27%2F%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M206%2066l80%20110h-80z%27%2F%3E%3C%2Fsvg%3E\" ratio=\"4/3\" print radius=\"none\" />",
+          "imports": ["Picture"]
+        },
+        {
+          "title": "A product photo made on white",
+          "code": "<Picture label=\"A blue enamel mug\" src=\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20400%20400%27%3E%3Cpath%20fill%3D%27%23fff%27%20d%3D%27M0%200h400v400H0z%27%2F%3E%3Cpath%20fill%3D%27%232f5d8a%27%20d%3D%27M110%20130h150v150H110zM260%20160h50v80h-50v-20h28v-40h-28z%27%2F%3E%3C%2Fsvg%3E\" ratio=\"1/1\" fit=\"contain\" ground=\"white\" />",
           "imports": ["Picture"]
         }
       ],

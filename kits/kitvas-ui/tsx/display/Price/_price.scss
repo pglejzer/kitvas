@@ -20,6 +20,27 @@
     font-size: var(--kit-font-size-lg);
   }
 
+  // A line of its own each, under the amount.
+  &__was {
+    flex-basis: 100%;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__saved {
+    color: var(--kit-color-fix);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &--sm {
+    --_amount-size: var(--kit-font-size-xl);
+  }
+
+  &--sm &__amount {
+    font-weight: var(--kit-font-weight-bold);
+  }
+
   &--md {
     --_amount-size: var(--kit-font-size-3xl);
   }

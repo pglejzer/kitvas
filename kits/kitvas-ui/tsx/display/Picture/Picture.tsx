@@ -12,7 +12,11 @@ export type PictureProps = Omit<ComponentPropsWithRef<'div'>, 'children'> & {
   ratio?: '16/9' | '3/2' | '4/3' | '1/1' | '3/4';
   /** Black ink on paper: grayscale, more contrast, over a white ground. */
   print?: boolean;
+  /** `white` is for a photo made on white, such as a product's: a light ground in every theme. */
+  ground?: 'none' | 'white';
   radius?: 'none' | 'lg';
+  /** `cover` fills the box and crops; `contain` shows the whole picture. */
+  fit?: 'cover' | 'contain';
 };
 
 /** A picture in a box of fixed proportions, and the place for it when there is none yet. */
@@ -21,7 +25,9 @@ export function Picture({
   src,
   ratio = '3/2',
   print = false,
+  ground = 'none',
   radius = 'lg',
+  fit = 'cover',
   className,
   style,
   ...rest
@@ -30,6 +36,8 @@ export function Picture({
     'kit-picture',
     radius === 'none' && 'kit-picture--square',
     print && 'kit-picture--print',
+    ground === 'white' && 'kit-picture--white',
+    fit === 'contain' && 'kit-picture--contain',
     className,
   );
   const frame = withVars(style, { '--_ratio': ratio });

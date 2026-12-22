@@ -40,14 +40,27 @@
     object-fit: cover;
   }
 
-  // Paper is white in both themes: the picture is multiplied over it, so it prints as ink.
-  &--print {
+  &--contain &__image {
+    object-fit: contain;
+  }
+
+  // The light ground of the theme in every theme, with the picture multiplied over it: a photo made
+  // on white shows no seam, and a print is ink on paper.
+  &--print:has(.kit-picture__image),
+  &--white:has(.kit-picture__image) {
     isolation: isolate;
     background: var(--kit-inverse-ink);
+
+    &:where([data-opt-theme^="dark"] *) {
+      background: var(--kit-inverse-canvas);
+    }
+
+    .kit-picture__image {
+      mix-blend-mode: multiply;
+    }
   }
 
   &--print &__image {
     filter: grayscale(1) contrast(1.4);
-    mix-blend-mode: multiply;
   }
 }

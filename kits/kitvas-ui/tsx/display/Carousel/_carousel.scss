@@ -1,0 +1,69 @@
+// A row of equal items, several in view, that scrolls sideways, with its arrows under the
+// row's end, each there while there is more that way. The track's padding, taken back by a negative margin, keeps a hover edge and
+// a focus ring of an item from being clipped; the gap is twice the padding, so a step of whole
+// items fills the view.
+.kit-carousel {
+  --_item: calc(var(--kit-space-32) * 7);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(2, var(--kit-size-control-md));
+  gap: var(--kit-space-16) var(--kit-space-8);
+  min-width: 0;
+
+  &--sm {
+    --_item: calc(var(--kit-space-48) * 3);
+  }
+
+  &--lg {
+    --_item: calc(var(--kit-space-48) * 6);
+  }
+
+  &__track {
+    position: relative;
+    display: flex;
+    grid-column: 1 / -1;
+    gap: var(--kit-space-16);
+    margin: calc(var(--kit-space-8) * -1);
+    padding: var(--kit-space-8);
+    list-style: none;
+    overflow-x: auto;
+    scroll-padding-inline: var(--kit-space-8);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  // At most four fifths of the track, so the next item peeks in on a phone.
+  &__item {
+    display: grid;
+    flex: 0 0 min(var(--_item), 80%);
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+
+  // A share of the track's content box, less the gaps between the items.
+  @media (min-width: 1280px) {
+    &--columns &__item {
+      flex-basis: calc((100% - (var(--_columns) - 1) * var(--kit-space-16)) / var(--_columns));
+    }
+  }
+
+  &__arrow {
+    // Each in its own place, so none moves when the other goes.
+    &--previous {
+      grid-column: 2;
+    }
+
+    &--next {
+      grid-column: 3;
+    }
+
+    // A finger scrolls a phone.
+    @media (max-width: 767px) {
+      display: none;
+    }
+  }
+}

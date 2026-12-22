@@ -22,7 +22,9 @@ All notable changes to this project are documented here. The format follows [Kee
   - **What it cannot read:** kitvas names it, and an agent fills it in only when you ask.
   - **Only some components:** You can have chosen components written again, and the rest stays as it was.
 - **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. It also has a grid of the free places of a day, to pick an hour from, and a picture box that stands in for a picture not yet made. They read well in light and dark, and a screen reader hears every value. A chart can also show a dashed line for a level to compare with. On a phone, the menu opens as a panel from the side.
-- **The built-in design system, 24 more parts:** It now has 105 parts, so more kinds of screens can be made with no parts of your own.
+- **The built-in design system, 27 more parts:** It now has 108 parts, so more kinds of screens can be made with no parts of your own.
+  - **Shops:** A card for one product, with room for a button, and a row of many that you scroll sideways. A filled tile shows one offer with its discount in large figures, or with a cut-out picture that runs past its edge. What you save shows in red, free delivery in green, and the stars of a rating are gold.
+  - **A festive theme:** Red, fir green and gold for the holidays, light and dark. A page can offer it beside its usual colours.
   - **Forms:** Drop a file, type a code from a text message, add tags, pick a time, a colour or a star rating, or choose between large cards. A password can be shown, with its rules ticked off as you type.
   - **Work screens:** Move cards between columns of a board, open a tree of folders, drag the line between two panes, right-click for a menu, or search every command from the keyboard.
   - **Numbers and stories:** A ring chart, a map of busy days, a progress ring, a figure that counts up, a before and after picture and a quote.

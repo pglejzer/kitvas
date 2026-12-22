@@ -18,8 +18,8 @@ import {
 const files = kitvasUiFiles();
 const KIT = 'kits/kitvas-ui';
 
-/** The eight themes of the kit, in order (plan 27, C2). */
-const THEME_IDS = [
+/** The themes that carry an accent of the studio, in order; the festive pair follows them. */
+const STUDIO_THEMES = [
   'light',
   'dark',
   'light-teal',
@@ -110,11 +110,11 @@ test('every solid colour of the studio is a kit token with the same value in lig
   }
 });
 
-test("the kit has the eight themes of C2 and each accent's themes carry the studio's accent", () => {
+test("the kit has ten themes and each accent's themes carry the studio's accent", () => {
   const found = files.flatMap((file) => /tokens\.([a-z-]+)\.json$/.exec(file.path)?.[1] ?? []);
   const ids = ['light', ...found];
-  assert.deepEqual(ids, THEME_IDS);
-  for (const id of THEME_IDS) {
+  assert.deepEqual(ids, [...STUDIO_THEMES, 'light-festive', 'dark-festive']);
+  for (const id of STUDIO_THEMES) {
     const { theme, accent } = parts(id);
     const tokens = themeTokens(id);
     const own = ACCENT_COLORS[accent][theme];
@@ -126,7 +126,7 @@ test("the kit has the eight themes of C2 and each accent's themes carry the stud
 
 test('the dark locals are set under every dark theme', () => {
   const scss = fileText(`${KIT}/scss/core/_studio.scss`);
-  assert.deepEqual(DARK_THEMES, ['dark', 'dark-teal', 'dark-coral', 'dark-rose']);
+  assert.deepEqual(DARK_THEMES, ['dark', 'dark-teal', 'dark-coral', 'dark-rose', 'dark-festive']);
   for (const id of DARK_THEMES) {
     assert.ok(scss.includes(`[data-opt-theme="${id}"]`), `no rule for ${id}`);
   }
@@ -197,14 +197,14 @@ test('the added steps add no colour', () => {
   const colors = [
     'canvas panel raised raisedStrong pressed pop line lineStrong ink inkMid inkSoft fix review good',
     'fixSoft reviewSoft goodSoft accent onAccent accentSoft onTone select onSelect frameEdge veil',
-    'swatchCopper swatchTeal swatchCoral swatchRose focus',
+    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold focus',
   ]
     .join(' ')
     .split(' ');
   const inverse = [
     'canvas ink inkMid inkSoft panel raised raisedStrong pressed line',
     'accent onAccent accentSoft fix review good fixSoft reviewSoft goodSoft onTone',
-    'swatchCopper swatchTeal swatchCoral swatchRose',
+    'swatchCopper swatchTeal swatchCoral swatchRose swatchGold',
   ]
     .join(' ')
     .split(' ');
