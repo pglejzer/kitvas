@@ -1,0 +1,121 @@
+@use "../../../scss/core/mixins";
+
+// Tiles that hold a real radio or checkbox (drawn by `_choice.scss`). Chosen is a 2 px accent edge
+// and the filled mark of the radio or the checkbox; the tile's fill stays.
+.kit-choice-cards {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--kit-font-body);
+
+  &__legend {
+    padding: 0 0 var(--kit-space-4);
+    color: var(--kit-color-ink);
+    font-size: var(--kit-font-size-label);
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--kit-space-8);
+  }
+
+  &--2 &__grid {
+    @media (min-width: 769px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &--3 &__grid {
+    @media (min-width: 769px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  &__tile {
+    --_line: calc(var(--kit-font-size-md) * var(--kit-line-height-normal));
+
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden;
+    border: 2px solid var(--kit-color-line);
+    border-radius: var(--kit-radius-sm);
+    background: mixins.rest(mixins.quiet());
+    color: var(--kit-color-ink);
+    font-size: var(--kit-font-size-md);
+    line-height: var(--kit-line-height-normal);
+    cursor: pointer;
+    transition: border-color var(--kit-motion-fast) var(--_ease-out);
+
+    @include mixins.hit;
+
+    &:hover:not(:has(:disabled)) {
+      border-color: var(--kit-color-ink);
+    }
+
+    &:has(:checked),
+    &:has(:checked):hover:not(:has(:disabled)) {
+      border-color: var(--kit-color-accent);
+    }
+
+    &:has(:focus-visible) {
+      @include mixins.focus-ring;
+    }
+
+    &:has(:disabled) {
+      @include mixins.disabled;
+    }
+  }
+
+  &--error &__tile:not(:has(:checked)) {
+    border-color: var(--kit-color-fix);
+  }
+
+  &__picture {
+    display: block;
+    border-bottom: 1px solid var(--kit-color-line);
+  }
+
+  &__body {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--kit-space-8);
+    padding: var(--kit-space-12);
+  }
+
+  &__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__label {
+    font-weight: var(--kit-font-weight-medium);
+  }
+
+  &__description {
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+  }
+
+  &__note {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__message {
+    margin: var(--kit-space-4) 0 0;
+    color: var(--kit-color-ink-mid);
+    font-size: var(--kit-font-size-sm);
+    line-height: var(--kit-line-height-normal);
+  }
+
+  &--error &__message {
+    color: var(--kit-color-fix);
+  }
+}

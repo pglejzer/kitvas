@@ -1,0 +1,111 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/pick-panel" as *;
+
+// TimeField, Rating, ColorField and ChoiceCards. The plane and the hue track of ColorField are the
+// one place where a gradient and raw hues are allowed: they show the colours themselves.
+
+// A field that holds a text and a button at its end, as tall as the control.
+.kit-pick-box {
+  @include mixins.control;
+
+  position: relative;
+
+  .kit-field__control {
+    height: 100%;
+    padding-inline-end: var(--_control);
+  }
+
+  &__button {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: var(--_control);
+    padding: 0;
+    border: 0;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: var(--kit-color-ink-mid);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      color: var(--kit-color-ink);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      @include mixins.disabled;
+    }
+  }
+}
+
+.kit-time {
+  &__panel {
+    @include panel;
+
+    &:popover-open {
+      display: flex;
+      gap: var(--kit-space-8);
+    }
+  }
+
+  // A whole, odd number of rows: the chosen one has a middle, and the rows of the columns meet.
+  &__column {
+    --_row: var(--kit-size-control);
+    --_rows: 7;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--kit-space-2);
+    max-height: calc(var(--_rows) * (var(--_row) + var(--kit-space-2)) - var(--kit-space-2));
+    overflow-y: auto;
+
+    @media (max-width: 768px) {
+      --_row: var(--kit-size-control-lg);
+      --_rows: 5;
+    }
+  }
+
+  &__option {
+    @include mixins.hit;
+
+    box-sizing: border-box;
+    min-width: calc(var(--kit-size-control) * 2);
+    min-height: var(--_row);
+    padding: 0 var(--kit-space-12);
+    border: 1px solid transparent;
+    border-radius: var(--kit-radius-sm);
+    background: transparent;
+    color: var(--kit-color-ink);
+    font-family: inherit;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: mixins.quiet();
+    }
+
+    &[aria-selected="true"] {
+      border-color: var(--kit-color-accent);
+      background: var(--kit-color-accent-soft);
+    }
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+
+      outline-offset: -2px;
+    }
+
+    &:disabled {
+      @include mixins.disabled;
+    }
+  }
+}

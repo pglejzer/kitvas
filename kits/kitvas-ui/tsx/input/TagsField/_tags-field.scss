@@ -1,0 +1,79 @@
+@use "../../../scss/core/mixins";
+
+// Several short values as chips in one box that looks like a field. The text input sits last among
+// the chips and takes the rest of the row; the suggestions use the combobox's list.
+.kit-tags {
+  &__box {
+    @include mixins.control;
+    @include mixins.boundary;
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--kit-space-4);
+    box-sizing: border-box;
+    height: auto;
+    min-height: var(--_control);
+    margin: 0;
+    padding: var(--kit-space-2) var(--kit-space-4);
+    border-radius: var(--kit-radius-sm);
+    background: mixins.rest(mixins.quiet());
+    color: var(--kit-color-ink);
+    cursor: text;
+    font-size: var(--kit-font-size-md);
+    list-style: none;
+    transition: border-color var(--kit-motion-fast) var(--_ease-out);
+
+    &:hover:not(.kit-tags__box--disabled),
+    &:focus-within {
+      border-color: var(--kit-color-ink);
+    }
+
+    &:has(.kit-tags__input:focus-visible) {
+      @include mixins.focus-ring;
+    }
+
+    &--disabled {
+      @include mixins.disabled;
+    }
+  }
+
+  &__chip {
+    cursor: default;
+
+    &:focus-visible {
+      @include mixins.focus-ring;
+    }
+  }
+
+  &__entry {
+    display: flex;
+    flex: 1 1 8ch;
+    min-width: 0;
+  }
+
+  &__input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: calc(var(--_control) - var(--kit-space-6));
+    padding: 0 var(--kit-space-4);
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--kit-color-ink);
+    font-family: inherit;
+    font-size: inherit;
+
+    &::placeholder {
+      color: var(--kit-color-ink-mid);
+      opacity: 1;
+    }
+  }
+
+  &--error &__box,
+  &--error &__box:hover:not(.kit-tags__box--disabled),
+  &--error &__box:focus-within {
+    border-color: var(--kit-color-fix);
+  }
+}

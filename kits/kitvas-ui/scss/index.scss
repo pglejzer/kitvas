@@ -89,3 +89,12 @@
 @use "../tsx/display/BarChart/bar-chart";
 @use "../tsx/display/SplitBar/split-bar";
 @use "../tsx/display/LineChart/line-chart";
+@use "../tsx/input/FileField/file-field";
+@use "../tsx/input/CodeField/code-field";
+@use "../tsx/input/TagsField/tags-field";
+@use "../tsx/input/PasswordField/password-field";
+@use "../tsx/input/TimeField/time-field";
+@use "shared/pick-panel";
+@use "../tsx/input/Rating/rating";
+@use "../tsx/input/ColorField/color-field";
+@use "../tsx/input/ChoiceCards/choice-cards";

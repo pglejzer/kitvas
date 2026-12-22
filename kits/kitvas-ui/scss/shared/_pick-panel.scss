@@ -1,0 +1,12 @@
+@use "../core/mixins";
+@use "floating" as float;
+
+// What floats beside a pick field.
+@mixin panel {
+  @include mixins.pop;
+  @include float.floating;
+
+  padding: var(--kit-space-12);
+  font-family: var(--kit-font-body);
+  font-size: var(--kit-font-size-md);
+}

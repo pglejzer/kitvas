@@ -47,13 +47,31 @@ export { Progress, type ProgressProps } from './feedback/Progress/Progress.tsx';
 export { Skeleton, type SkeletonProps } from './feedback/Skeleton/Skeleton.tsx';
 export { Calendar, type CalendarProps } from './input/Calendar/Calendar.tsx';
 export { Checkbox, type CheckboxProps } from './input/Checkbox/Checkbox.tsx';
+export {
+  type ChoiceCardOption,
+  ChoiceCards,
+  type ChoiceCardsProps,
+} from './input/ChoiceCards/ChoiceCards.tsx';
+export { CodeField, type CodeFieldProps } from './input/CodeField/CodeField.tsx';
+export {
+  ColorField,
+  type ColorFieldProps,
+  type ColorSwatch,
+} from './input/ColorField/ColorField.tsx';
 export { Combobox, type ComboboxProps } from './input/Combobox/Combobox.tsx';
 export { DateField, type DateFieldProps } from './input/DateField/DateField.tsx';
 export { DateRange, type DateRangeProps } from './input/DateRange/DateRange.tsx';
 export { FieldGroup, type FieldGroupProps } from './input/FieldGroup/FieldGroup.tsx';
+export { FileField, type FileFieldProps } from './input/FileField/FileField.tsx';
 export { Input, type InputProps } from './input/Input/Input.tsx';
+export {
+  PasswordField,
+  type PasswordFieldProps,
+  type PasswordRule,
+} from './input/PasswordField/PasswordField.tsx';
 export { Radio, type RadioOption, type RadioProps } from './input/Radio/Radio.tsx';
 export { RangeSlider, type RangeSliderProps } from './input/RangeSlider/RangeSlider.tsx';
+export { Rating, type RatingProps } from './input/Rating/Rating.tsx';
 export { Search, type SearchProps } from './input/Search/Search.tsx';
 export {
   SegmentedControl,
@@ -72,7 +90,9 @@ export {
 } from './input/SlotGrid/SlotGrid.tsx';
 export { Stepper, type StepperProps } from './input/Stepper/Stepper.tsx';
 export { Switch, type SwitchProps } from './input/Switch/Switch.tsx';
+export { TagsField, type TagsFieldProps } from './input/TagsField/TagsField.tsx';
 export { Textarea, type TextareaProps } from './input/Textarea/Textarea.tsx';
+export { TimeField, type TimeFieldProps } from './input/TimeField/TimeField.tsx';
 export { AppShell, type AppShellProps } from './layout/AppShell/AppShell.tsx';
 export { Band, type BandProps } from './layout/Band/Band.tsx';
 export { Bar, type BarProps } from './layout/Bar/Bar.tsx';

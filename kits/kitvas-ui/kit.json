@@ -5673,6 +5673,885 @@
       ]
     },
     {
+      "name": "FileField",
+      "category": "input",
+      "description": "A field for choosing files, by pressing it or by dropping files on it, with the chosen files listed under it (a small picture, the name, the size, a remove button) and a refused file explained. Take it for an upload of a photo, a CV or an attachment. `variant=\"button\"` is one button for a tight place (a toolbar, a table row). For a pick from a list use Select; for text use Input.",
+      "import": {
+        "from": "@kit",
+        "name": "FileField"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "files",
+          "default": "defaultFiles",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field, such as the kinds and the size taken."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "accept",
+          "type": "string",
+          "description": "The kinds taken, as the accept of a file input: `.pdf`, `image/*`. It is checked on a drop too."
+        },
+        {
+          "name": "multiple",
+          "type": "boolean",
+          "default": false,
+          "description": "Takes several files; a new choice adds to the list. Without it a new file replaces the old."
+        },
+        {
+          "name": "maxBytes",
+          "type": "number",
+          "description": "The most bytes a file may have; a bigger one is refused and named under the field."
+        },
+        {
+          "name": "files",
+          "type": "array",
+          "description": "The chosen files, when the page holds them. Type: File[]."
+        },
+        {
+          "name": "defaultFiles",
+          "type": "array",
+          "description": "The files at the start, when the field holds them itself. Type: File[]."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the whole list after a choice, a drop or a removal. Type: (files: File[]) => void."
+        },
+        {
+          "name": "variant",
+          "type": "enum",
+          "values": ["drop", "button"],
+          "default": "drop",
+          "description": "`drop` is a dashed box with the upload icon and the words; `button` is one button."
+        },
+        {
+          "name": "chooseLabel",
+          "type": "string",
+          "default": "Choose a file",
+          "description": "The words of the button."
+        },
+        {
+          "name": "dropLabel",
+          "type": "string",
+          "default": "or drop it here",
+          "description": "The words beside the button in the drop box."
+        },
+        {
+          "name": "removeLabel",
+          "type": "string",
+          "default": "Remove",
+          "description": "The name of a remove button, before the file's name."
+        },
+        {
+          "name": "tooLargeLabel",
+          "type": "callback",
+          "description": "The note for a file over maxBytes. Default: the name and \"is too large\". Type: (name: string) => string."
+        },
+        {
+          "name": "wrongTypeLabel",
+          "type": "callback",
+          "description": "The note for a file that accept does not take. Type: (name: string) => string."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "A photo, one file, at most 2 MB",
+          "code": "<FileField label=\"Profile photo\" accept=\"image/*\" maxBytes={2000000} hint=\"JPG or PNG, up to 2 MB\" />",
+          "imports": ["FileField"]
+        },
+        {
+          "title": "Attachments of a request, several",
+          "code": "<FileField label=\"Attachments\" accept=\".pdf,.docx\" multiple maxBytes={10000000} hint=\"PDF or DOCX, up to 10 MB each\" />",
+          "imports": ["FileField"]
+        }
+      ],
+      "a11y": [
+        "The real file input stays in the page, visually hidden and in the tab order; Enter or Space on it opens the dialog, and its focus ring shows on the box or the button.",
+        "A refused file is named in a polite live region under the field.",
+        "A remove button is named by its label and the file's whole name; the name shown is cut in the middle, its whole text is in the title and for assistive technology."
+      ]
+    },
+    {
+      "name": "CodeField",
+      "category": "input",
+      "description": "A one-time code of 4 to 8 signs (a sign-in code, a PIN, a confirmation) drawn as cells over one real input, so paste, autofill from a message, selection and a screen reader work as in one field. Take it for a code sent to a phone or an e-mail. For a free line of text use Input.",
+      "import": {
+        "from": "@kit",
+        "name": "CodeField"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "length",
+          "type": "number",
+          "default": 6,
+          "description": "The signs of the code, 4 to 8."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The code, when the page holds it."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "description": "The code at the start, when the field holds it itself."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the cleaned code: only its digits or letters, at most length. Type: (code: string) => void."
+        },
+        {
+          "name": "onComplete",
+          "type": "callback",
+          "description": "Called once the last sign is in. Type: (code: string) => void."
+        },
+        {
+          "name": "kind",
+          "type": "enum",
+          "values": ["digits", "letters"],
+          "default": "digits",
+          "description": "What the code is made of; letters are upper case."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "A six digit code sent by text message",
+          "code": "<CodeField label=\"Code from the text message\" hint=\"We sent it to the number ending in 42\" />",
+          "imports": ["CodeField"]
+        },
+        {
+          "title": "A four letter table code",
+          "code": "<CodeField label=\"Table code\" length={4} kind=\"letters\" defaultValue=\"KRA\" />",
+          "imports": ["CodeField"]
+        }
+      ],
+      "a11y": [
+        "One input named by the label, with autocomplete one-time-code and a numeric or text keyboard; the cells are drawn and hidden from assistive technology.",
+        "The cell of the caret shows the focus ring; a selected range shows on its cells."
+      ]
+    },
+    {
+      "name": "TagsField",
+      "category": "input",
+      "description": "Several short values as chips in one field: a person types and presses Enter or a comma, or picks from suggestions. Take it for tags, e-mail recipients, skills or topics. With options it suggests them through the same list as Combobox. For one value from a long list use Combobox; for a few fixed choices use Checkbox.",
+      "import": {
+        "from": "@kit",
+        "name": "TagsField"
+      },
+      "styling": ["className"],
+      "state": [
+        {
+          "value": "values",
+          "default": "defaultValues",
+          "onChange": "onChange"
+        }
+      ],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "placeholder",
+          "type": "string",
+          "description": "The text shown while the field is empty."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "values",
+          "type": "array",
+          "description": "The values held, when the page holds them. Type: string[]."
+        },
+        {
+          "name": "defaultValues",
+          "type": "array",
+          "description": "The values at the start, when the field holds them itself. Type: string[]."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the whole list after an add or a removal. Type: (values: string[]) => void."
+        },
+        {
+          "name": "options",
+          "type": "array",
+          "description": "Suggestions. The chip shows the label, the field holds the value. Without options any text may be added. Type: { value: string; label: string }[]."
+        },
+        {
+          "name": "onlyOptions",
+          "type": "boolean",
+          "default": false,
+          "description": "Takes only the options; a text that is none of them is not added."
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "description": "The most values; at it the field takes no more."
+        },
+        {
+          "name": "addLabel",
+          "type": "callback",
+          "description": "The words of the list row that adds the typed text. Default: \"Add\" and the text. Type: (text: string) => string."
+        },
+        {
+          "name": "removeLabel",
+          "type": "callback",
+          "description": "The name of a chip's remove button. Default: \"Remove\" and the label. Type: (label: string) => string."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "Free tags of a recipe",
+          "code": "<TagsField label=\"Tags\" placeholder=\"Add a tag\" defaultValues={['vegan', 'under 30 minutes']} max={6} hint=\"Up to 6. Press Enter or a comma after each.\" />",
+          "imports": ["TagsField"]
+        },
+        {
+          "title": "Recipients picked from a team",
+          "code": "<TagsField label=\"Send to\" onlyOptions defaultValues={['ania']} options={[{ value: 'ania', label: 'Ania Nowak' }, { value: 'tomek', label: 'Tomek Wrona' }, { value: 'ola', label: 'Ola Kruk' }]} />",
+          "imports": ["TagsField"]
+        }
+      ],
+      "a11y": [
+        "Enter and a comma add the text; Backspace or ArrowLeft in the empty field moves the focus to the last chip; ArrowLeft and ArrowRight move among the chips, ArrowRight from the last one returns to the field; Backspace or Delete on a chip removes it.",
+        "With options the field is a combobox: ArrowDown opens the list, ArrowUp and ArrowDown move in it, Enter adds, Escape closes it.",
+        "A pasted \"a, b, c\" adds three values; a double is not added twice."
+      ]
+    },
+    {
+      "name": "PasswordField",
+      "category": "input",
+      "description": "A password field with a button inside it that shows the text, a note while Caps Lock is on, and with rules a list under it that ticks each rule as the password meets it. Take it for a sign-in or a new password. For other text use Input.",
+      "import": {
+        "from": "@kit",
+        "name": "PasswordField"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "The field's name."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Keeps the label for assistive technology only."
+        },
+        {
+          "name": "hint",
+          "type": "string",
+          "description": "A note under the field."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; touch is 36 px, and 44 px up to 768 px wide."
+        },
+        {
+          "name": "rules",
+          "type": "array",
+          "description": "Rules listed under the field; each shows a check once met and a dash until then. With rules the autoComplete is new-password. Type: { label: string; test: (value: string) => boolean }[]."
+        },
+        {
+          "name": "showLabel",
+          "type": "string",
+          "default": "Show password",
+          "description": "The name of the button that shows the text."
+        },
+        {
+          "name": "capsLabel",
+          "type": "string",
+          "default": "Caps Lock is on",
+          "description": "Said while Caps Lock is on."
+        },
+        {
+          "name": "metLabel",
+          "type": "string",
+          "default": "Met",
+          "description": "Read after a met rule, for assistive technology."
+        },
+        {
+          "name": "unmetLabel",
+          "type": "string",
+          "default": "Not met",
+          "description": "Read after a rule not yet met, for assistive technology."
+        },
+        {
+          "name": "autoComplete",
+          "type": "string",
+          "default": "current-password",
+          "description": "current-password; new-password when there are rules."
+        },
+        {
+          "name": "placeholder",
+          "type": "string"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": false
+        }
+      ],
+      "examples": [
+        {
+          "title": "Sign in",
+          "code": "<PasswordField label=\"Password\" name=\"password\" required />",
+          "imports": ["PasswordField"]
+        },
+        {
+          "title": "A new password with rules",
+          "code": "<PasswordField\n  label=\"New password\"\n  name=\"new-password\"\n  rules={[\n    { label: 'At least 12 characters', test: (v) => v.length >= 12 },\n    { label: 'A digit', test: (v) => /\\d/.test(v) },\n    { label: 'A capital letter', test: (v) => /[A-Z]/.test(v) },\n  ]}\n/>",
+          "imports": ["PasswordField"]
+        }
+      ],
+      "a11y": [
+        "The show button keeps one name and tells its state with aria-pressed; it is a separate tab stop after the field.",
+        "Caps Lock is said in a polite live region.",
+        "The rules are a list described to the field; each carries a check or a dash and a hidden word, so colour never tells them apart alone."
+      ]
+    },
+    {
+      "name": "TimeField",
+      "category": "input",
+      "description": "A time of day as a text field with a panel of hours and minutes, never the browser's own time input. Take it for a time of a booking or an alarm. For a day take DateField; for a range of free times in a day take a TimeGrid.",
+      "import": {
+        "from": "@kit",
+        "name": "TimeField"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The time as HH:MM on a 24 hour clock, also when clock is 12."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string"
+        },
+        {
+          "name": "step",
+          "type": "number",
+          "default": 15,
+          "description": "Minutes between the times of the minute column and of an arrow on the minute."
+        },
+        {
+          "name": "min",
+          "type": "string",
+          "description": "The earliest time, as HH:MM; earlier times are disabled in the panel and refused when typed."
+        },
+        {
+          "name": "max",
+          "type": "string",
+          "description": "The latest time, as HH:MM."
+        },
+        {
+          "name": "clock",
+          "type": "number",
+          "default": 24,
+          "description": "24 or 12: how the hours are written and picked."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "openLabel",
+          "type": "string",
+          "default": "Choose a time",
+          "description": "The name of the button that opens the panel."
+        },
+        {
+          "name": "hoursLabel",
+          "type": "string",
+          "default": "Hours"
+        },
+        {
+          "name": "minutesLabel",
+          "type": "string",
+          "default": "Minutes"
+        },
+        {
+          "name": "periodLabel",
+          "type": "string",
+          "default": "AM or PM"
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new time as HH:MM."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A time of a booking",
+          "code": "<TimeField label=\"Pickup time\" defaultValue=\"09:30\" min=\"08:00\" max=\"18:00\" hint=\"We open at 8:00 and close at 18:00.\" />",
+          "imports": ["TimeField"]
+        },
+        {
+          "title": "On a 12 hour clock",
+          "code": "<TimeField label=\"Wake me at\" clock={12} step={5} defaultValue=\"06:45\" />",
+          "imports": ["TimeField"]
+        }
+      ],
+      "a11y": [
+        "The text takes 930, 9:30 or 9.30 pm and settles to the clock when it loses focus or on Enter; a time outside min and max is dropped.",
+        "The arrow up and down keys move the hour or the minute, whichever the caret is in.",
+        "The button opens a dialog of two listboxes (three with a 12 hour clock): the arrow keys walk a column, Tab moves to the next, Escape closes and returns the focus to the button."
+      ]
+    },
+    {
+      "name": "Rating",
+      "category": "input",
+      "description": "One to five stars, given by a person or shown as a value. Take it for a review or a score; with readOnly it shows halves and tenths, such as 4.3 of 5. For a choice of a few words take SegmentedControl.",
+      "import": {
+        "from": "@kit",
+        "name": "Rating"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "What is rated: names the group; drawn beside the stars unless hideLabel."
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "value",
+          "type": "number",
+          "description": "Stars given; 0 for none. With readOnly it may be fractional."
+        },
+        {
+          "name": "defaultValue",
+          "type": "number"
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg"],
+          "default": "md"
+        },
+        {
+          "name": "readOnly",
+          "type": "boolean",
+          "default": false,
+          "description": "Shows the value with a cut fill and cannot be given."
+        },
+        {
+          "name": "valueLabel",
+          "type": "callback",
+          "description": "Takes the value and the most, returns the text a screen reader reads and the name of a star. Default: '4.3 of 5'."
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "description": "How many people gave a rating, shown in brackets beside the stars."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the stars given; 0 when the person takes the rating back."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A shown average with its count",
+          "code": "<Rating label=\"Average rating\" hideLabel readOnly value={4.3} count={128} />",
+          "imports": ["Rating"]
+        },
+        {
+          "title": "A review form",
+          "code": "<Rating label=\"Your rating\" size=\"lg\" defaultValue={4} />",
+          "imports": ["Rating"]
+        }
+      ],
+      "a11y": [
+        "A rating that can be given is a radio group: one Tab stop, the arrow keys change it, and pressing the chosen star again takes it back.",
+        "A read-only rating is one image named by valueLabel, such as '4.3 of 5'.",
+        "The filled part is ink, never a colour; the hover shows what a press would give."
+      ]
+    },
+    {
+      "name": "ColorField",
+      "category": "input",
+      "description": "A colour of the person's choice: a field with a swatch that opens a plane for saturation and brightness, a hue slider, a hex text and swatches. Take it for a brand colour or a label colour; for a few fixed colours alone take ChoiceCards or a row of swatches.",
+      "import": {
+        "from": "@kit",
+        "name": "ColorField"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "hideLabel",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the label to the eye."
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the field invalid."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The colour as #rrggbb."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "default": "#000000"
+        },
+        {
+          "name": "swatches",
+          "type": "object",
+          "description": "Array of { value: '#rrggbb', label: string }: colours to pick in one press; the chosen one carries a check."
+        },
+        {
+          "name": "size",
+          "type": "enum",
+          "values": ["sm", "md", "lg", "touch"],
+          "default": "sm",
+          "description": "The control height: 28, 36 or 44 px; `touch` is 36 px, and 44 px on a phone."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "planeLabel",
+          "type": "string",
+          "default": "Saturation and brightness"
+        },
+        {
+          "name": "planeText",
+          "type": "callback",
+          "description": "Takes saturation and brightness, returns the plane's aria-valuetext. Default: 'Saturation 40%, brightness 80%'."
+        },
+        {
+          "name": "hueLabel",
+          "type": "string",
+          "default": "Hue"
+        },
+        {
+          "name": "hexLabel",
+          "type": "string",
+          "default": "Hex colour"
+        },
+        {
+          "name": "swatchesLabel",
+          "type": "string",
+          "default": "Swatches"
+        },
+        {
+          "name": "pickLabel",
+          "type": "string",
+          "default": "Pick from the screen",
+          "description": "The name of the eyedropper button, drawn only where the browser has an EyeDropper."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the new colour as #rrggbb."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A brand colour with swatches",
+          "code": "<ColorField label=\"Brand colour\" defaultValue=\"#2f6fed\" swatches={[{ value: '#2f6fed', label: 'Blue' }, { value: '#d1432f', label: 'Red' }, { value: '#1f8f5f', label: 'Green' }]} />",
+          "imports": ["ColorField"]
+        },
+        {
+          "title": "With a hint",
+          "code": "<ColorField label=\"Label colour\" hint=\"Shown on the card's top edge.\" defaultValue=\"#f2b134\" />",
+          "imports": ["ColorField"]
+        }
+      ],
+      "a11y": [
+        "The plane is one slider: the arrow keys change saturation and brightness (Shift by ten), and aria-valuetext tells both.",
+        "The hue is a native range input; the hex text takes #abc, abc and rgb(1, 2, 3) and settles on Enter or when it loses focus.",
+        "The chosen swatch is told by a check and aria-pressed, not by colour. Escape closes the panel and returns the focus to the field."
+      ]
+    },
+    {
+      "name": "ChoiceCards",
+      "category": "input",
+      "description": "A few choices that need more than a word, as tiles with a radio (one) or a checkbox (several) in each, an optional picture, a description and a note. Take it for a plan or a delivery method; for short words take SegmentedControl, for a plain list Radio.",
+      "import": {
+        "from": "@kit",
+        "name": "ChoiceCards"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "legend",
+          "type": "string",
+          "required": true,
+          "description": "The name of the group."
+        },
+        {
+          "name": "hideLegend",
+          "type": "boolean",
+          "default": false,
+          "description": "Hides the legend to the eye."
+        },
+        {
+          "name": "hint",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "description": "Replaces the hint and marks the group invalid."
+        },
+        {
+          "name": "options",
+          "type": "object",
+          "required": true,
+          "description": "Array of { value: string, label: string, description?: string, note?: ReactNode (a price, a count), picture?: ReactNode, disabled?: boolean }."
+        },
+        {
+          "name": "multiple",
+          "type": "boolean",
+          "default": false,
+          "description": "Checkboxes instead of radios; value, defaultValue and onChange then take an array of values."
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "description": "The chosen value; a string array when multiple."
+        },
+        {
+          "name": "defaultValue",
+          "type": "string",
+          "description": "A string array when multiple."
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": 1,
+          "description": "1, 2 or 3 cards in a row; one column on a phone."
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The name of the form field; made up when left out."
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the chosen value, or with the array of values when multiple."
+        }
+      ],
+      "state": [
+        {
+          "value": "value",
+          "default": "defaultValue",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A plan",
+          "code": "<ChoiceCards legend=\"Plan\" columns={3} defaultValue=\"team\" options={[{ value: 'solo', label: 'Solo', description: '1 seat, 3 projects', note: '$0' }, { value: 'team', label: 'Team', description: '10 seats, unlimited projects', note: '$12' }, { value: 'org', label: 'Organisation', description: 'Single sign-on and audit log', note: '$40', disabled: true }]} />",
+          "imports": ["ChoiceCards"]
+        },
+        {
+          "title": "Several",
+          "code": "<ChoiceCards legend=\"Extras\" multiple columns={2} hint=\"Added to the booking.\" defaultValue={['insurance']} options={[{ value: 'insurance', label: 'Insurance', description: 'Covers the first 500 euro of damage' }, { value: 'seat', label: 'Child seat', description: 'Fitted before pickup' }]} />",
+          "imports": ["ChoiceCards"]
+        }
+      ],
+      "a11y": [
+        "A real radio or checkbox sits in each tile and the whole tile presses it: the arrow keys move a radio choice, Space toggles a checkbox.",
+        "The chosen tile has a 2 px accent edge and the filled mark of the radio or the check, so it is told without colour.",
+        "legend names the group; the hint or the error is its description."
+      ]
+    },
+    {
       "name": "Meter",
       "category": "display",
       "description": "How full something is, in one compact line: a label, a track and the value at its end. Take it in a table cell or a tile; for a task's progress take Progress.",
