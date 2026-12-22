@@ -295,16 +295,21 @@ export function isBase(reading: Reading, type: TsType): boolean {
 /** A value a module exports. */
 export type ModuleValue = { name: string; symbol: TsSymbol; type: TsType };
 
+/** The symbol a name stands for: what it re-exports, else itself. */
+export function targetOf({ checker, ts }: Reading, symbol: TsSymbol): TsSymbol {
+  return (symbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(symbol) : symbol;
+}
+
 /** The values a module exports, each once whatever its names, but the ones `seen` holds. */
 export function valuesOfModule(
-  { checker, ts }: Reading,
+  reading: Reading,
   module: TsSymbol,
   seen: Set<number>,
 ): ModuleValue[] {
+  const { checker, ts } = reading;
   const values: { name: string; symbol: TsSymbol }[] = [];
   for (const exported of checker.getExportsOfModule(module)) {
-    const symbol =
-      (exported.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(exported) : exported;
+    const symbol = targetOf(reading, exported);
     if ((symbol.flags & ts.SymbolFlags.Value) === 0 || seen.has(symbol.id)) continue;
     seen.add(symbol.id);
     values.push({ name: exported.name, symbol });

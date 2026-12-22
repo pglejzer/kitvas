@@ -22,6 +22,7 @@ import {
   type ModuleValue,
   memberCalls,
   packagesDrawn,
+  targetOf,
   valuesOfModule,
 } from './type-reader-values.ts';
 
@@ -108,15 +109,15 @@ export function addFits(
     const { name, module, symbol, type } = value;
     const entry = entries.get(`${module} ${name}`);
     if (entry === undefined) continue;
+    const held = entry.members.length === 0 ? [] : checker.getPropertiesOfType(type);
+    for (const member of entry.members) {
+      const own = held.filter((property) => property.name === member.name);
+      for (const [part, partType] of typed(checker, own)) {
+        parts.push({ entry: member, symbol: targetOf(reading, part), type: partType });
+      }
+    }
     if (entry.component) {
       components.push({ entry, symbol, type });
-      const held = entry.members.length === 0 ? [] : checker.getPropertiesOfType(type);
-      for (const member of entry.members) {
-        const own = held.filter((property) => property.name === member.name);
-        for (const [part, partType] of typed(checker, own)) {
-          parts.push({ entry: member, symbol: part, type: partType });
-        }
-      }
       continue;
     }
     if (!entry.callable && entry.valueType !== '') fitting.fits.push(value);

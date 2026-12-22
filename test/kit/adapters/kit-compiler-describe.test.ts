@@ -32,6 +32,8 @@ test('an installed package is described from its types, end to end', async () =>
     'Card',
     'CardFooter',
     'CardSection',
+    'SheetPanel',
+    'SheetRoot',
     'Slot',
   ]);
   const footer = described.components.find((one) => one.name === 'CardFooter');

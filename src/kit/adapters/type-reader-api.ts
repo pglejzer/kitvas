@@ -78,6 +78,7 @@ export type SyncModule = {
     Interface: number;
     Class: number;
     TypeAlias: number;
+    Variable: number;
   };
   TypeFlags: {
     Any: number;

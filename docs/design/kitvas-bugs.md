@@ -1,10 +1,10 @@
 # kitvas bugs found while using it
 
-**Count (2026-12-21):** 11 open · 81 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
+**Count (2026-12-22):** 10 open · 86 fixed in code, to confirm in the lab · 24 fixed, not committed · 256 fixed, confirmed and removed (in git) · 3 known from before.
 
 Bugs and gaps of kitvas itself (the checks, the kits, the skills, the studio) found while making drafts. The owner's word (2026-11-30): write them down here as they are found, and fix them later together. Each entry: what happens, where it was seen, the cause when known, and its state.
 
-Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-370); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
+Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its test, not yet seen gone in the lab, waits under `## Fixed in code, to confirm in the lab`, with the case to confirm. A fixed entry stays under `## Fixed` until its fix is committed and confirmed, and is then removed from this file (git keeps it); the count line adds it to the number removed. A new entry takes the highest id ever used plus one (now KB-372); a number is never used twice. The groups, the findings that share a cause, and what must be true before a finding is closed are in `kitvas-bugs-backlog.md`, beside this file.
 
 ## Open
 
@@ -156,6 +156,24 @@ Every entry has a stable id in its heading, `KB-NNN`. A fix in code with its tes
 ## Fixed in code, to confirm in the lab
 
 Each entry is fixed in code with a named test and waits only for its case to be seen gone in the lab (or checked by hand). When it is seen, and the fix is committed, the entry is removed from this file.
+
+### KB-372 · `kit verify` reported a shadow token as wrong when its colour is mixed or in another colour space
+
+- Seen: 2026-12-22, `kit verify` of a kit of `@radix-ui/themes` 3.3.0: 10 false issues of the step tokens, `shadow.2` to `shadow.6` in light and dark.
+- **Cause:** a shadow layer's colour was read only as hex or `rgb()`, while the browser computes a `color-mix()` or another colour space as `oklab()` and the like, so the two shadows were compared as text.
+- **Rule:** a colour in a computed shadow that the browser does not write as `rgb()` is read in hex, as a colour token is.
+- **Fix:** `readVars` (`src/checks/adapters/browser/playwright-vars.ts`) puts the hex that `paint` gives in place of each such colour.
+- **Closed:** by `test/checks/adapters/browser/playwright-browser.test.ts` ("a shadow colour the browser keeps in another space is read in hex").
+- Confirm: `kit verify` of that kit in kitvas-lab reports no issue for its shadow tokens.
+
+### KB-371 · A component exported as a member of an object was not in the compiled kit
+
+- Seen: 2026-12-22, a live `/kitvas:learn` of `@radix-ui/themes` 3.3.0: the kit holds 44 components, and 18 namespaces (`Dialog`, `Select`, `Tabs`, `Table` and others) were skipped as not a component.
+- **Cause:** the type reader read the members of a component only, and the front end skipped every export that is no component.
+- **Rule:** an exported object that is no component and cannot be called, constructed or read as a context gives its members that are components, as an exported component gives its static ones.
+- **Fix:** `exportFacts` (`src/kit/adapters/type-reader.ts`) reads the members of such an object, `addFits` reads them as parts, and `describeReact` (`src/compile/domain/front/react/describe.ts`) gives each one an entry with the member import.
+- **Closed:** by `test/kit/adapters/type-reader.test.ts` ("a namespace export is no component and holds its components as members") and `test/compile/front/react/describe-namespace.test.ts`.
+- Confirm: `kit compile` of the package in kitvas-lab holds the parts of its namespaces.
 
 ### KB-369 · A rework's check failed when a section keeps a part in its own folder
 

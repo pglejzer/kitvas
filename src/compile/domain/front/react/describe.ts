@@ -57,6 +57,9 @@ export function describeReact(
         taken.add(name);
         helpers.push(helperOf(facts, 'hook'));
       }
+    } else if (!facts.component && facts.members.length > 0) {
+      // An object that holds components is none itself: it is here only for its members.
+      flat.push({ name, facts, import: { from: from(facts.module), name }, parts: [] });
     } else if (!facts.component || LOWER_NAME.test(name)) {
       skipped.push({ name, why: 'not a component' });
     } else if (!KIT_NAME.test(name)) skipped.push({ name, why: 'not a kit name' });
@@ -72,7 +75,7 @@ export function describeReact(
 
   const entries: Entry[] = [];
   for (const parent of flat) {
-    entries.push(parent);
+    if (parent.facts.component) entries.push(parent);
     for (const member of parent.facts.members) {
       const same = byKey.get(member.key);
       if (same === parent) continue;

@@ -48,6 +48,8 @@ export declare const Slot: React.ForwardRefExoticComponent<{
   children?: React.ReactElement;
 }>;
 
+export * as Sheet from './sheet';
+
 // Only the declarations marked `export` leave the file: without this line a declaration file
 // exports every top-level declaration, so CardFooter would be a flat export too.
 export {};

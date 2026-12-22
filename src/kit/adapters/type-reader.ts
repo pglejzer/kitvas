@@ -45,7 +45,7 @@ import {
   takesProps,
   typed,
 } from './type-reader-props.ts';
-import { isBase, passedOn, valuesOfModule } from './type-reader-values.ts';
+import { isBase, passedOn, targetOf, valuesOfModule } from './type-reader-values.ts';
 
 type Opened = {
   readonly checker: TsChecker;
@@ -210,30 +210,6 @@ function exportFacts(
   const last = signatures.at(-1);
   const typesOnly = path === undefined || TYPES_ONLY.test(path);
   const runtime = component && !typesOnly ? runtimeOf(reading, symbol) : undefined;
-  const members =
-    withMembers && component && !context
-      ? typed(
-          checker,
-          properties.filter((property) => CAPITAL.test(property.name)),
-        )
-          .map(([member, memberType]) =>
-            exportFacts(
-              reading,
-              {
-                name: member.name,
-                module,
-                symbol: member,
-                type: memberType,
-                // The value it holds: `typeof Part` is the type of Part's own symbol.
-                key: String(memberType.getSymbol()?.id ?? member.id),
-                expression: `${expression}.${member.name}`,
-              },
-              false,
-              pending,
-            ),
-          )
-          .filter((member) => member.component)
-      : [];
   // What a function that is no component makes, or a class, and what it takes to make it.
   const call = component ? undefined : calls[0];
   const [construct] =
@@ -241,6 +217,35 @@ function exportFacts(
       ? []
       : checker.getSignaturesOfType(type, ts.SignatureKind.Construct);
   const constructs = construct?.isAbstract === false;
+  // A component has its static ones; an object no one calls or constructs holds its own.
+  const holds = component || (calls.length === 0 && construct === undefined);
+  const members =
+    withMembers && holds && !context
+      ? typed(
+          checker,
+          properties.filter((property) => CAPITAL.test(property.name)),
+        )
+          .map(([member, memberType]) => {
+            const target = targetOf(reading, member);
+            // A module's constant is the value itself; else its type names it (`typeof Part`).
+            const own =
+              (target.flags & ts.SymbolFlags.Variable) !== 0 ? target : memberType.getSymbol();
+            return exportFacts(
+              reading,
+              {
+                name: member.name,
+                module,
+                symbol: target,
+                type: memberType,
+                key: String((own ?? member).id),
+                expression: `${expression}.${member.name}`,
+              },
+              false,
+              pending,
+            );
+          })
+          .filter((member) => member.component)
+      : [];
   const signature = constructs ? construct : call;
   const made = signature === undefined ? undefined : checker.getReturnTypeOfSignature(signature);
   const makes = made === undefined ? '' : familyKey(reading, made);

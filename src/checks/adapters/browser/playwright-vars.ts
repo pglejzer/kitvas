@@ -69,7 +69,12 @@ export function readVars(
     vars[name] = value;
     colors[name] = paint(value);
     lengths[name] = measure(value);
-    shadows[name] = normalise('boxShadow', value);
+    // A colour the browser does not compute as `rgb()` (a mix, another space) goes in hex.
+    shadows[name] =
+      normalise('boxShadow', value)?.replace(
+        /\b(?!rgba?\()[a-z]+\([^()]*\)/g,
+        (color) => paint(color) ?? color,
+      ) ?? null;
     easings[name] = normalise('transitionTimingFunction', value);
   }
   probe.remove();

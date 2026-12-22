@@ -112,7 +112,7 @@ export type ExportFacts = {
   context: boolean;
   /** The props of the first parameter of each call or construct signature, in declaration order; [] for an export that is no component. */
   signatures: PropFacts[][];
-  /** Its static members whose name starts with a capital letter and that are components; one level, in declaration order. */
+  /** The members whose name starts with a capital letter and that are components, of a component (its static ones) or of an object no one calls, constructs or reads as a context; one level, in declaration order. */
   members: ExportFacts[];
   doc: string;
   tags: DocTag[];

@@ -140,6 +140,7 @@ const VARS = [
   '--c-lab-a',
   '--c-lch-b',
   '--shadow-two',
+  '--shadow-mix',
   '--ease-out',
 ];
 
@@ -191,6 +192,17 @@ test('a shadow and an easing curve are read as the browser normalises them', {
   assert.equal(report.shadows['--c-hex'], null);
   assert.equal(report.easings['--c-hex'], null);
   assert.equal(report.shadows['--ease-out'], null);
+});
+
+test('a shadow colour the browser keeps in another space is read in hex', {
+  timeout: TEST_MS,
+}, async (t) => {
+  const report = await inspect('page-base.html', VARS);
+  if (report === undefined) return t.skip(NO_BROWSER);
+  assert.match(
+    report.shadows['--shadow-mix'] ?? '',
+    /^#[0-9a-f]{8} 0px 0px 0px 1px, rgba\(0, 0, 0, 0\.05\) 0px 1px 3px 0px$/,
+  );
 });
 
 test('a console error written as a format string is reported with its arguments filled in', {

@@ -95,6 +95,24 @@ test("a component's static components are its members, keyed as the values they 
   assert.equal(section?.key, exported(read, 'CardSection').key);
 });
 
+test('a namespace export is no component and holds its components as members', async () => {
+  const read = await readNpm();
+  const sheet = exported(read, 'Sheet');
+  assert.equal(sheet.component, false);
+  assert.deepEqual(sheet.members.map((member) => member.name).sort(), [
+    'Panel',
+    'Root',
+    'Section',
+    'Trigger',
+  ]);
+  const held = (name: string) => sheet.members.find((member) => member.name === name);
+  // A member that is also a flat export is that value: a function, and a constant of a type.
+  assert.equal(held('Section')?.key, exported(read, 'CardSection').key);
+  assert.equal(held('Trigger')?.key, exported(read, 'Slot').key);
+  assert.notEqual(held('Panel')?.key, held('Trigger')?.key);
+  assert.equal(held('Panel')?.doc, 'The panel of the sheet.');
+});
+
 test('a generic element type, a context, a hook, a function and an exotic component', async () => {
   const read = await readNpm();
   const as = prop(exported(read, 'Box'), 'as');
