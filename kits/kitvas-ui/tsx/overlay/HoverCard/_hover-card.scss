@@ -1,0 +1,19 @@
+@use "../../../scss/core/mixins";
+@use "../../../scss/shared/floating" as pop;
+
+// More about a thing, beside it. The panel floats in the top layer as a Popover's does, and may hold
+// links and buttons.
+.kit-hovercard {
+  position: relative;
+  display: inline-flex;
+  font-family: var(--kit-font-body);
+
+  &__panel {
+    @include mixins.pop;
+    @include pop.floating;
+
+    max-width: min(var(--kit-size-measure), calc(100vw - 2 * var(--kit-space-16)));
+    padding: var(--kit-space-12);
+    font-size: var(--kit-font-size-md);
+  }
+}

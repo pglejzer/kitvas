@@ -148,12 +148,15 @@ export {
   CommandPalette,
   type CommandPaletteProps,
 } from './overlay/CommandPalette/CommandPalette.tsx';
+export { Confirm, type ConfirmProps } from './overlay/Confirm/Confirm.tsx';
 export { Dialog, type DialogProps } from './overlay/Dialog/Dialog.tsx';
 export { Drawer, type DrawerProps } from './overlay/Drawer/Drawer.tsx';
+export { HoverCard, type HoverCardProps } from './overlay/HoverCard/HoverCard.tsx';
 export { Popover, type PopoverProps } from './overlay/Popover/Popover.tsx';
 export { Toast, type ToastProps } from './overlay/Toast/Toast.tsx';
 export { Toaster, type ToasterMessage, type ToasterProps } from './overlay/Toaster/Toaster.tsx';
 export { Tooltip, type TooltipProps } from './overlay/Tooltip/Tooltip.tsx';
+export { Tour, type TourProps, type TourStep } from './overlay/Tour/Tour.tsx';
 export { CodeBlock, type CodeBlockProps } from './typography/CodeBlock/CodeBlock.tsx';
 export { Heading, type HeadingProps } from './typography/Heading/Heading.tsx';
 export { Kbd, type KbdProps } from './typography/Kbd/Kbd.tsx';

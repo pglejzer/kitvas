@@ -4060,6 +4060,246 @@
       ]
     },
     {
+      "name": "HoverCard",
+      "category": "overlay",
+      "description": "A card with more about a thing (a person, a product, a term) while the pointer or the focus rests on it. Take it when the card holds links or buttons or several lines; for one short hint with no controls take Tooltip, for a panel the person opens with a press take Popover.",
+      "import": {
+        "from": "@kit",
+        "name": "HoverCard"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "label",
+          "type": "string",
+          "required": true,
+          "description": "Names the panel for assistive technology."
+        },
+        {
+          "name": "content",
+          "type": "node",
+          "required": true,
+          "description": "What the panel holds; links and buttons work and are reached with Tab."
+        },
+        {
+          "name": "children",
+          "type": "element",
+          "required": true,
+          "description": "The one focusable element the card is about, such as a link or a button."
+        },
+        {
+          "name": "placement",
+          "type": "enum",
+          "values": ["bottom-start", "bottom-end"],
+          "default": "bottom-start",
+          "description": "Which edge of the element the panel lines up with; it flips when it would leave the page."
+        }
+      ],
+      "examples": [
+        {
+          "title": "A person",
+          "code": "<HoverCard label=\"About Maria Costa\" content={<Stack gap=\"8\"><Text>Maria Costa, lead designer. Joined in March 2023.</Text><Link href=\"/team/maria-costa\">Open her profile</Link></Stack>}><Link href=\"/team/maria-costa\">@maria</Link></HoverCard>",
+          "imports": ["HoverCard", "Stack", "Text", "Link"]
+        },
+        {
+          "title": "A term with an action",
+          "code": "<HoverCard label=\"What is net 30\" placement=\"bottom-end\" content={<Stack gap=\"8\"><Text>Payment is due 30 days after the invoice date.</Text><Button variant=\"outline\">Change terms</Button></Stack>}><Button variant=\"plain\">Net 30</Button></HoverCard>",
+          "imports": ["HoverCard", "Stack", "Text", "Button"]
+        }
+      ],
+      "a11y": [
+        "Opens after about 300 ms on the pointer and at once on focus, stays while the pointer is on it, closes 150 ms after the pointer leaves or the focus leaves, and at once on Esc.",
+        "On touch a press opens it and a press outside closes it.",
+        "The panel follows the element in the tab order, so Tab reaches its links and buttons. The element gets aria-haspopup and aria-expanded."
+      ]
+    },
+    {
+      "name": "Tour",
+      "category": "overlay",
+      "description": "Shows a new person around a page, one thing at a time: the page dims around an element and a panel beside it explains it, with a count, Back, Next and Skip. Take it for a first visit; for one hint on one element take Tooltip.",
+      "import": {
+        "from": "@kit",
+        "name": "Tour"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the tour is shown."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called with true when the person reaches the end and with false when they skip or press Esc. Set open to false here."
+        },
+        {
+          "name": "steps",
+          "type": "object",
+          "required": true,
+          "description": "Array of { target: string, title: string, text: node }. target is a CSS selector of the element; a step whose element is not on the page is passed over."
+        },
+        {
+          "name": "current",
+          "type": "number",
+          "description": "The index of the step shown, to hold it in the parent. Without it the tour keeps its own."
+        },
+        {
+          "name": "onChange",
+          "type": "callback",
+          "description": "Called with the index of the step the person moved to."
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "Next",
+          "description": "The text of the button to the next step."
+        },
+        {
+          "name": "backLabel",
+          "type": "string",
+          "default": "Back",
+          "description": "The text of the button to the earlier step."
+        },
+        {
+          "name": "doneLabel",
+          "type": "string",
+          "default": "Done",
+          "description": "The text of the last step's button."
+        },
+        {
+          "name": "skipLabel",
+          "type": "string",
+          "default": "Skip",
+          "description": "The text of the button that ends the tour."
+        },
+        {
+          "name": "countLabel",
+          "type": "callback",
+          "description": "Makes the count text from the place and the total, such as (at, of) => `Step ${at} of ${of}`. The default says 2 of 5."
+        }
+      ],
+      "state": [
+        {
+          "value": "current",
+          "onChange": "onChange"
+        }
+      ],
+      "examples": [
+        {
+          "title": "Two steps over a row of buttons",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Button id=\"tour-filter\" variant=\"outline\">Filter</Button><Button id=\"tour-export\" variant=\"outline\">Export 248 orders</Button><Tour open onClose={() => {}} steps={[{ target: '#tour-filter', title: 'Narrow the list', text: 'Filter by status, date or customer.' }, { target: '#tour-export', title: 'Take it with you', text: 'Export the rows you see as a CSV file.' }]} /></Stack>",
+          "imports": ["Stack", "Button", "Tour"]
+        },
+        {
+          "title": "With its own words",
+          "code": "<Stack direction=\"row\" gap=\"8\"><Button id=\"tour-orders\" variant=\"outline\">This week</Button><Tour open onClose={() => {}} doneLabel=\"Got it\" countLabel={(at, of) => `Step ${at} of ${of}`} steps={[{ target: '#tour-orders', title: 'Your orders', text: 'Everything placed this week is here.' }]} /></Stack>",
+          "imports": ["Stack", "Button", "Tour"]
+        }
+      ],
+      "a11y": [
+        "The panel is a dialog that takes the focus on each step and keeps it: Tab cycles inside it, Esc skips, the right and left arrows go on and back. The focus returns to where it was when the tour ends.",
+        "The page under the dim takes no press. The target scrolls into view and the panel follows it on resize and scroll.",
+        "The dim moves from one target to the next with a short transition; with reduced motion it jumps."
+      ]
+    },
+    {
+      "name": "Confirm",
+      "category": "overlay",
+      "description": "A question before something that cannot be undone: a dialog that says what will happen, with Cancel and a confirm button. Take it for a delete or a send; for a form or a long task take Dialog, for a message with no choice take Toast.",
+      "import": {
+        "from": "@kit",
+        "name": "Confirm"
+      },
+      "styling": ["className"],
+      "props": [
+        {
+          "name": "open",
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the dialog is shown."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "description": "The question, such as Delete this project."
+        },
+        {
+          "name": "children",
+          "type": "node",
+          "required": true,
+          "description": "What happens, in plain words."
+        },
+        {
+          "name": "confirmLabel",
+          "type": "string",
+          "required": true,
+          "description": "A verb with its object, such as Delete project, never Yes or OK."
+        },
+        {
+          "name": "cancelLabel",
+          "type": "string",
+          "default": "Cancel",
+          "description": "The text of the button that leaves things as they are."
+        },
+        {
+          "name": "tone",
+          "type": "enum",
+          "values": ["neutral", "danger"],
+          "default": "danger",
+          "description": "danger colours the confirm button as a risk."
+        },
+        {
+          "name": "onConfirm",
+          "type": "callback",
+          "required": true,
+          "description": "Called on confirm; may return a promise. The confirm button then shows it is busy and both buttons wait until it settles. Close it in the parent when it succeeds."
+        },
+        {
+          "name": "onClose",
+          "type": "callback",
+          "required": true,
+          "description": "Called on Cancel, Esc and the close button, never while a promise runs. Set open to false here."
+        },
+        {
+          "name": "typeToConfirm",
+          "type": "string",
+          "description": "A text the person must type before the confirm button wakes, such as the name of the project."
+        },
+        {
+          "name": "typeLabel",
+          "type": "callback",
+          "description": "Makes the label of the typing field from the text, such as (text) => `Type ${text} to confirm`. That is the default."
+        }
+      ],
+      "state": [
+        {
+          "value": "open",
+          "onChange": "onClose"
+        }
+      ],
+      "examples": [
+        {
+          "title": "A delete",
+          "code": "<Confirm open title=\"Delete Harbor redesign\" confirmLabel=\"Delete project\" onClose={() => {}} onConfirm={() => {}}><Text>The 14 drafts and 3 comments in it go with it. This cannot be undone.</Text></Confirm>",
+          "imports": ["Confirm", "Text"]
+        },
+        {
+          "title": "Typing the name first",
+          "code": "<Confirm open title=\"Delete the Ledger workspace\" confirmLabel=\"Delete workspace\" typeToConfirm=\"ledger\" onClose={() => {}} onConfirm={() => {}}><Text>All 6 members lose access at once.</Text></Confirm>",
+          "imports": ["Confirm", "Text"]
+        }
+      ],
+      "a11y": [
+        "role=alertdialog on the kit's Dialog. The focus starts on Cancel, so Enter never confirms by accident, and returns to its place after.",
+        "While a promise runs the confirm button is aria-busy and both buttons are disabled, and Esc and the close button do nothing.",
+        "With typeToConfirm the confirm button stays disabled until the typed text equals it exactly."
+      ]
+    },
+    {
       "name": "Alert",
       "category": "feedback",
       "description": "A short message about a state, with an icon. The review and fix tones draw the warning triangle.",

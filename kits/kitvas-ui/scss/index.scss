@@ -103,6 +103,10 @@
 @use "../tsx/layout/Kanban/kanban";
 @use "../tsx/navigation/ContextMenu/context-menu";
 @use "../tsx/overlay/CommandPalette/command-palette";
+@use "../tsx/overlay/HoverCard/hover-card";
+@use "../tsx/overlay/Tour/tour";
+@use "../tsx/overlay/Confirm/confirm";
+@use "shared/guide-motion";
 @use "../tsx/feedback/Spinner/spinner";
 @use "../tsx/feedback/Ring/ring";
 @use "../tsx/display/AvatarGroup/avatar-group";
