@@ -17,17 +17,23 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Themes your design system lacks:** You see each old colour beside its new one, and what is hard to read in the new theme. The design system itself stays as it was. When you hand a page off, your project is told which colours change.
 - **Kits, missing steps:** When a design system has too few spacings, corner sizes or shadows, kitvas proposes the missing ones, measured from its own components. They are added only with your yes.
 - **Kits, React with no agent:** Learning a React design system used to take an agent for every component. Now kitvas writes them itself and spends no tokens on it.
-  - **Examples that work:** In the 18 design systems measured, 3,916 of 4,015 components come with an example you can see.
+  - **Examples that work:** In the 18 design systems measured, 4,010 of 4,015 components come with an example you can see.
   - **Your own components:** A folder of your own components works too, and they look as they do in your app.
   - **What it cannot read:** kitvas names it, and an agent fills it in only when you ask.
   - **Only some components:** You can have chosen components written again, and the rest stays as it was.
-- **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. They read well in light and dark, and a screen reader hears every value. A chart can also show a dashed line for a level to compare with. On a phone, the menu opens as a panel from the side.
+- **The built-in design system, charts and more:** It now has a line chart, a bar chart, a bar that splits a total into parts, a timeline and a message of a conversation. It also has a grid of the free places of a day, to pick an hour from, and a picture box that stands in for a picture not yet made. They read well in light and dark, and a screen reader hears every value. A chart can also show a dashed line for a level to compare with. On a phone, the menu opens as a panel from the side.
+- **The built-in design system, 24 more parts:** It now has 105 parts, so more kinds of screens can be made with no parts of your own.
+  - **Forms:** Drop a file, type a code from a text message, add tags, pick a time, a colour or a star rating, or choose between large cards. A password can be shown, with its rules ticked off as you type.
+  - **Work screens:** Move cards between columns of a board, open a tree of folders, drag the line between two panes, right-click for a menu, or search every command from the keyboard.
+  - **Numbers and stories:** A ring chart, a map of busy days, a progress ring, a figure that counts up, a before and after picture and a quote.
+  - **Guidance:** A tour that lights up one thing at a time, a card that opens under the pointer, and a question before something is deleted.
 - **The built-in design system, bolder pages:** Pages can now have a large headline, one large chart in four colours, large figures, and thin lines in place of boxes. A light page can hold one dark part.
   - **A wide screen:** Pages now use the most common desktop screen, 1920 px wide, where they had empty sides before. A dashboard or a list takes the whole width of the window, and a page that is read keeps a narrower column.
   - **A picture at 1920 px:** Every check of a screen now also takes a picture at 1920 px, so empty sides and long lines are seen before you open the page.
 - **Compose and rework, light and dark:** When your design system has a light and a dark theme, every new page comes in both, and nobody has to ask for it. The first screen of a page now has one thing that clearly leads, and thin lines are used before boxes.
 - **Kits, a design system in another folder:** You can learn a design system from a repository beside your working folder, so one folder can hold them all. kitvas writes nothing into that repository.
 - **Rework, cards and panels you keep:** kitvas shows you the cards, panels and rows that repeat on the original page. The ones you keep are built the same way on later pages.
+- **Craft, a logo's name in a typeface:** The name in a logo can now be set in a typeface you choose, where every letter used to be drawn from nothing. The letters become shapes, so the logo looks the same where the font is not installed. kitvas tells you the font's licence, and warns you when it cannot tell whether the font may be used in a logo.
 - **Checks, a highlight that sticks out:** The check now sees when the highlight of a row under the pointer sticks out past the lines around it.
 - **Rework, the original's pictures:** Rework asks whether to use the pictures of the original page. With your yes they stand where a grey box stood before.
 
