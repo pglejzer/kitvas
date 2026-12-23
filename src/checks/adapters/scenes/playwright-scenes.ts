@@ -5,7 +5,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { OPTION_PARAM, pageAddress } from '../../../shared/index.ts';
+import { OPTION_PARAM, ownPath, pageAddress } from '../../../shared/index.ts';
 import type { ScenePlay, ScenePlayed } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { prepare } from '../browser/prepare.ts';
@@ -86,7 +86,7 @@ async function inContext<T>(
 }
 
 async function shot(page: Page, file: string): Promise<Buffer> {
-  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(dirname(ownPath(file)), { recursive: true });
   return page.screenshot({ path: file });
 }
 

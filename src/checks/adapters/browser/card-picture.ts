@@ -4,6 +4,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { ownPath } from '../../../shared/index.ts';
 import type { FactNode } from '../../domain/page/facts.ts';
 import { CARD_PICTURE, SECTION_PICTURE } from '../../domain/page/page.ts';
 import { STILL } from './still.ts';
@@ -50,7 +51,7 @@ export async function writePictures(
           clip,
           captureBeyondViewport: true,
         });
-        mkdirSync(dirname(file), { recursive: true });
+        mkdirSync(dirname(ownPath(file)), { recursive: true });
         writeFileSync(file, Buffer.from(data, 'base64'));
       } catch {
         // The picture is optional: the studio shows a placeholder without it.

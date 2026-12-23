@@ -417,8 +417,12 @@ export interface BrowserSession {
 }
 
 export interface Browser {
-  /** Starts a browser. Throws BROWSER_MISSING when none can be started. */
-  open(): Promise<BrowserSession>;
+  /**
+   * Starts a browser. Throws BROWSER_MISSING when none can be started. A session reaches nothing but
+   * the pages it is given, since a draft is not trusted; `'web'` is for a page whose address the
+   * person gave.
+   */
+  open(reach?: 'web'): Promise<BrowserSession>;
 }
 
 /** A browser the studio keeps running for its check jobs, reached through `endpoint`. */

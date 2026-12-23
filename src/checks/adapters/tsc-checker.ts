@@ -8,6 +8,7 @@ import {
   type DeclaredResolve,
   KitvasError,
   nodeModulesFrom,
+  ownPath,
   type ProjectResolve,
   pathInside,
   reactTypesDir,
@@ -76,6 +77,8 @@ export function createTscChecker({ roots }: { roots: string[] }): TypeChecker {
       const tsc = join(dirname(resolveDep('typescript/package.json', roots)), 'lib', 'tsc.js');
       const cwd = realpathSync.native(workingDir);
       const config = join(cwd, 'build', 'json', 'tsconfig.json');
+      // The path as it was given: the resolved one no longer shows a link.
+      ownPath(join(workingDir, 'build', 'json', 'tsconfig.json'));
       mkdirSync(dirname(config), { recursive: true });
       const home = project === undefined ? undefined : real(project);
       const settings = typesConfig({

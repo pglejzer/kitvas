@@ -4,6 +4,7 @@
 // back before reading.
 
 import { join } from 'node:path';
+import { ownPath } from '../../../shared/index.ts';
 import { MODULES_MAX, PARTS_MAX } from '../../domain/rework/modules.ts';
 import type { Survey, SurveyReport } from '../../ports/browser.ts';
 import { STILL } from '../browser/still.ts';
@@ -46,7 +47,7 @@ async function surveyIn(context: BrowserContext, input: Survey): Promise<SurveyR
   for (const { module, box } of found) {
     const [x, y, width, height] = box;
     await page.screenshot({
-      path: join(input.modules ?? '', `${module.id}.png`),
+      path: ownPath(join(input.modules ?? '', `${module.id}.png`)),
       fullPage: true,
       clip: { x, y, width, height },
       style: STILL,

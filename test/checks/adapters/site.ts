@@ -98,14 +98,14 @@ export const refusing =
   async (url) =>
     !paths.includes(url.pathname);
 
-/** A session of the real browser, or undefined when none starts here. */
+/** A session of the real browser that reaches this site, or undefined when none starts here. */
 export async function openSession(): Promise<BrowserSession | undefined> {
   const browser = createPlaywrightBrowser({
     roots: [PLUGIN_ROOT],
     browsersDir: join(tempDir(), 'browsers'),
   });
   try {
-    return await browser.open();
+    return await browser.open('web');
   } catch (error) {
     if (error instanceof KitvasError && error.code === 'BROWSER_MISSING') return undefined;
     throw error;

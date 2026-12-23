@@ -5,7 +5,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { pageAddress } from '../../../shared/index.ts';
+import { ownPath, pageAddress } from '../../../shared/index.ts';
 import type { PreviewShot, ShotBatch, ShotReport } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
@@ -123,7 +123,7 @@ async function shootOne(
   const rect = widened(onPage, reach, size);
   if (rect === undefined) return { state: 'failed', error: SAY.empty };
   const [x, y, width, height] = rect;
-  mkdirSync(dirname(shot.out), { recursive: true });
+  mkdirSync(dirname(ownPath(shot.out)), { recursive: true });
   // The page's own background stays in the shot: no `omitBackground`.
   await page.screenshot({
     path: shot.out,

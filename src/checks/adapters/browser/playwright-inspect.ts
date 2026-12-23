@@ -5,7 +5,13 @@
 // once per build name, under a key of its own, and draws each example in it through the page's
 // `__KITVAS_DRAW__` instead of opening its address; the same read follows, without the base.
 
-import { CLASS_PROBE, OPTION_PARAM, pageAddress, THEME_OPTION } from '../../../shared/index.ts';
+import {
+  CLASS_PROBE,
+  OPTION_PARAM,
+  PAGE_ORIGIN,
+  pageAddress,
+  THEME_OPTION,
+} from '../../../shared/index.ts';
 import { sumCounts } from '../../domain/scan/style-counts.ts';
 import type { Inspect, InspectReport } from '../../ports/browser.ts';
 import { readCounts } from '../scan/playwright-counts.ts';
@@ -343,6 +349,8 @@ export async function inspectPage(
         });
         page.on('pageerror', (error) => report.errors.push(error.message));
         page.on('requestfailed', (request) => {
+          // The web is not reached from here: what lies on it is no failure of the page.
+          if (new URL(request.url()).origin !== PAGE_ORIGIN) return;
           report.failed.push(`${request.url()} (${request.failure()?.errorText ?? ''})`);
         });
         onMissing(page, (url, reason) => report.failed.push(`${url} (${reason})`));

@@ -4,7 +4,7 @@
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { pageAddress } from '../../../shared/index.ts';
+import { ownPath, pageAddress } from '../../../shared/index.ts';
 import type { Capture, CaptureReport } from '../../ports/browser.ts';
 import { answerFromDisk, buildOf, openPage } from '../browser/disk-pages.ts';
 import { settle } from '../browser/settle.ts';
@@ -70,7 +70,7 @@ async function shoot(
       return undefined;
     }
     const [x, y, width, height] = rect;
-    mkdirSync(dirname(input.shot), { recursive: true });
+    mkdirSync(dirname(ownPath(input.shot)), { recursive: true });
     return await page.screenshot({
       path: input.shot,
       fullPage: true,

@@ -5,6 +5,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { ownPath } from '../../../shared/index.ts';
 import { PIXELS_MAX, type Pixels } from '../../domain/kit/look-score.ts';
 import type { Crop, CropReport } from '../../ports/browser.ts';
 
@@ -295,7 +296,7 @@ export async function cropImages(
 function write(cut: Cut, out: string): CropReport {
   if (!cut.ok) return { state: 'failed', error: cut.error };
   try {
-    mkdirSync(dirname(out), { recursive: true });
+    mkdirSync(dirname(ownPath(out)), { recursive: true });
     writeFileSync(out, cut.png);
   } catch {
     return { state: 'failed', error: PROBLEMS.unwritten('the crop') };

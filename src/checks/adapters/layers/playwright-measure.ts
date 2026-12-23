@@ -10,7 +10,7 @@
 
 import { mkdirSync } from 'node:fs';
 import { dirname, parse } from 'node:path';
-import { pageAddress } from '../../../shared/index.ts';
+import { ownPath, pageAddress } from '../../../shared/index.ts';
 import { FOCUS_MARK, pinnedFrame } from '../../domain/kit/original-page.ts';
 import { layerFacts } from '../../domain/page/layer-parse.ts';
 import { LAYER_SVG_MAX, LAYER_TEXT_MAX, LAYERS_NODE_CAP } from '../../domain/page/layers.ts';
@@ -118,7 +118,7 @@ async function shoot(page: Page, file: string): Promise<Uint8Array | undefined> 
     const rect = widened(moved, reach, size);
     if (rect === undefined) return undefined;
     const [x, y, width, height] = rect;
-    mkdirSync(dirname(file), { recursive: true });
+    mkdirSync(dirname(ownPath(file)), { recursive: true });
     return await page.screenshot({
       path: file,
       fullPage: true,
