@@ -48,7 +48,7 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0039](0039-no-any-from-library-types.md) | No `any` from library types | 2026-11-23 | accepted |
 | [0040](0040-studio-address.md) | A studio address people can keep | 2026-11-23 | accepted, changed in part by ADR 0146 |
 | [0041](0041-reading-and-copying-other-tools.md) | Reading and copying other tools | 2026-11-23 | accepted, changed in part by ADR 0089 |
-| [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted (owner decision, plan 10) |
+| [0042](0042-studio-idle-stop.md) | The studio stops when nobody uses it | 2026-11-23 | accepted, changed in part by ADR 0176 |
 | [0043](0043-guidelines-with-ids-and-sources.md) | Guidelines with ids and sources | 2026-11-23 | accepted |
 | [0044](0044-page-facts-and-extra-passes.md) | Page facts and extra passes | 2026-11-23 | accepted, changed in part by ADR 0073 |
 | [0045](0045-rework-and-craft-draft-kinds.md) | Rework and craft draft kinds | 2026-11-23 | accepted, changed in part by ADR 0163 |
@@ -179,3 +179,5 @@ The status is `accepted`, `replaced by ADR NNNN` (the later record took its plac
 | [0172](0172-one-maker-for-each-direction-of-a-sketch.md) | One maker for each direction of a sketch | 2026-12-22 | accepted |
 | [0173](0173-a-talk-with-the-ai-in-the-editor.md) | A talk with the AI in the editor, through the session the person has open | 2026-12-22 | accepted (owner decision) |
 | [0174](0174-a-flow-has-a-table-of-addresses.md) | A flow has a table of addresses | 2026-12-22 | accepted (owner decision) |
+| [0175](0175-a-draft-is-not-trusted.md) | A draft is not trusted | 2026-12-23 | accepted (owner decision) |
+| [0176](0176-guests-come-in-by-a-door-of-their-own.md) | Guests come in by a door of their own | 2026-12-23 | accepted (owner decision) |

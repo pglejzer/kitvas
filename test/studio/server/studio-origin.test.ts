@@ -318,7 +318,7 @@ test('status and the generated OpenAPI document', async () => {
       (await call(studio.port, { path: '/api/v1/status', headers })).text,
     ) as { name: string; version: string; framePort: number };
     assert.equal(status.name, 'kitvas');
-    assert.equal(status.version, '1.7.0');
+    assert.equal(status.version, '1.8.0');
     assert.equal(status.framePort, studio.framePort);
     const answer = await call(studio.port, { path: '/api/v1/openapi.json', headers });
     const doc = JSON.parse(answer.text) as { paths: Record<string, unknown> };
@@ -350,6 +350,7 @@ test('status and the generated OpenAPI document', async () => {
       '/api/v1/drafts/{slug}/text-source',
       '/api/v1/drafts/{slug}/versions',
       '/api/v1/drafts/{slug}/versions/{number}',
+      '/api/v1/drafts/{slug}/versions/{number}/comments',
       '/api/v1/drafts/{slug}/view',
       '/api/v1/drafts/{slug}/view/restore',
       '/api/v1/drafts/{slug}/waivers',
@@ -382,6 +383,12 @@ test('status and the generated OpenAPI document', async () => {
       '/api/v1/requests/{id}/part',
       '/api/v1/requests/{id}/split',
       '/api/v1/settings/view',
+      '/api/v1/share',
+      '/api/v1/share/guests',
+      '/api/v1/share/guests/{id}',
+      '/api/v1/share/guests/{id}/link',
+      '/api/v1/share/host',
+      '/api/v1/share/tool',
       '/api/v1/shutdown',
       '/api/v1/status',
       '/api/v1/trash',

@@ -1,6 +1,6 @@
 # 0042. The studio stops when nobody uses it
 
-Date: 2026-11-23. Status: accepted (owner decision, plan 10). Adds to ADR 0022 and ADR 0040; those files stay as they are.
+Date: 2026-11-23. Status: accepted, changed in part by ADR 0176. The owner's decision, plan 10. Adds to ADR 0022 and ADR 0040; those files stay as they are.
 
 ## Context
 
