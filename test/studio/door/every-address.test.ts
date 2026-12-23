@@ -161,6 +161,29 @@ test("only the tunnel's whole name is heard", async () => {
   }
 });
 
+test('a request node cannot read gets the same bare 404', async () => {
+  const { door } = await openTestDoor();
+  try {
+    const host = `Host: ${NAME}`;
+    const unread = {
+      'headers of 20,000 characters': ['GET / HTTP/1.1', host, `X-Long: ${'x'.repeat(20_000)}`],
+      'an unknown version': ['GET / HTTP/9.9', host],
+      'a line that is no request': ['hello'],
+      'two different lengths': [
+        'POST /join HTTP/1.1',
+        host,
+        'Content-Length: 1',
+        'Content-Length: 2',
+      ],
+    };
+    for (const [what, lines] of Object.entries(unread)) {
+      isBare(await rawCall(door.port, raw(lines)), what);
+    }
+  } finally {
+    await door.close();
+  }
+});
+
 test('before it is named, and after its end, nobody is let in', async () => {
   const door = await openDoor({
     draft: fakeDraft().draft,

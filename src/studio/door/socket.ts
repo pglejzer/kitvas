@@ -17,8 +17,11 @@ export const guardSocket = (socket: Duplex): void => {
   socket.on('error', heardError);
 };
 
-/** Written by hand, as after an upgrade no response of `node:http` belongs to the socket. */
-export function refuseUpgrade(socket: Duplex): void {
+/**
+ * The bare 404 of an upgrade, or of a request node cannot read: written by hand, as no response of
+ * `node:http` belongs to either.
+ */
+export function refuse(socket: Duplex): void {
   // Destroyed once it is out: a peer that never closes its side would keep the door from closing.
   socket.end('HTTP/1.1 404 Not Found\r\nconnection: close\r\ncontent-length: 0\r\n\r\n', () =>
     socket.destroy(),

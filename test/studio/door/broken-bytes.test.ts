@@ -25,19 +25,19 @@ const BROKEN: Record<string, (client: LiveClient) => void> = {
   'text that is not UTF-8': (client) => client.raw(frame(0x81, 0xff, 0xfe)),
 };
 
-/** A stranger who asks for a connection and cuts the line before the answer is read. */
-function cutShort(port: number): Promise<void> {
+/** A stranger's upgrade, and bytes that are no request: the door answers each by hand. */
+const ASKED = [
+  raw(['GET /live HTTP/1.1', 'Host: x', 'Connection: Upgrade', 'Upgrade: websocket']),
+  raw(['hello']),
+];
+
+/** A stranger who sends `bytes` and cuts the line before the answer is read. */
+function cutShort(port: number, bytes: string): Promise<void> {
   return new Promise((resolve) => {
     const socket = openSocket(port, '127.0.0.1');
     socket.on('error', () => undefined);
     socket.on('close', () => resolve());
-    const asked = raw([
-      'GET /live HTTP/1.1',
-      'Host: x',
-      'Connection: Upgrade',
-      'Upgrade: websocket',
-    ]);
-    socket.write(asked, () => socket.resetAndDestroy());
+    socket.write(bytes, () => socket.resetAndDestroy());
   });
 }
 
@@ -71,7 +71,9 @@ test('broken bytes never stop the studio', { timeout: 60_000 }, async () => {
       await client.closed;
       assert.equal(child.exitCode, null, what);
     }
-    for (let time = 0; time < 20; time += 1) await cutShort(port);
+    for (const bytes of ASKED) {
+      for (let time = 0; time < 20; time += 1) await cutShort(port, bytes);
+    }
 
     // The next guest is served by the same process.
     const next = await live(await join(told.passes[1]));

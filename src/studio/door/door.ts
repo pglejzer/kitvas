@@ -8,7 +8,7 @@ import { createPasses, type Guest, isBlocked, type Pass } from './passes.ts';
 import { createRoom, HOST } from './room/room.ts';
 import { askedOf, serveGuests, sessionOf } from './serve.ts';
 import type { SharedDraft } from './shared-draft.ts';
-import { guardSocket, loadSockets, refuseUpgrade } from './socket.ts';
+import { guardSocket, loadSockets, refuse } from './socket.ts';
 
 /** cloudflared keeps an idle line for 90 s; one the door closed first would lose a request. */
 const KEEP_ALIVE_MS = 120_000;
@@ -112,9 +112,11 @@ export async function openDoor(deps: {
   server.on('upgrade', (request, socket, head) => {
     guardSocket(socket);
     const guest = guestOf(request);
-    if (guest === undefined) refuseUpgrade(socket);
+    if (guest === undefined) refuse(socket);
     else enter(guest.id, request, socket, head);
   });
+  // Rule 3: node's own answer would say what was wrong.
+  server.on('clientError', (_error, socket) => refuse(socket));
   const port = await listenLoopback(server, 0);
   const deaf = deps.draft.comments.onChange((id) =>
     safely(() => {
