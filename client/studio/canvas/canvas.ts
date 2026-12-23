@@ -6,9 +6,9 @@
 // iframe reloads it. The sizer has the scaled world's size: the scroller (`[data-canvas="scroll"]`)
 // is the only thing that scrolls. The rules are in `zoom.ts`; this file applies them.
 //
-// Plans 30 and 31: in Edit, with a board, the scrolled area holds the cards, every thing and the
-// view, with room past them (`../board/arrange/area.ts`), measured when a gesture ends; Preview and
-// Fit keep to the cards. Back, the minimap, sections and scrolling together are files beside this.
+// Plans 30 and 31: while a board shows (in Edit, and to a guest) the scrolled area holds the cards,
+// every thing and the view, with room past them (`../board/arrange/area.ts`), measured when a
+// gesture ends; Preview and Fit keep to the cards.
 
 import type { CanvasFrameMessage, FrameBox } from '../../channel/canvas-protocol.ts';
 import { boardArea } from '../board/arrange/area.ts';
@@ -59,8 +59,8 @@ export type Canvas = {
   selectionFrom(read: () => string | undefined): void;
   /** "Every width" (spec 4c): zooms so the selection shows in every card; Fit without one. */
   everyWidth(): void;
-  /** Where the board reads the boxes its things show, in world pixels (plan 30). */
-  areaFrom(read: () => readonly Box[]): void;
+  /** Reads the boxes the board's things show, in world pixels; `null` while no board shows. */
+  areaFrom(read: () => readonly Box[] | null): void;
   /** The board changed: the scrolled area is measured again, and what shows stays in its place. */
   measure(): void;
   /** A box of a frame's viewport in the world's own pixels: a layout read (plan 31). */
@@ -124,9 +124,9 @@ export function mountCanvas(
   let cardsPlace = place;
   /** The scrolled area in world pixels: the cards alone, or the board's (plan 31). */
   let area: Box = { x: 0, y: 0, width: 0, height: 0 };
-  /** The page has a board, whose things are read here (plan 30). */
-  let board = false;
-  let readThings: () => readonly Box[] = () => [];
+  /** Where the board's things are read (plan 30), and what the last draw got. */
+  let readThings: () => readonly Box[] | null = () => null;
+  let things: readonly Box[] | null = null;
   let readSelection: () => string | undefined = () => undefined;
   let locating = 0;
   const listeners = new Set<(zoom: number) => void>();
@@ -135,8 +135,8 @@ export function mountCanvas(
   // room that shrank with them would move the world sideways at that step.
   const room = (): Size => ({ width: scroll.offsetWidth, height: scroll.offsetHeight });
   const worldSize = (): Size => ({ width: world.offsetWidth, height: world.offsetHeight });
-  /** In Edit, where the page has a board, the area holds the things and the view (plan 31). */
-  const boarded = (): boolean => board && main.dataset.mode === 'edit';
+  /** While the board shows, the area holds the things and the view (plan 31). */
+  const boarded = (): boolean => things !== null;
 
   /** The world box the scroller shows, at the zoom and the place it was drawn with. */
   function shown(): Box {
@@ -153,8 +153,9 @@ export function mountCanvas(
     const size = worldSize();
     const own: Box = { x: 0, y: 0, ...size };
     cardsPlace = placeWorld(room(), size, zoom);
-    if (boarded()) {
-      const content = unionBox([own, ...readThings()]) ?? own;
+    things = readThings();
+    if (things !== null) {
+      const content = unionBox([own, ...things]) ?? own;
       const { width, height } = room();
       area = boardArea(content, seen, { width: width / zoom, height: height / zoom });
       place = spread(cardsPlace, area, zoom);
@@ -223,7 +224,7 @@ export function mountCanvas(
     world,
     shown: boarded,
     area: () => area,
-    things: () => readThings(),
+    things: () => things ?? [],
     view: shown,
     jump: jumps.jumping,
     centre,
@@ -482,7 +483,6 @@ export function mountCanvas(
     },
     everyWidth,
     areaFrom(read) {
-      board = true;
       readThings = read;
       // A board with no thing yet has room past the cards too.
       measure();

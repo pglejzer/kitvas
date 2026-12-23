@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SWAP_TIMEOUT_MS } from '../../../../../client/frame/page/swap.ts';
-import {
-  frameAddress,
-  pageAddress,
-  samePage,
-  withHashOf,
-  withScrollAt,
-} from '../../../../../client/studio/edit/sync/frame-address.ts';
-import {
-  SWAP_ANSWER_MS,
-  WAIT_FOR_NEXT_MS,
-} from '../../../../../client/studio/edit/sync/live-frame.ts';
+import { pageAddress, withHashOf } from '../../../../../client/studio/edit/sync/frame-address.ts';
+import { WAIT_FOR_NEXT_MS } from '../../../../../client/studio/edit/sync/live-frame.ts';
 import { TAB } from '../../../../../client/studio/edit/sync/tab.ts';
 import type { Frame } from '../../../../../client/studio/frames.ts';
+import {
+  frameAddress,
+  samePage,
+  withScrollAt,
+} from '../../../../../client/studio/live/swap/frame-address.ts';
+import { SWAP_ANSWER_MS } from '../../../../../client/studio/live/swap/frame-swaps.ts';
 import {
   addCards,
   BOARD,

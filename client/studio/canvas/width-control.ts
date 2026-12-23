@@ -7,7 +7,7 @@ import { text } from '../edit/texts.ts';
 import { toast } from '../edit/toast.ts';
 import type { Frame } from '../frames.ts';
 import { cardSize } from './caption.ts';
-import { replaceAddress } from './cards.ts';
+import { replaceAddress } from './cards/cards.ts';
 import { pillMenu } from './pill-menu.ts';
 import { mountPillMenus } from './pill-menus.ts';
 import {

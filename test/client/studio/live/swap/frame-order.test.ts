@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { frameOrder, takesNow } from '../../../../../client/studio/edit/sync/frame-order.ts';
+import { frameOrder, takesNow } from '../../../../../client/studio/live/swap/frame-order.ts';
 
 const card = (name: string, area: number, selected = false) => ({ name, area, selected });
 const names = (items: { name: string }[]): string[] => items.map((item) => item.name);

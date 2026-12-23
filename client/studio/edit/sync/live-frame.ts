@@ -1,13 +1,11 @@
 // The live loop on the draft page (plan 13, task E). `source` events keep the editor's ETags and
 // change list current and notice when Claude started a new version or someone else changed the
 // board, which the edit state is read again for; a finished build is shown in every width card,
-// so the editor carries on (selection, history, panels) while the page itself never reloads. A
-// card whose frame already shows that version takes the build in place (`swap`, ADR 0058): its
-// document, scroll and overlays stay. Any other card, and one that cannot take it, loads its
-// frame again at that version; a frame that shows another page is first asked where it is
-// scrolled (`leave`), so the new page opens there. Each card is on its own channel, and `builds`
-// goes up once, when all of them show the build. The decisions are in `createLiveFrame`, over
-// injected ports, so they are tested without a browser; `watchSources` wires them to the page
+// so the editor carries on (selection, history, panels) while the page itself never reloads. How a
+// card takes a build, in place or loaded again, is `live/swap/frame-swaps.ts`; here is which build
+// the cards take, which cards, and when. Each card is on its own channel, and `builds` goes up
+// once, when all of them show the build. The decisions are in `createLiveFrame`, over injected
+// ports, so they are tested without a browser; `watchSources` wires them to the page
 // (`page-io.ts`).
 
 import { thingOf as asThing, BOARD_FILE } from '../../../../src/shared/values/board.ts';
@@ -21,36 +19,22 @@ import { type Frame, frameMessage } from '../../frames.ts';
 import { buildOf, sourceOf } from '../../live/job-events.ts';
 import { onStudioEvent } from '../../live/live.ts';
 import type { StreamEvent } from '../../live/sse.ts';
+import { frameAddress } from '../../live/swap/frame-address.ts';
+import { createFrameSwaps, type SwapIo } from '../../live/swap/frame-swaps.ts';
 import type { Answer } from '../api.ts';
 import { takesBuild } from '../board/builds.ts';
 import type { EditorContext } from '../context.ts';
 import type { ChangeEntry, EditorState } from '../store.ts';
-import { frameAddress, pageAddress, samePage, withHashOf, withScrollAt } from './frame-address.ts';
-import { frameOrder, takesNow } from './frame-order.ts';
+import { pageAddress, withHashOf } from './frame-address.ts';
 import { pageIo } from './page-io.ts';
 import { ownWrite } from './tab.ts';
 
 /** A build that ended while another change was on its way waits this long for the next build. */
 export const WAIT_FOR_NEXT_MS = 3_000;
 
-/**
- * A card asked to take a build in place has this long to answer. After it the frame is loaded
- * again, which is slower than any swap and loses the scroll: the limit is only for a frame that
- * will never answer, like one whose runtime is older than the swap.
- */
-export const SWAP_ANSWER_MS = 30_000;
-
-/**
- * A card asked to `leave` has this long to say where it is scrolled. A runtime older than the
- * message never answers, and its load must not wait long: the page then opens at its top.
- */
-export const LEAVE_ANSWER_MS = 500;
-
 /** The page's side of the loop, replaceable in tests. */
-export type LiveFrameIo = {
+export type LiveFrameIo = Pick<SwapIo, 'after' | 'swap' | 'leave' | 'visible'> & {
   getEditState(slug: string): Promise<Answer<EditState>>;
-  /** Calls `fn` once after `ms`; the function it returns cancels that call. */
-  after(ms: number, fn: () => void): () => void;
   now(): number;
   /** The page's address now. */
   page(): string;
@@ -61,20 +45,11 @@ export type LiveFrameIo = {
   /** The change list's text for a change Claude made. */
   claudeLabel(): string;
   /**
-   * Asks a card's frame to take build `live` into the page it shows (`sendSwap`). `script` names
-   * the build's draft script (ADR 0102); none when the files on disk hold one no event named.
-   */
-  swap(frame: Frame, live: number, script: string | undefined): void;
-  /** Asks a card's frame for its scroll before it is loaded for build `live` (`sendLeave`). */
-  leave(frame: Frame, live: number): void;
-  /**
    * The thing a card's frame draws, `null` for a page card. With it (and `things`) a build of the
    * same version reaches only the frames whose own files changed (plan 30, `board/builds.ts`);
    * without it every card takes every build.
    */
   thingOf?(frame: Frame): string | null;
-  /** The part of a card's frame showing on the canvas, in pixels squared; none: all on screen. */
-  visible?(frame: Frame): number;
   /** The names of the things on the board. */
   things?(): string[];
 };
@@ -99,12 +74,6 @@ export type LiveFrame = {
   swapped(frame: Frame, live: number, step: SwapStep, scroll?: Scroll): void;
 };
 
-/** A build a card is to show: the build, and where its frame goes when it loads it. */
-type Asked = { live: number; version: number; address: string; script: string | undefined };
-
-/** An answer a card was asked for. `from`: its frame's address then. `leaves`: another page's. */
-type Waited = Asked & { from: string; leaves: boolean };
-
 /** Whether a file a build reads has another ETag now than then: the board file is none. */
 const codeDiffers = (now: Record<string, string>, then: Record<string, string>): boolean =>
   Object.keys({ ...then, ...now }).some((file) => file !== BOARD_FILE && now[file] !== then[file]);
@@ -115,14 +84,9 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
   let sources = 0;
   /** A finished build that waits for the next one, so the frame loads once, not twice. */
   let waiting: { version: number; cancel: () => void } | null = null;
-  let loads = 0;
-  /** The cards that do not show the build yet: sent to a new address, or asked to take it. */
-  let loading = new Set<Frame>();
-  /** The cards asked to swap or to leave, each with the way to stop waiting for it. */
-  const swapping = new Map<Frame, Waited & { cancel: () => void }>();
-  /** The cards off screen that wait for their turn, and the cards asked that have not answered. */
-  let queue: (Asked & { frame: Frame })[] = [];
-  const active = new Set<Frame>();
+  /** The cards the last load was for, and the address it started a card from. */
+  let takes: (frame: Frame) => boolean = () => true;
+  let from: ((frame: Frame) => string | undefined) | undefined;
   /** The newest version an event named. */
   let heard = 0;
   /** A newer version was heard while an edit was on its way. */
@@ -216,6 +180,34 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     }
   }
 
+  /** The page in every frame is a new render: edit mode, the outlines and the tree again. */
+  function shown(): void {
+    store.set({ builds: store.get().builds + 1 });
+    const { on, selection } = store.get();
+    if (!on) return;
+    bridge.send({ type: 'edit', on: true });
+    if (selection.length > 0) bridge.send({ type: 'select', ids: selection });
+    bridge.send({ type: 'tree', request: bridge.nextRequest() });
+  }
+
+  const swaps = createFrameSwaps({
+    ...io,
+    frames: () => bridge.frames(),
+    address: (frame, build) =>
+      frameAddress(from?.(frame) ?? frame.element.src, {
+        ...build,
+        state: main.dataset.state,
+        page: io.page(),
+      }),
+    takes: (frame) => takes(frame),
+    shown,
+    replaced(version) {
+      const coming = sources > 0 || store.get().busy;
+      if (coming) waitForNext(version);
+      return coming;
+    },
+  });
+
   function stopWaiting(): void {
     waiting?.cancel();
     waiting = null;
@@ -230,127 +222,28 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
     waiting = { version, cancel };
   }
 
-  /** Loads a card's frame at `address`: a new document, which says `ready` when it is there. */
-  function navigate(frame: Frame, address: string): void {
-    frame.ready = false;
-    frame.element.src = address;
-  }
-
-  /** No answer is waited for from this card any more. */
-  function forget(frame: Frame): void {
-    swapping.get(frame)?.cancel();
-    swapping.delete(frame);
-  }
-
-  /** Loads a card's build as a new document, waited for until it says `ready`. */
-  function visit(frame: Frame, live: number, address: string): void {
-    navigate(frame, address);
-    // A page that never says `ready` holds the cards off screen no longer than a swap would.
-    io.after(SWAP_ANSWER_MS, () => {
-      if (live === loads) release(frame);
-    });
-  }
-
   /**
-   * A card that was asked loads its build: it left, or it cannot take the build in place. Not when
-   * its frame was sent to another page meanwhile (an older version in the timeline): that page says
-   * `ready` on its own. A card that left is still waited for, one whose swap failed is not.
+   * Shows the build of `version` in every card; the page itself stays. `start` gives a card's
+   * address to start from, its own by default; each card keeps its channel.
    */
-  function plainly(frame: Frame, asked: Waited, scroll?: Scroll): void {
-    if (samePage(frame.element.src, asked.from)) {
-      const address = scroll ? withScrollAt(asked.address, scroll) : asked.address;
-      if (asked.leaves) {
-        visit(frame, asked.live, address);
-        return;
-      }
-      navigate(frame, address);
-    }
-    release(frame);
-  }
-
-  /** Asks a card to take its build in place, or, from another page, for its scroll. */
-  function ask(frame: Frame, asked: Asked): void {
-    forget(frame);
-    const from = frame.element.src;
-    const waited = { ...asked, from, leaves: !samePage(from, asked.address) };
-    const cancel = io.after(waited.leaves ? LEAVE_ANSWER_MS : SWAP_ANSWER_MS, () => {
-      swapping.delete(frame);
-      plainly(frame, waited);
-    });
-    swapping.set(frame, { ...waited, cancel });
-    if (waited.leaves) io.leave(frame, asked.live);
-    else io.swap(frame, asked.live, asked.script);
-  }
-
-  /** A card takes its build: one that can answer is asked, else it loads the address. */
-  function launch(item: Asked & { frame: Frame }): void {
-    const { frame, ...asked } = item;
-    active.add(frame);
-    if (frame.ready) ask(frame, asked);
-    else visit(frame, asked.live, asked.address);
-  }
-
-  /** A card answered (or failed to): when no asked card is left, the next one off screen goes. */
-  function release(frame: Frame): void {
-    if (!active.delete(frame) || active.size > 0) return;
-    const next = queue.shift();
-    if (next) launch(next);
-  }
-
-  /**
-   * Shows the build of `version` in every card; the page itself stays. A card that answers and
-   * already shows that page takes the build in place, every other one loads its frame again, after
-   * saying where it is scrolled when it can.
-   * `from` gives a card's address to start from, its own by default; each card keeps its channel.
-   */
-  function load(version: number, from?: (frame: Frame) => string | undefined): void {
+  function load(version: number, start?: (frame: Frame) => string | undefined): void {
     stopWaiting();
-    loads += 1;
-    const live = loads;
-    const next = { version, state: main.dataset.state, live, page: io.page() };
+    from = start;
     // Only the frames whose files changed take a build of the version they show; a new version
     // (the first edit of a session), a reset and a change that names no file reach all of them.
     const { thingOf } = io;
-    const takes =
-      thingOf !== undefined && from === undefined && main.dataset.version === String(version)
-        ? takesBuild([...changed], io.things?.() ?? [])
-        : null;
+    const same = main.dataset.version === String(version);
+    if (thingOf !== undefined && start === undefined && same) {
+      const own = takesBuild([...changed], io.things?.() ?? []);
+      takes = (frame) => own(thingOf(frame));
+    } else takes = () => true;
     changed.clear();
-    const moves: [Frame, string][] = [];
-    for (const frame of bridge.frames()) {
-      // A card asked to leave still shows the older page: it takes every build.
-      const stays = !swapping.get(frame)?.leaves;
-      if (stays && takes !== null && thingOf !== undefined && !takes(thingOf(frame))) continue;
-      const address = frameAddress(from?.(frame) ?? frame.element.src, next);
-      if (address !== undefined) moves.push([frame, address]);
-    }
-    if (moves.length === 0) return;
-    if (main.dataset.version !== String(version)) {
+    if (!same) {
       // The first edit of a session started this version: the address names it from now on.
       main.dataset.version = String(version);
       io.replacePage(pageAddress(io.page(), version));
     }
-    // An answer to an older build is no longer waited for.
-    for (const frame of [...swapping.keys()]) forget(frame);
-    loading = new Set(moves.map(([frame]) => frame));
-    // The card looked at and the visible ones take the build now; the others one after another,
-    // so their work never runs while those take theirs. A newer build drops the queue.
-    active.clear();
-    const items = moves.map(([frame, address]) => ({
-      frame,
-      address,
-      live,
-      version,
-      script,
-      selected: frame === bridge.frame,
-      area: io.visible?.(frame) ?? 1,
-    }));
-    const ordered = frameOrder(items);
-    queue = ordered.filter((item) => !takesNow(item));
-    for (const item of ordered.filter(takesNow)) launch(item);
-    // Every card off screen and none the selection's: the first of them goes at once.
-    const first = active.size === 0 ? queue.shift() : undefined;
-    if (first) launch(first);
+    swaps.take({ version, script });
   }
 
   function onBuild(build: BuildEvent): void {
@@ -404,53 +297,8 @@ export function createLiveFrame(deps: LiveFrameDeps, io: LiveFrameIo): LiveFrame
       const build = buildOf(event);
       if (build && build.slug === slug) onBuild(build);
     },
-    ready(frame = bridge.frame, live) {
-      const asked = swapping.get(frame);
-      // The answer to an older swap, or to one no longer waited for: not the build asked for.
-      if (live !== undefined && live !== asked?.live) return;
-      // Without a build number the frame loaded: it shows the build on disk, however it came.
-      forget(frame);
-      if (!loading.delete(frame)) return;
-      // A card removed meanwhile never says `ready`; the others need not wait for it.
-      const cards = bridge.frames();
-      for (const one of [...loading]) {
-        if (cards.includes(one)) continue;
-        loading.delete(one);
-        active.delete(one);
-        forget(one);
-      }
-      queue = queue.filter((item) => cards.includes(item.frame));
-      release(frame);
-      if (loading.size > 0) return;
-      store.set({ builds: store.get().builds + 1 });
-      const { on, selection } = store.get();
-      if (!on) return;
-      // The page in the frame is a new render: edit mode, the outlines and the tree again.
-      bridge.send({ type: 'edit', on: true });
-      if (selection.length > 0) bridge.send({ type: 'select', ids: selection });
-      bridge.send({ type: 'tree', request: bridge.nextRequest() });
-    },
-    swapped(frame, live, step, scroll) {
-      const asked = swapping.get(frame);
-      // The answer to an older swap, or to one no longer waited for.
-      if (!asked || asked.live !== live) return;
-      if (step === 'held') {
-        // A gesture runs in the card. It says `free` when that ends, however long it takes.
-        asked.cancel();
-        release(frame);
-        return;
-      }
-      forget(frame);
-      if (step === 'failed') {
-        plainly(frame, asked, scroll);
-        return;
-      }
-      release(frame);
-      // `free`: the gesture ended. A change it made is on its way, and that build is the one to
-      // show; without one this build is asked for again.
-      if (sources > 0 || store.get().busy) waitForNext(asked.version);
-      else ask(frame, asked);
-    },
+    ready: (frame = bridge.frame, live) => swaps.ready(frame, live),
+    swapped: swaps.swapped,
   };
 }
 

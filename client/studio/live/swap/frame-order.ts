@@ -1,6 +1,6 @@
-// Which card takes a build first (the live loop, `live-frame.ts`): the card the person works in,
-// then the cards on screen, the biggest part showing first, then the ones off screen. Each takes
-// the build on the same thread, so the one looked at must not wait behind the ones that are not.
+// Which card takes a build first (`frame-swaps.ts`): the card the person works in, then the cards on
+// screen, the biggest part showing first, then the ones off screen. Each takes the build on the same
+// thread, so the one looked at must not wait behind the ones that are not.
 
 export type Placed = {
   /** The card of the selection or the last edit. */

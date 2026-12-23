@@ -3,12 +3,12 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { TAB } from '../../../../../client/studio/edit/sync/tab.ts';
+import type { Frame } from '../../../../../client/studio/frames.ts';
 import {
   LEAVE_ANSWER_MS,
   SWAP_ANSWER_MS,
-} from '../../../../../client/studio/edit/sync/live-frame.ts';
-import { TAB } from '../../../../../client/studio/edit/sync/tab.ts';
-import type { Frame } from '../../../../../client/studio/frames.ts';
+} from '../../../../../client/studio/live/swap/frame-swaps.ts';
 import {
   addCards,
   build,
