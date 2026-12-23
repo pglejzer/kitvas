@@ -93,6 +93,48 @@ for (const [reach, hits] of [
   });
 }
 
+/** A built page whose sheet and font lie on the web, as a kit's can, with a picture from there. */
+function webAssetsPage(): string {
+  const file = join(tempDir('kitvas-reach-'), 'index.html');
+  const style = [
+    '@import url(https://fonts.example/kit.css);',
+    '@font-face { font-family: web; src: url(https://fonts.example/kit.woff2); }',
+    'p { font-family: web; }',
+  ].join('\n');
+  const html = [
+    '<!doctype html><meta charset="utf-8">',
+    `<style>${style}</style>`,
+    '<p>Text</p><img src="https://pictures.example/shop.png" alt="">',
+  ];
+  writeFileSync(file, html.join('\n'));
+  return file;
+}
+
+test("a picture from the web is a failed request of the page, its kit's fonts and sheets are not", {
+  timeout: TEST_MS,
+}, async (t) => {
+  const browser = await session(() => createPlaywrightBrowser(options).open());
+  if (browser === undefined) return t.skip(NO_BROWSER);
+  try {
+    const report = await browser.visit({
+      page: webAssetsPage(),
+      state: 'filled',
+      width: 1280,
+      height: 900,
+      screenshot: null,
+      card: null,
+      passes: [],
+      options: {},
+    });
+    assert.deepEqual(
+      report.failedRequests.map((request) => request.url),
+      ['https://pictures.example/shop.png'],
+    );
+  } finally {
+    await browser.close();
+  }
+});
+
 test("a page in the studio's shared browser asks no address it names", {
   timeout: TEST_MS,
 }, async (t) => {

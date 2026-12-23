@@ -224,6 +224,9 @@ function createSession(
         });
         page.on('pageerror', (error) => report.pageErrors.push(error.message));
         page.on('requestfailed', (request) => {
+          // A draft brings no font and no sheet: they are its kit's, the studio draws the page
+          // without the web's ones too, and nothing in the draft could mend them.
+          if (['font', 'stylesheet'].includes(request.resourceType())) return;
           report.failedRequests.push({
             url: request.url(),
             reason: request.failure()?.errorText ?? '',
