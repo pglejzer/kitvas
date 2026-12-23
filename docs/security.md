@@ -1,6 +1,6 @@
 # Security model
 
-The kitvas studio is a local HTTP server that shows UI prototypes in the user's browser and runs build and check jobs for the CLI. It listens on 127.0.0.1 on two ports: one for pages and the JSON API, one for the prototypes. This is a STRIDE model of that server, with the OWASP ASVS 5.0.0 requirements each control maps to, written `v5.0.0-<id>`. The rows say what the code does today; where an id fits only partly, the row says so.
+The kitvas studio is a local HTTP server that shows UI prototypes in the user's browser and runs build and check jobs for the CLI. It listens on 127.0.0.1 on two ports: one for pages and the JSON API, one for the prototypes. While you share a draft with a link, it opens one more small server, the door (`src/studio/door/`, ADR 0176), which a tunnel reaches from the internet. This is a STRIDE model of these servers, with the OWASP ASVS 5.0.0 requirements each control maps to, written `v5.0.0-<id>`. The rows say what the code does today; where an id fits only partly, the row says so.
 
 ## Assets
 
@@ -16,7 +16,9 @@ The kitvas studio is a local HTTP server that shows UI prototypes in the user's 
 - A web page on another origin in the user's browser: CSRF, DNS rebinding, cross-site reads, framing.
 - A malicious prototype running inside the studio. Prototype code is untrusted: agents write it and it may come from a kit.
 - Another program on the machine that guesses the ports.
-- Out of scope: a network attacker (loopback only) and malware running as the same user, which can read the user's files anyway.
+- A stranger on the internet who finds the address of a shared draft, or gets a link that was passed on.
+- A guest of a shared draft who wants more than that draft, or to disturb the others.
+- Out of scope: a network attacker on the studio's two servers (loopback only) and malware running as the same user, which can read the user's files anyway.
 
 ## Threats and controls
 
@@ -52,6 +54,14 @@ The kitvas studio is a local HTTP server that shows UI prototypes in the user's 
 | E | Prototype code reaches the studio's origin and its token | The sandbox without `allow-same-origin`, a second origin, and no token on that origin (see the sandbox row above) | `server/frame-handler.ts`, `pages/routes.ts` | `v5.0.0-15.2.5`, `v5.0.0-3.2.1` |
 | E | The CLI ends an unrelated process by a stale pid | A pid is ended by force only when the studio answered from it, or it was started just now | `run/lifecycle.ts`, `run/processes.ts` | no id fits |
 | E | A dependency runs code at install | Exact version pins, a committed lockfile, `npm ci --ignore-scripts` (the session hook and CI), and `npm audit --audit-level=high` in `npm run check` | `package.json`, `package-lock.json`, `.github/workflows/check.yml` | `v5.0.0-15.2.4` |
+| S | A stranger opens a shared draft, or guesses a code | The link holds a 256-bit random secret and a 6-character code goes with it. Both work once; only "Join" (a POST, checked for `Origin` and `Sec-Fetch-Site`) spends them, never a load. A try is counted before the code is compared, in constant time, and the fifth wrong one kills the link from any browser. The session is a new random id in a `__Host-` cookie (Secure, HttpOnly, SameSite=Lax) | `door/passes.ts`, `door/serve.ts` | not mapped |
+| I | A guest or a stranger reaches something else than the shared draft | The door is handed that one draft and takes no name of a draft, path, project or kit. A file is a name looked up in a list, never a path. The door accepts only the tunnel's whole name; everything else, errors included, is the same bare 404. A guard test keeps its imports to a short list. The studio's two servers never hear the tunnel | `door/serve.ts`, `door/door.ts`, `test/helpers/architecture.ts` | not mapped |
+| I | The shared draft's code acts as the guest | Its files leave in the sandbox, and the frame around them is sandboxed too. The guest page runs scripts by nonce, connects and frames only its own address and may not be framed; `no-referrer`, `noindex` and `no-store` everywhere | `door/serve.ts`, `share/pages/` | not mapped |
+| T | A guest sends more than a pointer, a selection, a comment or their name | Strict schemas refuse an unknown type or field, and the whole message with it. Every text is drawn as text, never markup, with control and direction characters taken out | `door/room/messages.ts`, `door/room/` | not mapped |
+| R | A link or a key ends up in a log | Links, codes, sessions and keys are kept in memory only and told once. Nothing of a request is logged; the log gets fixed sentences | `door/passes.ts`, `door/` | not mapped |
+| D | A guest or a stranger floods the door | At most 10 guests, 500 characters a comment, 500 comments and replies a draft, a limit per person on messages, a small request body (1 KiB) and message (16 KiB), no compression, and 4 open connections a guest | `door/serve.ts`, `door/socket.ts`, `door/room/limits.ts` | not mapped |
+| E | Access goes on after the host meant it to end | "End access", a new link, "Stop sharing", a stop of the studio, the draft's deletion, the tunnel's exit and 10 minutes without a studio page void the session, the key and the open connections at once. `cloudflared` does not outlive the studio | `door/passes.ts`, `share/sharing.ts`, `share/tunnel/` | not mapped |
+| S | A planted program or setting takes the tunnel's place, or a command starts a sharing | `cloudflared` inside the project is refused; it is started by its full path, with no shell, with an empty settings file of its own and no self-update. Only a click on the studio's page starts a sharing: the routes need the page cookie, never the token, and no command prints a link | `share/tunnel/`, `api/share/share-routes.ts` | not mapped |
 
 ## Not covered
 
@@ -64,20 +74,26 @@ The kitvas studio is a local HTTP server that shows UI prototypes in the user's 
 - A job's stderr is also searched for the CLI's JSON answer.
 - Refused requests are logged at most 20 a minute; beyond that only their count is written, with the first refusal of a later minute.
 - The prototype origin shares the hostname with the studio and differs only by port; `v5.0.0-3.5.4` asks for different hostnames. The sandbox's opaque origin is what separates them, and the key in every address, not `frame-ancestors`, is what keeps other sites from framing a prototype. The prototype's CSP allows inline styles (`style-src ... 'unsafe-inline'`).
-- No TLS and no HSTS (`v5.0.0-3.4.1`): the traffic never leaves the machine. No CSP reporting endpoint (`v5.0.0-3.4.7`). The token sits in a plain file, not a vault (`v5.0.0-13.3.1`).
+- No TLS and no HSTS (`v5.0.0-3.4.1`): the studio's traffic never leaves the machine. A shared draft's is encrypted to Cloudflare, which ends the encryption and can see it. No CSP reporting endpoint (`v5.0.0-3.4.7`). The token sits in a plain file, not a vault (`v5.0.0-13.3.1`).
 - Jobs run with the user's rights; the limits stop runaways, they are not an OS sandbox. A process that a job's command starts in a process group or job object of its own would outlive a kill; none does today (tsc, esbuild and Sass do not).
 - Killing the shared browser and its leftovers on exit has been tried on Windows only, not by hand on Linux or macOS.
 - `npm audit` runs at level high only, and `--ignore-scripts` is set by the hook and CI, not by `package.json`.
+- Do not let Claude drive the studio's page while you share: its screen shows guests' words, and it can press what you can.
+- An agent with a shell on this computer can do what its person can.
+- The shared draft's own code, in its frame, can read the names and places it is told. The frame's policy closes the network to it, but WebRTC, which no page policy covers, stays open. The same holds for any draft open in the studio.
+- One guest can use up the 500 comments of a draft.
+- Anyone at a guest's open browser is that guest until you end their access. Whoever changes the browser needs a new link.
 
 ## What leaves your machine
 
 - The studio binds to 127.0.0.1 and needs no account. Pages need a cookie that only a one-time link gives. Prototypes run in a sandboxed frame on a second port.
-- kitvas itself calls the network in three cases: the npm install of its own packages, the Chromium download when you ask for it, and a page you ask it to read. A local or private address is refused unless you pass `--allow-private`.
+- A draft you share with a link goes to the people who have a link, through Cloudflare, only after your click and while your studio runs ([share](share.md)). The public env values of the project (`NEXT_PUBLIC_`, `VITE_` and the like) that the draft's kit reads are in its script, so a guest gets them, as a visitor of your app would.
+- kitvas itself calls the network in four cases: the npm install of its own packages, the Chromium download when you ask for it, a page you ask it to read, and the tunnel while you share a draft. A local or private address is refused unless you pass `--allow-private`.
 - The `kitvas:scout` agent searches the public web through Claude Code's own search and fetch tools, not a call of kitvas. Its queries carry only the public terms of a question, never your name, paths, code or draft text (`reference/scout.md`).
 - The `kitvas:learner` agent may use a documentation MCP (Context7) for a well-known package, when you have one installed. Without it the agent reads the package alone.
 - A new project for a code hand-off is made by the stack's own generator, which Claude runs after your yes and which downloads from the registries that stack uses. `kitvas handoff env` only runs the version commands of programs already on your machine and calls no network. The documentation lookup sends only public terms: the stack's name and "create a project".
 - Figma is read, and a draft is sent to it, only through your own Figma MCP. A send starts after you say yes, unless a line in the `## Handoff` section of the project's `.kitvas/decisions.md` says to send without asking. kitvas holds no key and calls no Figma API itself.
-- Apart from a Figma send you asked for, kitvas sends your drafts to nobody. Claude Code itself sends what it reads to the model, as in any session. That is not a kitvas feature, and it applies to the files of a draft Claude reads.
+- Apart from a Figma send you asked for and a sharing you started, kitvas sends your drafts to nobody. Claude Code itself sends what it reads to the model, as in any session. That is not a kitvas feature, and it applies to the files of a draft Claude reads.
 
 ## Reporting
 
