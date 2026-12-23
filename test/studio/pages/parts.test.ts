@@ -93,7 +93,7 @@ test('findings are numbered across both groups, with their check and their detai
   const head = (tone: string, n: number, title: string, meta: string): string =>
     `<span class="num checks-num" data-tone="${tone}">${n}</span><div class="checks-finding-text">` +
     `<span class="checks-finding-title">${title}</span><small class="k-meta">${meta}</small>`;
-  assert.ok(text.includes(head('fix', 1, 'The phone field has no label.', 'Input.0 in Draft')));
+  assert.ok(text.includes(head('fix', 1, 'The phone field has no label.', 'Input in Draft')));
   assert.ok(text.includes(head('review', 3, 'The console shows an error.', 'Runtime')));
   // The tiles count what each shows; the accepted ones have a chip only when there are any.
   assert.ok(text.includes('data-checks-filter="fix" data-count="1" aria-pressed="false"'));

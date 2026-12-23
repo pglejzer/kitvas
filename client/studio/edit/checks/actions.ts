@@ -135,6 +135,7 @@ export function actionsOf(
   const { element } = facts;
   if (plan.show && element !== null) {
     const show = small(text('checks.show'), '');
+    show.dataset.showOnCanvas = '';
     show.addEventListener('click', () => {
       // A finding seen only with option values shows them first, so the element is on the page.
       const seenWith = facts.options ?? [];

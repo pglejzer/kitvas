@@ -16,7 +16,7 @@ import {
   guidelineFor,
   type WaivedFinding,
 } from '../../../checks/index.ts';
-import type { Translate } from '../../../shared/index.ts';
+import { elementIn, type Translate } from '../../../shared/index.ts';
 import type { Line, Place } from '../../views/status.ts';
 import { type Html, html, trusted } from '../html.ts';
 import { icon } from '../icons/icon.ts';
@@ -60,19 +60,6 @@ export function checkCounts(
   const fix = shown.filter((finding) => finding.severity === 'fix').length;
   const review = shown.length - fix;
   return { all: shown.length + waived.length, fix, review, accepted: waived.length };
-}
-
-/** `Card.2` in `Pricing` for `sections/Pricing:section/Stack/Card.2`; no section for a bare id. */
-export function elementIn(id: string): { element: string; section: string } {
-  const colon = id.indexOf(':');
-  if (colon < 0) return { element: id, section: '' };
-  const section = id.slice(0, colon).split('/').pop() ?? '';
-  const element =
-    id
-      .slice(colon + 1)
-      .split('/')
-      .pop() ?? '';
-  return { element: element === '' ? id : element, section };
 }
 
 function placeOf(t: Translate, finding: Finding): string | null {

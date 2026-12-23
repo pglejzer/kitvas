@@ -44,6 +44,8 @@ import { grip, leftSide, lockedNote, rail, rightSide } from '../editor/editor-si
 import { openingLayout, openingMark } from '../editor/first-layout.ts';
 import type { PageRequest } from '../gallery.ts';
 import { type Html, html } from '../html.ts';
+import { lastPicture } from '../library/picture.ts';
+import { shareNotice } from '../share/notice.ts';
 import { page } from '../shell.ts';
 import type { Skin } from '../skin.ts';
 import { kitName } from '../start/kit-name.ts';
@@ -288,7 +290,7 @@ export function draftPage(deps: DraftPageDeps, slug: string, request: PageReques
     timeline: info.built && compare === null,
   };
   const canvas = html`<section class="stage-canvas" data-shell="canvas" aria-label="${t('studio.edit.shell.canvas')}">${cards(view, editable)}${pills({ t, choice, states: info.states, link, breakpoints: breakpointsOf(deps.kits, draft.kit.id), options, added: additions })}${canvasTools(t)}</section>`;
-  const body = html`<main class="draft-page side-screen"${mainAttrs(view, editable)}>${openingMark(request.nonce)}${bar}<div class="side-body">${rail(t)}${leftSide(sides)}${grip(t, 'left')}${canvas}${grip(t, 'right')}${rightSide(sides)}${openingLayout(request.nonce)}</div>${editMenu(editable)}${editTexts({ t, nonce: request.nonce, kit, source: additions.source })}${trashTexts({ t, nonce: request.nonce })}<script type="module" src="/assets/draft.js"></script></main>`;
+  const body = html`<main class="draft-page side-screen"${mainAttrs(view, editable)}>${openingMark(request.nonce)}${bar}<div class="side-body">${rail(t)}${leftSide(sides)}${grip(t, 'left')}${canvas}${grip(t, 'right')}${rightSide(sides)}${openingLayout(request.nonce)}</div>${editMenu(editable)}${block === 'compare' ? '' : shareNotice(t, draft.title, lastPicture(deps, request.host, slug, version)?.src ?? null)}${editTexts({ t, nonce: request.nonce, kit, source: additions.source })}${trashTexts({ t, nonce: request.nonce })}<script type="module" src="/assets/draft.js"></script></main>`;
   return page({
     title: draft.title,
     nonce: request.nonce,

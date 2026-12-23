@@ -5,7 +5,6 @@ import type { Translate } from '../../../../src/shared/index.ts';
 import type { ChoiceLink } from '../../../../src/studio/pages/draft/draft-links.ts';
 import {
   checkCounts,
-  elementIn,
   guidelineNote,
   notesSection,
 } from '../../../../src/studio/pages/draft/notes.ts';
@@ -311,14 +310,6 @@ test('a long message stays in the attribute the script reads, escaped', () => {
   }).text;
   assert.ok(text.includes(`data-message="&quot;${'x'.repeat(400)}&quot; &lt;b&gt;"`));
   assert.ok(text.includes('data-hint="a &amp; b"'));
-});
-
-test('the element is named with its section, and the elements helper splits the id', () => {
-  assert.deepEqual(elementIn('sections/Pricing:section/Stack/Card.2'), {
-    element: 'Card.2',
-    section: 'Pricing',
-  });
-  assert.deepEqual(elementIn('plain'), { element: 'plain', section: '' });
 });
 
 test('an accepted finding with no element has no element attribute, and none means no heading', () => {

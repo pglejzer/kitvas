@@ -97,8 +97,12 @@ export function mountPanels(main: HTMLElement): Panels {
   const parts: Record<Side, Parts> = { left, right };
   const tabRow = right.switches[0]?.parentElement;
   if (tabRow) mountTabRow(tabRow);
+  // A hidden switch names no pane: the rail's Comments, while there is nothing to show.
   const paneIds = (side: Side): string[] =>
-    parts[side].switches.map((one) => paneOf(side, one) ?? '').filter((id) => id !== '');
+    parts[side].switches
+      .filter((one) => !one.hidden)
+      .map((one) => paneOf(side, one) ?? '')
+      .filter((id) => id !== '');
   const storage = storageOf();
   const settings = readSettings(storage);
   const mover = createMover(main);
@@ -124,6 +128,8 @@ export function mountPanels(main: HTMLElement): Panels {
 
   function renderSwitches(side: Side): void {
     const { aside, switches } = parts[side];
+    // A pane whose switch was hidden meanwhile gives way to the mode's own.
+    view[side].tab = tabFor(side, mode, view[side].tab, paneIds(side));
     const current = view[side].tab;
     const shown = { tab: current, open: isOpen(side) };
     for (const one of switches) {
@@ -367,6 +373,12 @@ export function mountPanels(main: HTMLElement): Panels {
     if (side !== null && pane !== undefined) openPane(side, pane);
   });
 
+  // "Show" of a comment or a finding: a panel over the canvas would cover what it shows.
+  main.addEventListener('click', (event) => {
+    if (overlay === null || !(event.target instanceof Element)) return;
+    if (event.target.closest('[data-show-on-canvas]')) setOverlay(null, true);
+  });
+
   // The mode's defaults apply only where the person set nothing (`foldOnSwitch`, `tabFor`):
   // Preview and Edit trade places as one move.
   new MutationObserver(() => {
@@ -379,6 +391,17 @@ export function mountPanels(main: HTMLElement): Panels {
     }
     render();
   }).observe(main, { attributes: true, attributeFilter: ['data-mode'] });
+
+  // The rail's Comments shows only once the page knows there is something in it: where it was the
+  // pane picked last, it is the one shown again. Whether the panel is open stays as it was.
+  for (const button of left.switches) {
+    new MutationObserver(() => {
+      const pane = button.dataset.railTab;
+      if (button.hidden || pane !== settings.left.tab) return;
+      view.left.tab = pane;
+      render();
+    }).observe(button, { attributes: true, attributeFilter: ['hidden'] });
+  }
 
   // A conflict needs an answer: its panel opens, for this page only.
   const conflict = right.aside.querySelector<HTMLElement>('[data-edit="conflict"]');

@@ -1,12 +1,12 @@
 // The editor screen's top bar (plan 15, C4; plan 18, task A), the shared `.k-bar` in three parts:
 // the kitvas mark (a link home), "Drafts / title" and the version menu; Preview | Edit; and the
 // end. On a version that can be edited the end holds Claude's status, the session line, undo and
-// redo (in Edit) or the findings, the notes and Compare (in Preview), View, More and Save version
-// (`client/studio/edit/history/session.ts` runs the session's controls). On any other version it
-// holds Claude's status, the findings, Compare, View and More. The status is the slot every bar
-// has (`barStatusSlot`, painted by `client/studio/shell/bar-status.ts`). The menus are plain
-// links in `<details>`, so they work without the script; More holds Compare and the list of
-// shortcuts, which `?` opens too. A word beside an icon (`k-bar-word`) gives way in a narrow bar
+// redo (in Edit) or the findings, the notes and Compare (in Preview), View, More, Share and Save
+// version (`client/studio/edit/history/session.ts` runs the session's controls). On any other version
+// it holds Claude's status, the findings, Compare, View, More and, outside compare, Share. The status
+// is the slot every bar has (`barStatusSlot`, painted by `client/studio/shell/bar-status.ts`). The
+// menus are plain links in `<details>`, so they work without the script; More holds Compare and the
+// list of shortcuts, which `?` opens too. A word beside an icon (`k-bar-word`) gives way in a narrow bar
 // (`skin/editor/shell/bar.ts`); the icon and the name stay.
 
 import type { Draft } from '../../../drafts/index.ts';
@@ -197,11 +197,14 @@ function findingsButton(input: BarInput): Html {
   return html`<button type="button" class="k-btn" data-bar-findings data-open-pane="checks" title="${open}">${dot}<span>${t(line.key, line.params)}</span></button>`;
 }
 
-/** The open notes; hidden until the notes say how many there are (C8, task B). */
-function notesButton(t: Translate): Html {
-  const name = t('studio.edit.notes.title');
+/**
+ * A button that opens a pane and carries its open count, hidden until its script shows it: the notes
+ * (C8, task B), and the comments for the phone, where no rail is.
+ */
+function countedButton(t: Translate, pane: 'notes' | 'comments'): Html {
+  const name = t(`studio.edit.${pane}.title`);
   const open = t('studio.edit.shell.open', { name });
-  return html`<button type="button" class="k-btn" data-bar-notes data-open-pane="notes" title="${open}" hidden>${name}<span class="k-count" data-count></span></button>`;
+  return html`<button type="button" class="k-btn" data-bar-${pane} data-open-pane="${pane}" title="${open}" hidden>${name}<span class="k-count" data-count></span></button>`;
 }
 
 /**
@@ -227,17 +230,24 @@ function barEnd(input: BarInput): Html {
   const findings = findingsButton(input);
   const compare = compareMenu(input);
   const play = playLink(input);
+  const comments = countedButton(t, 'comments');
   const tail = html`<span class="k-sep bar-sep" aria-hidden="true"></span>${viewButton(t)}${moreMenu(input)}`;
+  // Its script turns it into "Sharing" with the guests' discs (`client/studio/share/button.ts`).
+  // A comparison has none: guests are told nothing then, and a start would have nothing to show.
+  const share =
+    input.block === 'compare'
+      ? ''
+      : html`<button type="button" class="k-btn k-btn-line bar-share" data-share-open>${t('studio.share.open')}</button>`;
   if (input.block !== null) {
-    return html`<div class="k-bar-end">${status}${findings}${compare}${play}${tail}</div>`;
+    return html`<div class="k-bar-end">${status}${findings}${comments}${compare}${play}${tail}${share}</div>`;
   }
   const undo = t('studio.edit.shell.undo');
   const redo = t('studio.edit.shell.redo');
   const edit = html`<span class="bar-group bar-in-edit"><button type="button" class="k-icon-btn" data-edit-undo disabled aria-label="${undo}" title="${undo}">${icon('undo')}</button><button type="button" class="k-icon-btn" data-edit-redo disabled aria-label="${redo}" title="${redo}">${icon('redo')}</button></span>`;
-  const preview = html`<span class="bar-group bar-in-preview">${findings}${notesButton(t)}${compare}</span>`;
+  const preview = html`<span class="bar-group bar-in-preview">${findings}${countedButton(t, 'notes')}${comments}${compare}</span>`;
   const session = html`<span class="bar-session bar-in-edit k-clip" data-edit-session role="status"></span>`;
   const save = html`<button type="button" class="k-btn" data-edit-unsave hidden>${t('studio.edit.shell.unsave')}</button><button type="button" class="k-btn k-btn-primary bar-save" data-edit-save disabled>${t('studio.edit.save')}</button>`;
-  return html`<div class="k-bar-end">${status}${session}${edit}${preview}${play}${tail}${save}</div>`;
+  return html`<div class="k-bar-end">${status}${session}${edit}${preview}${play}${tail}${share}${save}</div>`;
 }
 
 export function editorBar(input: BarInput): Html {

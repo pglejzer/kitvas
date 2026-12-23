@@ -29,6 +29,10 @@ export const SKIN_EDITOR_PHONE = `
   }
   .bar-editor > .k-bar-start { grid-area: top; }
   .bar-editor > .k-bar-end { grid-area: foot; }
+  /* The bottom bar holds its buttons in one row down to 360 px, so they sit closer; the findings'
+     dot keeps a button of the target size. */
+  .bar-editor > .k-bar-end { gap: var(--st-space-2); }
+  .bar-editor > .k-bar-end .k-btn { min-width: var(--st-size-target); padding: 0 var(--st-space-6); }
   .bar-editor > .k-bar-mid { display: none; }
   :root[data-panels="flush"] .bar-editor > .k-bar-start { border-bottom: 1px solid var(--st-color-line); }
   :root[data-panels="flush"] .bar-editor > .k-bar-end { border-top: 1px solid var(--st-color-line); }
