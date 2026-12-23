@@ -15,7 +15,11 @@ export const SKIN_GUEST = `
   height: 100dvh;
   overflow: hidden;
 }
-.guest-bar { grid-column: 1 / -1; }
+/* The end keeps its buttons whole: where the bar is full, the middle's line clips. */
+.guest-bar {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+}
 .guest-page > .stage-canvas { grid-row: 2; grid-column: 1; }
 .guest-comments {
   grid-row: 2;

@@ -11,6 +11,7 @@ import { cardSize } from '../canvas/caption.ts';
 import { createCardList } from '../canvas/card-list.ts';
 import { extraWidths } from '../canvas/card-rules.ts';
 import { createWidthCard, sizeFrame, type WidthCard } from '../canvas/cards/width-card.ts';
+import { sendScrollTo } from '../canvas/frame-link.ts';
 import { widthCards } from '../canvas/together.ts';
 import { chooseWidth, readShown, shownWidth } from '../canvas/width.ts';
 import { mountComments } from '../comments/comments.ts';
@@ -31,6 +32,7 @@ import { connectRoom } from '../room/connection.ts';
 import { mountOnCanvas } from '../room/on-canvas.ts';
 import { mountGuestComments } from './comments.ts';
 import { createFollow } from './follow.ts';
+import { createHostScroll } from './host-scroll.ts';
 import { createNote } from './note.ts';
 import { mountGuestPeople } from './people.ts';
 import { createPhoneView } from './phone.ts';
@@ -51,15 +53,16 @@ function partsOf(main: HTMLElement) {
   const open = document.querySelector<HTMLButtonElement>('button[data-guest="open-comments"]');
   const leave = document.querySelector<HTMLButtonElement>('button[data-guest="leave"]');
   const view = document.querySelector<HTMLButtonElement>('button[data-guest="view"]');
+  const scroll = document.querySelector<HTMLButtonElement>('button[data-guest="follow"]');
   const room = main.querySelector<HTMLElement>('[data-canvas="scroll"]');
   const world = main.querySelector<HTMLElement>('[data-canvas="world"]');
   const board = world?.querySelector<HTMLElement>('[data-board]');
   const lead = findFrames(main)[0];
   if (!said || !note || !leave || !world || !board || !lead) return undefined;
   if (!bar || !count || !list || !rows || !nowhere || !comments || !open) return undefined;
-  if (!view || !room) return undefined;
+  if (!view || !scroll || !room) return undefined;
   const people = { bar, count, list, rows, said: nowhere };
-  return { said, people, note, leave, comments, open, view, room, world, board, lead };
+  return { said, people, note, leave, comments, open, view, scroll, room, world, board, lead };
 }
 
 /** What the server drew into the page. */
@@ -147,6 +150,11 @@ export function startGuestPage(main: HTMLElement): void {
   let host: string | undefined;
   const extras = new Map<number, WidthCard>();
   const things = mountThings(board, lead, list, canvas);
+  const hostScroll = createHostScroll({
+    button: parts.scroll,
+    cards: () => widthCards(list),
+    send: sendScrollTo,
+  });
 
   /** A frame's address for a build of what is shown, with the host's options in it. */
   function address(frame: Frame, live: number): string | undefined {
@@ -240,6 +248,7 @@ export function startGuestPage(main: HTMLElement): void {
     canvas?.frameReady(frame);
     things.ready(frame);
     follow.ready(frame, has);
+    if (list.thing(frame) === null) hostScroll.ready(frame);
   }
 
   window.addEventListener('message', (event) => {
@@ -250,8 +259,12 @@ export function startGuestPage(main: HTMLElement): void {
     if ((message.type === 'ready' || message.type === 'shown') && list.thing(frame) === null) {
       frame.element.style.backgroundColor = message.ground ?? '';
     }
-    if (isCanvasFrame(message)) canvas.hear(frame, message);
-    else if (message.type === 'ready') ready(frame, message, message.live);
+    if (isCanvasFrame(message)) {
+      canvas.hear(frame, message);
+      if (message.type === 'scrolled' && message.hand && list.thing(frame) === null) {
+        hostScroll.byHand();
+      }
+    } else if (message.type === 'ready') ready(frame, message, message.live);
     // The answer to the question below: the frame loaded before this script ran.
     else if (message.type === 'elements' && !frame.ready) ready(frame, first);
     else if (message.type === 'swap') {
@@ -268,6 +281,7 @@ export function startGuestPage(main: HTMLElement): void {
       comments.hear(message);
       if (message.type === 'hello') you = message.you;
       else if (message.type === 'shown') follow.hear(message);
+      else if (message.type === 'scroll') hostScroll.hear(message.at);
       else if (message.type === 'people') {
         people.paint(message.people, you);
         host = message.people.find((person) => person.tone === 0)?.name;
@@ -275,6 +289,7 @@ export function startGuestPage(main: HTMLElement): void {
       } else if (message.type === 'ended') {
         here.end();
         comments.end();
+        hostScroll.end();
         leave.disabled = true;
         note.end(message.why);
       }
@@ -288,6 +303,7 @@ export function startGuestPage(main: HTMLElement): void {
     room.close();
     here.end();
     comments.end();
+    hostScroll.end();
     leave.disabled = true;
     note.end('left');
   });

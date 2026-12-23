@@ -115,8 +115,9 @@ test('a message goes out only while connected, and say answers whether it left',
   assert.deepEqual(last().sent, ['{"type":"pointer","at":null}']);
 });
 
-test('one comment that changed is heard', (t) => {
+test("one comment that changed and the host's scroll are heard", (t) => {
   const { last, log } = setup(t);
   last().says({ type: 'comment', id: 'c1', comment: null });
-  assert.deepEqual(log, ['comment']);
+  last().says({ type: 'scroll', at: { ratio: 0.5 } });
+  assert.deepEqual(log, ['comment', 'scroll']);
 });

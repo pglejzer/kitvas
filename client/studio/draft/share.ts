@@ -1,15 +1,17 @@
 // The draft page's part in a sharing: the bar's Share button, and, while this draft is shared, the
-// host's place in the room, where it says what is on screen at once and at each change, and sees
-// where the guests are.
+// host's place in the room, where it says what is on screen at once and at each change, where its
+// page is scrolled, and sees where the guests are.
 
 import type { ElementRef, HostMessage } from '../../../src/shared/values/share.ts';
 import type { Canvas } from '../canvas/canvas.ts';
 import type { CardList } from '../canvas/card-list.ts';
 import type { EditorState, Store } from '../edit/store.ts';
-import type { Frame } from '../frames.ts';
+import { type Frame, frameMessage } from '../frames.ts';
+import { swapPorts } from '../live/swap/page-ports.ts';
 import { connectRoom } from '../room/connection.ts';
 import { mountOnCanvas, type OnCanvas } from '../room/on-canvas.ts';
 import { mountShareButton } from '../share/button.ts';
+import { createScrollSayer } from '../share/scroll.ts';
 import { createSayer, readScreen, showOf } from '../share/show.ts';
 import { onSharing, setPeople } from '../share/state.ts';
 import type { Opening } from './opening.ts';
@@ -52,6 +54,19 @@ export function mountDraftShare(
   let unhear: (() => void) | undefined;
   const sayer = createSayer((show) => room?.say({ type: 'show', show }));
   const watch = new MutationObserver(() => sayer.say(now()));
+  // Heard from the start: a host who scrolls first and shares then has a place already.
+  // A page that compares says no place: guests keep what was shown last.
+  const scrolls =
+    people && createScrollSayer((at) => room?.say({ type: 'scroll', at }), swapPorts.after);
+  if (people) {
+    window.addEventListener('message', (event) => {
+      const heard = frameMessage(people.list.frames(), event);
+      // A thing of the board scrolls on its own.
+      if (heard?.message.type === 'scrolled' && people.list.thing(heard.frame) === null) {
+        scrolls?.scrolled(heard.message);
+      }
+    });
+  }
 
   // A button that is not there waits for nothing.
   mountShareButton(
@@ -85,7 +100,9 @@ export function mountDraftShare(
         },
         (health) => {
           here?.health(health);
-          if (health === 'open') sayer.again(now());
+          if (health !== 'open') return;
+          sayer.again(now());
+          scrolls?.again();
         },
       );
       watch.observe(main, { subtree: true, attributes: true, attributeFilter: WATCHED });

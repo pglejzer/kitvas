@@ -89,6 +89,14 @@ const ShowSchema = z.strictObject({
   cards: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 });
 
+const ScrollSchema = z.strictObject({
+  type: z.literal('scroll'),
+  at: z.strictObject({
+    ratio: share,
+    anchor: z.strictObject({ id: elementId, share: z.number().min(-1).max(1) }).exactOptional(),
+  }),
+});
+
 const GuestSchema = z.discriminatedUnion('type', [
   PointerSchema,
   SelectSchema,
@@ -100,6 +108,7 @@ const HostSchema = z.discriminatedUnion('type', [
   PointerSchema,
   SelectSchema,
   z.strictObject({ type: z.literal('show'), show: ShowSchema }),
+  ScrollSchema,
 ]);
 
 const readAs =

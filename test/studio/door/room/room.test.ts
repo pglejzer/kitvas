@@ -88,6 +88,43 @@ function openRoom() {
 const pointer = (x: number) => ({ type: 'pointer', at: { on: 'board', x, y: 0 } });
 const show = (over: Partial<Show>): HostMessage => ({ type: 'show', show: { ...SHOW, ...over } });
 
+const scroll = (ratio: number): HostMessage => ({ type: 'scroll', at: { ratio } });
+
+test("guests hear the host's scroll, one who comes later too, and the host's pages do not", () => {
+  const { enter } = openRoom();
+  const anna = enter('anna');
+  const host = enter(HOST);
+  const second = enter(HOST);
+  host.say(scroll(0.5));
+  assert.deepEqual(anna.of('scroll'), [scroll(0.5)]);
+  const piotr = enter('piotr');
+  assert.deepEqual(
+    piotr.sent.map(({ type }) => type),
+    ['hello', 'people', 'shown', 'comments', 'scroll'],
+  );
+  assert.deepEqual(piotr.of('scroll'), [scroll(0.5)]);
+  assert.deepEqual(second.of('scroll'), []);
+  assert.deepEqual(enter(HOST).of('scroll'), []);
+});
+
+test("the host's last scroll stays after another version and after the host left", () => {
+  const { enter } = openRoom();
+  const host = enter(HOST);
+  host.say(scroll(0.5));
+  host.say(show({ version: 2 }));
+  host.leave();
+  assert.deepEqual(enter('anna').of('scroll'), [scroll(0.5)]);
+});
+
+test("every one of the host's scrolls counts, so the last one arrives", () => {
+  const { enter } = openRoom();
+  const anna = enter('anna');
+  const host = enter(HOST);
+  for (let time = 1; time <= 40; time += 1) host.say(scroll(time / 40));
+  assert.equal(anna.of('scroll').length, 40);
+  assert.deepEqual(anna.of('scroll').at(-1), scroll(1));
+});
+
 test('a connection that opens hears the whole present state, in its order', () => {
   const { enter } = openRoom();
   enter('anna').say(pointer(7));

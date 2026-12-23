@@ -105,6 +105,7 @@ test('no guest message writes', async () => {
     const good = { type: 'comment', act: { act: 'add', text: 'x', element: null } };
     const oddities: unknown[] = [
       { type: 'show', show: { ...SHOW, version: 1 } },
+      { type: 'scroll', at: { ratio: 0.5 } },
       { type: 'comment', act: { act: 'done', id: 'c1', done: true } },
       { ...good, draft: 'other' },
       { type: 'comment', act: { ...good.act, by: 'host' } },

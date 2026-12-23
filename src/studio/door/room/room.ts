@@ -23,7 +23,7 @@ export const HOST = 'host';
 const MAX_BROKEN = 3;
 
 /** A pointer or a selection. */
-type Move = Exclude<GuestMessage | HostMessage, { type: 'comment' | 'show' | 'name' }>;
+type Move = Exclude<GuestMessage | HostMessage, { type: 'comment' | 'show' | 'name' | 'scroll' }>;
 
 /** A name is a comment's kind: it writes their comments' file and is told to everybody. */
 const KINDS = { pointer: 'pointer', select: 'other', comment: 'comment', name: 'comment' } as const;
@@ -82,7 +82,7 @@ export function createRoom(deps: {
 }): Room {
   const { draft, now } = deps;
   const lines = new Set<Line>();
-  /** The last pointer and selection of each person, by the kind they are told as. */
+  /** The last pointer and selection of each person and the host's scroll, by the kind told. */
   const moves = new Map<string, RoomMessage>();
   /** One count a person, over all their connections. */
   const limits = new Map<string, ReturnType<typeof createLimit>>();
@@ -218,9 +218,14 @@ export function createRoom(deps: {
       leave(line);
       return;
     }
-    // Only the host's own page can say it, and the last of a quick row must arrive.
+    // Only the host's own page can say these, and the last of a quick row must arrive.
     if (said.type === 'show') {
       present(said.show);
+      return;
+    }
+    if (said.type === 'scroll') {
+      moves.set('scroll', said);
+      tellGuests(lines, (guest) => guest.tell('scroll', said));
       return;
     }
     if (!line.mayPass(KINDS[said.type])) return;
@@ -277,7 +282,10 @@ export function createRoom(deps: {
       deps.changed();
       line.tell('shown', { type: 'shown', shown, ...board });
       tellComments([line]);
-      for (const [kind, message] of moves) line.tell(kind, message);
+      for (const [kind, message] of moves) {
+        // The scroll is the host's own: their other page does not hear it.
+        if (kind !== 'scroll' || who !== HOST) line.tell(kind, message);
+      }
     },
     tellPeople: () => tellAll('people', peopleMessage()),
     tellComments: () => tellComments(),

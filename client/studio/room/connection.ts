@@ -8,19 +8,21 @@ import type { GuestMessage, HostMessage, RoomMessage } from '../../../src/shared
 /** The waits before each try after a break; the last one repeats. */
 const TRIES_MS = [1_000, 2_000, 4_000, 8_000, 10_000];
 
-const TYPES: readonly unknown[] = [
-  'hello',
-  'people',
-  'shown',
-  'pointer',
-  'select',
-  'comments',
-  'comment',
-  'ended',
-] satisfies RoomMessage['type'][];
+/** A record, so that a type of message left out of it does not compile. */
+const TYPES: Record<RoomMessage['type'], true> = {
+  hello: true,
+  people: true,
+  shown: true,
+  pointer: true,
+  select: true,
+  comments: true,
+  comment: true,
+  scroll: true,
+  ended: true,
+};
 
 const isRoomMessage = (value: unknown): value is RoomMessage =>
-  isRecord(value) && TYPES.includes(value.type);
+  isRecord(value) && typeof value.type === 'string' && Object.hasOwn(TYPES, value.type);
 
 /** What came in, when it is a message this page knows; a newer studio may say more. */
 function read(data: unknown): RoomMessage | undefined {

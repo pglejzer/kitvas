@@ -84,6 +84,12 @@ export type ElementRef = { id: string; item?: number };
 /** A place inside an element: `x` and `y` are shares of its width and height, 0 to 1. */
 export type ElementSpot = ElementRef & { x: number; y: number };
 
+/**
+ * Where a page stands: how far down it is, 0 to 1, and the section at the top of the view with how
+ * far the view is into it, as a share of its height, -1 to 1.
+ */
+export type PageScroll = { ratio: number; anchor?: { id: string; share: number } };
+
 /** What somebody does to the comments; `done` is the host's alone. */
 export type CommentAct =
   | { act: 'add'; text: string; element: ElementRef | null }
@@ -127,7 +133,7 @@ export type GuestMessage =
   | { type: 'name'; name: string };
 
 /** Everything the host's page says; its comments go through the studio's own API. */
-export type HostMessage = Moves | { type: 'show'; show: Show };
+export type HostMessage = Moves | { type: 'show'; show: Show } | { type: 'scroll'; at: PageScroll };
 
 /**
  * Everything both pages hear. A connection that opens hears `hello`, then `people`, `shown`,
@@ -135,7 +141,8 @@ export type HostMessage = Moves | { type: 'show'; show: Show };
  * that was away catches up by no way of its own. `shown` also comes after a build and a move on the
  * board; its `links` are the elements that lead to another screen, never where to. `comments` is
  * the whole list, the newest first; `comment` is the one that was just written, changed or removed
- * (`null`). Both are for guests alone: the host's page asks the studio's API for them.
+ * (`null`). Both are for guests alone: the host's page asks the studio's API for them. `scroll` is
+ * where the host's page stands, for guests alone too.
  */
 export type RoomMessage =
   | { type: 'hello'; you: string }
@@ -145,6 +152,7 @@ export type RoomMessage =
   | { type: 'select'; who: string; element: ElementRef | null }
   | { type: 'comments'; comments: CommentView[] }
   | { type: 'comment'; id: string; comment: CommentView | null }
+  | { type: 'scroll'; at: PageScroll }
   | { type: 'ended'; why: 'over' | 'access' };
 
 /** A guest as the host's panel lists them; `blocked`: their link took `CODE_TRIES` wrong codes. */

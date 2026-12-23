@@ -56,7 +56,7 @@ Type a name for the person under "Guest's name, letters only" and press **Add gu
 
 A guest opens the link, types their name (the one you gave is filled in) and, without a magic link, the code, then presses **Join**. A name has letters of any alphabet, at most 20, and no one else there may have it. They can change it later under **People**, and you always see whose link it is: "Here now, as Kasia".
 
-- You lead what is shown: the version, state, options and width. On a phone the draft takes the phone's own width. A guest zooms, pans and scrolls on their own. If you compare versions or open another draft, guests keep what you showed last.
+- You lead what is shown: the version, state, options and width. On a phone the draft takes the phone's own width. A guest zooms, pans and scrolls on their own. **Follow** in their bar scrolls their page with yours, also on a phone. It ends when they scroll by themselves or press it again. If you compare versions or open another draft, guests keep what you showed last.
 - They see your changes and Claude's as they happen, and pointers and selections with names, also when your widths differ: a pointer then stands on the same element.
 - "Show where Anna is" moves your view to them. **Leave** takes a guest out, and **Come back** brings them in again.
 - On a phone they see the draft as it is on their phone, and **Host's view** shows the width you have on screen. They point with a tap and comment.
