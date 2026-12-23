@@ -5,6 +5,7 @@
 import type { EditOp, Refusal, StyleContext } from '../../../src/edit/index.ts';
 import type { Thing } from '../../../src/shared/values/board.ts';
 import type { LinkTarget } from '../../../src/shared/values/flows.ts';
+import type { ElementRef } from '../../../src/shared/values/share.ts';
 import type { EditOutcome, EditState, Inspect } from '../../../src/studio/api/edit/edit-schemas.ts';
 import type { LiveCodeFinding } from '../../../src/studio/api/edit/live-schemas.ts';
 import type { Structure } from '../../../src/studio/api/edit/structure-schemas.ts';
@@ -76,6 +77,12 @@ export type Menu = {
   /** The element's box in page pixels, when the menu came from the frame. */
   box?: { x: number; y: number; width: number; height: number };
 };
+
+/** The document event of the menu's "Add comment", heard by the draft page's comments. */
+export const COMMENT_EVENT = 'edit-comment';
+
+/** Its detail: the element with the copy the menu names, and the menu's place in page pixels. */
+export type CommentAsked = { element: ElementRef; at: { x: number; y: number } };
 
 /** One line of the session's change list (task J). */
 /**
@@ -225,6 +232,8 @@ export type EditorState = {
   /** The frame box's scale, 0.25 to 2 (task D7). */
   zoom: number;
   menu: Menu | null;
+  /** The draft is shared, so the menu offers "Add comment". */
+  commenting: boolean;
   // Plan 18b (ADR 0061).
   /** The last change, undo or redo the studio did not save; `null` once a request is answered. */
   failed: Failed | null;
@@ -296,6 +305,7 @@ export function initialState(slug: string): EditorState {
     variant: null,
     zoom: 1,
     menu: null,
+    commenting: false,
     failed: null,
   };
 }

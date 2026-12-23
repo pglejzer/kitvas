@@ -48,6 +48,18 @@ test("a frame's late null keeps the place on the board; the same place is said o
   assert.deepEqual(said.at(-1), { at: null, tap: false });
 });
 
+test("a place told by a frame outlives the page's own null, and that frame takes it back", (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { said, pointers } = setup();
+  pointers.move(place(4), 'frame');
+  pointers.move(null);
+  context.mock.timers.tick(50);
+  assert.deepEqual(said, [{ at: place(4), tap: false }]);
+  pointers.move(null, 'frame');
+  context.mock.timers.tick(50);
+  assert.deepEqual(said.at(-1), { at: null, tap: false });
+});
+
 test('a tap goes at once and drops the move that waits', (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const { said, pointers } = setup();

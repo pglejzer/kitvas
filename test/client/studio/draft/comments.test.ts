@@ -1,5 +1,5 @@
-// The host's comments on the draft page: when they are read, when the pane is there, what is counted
-// and where "Show" leads.
+// The host's comments on the draft page: when they are read, when the pane is there, what is
+// counted, what the numbers on the page hear and where "Show" leads.
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -9,7 +9,7 @@ import { type CommentParts, mountDraftComments } from '../../../../client/studio
 import type { Editor } from '../../../../client/studio/edit/start.ts';
 import { createStore } from '../../../../client/studio/edit/store.ts';
 import type { StreamEvent, StreamHealth } from '../../../../client/studio/live/sse.ts';
-import type { CommentView, SharingView } from '../../../../src/shared/values/share.ts';
+import type { CommentView, ElementRef, SharingView } from '../../../../src/shared/values/share.ts';
 
 /** Just enough of an element: attributes, the parts found by a selector and clicks. */
 class Fake {
@@ -25,7 +25,6 @@ class Fake {
   }
   setAttribute(name: string, value: string): void {
     this.attrs.set(name, value);
-    for (const observer of observers) if (observer.node === this) observer.heard();
   }
   querySelector(selector: string): Fake | null {
     return this.parts.get(selector) ?? null;
@@ -35,26 +34,20 @@ class Fake {
   }
 }
 
-const observers: { node: Fake; heard: () => void }[] = [];
+/** What the page listens to on the document. */
+const heardOnDocument = new Map<string, (event: unknown) => void>();
 
-const names = ['document', 'MutationObserver', 'fetch'] as const;
+const names = ['document', 'fetch'] as const;
 const had = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
 before(() => {
   Object.defineProperty(globalThis, 'document', {
     configurable: true,
     // No block of texts: every word reads as its key.
-    value: { getElementById: () => null },
-  });
-  Object.defineProperty(globalThis, 'MutationObserver', {
-    configurable: true,
-    value: class {
-      private readonly heard: () => void;
-      constructor(heard: () => void) {
-        this.heard = heard;
-      }
-      observe(node: Fake): void {
-        observers.push({ node, heard: this.heard });
-      }
+    value: {
+      getElementById: () => null,
+      addEventListener: (type: string, listener: (event: unknown) => void) => {
+        heardOnDocument.set(type, listener);
+      },
     },
   });
 });
@@ -87,7 +80,7 @@ const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolv
 type Sent = { method: string; path: string; body: unknown };
 
 function setup(options: { comments?: CommentView[]; editor?: boolean; hold?: boolean } = {}) {
-  observers.length = 0;
+  heardOnDocument.clear();
   const server = { comments: options.comments ?? [], ok: true };
   const sent: Sent[] = [];
   /** With `hold`, an answer waits until the test lets it go. */
@@ -116,9 +109,13 @@ function setup(options: { comments?: CommentView[]; editor?: boolean; hold?: boo
   main.parts.set('[data-fold="left"]', fold);
 
   const shown: (readonly CommentView[])[] = [];
-  const marked: (readonly CommentView[] | null)[] = [];
+  const numbered: (readonly CommentView[])[] = [];
   const may: string[] = [];
-  const selected: (string | null)[] = [];
+  const onPage: string[] = [];
+  const added: unknown[] = [];
+  const revealed: ElementRef[] = [];
+  const selected: (ElementRef | null)[] = [];
+  let pageIo: Parameters<CommentParts['page']>[0] | undefined;
   let io: CommentsIo | undefined;
   let sharing: ((view: SharingView) => void) | undefined;
   let event: ((event: StreamEvent) => void) | undefined;
@@ -130,9 +127,17 @@ function setup(options: { comments?: CommentView[]; editor?: boolean; hold?: boo
         show: (comments) => void shown.push(comments),
         on: (element) => void selected.push(element),
         may: (what) => void may.push(what),
+        reveal: (element) => void revealed.push(element),
       };
     },
-    marks: () => ({ show: (comments) => void marked.push(comments) }),
+    page: (given) => {
+      pageIo = given;
+      return {
+        show: (comments) => void numbered.push(comments),
+        may: (what) => void onPage.push(what),
+        add: (element, at) => void added.push({ element, at }),
+      };
+    },
     sharing: (listener) => {
       sharing = listener;
     },
@@ -149,22 +154,26 @@ function setup(options: { comments?: CommentView[]; editor?: boolean; hold?: boo
   const gone: string[] = [];
   const store = createStore('shop');
   const bridge = {
-    reveal: (id: string) => void gone.push(`reveal ${id}`),
+    reveal: (id: string, item?: number) =>
+      void gone.push(item === undefined ? `reveal ${id}` : `reveal ${id} ${item}`),
     flash: (ids: readonly string[]) => void gone.push(`flash ${ids.join()}`),
   };
   const editor = options.editor
     ? ({ store, ctx: { store, bridge } } as unknown as Editor)
     : undefined;
-  const posted: { type?: unknown }[] = [];
+  const posted: { type?: unknown; item?: unknown }[] = [];
   const frame = {
     channel: 'c1',
     element: {
-      contentWindow: { postMessage: (message: { type?: unknown }) => void posted.push(message) },
+      contentWindow: {
+        postMessage: (message: { type?: unknown; item?: unknown }) => void posted.push(message),
+      },
     },
   };
   const list = { frames: () => [frame], onChange: () => {} } as unknown as CardList;
+  const canvas = { zoom: () => 1, onZoom: () => () => {} };
 
-  mountDraftComments(main as unknown as HTMLElement, { list, editor }, parts);
+  mountDraftComments(main as unknown as HTMLElement, { list, canvas, editor }, parts);
 
   return {
     server,
@@ -176,8 +185,12 @@ function setup(options: { comments?: CommentView[]; editor?: boolean; hold?: boo
     railCount,
     barCount,
     shown,
-    marked,
+    numbered,
     may,
+    onPage,
+    added,
+    revealed,
+    pageIo: () => pageIo as Parameters<CommentParts['page']>[0],
     selected,
     gone,
     posted,
@@ -292,33 +305,67 @@ test('an act is posted and its answer shown; a refused one says false', async ()
   assert.equal(await page.io().act(act), false);
 });
 
-test('the marks are drawn only while the comments pane is on screen', async () => {
+test('the numbers stand with the pane closed, and both parts hear what one may do', async () => {
   const page = setup({ comments: [comment('a')] });
   await settle();
-  assert.equal(page.marked.at(-1) ?? null, null);
-  page.rail.setAttribute('aria-pressed', 'true');
-  assert.equal(page.marked.at(-1)?.length, 1);
-  page.rail.setAttribute('aria-pressed', 'false');
-  assert.equal(page.marked.at(-1), null);
+  assert.equal(page.numbered.at(-1)?.length, 1);
+  assert.equal(page.onPage.at(-1), 'answer');
+  page.share(true);
+  assert.equal(page.may.at(-1), 'write');
+  assert.equal(page.onPage.at(-1), 'write');
 });
 
-test('with the editor, Show selects and reveals, and the panel hears the selection while Edit is on', () => {
-  const page = setup({ editor: true });
-  page.io().go('sections/A:section');
-  assert.deepEqual(page.store.get().selection, ['sections/A:section']);
-  assert.deepEqual(page.gone, ['reveal sections/A:section', 'flash sections/A:section']);
-  assert.equal(page.selected.at(-1) ?? null, null);
-  page.store.set({ on: true, selection: ['sections/B:section'] });
-  assert.equal(page.selected.at(-1), 'sections/B:section');
-  page.store.set({ on: false });
-  assert.equal(page.selected.at(-1), null);
-});
-
-test('without an editor, Show scrolls and flashes the element in every frame', () => {
+test('a press on a number opens a closed pane and reveals the element there', () => {
   const page = setup();
-  page.io().go('sections/A:section');
+  page.pageIo().open({ id: 'Card:div' });
+  assert.equal(page.bar.clicks, 1);
+  page.rail.setAttribute('aria-pressed', 'true');
+  page.pageIo().open({ id: 'Card:div', item: 1 });
+  assert.equal(page.bar.clicks, 1);
+  assert.deepEqual(page.revealed, [{ id: 'Card:div' }, { id: 'Card:div', item: 1 }]);
+});
+
+test("the editor's menu offers comments while this draft is shared, and its pick opens one", () => {
+  const page = setup({ editor: true });
+  assert.equal(page.store.get().commenting, false);
+  page.share(true);
+  assert.equal(page.store.get().commenting, true);
+  const asked = { element: { id: 'Card:div', item: 2 }, at: { x: 10, y: 20 } };
+  heardOnDocument.get('edit-comment')?.({ detail: asked });
+  assert.deepEqual(page.added, [asked]);
+  page.share(false);
+  assert.equal(page.store.get().commenting, false);
+});
+
+test('with the editor, Show selects the copy and reveals it', () => {
+  const page = setup({ editor: true });
+  const id = 'sections/A:section';
+  page.io().go({ id });
+  assert.deepEqual(page.store.get().selection, [id]);
+  assert.deepEqual(page.store.get().copies, []);
+  assert.deepEqual(page.gone, [`reveal ${id}`, `flash ${id}`]);
+  page.io().go({ id, item: 2 });
+  assert.deepEqual(page.store.get().copies, [{ id, item: 2 }]);
+  assert.equal(page.gone.at(-2), `reveal ${id} 2`);
+});
+
+test('the panel hears the selected element with its copy while Edit is on, each change once', () => {
+  const page = setup({ editor: true });
+  const id = 'sections/B:section';
+  assert.deepEqual(page.selected, []);
+  page.store.set({ on: true, selection: [id], copies: [{ id, item: 1 }] });
+  page.store.set({ hovered: null });
+  assert.deepEqual(page.selected, [{ id, item: 1 }]);
+  page.store.set({ on: false });
+  assert.deepEqual(page.selected, [{ id, item: 1 }, null]);
+});
+
+test('without an editor, Show scrolls to the copy and flashes the element in every frame', () => {
+  const page = setup();
+  page.io().go({ id: 'sections/A:section', item: 2 });
   assert.deepEqual(
     page.posted.map((message) => message.type),
     ['locate', 'flash'],
   );
+  assert.equal(page.posted[0]?.item, 2);
 });

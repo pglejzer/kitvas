@@ -22,9 +22,18 @@ import { type Frame, frameMessage, sendEdit, sendFlash, sendLive } from '../fram
 import { REVEAL_REQUEST } from './seltools/anchor.ts';
 import { previewApplies } from './style/context-rules.ts';
 
-/** The `locate` that scrolls an element into view: no `scroll` field, so the frame scrolls. */
-export function revealMessage(frame: Pick<Frame, 'channel'>, id: string): CanvasStudioMessage {
-  return { kitvas: 1, channel: frame.channel, type: 'locate', request: REVEAL_REQUEST, id };
+/**
+ * The `locate` that scrolls an element, or one copy of a list's item, into view: no `scroll`
+ * field, so the frame scrolls.
+ */
+export function revealMessage(
+  frame: Pick<Frame, 'channel'>,
+  id: string,
+  item?: number,
+): CanvasStudioMessage {
+  const copy = item === undefined ? {} : { item };
+  const { channel } = frame;
+  return { kitvas: 1, channel, type: 'locate', request: REVEAL_REQUEST, id, ...copy };
 }
 
 export type FrameListener = (message: EditFrameMessage) => void;
@@ -64,7 +73,7 @@ export type Bridge = {
    * Scrolls `id` into view in every card (the frame's `scrollIntoView({ block: 'nearest' })`), with
    * the reserved request number whose answer no listener takes (`REVEAL_REQUEST`).
    */
-  reveal?(id: string): void;
+  reveal?(id: string, item?: number): void;
   /**
    * Hears every body `send` sends (plan 19, task 4: the tools on the selection step aside while
    * an inline text edit is open). Returns the way to stop.
@@ -224,10 +233,10 @@ export function createBridge(lead: Frame, cards: CardSource = cardsOf(lead)): Br
     flash(ids) {
       for (const frame of cards.frames()) sendFlash(frame, ids);
     },
-    reveal(id) {
+    reveal(id, item) {
       // A sandboxed frame has an opaque origin, so the target is `*`; nothing secret is sent.
       for (const frame of cards.frames()) {
-        frame.element.contentWindow?.postMessage(revealMessage(frame, id), '*');
+        frame.element.contentWindow?.postMessage(revealMessage(frame, id, item), '*');
       }
     },
     onSend(listener) {

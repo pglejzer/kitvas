@@ -411,7 +411,7 @@ export function startDraftPage(main: HTMLElement, opening: Opening): void {
       ? { lead: current, list, canvas, store: editor?.store }
       : undefined,
   );
-  if (list && !page.compare) mountDraftComments(main, { list, editor });
+  if (list && canvas && !page.compare) mountDraftComments(main, { list, canvas, editor });
   window.addEventListener('message', (event) => {
     const extras = extraFrames(page);
     const things = board?.things().map((view) => view.frame) ?? [];

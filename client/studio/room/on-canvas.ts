@@ -31,7 +31,7 @@ export type OnCanvas = {
   /** Goes to where somebody is: `false` when there is nothing to show. */
   show(who: string): Promise<boolean>;
   /** Selects the element as a click does and brings it into view. */
-  go(element: string): void;
+  go(element: ElementRef): void;
   end(): void;
 };
 
@@ -151,6 +151,10 @@ export function mountOnCanvas(io: {
     const { frame, message } = heard;
     if (message.type === 'taken') select(message.element);
     else if (message.type === 'revealed') where.revealed(frame, message.box);
+    // A right click selects where a click does; the numbers' own messages are not for this file.
+    else if (message.type === 'asked') {
+      if (pick) select(message.element);
+    } else if (message.type !== 'point') return;
     else if (message.at === null) pointers.move(null, frame.channel);
     else {
       const at: Place = { ...spotOf(frame), ...message.at };
@@ -219,8 +223,8 @@ export function mountOnCanvas(io: {
     select,
     show: where.show,
     go(element) {
-      select({ id: element });
-      void where.reveal({ id: element });
+      select(element);
+      void where.reveal(element);
     },
     end() {
       ended = true;

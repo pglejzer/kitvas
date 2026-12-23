@@ -1,41 +1,12 @@
-// Where the context menu stands and what it selects: pure rules of `menu.ts`, kept apart so the
-// menu's own file stays short. Pixels are the page's unless a name says the frame's.
+// What the context menu selects: pure rules of `menu.ts`, kept apart so the menu's own file stays
+// short.
 
 import { type Chosen, copiesOf, pickSelection, refOf, sameCopy, settle } from '../select/copies.ts';
-
-export type Box = { left: number; top: number };
-
-/** A point in the frame's CSS pixels as page pixels, through the frame's box and the zoom. */
-export function toPagePoint(box: Box, zoom: number, point: { x: number; y: number }) {
-  return { x: box.left + point.x * zoom, y: box.top + point.y * zoom };
-}
-
-/** Keeps the menu on screen: moved left or up by the amount it would stick out. */
-export function clampToView(
-  at: { x: number; y: number },
-  size: { width: number; height: number },
-  view: { width: number; height: number },
-): { x: number; y: number } {
-  return {
-    x: Math.max(0, Math.min(at.x, view.width - size.width)),
-    y: Math.max(0, Math.min(at.y, view.height - size.height)),
-  };
-}
 
 /** The ids the menu acts on: a right click on an element outside the selection selects it first. */
 export function selectionFor(selection: readonly string[], id: string | null): string[] {
   if (id === null || selection.includes(id)) return [...selection];
   return [id];
-}
-
-/** A box in frame pixels as page pixels: its corner moves like a point, its size scales. */
-export function toPageBox(
-  frame: Box,
-  zoom: number,
-  box: { x: number; y: number; width: number; height: number },
-): { x: number; y: number; width: number; height: number } {
-  const corner = toPagePoint(frame, zoom, box);
-  return { ...corner, width: box.width * zoom, height: box.height * zoom };
 }
 
 /**

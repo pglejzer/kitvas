@@ -25,9 +25,9 @@ export function createPointers(
 
   return {
     move(at: Place | null, frame?: string): void {
-      // A frame's messages come later than the page's own: its "gone" may follow the place the
-      // pointer has already reached elsewhere.
-      if (at === null && frame !== undefined && frame !== source) return;
+      // "Gone" takes back only its sender's own place. A frame's may follow the place reached since;
+      // the page's comes when the cloud opens over where the pointer entered a frame.
+      if (at === null && frame !== source) return;
       source = frame;
       next = at;
       cancel ??= after(POINTER_EVERY_MS, flush);

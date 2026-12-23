@@ -33,7 +33,7 @@ export type DraftPeople = {
 };
 
 /** The first selected element, in its chosen copy, while the editor is on. */
-function selectionOf({ on, selection, copies }: EditorState): ElementRef | null {
+export function selectionOf({ on, selection, copies }: EditorState): ElementRef | null {
   const id = on ? selection[0] : undefined;
   if (id === undefined) return null;
   const item = copies.find((copy) => copy.id === id)?.item;

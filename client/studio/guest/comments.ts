@@ -1,10 +1,16 @@
-// The comments on a guest's page: the list as the room tells it, handed to the panel, the count on
-// the button that opens and closes it, and the marks on the canvas while it is open.
+// The comments on a guest's page: the list as the room tells it, handed to the panel and to the
+// numbers on the canvas, and the count on the button that opens and closes the panel.
 
-import type { CommentView, GuestMessage, RoomMessage } from '../../../src/shared/values/share.ts';
+import type {
+  CommentAct,
+  CommentView,
+  ElementRef,
+  GuestMessage,
+  RoomMessage,
+} from '../../../src/shared/values/share.ts';
 import type { CommentsIo, CommentsPanel } from '../comments/comments.ts';
-import type { createMarks } from '../comments/marks.ts';
 import { openCount, withComment } from '../comments/model.ts';
+import type { CommentsOnPage, mountCommentsOnPage } from '../comments/on-page.ts';
 import { words } from './words.ts';
 
 export function mountGuestComments(io: {
@@ -14,29 +20,34 @@ export function mountGuestComments(io: {
   /** Whether the panel is open at first. */
   wide: boolean;
   panel(io: CommentsIo): CommentsPanel;
-  marks: ReturnType<typeof createMarks>;
+  page(io: Omit<Parameters<typeof mountCommentsOnPage>[0], 'list' | 'canvas'>): CommentsOnPage;
   /** `false`: the message did not leave this page. */
   say(message: Extract<GuestMessage, { type: 'comment' }>): boolean;
   /** Selects the element and brings it into view. */
-  go(element: string): void;
+  go(element: ElementRef): void;
 }) {
-  const { slot, button, marks } = io;
+  const { slot, button } = io;
   const count = button.querySelector<HTMLElement>('.k-count');
   let comments: readonly CommentView[] = [];
   let open = io.wide;
-  let ended = false;
 
-  const panel = io.panel({
+  const act = async (act: CommentAct): Promise<boolean> => io.say({ type: 'comment', act });
+  const panel = io.panel({ host: false, act, go: io.go });
+  const page = io.page({
     host: false,
-    act: async (act) => io.say({ type: 'comment', act }),
-    go: io.go,
+    act,
+    open(element) {
+      open = true;
+      paintOpen();
+      panel.reveal(element);
+    },
   });
   panel.may('write');
+  page.may('write');
 
   function paintOpen(): void {
     slot.hidden = !open;
     button.setAttribute('aria-expanded', String(open));
-    marks.show(open && !ended ? comments : null);
   }
 
   function take(list: readonly CommentView[]): void {
@@ -46,7 +57,7 @@ export function mountGuestComments(io: {
     if (count) count.textContent = n === 0 ? '' : String(n);
     const name = `${words('comments.title')}, ${words('comments.count', { count: n })}`;
     button.setAttribute('aria-label', name);
-    marks.show(open && !ended ? list : null);
+    page.show(list);
   }
 
   button.addEventListener('click', () => {
@@ -63,12 +74,12 @@ export function mountGuestComments(io: {
       }
     },
     /** What the guest selects. */
-    on: (element: string | null): void => panel.on(element),
-    /** The sharing or the access ended, or the guest left: what is there can still be read. */
+    on: (element: ElementRef | null): void => panel.on(element),
+    /** The sharing or the access ended, or the guest left: the list can still be read. */
     end(): void {
-      ended = true;
       panel.may('read');
-      marks.show(null);
+      page.may('read');
+      page.show([]);
     },
   };
 }

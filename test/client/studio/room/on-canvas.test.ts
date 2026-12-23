@@ -48,7 +48,7 @@ after(() => {
   }
 });
 
-function setup(zoom: number, left: number) {
+function setup(zoom: number, left: number, you?: string) {
   const heard: Record<string, unknown>[] = [];
   const contentWindow = {
     postMessage: (message: Record<string, unknown>) => heard.push(message),
@@ -87,7 +87,7 @@ function setup(zoom: number, left: number) {
       zoom: () => zoom,
       onZoom: () => () => undefined,
     },
-    you: undefined,
+    you,
     say: (message) => said.push(message),
   });
   const speak = (body: Record<string, unknown>): void =>
@@ -131,12 +131,36 @@ test('a frame hears people only when its list changed, and all of it again when 
 
 test('going to an element selects it, says so once and asks the frame to reveal it', () => {
   const { here, heard, said } = setup(1, 0);
-  here.go('Card:div');
-  here.go('Card:div');
-  assert.deepEqual(said, [{ type: 'select', element: { id: 'Card:div' } }]);
+  here.go({ id: 'Card:div', item: 2 });
+  here.go({ id: 'Card:div', item: 2 });
+  assert.deepEqual(said, [{ type: 'select', element: { id: 'Card:div', item: 2 } }]);
   const asked = heard.filter((one) => one.type === 'reveal');
   assert.equal(asked.length, 2);
-  assert.deepEqual(asked[0]?.element, { id: 'Card:div' });
+  assert.deepEqual(asked[0]?.element, { id: 'Card:div', item: 2 });
+  here.end();
+});
+
+test("a right click selects on a guest's page and not on the host's", () => {
+  const element = { id: 'Card:div' };
+  const ask = { type: 'asked', element, at: { x: 1, y: 2 } };
+  const host = setup(1, 0);
+  host.speak(ask);
+  assert.deepEqual(host.said, []);
+  host.here.end();
+  const guest = setup(1, 0, 'You');
+  guest.speak(ask);
+  assert.deepEqual(guest.said, [{ type: 'select', element }]);
+  guest.here.end();
+});
+
+test("the numbers' own messages move no pointer and select nothing", (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const { here, said, speak } = setup(1, 0, 'You');
+  const box = { x: 1, y: 2, width: 20, height: 20 };
+  speak({ type: 'marked', element: { id: 'Card:div' }, box, press: true });
+  speak({ type: 'unmarked' });
+  context.mock.timers.tick(50);
+  assert.deepEqual(said, []);
   here.end();
 });
 

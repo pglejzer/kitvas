@@ -14,7 +14,7 @@ import { createWidthCard, sizeFrame, type WidthCard } from '../canvas/cards/widt
 import { widthCards } from '../canvas/together.ts';
 import { chooseWidth, readShown, shownWidth } from '../canvas/width.ts';
 import { mountComments } from '../comments/comments.ts';
-import { createMarks } from '../comments/marks.ts';
+import { mountCommentsOnPage } from '../comments/on-page.ts';
 import {
   type Frame,
   findFrames,
@@ -84,7 +84,7 @@ export function startGuestPage(main: HTMLElement): void {
     button: parts.open,
     wide: window.matchMedia('(min-width: 1024px)').matches,
     panel: (io) => mountComments(parts.comments, io),
-    marks: createMarks(list),
+    page: (io) => mountCommentsOnPage({ ...io, list, canvas }),
     say: (message) => room.say(message),
     go: (element) => here.go(element),
   });
@@ -96,7 +96,7 @@ export function startGuestPage(main: HTMLElement): void {
     canvas,
     you: words('guest.you'),
     say(message) {
-      if (message.type === 'select') comments.on(message.element?.id ?? null);
+      if (message.type === 'select') comments.on(message.element);
       room.say(message);
     },
   });
