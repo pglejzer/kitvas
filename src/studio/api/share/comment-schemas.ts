@@ -1,7 +1,7 @@
 // The comments of a draft as the host's page reads and writes them, and the `comments` event.
 
 import { z } from '../../../shared/index.ts';
-import { commentId, GuestActSchema } from '../../door/room/messages.ts';
+import { commentId, ElementSchema, GuestActSchema } from '../../door/room/messages.ts';
 
 /** What a guest may do, and `done`, which is the host's alone. */
 export const CommentActSchema = z.union([
@@ -23,7 +23,7 @@ export const CommentsSchema = z.strictObject({
   comments: z.array(
     z.strictObject({
       ...said,
-      element: z.string().nullable(),
+      element: ElementSchema.nullable(),
       gone: z.boolean(),
       done: z.boolean(),
       thumbs: z.strictObject({ count: z.number().int(), mine: z.boolean() }),

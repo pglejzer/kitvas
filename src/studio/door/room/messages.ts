@@ -46,20 +46,21 @@ const PointerSchema = z.strictObject({
   tap: z.literal(true).exactOptional(),
 });
 
+/** An element and which copy of a list's item. */
+export const ElementSchema = z.strictObject({
+  id: elementId,
+  // A frame that gets a higher number of a copy refuses the whole list of people.
+  item: z.number().int().min(0).max(MAX_LIST_PLACE).exactOptional(),
+});
+
 const SelectSchema = z.strictObject({
   type: z.literal('select'),
-  element: z
-    // A frame that gets a higher number of a copy refuses the whole list of people.
-    .strictObject({
-      id: elementId,
-      item: z.number().int().min(0).max(MAX_LIST_PLACE).exactOptional(),
-    })
-    .nullable(),
+  element: ElementSchema.nullable(),
 });
 
 /** Every act but `done`, which is the host's alone and goes through the studio. */
 export const GuestActSchema = z.discriminatedUnion('act', [
-  z.strictObject({ act: z.literal('add'), text, element: elementId.nullable() }),
+  z.strictObject({ act: z.literal('add'), text, element: ElementSchema.nullable() }),
   z.strictObject({ act: z.literal('reply'), id: commentId, text }),
   z.strictObject({
     act: z.literal('edit'),

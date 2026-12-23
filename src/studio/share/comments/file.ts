@@ -25,6 +25,8 @@ const CommentSchema = z.strictObject({
   /** The version it was written on: `element` is named as that one named it at `at`. */
   version: z.number().int().min(1),
   element: z.string().nullable(),
+  /** Which copy of a list's item; none for the first, and in a file written before copies were kept. */
+  item: z.number().int().min(0).exactOptional(),
   done: z.boolean(),
   thumbs: z.array(z.string()),
   replies: z.array(ReplySchema),

@@ -72,7 +72,7 @@ test('silence is away after 30 s', async (t) => {
 /** Messages of the right shape that a guest may say, and what each of them does to the comments. */
 const element = 'sections/Hero:section/Link';
 const COMMENTS = [
-  { act: 'add', text: 'too tight', element },
+  { act: 'add', text: 'too tight', element: { id: element, item: 2 } },
   { act: 'add', text: 'nice', element: null },
   { act: 'reply', id: 'c1', text: 'agreed' },
   { act: 'thumb', id: 'c1', on: true },
@@ -110,7 +110,11 @@ test('no guest message writes', async () => {
       { type: 'comment', act: { ...good.act, by: 'host' } },
       { type: 'comment', act: { ...good.act, text: 'x'.repeat(MAX_COMMENT_TEXT + 1) } },
       { type: 'comment', act: { ...good.act, text: ' \u202e ' } },
-      { type: 'comment', act: { ...good.act, element: `${'a'.repeat(200)}:b` } },
+      { type: 'comment', act: { ...good.act, element: { id: `${'a'.repeat(200)}:b` } } },
+      { type: 'comment', act: { ...good.act, element } },
+      { type: 'comment', act: { ...good.act, element: { id: element, item: -1 } } },
+      { type: 'comment', act: { ...good.act, element: { id: element, item: 1.5 } } },
+      { type: 'comment', act: { ...good.act, element: { id: element, item: 100_000_000 } } },
       { type: 'comment', act: { act: 'thumb', id: '../c1', on: true } },
       { type: 'pointer', at: { on: 'card', width: 1e9, x: 0, y: 0 } },
       { type: 'pointer', at: { on: 'board', x: 1e300, y: 0 } },
@@ -122,7 +126,7 @@ test('no guest message writes', async () => {
       'comment',
       ...Object.values(HOSTILE).flatMap((text) => [
         { type: text },
-        { type: 'comment', act: { ...good.act, element: text } },
+        { type: 'comment', act: { ...good.act, element: { id: text } } },
         { type: 'select', element: { id: text } },
         { type: 'pointer', at: { on: text, x: 0, y: 0 } },
         { ...good, [text]: 1 },

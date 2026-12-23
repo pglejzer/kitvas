@@ -117,7 +117,7 @@ test('the planted draft', async () => {
       { type: 'pointer', at: { on: 'thing', name, x: 1, y: 1 } },
       { type: 'pointer', at: null },
       { type: 'select', element: { id: BUTTON } },
-      { type: 'comment', act: { act: 'add', text: 'Hello', element: BUTTON } },
+      { type: 'comment', act: { act: 'add', text: 'Hello', element: { id: BUTTON } } },
     ];
     for (const message of messages) anna.say(message);
     // Each of these is refused, and the third refusal closes the connection.

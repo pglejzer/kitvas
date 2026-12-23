@@ -33,7 +33,8 @@ function setup() {
   });
   const kept = comments.of('shop', NOW.toISOString());
   const add = (who = ANNA, text = 'Too tight', element: string | null = null): string => {
-    assert.ok(kept.act(who, { act: 'add', text, element }, 1));
+    const ref = element === null ? null : { id: element };
+    assert.ok(kept.act(who, { act: 'add', text, element: ref }, 1));
     clock.time += 1_000;
     return kept.view(1)(who.id)[0]?.id ?? '';
   };
@@ -63,12 +64,23 @@ test('a comment follows its element through the renames after it, and is gone wi
   };
 
   writeVersionFiles(store, 'shop', 1, { 'build/json/ids.json': idsOf(LINK) });
-  assert.deepEqual(about(1), [LINK, false]);
+  assert.deepEqual(about(1), [{ id: LINK }, false]);
   writeVersionFiles(store, 'shop', 2, { 'build/json/ids.json': idsOf(LINK) });
   assert.deepEqual(about(2), [null, true]);
   writeVersionFiles(store, 'shop', 2, { 'build/json/ids.json': idsOf(CTA) });
-  assert.deepEqual(about(2), [CTA, false]);
+  assert.deepEqual(about(2), [{ id: CTA }, false]);
   assert.deepEqual([at(2)[0]?.element, at(2)[0]?.gone], [null, false], 'the whole draft');
+});
+
+test('a comment on a copy comes back with its item, also after a rename of its element', () => {
+  const { store, clock, kept } = setup();
+  const element = { id: BUTTON, item: 2 };
+  assert.ok(kept.act(ANNA, { act: 'add', text: 'the third', element }, 1));
+  writeVersionFiles(store, 'shop', 1, { 'build/json/ids.json': idsOf(BUTTON) });
+  assert.deepEqual(kept.view(1)(ANNA.id)[0]?.element, element);
+  renamed(store, 1, clock.time + 1_000, BUTTON, LINK);
+  writeVersionFiles(store, 'shop', 1, { 'build/json/ids.json': idsOf(LINK) });
+  assert.deepEqual(kept.view(1)(ANNA.id)[0]?.element, { id: LINK, item: 2 });
 });
 
 test('comments and replies together are 500 at most', () => {

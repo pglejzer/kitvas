@@ -80,7 +80,7 @@ export type ElementRef = { id: string; item?: number };
 
 /** What somebody does to the comments; `done` is the host's alone. */
 export type CommentAct =
-  | { act: 'add'; text: string; element: string | null }
+  | { act: 'add'; text: string; element: ElementRef | null }
   | { act: 'reply'; id: string; text: string }
   | { act: 'edit'; id: string; reply?: string; text: string }
   | { act: 'thumb'; id: string; on: boolean }
@@ -103,7 +103,7 @@ export type ReplyView = {
  * draft, and for an element that is `gone` from it.
  */
 export type CommentView = ReplyView & {
-  element: string | null;
+  element: ElementRef | null;
   gone: boolean;
   done: boolean;
   thumbs: { count: number; mine: boolean };

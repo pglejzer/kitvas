@@ -75,7 +75,8 @@ function apply(comments: Comment[], by: Who, act: CommentAct, version: number, a
     comments.push({
       ...added,
       version,
-      element: act.element,
+      element: act.element?.id ?? null,
+      ...(act.element?.item === undefined ? {} : { item: act.element.item }),
       done: false,
       thumbs: [],
       replies: [],
@@ -138,7 +139,10 @@ export function createComments({ dir, drafts, now, changed }: CommentsDeps): Com
           const gone = id !== null && built !== null && !built.has(id);
           return {
             ...replyView(comment, who),
-            element: gone ? null : id,
+            element:
+              id === null || gone
+                ? null
+                : { id, ...(comment.item === undefined ? {} : { item: comment.item }) },
             gone,
             done: comment.done,
             thumbs: { count: comment.thumbs.length, mine: comment.thumbs.includes(who) },

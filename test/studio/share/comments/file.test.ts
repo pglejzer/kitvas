@@ -61,6 +61,15 @@ test('a file of an older draft of that name reads as empty and is replaced', () 
   assert.deepEqual(readComments(dir, 'shop', AT), []);
 });
 
+test('a file written before copies were kept reads as before, its element with no item', () => {
+  const dir = tempDir();
+  const { store } = sharedShop();
+  writeComments(dir, 'shop', AT, [{ ...COMMENT, element: 'sections/Hero:section/Link' }]);
+  const comments = createComments({ dir, drafts: store, now: () => NOW, changed: () => undefined });
+  const [seen] = comments.of('shop', AT).view(1)('host');
+  assert.deepEqual(seen?.element, { id: 'sections/Hero:section/Link' });
+});
+
 test('a broken file throws, and neither a comment nor a purge writes over it', () => {
   const dir = tempDir();
   const { store } = sharedShop();
