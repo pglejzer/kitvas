@@ -7,6 +7,7 @@
 import { BOARD_TEXT_KEYS } from './edit-texts-board.ts';
 import { CANVAS_TEXT_KEYS } from './edit-texts-canvas.ts';
 import { CLAUDE_TEXT_KEYS } from './edit-texts-claude.ts';
+import { COMMENT_TEXT_KEYS } from './edit-texts-comments.ts';
 import { CONTEXT_TEXT_KEYS } from './edit-texts-context.ts';
 import { FIDELITY_TEXT_KEYS } from './edit-texts-fidelity.ts';
 import { LOOK_TEXT_KEYS } from './edit-texts-look.ts';
@@ -494,4 +495,5 @@ export const EDIT_TEXT_KEYS: readonly string[] = [
   ...FIDELITY_TEXT_KEYS,
   ...CANVAS_TEXT_KEYS,
   ...BOARD_TEXT_KEYS,
+  ...COMMENT_TEXT_KEYS,
 ];

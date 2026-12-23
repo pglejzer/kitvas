@@ -32,6 +32,10 @@ export const ICONS = {
     '<rect x="2" y="2.5" width="6" height="5" rx="1"/><rect x="8" y="8.5" width="6" height="5" rx="1"/><path d="M8 5h3v3.5"/>',
   why: '<path d="M3 3h10v8H7l-3 2.5V11H3z"/>',
   note: '<path d="M3 2.5h10v8l-3 3H3zM10 13.5v-3h3"/>',
+  comments:
+    '<path d="M2 2.5h8.5v5.7H6L3.8 10.2V8.2H2z"/><path d="M12.7 5.5H14v6h-1.6v1.9l-2.2-1.9H6.8"/>',
+  'thumbs-up':
+    '<rect x="2.5" y="7.5" width="2.5" height="6" rx=".5"/><path d="M5 7.5l2.6-5a1.5 1.5 0 011.9 1.8L9.1 6.5h3.5a1.2 1.2 0 011.2 1.4l-.8 4.5a1.4 1.4 0 01-1.4 1.1H5z"/>',
   // The right panel's tabs.
   'tab-properties':
     '<rect x="2.5" y="2.5" width="11" height="6" rx="1.5"/><path d="M2.5 12h3.5M10 12h3.5"/><circle cx="8" cy="12" r="1.5"/>',

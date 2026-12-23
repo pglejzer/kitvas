@@ -18,7 +18,7 @@ const DRAFT: Draft = {
   slug: 'shop',
   title: 'Shop',
   kind: 'screen',
-  kit: { id: 'kitvas-ui', version: '1.7.0', hash: 'a'.repeat(64) },
+  kit: { id: 'kitvas-ui', version: '1.8.0', hash: 'a'.repeat(64) },
   createdAt: '2026-11-22T10:00:00.000Z',
   versions: [
     { number: 1, createdAt: '2026-11-22T10:00:00.000Z' },
@@ -48,7 +48,7 @@ test('the rail has a button per left pane, Drafts first, and the fold at its end
   const text = rail(t).text;
   assert.ok(text.startsWith('<nav class="k-island rail-nav"'));
   const panes = [...text.matchAll(/data-rail-tab="([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(panes, ['drafts', 'screens', 'layers', 'insert', 'why', 'notes']);
+  assert.deepEqual(panes, ['drafts', 'screens', 'layers', 'insert', 'why', 'notes', 'comments']);
   for (const pane of panes) {
     const button = tag(text, `data-rail-tab="${pane}"`);
     assert.ok(button.startsWith('<button type="button" class="k-icon-btn rail-btn"'), pane);
@@ -64,13 +64,23 @@ test('the rail has a button per left pane, Drafts first, and the fold at its end
   assert.ok(text.indexOf('data-fold="left"') > text.indexOf('data-rail-tab="notes"'));
 });
 
+test('the Comments button and pane wait hidden, the button with an empty count', () => {
+  const button = tag(rail(t).text, 'data-rail-tab="comments"');
+  assert.ok(button.includes(' hidden'));
+  assert.ok(rail(t).text.includes('<span class="k-count" data-count></span></button>'));
+  const host = tag(leftSide(sides()).text, 'data-pane="comments"');
+  assert.ok(host.includes('data-comments'));
+  assert.ok(host.includes('id="editor-pane-comments"'));
+  assert.ok(host.includes(' hidden'));
+});
+
 test('the left panel holds one host per pane, Layers shown, the others hidden', () => {
   const text = leftSide(sides()).text;
   assert.ok(
     text.startsWith('<aside class="k-island side-panel" data-side="left" id="editor-side-left"'),
   );
   assert.ok(tag(text, 'data-side="left"').includes('data-folded'));
-  for (const pane of ['drafts', 'screens', 'layers', 'insert', 'why', 'notes']) {
+  for (const pane of ['drafts', 'screens', 'layers', 'insert', 'why', 'notes', 'comments']) {
     const host = tag(text, `data-pane="${pane}"`);
     assert.ok(host.startsWith('<section class="pane-host k-rise"'), pane);
     assert.ok(host.includes(`id="editor-pane-${pane}"`), pane);
