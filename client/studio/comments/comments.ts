@@ -1,14 +1,20 @@
 // The comments panel of the host's draft page and of a guest's page: a head with the count of open
-// comments, the list, newest first, and the composer at its foot. It draws the list it is given and
+// comments and the eye, the composer, and the list, newest first. It draws the list it is given and
 // sends acts; the next list says what they did. Nothing moves by itself when the list changes.
 
-import type { CommentAct, CommentView } from '../../../src/shared/values/share.ts';
+import type { CommentAct, CommentView, ElementRef } from '../../../src/shared/values/share.ts';
 import { text } from '../edit/texts.ts';
-import { putRows } from '../share/discs.ts';
+import { icon, iconButton } from '../ui/icon.ts';
 import { make } from '../ui/make.ts';
-import { type Card, createCard, type Deck, placeWords } from './card.ts';
+import { placeWords } from './card.ts';
+import { createCards } from './cards.ts';
 import { createForm } from './form.ts';
-import { isFull, openCount, written } from './model.ts';
+import { createMenu } from './menu.ts';
+import { isFull, numbered, openCount, sameElement, written } from './model.ts';
+import { commentsShown, onCommentsShown, showComments } from './shown.ts';
+
+/** `write`: everything. `answer`: no new comment (the host while nothing is shared). `read`: nothing works (after the end). */
+export type May = 'write' | 'answer' | 'read';
 
 export type CommentsIo = {
   /** The host's page: Done, and Delete on anybody's. */
@@ -16,24 +22,25 @@ export type CommentsIo = {
   /** Sends an act; `false`: it did not leave this page. What it did is told by the next list. */
   act(act: CommentAct): Promise<boolean>;
   /** Selects the element and brings it into view. */
-  go(element: string): void;
+  go(element: ElementRef): void;
 };
 
 export type CommentsPanel = {
   show(comments: readonly CommentView[]): void;
-  /** What is selected on the canvas: the composer writes about it, and its cards are ringed. */
-  on(element: string | null): void;
-  /** `write`: everything. `answer`: no composer (the host while nothing is shared). `read`: nothing works (after the end). */
-  may(what: 'write' | 'answer' | 'read'): void;
+  /** What is selected on the canvas: the composer writes about it, and its threads stand out. */
+  on(element: ElementRef | null): void;
+  may(what: May): void;
+  /**
+   * Writes about this element and marks its threads as `on` does, and brings them into view; with
+   * none there the field takes the focus.
+   */
+  reveal(element: ElementRef): void;
 };
 
 /** How often the times are drawn again. */
 const TICK_MS = 60_000;
 
-/** The space between the menu and its button. */
-const MENU_GAP = 4;
-
-/** Fills `slot` (an empty section the page's markup gives) with the head, the list and the composer. */
+/** Fills `slot` (an empty section the page's markup gives) with the head, the composer and the list. */
 export function mountComments(slot: HTMLElement, io: CommentsIo): CommentsPanel {
   const root = make('fieldset', 'comments');
   const head = make('header', 'comments-head');
@@ -43,70 +50,52 @@ export function mountComments(slot: HTMLElement, io: CommentsIo): CommentsPanel 
   const count = make('span', 'k-count comments-count');
   count.setAttribute('role', 'img');
   count.hidden = true;
-  head.append(heading, count);
+  const eye = iconButton('eye', text('comments.hide'));
+  eye.className = 'k-icon-btn comments-eye';
+  const paintEye = (on: boolean): void => {
+    const name = text(on ? 'comments.hide' : 'comments.show');
+    eye.setAttribute('aria-label', name);
+    eye.title = name;
+    eye.replaceChildren(icon(on ? 'eye' : 'eye-off'));
+  };
+  eye.addEventListener('click', () => showComments(!commentsShown()));
+  onCommentsShown(paintEye);
+  paintEye(commentsShown());
+  head.append(heading, count, eye);
 
   const scroll = make('div', 'k-scroll comments-scroll');
   scroll.tabIndex = -1;
   const none = make('p', 'k-empty comments-none', text('comments.none'));
-  const list = make('ul', 'k-stack comments-list');
+  const menu = createMenu();
+  const cards = createCards({
+    host: io.host,
+    act: (act) => io.act(act),
+    go: (element) => io.go(element),
+    menu,
+    rest: scroll,
+  });
+  const list = cards.root;
   scroll.append(none, list);
 
   const composer = make('div', 'comments-composer');
-  const target = make('p', 'comments-target');
-  const targetName = make('strong', 'comments-target-name');
-  const whole = make('button', 'k-btn k-btn-sm comments-target-whole', text('comments.whole'));
-  whole.type = 'button';
-  target.append(make('span', '', text('comments.on')), targetName, whole);
-
-  const menu = make('div', 'k-pop k-menu comments-menu');
-  menu.popover = 'auto';
-  let opener: HTMLElement | null = null;
+  const target = make('p', 'comments-about');
+  const targetName = make('b', 'comments-about-name');
+  const whole = iconButton('close', text('comments.whole'));
+  whole.className = 'k-icon-btn comments-target-whole';
+  target.append(targetName, whole);
 
   let comments: readonly CommentView[] = [];
   let drawn = false;
-  let selected: string | null = null;
+  let selected: ElementRef | null = null;
   /** The person chose the whole draft for the comment they write. */
   let dropped = false;
-  const cards = new Map<string, Card>();
-
-  const deck: Deck = {
-    host: io.host,
-    go: (element) => io.go(element),
-    act: (act) => io.act(act),
-    comments: () => comments,
-    full: () => isFull(comments),
-    forms: new Map(),
-    toList: () => scroll.focus(),
-    menu(by, items) {
-      opener = by;
-      menu.replaceChildren(
-        ...items.map(([label, run]) => {
-          const item = make('button', 'k-menu-item', label);
-          item.type = 'button';
-          item.addEventListener('click', () => {
-            menu.hidePopover();
-            run();
-          });
-          return item;
-        }),
-      );
-      menu.showPopover();
-      const at = by.getBoundingClientRect();
-      const below = at.bottom + MENU_GAP;
-      const above = below + menu.offsetHeight > window.innerHeight;
-      const top = above ? at.top - menu.offsetHeight - MENU_GAP : below;
-      menu.style.setProperty('--comments-menu-top', `${top}px`);
-      menu.style.setProperty('--comments-menu-right', `${window.innerWidth - at.right}px`);
-      (menu.children[0] as HTMLElement | undefined)?.focus();
-    },
-  };
 
   /** The element the comment being written is about. */
-  const about = (): string | null => (dropped ? null : selected);
+  const about = (): ElementRef | null => (dropped ? null : selected);
   const paintTarget = (): void => {
     const element = about();
-    targetName.textContent = element === null ? text('comments.whole') : placeWords(element);
-    whole.hidden = element === null;
+    target.hidden = element === null;
+    targetName.textContent = element === null ? '' : placeWords(element.id);
   };
   const form = createForm({
     label: text('comments.write'),
@@ -120,18 +109,20 @@ export function mountComments(slot: HTMLElement, io: CommentsIo): CommentsPanel 
       paintTarget();
     },
   });
-  composer.append(target, form.element);
+  // What the comment is about is the first row of the field's box.
+  form.field.parentElement?.prepend(target);
+  composer.append(form.element);
   whole.addEventListener('click', () => {
     dropped = true;
     paintTarget();
     form.field.focus();
   });
   paintTarget();
-  root.append(head, scroll, composer, menu);
+  root.append(head, composer, scroll, menu.root);
   slot.replaceChildren(root);
 
   /** Scrolls the list, and nothing around it, until `card` is in view. */
-  const reveal = (card: Element): void => {
+  const intoView = (card: Element): void => {
     const box = scroll.getBoundingClientRect();
     const at = card.getBoundingClientRect();
     if (at.top < box.top) scroll.scrollTop += at.top - box.top;
@@ -166,55 +157,52 @@ export function mountComments(slot: HTMLElement, io: CommentsIo): CommentsPanel 
     };
   };
 
-  const ring = (): void => {
+  const mark = (): void => {
     for (const comment of comments) {
-      const card = cards.get(comment.id);
+      const card = cards.card(comment.id);
       if (!card) continue;
-      if (selected !== null && comment.element === selected) card.root.dataset.on = '';
-      else delete card.root.dataset.on;
+      if (sameElement(comment.element, selected)) card.dataset.on = '';
+      else delete card.dataset.on;
     }
+  };
+
+  /** The composer is about `element` and its threads stand out; `true`: it was about another. */
+  const aim = (element: ElementRef | null): boolean => {
+    const another = element === null ? selected !== null : !sameElement(element, selected);
+    selected = element;
+    if (another) dropped = false;
+    mark();
+    paintTarget();
+    return another;
+  };
+
+  /** Brings the first thread about `element` into view; `false`: there is none. */
+  const bring = (element: ElementRef): boolean => {
+    const first = comments.find((comment) => sameElement(comment.element, element));
+    const card = first && cards.card(first.id);
+    if (card) intoView(card);
+    return card !== undefined;
   };
 
   const draw = (next: readonly CommentView[]): void => {
     const known = new Set(comments.map((comment) => comment.id));
     const restore = hold();
     comments = next;
-    // The gone ones leave first: moving the ones that stay would take the focus from them.
-    const ids = new Set(next.map((comment) => comment.id));
-    for (const [id, card] of cards) {
-      if (ids.has(id)) continue;
-      card.remove();
-      cards.delete(id);
-    }
-    const rows = next.map((comment) => {
-      const card = cards.get(comment.id) ?? createCard(deck, comment.id);
-      cards.set(comment.id, card);
-      card.show(comment);
-      return card.root;
-    });
-    putRows(list, rows);
-    const full = isFull(next);
-    for (const open of [...deck.forms.values()]) {
-      open.form.heard(next);
-      if (open.reply) open.form.full(full);
-    }
+    cards.show(numbered(next), next);
     form.heard(next);
-    form.full(full);
+    form.full(isFull(next));
     none.hidden = next.length > 0;
     const open = openCount(next);
     count.hidden = open === 0;
     count.textContent = String(open);
     count.setAttribute('aria-label', text('comments.count', { count: open }));
-    ring();
-    if (opener && !opener.isConnected) menu.hidePopover();
+    mark();
     restore();
     const own = drawn && next.find((comment) => comment.mine && !known.has(comment.id));
-    if (own) reveal(cards.get(own.id)?.root ?? list);
+    if (own) intoView(cards.card(own.id) ?? list);
   };
 
-  setInterval(() => {
-    for (const comment of comments) cards.get(comment.id)?.show(comment);
-  }, TICK_MS);
+  setInterval(() => cards.show(numbered(comments), comments), TICK_MS);
 
   return {
     show(next) {
@@ -222,20 +210,17 @@ export function mountComments(slot: HTMLElement, io: CommentsIo): CommentsPanel 
       drawn = true;
     },
     on(element) {
-      const another = element !== selected;
-      selected = element;
-      if (another) dropped = false;
-      ring();
-      paintTarget();
-      if (!another || element === null) return;
-      const first = comments.find((comment) => comment.element === element);
-      const card = first && cards.get(first.id);
-      if (card) reveal(card.root);
+      if (aim(element) && element !== null) bring(element);
     },
     may(what) {
       root.disabled = what === 'read';
       composer.hidden = what === 'answer';
-      if (what === 'read') menu.hidePopover();
+      eye.hidden = what === 'read';
+      if (what === 'read') menu.close();
+    },
+    reveal(element) {
+      aim(element);
+      if (!bring(element)) form.field.focus();
     },
   };
 }

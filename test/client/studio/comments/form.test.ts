@@ -42,7 +42,7 @@ function setup({ leaves = true, value }: { leaves?: boolean; value?: string } = 
   });
   const element = form.element as unknown as Fake;
   const field = form.field as unknown as Fake;
-  const button = byClass(element, 'k-btn-primary')[0] as Fake;
+  const button = byClass(element, 'comments-send')[0] as Fake;
   const write = (words: string) => {
     field.value = words;
     field.fire('input');
@@ -63,8 +63,18 @@ test('the field empties only when the list holds the sent text, cleaned the way 
   form.heard([comment('b', { mine: true, text: 'two\nlines' })]);
   assert.equal(field.value, '');
   assert.equal(field.readOnly, false);
-  assert.equal(button.disabled, false);
+  // The field is empty again, so the arrow has nothing to send.
+  assert.equal(button.disabled, true);
   assert.equal(done(), 1);
+});
+
+test('the arrow is dimmed while there are no words', () => {
+  const { button, write } = setup();
+  assert.equal(button.disabled, true);
+  write('  \n ');
+  assert.equal(button.disabled, true);
+  write('words');
+  assert.equal(button.disabled, false);
 });
 
 test('an empty text is not sent, and a text on its way is not sent twice', () => {

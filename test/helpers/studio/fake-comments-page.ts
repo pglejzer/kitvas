@@ -28,6 +28,7 @@ export class Fake {
   tabIndex = -1;
   scrollTop = 0;
   offsetHeight = 0;
+  offsetWidth = 0;
   /** Where the node lies, as `getBoundingClientRect` says it. */
   at = { top: 0, bottom: 0, right: 0 };
   /** The node everything on the page is under. */
@@ -89,6 +90,12 @@ export class Fake {
   append(...nodes: Fake[]): void {
     for (const node of nodes) this.insertBefore(node, null);
   }
+  get parentElement(): Fake | null {
+    return this.parent;
+  }
+  matches(selector: string): boolean {
+    return selector === ':popover-open' && this.open;
+  }
   prepend(node: Fake): void {
     this.insertBefore(node, this.children[0] ?? null);
   }
@@ -117,7 +124,11 @@ export class Fake {
 }
 
 /** Puts `document` and `window` in place; `restore` takes them away. */
-export function fakePage(): { document: { activeElement: Fake | null }; restore(): void } {
+export function fakePage(): {
+  document: { activeElement: Fake | null };
+  window: Fake;
+  restore(): void;
+} {
   const page: { activeElement: Fake | null } = { activeElement: null };
   const create = (tag: string): Fake => new Fake(tag, page);
   const document = Object.assign(page, {
@@ -128,12 +139,11 @@ export function fakePage(): { document: { activeElement: Fake | null }; restore(
   const names = ['document', 'window'] as const;
   const had = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
   Object.defineProperty(globalThis, 'document', { configurable: true, value: document });
-  Object.defineProperty(globalThis, 'window', {
-    configurable: true,
-    value: { innerWidth: 1280, innerHeight: 800 },
-  });
+  const window = Object.assign(create('window'), { innerWidth: 1280, innerHeight: 800 });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: window });
   return {
     document,
+    window,
     restore() {
       for (const [index, name] of names.entries()) {
         const before = had[index];

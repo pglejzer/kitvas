@@ -1,39 +1,73 @@
-// One comment as a card: its words, its replies and what can be done with them. A card is made once
-// and updated in place, so a form inside it and the focus live on. A person's words are written as
-// text alone.
+// One comment as a thread: its number, its words, its replies and what can be done with them. A
+// thread is made once and updated in place, so a form inside it and the focus live on. A person's
+// words are written as text alone.
 
 import { elementIn } from '../../../src/shared/values/names.ts';
-import type { CommentAct, CommentView, ReplyView } from '../../../src/shared/values/share.ts';
+import type {
+  CommentAct,
+  CommentView,
+  ElementRef,
+  ReplyView,
+} from '../../../src/shared/values/share.ts';
 import { text } from '../edit/texts.ts';
 import { disc, putRows } from '../share/discs.ts';
 import { agoWords } from '../ui/ago.ts';
 import { icon, iconButton } from '../ui/icon.ts';
 import { make } from '../ui/make.ts';
 import { createForm, type Form, type FormOptions } from './form.ts';
+import type { Choice } from './menu.ts';
 import { changed, written } from './model.ts';
 
 /** A form open in a card; `reply`: it adds a comment's worth, so a full draft turns it off. */
 export type OpenForm = { form: Form; reply: boolean; close(): void };
 
-/** What the cards of one panel share. */
+/** What the cards of one list share. */
 export type Deck = {
   host: boolean;
-  go(element: string): void;
+  /** Without it a card shows no place. */
+  go?(element: ElementRef): void;
   act(act: CommentAct): Promise<boolean>;
   comments(): readonly CommentView[];
   full(): boolean;
   /** The forms open in cards, by the node each is in. */
   forms: Map<Element, OpenForm>;
-  /** Opens the panel's one menu by `opener`. */
-  menu(opener: HTMLElement, items: readonly (readonly [string, () => void])[]): void;
+  /** Opens the menu by `opener`. */
+  menu(opener: HTMLElement, choices: readonly Choice[]): void;
   /** Puts the focus on the list, after what had it is gone. */
   toList(): void;
 };
 
-/** "Card in Kpis"; a bare id reads as its element alone. */
+/** The plain word of each kind of raw tag; every other one is a box. */
+const TAG_WORDS = new Map(
+  (
+    [
+      ['comments.tag.heading', 'h1 h2 h3 h4 h5 h6'],
+      ['comments.tag.text', 'p span strong em small'],
+      ['comments.tag.link', 'a'],
+      ['comments.tag.button', 'button'],
+      ['comments.tag.picture', 'img picture svg figure'],
+      ['comments.tag.list', 'ul ol dl'],
+      ['comments.tag.item', 'li'],
+      ['comments.tag.menu', 'nav'],
+      ['comments.tag.header', 'header'],
+      ['comments.tag.footer', 'footer'],
+      ['comments.tag.section', 'section article main aside'],
+      ['comments.tag.form', 'form fieldset'],
+      ['comments.tag.field', 'input textarea select'],
+      ['comments.tag.label', 'label'],
+      ['comments.tag.table', 'table'],
+      ['comments.tag.cell', 'td th'],
+    ] as const
+  ).flatMap(([key, tags]) => tags.split(' ').map((tag) => [tag, key] as const)),
+);
+
+/** "Card in Kpis", "Heading in Kpis": a raw tag reads as a plain word, a component keeps its name. */
 export function placeWords(id: string): string {
   const { element, section } = elementIn(id);
-  return section === '' ? element : text('comments.place', { element, section });
+  const word = /^[a-z][a-z0-9]*$/.test(element)
+    ? text(TAG_WORDS.get(element) ?? 'comments.tag.box')
+    : element;
+  return section === '' ? word : text('comments.place', { element: word, section });
 }
 
 /** Writes `words` only where they changed, so what a person selected there stays selected. */
@@ -70,8 +104,18 @@ function openForm(
   form.field.focus();
 }
 
-/** A comment's or a reply's head and words, in `root`; `ids` name it in an act. */
-function createEntry(deck: Deck, root: HTMLElement, ids: { id: string; reply?: string }) {
+/**
+ * A comment's or a reply's mark, head and words, in `root`; `ids` name it in an act. A comment's
+ * mark is its `number`, a reply's the disc of its author.
+ */
+function createEntry(
+  deck: Deck,
+  root: HTMLElement,
+  ids: { id: string; reply?: string },
+  number?: HTMLElement,
+) {
+  const mark = make('span', 'comments-mark');
+  if (number) mark.append(number);
   const head = make('div', 'comments-line');
   const facts = make('div', 'comments-facts');
   const who = make('span', 'comments-who');
@@ -85,7 +129,7 @@ function createEntry(deck: Deck, root: HTMLElement, ids: { id: string; reply?: s
   tools.append(more);
   head.append(facts, tools);
   const words = make('p', 'comments-text');
-  root.append(head, words);
+  root.append(mark, head, words);
 
   let shown: ReplyView;
   let drawn = '';
@@ -116,20 +160,22 @@ function createEntry(deck: Deck, root: HTMLElement, ids: { id: string; reply?: s
     deck.toList();
   };
   more.addEventListener('click', () => {
-    const items: (readonly [string, () => void])[] = [];
-    if (shown.mine) items.push([text('comments.edit'), edit]);
-    if (shown.mine || deck.host) items.push([text('comments.delete'), remove]);
-    deck.menu(more, items);
+    const choices: Choice[] = [];
+    if (shown.mine) choices.push({ label: text('comments.edit'), run: edit });
+    if (shown.mine || deck.host) choices.push({ label: text('comments.delete'), run: remove });
+    deck.menu(more, choices);
   });
 
   return {
     tools,
+    edit,
     show(view: ReplyView): void {
       shown = view;
       if (drawn !== `${view.tone} ${view.by}`) {
         drawn = `${view.tone} ${view.by}`;
         name.textContent = view.by;
-        who.replaceChildren(disc(view.by, view.tone), name);
+        who.replaceChildren(name);
+        if (!number) mark.replaceChildren(disc(view.by, view.tone));
         // A name can look like the host's, so the host is marked by their tone, theirs alone.
         const host = text('comments.host');
         if (view.tone === 0 && view.by !== host) who.append(make('span', 'k-meta', host));
@@ -146,15 +192,18 @@ function createEntry(deck: Deck, root: HTMLElement, ids: { id: string; reply?: s
 
 export type Card = {
   root: HTMLLIElement;
-  show(view: CommentView): void;
+  show(view: CommentView, n: number): void;
+  /** Opens the form that changes the comment's words. */
+  edit(): void;
   /** Takes the card, and the forms in it, away. */
   remove(): void;
 };
 
 export function createCard(deck: Deck, id: string): Card {
-  const root = make('li', 'k-card comments-card');
+  const root = make('li', 'comments-card');
   const top = make('div', 'comments-entry');
-  const entry = createEntry(deck, top, { id });
+  const number = make('span', 'comment-number');
+  const entry = createEntry(deck, top, { id }, number);
   const replies = make('ul', 'comments-replies');
   const foot = make('div', 'comments-foot');
   root.append(top, replies, foot);
@@ -209,19 +258,27 @@ export function createCard(deck: Deck, id: string): Card {
   const placed = make('span', 'k-clip');
   place.append(placed);
   place.addEventListener('click', () => {
-    if (shown.element !== null) deck.go(shown.element);
+    if (shown.element !== null) deck.go?.(shown.element);
   });
   const where = make('span', 'k-meta comments-where');
-  foot.append(thumb, answer, place, where);
+  foot.append(thumb, answer);
+  if (deck.go) foot.append(place, where);
 
   const answers = new Map<string, { root: HTMLLIElement; entry: ReturnType<typeof createEntry> }>();
 
   return {
     root,
-    show(view) {
+    edit: entry.edit,
+    show(view, n) {
       shown = view;
       if (view.done) root.dataset.done = '';
       else delete root.dataset.done;
+      // The line down to the replies takes the comment's colour.
+      root.dataset.tone = String(view.tone);
+      number.dataset.tone = String(view.tone);
+      write(number, String(n));
+      if (view.replies.length > 0) top.dataset.more = '';
+      else delete top.dataset.more;
       entry.show(view);
       if (deck.host) {
         const label = text(view.done ? 'comments.again' : 'comments.done');
@@ -237,7 +294,7 @@ export function createCard(deck: Deck, id: string): Card {
         one.root.remove();
         answers.delete(key);
       }
-      const rows = view.replies.map((reply) => {
+      const rows = view.replies.map((reply, index) => {
         let one = answers.get(reply.id);
         if (!one) {
           const node = make('li', 'comments-entry comments-reply');
@@ -245,6 +302,8 @@ export function createCard(deck: Deck, id: string): Card {
           answers.set(reply.id, one);
         }
         one.entry.show(reply);
+        if (index < view.replies.length - 1) one.root.dataset.more = '';
+        else delete one.root.dataset.more;
         return one.root;
       });
       putRows(replies, rows);
@@ -257,7 +316,7 @@ export function createCard(deck: Deck, id: string): Card {
       if (view.element === null) {
         write(where, text(view.gone ? 'comments.gone' : 'comments.whole'));
       } else {
-        const words = placeWords(view.element);
+        const words = placeWords(view.element.id);
         write(placed, words);
         place.title = words;
         place.setAttribute('aria-label', text('comments.go', { place: words }));

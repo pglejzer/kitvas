@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { NUMBER_RULES } from '../../../../src/studio/pages/brand/number.ts';
 import { POINTER_RULES } from '../../../../src/studio/pages/brand/person.ts';
 import { EDITOR_PARTS, EDITOR_RULES } from '../../../../src/studio/pages/skin/editor/index.ts';
 import { SHARED_RULES } from '../../../../src/studio/pages/skin/index.ts';
@@ -39,9 +40,10 @@ test('an area rule reads only studio tokens, and only ones the theme defines', (
 test('an area rule never writes a colour by hand', () => {
   for (const [area, css] of AREAS) {
     // The people's colours are a list of their own (`PEOPLE_TONES`), not the theme's, and their
-    // pointer looks the same in a frame, which has no theme.
+    // pointer and their comment numbers look the same in a frame, which has no theme.
     const rules = css
       .replace(POINTER_RULES, () => '')
+      .replace(NUMBER_RULES, () => '')
       .replaceAll(/\/\*[\s\S]*?\*\//g, '')
       .replaceAll(/\[data-tone="\d+"\] \{ --who: #[0-9a-f]{6}; \}/g, () => '');
     assert.doesNotMatch(rules, /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b(?!-)/i, area);

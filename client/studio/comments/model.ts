@@ -2,9 +2,23 @@
 
 import {
   type CommentView,
+  type ElementRef,
   MAX_COMMENTS,
   type ReplyView,
 } from '../../../src/shared/values/share.ts';
+
+/** A comment with its number: its place in the whole list, counted from the oldest. */
+export type Numbered = { n: number; comment: CommentView };
+
+/** The list with each comment's number, in the same order; the list is newest first. */
+export function numbered(comments: readonly CommentView[]): Numbered[] {
+  return comments.map((comment, index) => ({ n: comments.length - index, comment }));
+}
+
+/** Whether both are the same copy of the same element; the only copy and the first are one. */
+export function sameElement(a: ElementRef | null, b: ElementRef | null): boolean {
+  return a !== null && b !== null && a.id === b.id && (a.item ?? 0) === (b.item ?? 0);
+}
 
 /** The comments that are not done: the number in the head, on the rail and on the guest's button. */
 export function openCount(comments: readonly CommentView[]): number {

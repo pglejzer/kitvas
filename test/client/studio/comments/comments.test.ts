@@ -3,9 +3,10 @@
 
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
+import { placeWords } from '../../../../client/studio/comments/card.ts';
 import { mountComments } from '../../../../client/studio/comments/comments.ts';
-import { elementIn } from '../../../../src/shared/values/names.ts';
-import type { CommentAct } from '../../../../src/shared/values/share.ts';
+import { commentsShown, showComments } from '../../../../client/studio/comments/shown.ts';
+import type { CommentAct, ElementRef } from '../../../../src/shared/values/share.ts';
 import { HOSTILE } from '../../../helpers/hostile-texts.ts';
 import {
   all,
@@ -31,7 +32,7 @@ function setup(host = false) {
   const slot = new Fake('section', page.document);
   slot.top = true;
   const acts: CommentAct[] = [];
-  const gone: string[] = [];
+  const gone: ElementRef[] = [];
   const panel = mountComments(slot as unknown as HTMLElement, {
     host,
     act: async (act) => {
@@ -47,7 +48,7 @@ function setup(host = false) {
     one('comments-more', under).fire('click');
     return one('comments-menu').children;
   };
-  const words = (nodes: Fake[]) => nodes.map((node) => node.textContent);
+  const words = (nodes: Fake[]) => nodes.map((node) => all(node).at(-1)?.textContent);
   return { panel, slot, acts, gone, one, cards, menu, words };
 }
 
@@ -60,14 +61,12 @@ test('every hostile text is shown as text, as a name, as words and as an element
       comment('a', {
         by: hostile,
         text: hostile,
-        element: hostile,
+        element: { id: hostile },
         replies: [reply('r', { by: hostile, text: hostile })],
       }),
     ]);
-    const { element, section } = elementIn(hostile);
-    const place = section === '' ? element : `${element} in ${section}`;
     assert.equal(texts(slot).filter((text) => text === hostile).length >= 4, true, kind);
-    assert.ok(texts(slot).includes(place), kind);
+    assert.ok(texts(slot).includes(placeWords(hostile)), kind);
   }
 });
 
@@ -173,16 +172,17 @@ test('a thumb is sent and the next list draws it', () => {
   assert.equal(one('comments-thumbs').textContent, '1');
 });
 
-test('the selection rings its cards, and the composer writes about it unless the draft is picked', () => {
+test('the selection marks its threads, and the composer writes about it unless the draft is picked', () => {
   const { panel, acts, gone, cards, one } = setup();
-  const element = 'sections/Kpis:section/Stack/Card';
+  const element = { id: 'sections/Kpis:section/Stack/Card' };
   panel.show([comment('a', { element }), comment('b'), comment('c', { gone: true })]);
   panel.on(element);
   assert.deepEqual(
     cards().map((card) => card.dataset.on),
     ['', undefined, undefined],
   );
-  assert.equal(one('comments-target-name').textContent, 'Card in Kpis');
+  assert.equal(one('comments-about-name').textContent, 'Card in Kpis');
+  assert.equal(one('comments-about').hidden, false);
   // The studio's panels close over the canvas at a click on a button so marked.
   assert.equal(one('comments-place', cards()[0]).dataset.showOnCanvas, '');
   one('comments-place', cards()[0]).fire('click');
@@ -198,13 +198,51 @@ test('the selection rings its cards, and the composer writes about it unless the
   };
   send('about it');
   one('comments-target-whole').fire('click');
-  assert.equal(one('comments-target-name').textContent, 'comments.whole');
+  assert.equal(one('comments-about').hidden, true);
   send('about all');
   assert.deepEqual(acts, [
     { act: 'add', text: 'about it', element },
     { act: 'add', text: 'about all', element: null },
   ]);
-  assert.equal(one('comments-target-name').textContent, 'Card in Kpis');
+  assert.equal(one('comments-about-name').textContent, 'Card in Kpis');
+});
+
+test('reveal brings the thread of an element into view, and with none the field takes the focus', () => {
+  const { panel, one, cards } = setup();
+  panel.show([comment('b'), comment('a', { element: { id: 'Card' } })]);
+  const scroll = one('comments-scroll');
+  scroll.at = { top: 0, bottom: 100, right: 0 };
+  (cards()[1] as Fake).at = { top: 150, bottom: 190, right: 0 };
+  panel.reveal({ id: 'Card' });
+  assert.equal(scroll.scrollTop, 90);
+  assert.equal(page.document.activeElement, null);
+  assert.equal(one('comments-about').hidden, false);
+  assert.equal((cards()[1] as Fake).dataset.on, '');
+  panel.reveal({ id: 'Card', item: 1 });
+  assert.equal(page.document.activeElement, one('comments-field', one('comments-composer')));
+});
+
+test('the eye turns the numbers off and on, follows the choice and is gone after the end', () => {
+  showComments(true);
+  const { panel, one } = setup();
+  const eye = one('comments-eye');
+  assert.equal(eye.getAttribute('aria-label'), 'comments.hide');
+  eye.fire('click');
+  assert.equal(commentsShown(), false);
+  assert.equal(eye.getAttribute('aria-label'), 'comments.show');
+  showComments(true);
+  assert.equal(eye.getAttribute('aria-label'), 'comments.hide');
+  panel.may('read');
+  assert.equal(eye.hidden, true);
+});
+
+test('a comment keeps the number of its place counted from the oldest', () => {
+  const { panel, cards, one } = setup();
+  panel.show([comment('b'), comment('a', { done: true })]);
+  assert.deepEqual(
+    cards().map((card) => one('comment-number', card).textContent),
+    ['2', '1'],
+  );
 });
 
 test('after the end everything is off, and while nothing is shared there is no composer', () => {

@@ -1,5 +1,6 @@
-// The composer, the reply form and the edit form are one thing: a field, a button, what is left and
-// what failed. A text stays in the field until a list of comments shows that it arrived.
+// The composer, the reply form and the edit form are one thing: a box with a field and its arrow,
+// what is left and what failed. A text stays in the field until a list of comments shows that it
+// arrived.
 
 import { cleanText } from '../../../src/shared/values/said.ts';
 import {
@@ -8,6 +9,7 @@ import {
   MAX_COMMENTS,
 } from '../../../src/shared/values/share.ts';
 import { text } from '../edit/texts.ts';
+import { iconButton } from '../ui/icon.ts';
 import { make } from '../ui/make.ts';
 import type { Arrived } from './model.ts';
 
@@ -44,37 +46,39 @@ export type Form = {
 
 export function createForm(options: FormOptions): Form {
   const element = make('form', 'comments-form');
-  const field = make('textarea', 'k-field comments-field');
+  const field = make('textarea', 'comments-field');
   field.rows = 1;
   field.maxLength = MAX_COMMENT_TEXT;
   field.value = options.value ?? '';
   field.placeholder = options.label;
   field.setAttribute('aria-label', options.label);
-  const actions = make('div', 'comments-actions');
+  const box = make('div', 'comments-box');
+  box.append(field);
   const { cancel } = options;
   if (cancel) {
-    const back = make('button', 'k-btn comments-cancel', text('comments.cancel'));
-    back.type = 'button';
+    const back = iconButton('close', text('comments.cancel'));
+    back.className = 'k-icon-btn comments-cancel';
     back.addEventListener('click', () => cancel());
-    actions.append(back);
+    box.append(back);
   }
-  const submit = make('button', 'k-btn k-btn-primary comments-send', options.button);
+  const submit = iconButton('arrow-up', options.button);
+  submit.className = 'k-icon-btn ask-send comments-send';
   submit.type = 'submit';
-  actions.append(submit);
+  box.append(submit);
   const left = make('p', 'k-meta comments-left');
   left.hidden = true;
   const noMore = make('p', 'k-meta comments-full', text('comments.full', { max: MAX_COMMENTS }));
   noMore.hidden = true;
   const failed = make('p', 'comments-failed');
   failed.setAttribute('role', 'alert');
-  element.append(field, actions, left, noMore, failed);
+  element.append(box, left, noMore, failed);
 
   let waiting: { arrived: Arrived; timer: ReturnType<typeof setTimeout> } | null = null;
   let full = false;
   const paint = (): void => {
     const off = full || waiting !== null;
     field.readOnly = off;
-    submit.disabled = off;
+    submit.disabled = off || cleanText(field.value) === '';
     noMore.hidden = !full;
     const rest = MAX_COMMENT_TEXT - field.value.length;
     left.hidden = rest >= NEARLY;

@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import {
   changed,
   isFull,
+  numbered,
   openCount,
+  sameElement,
   withComment,
   written,
 } from '../../../../client/studio/comments/model.ts';
@@ -27,6 +29,26 @@ test('a comment changes in its place, a new one goes first and a removed one lea
   assert.deepEqual(ids(withComment(list, 'c', comment('c'))), ['c', 'b', 'a']);
   assert.deepEqual(ids(withComment(list, 'b', null)), ['a']);
   assert.deepEqual(ids(list), ['b', 'a']);
+});
+
+test('a comment is numbered by its place counted from the oldest, the done ones too', () => {
+  const list = [comment('c'), comment('b', { done: true }), comment('a')];
+  assert.deepEqual(
+    numbered(list).map(({ n, comment: one }) => [one.id, n]),
+    [
+      ['c', 3],
+      ['b', 2],
+      ['a', 1],
+    ],
+  );
+});
+
+test('two refs are one element by their id and copy, and nothing is no element', () => {
+  assert.equal(sameElement({ id: 'a' }, { id: 'a', item: 0 }), true);
+  assert.equal(sameElement({ id: 'a', item: 1 }, { id: 'a' }), false);
+  assert.equal(sameElement({ id: 'a' }, { id: 'b' }), false);
+  assert.equal(sameElement(null, null), false);
+  assert.equal(sameElement({ id: 'a' }, null), false);
 });
 
 test('a draft is full once comments and replies together reach the limit', () => {
