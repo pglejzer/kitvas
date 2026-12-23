@@ -8,9 +8,10 @@ import { text } from './texts.ts';
 export function markOf(
   view: SharingView,
   here: { draft: string | undefined; button: boolean },
-): { href: string; title: string } | null {
+): { href: string; title: string; ready: boolean } | null {
   if (!view.on || (here.button && here.draft === view.slug)) return null;
-  return { href: `/drafts/${encodeURIComponent(view.slug)}`, title: view.title };
+  const { slug, title, ready } = view;
+  return { href: `/drafts/${encodeURIComponent(slug)}`, title, ready };
 }
 
 export function mountShareMark(slot: HTMLElement): void {
@@ -19,7 +20,6 @@ export function mountShareMark(slot: HTMLElement): void {
   link.hidden = true;
   const dot = document.createElement('span');
   dot.className = 'k-dot';
-  dot.dataset.state = 'good';
   dot.setAttribute('aria-hidden', 'true');
   const word = document.createElement('span');
   link.append(dot, word);
@@ -32,10 +32,12 @@ export function mountShareMark(slot: HTMLElement): void {
     });
     link.hidden = mark === null;
     if (!mark) return;
-    const said = text('mark', { title: mark.title });
+    const state = text(mark.ready ? 'on' : 'starting');
+    const said = text('mark', { state, title: mark.title });
     link.href = mark.href;
     link.title = said;
     link.setAttribute('aria-label', said);
-    word.textContent = text('on');
+    dot.dataset.state = mark.ready ? 'good' : 'working';
+    word.textContent = state;
   });
 }

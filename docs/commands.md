@@ -371,11 +371,11 @@ With `--json`, `studio` answers `started`, `url`, `port`, `pid`, `version`, `dra
 
 ## share
 
-`kitvas share` says whether a draft of the project is shared with a link: "No draft is shared.", or the title, since when, and each guest with their state ("Nobody is invited yet." without one). `kitvas share stop` ends the sharing: its links and codes stop working. With no sharing it says "No draft was shared."
+`kitvas share` says whether a draft of the project is shared with a link: "No draft is shared.", or the title, since when, whether its address works yet, and each guest with their state ("Nobody is invited yet." without one). `kitvas share stop` ends the sharing: its links and codes stop working. With no sharing it says "No draft was shared."
 
 A sharing cannot be started from the terminal, and no command prints a link or a code: you start it with **Share** on the draft's page ([share](share.md)). Any other word is a usage error, and a project without `.kitvas` is `WORKSPACE_MISSING` (13).
 
-With `--json`, `share` answers `{"on":false}`, or `on`, `slug`, `title`, `since`, `host` (your name for guests) and `guests`, each with `id`, `name` (the one you gave them), `tone` and `state` (`waiting`, `here`, `away` or `blocked`). `share stop` answers `stopped`, true or false.
+With `--json`, `share` answers `{"on":false}`, or `on`, `slug`, `title`, `since`, `ready` (whether its address works for guests yet), `host` (your name for guests) and `guests`, each with `id`, `name` (the one you gave them), `tone` and `state` (`waiting`, `here`, `away` or `blocked`). `share stop` answers `stopped`, true or false.
 
 ## inbox
 
@@ -506,7 +506,7 @@ Success exits 0. An error exits with the number of its code. The studio's API us
 | `FONT_LETTER_MISSING` | 81 | The font lacks a letter of the name. | Pick a font that has the letters named in the message, or have the name drawn. |
 | `REQUEST_UNDO_STALE` | 82 | The change of a message cannot be put back: its place was edited since. | Studio API. Undo the later edit first, or keep the change. |
 | `SHARE_TOOL_MISSING` | 83 | Sharing a draft needs `cloudflared`, and it is not installed. | Studio API. Install it with the command in the Share panel. |
-| `SHARE_TUNNEL_FAILED` | 84 | `cloudflared` opened no tunnel in time. | Studio API. Check the connection, or try another network. |
+| `SHARE_TUNNEL_FAILED` | 84 | The tunnel did not open: `cloudflared` ended or did not reach Cloudflare. | Studio API. The message says which. Try again, or try another network. |
 | `SHARE_NOT_BUILT` | 85 | The version to show has no build. | Studio API. Build the draft first. |
 | `SHARE_ON` | 86 | A draft is shared already. | Studio API. Stop that sharing first. |
 | `SHARE_OFF` | 87 | No draft is shared. | Studio API. Start sharing first. |

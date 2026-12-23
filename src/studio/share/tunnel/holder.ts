@@ -23,4 +23,5 @@ const stop = (): void => {
 process.stdin.on('end', stop).on('close', stop).on('error', stop).resume();
 
 child.on('error', () => process.exit(1));
-child.on('exit', (code) => process.exit(code ?? 1));
+// `close` comes after the program's last words were read; `exit` may come before them.
+child.on('close', (code) => process.exit(code ?? 1));

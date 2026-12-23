@@ -33,6 +33,7 @@ const on = (guests: GuestView[]): SharingView => ({
   since: '2026-01-01T10:00:00.000Z',
   host: 'Nina',
   guests,
+  ready: true,
 });
 
 test('each state has its own actions; a waiting guest with no link on this page gets a new one', () => {
@@ -100,6 +101,7 @@ test('every page marks a sharing, except the shared draft page whose button alre
   assert.deepEqual(markOf(view, { draft: undefined, button: false }), {
     href: '/drafts/shop',
     title: 'Shop',
+    ready: true,
   });
   assert.equal(markOf(view, { draft: 'shop', button: true }), null);
   assert.ok(markOf(view, { draft: 'shop', button: false }));

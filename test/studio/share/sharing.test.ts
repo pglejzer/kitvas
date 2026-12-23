@@ -188,7 +188,7 @@ test('a start that fails leaves no door and nothing on', async () => {
   let port = 0;
   const { sharing, told, state } = setup(async (given) => {
     port = given;
-    throw new KitvasError('SHARE_TUNNEL_FAILED', { seconds: 30 });
+    throw new KitvasError('SHARE_TUNNEL_FAILED', { detail: 'x' });
   });
   // Twice: the first failure does not stand in the way of the next try.
   for (const _ of [1, 2]) {
@@ -198,6 +198,29 @@ test('a start that fails leaves no door and nothing on', async () => {
   assert.deepEqual(sharing.view(), { on: false });
   assert.deepEqual(told, []);
   assert.equal(state.holds, 0);
+});
+
+test('a sharing is on before its address works, and says so once it does', async () => {
+  let works: () => void = () => undefined;
+  const ready = new Promise<void>((resolve) => {
+    works = resolve;
+  });
+  const { sharing, told, logs } = setup(async () => ({
+    name: NAME,
+    ready,
+    ended: new Promise(() => undefined),
+    close: async () => undefined,
+  }));
+  const started = await sharing.start('shop', SHOW);
+  assert.equal(started.on && started.ready, false);
+  sharing.addGuest('Anna');
+  works();
+  await ready;
+  const now = sharing.view();
+  assert.equal(now.on && now.ready, true);
+  assert.deepEqual(told.at(-1), now);
+  assert.equal(logs.at(-1), t('studio.log.share.ready'));
+  await sharing.stop();
 });
 
 test('a version that is not built opens no tunnel', async () => {
@@ -223,6 +246,7 @@ for (const way of ['stop', 'close'] as const) {
     await sharing[way]();
     answer({
       name: NAME,
+      ready: new Promise(() => undefined),
       ended: new Promise(() => undefined),
       close: async () => {
         closed += 1;

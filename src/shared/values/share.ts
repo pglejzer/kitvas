@@ -152,7 +152,16 @@ export type GuestView = {
 /** The sharing as the host, the CLI and every studio page see it: never a link, a code or a key. */
 export type SharingView =
   | { on: false }
-  | { on: true; slug: string; title: string; since: string; host: string; guests: GuestView[] };
+  | {
+      on: true;
+      slug: string;
+      title: string;
+      since: string;
+      /** Whether its address works for a guest: Cloudflare turns a new one on in seconds or in minutes. */
+      ready: boolean;
+      host: string;
+      guests: GuestView[];
+    };
 
 /** Given once, to the page whose click made it. The magic link is `${link}#${code}`. */
 export type GuestPass = { id: string; link: string; code: string };

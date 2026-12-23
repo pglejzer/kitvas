@@ -1,6 +1,6 @@
 // When a new tunnel's name works for a guest: first Cloudflare's own name servers know it, then its
-// edge passes a request on. The person's resolver is not asked for the name before that: it would
-// keep "no such name".
+// edge passes several requests in a row on. The person's resolver is not asked for the name before
+// that: it would keep "no such name".
 
 import { Resolver, resolve4, resolveNs } from 'node:dns/promises';
 import { request } from 'node:https';
@@ -9,6 +9,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const ZONE = 'trycloudflare.com';
 /** What the edge answers until it knows the tunnel. */
 const UNKNOWN_TO_EDGE = 530;
+/** Cloudflare may take many minutes to turn a name on, so it is asked no more often than this. */
+const ASK_MS = 1_000;
+/**
+ * The edge's servers learn of a tunnel one after another, so one pass does not mean that the next
+ * request passes.
+ */
+const PASSES_IN_A_ROW = 5;
 
 const notYet = (error: unknown): boolean =>
   error instanceof Error &&
@@ -31,7 +38,7 @@ async function zoneKnows(name: string, signal: AbortSignal): Promise<void> {
     } catch (error) {
       if (!notYet(error)) return;
     }
-    await sleep(250, undefined, { signal });
+    await sleep(ASK_MS, undefined, { signal });
   }
 }
 
@@ -51,10 +58,12 @@ function edgeStatus(name: string, signal: AbortSignal): Promise<number | undefin
 }
 
 async function edgePasses(name: string, signal: AbortSignal): Promise<void> {
+  let passes = 0;
   for (;;) {
     const status = await edgeStatus(name, signal);
-    if (status !== undefined && status !== UNKNOWN_TO_EDGE) return;
-    await sleep(500, undefined, { signal });
+    passes = status !== undefined && status !== UNKNOWN_TO_EDGE ? passes + 1 : 0;
+    if (passes === PASSES_IN_A_ROW) return;
+    await sleep(ASK_MS, undefined, { signal });
   }
 }
 

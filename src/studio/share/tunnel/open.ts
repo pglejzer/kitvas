@@ -4,12 +4,14 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
-import { KitvasError } from '../../../shared/index.ts';
+import { KitvasError, type Translate } from '../../../shared/index.ts';
 import type { ToolView } from '../../../shared/values/share.ts';
 
 export type Tunnel = {
   /** `quiet-lake-1234.trycloudflare.com`: new for each tunnel. */
   name: string;
+  /** Settles once a guest can reach `name`, seconds or many minutes later; never when the tunnel ends first. */
+  ready: Promise<void>;
   /** Settles when the program is gone, whoever ended it. */
   ended: Promise<void>;
   close(): Promise<void>;
@@ -18,7 +20,7 @@ export type Tunnel = {
 /** What the studio is handed (`StudioDeps.tunnel`): the real one from `src/main.ts`. */
 export type TunnelTool = {
   look(): Promise<ToolView>;
-  /** A tunnel to `port` of 127.0.0.1 that answers a guest by the time it is given. */
+  /** A tunnel to `port` of 127.0.0.1, given once it is connected. */
   open(port: number): Promise<Tunnel>;
 };
 
@@ -31,11 +33,14 @@ export type OpenInput = {
   /** Settles when a guest can reach `name`; gives up when `signal` aborts. */
   ready(name: string, signal: AbortSignal): Promise<void>;
   limitMs: number;
+  t: Translate;
 };
 
 const HOLDER = join(import.meta.dirname, 'holder.ts');
 const NAME = /https:\/\/([a-z0-9-]+\.trycloudflare\.com)/;
 const CONNECTED = 'Registered tunnel connection';
+/** The program's last line stands in a small window. */
+const SAID_LENGTH = 200;
 /** Settings a person made for tunnels of their own. */
 const THEIRS = /^(TUNNEL_|NO_AUTOUPDATE$)/i;
 
@@ -70,11 +75,15 @@ export async function openTunnel(input: OpenInput): Promise<Tunnel> {
     return ended;
   };
 
-  // The program's words are read and dropped: only the name and the connection are taken.
+  const { t } = input;
+  // The program's last line says why when it ends by itself. It is told in that failure alone: once
+  // guests come in, a line may hold a guest's link.
+  let said = t('studio.share.tunnel.noWords');
+  let connected = false;
   const told = new Promise<string>((resolve) => {
     let name: string | undefined;
-    let connected = false;
     const hear = (line: string): void => {
+      said = line.slice(0, SAID_LENGTH);
       name ??= NAME.exec(line)?.[1];
       connected ||= line.includes(CONNECTED);
       if (name !== undefined && connected) resolve(name);
@@ -84,26 +93,29 @@ export async function openTunnel(input: OpenInput): Promise<Tunnel> {
     }
   });
 
-  const given = new AbortController();
   let limit: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
-    limit = setTimeout(reject, input.limitMs);
-    void ended.then(reject);
+    const fail = (detail: string): void =>
+      reject(new KitvasError('SHARE_TUNNEL_FAILED', { detail }));
+    limit = setTimeout(() => {
+      const seconds = Math.ceil(input.limitMs / 1000);
+      fail(t('studio.share.tunnel.unconnected', { seconds }));
+    }, input.limitMs);
+    void ended.then(() => fail(t('studio.share.tunnel.ended', { said })));
   });
   try {
-    const name = await Promise.race([
-      told.then(async (found) => {
-        await input.ready(found, given.signal);
-        return found;
-      }),
-      late,
-    ]);
-    return { name, ended, close };
-  } catch {
+    const name = await Promise.race([told, late]);
+    const watch = new AbortController();
+    void ended.then(() => watch.abort());
+    const ready = new Promise<void>((resolve) => {
+      // Given up with the tunnel, it says nothing.
+      input.ready(name, watch.signal).then(resolve, () => undefined);
+    });
+    return { name, ready, ended, close };
+  } catch (error) {
     await close();
-    throw new KitvasError('SHARE_TUNNEL_FAILED', { seconds: Math.ceil(input.limitMs / 1000) });
+    throw error;
   } finally {
     clearTimeout(limit);
-    given.abort();
   }
 }

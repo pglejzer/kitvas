@@ -12,6 +12,7 @@ import { HOSTILE } from '../../../helpers/hostile-texts.ts';
 class Fake {
   textContent = '';
   className = '';
+  hidden = false;
   value = '';
   maxLength = 0;
   readonly dataset: Record<string, string> = {};
@@ -91,6 +92,7 @@ const view = (name: string, state: GuestView['state'] = 'here', id = 'a'): Shari
   since: '2026-01-01T10:00:00.000Z',
   host: 'Nina',
   guests: [{ id, name, tone: 1, state }],
+  ready: true,
 });
 
 /** A panel that shows one guest, and the words of their row. */
@@ -129,6 +131,21 @@ test('a name field keeps letters alone, once a letter is composed', () => {
   assert.equal(field.value, 'An na 2');
   field.fire('input', { isComposing: false });
   assert.equal(field.value, 'Anna');
+});
+
+test('until the address works the panel says so and takes no guests', () => {
+  const panel = createPanel();
+  const hidden = (ready: boolean): boolean[] => {
+    panel.show({ ...view('Ola'), ready } as SharingView);
+    const parts = all(panel.element as unknown as Fake);
+    return ['share-waiting', 'share-add', 'k-meta share-count'].map((name) => {
+      const part = parts.find((node) => node.className === name);
+      assert.ok(part, name);
+      return part.hidden;
+    });
+  };
+  assert.deepEqual(hidden(false), [false, true, true]);
+  assert.deepEqual(hidden(true), [true, false, false]);
 });
 
 /** A panel whose guest 'b' has not joined yet, its add form, and the way to add that guest. */

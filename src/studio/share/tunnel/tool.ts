@@ -3,7 +3,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { promisify } from 'node:util';
-import { KitvasError } from '../../../shared/index.ts';
+import { KitvasError, type Translate } from '../../../shared/index.ts';
 import { findProgram } from './find.ts';
 import { lookForTool } from './look.ts';
 import { openTunnel, type TunnelTool } from './open.ts';
@@ -14,7 +14,11 @@ const OPEN_MS = 30_000;
 
 const run = promisify(execFile);
 
-export function createTunnelTool(deps: { dataDir: string; project: string }): TunnelTool {
+export function createTunnelTool(deps: {
+  dataDir: string;
+  project: string;
+  t: Translate;
+}): TunnelTool {
   const here = { env: process.env, platform: process.platform, project: deps.project };
   return {
     look: () =>
@@ -37,6 +41,7 @@ export function createTunnelTool(deps: { dataDir: string; project: string }): Tu
         env: process.env,
         ready: tunnelReady,
         limitMs: OPEN_MS,
+        t: deps.t,
       });
     },
   };

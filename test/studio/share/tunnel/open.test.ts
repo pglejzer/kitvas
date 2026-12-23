@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { isAlive } from '../../../../src/studio/run/processes.ts';
 import { openTunnel } from '../../../../src/studio/share/tunnel/open.ts';
 import { tempDir } from '../../../helpers/tmp.ts';
+import { t } from '../../../helpers/translate.ts';
 import { until } from '../../../helpers/wait.ts';
 
 /** A program that writes what it was started with to `told`, then does `body` and stays. */
@@ -32,21 +33,36 @@ setInterval(() => {}, 1000);
   return { dataDir, command: [process.execPath, script] as [string, ...string[]], read };
 }
 
+/** A tunnel that opens: the name on stderr, the connection on stdout. */
+const OPENS = `process.stderr.write('INF |  https://quiet-lake-12.trycloudflare.com  |\\n');
+process.stdout.write('INF Registered tunnel connection connIndex=0\\n');`;
+
 test('a tunnel is given once its name and its connection are told, and ends on close', async () => {
-  const program =
-    standIn(`process.stderr.write('INF |  https://quiet-lake-12.trycloudflare.com  |\\n');
-process.stdout.write('INF Registered tunnel connection connIndex=0\\n');`);
+  const program = standIn(OPENS);
   const asked: string[] = [];
+  let works: () => void = () => undefined;
   const tunnel = await openTunnel({
     command: program.command,
     port: 4321,
     dataDir: program.dataDir,
     env: { ...process.env, TUNNEL_TOKEN: 'x', NO_AUTOUPDATE: 'x' },
-    ready: async (name) => {
+    ready: (name) => {
       asked.push(name);
+      return new Promise((resolve) => {
+        works = resolve;
+      });
     },
     limitMs: 20_000,
+    t,
   });
+  let ready = false;
+  const settled = tunnel.ready.then(() => {
+    ready = true;
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ready, false);
+  works();
+  await settled;
   const told = program.read();
   const settings = join(program.dataDir, 'studio', 'cloudflared.yml');
   assert.equal(tunnel.name, 'quiet-lake-12.trycloudflare.com');
@@ -80,14 +96,46 @@ test('no address in time leaves nothing', async () => {
       env: process.env,
       ready: async () => undefined,
       limitMs: 3_000,
+      t,
     }),
-    { code: 'SHARE_TUNNEL_FAILED', params: { seconds: 3 } },
+    {
+      code: 'SHARE_TUNNEL_FAILED',
+      params: { detail: t('studio.share.tunnel.unconnected', { seconds: 3 }) },
+    },
   );
   await until(() => !isAlive(program.read().pid));
 });
 
-test('a program that ends by itself fails the start at once', async () => {
-  const program = standIn('process.exit(1);');
+test('a tunnel that ends first never says that its address works', async () => {
+  const program = standIn(OPENS);
+  let given: AbortSignal | undefined;
+  const tunnel = await openTunnel({
+    command: program.command,
+    port: 4321,
+    dataDir: program.dataDir,
+    env: process.env,
+    ready: (_, signal) => {
+      given = signal;
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason));
+      });
+    },
+    limitMs: 20_000,
+    t,
+  });
+  await tunnel.close();
+  assert.equal(given?.aborted, true);
+  const first = await Promise.race([
+    tunnel.ready.then(() => 'ready'),
+    new Promise((resolve) => setImmediate(resolve, 'silent')),
+  ]);
+  assert.equal(first, 'silent');
+});
+
+test('a program that ends by itself fails the start at once, with its last words', async () => {
+  const program = standIn(
+    `process.stderr.write('INF Requesting new quick Tunnel\\nno tunnel: status 429\\n', () => process.exit(1));`,
+  );
   await assert.rejects(
     openTunnel({
       command: program.command,
@@ -96,8 +144,12 @@ test('a program that ends by itself fails the start at once', async () => {
       env: process.env,
       ready: async () => undefined,
       limitMs: 60_000,
+      t,
     }),
-    { code: 'SHARE_TUNNEL_FAILED' },
+    {
+      code: 'SHARE_TUNNEL_FAILED',
+      params: { detail: t('studio.share.tunnel.ended', { said: 'no tunnel: status 429' }) },
+    },
   );
 });
 
@@ -115,9 +167,15 @@ test('a holder that cannot be started fails the start, not the studio', async ()
       env: process.env,
       ready: async () => undefined,
       limitMs: 60_000,
+      t,
     });
   } finally {
     process.execPath = node;
   }
-  await assert.rejects(opening, { code: 'SHARE_TUNNEL_FAILED' });
+  await assert.rejects(opening, {
+    code: 'SHARE_TUNNEL_FAILED',
+    params: {
+      detail: t('studio.share.tunnel.ended', { said: t('studio.share.tunnel.noWords') }),
+    },
+  });
 });

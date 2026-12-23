@@ -9,6 +9,7 @@ import { type Html, html, scriptJson, trusted } from '../html.ts';
 export const SHARE_TEXT_KEYS = [
   'open',
   'on',
+  'starting',
   'mark',
   'start',
   'opening',
@@ -30,6 +31,7 @@ export const SHARE_TEXT_KEYS = [
   'tool.downloads',
   'panel.title',
   'panel.since',
+  'panel.waiting',
   'panel.stop',
   'panel.host',
   'panel.hostName',
@@ -53,6 +55,7 @@ export const SHARE_TEXT_KEYS = [
   'pass.code',
   'pass.code.text',
   'pass.copyLink',
+  'ready',
   'ended',
 ] as const;
 

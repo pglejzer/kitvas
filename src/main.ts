@@ -360,7 +360,7 @@ export function main(argv: string[]): Promise<number> {
           watch: fsWatchPort(workspaceDir(project)),
         },
         buildMemory,
-        tunnel: createTunnelTool({ dataDir, project }),
+        tunnel: createTunnelTool({ dataDir, project, t }),
         // The Insert pane's previews on disk, read on each palette request; jobs make them.
         previews: { read: (kitId) => readPreviews({ kits: projectKits, ...warm }, kitId, project) },
         doctor: () => doctorReport(doctorDeps, { cwd: project, home: homedir(), t }),

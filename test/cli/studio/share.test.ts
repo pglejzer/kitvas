@@ -8,12 +8,14 @@ import type { LifecycleDeps, StudioCaller } from '../../../src/studio/index.ts';
 import { fakeLifecycle } from '../../helpers/studio/fake-lifecycle.ts';
 import { SAMPLE_STATE } from '../../helpers/studio/studio-state.ts';
 import { tempDir } from '../../helpers/tmp.ts';
+import { t } from '../../helpers/translate.ts';
 
 const SHARED = {
   on: true,
   slug: 'shop',
   title: 'Shop',
   since: '2026-12-23T10:00:00.000Z',
+  ready: true,
   host: 'Host',
   guests: [
     { id: 'a', name: 'Nina', tone: 1, state: 'here' },
@@ -65,6 +67,12 @@ test('kitvas share says who is in', async () => {
   assert.equal(await h.run('share', '--json'), 0);
   assert.deepEqual(h.data(), SHARED);
   assert.deepEqual(studio.calls, ['GET /api/v1/share', 'GET /api/v1/share']);
+});
+
+test('kitvas share says that the address does not work yet', async () => {
+  const h = harness(running(), fakeStudio({ ...SHARED, ready: false }).call);
+  assert.equal(await h.run('share'), 0);
+  assert.equal(h.out.at(-1)?.split('\n')[1], t('studio.cli.share.waiting'));
 });
 
 test('kitvas share stop ends the sharing', async () => {

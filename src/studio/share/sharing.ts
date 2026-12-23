@@ -71,6 +71,8 @@ type Round = {
   draft: OneDraft;
   door: Door;
   tunnel: Tunnel;
+  /** Its address works for a guest. */
+  ready: boolean;
   release(): void;
   cancelLook(): void;
   /** Set once it is ending, so whatever ends it too waits for the same end. */
@@ -93,6 +95,7 @@ export function createSharing(deps: SharingDeps): Sharing {
           slug: on.slug,
           title: on.draft.title,
           since: on.since,
+          ready: on.ready,
           host,
           guests: on.door.guests.list(),
         };
@@ -166,6 +169,7 @@ export function createSharing(deps: SharingDeps): Sharing {
         draft,
         door,
         tunnel,
+        ready: false,
         release: deps.hold(),
         cancelLook: () => undefined,
       };
@@ -173,6 +177,11 @@ export function createSharing(deps: SharingDeps): Sharing {
       watch(round);
       door.guests.onChange(tell);
       tunnel.ended.then(() => endNow(round, 'dropped'));
+      tunnel.ready.then(() => {
+        round.ready = true;
+        deps.log(t('studio.log.share.ready'));
+        tell();
+      });
     } catch (error) {
       await door?.close();
       await tunnel?.close();

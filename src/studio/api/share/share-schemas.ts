@@ -19,6 +19,7 @@ export const SharingViewSchema = z.discriminatedUnion('on', [
     slug: z.string(),
     title: z.string(),
     since: z.string(),
+    ready: z.boolean(),
     host: z.string(),
     guests: z.array(GuestViewSchema),
   }),

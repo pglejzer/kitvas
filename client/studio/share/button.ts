@@ -40,14 +40,14 @@ function place(button: HTMLElement, panel: HTMLElement): void {
   panel.style.setProperty('--share-right', `${Math.max(0, right)}px`);
 }
 
-function on(button: HTMLButtonElement, guests: readonly GuestView[]): void {
+function on(button: HTMLButtonElement, guests: readonly GuestView[], works: boolean): void {
   const dot = document.createElement('span');
   dot.className = 'k-dot';
-  dot.dataset.state = 'good';
+  dot.dataset.state = works ? 'good' : 'working';
   dot.setAttribute('aria-hidden', 'true');
   const word = document.createElement('span');
   word.className = 'share-word';
-  word.textContent = text('on');
+  word.textContent = text(works ? 'on' : 'starting');
   const { shown, more } = barDiscs(guests.filter(isIn));
   const discs = document.createElement('span');
   discs.className = 'share-bar-discs';
@@ -71,16 +71,20 @@ export function mountShareButton(
   }
   let panel: Panel | undefined;
   let shared = false;
+  /** This draft is shared and its address does not work yet. */
+  let waiting = false;
 
   onSharing((view) => {
     // By this page's Stop, another tab's, or the tunnel closing: the person is told.
     if (shared && !view.on) toast(main, text('ended'));
     shared = view.on && view.slug === slug;
+    if (waiting && view.on && shared && view.ready) toast(main, text('ready'));
+    waiting = view.on && shared && !view.ready;
     ready();
     if (view.on && view.slug === slug) {
       // The button is painted first: a panel opened here is placed under it.
       button.classList.remove('k-btn-line');
-      on(button, view.guests);
+      on(button, view.guests, view.ready);
       if (!panel) {
         panel = createPanel(where);
         const { element } = panel;
@@ -120,7 +124,9 @@ export function mountShareButton(
       slug,
       show,
       started(view) {
-        setSharing(view);
+        // The start's events can come before this answer, the one that says `ready` too: the
+        // older answer must not undo them.
+        if (!shared) setSharing(view);
         if (!panel) return;
         place(button, panel.element);
         panel.element.showPopover();

@@ -98,6 +98,12 @@ export function createPanel(where?: (who: string) => Promise<boolean>): Panel {
   const stop = button('k-btn k-btn-sm k-btn-line share-stop', text('panel.stop'));
   const head = make('header', 'share-panel-head');
   head.append(heading, stop);
+  const dot = make('span', 'k-dot');
+  dot.dataset.state = 'working';
+  dot.setAttribute('aria-hidden', 'true');
+  const waiting = make('p', 'share-waiting');
+  waiting.setAttribute('role', 'status');
+  waiting.append(dot, make('span', '', text('panel.waiting')));
   const list = make('ul', 'share-guests');
   const name = nameField();
   name.required = true;
@@ -114,7 +120,7 @@ export function createPanel(where?: (who: string) => Promise<boolean>): Panel {
   const host = make('label', 'share-host');
   host.append(make('span', 'k-meta', text('panel.host')), hostName);
   const count = make('p', 'k-meta share-count');
-  element.append(head, list, form, error, host, count);
+  element.append(head, waiting, list, form, error, host, count);
 
   let view: SharingView = { on: false };
   /** The rows drawn, so a row that did not change keeps its focus and its "Copied". */
@@ -189,6 +195,10 @@ export function createPanel(where?: (who: string) => Promise<boolean>): Panel {
 
   function draw(): void {
     if (!view.on) return;
+    // A link sent before the address works opens nothing, and the guest's network remembers that.
+    waiting.hidden = view.ready;
+    form.hidden = !view.ready;
+    count.hidden = !view.ready;
     since.textContent = text('panel.since', {
       time: new Date(view.since).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });

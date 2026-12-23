@@ -223,6 +223,18 @@ ${TOGETHER_RULES}
 }
 .share-panel-head strong { margin-right: var(--st-space-8); }
 .share-stop { color: var(--st-color-fix); }
+.share-waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--st-space-8);
+  margin: 0 var(--st-space-16);
+  padding: var(--st-space-12);
+  border-radius: var(--st-radius-md);
+  background: var(--st-color-raised);
+  line-height: 1.45;
+}
+/* Beside the middle of the first line. */
+.share-waiting > .k-dot { margin-top: calc(0.725em - 3px); }
 .share-guests { margin: 0; padding: 0 var(--st-space-16); list-style: none; }
 .share-guest {
   display: grid;

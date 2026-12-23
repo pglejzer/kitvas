@@ -34,6 +34,7 @@ function rendered(view: ShareCommandView, t: Translate): string {
   );
   return [
     t('studio.cli.share.on', { title: view.title, since: view.since }),
+    ...(view.ready ? [] : [t('studio.cli.share.waiting')]),
     ...(guests.length === 0 ? [t('studio.cli.share.alone')] : guests),
   ].join('\n');
 }

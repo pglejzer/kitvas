@@ -37,7 +37,9 @@ Keep `cloudflared` at 2026.10.2 or newer: older versions trust [certificates tha
 
 1. Open the draft in the studio and press **Share** in its bar.
 2. Read the notice. Check the page for customer data, prices and unreleased work.
-3. Tick "I understand that I am sharing this draft on the internet." and press **Start sharing**. Opening the tunnel takes about 15 seconds.
+3. Tick "I understand that I am sharing this draft on the internet." and press **Start sharing**. Opening the tunnel takes about 10 seconds.
+
+The button says **Starting** until Cloudflare has turned the new address on. That takes seconds on a good day. Since mid December 2026 it can take several minutes at busy hours, which [Cloudflare knows and is working on](https://github.com/cloudflare/cloudflared/issues/1835). Go on working: kitvas tells you when guests can join.
 
 One draft is shared at a time. Only your click starts a sharing: no command does.
 
@@ -87,7 +89,8 @@ The next sharing has a new address, so old links are dead. `kitvas share` says w
 | The person moved to another browser or device | Press **New link** beside their name and send it. |
 | "Connecting again" | Wait. The connection comes back by itself. |
 | "No connection. The sharing may be over." | Check with the person who shared it. |
-| The tunnel does not open | Check your internet connection. A company network may block tunnels. |
+| "The tunnel did not open." | The message says why. When `cloudflared` ended by itself, try again in a few minutes. When it did not reach Cloudflare, check your internet connection: a company network may block tunnels. |
+| **Starting** stays | Wait: starting again gets a new address, and its wait begins again. When it stays for more than half an hour, your network may block `trycloudflare.com`: try another one. |
 
 ## What to be careful about
 

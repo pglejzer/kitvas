@@ -47,6 +47,7 @@ export function quietTunnel() {
       seen.port = port;
       return {
         name: NAME,
+        ready: Promise.resolve(),
         ended,
         close: async () => {
           seen.closed += 1;
